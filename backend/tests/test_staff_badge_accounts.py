@@ -111,8 +111,8 @@ async def test_provisioned_admin_profile_counts_as_unset(db_session, admin_user)
     "  administrateur  ",
     "ADMINISTRATOR",
     "Admin istrateur",
-    "Administrateur​",
-    "Ａｄｍｉｎ",  # full-width "Admin"
+    "Administrateur\u200b",  # zero-width space
+    "\uff21\uff44\uff4d\uff49\uff4e",  # full-width "Admin"
 ])
 async def test_member_cannot_take_a_staff_name(client, db_session, name):
     member, _ = await make_portal_user(

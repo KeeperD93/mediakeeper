@@ -7,7 +7,7 @@ it as the pseudo.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -78,7 +78,7 @@ async def test_event_room_chat(db_session, stored, chosen):
     admin, member = await _admin_and_member(db_session, stored)
     event = MKEvent(
         creator_user_id=member.id, title="Test Movie night", kind="private",
-        tmdb_ids=[1], scheduled_at=datetime.now(timezone.utc),
+        tmdb_ids=[1], scheduled_at=datetime.now(UTC),
     )
     db_session.add(event)
     await db_session.commit()
