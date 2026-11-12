@@ -20,10 +20,14 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password, is_backoffice_admin
+from core.security import (
+    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    hash_password,
+    is_backoffice_admin,
+)
+from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
-from models.portal.profile import UserProfile
 from services.emby.users import email_from_emby_user, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.gdpr_erased import is_erased, load_erased_identities

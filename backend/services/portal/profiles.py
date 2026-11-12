@@ -5,19 +5,25 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user import User
 from models.portal.profile import UserProfile
+from models.user import User
 from services.portal import strip_tags_and_trim
 from services.portal._rank_tiers import tier_for_level
+from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
 from services.portal.avatars import resolve_avatar_url
 from services.portal.profile_serializers import (
     DISPLAY_NAME_LOCK_DAYS as DISPLAY_NAME_LOCK_DAYS,
+)
+from services.portal.profile_serializers import (
     display_name_locked_until,
+)
+from services.portal.profile_serializers import (
     serialize_profile as serialize_profile,
+)
+from services.portal.profile_serializers import (
     serialize_public_profile as _serialize_public,
 )
 from services.settings import get_portal_default_language
-from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
 
 logger = logging.getLogger("mediakeeper.portal.profiles")
 

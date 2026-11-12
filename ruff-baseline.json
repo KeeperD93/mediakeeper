@@ -111,9 +111,6 @@
   "backend/api/portal/daily_digest.py": {
     "I001": 1
   },
-  "backend/api/portal/deps.py": {
-    "I001": 1
-  },
   "backend/api/portal/featured.py": {
     "I001": 1
   },
@@ -519,9 +516,6 @@
   "backend/services/portal/achievement_defs_constants.py": {
     "ERA001": 2
   },
-  "backend/services/portal/achievements_badges.py": {
-    "I001": 1
-  },
   "backend/services/portal/achievements_checks_local_time.py": {
     "C901": 1
   },
@@ -588,7 +582,6 @@
   },
   "backend/services/portal/admin_users_emby.py": {
     "C901": 1,
-    "I001": 1,
     "UP035": 1
   },
   "backend/services/portal/admin_users_feed.py": {
@@ -622,9 +615,6 @@
   "backend/services/portal/avatars.py": {
     "B904": 1,
     "C901": 1
-  },
-  "backend/services/portal/chat.py": {
-    "I001": 1
   },
   "backend/services/portal/daily_digest.py": {
     "I001": 1
@@ -716,23 +706,14 @@
     "C901": 1,
     "I001": 1
   },
-  "backend/services/portal/lists_admin.py": {
-    "I001": 1
-  },
   "backend/services/portal/lists_items.py": {
     "C901": 2,
-    "I001": 1
-  },
-  "backend/services/portal/lists_query.py": {
     "I001": 1
   },
   "backend/services/portal/maintenance.py": {
     "I001": 1
   },
   "backend/services/portal/mk_events.py": {
-    "I001": 1
-  },
-  "backend/services/portal/mk_events_chat.py": {
     "I001": 1
   },
   "backend/services/portal/mk_events_crud.py": {
@@ -832,8 +813,7 @@
     "I001": 1
   },
   "backend/services/portal/profiles.py": {
-    "C901": 1,
-    "I001": 1
+    "C901": 1
   },
   "backend/services/portal/requests.py": {
     "C901": 1,
@@ -859,9 +839,6 @@
     "I001": 1
   },
   "backend/services/portal/social.py": {
-    "I001": 1
-  },
-  "backend/services/portal/tickets.py": {
     "I001": 1
   },
   "backend/services/portal/trailers.py": {

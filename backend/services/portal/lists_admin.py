@@ -9,21 +9,27 @@ import os
 import re
 from urllib.parse import quote
 
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.csv_safe import safe_csv_row
-from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.social import (
-    UserList, UserListItem, UserListContributor, UserListHistory,
     PRIVACY_COLLABORATIVE,
+    UserList,
+    UserListContributor,
+    UserListHistory,
+    UserListItem,
 )
+from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import resolve_avatar_url
 from services.portal.lists import (
-    _log, _contributor_row, can_view, can_manage,
+    _contributor_row,
+    _log,
+    can_manage,
+    can_view,
 )
 from services.portal.media_title_localize import localize_titles
 

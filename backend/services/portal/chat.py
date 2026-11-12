@@ -1,16 +1,17 @@
 """Chat system: rooms, messages, mutes."""
 import logging
 from datetime import datetime, timezone
-from sqlalchemy import select, func, or_, update
+
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.portal.chat import ChatRoom, ChatMessage
+from core.pagination import build_cursor_response, decode_cursor
+from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.profile import UserProfile
-from core.pagination import decode_cursor, build_cursor_response
 from services.portal import strip_tags_and_trim
+from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 from services.portal.chat_mutes import is_muted
 from services.portal.chat_presenters import chat_authors, serialize_message
-from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 
 logger = logging.getLogger("mediakeeper.portal.chat")
 

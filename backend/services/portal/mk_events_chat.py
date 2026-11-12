@@ -2,7 +2,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user import User
 from models.portal.event import (
     InvitationStatus,
     MKEvent,
@@ -10,6 +9,7 @@ from models.portal.event import (
     MKEventMessage,
 )
 from models.portal.profile import UserProfile
+from models.user import User
 from services.portal import strip_tags_and_trim
 from services.portal._display_name import public_display_name, staff_badge
 

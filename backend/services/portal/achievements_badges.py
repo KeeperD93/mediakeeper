@@ -1,5 +1,5 @@
 """Pin/unpin badges on profile + global leaderboard query."""
-from sqlalchemy import select, func, distinct
+from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import UserAchievement
@@ -9,8 +9,8 @@ from services.portal.achievements_utils import (
     MAX_PINNED_BADGES,
     _load_user_achievement_map,
 )
-from services.portal.profile_serializers import _resolve_avatar_url
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.profile_serializers import _resolve_avatar_url
 
 
 async def pin_badge(db: AsyncSession, user_id: int, achievement_id: str) -> bool:

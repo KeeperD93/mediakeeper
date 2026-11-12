@@ -2,20 +2,24 @@
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_TICKET_REPLIED, NOTIF_TICKET_RESOLVED
-from models.user import User
-from models.portal.ticket import Ticket, TicketReply
+from core.pagination import build_cursor_response, decode_cursor
 from models.portal.profile import UserProfile
-from core.pagination import decode_cursor, build_cursor_response
+from models.portal.ticket import Ticket, TicketReply
+from models.user import User
 from services.portal import strip_tags_and_trim
-from services.portal._display_name import public_display_name, resolve_display_name, staff_badge
+from services.portal._display_name import (
+    public_display_name,
+    resolve_display_name,
+    staff_badge,
+)
 from services.portal._rank_tiers import tier_for_level
+from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
 from services.portal.avatars import avatar_public_url
 from services.portal.media_title_localize import localize_titles
-from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
 
 logger = logging.getLogger("mediakeeper.portal.tickets")
 
