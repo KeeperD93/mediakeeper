@@ -55,7 +55,10 @@
                 :tier="user.tier || 'bronze'"
               />
               <div class="ru-drawer-id-text">
-                <h2 :id="titleId">{{ user.display_name }}</h2>
+                <h2 :id="titleId">
+                  {{ user.display_name }}
+                  <StaffBadge :badge="user.badge" />
+                </h2>
                 <div class="ru-drawer-sub">
                   @{{ user.username }}
                   <RuUserBadge :variant="user.source === USER_SOURCE.EMBY ? 'info' : 'success'">
@@ -162,6 +165,7 @@
 import { computed, ref, toRef, watch, useId } from 'vue'
 import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import RuUserBadge from './RuUserBadge.vue'
 import RuTabIdentity from './tabs/RuTabIdentity.vue'
 import RuTabAccess from './tabs/RuTabAccess.vue'

@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import resolve_display_name, staff_badge
 from services.portal.achievements_utils import (
     MAX_PINNED_BADGES,
     _load_user_achievement_map,
@@ -98,9 +98,8 @@ async def get_leaderboard(
         effective = None if p.display_name_must_set else p.display_name
         leaderboard.append({
             "user_id": p.user_id,
-            "display_name": resolve_display_name(
-                effective, p.user_id, lang, is_admin=p.role == ROLE_ADMIN
-            ),
+            "display_name": resolve_display_name(effective, p.user_id, lang),
+            "badge": staff_badge(p.role),
             "avatar_url": _resolve_avatar_url(p),
             "level": p.level,
             "xp": p.xp,

@@ -45,7 +45,10 @@
         </section>
 
         <div class="pt-up-summary">
-          <h1 class="pt-up-name">{{ data.display_name }}</h1>
+          <h1 class="pt-up-name">
+            {{ data.display_name }}
+            <StaffBadge :badge="data.badge" />
+          </h1>
           <p v-if="data.bio" class="pt-up-bio">{{ data.bio }}</p>
           <p v-else class="pt-up-bio pt-up-bio--empty">—</p>
 
@@ -129,6 +132,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Link2, Lock, Settings, UserX, HelpCircle } from 'lucide-vue-next'
 
 import MkSpinner from '@/components/common/MkSpinner.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
 import { GENRE_LOOKUP } from '@/utils/portal/genreLookup'
 import { ICON_MAP } from '@/utils/portal/iconMap'

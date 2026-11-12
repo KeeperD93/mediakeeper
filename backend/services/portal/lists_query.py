@@ -13,12 +13,11 @@ from models.portal.social import (
     PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE,
 )
 from models.user import User
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import public_display_name, staff_badge
 from services.portal.lists import (
     DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, can_view,
 )
 from services.portal.media_title_localize import localize_titles
-from services.portal.admin_users_constants import ROLE_ADMIN
 
 
 # Sentinel: lets a batched caller hand _serialize_list ready values
@@ -196,14 +195,15 @@ async def _serialize_lists_batch(
     )).all())
 
     owners = {
-        uid: (name, must_set, role)
-        for uid, name, must_set, role in (await db.execute(
+        uid: (name, must_set, role, login)
+        for uid, name, must_set, role, login in (await db.execute(
             select(
                 UserProfile.user_id,
                 UserProfile.display_name,
                 UserProfile.display_name_must_set,
                 UserProfile.role,
-            ).where(
+                User.username,
+            ).join(User, User.id == UserProfile.user_id).where(
                 UserProfile.user_id.in_(owner_ids),
                 UserProfile.account_active.is_(True),
                 UserProfile.deleted_at.is_(None),
@@ -264,15 +264,17 @@ async def _serialize_list(
                 UserProfile.display_name,
                 UserProfile.display_name_must_set,
                 UserProfile.role,
+                User.username,
             )
+            .join(User, User.id == UserProfile.user_id)
             .where(
                 UserProfile.user_id == lst.user_id,
                 UserProfile.account_active.is_(True),
                 UserProfile.deleted_at.is_(None),
             )
         )).first()
-    owner_display_name, owner_must_set, owner_role = (
-        owner if owner else (None, True, None)
+    owner_display_name, owner_must_set, owner_role, owner_login = (
+        owner if owner else (None, True, None, None)
     )
     if posters is _UNSET:
         posters = (await db.execute(
@@ -284,12 +286,11 @@ async def _serialize_list(
     base = {
         "id": lst.id,
         "owner_id": lst.user_id,
-        "owner_username": resolve_display_name(
-            None if owner_must_set else owner_display_name,
-            lst.user_id,
-            lang,
-            is_admin=owner_role == ROLE_ADMIN,
+        "owner_username": public_display_name(
+            owner_display_name, owner_must_set, lst.user_id, lang,
+            role=owner_role, login=owner_login,
         ),
+        "owner_badge": staff_badge(owner_role),
         "is_owner": lst.user_id == user_id,
         "name": lst.name,
         "description": lst.description,

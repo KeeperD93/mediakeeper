@@ -24,7 +24,7 @@ async def get_request_lang(locale: str = Depends(get_request_locale)) -> str:
     """Reduce the viewer's locale to ``"fr"`` or ``"en"``.
 
     The server writes its own texts in these two languages only: generated
-    pseudos, the admin label and the month names of the ranking.
+    pseudos and the month names of the ranking.
     """
     return "en" if locale == "en" else "fr"
 

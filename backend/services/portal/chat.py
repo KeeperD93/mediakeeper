@@ -9,8 +9,7 @@ from models.portal.profile import UserProfile
 from core.pagination import decode_cursor, build_cursor_response
 from services.portal import strip_tags_and_trim
 from services.portal.chat_mutes import is_muted
-from services.portal._display_name import resolve_display_name
-from services.portal.chat_presenters import chat_user_display_name, serialize_message
+from services.portal.chat_presenters import chat_authors, serialize_message
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 
 logger = logging.getLogger("mediakeeper.portal.chat")
@@ -189,13 +188,13 @@ async def send_message(
     db.add(msg)
     await db.commit()
     await db.refresh(msg)
-    # Eagerly resolve the author's display name so the websocket
-    # broadcast already carries it — clients don't have to do a second
+    # Eagerly resolve the author's display name and badge so the websocket
+    # broadcast already carries them — clients don't have to do a second
     # lookup per message.
-    name = await chat_user_display_name(db, user_id, lang)
+    name, badge = (await chat_authors(db, [user_id], lang))[user_id]
     return {
         "success": True,
-        "message": serialize_message(msg, user_name=name),
+        "message": serialize_message(msg, user_name=name, badge=badge),
     }
 
 
@@ -227,40 +226,15 @@ async def get_messages(
     total = (await db.execute(count_q)).scalar() or 0
     raw = (await db.execute(query.limit(limit))).scalars().all()
 
-    # Resolve every author's display_name in a single SELECT rather
-    # than N+1 lookups while serialising. ``user_id`` may be NULL after
-    # a GDPR purge (migration 040, ``ON DELETE SET NULL``); skip those
-    # rows here — the serializer flags them via ``user_deleted=True``.
-    user_ids = [uid for uid in {m.user_id for m in raw} if uid is not None]
-    name_map: dict[int, str] = {}
-    if user_ids:
-        prof_rows = (
-            await db.execute(
-                select(
-                    UserProfile.user_id,
-                    UserProfile.display_name,
-                    UserProfile.display_name_must_set,
-                    UserProfile.role,
-                )
-                .where(UserProfile.user_id.in_(user_ids))
-            )
-        ).all()
-        # Apply the privacy boundary in the batch path too: accounts
-        # that have never picked a pseudo render as the anonymous alias
-        # rather than leaking the auto-populated Emby username.
-        resolved: dict[int, str] = {
-            uid: resolve_display_name(
-                None if must_set else name, uid, lang, is_admin=role == ROLE_ADMIN
-            )
-            for uid, name, must_set, role in prof_rows
-        }
-        # Backfill users without a profile row (rare — migration drift).
-        for uid in user_ids:
-            if uid not in resolved:
-                resolved[uid] = resolve_display_name(None, uid, lang)
-        name_map = resolved
-
-    items = [serialize_message(m, user_name=name_map.get(m.user_id)) for m in raw]
+    # Resolve every author in a single SELECT rather than N+1 lookups while
+    # serialising. ``user_id`` may be NULL after a GDPR purge (migration 040,
+    # ``ON DELETE SET NULL``): the serializer flags those via ``user_deleted``.
+    authors = await chat_authors(
+        db, (m.user_id for m in raw if m.user_id is not None), lang
+    )
+    items = [
+        serialize_message(m, *authors.get(m.user_id, (None, None))) for m in raw
+    ]
     return build_cursor_response(items, total, limit)
 
 

@@ -1,4 +1,5 @@
 import logging
+import unicodedata
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -56,16 +57,22 @@ async def resolve_admin_identity(db: AsyncSession, user_id: int) -> dict:
 
 MAX_DISPLAY_NAME_RESOLVE_ATTEMPTS = 999
 
-# Reserved display names. Compared case-insensitively. The admin role is
-# the only one allowed to keep "admin" — every other user is rejected
-# both on PUT /me and from the live availability check.
+# Reserved display names. The admin role is the only one allowed to keep
+# "admin" — every other user is rejected both on PUT /me and from the live
+# availability check.
 RESERVED_DISPLAY_NAMES = frozenset({
     "admin", "administrator", "administrateur", "root",
 })
 
 
 def is_reserved_display_name(name: str) -> bool:
-    return (name or "").strip().lower() in RESERVED_DISPLAY_NAMES
+    """Compare without case, look-alike width forms, spaces or invisible
+    characters, so "Admin istrateur" cannot pass for a staff name."""
+    folded = unicodedata.normalize("NFKC", name or "").casefold()
+    key = "".join(
+        ch for ch in folded if not ch.isspace() and unicodedata.category(ch) != "Cf"
+    )
+    return key in RESERVED_DISPLAY_NAMES
 
 
 async def get_or_create_profile(
@@ -86,9 +93,9 @@ async def get_or_create_profile(
         user_id=user.id,
         display_name=unique_name,
         role=ROLE_ADMIN if is_admin else ROLE_VIEWER,
-        # The admin account never needs to pick a public username — it is
-        # invisible in the leaderboard and not consultable as a profile.
-        display_name_must_set=not is_admin,
+        # The stored name is the login, never chosen: public surfaces show
+        # the generated pseudo until the owner picks one.
+        display_name_must_set=True,
     )
     db.add(profile)
     await db.commit()

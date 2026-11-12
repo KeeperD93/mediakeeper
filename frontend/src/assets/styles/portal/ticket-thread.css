@@ -118,23 +118,11 @@
 .tth-name {
   font-size: var(--portal-text-xs);
   font-weight: var(--portal-font-bold);
-  color: var(--text-primary);
-}
-.tth-role-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: var(--portal-text-2xs);
-  font-weight: var(--portal-font-bold);
-  text-transform: uppercase;
-  letter-spacing: var(--portal-tracking-wide);
-  background: rgb(var(--portal-color-premium-rgb), 0.2);
-  color: var(--portal-color-premium-soft);
+  color: var(--portal-text-primary-solid);
 }
 .tth-time {
   font-size: var(--portal-text-2xs);
-  color: var(--text-muted);
+  color: var(--portal-text-muted-solid);
   margin-left: auto;
   cursor: help;
 }
