@@ -1,7 +1,8 @@
 """The value a check pass would store for a trophy of the hour, on one clock, for one player.
 
 Same rules as the pass, read on the plays it would read, with nothing written: the local
-clock rules, the day streak, the lonely new year, the all-nighter, the king, Competitor.
+clock rules, the day streak, the gourmet, the lonely new year, the all-nighter, the king,
+Competitor.
 """
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -13,8 +14,10 @@ from services.instance_time import to_local
 from services.portal.achievements_checks_local_time import START_DAY_STREAKS, _is_lonely
 from services.portal.achievements_checks_progression import COMPETITOR_POSITIONS
 from services.portal.achievements_local_time import (
+    GOURMET,
     LOCAL_TIME_RULES,
     LocalPlay,
+    gourmet,
     local_plays,
     new_year_rows,
 )
@@ -34,7 +37,7 @@ _ALLNIGHT = "secret_allnight"
 _KING = "secret_king"
 _COMPETITOR_LIMITS = dict(COMPETITOR_POSITIONS)
 HOUR_CONDITIONS = frozenset({
-    *LOCAL_TIME_RULES, _STREAK, _LONELY, _ALLNIGHT, _KING, *_COMPETITOR_LIMITS,
+    *LOCAL_TIME_RULES, _STREAK, GOURMET, _LONELY, _ALLNIGHT, _KING, *_COMPETITOR_LIMITS,
 })
 
 
@@ -77,9 +80,10 @@ class Judge:
                 else watch_days(self._rows(native), side.zone, generous=True)
             )
         days = self._days[key]
+        paused = self._ctx.paused
         today = to_local(datetime.now(UTC), side.zone).date()
-        longest = longest_streak(day for day in days if day <= today)
-        return longest if longest >= ach.threshold else current_streak(days, today)
+        longest = longest_streak((day for day in days if day <= today), paused)
+        return longest if longest >= ach.threshold else current_streak(days, today, paused)
 
     async def value(self, ach: AchievementInfo, side: Side, *, native: bool = False) -> int:
         condition = ach.condition_type
@@ -106,6 +110,8 @@ class Judge:
             )
 
         plays = self._local_plays(side, native)
+        if condition == GOURMET:
+            return gourmet(plays, self._ctx.paused)
         if condition in LOCAL_TIME_RULES:
             return LOCAL_TIME_RULES[condition](plays)
         if condition == _LONELY:

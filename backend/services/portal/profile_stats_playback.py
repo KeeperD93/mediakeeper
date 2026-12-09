@@ -24,6 +24,7 @@ from services.portal.profile_stats_viewing import (  # noqa: F401
     compute_longest_session,
     compute_media_type_ratio,
 )
+from services.portal.streak_pauses import load_paused_days
 from services.portal.watch_days import load_watch_days
 
 logger = logging.getLogger("mediakeeper.portal.profile_stats")
@@ -77,10 +78,11 @@ async def _local_starts(
 async def compute_streak(
     db: AsyncSession, user_filter, excl_filters: list, zone: tzinfo,
 ) -> int:
-    """Consecutive days with watching in them, on the calendar of ``zone``."""
+    """Consecutive days with watching in them, on the calendar of ``zone``, pause days skipped."""
     try:
         days = await load_watch_days(db, (user_filter, *excl_filters), zone)
-        return current_streak(days, to_local(datetime.now(UTC), zone).date())
+        today = to_local(datetime.now(UTC), zone).date()
+        return current_streak(days, today, await load_paused_days(db))
     except Exception as e:
         logger.debug("[PROFILE] streak error: %s", e)
     return 0

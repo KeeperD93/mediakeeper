@@ -5,9 +5,11 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.portal.achievements_local_time import LOCAL_TIME_RULES, local_plays
+from services.portal.achievements_local_time import GOURMET, LOCAL_TIME_RULES, gourmet, local_plays
 
 PARIS = ZoneInfo("Europe/Paris")
+# The gourmet also reads the pause days: the pass calls it apart, here without any.
+_RULES = {**LOCAL_TIME_RULES, GOURMET: gourmet}
 
 
 def _at(*parts: int) -> datetime:
@@ -31,7 +33,7 @@ def _rows(moments: list[datetime], **fields) -> list[PlaybackSession]:
 
 def _values(condition: str, rows: list[PlaybackSession]) -> tuple[int, int]:
     """The value of a rule in UTC, then in Paris."""
-    rule = LOCAL_TIME_RULES[condition]
+    rule = _RULES[condition]
     return rule(local_plays(rows, UTC)), rule(local_plays(rows, PARIS))
 
 

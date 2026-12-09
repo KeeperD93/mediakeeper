@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.playback_stats import PlaybackSession
 from services.instance_time import get_instance_zone, to_local
 from services.portal.play_streak import current_streak, longest_streak, most_played
+from services.portal.streak_pauses import load_paused_days
 from services.portal.watch_days import WATCH_DAY_COLUMNS, watch_days
 
 from ._helpers import _apply_filters
@@ -36,6 +37,7 @@ async def get_records(db: AsyncSession):
     record_day = most_played(plays_per_day) if plays_per_day else None
     peak_hour = most_played(plays_per_hour) if plays_per_hour else None
     today = to_local(datetime.now(UTC), zone).date()
+    paused = await load_paused_days(db)
 
     # Top user percentage
     top_user_q = select(
@@ -59,8 +61,8 @@ async def get_records(db: AsyncSession):
     return {
         "record_day_date": record_day.isoformat() if record_day else None,
         "record_day_count": plays_per_day[record_day],
-        "current_streak": current_streak(watched_days, today),
-        "longest_streak": longest_streak(watched_days),
+        "current_streak": current_streak(watched_days, today, paused),
+        "longest_streak": longest_streak(watched_days, paused),
         "top_user_name": top_user_name,
         "top_user_pct": top_user_pct,
         "peak_hour": peak_hour,
