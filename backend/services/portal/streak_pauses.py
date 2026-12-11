@@ -32,6 +32,6 @@ async def load_paused_days(db: AsyncSession) -> frozenset[date]:
         return frozenset()
     try:
         return _days(json.loads(raw))
-    except (ValueError, TypeError, KeyError) as exc:
+    except (ValueError, TypeError, KeyError, RecursionError) as exc:
         logger.warning("[STREAK] pause days unreadable, none applied: %s", exc)
         return frozenset()

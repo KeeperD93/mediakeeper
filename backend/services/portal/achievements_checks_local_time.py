@@ -1,5 +1,6 @@
 """Achievement pass for the rules that read the local clock of the instance."""
 from datetime import UTC, datetime, tzinfo
+from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,13 +62,14 @@ async def check_local_time(
             unlocks.append(unlock)
 
     plays = local_plays(rows, zone)
-    for condition, rule in LOCAL_TIME_RULES.items():
+    paused = await load_paused_days(db)
+    rules = {**LOCAL_TIME_RULES, GOURMET: partial(gourmet, paused=paused)}
+    for condition, rule in rules.items():
         if condition in by_type:
             value = rule(plays)
             for ach in by_type[condition]:
                 await _apply(ach, value)
 
-    paused = await load_paused_days(db)
     # Once a zone is chosen, a tier reached by a past run is earned; the others show the run
     # in progress. Before that nothing changes: a tier is final, and these are not its days.
     if _STREAK in by_type:
@@ -80,11 +82,6 @@ async def check_local_time(
             past = (day for day in days if day <= today)
             longest = longest_streak(past, paused) if zone_is_chosen(zone) else 0
             await _apply(ach, longest if longest >= ach.threshold else current)
-
-    if GOURMET in by_type:
-        value = gourmet(plays, paused)
-        for ach in by_type[GOURMET]:
-            await _apply(ach, value)
 
     if _LONELY in by_type:
         value = int(await _is_lonely(db, new_year_rows(plays)))

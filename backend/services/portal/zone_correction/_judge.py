@@ -64,6 +64,10 @@ class Judge:
         rows = self._plays.rows
         return [row for row in rows if not is_imported(row.session_key)] if native else rows
 
+    def _paused(self, side: Side) -> frozenset[date]:
+        """Pause days on the zone only: UTC is judged as the pass that gave its trophies, without any."""
+        return self._ctx.paused if side is self._ctx.local else frozenset()
+
     def _local_plays(self, side: Side, native: bool) -> list[LocalPlay]:
         key = (id(side), native)
         if key not in self._local:
@@ -80,7 +84,7 @@ class Judge:
                 else watch_days(self._rows(native), side.zone, generous=True)
             )
         days = self._days[key]
-        paused = self._ctx.paused
+        paused = self._paused(side)
         today = to_local(datetime.now(UTC), side.zone).date()
         longest = longest_streak((day for day in days if day <= today), paused)
         return longest if longest >= ach.threshold else current_streak(days, today, paused)
@@ -111,7 +115,7 @@ class Judge:
 
         plays = self._local_plays(side, native)
         if condition == GOURMET:
-            return gourmet(plays, self._ctx.paused)
+            return gourmet(plays, self._paused(side))
         if condition in LOCAL_TIME_RULES:
             return LOCAL_TIME_RULES[condition](plays)
         if condition == _LONELY:

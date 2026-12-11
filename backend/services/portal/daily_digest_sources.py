@@ -32,6 +32,7 @@ from services.portal.requests_quota import get_user_quota
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import compute_streak
+from services.portal.streak_pauses import load_paused_days
 from services.portal.achievements_profile import get_achievements_for_profile
 from services.portal.xp import (
     MAX_LEVEL, MIN_LEVEL, level_bar_percent, level_floor_xp, xp_for_level,
@@ -198,7 +199,8 @@ async def current_streak(db: AsyncSession, user: User, profile: UserProfile) -> 
         excl_filters = await get_exclusion_filters(db)
         user_filter = _playback_user_filter(user, profile)
         zone = await get_instance_zone(db)
-        return int(await compute_streak(db, user_filter, excl_filters, zone) or 0)
+        paused = await load_paused_days(db)
+        return int(await compute_streak(db, user_filter, excl_filters, zone, paused) or 0)
     except Exception as e:  # noqa: BLE001
         logger.debug("[DIGEST] streak failed: %s", e)
         return 0

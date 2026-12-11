@@ -6,11 +6,12 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.portal import profile_stats_playback
+from services.portal import daily_digest_sources, profile_stats_playback
 from services.portal.play_streak import current_streak, longest_streak
 from services.portal.streak_pauses import STREAK_PAUSES_KEY, load_paused_days
 from services.settings import set_setting
 from services.stats_aggregator.records import get_records
+from tests._portal_profile_helpers import make_portal_user
 from tests._stats_local_time_helpers import freeze, play, utc
 
 TODAY = date(2026, 10, 16)
@@ -60,6 +61,9 @@ def test_a_gap_only_partly_paused_breaks_the_longest_run():
     assert longest_streak(played, {_day(-8), _day(-7), _day(-6)}) == 4
     assert longest_streak(played, {_day(-8), _day(-6)}) == 2
     assert longest_streak(played) == 2
+    # Each day of the gap must be paused, the last one included.
+    assert longest_streak(played, {_day(-8), _day(-7), _day(-20)}) == 2
+    assert longest_streak([_day(-2), _day(0)], {_day(-10)}) == 1
     assert longest_streak([date(1, 1, 1), TODAY], {_day(-1)}) == 1
 
 
@@ -84,6 +88,7 @@ async def test_the_pause_days_are_those_of_every_period(db_session):
     '[{"start": "2026-12-10"}]',
     '[{"start": "10/12/2026", "end": "2026-12-11"}]',
     '[{"start": 20261210, "end": "2026-12-11"}]',
+    pytest.param("[" * 100_000 + "]" * 100_000, id="nested-too-deep"),
 ])
 async def test_an_unreadable_value_pauses_nothing(db_session, caplog, raw):
     await set_setting(db_session, STREAK_PAUSES_KEY, raw)
@@ -93,21 +98,25 @@ async def test_an_unreadable_value_pauses_nothing(db_session, caplog, raw):
 
 
 @pytest.mark.asyncio
-async def test_the_profile_streak_skips_the_pause_days(db_session, monkeypatch):
+async def test_the_profile_and_the_digest_skip_the_pause_days(db_session, monkeypatch):
     class _Frozen(datetime):
         @classmethod
         def now(cls, tz=None):
             return utc(2026, 10, 16, 18)
 
+    user, profile = await make_portal_user(db_session, username="alice")
     for day in (12, 13, 16):
         _watch(db_session, utc(2026, 10, day, 12))
     await db_session.commit()
     monkeypatch.setattr(profile_stats_playback, "datetime", _Frozen)
     alice = PlaybackSession.user_name == "alice"
+    paused = frozenset({date(2026, 10, 14), date(2026, 10, 15)})
 
-    assert await profile_stats_playback.compute_streak(db_session, alice, [], UTC) == 1
+    assert await profile_stats_playback.compute_streak(db_session, alice, [], UTC, frozenset()) == 1
+    assert await profile_stats_playback.compute_streak(db_session, alice, [], UTC, paused) == 3
+    assert await daily_digest_sources.current_streak(db_session, user, profile) == 1
     await _pause(db_session, "2026-10-14", "2026-10-15")
-    assert await profile_stats_playback.compute_streak(db_session, alice, [], UTC) == 3
+    assert await daily_digest_sources.current_streak(db_session, user, profile) == 3
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,7 @@
 """Runs of consecutive days with at least one play, and the busiest moment.
 
-A pause day (the server was down) neither counts in a run nor breaks it; played, it counts.
+A pause day (the server was down) never breaks a run, and counts in it only when it
+qualifies on its own, like any other day.
 """
 from collections.abc import Collection, Iterable, Mapping
 from datetime import date, timedelta

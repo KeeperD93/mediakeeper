@@ -1,4 +1,5 @@
 """The day streak, and that of the profile and the daily digest in the saved zone."""
+import json
 from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
@@ -12,6 +13,7 @@ from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal import daily_digest_sources, profile_stats, profile_stats_playback
 from services.portal.play_streak import current_streak, longest_streak
+from services.portal.streak_pauses import STREAK_PAUSES_KEY
 from services.settings import set_setting
 from services.watch_hours import spread_over_hours
 
@@ -73,9 +75,10 @@ def test_longest_streak_finds_the_best_run_anywhere():
 
 
 @pytest.mark.asyncio
-async def test_the_profile_reads_the_saved_zone_before_its_fan_out(db_session):
+async def test_the_profile_reads_the_saved_zone_and_the_pause_days_before_its_fan_out(db_session):
     user, profile = await _viewer(db_session)
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
+    await set_setting(db_session, STREAK_PAUSES_KEY, json.dumps([{"start": "2026-10-14", "end": "2026-10-15"}]))
     streak = AsyncMock(return_value=4)
     calendar = AsyncMock(return_value={"record_day": {"date": "2026-10-16", "count": 3}})
     ranking = AsyncMock(return_value={})
@@ -99,6 +102,7 @@ async def test_the_profile_reads_the_saved_zone_before_its_fan_out(db_session):
     assert out["stats"]["streak"] == 4
     assert out["stats"]["record_day"] == {"date": "2026-10-16", "count": 3}
     assert streak.await_args.args[3].key == "Europe/Paris"
+    assert streak.await_args.args[4] == {date(2026, 10, 14), date(2026, 10, 15)}
     assert calendar.await_args.args[3].key == "Europe/Paris"
     assert ranking.await_args.kwargs["zone"].key == "Europe/Paris"
 
@@ -113,8 +117,8 @@ async def test_the_streak_follows_the_saved_zone(db_session, monkeypatch):
     monkeypatch.setattr(profile_stats_playback, "datetime", _Frozen)
     players = PlaybackSession.user_name == "alice"
 
-    assert await profile_stats_playback.compute_streak(db_session, players, [], UTC) == 1
-    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS) == 2
+    assert await profile_stats_playback.compute_streak(db_session, players, [], UTC, frozenset()) == 1
+    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS, frozenset()) == 2
     assert await daily_digest_sources.current_streak(db_session, user, profile) == 1
 
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
@@ -134,8 +138,8 @@ async def test_a_film_finished_after_midnight_counts_for_the_next_day(db_session
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
     players = PlaybackSession.user_name == "alice"
 
-    assert await profile_stats_playback.compute_streak(db_session, players, [], UTC) == 1
-    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS) == 3
+    assert await profile_stats_playback.compute_streak(db_session, players, [], UTC, frozenset()) == 1
+    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS, frozenset()) == 3
     assert await daily_digest_sources.current_streak(db_session, user, profile) == 3
 
 
@@ -148,8 +152,8 @@ async def test_today_itself_follows_the_zone(db_session, monkeypatch):
     players = PlaybackSession.user_name == "alice"
     auckland = ZoneInfo("Pacific/Auckland")
 
-    assert await profile_stats_playback.compute_streak(db_session, players, [], UTC) == 1
-    assert await profile_stats_playback.compute_streak(db_session, players, [], auckland) == 0
+    assert await profile_stats_playback.compute_streak(db_session, players, [], UTC, frozenset()) == 1
+    assert await profile_stats_playback.compute_streak(db_session, players, [], auckland, frozenset()) == 0
 
 
 @pytest.mark.asyncio
@@ -161,8 +165,8 @@ async def test_the_streak_leaves_out_excluded_titles(db_session, monkeypatch):
     players = PlaybackSession.user_name == "alice"
     excluded = [PlaybackSession.started_at < datetime(2026, 10, 16, tzinfo=UTC)]
 
-    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS) == 2
-    assert await profile_stats_playback.compute_streak(db_session, players, excluded, PARIS) == 1
+    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS, frozenset()) == 2
+    assert await profile_stats_playback.compute_streak(db_session, players, excluded, PARIS, frozenset()) == 1
 
 
 @pytest.mark.asyncio
@@ -174,11 +178,11 @@ async def test_a_date_at_the_edge_of_the_calendar_keeps_the_streak(db_session, m
     players = PlaybackSession.user_name == "alice"
     new_york = ZoneInfo("America/New_York")
 
-    assert await profile_stats_playback.compute_streak(db_session, players, [], new_york) == 1
+    assert await profile_stats_playback.compute_streak(db_session, players, [], new_york, frozenset()) == 1
 
 
 @pytest.mark.asyncio
 async def test_the_streak_is_zero_after_a_failed_read(db_session, monkeypatch):
     players = PlaybackSession.user_name == "alice"
     monkeypatch.setattr(db_session, "execute", AsyncMock(side_effect=RuntimeError("Test error")))
-    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS) == 0
+    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS, frozenset()) == 0

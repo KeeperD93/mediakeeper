@@ -5,7 +5,12 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.portal.achievements_local_time import GOURMET, LOCAL_TIME_RULES, gourmet, local_plays
+from services.portal.achievements_local_time import (
+    GOURMET,
+    LOCAL_TIME_RULES,
+    gourmet,
+    local_plays,
+)
 
 PARIS = ZoneInfo("Europe/Paris")
 # The gourmet also reads the pause days: the pass calls it apart, here without any.
