@@ -1,4 +1,4 @@
-"""Records, streaks et faits marquants for les stat cards."""
+"""Records, streaks and highlights for the stat cards."""
 import asyncio
 from collections import Counter
 from datetime import UTC, date, datetime, tzinfo
@@ -25,7 +25,7 @@ def _count_days_and_hours(plays: list, zone: tzinfo) -> tuple[Counter[date], Cou
 
 
 async def get_records(db: AsyncSession):
-    """Records, streaks et faits marquants for les stat cards."""
+    """The record day, the peak hour, the day streaks and the top user, on the clock of the instance."""
     exc_filters = await _get_exclusion_filters(db)
     zone = await get_instance_zone(db)
 

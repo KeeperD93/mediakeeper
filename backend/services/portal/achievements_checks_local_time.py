@@ -23,9 +23,9 @@ from services.portal.playback_overlap import (
 from services.portal.streak_pauses import load_paused_days
 from services.portal.watch_days import watch_days
 
-_STREAK = "streak_days"
-_LONELY = "secret_lonely"
-LOCAL_TIME_CONDITIONS = (*LOCAL_TIME_RULES, _STREAK, GOURMET, _LONELY)
+STREAK = "streak_days"
+LONELY = "secret_lonely"
+LOCAL_TIME_CONDITIONS = (*LOCAL_TIME_RULES, STREAK, GOURMET, LONELY)
 # Faithful still counts the days a play started on, until its own rule comes.
 START_DAY_STREAKS = frozenset({"secret_dedication"})
 
@@ -72,18 +72,18 @@ async def check_local_time(
 
     # Once a zone is chosen, a tier reached by a past run is earned; the others show the run
     # in progress. Before that nothing changes: a tier is final, and these are not its days.
-    if _STREAK in by_type:
+    if STREAK in by_type:
         today = to_local(datetime.now(UTC), zone).date()
         started = {play.at.date() for play in plays}
         watched = watch_days(rows, zone)
-        for ach in by_type[_STREAK]:
+        for ach in by_type[STREAK]:
             days = started if ach.id in START_DAY_STREAKS else watched
             current = current_streak(days, today, paused)
             past = (day for day in days if day <= today)
             longest = longest_streak(past, paused) if zone_is_chosen(zone) else 0
             await _apply(ach, longest if longest >= ach.threshold else current)
 
-    if _LONELY in by_type:
+    if LONELY in by_type:
         value = int(await _is_lonely(db, new_year_rows(plays)))
-        for ach in by_type[_LONELY]:
+        for ach in by_type[LONELY]:
             await _apply(ach, value)

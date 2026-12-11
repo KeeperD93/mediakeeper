@@ -11,7 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
-from services.portal.achievements_checks_local_time import START_DAY_STREAKS, _is_lonely
+from services.portal.achievements_checks_local_time import (
+    LONELY,
+    START_DAY_STREAKS,
+    STREAK,
+    _is_lonely,
+)
 from services.portal.achievements_checks_progression import COMPETITOR_POSITIONS
 from services.portal.achievements_local_time import (
     GOURMET,
@@ -31,13 +36,11 @@ from services.portal.watch_days import watch_days
 
 from ._context import AchievementInfo, Context, Side, is_imported
 
-_STREAK = "streak_days"
-_LONELY = "secret_lonely"
 _ALLNIGHT = "secret_allnight"
 _KING = "secret_king"
 _COMPETITOR_LIMITS = dict(COMPETITOR_POSITIONS)
 HOUR_CONDITIONS = frozenset({
-    *LOCAL_TIME_RULES, _STREAK, GOURMET, _LONELY, _ALLNIGHT, _KING, *_COMPETITOR_LIMITS,
+    *LOCAL_TIME_RULES, STREAK, GOURMET, LONELY, _ALLNIGHT, _KING, *_COMPETITOR_LIMITS,
 })
 
 
@@ -103,7 +106,7 @@ class Judge:
         if condition == _ALLNIGHT:
             spans = self._plays.native_spans if native else self._plays.spans
             return int(all_night_chain_in(spans, side.zone))
-        if condition == _STREAK:
+        if condition == STREAK:
             if ach.id in START_DAY_STREAKS:
                 return self._streak(ach, side, native, started=True)
             # Regular moved from start days to days watched: on each clock, a tier either
@@ -118,6 +121,6 @@ class Judge:
             return gourmet(plays, self._paused(side))
         if condition in LOCAL_TIME_RULES:
             return LOCAL_TIME_RULES[condition](plays)
-        if condition == _LONELY:
+        if condition == LONELY:
             return int(await _is_lonely(self._db, new_year_rows(plays)))
         raise ValueError(f"not a trophy of the hour: {condition}")
