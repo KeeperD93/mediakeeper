@@ -95,8 +95,17 @@ def test_the_watching_hours_follow_the_clock_of_the_season():
     # 06:00 to 12:00 in UTC: 08:00 to 14:00 in summer time, 07:00 to 13:00 in winter time.
     assert down_days(_at(2026, 3, 29, 6), _at(2026, 3, 29, 12), PARIS) == [date(2026, 3, 29)]
     assert down_days(_at(2026, 10, 25, 6), _at(2026, 10, 25, 12), PARIS) == []
-    # The longest night of the year, down from 23:00 to 08:00 on the clock, pauses no day.
+    # The longest night of the year, down from 23:00 to 08:00 on the clock, pauses no day,
+    # and neither do the fourteen real hours of a shutdown from 19:00 to 08:00 across it.
     assert down_days(_at(2026, 10, 24, 21), _at(2026, 10, 25, 7), PARIS) == []
+    assert down_days(_at(2026, 10, 24, 17), _at(2026, 10, 25, 7), PARIS) == []
+
+
+def test_a_local_day_the_calendar_skipped_pauses_nothing():
+    """Apia crossed the date line in 2011: nobody missed a 30th of December that never was."""
+    days = down_days(_at(2011, 12, 28), _at(2012, 1, 2), ZoneInfo("Pacific/Apia"))
+    assert date(2011, 12, 30) not in days
+    assert (len(days), days[0], days[-1]) == (6, date(2011, 12, 27), date(2012, 1, 2))
 
 
 def test_a_gap_longer_than_a_pause_keeps_its_latest_days():

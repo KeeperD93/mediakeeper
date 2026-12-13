@@ -38,10 +38,14 @@ def _running_seconds() -> float:
 
 
 def _watching_hours(day: date, zone: tzinfo) -> tuple[datetime, datetime]:
-    """The hours of ``day`` in ``zone`` when someone could have watched."""
+    """The hours of ``day`` in ``zone`` when someone could have watched, as UTC instants.
+
+    Kept in UTC because subtracting two datetimes of the same zone takes their wall clocks:
+    the hours a day really lasted would be lost, and a day the calendar skipped would look whole.
+    """
     return (
-        datetime.combine(day, WATCH_DAY_START, tzinfo=zone),
-        datetime.combine(day + _ONE_DAY, clock_time.min, tzinfo=zone),
+        datetime.combine(day, WATCH_DAY_START, tzinfo=zone).astimezone(UTC),
+        datetime.combine(day + _ONE_DAY, clock_time.min, tzinfo=zone).astimezone(UTC),
     )
 
 
