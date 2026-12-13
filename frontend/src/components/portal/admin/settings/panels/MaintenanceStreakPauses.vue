@@ -18,7 +18,7 @@
       </div>
       <button
         type="submit"
-        class="set-bar-btn set-bar-btn--primary set-pause-add mk-touch-mobile"
+        class="set-bar-btn set-bar-btn--primary mk-touch-mobile"
         :disabled="busy || !start || !end"
       >
         {{ $t('common.add') }}
@@ -135,7 +135,7 @@ onMounted(() => run(api.listPauses))
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-3-5) var(--space-5);
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }
 .set-pause-title {
   margin: 0;
@@ -166,7 +166,7 @@ onMounted(() => run(api.listPauses))
 .set-pause-date {
   width: 100%;
   background: var(--bg-primary);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-input);
   padding: var(--space-2) var(--space-2-5);
   font: inherit;
@@ -199,7 +199,7 @@ onMounted(() => run(api.listPauses))
   gap: var(--space-2-5);
   padding: var(--space-1) var(--space-2-5);
   background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-input);
   font-size: var(--text-sm);
 }

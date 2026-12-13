@@ -3,8 +3,11 @@
  * holds are listed with their origin, a declaration sends its two days, a removal
  * asks first and sends the day the period starts on, and a refusal is worded.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterAll, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+
+// West of Greenwich, a day read as UTC midnight would name the day before.
+vi.stubEnv('TZ', 'America/Los_Angeles')
 
 const listPauses = vi.fn()
 const addPause = vi.fn()
@@ -19,8 +22,14 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/composables/useApi', () => ({
   resolveScopedError: (scope, code) => `${scope}.${code}`,
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }))
-vi.mock('@/utils/datetime', () => ({ localizedDate: value => value.toISOString().slice(0, 10) }))
+// Interpolated values are kept, so the days a label names can be checked.
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) }),
+}))
+// The local parts of the date built by the screen, so a day read in UTC shows up.
+vi.mock('@/utils/datetime', () => ({
+  localizedDate: value => `${value.getFullYear()}-${value.getMonth() + 1}-${value.getDate()}`,
+}))
 
 import MaintenanceStreakPauses from '@/components/portal/admin/settings/panels/MaintenanceStreakPauses.vue'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -45,6 +54,9 @@ async function declare(wrapper, start, end) {
 }
 
 describe('MaintenanceStreakPauses', () => {
+  // Workers are reused between files: the stubbed zone must not outlive this one.
+  afterAll(() => vi.unstubAllEnvs())
+
   beforeEach(() => {
     vi.clearAllMocks()
     addPause.mockResolvedValue([DECLARED])
@@ -58,6 +70,9 @@ describe('MaintenanceStreakPauses', () => {
 
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('portal.admin.settings.streakPauses.range')
+    // The days named are the ones declared, not their eve.
+    expect(rows[0].text()).toContain('2026-12-5')
+    expect(rows[0].text()).toContain('2026-12-11')
     expect(rows[0].text()).toContain('portal.admin.settings.streakPauses.originManual')
     // A one-day period reads as a single day, detected by the server itself.
     expect(rows[1].text()).toContain('portal.admin.settings.streakPauses.single')
