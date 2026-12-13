@@ -116,8 +116,8 @@ was down. It is not a pure rule: the pass and the judge of the zone fix call it 
 Saving a zone does not take back what the UTC clock gave. On an instance that ran without one,
 the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
 simulate, then apply. Only the trophies of the hour unlocked before the zone was first saved are
-judged, and a backup is made just before. The UTC clock is judged without pause days, as the pass
-that gave those trophies was.
+judged, and a backup is made just before. The UTC clock is judged without pause days: there, they
+could only take a trophy back.
 
 Elsewhere, add a branch like:
 

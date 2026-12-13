@@ -68,7 +68,7 @@ class Judge:
         return [row for row in rows if not is_imported(row.session_key)] if native else rows
 
     def _paused(self, side: Side) -> frozenset[date]:
-        """Pause days on the zone only: UTC is judged as the pass that gave its trophies, without any."""
+        """Pause days on the zone only: on UTC, they could only take a trophy back."""
         return self._ctx.paused if side is self._ctx.local else frozenset()
 
     def _local_plays(self, side: Side, native: bool) -> list[LocalPlay]:

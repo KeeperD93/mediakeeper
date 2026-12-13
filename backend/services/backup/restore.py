@@ -22,14 +22,17 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 
 # Not the configuration a backup carries: an old announcement date would announce
 # already announced media again, an old retention would delete what today's one keeps.
+# The pause days and the last sign of life go with the watch history, which stays.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
     "bug_report.reject_retention_days",
     "chat.retention_days",
     "notifications.last_emby_date",
+    "portal.streak_pauses",
     "setup.onboarding_done",
     "subtitle_auto.last_check",
+    "system.last_alive_at",
 })
 
 # Restore never writes the Fernet key automatically: an operator must extract

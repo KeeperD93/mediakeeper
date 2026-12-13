@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.portal import daily_digest_sources, profile_stats_playback
+from services.portal import daily_digest_sources, profile_stats_playback, streak_pauses
 from services.portal.play_streak import current_streak, longest_streak
 from services.portal.streak_pauses import STREAK_PAUSES_KEY, load_paused_days
 from services.settings import set_setting
@@ -73,7 +73,6 @@ async def test_the_pause_days_are_those_of_every_period(db_session):
     await set_setting(db_session, STREAK_PAUSES_KEY, json.dumps([
         {"start": "2026-12-10", "end": "2026-12-12", "origin": "manual"},
         {"start": "2026-12-20", "end": "2026-12-20", "origin": "auto"},
-        {"start": "2026-12-25", "end": "2026-12-24", "origin": "manual"},
     ]))
     assert await load_paused_days(db_session) == {
         date(2026, 12, 10), date(2026, 12, 11), date(2026, 12, 12), date(2026, 12, 20),
@@ -89,12 +88,19 @@ async def test_the_pause_days_are_those_of_every_period(db_session):
     '[{"start": "10/12/2026", "end": "2026-12-11"}]',
     '[{"start": 20261210, "end": "2026-12-11"}]',
     pytest.param("[" * 100_000 + "]" * 100_000, id="nested-too-deep"),
+    # Out of bounds: the last day before the first, then periods too early and too long.
+    '[{"start": "2026-12-25", "end": "2026-12-24"}]',
+    '[{"start": "1999-12-31", "end": "2000-01-02"}]',
+    '[{"start": "2026-01-01", "end": "2027-01-02"}]',
+    '[{"start": "0001-01-01", "end": "9999-12-31"}]',
 ])
-async def test_an_unreadable_value_pauses_nothing(db_session, caplog, raw):
+async def test_an_unreadable_value_pauses_nothing_and_warns_once(db_session, monkeypatch, caplog, raw):
+    monkeypatch.setattr(streak_pauses, "_warned_values", set())
     await set_setting(db_session, STREAK_PAUSES_KEY, raw)
     with caplog.at_level(logging.WARNING, logger="mediakeeper.portal.streak_pauses"):
         assert await load_paused_days(db_session) == frozenset()
-    assert "pause days unreadable" in caplog.text
+        assert await load_paused_days(db_session) == frozenset()
+    assert caplog.text.count("pause days unreadable") == 1
 
 
 @pytest.mark.asyncio
