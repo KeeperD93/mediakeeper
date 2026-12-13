@@ -24,7 +24,7 @@ BEAT_INTERVAL_SECONDS = 600
 MIN_DOWNTIME = timedelta(hours=6)
 # How long a clock behind the last beat is given to be set right, as after a boot offline.
 CLOCK_GRACE_SECONDS = 3600
-# When watching starts. An outage over before it stopped nobody, and counting the night would
+# When watching starts. An outage over by then stopped nobody, and counting the night would
 # pause every day of a server switched off each night: no streak could ever break again.
 WATCH_DAY_START = clock_time(8)
 _ONE_DAY = timedelta(days=1)
