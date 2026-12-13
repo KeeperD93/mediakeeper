@@ -13,6 +13,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Added
 - Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
+- Maintenance — jours de pause : une coupure du serveur ne casse plus les séries.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

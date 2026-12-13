@@ -4620,7 +4620,7 @@
           "language": "Langue",
           "languageDesc": "Langue par défaut des nouveaux membres.",
           "maintenance": "Maintenance",
-          "maintenanceDesc": "Page d'attente publique pendant une coupure."
+          "maintenanceDesc": "Page d'attente publique et jours où le serveur était arrêté."
         },
         "anonymizeRequests": {
           "title": "Anonymisation des demandes",
@@ -4659,6 +4659,25 @@
           "title": "Mode maintenance",
           "desc": "Quand activé, toute la navigation portail redirige vers une page d'attente personnalisable. Les administrateurs gardent leur accès.",
           "textLabel": "Message affiché (langue actuelle)"
+        },
+        "streakPauses": {
+          "title": "Jours de pause",
+          "hint": "Les jours où le serveur était arrêté ne cassent pas les séries de jours d'affilée du portail. Un arrêt d'au moins 6 heures entre 8 h et minuit est détecté automatiquement ; une coupure peut aussi être déclarée ici.",
+          "from": "Du",
+          "to": "Au",
+          "empty": "Aucun jour de pause enregistré.",
+          "single": "Le {day}",
+          "range": "Du {start} au {end}",
+          "originManual": "Déclarée",
+          "originAuto": "Détectée",
+          "remove": "Supprimer cette période",
+          "confirmRemove": "{span} : ces jours casseront de nouveau les séries.",
+          "errors": {
+            "pause_end_before_start": "La date de fin est avant la date de début.",
+            "pause_out_of_range": "Période hors des dates permises : 90 jours d'avance au plus.",
+            "pause_too_long": "Période trop longue : un an au plus, périodes fusionnées comprises.",
+            "pause_not_found": "Cette période n'existe plus."
+          }
         },
         "donation": {
           "title": "Bouton de don",
