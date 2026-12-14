@@ -147,3 +147,32 @@ async def test_staff_who_owes_a_name_cannot_take_the_pseudo_shown_for_them(clien
     put = await client.put("/api/portal/profiles/me", json={"display_name": shown})
     assert put.status_code == 409
     assert put.json()["detail"] == "display_name_generated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("attempt", [
+    "Olivia",
+    "olivia",
+    "Оlivia",  # cyrillic O
+    "Olıvia",  # dotless i
+])
+async def test_a_member_cannot_take_the_name_a_staff_account_picked(
+    client, db_session, attempt,
+):
+    """A staff account holds its name like anyone else: nobody may read the same."""
+    await make_portal_user(
+        db_session, username=ADMIN_LOGIN, display_name="Olivia",
+        role="admin", must_set=False,
+    )
+    member, _ = await make_portal_user(
+        db_session, username="bob_signin", display_name="Bob", must_set=True,
+    )
+    client.cookies.set(PORTAL_COOKIE, portal_token(member.username))
+
+    check = await client.get(
+        "/api/portal/profiles/me/check-username", params={"name": attempt},
+    )
+    assert (check.json()["available"], check.json()["reason"]) == (False, "taken")
+    put = await client.put("/api/portal/profiles/me", json={"display_name": attempt})
+    assert put.status_code == 409
+    assert put.json()["detail"] == "display_name_taken"

@@ -33,14 +33,16 @@ async def _verdict(client, name: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_columns_follow_the_name_the_flag_and_the_role(db_session):
+async def test_columns_follow_the_name_and_the_flag(db_session):
     _, member = await make_portal_user(db_session, username="bob", display_name=chr(0xC9) + "lodie")
     assert member.display_name_key == chr(0xE9) + "lodie"
     assert member.display_name_skeleton == rules.display_name_skeleton("Elodie")  # accent folded
 
+    # A staff account holds the name it picked, like anyone else.
     _, admin = await make_portal_user(db_session, username="olivia", display_name="OliviaOps", role="admin")
     _, newcomer = await make_portal_user(db_session, username="carol", must_set=True)
-    assert (admin.display_name_key, admin.display_name_skeleton) == (None, None)
+    assert admin.display_name_key == "oliviaops"
+    assert admin.display_name_skeleton == rules.display_name_skeleton("OliviaOps")
     assert (newcomer.display_name_key, newcomer.display_name_skeleton) == (None, None)
 
     member.display_name_must_set = True  # reset by an admin
@@ -63,11 +65,12 @@ async def test_a_name_another_member_shows_is_taken(client, db_session, stored, 
 
 
 @pytest.mark.asyncio
-async def test_names_held_by_no_member_are_free(client, db_session):
+async def test_only_a_name_nobody_holds_is_free(client, db_session):
     await make_portal_user(db_session, username="olivia", display_name="OliviaOps", role="admin")
     await make_portal_user(db_session, username="dave", display_name="DaveLogin", must_set=True)
     await _login(client, db_session, username="carol", display_name="Carol")
-    assert await _verdict(client, "oliviaops") == "free"
+    # The staff name is held; the name of an account that still owes one is not.
+    assert await _verdict(client, "oliviaops") == "taken"
     assert await _verdict(client, "DaveLogin") == "free"
 
 
@@ -186,7 +189,6 @@ async def test_a_missing_profile_takes_the_admin_role_from_the_configuration(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("admin_name", "owes_a_name"), [
-    ("zed", True),  # a member shows it: the unique key would refuse it
     ("Administrateur", True),  # reserved for admins
     ("Olivia", True),  # the sign-in name, as stored for an admin
     ("0livia", True),  # reads as the sign-in name
@@ -194,6 +196,9 @@ async def test_a_missing_profile_takes_the_admin_role_from_the_configuration(
 ])
 async def test_a_former_admin_keeps_only_a_name_a_member_may_wear(db_session, admin_name, owes_a_name):
     await make_portal_user(db_session, username="bob", display_name="Zed")
+    # A name a member shows cannot reach a staff profile any more: the unique key
+    # refuses it on the way in, which test_an_admin_rename_to_a_name_in_use_is_refused
+    # reads from the admin screen.
     _, admin = await make_portal_user(db_session, username="olivia", display_name=admin_name, role="admin")
 
     result = await admin_users_actions.update_role(db_session, admin, role="viewer", admin_user_id=None)
