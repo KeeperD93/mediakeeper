@@ -48,6 +48,13 @@ async def load_library_ids(db: AsyncSession) -> dict[str, str]:
     return {row.name: str(row.lib_id) for row in rows if row.name and row.lib_id}
 
 
+async def load_library_names(db: AsyncSession) -> dict[str, str]:
+    """The name of each known library, by its Emby id: how a bonus names the libraries
+    it is limited to."""
+    rows = (await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).all()
+    return {str(row.lib_id): row.name for row in rows if row.lib_id and row.name}
+
+
 def library_id_of(libraries: dict[str, str], library_name: str | None) -> str | None:
     """The Emby id of the library a title was watched in, from the name kept on it.
 
@@ -116,12 +123,22 @@ async def get_active_multiplier(
 async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[dict]:
     """The events running at ``now`` as the daily digest lists them. ``ends_local`` is
     the end on the clock of ``zone``, without offset, shown as is to every viewer;
-    an empty ``actions`` means every action counts."""
+    an empty ``actions`` means every action counts, and an empty ``libraries`` every
+    library. The names are read only when an event running then is limited to some."""
+    events = await _running_events(db, now)
+    names = (
+        await load_library_names(db)
+        if any(limited_to_libraries(ev) for ev in events) else {}
+    )
     boosts = []
-    for ev in await _running_events(db, now):
+    for ev in events:
         actions = _limited_to(ev)
         if actions == []:
             continue  # a filter of separators only matches no action: nothing to announce
+        limited_to = limited_to_libraries(ev)
+        libraries = [names[lib_id] for lib_id in limited_to or () if lib_id in names]
+        if limited_to and not libraries:
+            continue  # every library it named is gone: it pays nothing, nothing to announce
         ends = _parse_dt(ev.ends_at)
         boosts.append({
             "id": ev.id,
@@ -131,6 +148,7 @@ async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[d
             "ends_at": ends.isoformat(timespec="seconds"),
             "ends_local": to_local(ends, zone).replace(tzinfo=None).isoformat(timespec="seconds"),
             "actions": actions or [],
+            "libraries": libraries,
         })
     return boosts
 

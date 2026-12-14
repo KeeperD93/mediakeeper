@@ -3089,6 +3089,7 @@
         "line": "{name} · XP ×{multiplier}",
         "until": "jusqu'au {date}",
         "counts": "Compte pour : {actions}",
+        "inLibraries": "Dans la bibliothèque {libraries} | Dans les bibliothèques {libraries}",
         "ends": "Jusqu'au {date} · {left}",
         "left": {
           "days": "encore {n} jour | encore {n} jours",

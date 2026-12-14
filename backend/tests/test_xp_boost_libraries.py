@@ -307,3 +307,45 @@ async def test_an_edit_of_the_actions_alone_still_needs_a_watch_action(
     )
 
     assert r.status_code == 400, r.text
+
+
+# What the daily digest announces
+
+
+async def _digest_boosts(db) -> list[dict]:
+    return await svc.active_boosts(db, T, UTC)
+
+
+async def test_the_digest_names_the_libraries_of_a_bonus(db_session):
+    await _libraries(db_session)
+    await _christmas_boost(db_session)
+
+    announced = await _digest_boosts(db_session)
+
+    assert [boost["libraries"] for boost in announced] == [[CHRISTMAS]]
+
+
+async def test_the_digest_says_nothing_of_libraries_when_every_one_counts(db_session):
+    await _libraries(db_session)
+    await _christmas_boost(db_session, libraries=None)
+
+    announced = await _digest_boosts(db_session)
+
+    assert [boost["libraries"] for boost in announced] == [[]]
+
+
+async def test_the_digest_drops_a_bonus_whose_libraries_are_all_gone(db_session):
+    """It would pay nothing: announcing it would promise XP that never comes."""
+    await _libraries(db_session)
+    await _christmas_boost(db_session, libraries=["lib-gone"])
+
+    assert await _digest_boosts(db_session) == []
+
+
+async def test_the_digest_keeps_the_libraries_it_still_knows(db_session):
+    await _libraries(db_session)
+    await _christmas_boost(db_session, libraries=[CHRISTMAS_ID, "lib-gone"])
+
+    announced = await _digest_boosts(db_session)
+
+    assert [boost["libraries"] for boost in announced] == [[CHRISTMAS]]
