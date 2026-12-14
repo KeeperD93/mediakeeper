@@ -2211,11 +2211,25 @@
       "title": "Users",
       "subtitle": "Emby and local accounts: import, activation, roles, access, audit.",
       "empty": "No user matches the current filters.",
-      "search": { "placeholder": "Search by name, username or email…" },
-      "view": { "table": "Table view", "cards": "Card view" },
+      "search": {
+        "placeholder": "Search by name, username or email…"
+      },
+      "view": {
+        "table": "Table view",
+        "cards": "Card view"
+      },
       "filters": {
-        "source": { "all": "Any source", "emby": "Emby", "local": "Local" },
-        "role": { "all": "All roles", "viewer": "User", "moderator": "Moderator", "admin": "Administrator" },
+        "source": {
+          "all": "Any source",
+          "emby": "Emby",
+          "local": "Local"
+        },
+        "role": {
+          "all": "All roles",
+          "viewer": "User",
+          "moderator": "Moderator",
+          "admin": "Administrator"
+        },
         "status": {
           "all": "Any status",
           "active": "Active",
@@ -2223,7 +2237,9 @@
           "expired": "Expired",
           "never_logged_in": "Never logged in"
         },
-        "tag": { "all": "All tags" },
+        "tag": {
+          "all": "All tags"
+        },
         "expires_soon": "Expiring soon",
         "expires_within_days": "Expires within (d)",
         "show_deleted": "Show deleted"
@@ -3448,7 +3464,8 @@
         "confirmTitle": "Are you sure?",
         "confirmText": "You won't get news about Emby, MediaKeeper, your requests and your invitations.",
         "continueWithout": "Continue without",
-        "retry": "Try again"
+        "retry": "Try again",
+        "changeLater": "You can come back to these choices at any time in your Settings, Notifications tab."
       },
       "genres": {
         "count": "No genre chosen | 1 genre chosen | {n} genres chosen",
@@ -4314,6 +4331,7 @@
         "identity": "Identity",
         "appearance": "Appearance",
         "preferences": "Preferences",
+        "notifications": "Notifications",
         "visibility": "Visibility",
         "account": "Account",
         "privacy": "Privacy"
@@ -4407,6 +4425,27 @@
       "share": {
         "copy": "Copy link",
         "copied": "Link copied"
+      },
+      "notifications": {
+        "deviceSection": "On this device",
+        "deviceHint": "Get the portal's notifications even when it is closed.",
+        "on": "Notifications are on for this device.",
+        "off": "Notifications are off for this device.",
+        "enable": "Turn notifications on",
+        "disable": "Turn off here",
+        "test": "Send a test",
+        "testSent": "Test sent to {n} device | Test sent to {n} devices",
+        "testNone": "No device could be reached.",
+        "denied": "Your browser blocks notifications for this site. Allow them in its settings, then come back here.",
+        "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
+        "unsupported": "This browser does not offer notifications here. On iPhone or iPad, add the portal to the home screen first, then open it from its icon.",
+        "devicesSection": "Your devices",
+        "devicesHint": "The devices that receive your notifications.",
+        "devicesEmpty": "No device yet.",
+        "deviceSince": "Added on {date}",
+        "unnamed": "Unknown device",
+        "forget": "Remove",
+        "forgetOne": "Remove {name}"
       }
     },
     "privacy": {

@@ -1,7 +1,7 @@
 """Portal push endpoints: the key a browser subscribes with, its box, one test."""
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from core.url_safety import safe_url
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import push
+from services.portal.push._label import device_label
 
 router = APIRouter(prefix="/push", tags=["portal-push"])
 
@@ -80,6 +81,7 @@ async def subscribe_device(
     data: DeviceBox,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
+    user_agent: str | None = Header(default=None),
 ):
     """Hold this device for the signed-in account."""
     user, _ = up
@@ -89,7 +91,9 @@ async def subscribe_device(
         endpoint=data.endpoint,
         p256dh=data.p256dh,
         auth=data.auth,
-        label=data.label,
+        # Named from what the browser announces when it sends no name of its
+        # own, so two of the person's browsers tell apart in their list.
+        label=data.label or device_label(user_agent),
     )
     await db.commit()
     return {"ok": True}
@@ -155,3 +159,44 @@ async def send_test_notification(
             gone += 1
     await db.commit()
     return {"reached": reached, "gone": gone}
+
+
+@router.get("/devices")
+async def list_devices(
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """The account's own devices.
+
+    The push address never leaves the server: it is what lets anyone speak to
+    the device, and the person does not need it to recognise their own — the
+    browser knows whether it is subscribed by asking itself.
+    """
+    user, _ = up
+    devices = await push.devices_of(db, user.id)
+    return {
+        "devices": [
+            {
+                "id": d.id,
+                "label": d.device_label,
+                "created_at": d.created_at,
+                "last_seen_at": d.last_seen_at,
+            }
+            for d in devices
+        ]
+    }
+
+
+@router.delete("/devices/{device_id}")
+async def forget_one_device(
+    device_id: int,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Forget one device from the account's own list."""
+    user, _ = up
+    if not await push.forget_device_by_id(db, user.id, device_id=device_id):
+        await db.rollback()
+        raise HTTPException(status_code=404, detail="not_found")
+    await db.commit()
+    return {"ok": True}

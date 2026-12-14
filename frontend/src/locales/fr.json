@@ -2211,11 +2211,25 @@
       "title": "Utilisateurs",
       "subtitle": "Comptes Emby et locaux : import, activation, rôles, accès, audit.",
       "empty": "Aucun utilisateur ne correspond aux filtres.",
-      "search": { "placeholder": "Rechercher par pseudo, identifiant ou email…" },
-      "view": { "table": "Vue tableau", "cards": "Vue cartes" },
+      "search": {
+        "placeholder": "Rechercher par pseudo, identifiant ou email…"
+      },
+      "view": {
+        "table": "Vue tableau",
+        "cards": "Vue cartes"
+      },
       "filters": {
-        "source": { "all": "Toute source", "emby": "Emby", "local": "Local" },
-        "role": { "all": "Tous les rôles", "viewer": "Utilisateur", "moderator": "Modérateur", "admin": "Administrateur" },
+        "source": {
+          "all": "Toute source",
+          "emby": "Emby",
+          "local": "Local"
+        },
+        "role": {
+          "all": "Tous les rôles",
+          "viewer": "Utilisateur",
+          "moderator": "Modérateur",
+          "admin": "Administrateur"
+        },
         "status": {
           "all": "Tous les statuts",
           "active": "Actifs",
@@ -2223,7 +2237,9 @@
           "expired": "Expirés",
           "never_logged_in": "Jamais connectés"
         },
-        "tag": { "all": "Tous les tags" },
+        "tag": {
+          "all": "Tous les tags"
+        },
         "expires_soon": "Expire bientôt",
         "expires_within_days": "Expire dans (j)",
         "show_deleted": "Afficher supprimés"
@@ -3448,7 +3464,8 @@
         "confirmTitle": "Êtes-vous sûr ?",
         "confirmText": "Vous ne recevrez pas les informations sur Emby, MediaKeeper, vos demandes et vos invitations.",
         "continueWithout": "Continuer sans",
-        "retry": "Réessayer"
+        "retry": "Réessayer",
+        "changeLater": "Vous pourrez revenir sur ces choix à tout moment dans vos Paramètres, onglet Notifications."
       },
       "genres": {
         "count": "Aucun genre choisi | 1 genre choisi | {n} genres choisis",
@@ -4314,6 +4331,7 @@
         "identity": "Identité",
         "appearance": "Apparence",
         "preferences": "Préférences",
+        "notifications": "Notifications",
         "visibility": "Visibilité",
         "account": "Compte",
         "privacy": "Confidentialité"
@@ -4407,6 +4425,27 @@
       "share": {
         "copy": "Copier le lien",
         "copied": "Lien copié"
+      },
+      "notifications": {
+        "deviceSection": "Sur cet appareil",
+        "deviceHint": "Recevez les notifications du portail même lorsqu’il est fermé.",
+        "on": "Notifications activées sur cet appareil.",
+        "off": "Notifications désactivées sur cet appareil.",
+        "enable": "Activer les notifications",
+        "disable": "Désactiver ici",
+        "test": "Envoyer un essai",
+        "testSent": "Essai envoyé à {n} appareil | Essai envoyé à {n} appareils",
+        "testNone": "Aucun appareil n’a pu être joint.",
+        "denied": "Votre navigateur bloque les notifications de ce site. Autorisez-les dans ses réglages, puis revenez ici.",
+        "insecure": "Les notifications demandent une adresse sécurisée (https) : elles ne sont pas possibles avec l’adresse actuelle du portail.",
+        "unsupported": "Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad, ajoutez d’abord le portail à l’écran d’accueil, puis ouvrez-le depuis son icône.",
+        "devicesSection": "Vos appareils",
+        "devicesHint": "Les appareils qui reçoivent vos notifications.",
+        "devicesEmpty": "Aucun appareil pour l’instant.",
+        "deviceSince": "Ajouté le {date}",
+        "unnamed": "Appareil inconnu",
+        "forget": "Retirer",
+        "forgetOne": "Retirer {name}"
       }
     },
     "privacy": {

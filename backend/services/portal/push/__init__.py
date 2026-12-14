@@ -20,6 +20,7 @@ from services.portal.push._store import (
     devices_of,
     drop_gone_device,
     forget_device,
+    forget_device_by_id,
     save_device,
 )
 
@@ -34,6 +35,7 @@ __all__ = [
     "encrypt_payload",
     "ensure_keys",
     "forget_device",
+    "forget_device_by_id",
     "generate_key_pair",
     "message_for",
     "read_keys",

@@ -75,6 +75,21 @@ async def devices_of(db: AsyncSession, user_id: int) -> list[PushSubscription]:
     return list(result.scalars().all())
 
 
+async def forget_device_by_id(db: AsyncSession, user_id: int, *, device_id: int) -> bool:
+    """Drop one of this account's devices, picked from its own list.
+
+    False when the account holds no such device, which is also the answer when
+    the device belongs to somebody else: one account learns nothing of another's.
+    """
+    result = await db.execute(
+        delete(PushSubscription).where(
+            PushSubscription.user_id == user_id,
+            PushSubscription.id == device_id,
+        )
+    )
+    return bool(result.rowcount)
+
+
 async def drop_gone_device(db: AsyncSession, *, endpoint: str) -> None:
     """Forget a device its push service reported gone, whoever holds it."""
     await db.execute(

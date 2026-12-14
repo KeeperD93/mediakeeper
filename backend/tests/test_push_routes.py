@@ -206,3 +206,91 @@ async def test_the_test_reaches_the_devices_side_by_side(client, admin_user, por
     assert r.status_code == 200
     assert r.json() == {"reached": 2, "gone": 0}
     assert peak == 2
+
+
+@pytest.mark.asyncio
+async def test_the_list_shows_the_devices_without_their_address(
+    client, admin_user, db_session, portal_login
+):
+    await portal_login(client)
+    await client.post("/api/portal/push/subscribe", json=_box(label="phone"))
+    await client.post("/api/portal/push/subscribe", json=_box(OTHER_ENDPOINT, label="laptop"))
+
+    r = await client.get("/api/portal/push/devices")
+
+    assert r.status_code == 200
+    devices = r.json()["devices"]
+    assert [d["label"] for d in devices] == ["phone", "laptop"]
+    assert all("endpoint" not in d for d in devices)
+    assert all(d["created_at"] for d in devices)
+
+
+@pytest.mark.asyncio
+async def test_the_list_holds_only_the_account_s_own_devices(
+    client, admin_user, db_session, make_user, portal_login
+):
+    alice = await make_user("alice", role="viewer")
+    db_session.add(
+        PushSubscription(user_id=alice.id, endpoint=OTHER_ENDPOINT, p256dh="k", auth="a")
+    )
+    await db_session.commit()
+    await portal_login(client)
+    await client.post("/api/portal/push/subscribe", json=_box(label="mine"))
+
+    r = await client.get("/api/portal/push/devices")
+
+    assert [d["label"] for d in r.json()["devices"]] == ["mine"]
+
+
+@pytest.mark.asyncio
+async def test_a_device_is_forgotten_from_the_list(client, admin_user, db_session, portal_login):
+    await portal_login(client)
+    await client.post("/api/portal/push/subscribe", json=_box())
+    device_id = (await _rows(db_session))[0].id
+
+    r = await client.delete(f"/api/portal/push/devices/{device_id}")
+
+    assert r.status_code == 200
+    assert await _rows(db_session) == []
+
+
+@pytest.mark.asyncio
+async def test_nobody_forgets_a_device_of_another_account_from_the_list(
+    client, admin_user, db_session, make_user, portal_login
+):
+    alice = await make_user("alice", role="viewer")
+    device = PushSubscription(user_id=alice.id, endpoint=OTHER_ENDPOINT, p256dh="k", auth="a")
+    db_session.add(device)
+    await db_session.commit()
+    await portal_login(client)
+
+    r = await client.delete(f"/api/portal/push/devices/{device.id}")
+
+    assert r.status_code == 404
+    assert r.json()["detail"] == "not_found"
+    assert len(await _rows(db_session)) == 1
+
+
+@pytest.mark.asyncio
+async def test_forgetting_a_device_that_never_existed_says_not_found(
+    client, admin_user, portal_login
+):
+    await portal_login(client)
+    r = await client.delete("/api/portal/push/devices/999999")
+    assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_device_is_named_from_what_its_browser_announces(
+    client, admin_user, db_session, portal_login
+):
+    await portal_login(client)
+
+    r = await client.post(
+        "/api/portal/push/subscribe",
+        json=_box(),
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36"},
+    )
+
+    assert r.status_code == 200
+    assert (await _rows(db_session))[0].device_label == "Chrome · Windows"

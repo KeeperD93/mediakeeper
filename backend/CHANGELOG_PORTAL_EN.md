@@ -19,6 +19,7 @@ This section intentionally has no date so it is not shown to users.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
+- Settings — Notifications tab: turn them on per device, send a test, list the devices.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

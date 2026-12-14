@@ -75,6 +75,7 @@
           :form="form"
           @update-field="updateField"
         />
+        <SettingsTabNotifications v-else-if="activeTab === 'notifications'" />
         <SettingsTabVisibility
           v-else-if="activeTab === 'visibility'"
           :form="form"
@@ -140,6 +141,7 @@ import SettingsHero from '@/components/portal/settings/SettingsHero.vue'
 import SettingsTabIdentity from '@/components/portal/settings/SettingsTabIdentity.vue'
 import SettingsTabAppearance from '@/components/portal/settings/SettingsTabAppearance.vue'
 import SettingsTabPreferences from '@/components/portal/settings/SettingsTabPreferences.vue'
+import SettingsTabNotifications from '@/components/portal/settings/SettingsTabNotifications.vue'
 import SettingsTabVisibility from '@/components/portal/settings/SettingsTabVisibility.vue'
 import SettingsTabAccount from '@/components/portal/settings/SettingsTabAccount.vue'
 import PrivacyTab from '@/components/portal/settings/PrivacyTab.vue'
@@ -151,6 +153,7 @@ const ALL_TABS = [
   { id: 'identity', labelKey: 'portal.settings.tabs.identity' },
   { id: 'appearance', labelKey: 'portal.settings.tabs.appearance' },
   { id: 'preferences', labelKey: 'portal.settings.tabs.preferences' },
+  { id: 'notifications', labelKey: 'portal.settings.tabs.notifications' },
   { id: 'visibility', labelKey: 'portal.settings.tabs.visibility' },
   { id: 'account', labelKey: 'portal.settings.tabs.account' },
   // Privacy is opt-in: only surfaces when the admin has enabled the
