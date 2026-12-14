@@ -15,6 +15,7 @@ from services.portal.achievements_utils import _coerce_utc
 from services.portal.exclusions import load_exclusion_entries
 from services.portal.gdpr_erased import load_erased_identities
 from services.portal.xp import COMPLETION_MARK, LINKED_ACCOUNT, WATCH_XP_ACTIONS
+from services.portal.xp_boost import load_library_ids
 
 # The former rule paid a title when its playback closed, after the title counted as watched.
 LEDGER_START_MARGIN = timedelta(hours=1)
@@ -31,6 +32,7 @@ class BonusEvent:
     starts_at: datetime
     ends_at: datetime
     action_filter: str | None
+    title_criteria: dict | None
     enabled: bool
 
 
@@ -41,6 +43,8 @@ class Context:
     ledger_start: datetime | None
     exclusions: tuple[dict, ...]
     events: tuple[BonusEvent, ...]
+    # The Emby id of each known library, by name: what a watched title keeps.
+    libraries: dict[str, str]
     erased: frozenset[str]
     zone: tzinfo
     # The accounts recalculated, deactivated or expired ones included: account id -> Emby id.
@@ -76,10 +80,11 @@ async def build_context(db: AsyncSession, as_of: datetime | None = None) -> Cont
         events=tuple(
             BonusEvent(
                 ev.id, ev.name, ev.multiplier, _coerce_utc(ev.starts_at), _coerce_utc(ev.ends_at),
-                ev.action_filter, ev.enabled,
+                ev.action_filter, ev.title_criteria, ev.enabled,
             )
             for ev in events
         ),
+        libraries=await load_library_ids(db),
         erased=await load_erased_identities(db),
         zone=await get_instance_zone(db),
         scope=dict(scope),
