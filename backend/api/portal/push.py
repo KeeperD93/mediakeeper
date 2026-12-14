@@ -1,0 +1,146 @@
+"""Portal push endpoints: the key a browser subscribes with, its box, one test."""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.portal._chat_schemas import is_storable
+from api.portal.deps import get_current_profile
+from constants.push import GONE, SENT
+from core.database import get_db
+from core.i18n import get_request_locale
+from core.rate_limit import limiter, portal_user_or_ip_key
+from core.url_safety import safe_url
+from models.portal.profile import UserProfile
+from models.user import User
+from services.portal import push
+
+router = APIRouter(prefix="/push", tags=["portal-push"])
+
+# The lengths the table holds. PostgreSQL refuses anything longer while SQLite
+# would keep it, so the bound belongs here rather than in a production incident.
+_ENDPOINT_MAX = 500
+_P256DH_MAX = 140
+_AUTH_MAX = 40
+_LABEL_MAX = 120
+
+
+class DeviceBox(BaseModel):
+    """What a browser hands over once the person allowed notifications."""
+
+    model_config = ConfigDict(extra="forbid")
+    endpoint: str = Field(..., min_length=1, max_length=_ENDPOINT_MAX)
+    p256dh: str = Field(..., min_length=1, max_length=_P256DH_MAX)
+    auth: str = Field(..., min_length=1, max_length=_AUTH_MAX)
+    label: str | None = Field(None, max_length=_LABEL_MAX)
+
+    @field_validator("endpoint")
+    @classmethod
+    def _address_is_https(cls, value: str) -> str:
+        # The address is sent back out by the server, so it is filtered on the
+        # way in as well, not only at send time.
+        if safe_url(value, schemes=["https"]) is None:
+            raise ValueError("endpoint_not_https")
+        return value
+
+    @field_validator("label")
+    @classmethod
+    def _label_is_storable(cls, value: str | None) -> str | None:
+        if value is not None and not is_storable(value):
+            raise ValueError("label_not_storable")
+        return value
+
+
+class DeviceAddress(BaseModel):
+    """The address of the device the browser speaks for."""
+
+    model_config = ConfigDict(extra="forbid")
+    endpoint: str = Field(..., min_length=1, max_length=_ENDPOINT_MAX)
+
+
+@router.get("/key")
+async def read_public_key(
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """The public half a browser needs to subscribe, and whether a send can work.
+
+    Generates this instance's pair on the very first call, so an instance where
+    nobody ever turns notifications on never holds a key it does not use.
+    """
+    keys = await push.ensure_keys(db)
+    return {"key": keys.public_raw, "ready": bool(keys.subject)}
+
+
+@router.post("/subscribe")
+@limiter.limit("20/minute", key_func=portal_user_or_ip_key)
+async def subscribe_device(
+    request: Request,
+    data: DeviceBox,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Hold this device for the signed-in account."""
+    user, _ = up
+    await push.save_device(
+        db,
+        user.id,
+        endpoint=data.endpoint,
+        p256dh=data.p256dh,
+        auth=data.auth,
+        label=data.label,
+    )
+    await db.commit()
+    return {"ok": True}
+
+
+@router.post("/unsubscribe")
+@limiter.limit("20/minute", key_func=portal_user_or_ip_key)
+async def unsubscribe_device(
+    request: Request,
+    data: DeviceAddress,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Forget this device. 404 when the account holds no such address, which
+    also keeps one account from learning about another's devices."""
+    user, _ = up
+    if not await push.forget_device(db, user.id, endpoint=data.endpoint):
+        await db.rollback()
+        raise HTTPException(status_code=404, detail="not_found")
+    await db.commit()
+    return {"ok": True}
+
+
+@router.post("/test")
+@limiter.limit("5/minute", key_func=portal_user_or_ip_key)
+async def send_test_notification(
+    request: Request,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+    locale: str = Depends(get_request_locale),
+):
+    """Push one message to every device of the account, and report what happened."""
+    user, _ = up
+    devices = await push.devices_of(db, user.id)
+    if not devices:
+        raise HTTPException(status_code=404, detail="no_device")
+
+    # Read the columns before any delete below: the rows must not be touched
+    # again once one of them is gone.
+    boxes = [(d.endpoint, d.p256dh, d.auth) for d in devices]
+    keys = await push.ensure_keys(db)
+    payload = push.message_for(push.TEST, locale, url="/portal")
+
+    reached = 0
+    gone = 0
+    for endpoint, p256dh, auth in boxes:
+        outcome = await push.send_to_device(
+            endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys
+        )
+        if outcome == SENT:
+            reached += 1
+        elif outcome == GONE:
+            await push.drop_gone_device(db, endpoint=endpoint)
+            gone += 1
+    await db.commit()
+    return {"reached": reached, "gone": gone}
