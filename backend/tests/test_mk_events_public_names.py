@@ -9,12 +9,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from constants.staff_badge import STAFF_BADGE_ADMIN
 from core.i18n import DEFAULT_LOCALE
 from core.security import hash_password
 from models.portal.event import EventStatus, MKEvent, MKEventInvitation, MKNotification
 from models.user import User
 from services.portal import mk_events_crud
-from constants.staff_badge import STAFF_BADGE_ADMIN
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.mk_events_crud import create_event, list_for_user
 from services.portal.mk_events_members import respond

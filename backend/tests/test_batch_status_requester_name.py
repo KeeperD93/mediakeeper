@@ -6,11 +6,11 @@ pseudo, admin label), to members and admins alike.
 """
 import pytest
 
+from constants.staff_badge import STAFF_BADGE_ADMIN
 from core.security import create_access_token, hash_password
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.user import User
-from constants.staff_badge import STAFF_BADGE_ADMIN
 from services.portal._pseudo_words import generate_pseudo
 
 ROUTE = "/api/portal/requests/batch-status"
