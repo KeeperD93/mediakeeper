@@ -188,6 +188,10 @@ async def create_event(db: AsyncSession, payload: dict) -> dict:
     return _serialize(ev, datetime.now(timezone.utc))
 
 
+async def get_event(db: AsyncSession, event_id: int) -> XpBoostEvent | None:
+    return await db.get(XpBoostEvent, event_id)
+
+
 async def update_event(db: AsyncSession, event_id: int, payload: dict) -> dict | None:
     ev = await db.get(XpBoostEvent, event_id)
     if not ev:

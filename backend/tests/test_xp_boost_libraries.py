@@ -254,3 +254,56 @@ async def test_the_recalculation_pays_the_bonus_to_the_same_titles(db_session):
     assert sorted((row.reference, row.xp) for row in due.targets) == [
         ("MOVIE-1:c1", 80), ("MOVIE-2:c2", 40),
     ]
+
+
+async def test_an_edit_that_says_nothing_of_the_libraries_leaves_them(
+    client, admin_user, db_session, portal_login,
+):
+    """An editor that knows nothing of the libraries cannot drop them."""
+    await _login_xp_admin(db_session, admin_user, client, portal_login)
+    created = await svc.create_event(db_session, {
+        "name": "Christmas Boost", "starts_at": T, "ends_at": T + timedelta(days=1),
+        "title_criteria": {"libraries": [CHRISTMAS_ID]},
+    })
+
+    r = await client.put(f"/api/portal/admin/xp-events/{created['id']}", json={"enabled": False})
+
+    assert r.status_code == 200, r.text
+    assert r.json()["title_criteria"] == {"libraries": [CHRISTMAS_ID]}
+    assert r.json()["enabled"] is False
+
+
+@pytest.mark.parametrize("sent", [{"libraries": []}, None])
+async def test_an_edit_clears_the_libraries_when_it_says_so(
+    client, admin_user, db_session, portal_login, sent,
+):
+    await _login_xp_admin(db_session, admin_user, client, portal_login)
+    created = await svc.create_event(db_session, {
+        "name": "Christmas Boost", "starts_at": T, "ends_at": T + timedelta(days=1),
+        "title_criteria": {"libraries": [CHRISTMAS_ID]},
+    })
+
+    r = await client.put(
+        f"/api/portal/admin/xp-events/{created['id']}", json={"title_criteria": sent},
+    )
+
+    assert r.status_code == 200, r.text
+    assert r.json()["title_criteria"] is None
+
+
+async def test_an_edit_of_the_actions_alone_still_needs_a_watch_action(
+    client, admin_user, db_session, portal_login,
+):
+    """The stored libraries count too: an edit that only narrows the actions cannot
+    leave a bonus that pays nothing."""
+    await _login_xp_admin(db_session, admin_user, client, portal_login)
+    created = await svc.create_event(db_session, {
+        "name": "Christmas Boost", "starts_at": T, "ends_at": T + timedelta(days=1),
+        "title_criteria": {"libraries": [CHRISTMAS_ID]},
+    })
+
+    r = await client.put(
+        f"/api/portal/admin/xp-events/{created['id']}", json={"action_filter": "daily_login"},
+    )
+
+    assert r.status_code == 400, r.text

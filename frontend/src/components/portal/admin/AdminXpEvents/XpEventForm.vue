@@ -54,9 +54,15 @@
                   />
                   <strong>{{ $t('portal.admin.xpEvents.allActions') }}</strong>
                 </label>
-                <label v-for="a in availableActions" :key="a" class="pt-action-row">
+                <label
+                  v-for="a in availableActions"
+                  :key="a"
+                  class="pt-action-row"
+                  :class="{ 'pt-action-row--off': isActionLocked(a) }"
+                >
                   <input
                     :checked="selectedActions.includes(a)"
+                    :disabled="isActionLocked(a)"
                     type="checkbox"
                     :value="a"
                     @change="onActionToggle(a, $event.target.checked)"
@@ -67,6 +73,35 @@
               </div>
             </div>
           </div>
+
+          <label>{{ $t('portal.admin.xpEvents.libraries') }}</label>
+          <p class="pt-field-hint">
+            {{
+              selectedLibraries.length
+                ? $t('portal.admin.xpEvents.librariesWatchOnly')
+                : $t('portal.admin.xpEvents.librariesHint')
+            }}
+          </p>
+          <div v-if="libraries.length" class="pt-action-filter">
+            <label class="pt-action-row pt-action-row--all">
+              <input
+                type="checkbox"
+                :checked="!selectedLibraries.length"
+                @change="selectedLibraries = []"
+              />
+              <strong>{{ $t('portal.admin.xpEvents.allLibraries') }}</strong>
+            </label>
+            <label v-for="lib in libraries" :key="lib.id" class="pt-action-row">
+              <input
+                :checked="selectedLibraries.includes(lib.id)"
+                type="checkbox"
+                :value="lib.id"
+                @change="onLibraryToggle(lib.id, $event.target.checked)"
+              />
+              <span>{{ lib.name }}</span>
+            </label>
+          </div>
+          <p v-else class="pt-field-hint">{{ $t('portal.admin.xpEvents.librariesEmpty') }}</p>
 
           <div class="pt-row-2">
             <div>
@@ -100,12 +135,20 @@ import { X } from 'lucide-vue-next'
 
 const form = defineModel('form', { type: Object, required: true })
 const selectedActions = defineModel('selectedActions', { type: Array, required: true })
-defineProps({
+const selectedLibraries = defineModel('selectedLibraries', { type: Array, required: true })
+const props = defineProps({
   availableActions: { type: Array, required: true },
+  libraries: { type: Array, required: true },
+  watchActions: { type: Array, required: true },
   canSave: { type: Boolean, required: true },
   isEdit: { type: Boolean, default: false },
 })
 defineEmits(['close', 'submit'])
+
+/** A library pays watched titles only: the other actions are out of reach next to one. */
+function isActionLocked(action) {
+  return selectedLibraries.value.length > 0 && !props.watchActions.includes(action)
+}
 
 function onActionToggle(action, checked) {
   const next = [...selectedActions.value]
@@ -116,6 +159,17 @@ function onActionToggle(action, checked) {
     if (idx >= 0) next.splice(idx, 1)
   }
   selectedActions.value = next
+}
+
+function onLibraryToggle(libraryId, checked) {
+  const next = selectedLibraries.value.filter(id => id !== libraryId)
+  if (checked) next.push(libraryId)
+  selectedLibraries.value = next
+  // The actions a library cannot pay are dropped with it, so the form never holds a
+  // pair the server refuses.
+  if (selectedLibraries.value.length) {
+    selectedActions.value = selectedActions.value.filter(a => props.watchActions.includes(a))
+  }
 }
 </script>
 
@@ -174,6 +228,18 @@ function onActionToggle(action, checked) {
 }
 .pt-action-row span {
   flex: 1;
+}
+.pt-action-row--off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pt-action-row--off input[type='checkbox'] {
+  cursor: not-allowed;
+}
+.pt-field-hint {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  margin: 0 0 0.35rem;
 }
 .pt-action-code {
   font-family: var(--font-mono);

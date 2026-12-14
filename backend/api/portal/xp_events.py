@@ -52,10 +52,10 @@ class XpEventUpdate(BaseModel):
     enabled: bool | None = None
 
 
-def _check_watchable(action_filter: str | None, criteria: TitleCriteria | None) -> None:
+def _check_watchable(action_filter: str | None, libraries: list[str] | None) -> None:
     """An event limited to libraries only ever pays watched titles: an action filter
     that holds none would make it pay nothing at all."""
-    if not criteria or not criteria.libraries or not action_filter:
+    if not libraries or not action_filter:
         return
     actions = {action.strip() for action in action_filter.split(",") if action.strip()}
     if not actions & WATCH_ACTIONS:
@@ -81,7 +81,7 @@ async def create_xp_event(
 ):
     if body.ends_at <= body.starts_at:
         raise HTTPException(400, "ends_at must be after starts_at")
-    _check_watchable(body.action_filter, body.title_criteria)
+    _check_watchable(body.action_filter, body.title_criteria.libraries if body.title_criteria else None)
     return await svc.create_event(db, body.model_dump())
 
 
@@ -92,11 +92,25 @@ async def update_xp_event(
     db: AsyncSession = Depends(get_db),
     _=Depends(require_admin),
 ):
-    _check_watchable(body.action_filter, body.title_criteria)
+    # An absent criterion is left as it stands, so an editor that knows nothing of the
+    # libraries cannot drop them; an empty list is how they are cleared. The check needs
+    # the pair as it will stand, hence the stored side of whichever field is left out.
+    stored = await svc.get_event(db, event_id)
+    if stored is None:
+        raise HTTPException(404, "Event not found")
+    sent = body.model_dump(exclude_unset=True)
+    libraries = (
+        body.title_criteria.libraries if body.title_criteria
+        else None if "title_criteria" in sent
+        else (stored.title_criteria or {}).get("libraries")
+    )
+    _check_watchable(sent.get("action_filter", stored.action_filter), libraries)
     payload = {
         k: v for k, v in body.model_dump().items()
-        if v is not None or k in ("description", "action_filter", "title_criteria")
+        if v is not None or k in ("description", "action_filter")
     }
+    if "title_criteria" in sent:
+        payload["title_criteria"] = sent["title_criteria"]
     try:
         result = await svc.update_event(db, event_id, payload)
     except ValueError as e:
