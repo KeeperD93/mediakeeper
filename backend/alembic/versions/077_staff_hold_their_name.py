@@ -41,7 +41,10 @@ def upgrade() -> None:
     if context.is_offline_mode():
         return
     # Imported only here: a fresh install runs no profile row through this.
-    from services.portal.display_name_text import display_name_key, display_name_skeleton
+    from services.portal.display_name_text import (
+        display_name_key,
+        display_name_skeleton,
+    )
 
     bind = op.get_bind()
     rows = _rows(bind)
