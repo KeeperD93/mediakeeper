@@ -21,6 +21,7 @@ from services.settings._kv import set_settings_map
 
 ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
 OTHER_ENDPOINT = "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"
+THIRD_ENDPOINT = "https://push.example.net/push/5mW8nK2qT7bY1xV4cZ6hJ3sA9dE0rLpQ"
 AUTH = b64url_encode(b"0123456789abcdef")
 P256DH = b64url_encode(b"\x04" + b"\x01" * 64)
 
@@ -174,3 +175,33 @@ async def test_the_message_is_written_in_the_reader_s_own_language(
     )])
 
     assert "is now available" in send.await_args.kwargs["payload"]["body"]
+
+
+@pytest.mark.asyncio
+async def test_a_send_that_breaks_leaves_the_next_reader_served(
+    db_session, reader, make_user, monkeypatch
+):
+    """One reader's failure takes neither the batch nor its own writes along."""
+    bob = await make_user("bob", role="user")
+    db_session.add(PushSubscription(
+        user_id=bob.id, endpoint=THIRD_ENDPOINT, p256dh=P256DH, auth=AUTH,
+        device_label="Another browser",
+    ))
+    await db_session.commit()
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    send = AsyncMock(side_effect=[SENT, GONE, SENT])
+    monkeypatch.setattr(_dispatch, "send_to_device", send)
+    # Breaks for the first reader only, once its gone device was already dropped.
+    monkeypatch.setattr(_dispatch, "stamp_reached", AsyncMock(side_effect=[RuntimeError("db"), None]))
+
+    await _dispatch._deliver([
+        _dispatch._Queued(user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD),
+        _dispatch._Queued(user_id=bob.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD),
+    ])
+
+    # The second reader was served all the same...
+    assert send.await_count == 3
+    # ... and the first reader's dropped device came back with the rollback.
+    assert {d.endpoint for d in await _devices(db_session)} == {
+        ENDPOINT, OTHER_ENDPOINT, THIRD_ENDPOINT,
+    }
