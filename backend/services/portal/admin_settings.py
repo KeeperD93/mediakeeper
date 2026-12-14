@@ -15,6 +15,7 @@ import re
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.push import PUSH_ENABLED_SETTING, VAPID_SUBJECT_SETTING
 from constants.quota import QUOTA_AUTO_DEFAULTS, QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from core.i18n import normalize_locale
 from models.settings import Setting
@@ -40,9 +41,8 @@ PORTAL_SETTING_FLAGS: dict[str, bool] = {
     "quota.auto.enabled": True,
     # Instance-wide switch for notifications pushed to phones and browsers.
     # ON by default: nothing leaves anyway until a member allows their own
-    # device. Turning it off stops every send, the test one included. Key
-    # name in ``constants.push`` (PUSH_ENABLED_SETTING), read by the sender.
-    "portal.push.enabled": True,
+    # device. Turning it off stops every send, the test one included.
+    PUSH_ENABLED_SETTING: True,
 }
 
 PORTAL_SETTING_INTS: dict[str, tuple[int, int, int]] = {
@@ -96,7 +96,7 @@ PORTAL_SETTING_FREETEXT: dict[str, tuple[str, int]] = {
     # (RFC 8292 ``sub``). Blank falls back to the portal's own origin. Its form
     # is checked by the admin route, which refuses anything but a mail address
     # or an https page.
-    "portal.push.subject": ("", 200),
+    VAPID_SUBJECT_SETTING: ("", 200),
     "portal.donation.url": ("", 500),
     # Optional custom label for the operator's donation button; blank falls
     # back to the translated default on the frontend.

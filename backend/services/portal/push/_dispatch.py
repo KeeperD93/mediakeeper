@@ -117,6 +117,8 @@ async def _deliver(queued: list[_Queued]) -> None:
                 await _deliver_one(db, item, keys)
             except Exception as exc:
                 logger.error("[PUSH] Could not send a %s notification: %s", item.kind, exc)
+                # Whatever it had written stays out of the next reader's commit.
+                await db.rollback()
 
 
 async def _language_of(db: AsyncSession, user_id: int) -> str:
