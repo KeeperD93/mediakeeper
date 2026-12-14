@@ -7,6 +7,7 @@ import pytest
 from models.playback_stats import PlaybackSession
 from services.portal.achievements_local_time import (
     LOCAL_TIME_RULES,
+    gourmet,
     local_plays,
     new_year_rows,
 )
@@ -108,6 +109,20 @@ def test_summer(moment, genres, in_utc, in_paris):
     assert _values("secret_summer", [_row(moment, genres=genres)]) == (in_utc, in_paris)
 
 
+@pytest.mark.parametrize(
+    ("condition", "moment", "genres"),
+    [
+        ("secret_friday13", _at(2026, 2, 13, 12, 0), "Horror"),
+        ("secret_summer", _at(2026, 7, 15, 12, 0), "Adventure"),
+    ],
+)
+@pytest.mark.parametrize("item_type", ["Episode", "Video"])
+def test_genre_trophies_count_movies_only(condition, moment, genres, item_type):
+    """Their descriptions name a movie: an episode or a home video of the genre counts for nothing."""
+    assert _values(condition, [_row(moment, genres=genres)]) == (1, 1)
+    assert _values(condition, [_row(moment, genres=genres, item_type=item_type)]) == (0, 0)
+
+
 def test_half_hour_zones_keep_their_minutes():
     kolkata = ZoneInfo("Asia/Kolkata")
     rule = LOCAL_TIME_RULES["secret_countdown"]
@@ -140,7 +155,7 @@ def test_naive_starts_are_utc_and_rows_without_a_start_are_left_out():
 def test_a_date_at_the_edge_of_the_calendar_breaks_no_rule(zone, moment):
     plays = local_plays([_row(moment)], ZoneInfo(zone))
     assert plays[0].at == moment
-    for rule in LOCAL_TIME_RULES.values():
+    for rule in (*LOCAL_TIME_RULES.values(), gourmet):
         rule(plays)
 
 

@@ -92,8 +92,8 @@ async def get_contributors(
     #
     # Privacy boundary: expose the contributor's chosen
     # portal pseudo or the localized anonymous alias — never the raw
-    # Emby ``User.username`` (read only to keep a staff login hidden, and
-    # for the gate on ``is_active``). No admin caller reuses this function
+    # Emby ``User.username``, joined here only for the gate on
+    # ``is_active``. No admin caller reuses this function
     # today (audited 2026-05-12); admin moderation paths must keep
     # raw fields by querying directly.
     rows = (await db.execute(
@@ -105,7 +105,6 @@ async def get_contributors(
             UserProfile.avatar_custom_path,
             UserProfile.level,
             UserProfile.role,
-            User.username,
         )
         .join(User, User.id == UserListContributor.user_id)
         .join(UserProfile, UserProfile.user_id == UserListContributor.user_id)
@@ -120,9 +119,7 @@ async def get_contributors(
     return [
         {
             "user_id": c.user_id,
-            "username": public_display_name(
-                display_name, must_set, c.user_id, lang, role=role, login=login,
-            ),
+            "username": public_display_name(display_name, must_set, c.user_id, lang),
             "badge": staff_badge(role),
             "avatar_url": resolve_avatar_url(avatar_url, avatar_custom_path),
             "level": level or 1,
@@ -130,7 +127,7 @@ async def get_contributors(
             "muted": c.muted,
             "added_at": c.added_at.isoformat() if c.added_at else None,
         }
-        for c, display_name, must_set, avatar_url, avatar_custom_path, level, role, login in rows
+        for c, display_name, must_set, avatar_url, avatar_custom_path, level, role in rows
     ]
 
 
@@ -162,10 +159,8 @@ async def get_history(
             UserProfile.display_name,
             UserProfile.display_name_must_set,
             UserProfile.role,
-            User.username,
         )
         .outerjoin(UserProfile, UserProfile.user_id == UserListHistory.user_id)
-        .outerjoin(User, User.id == UserListHistory.user_id)
         .where(UserListHistory.list_id == list_id)
         .order_by(UserListHistory.created_at.desc())
         .limit(min(limit, 500))
@@ -177,15 +172,13 @@ async def get_history(
             "title": h.title, "extra": h.extra or {},
             "user_id": h.user_id,
             "username": (
-                public_display_name(
-                    display_name, must_set, h.user_id, lang, role=role, login=login,
-                )
+                public_display_name(display_name, must_set, h.user_id, lang)
                 if h.user_id is not None else None
             ),
             "badge": staff_badge(role),
             "created_at": h.created_at.isoformat() if h.created_at else None,
         }
-        for h, display_name, must_set, role, login in rows
+        for h, display_name, must_set, role in rows
     ]
     return await localize_titles(db, items, locale)
 

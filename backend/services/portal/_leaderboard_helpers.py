@@ -145,6 +145,7 @@ def build_entry(
         "display_name": resolve_display_name(effective, row.user_id, lang),
         "badge": staff_badge(prof.role) if prof else None,
         "avatar_url": _resolve_avatar_url(prof) if prof else None,
+        "avatar_effect": prof.avatar_effect if prof else None,
         "level": p_level,
         "tier": tier_for_level(p_level),
         "title_key": title_for_level(p_level),

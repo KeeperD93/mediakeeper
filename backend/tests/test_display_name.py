@@ -42,20 +42,18 @@ def test_staff_badge_marks_admins_only():
         assert staff_badge(role) is None
 
 
-def test_public_name_keeps_a_staff_pseudo():
-    assert public_display_name("Bob", False, 99, "fr", role="admin", login="bob_signin") == "Bob"
+@pytest.mark.parametrize("stored", ["Bob", "bob_signin", " BOB_SIGNIN "])
+def test_public_name_keeps_a_name_its_owner_picked(stored):
+    """A picked name is shown verbatim, the sign-in name included: the profile of
+    an account that never picked one carries the flag instead."""
+    assert public_display_name(stored, False, 99, "fr") == stored.strip()
 
 
-@pytest.mark.parametrize("stored", ["bob_signin", " BOB_SIGNIN "])
-def test_public_name_never_shows_a_staff_login(stored):
-    out = public_display_name(stored, False, 99, "en", role="admin", login="bob_signin")
-    assert out == generate_pseudo(99, "en")
+@pytest.mark.parametrize("stored", ["Bob", "bob_signin", None])
+def test_public_name_falls_back_while_the_name_is_owed(stored):
+    assert public_display_name(stored, True, 99, "fr") == generate_pseudo(99, "fr")
 
 
-def test_public_name_keeps_a_member_name_equal_to_its_login():
-    out = public_display_name("bob_signin", False, 99, "fr", role="viewer", login="bob_signin")
-    assert out == "bob_signin"
-
-
-def test_public_name_falls_back_while_the_pseudo_is_unset():
-    assert public_display_name("Bob", True, 99, "fr", role="admin") == generate_pseudo(99, "fr")
+def test_public_name_follows_the_viewer_language_for_the_fallback_only():
+    assert public_display_name("Bob", True, 99, "en") == generate_pseudo(99, "en")
+    assert public_display_name("Bob", False, 99, "en") == "Bob"

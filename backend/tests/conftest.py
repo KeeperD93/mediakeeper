@@ -38,6 +38,9 @@ from models.base import Base  # noqa: E402
 from models.portal.profile import UserProfile  # noqa: E402
 from models.user import User  # noqa: E402
 
+# Collected from here: the cheap-hash fixtures of the suite.
+from tests._bcrypt_fixtures import _cheap_bcrypt, real_gensalt  # noqa: E402,F401
+
 
 def _without_lone_surrogates(value):
     if isinstance(value, str):
@@ -176,6 +179,16 @@ def _reset_update_check_cache():
 
 
 @pytest.fixture(autouse=True)
+def _reset_daily_digest_cache():
+    """Drop the cached daily digest payloads between tests: user ids restart with
+    each test database, so a payload one test leaves would answer the next."""
+    from services.portal import daily_digest_cache as _dd_cache
+    _dd_cache.clear_cache()
+    yield
+    _dd_cache.clear_cache()
+
+
+@pytest.fixture(autouse=True)
 def _reset_diagnostic_log_sentinels():
     """Restore the WARN-once cooldown sentinels to their module-init
     value (-inf) between tests. The CSRF middleware and the WS
@@ -206,17 +219,23 @@ def _reset_chat_ws_registries():
 
 @pytest.fixture(autouse=True)
 def _reset_watch_measurement_memory():
-    """Forget the library resume settings and the saving devices seen by the
-    watch-time collector, so what a test sets never changes how another measures."""
+    """Forget the library resume settings, what the watch-time collector learned of
+    the players and the hours it holds, so what a test sets never changes how another measures."""
+    from services.stats_collector import _held_hours as _hh
     from services.stats_collector import _player_reports as _pr
     from services.stats_collector import _resume_zones as _rz
-    _rz._zones.clear()
-    _rz._read_at = None
-    _pr._saving_devices.clear()
+
+    def forget() -> None:
+        _rz._zones.clear()
+        _rz._read_at = None
+        _pr._writers.clear()
+        _pr._last_stored.clear()
+        _pr._saving_devices.clear()
+        _hh._held.clear()
+
+    forget()
     yield
-    _rz._zones.clear()
-    _rz._read_at = None
-    _pr._saving_devices.clear()
+    forget()
 
 
 @pytest_asyncio.fixture

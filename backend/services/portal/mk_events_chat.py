@@ -45,7 +45,6 @@ async def list_messages(
             UserProfile.display_name,
             UserProfile.display_name_must_set,
             UserProfile.role,
-            User.username,
         )
         .join(User, User.id == MKEventMessage.user_id, isouter=True)
         .join(UserProfile, UserProfile.user_id == User.id, isouter=True)
@@ -56,8 +55,8 @@ async def list_messages(
     # ``user_id`` is nullable since migration 041 (``ON DELETE SET NULL``):
     # surface a ``user_deleted`` flag so the frontend can render the
     # "Deleted user" placeholder, mirroring ``chat_presenters.serialize_message``.
-    # ``User.username`` is selected only to keep a staff login hidden — accounts
-    # that have not picked a portal pseudo render as the anonymous alias.
+    # Accounts that have not picked a portal pseudo render as the anonymous
+    # alias, staff included: their profile carries the flag.
     return {"items": [
         {
             "id": m.id,
@@ -65,16 +64,14 @@ async def list_messages(
             "username": (
                 None
                 if m.user_id is None
-                else public_display_name(
-                    display, must_set, m.user_id, lang, role=role, login=login,
-                )
+                else public_display_name(display, must_set, m.user_id, lang)
             ),
             "badge": staff_badge(role),
             "user_deleted": m.user_id is None,
             "content": m.content,
             "sent_at": m.sent_at.isoformat() if m.sent_at else None,
         }
-        for m, display, must_set, role, login in rows
+        for m, display, must_set, role in rows
     ]}
 
 

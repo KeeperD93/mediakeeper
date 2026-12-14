@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.chat import ChatMessage
 from models.portal.profile import UserProfile
-from models.user import User
 from services.portal._display_name import (
     public_display_name,
     resolve_display_name,
@@ -33,18 +32,16 @@ async def chat_authors(
                 UserProfile.display_name,
                 UserProfile.display_name_must_set,
                 UserProfile.role,
-                User.username,
             )
-            .join(User, User.id == UserProfile.user_id)
             .where(UserProfile.user_id.in_(ids))
         )
     ).all()
     authors = {
         uid: (
-            public_display_name(name, must_set, uid, lang, role=role, login=login),
+            public_display_name(name, must_set, uid, lang),
             staff_badge(role),
         )
-        for uid, name, must_set, role, login in rows
+        for uid, name, must_set, role in rows
     }
     # Users without a profile row (rare — migration drift) get the generated pseudo.
     for uid in ids:

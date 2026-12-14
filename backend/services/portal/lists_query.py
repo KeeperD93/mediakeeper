@@ -199,15 +199,14 @@ async def _serialize_lists_batch(
     )).all())
 
     owners = {
-        uid: (name, must_set, role, login)
-        for uid, name, must_set, role, login in (await db.execute(
+        uid: (name, must_set, role)
+        for uid, name, must_set, role in (await db.execute(
             select(
                 UserProfile.user_id,
                 UserProfile.display_name,
                 UserProfile.display_name_must_set,
                 UserProfile.role,
-                User.username,
-            ).join(User, User.id == UserProfile.user_id).where(
+            ).where(
                 UserProfile.user_id.in_(owner_ids),
                 UserProfile.account_active.is_(True),
                 UserProfile.deleted_at.is_(None),
@@ -268,17 +267,15 @@ async def _serialize_list(
                 UserProfile.display_name,
                 UserProfile.display_name_must_set,
                 UserProfile.role,
-                User.username,
             )
-            .join(User, User.id == UserProfile.user_id)
             .where(
                 UserProfile.user_id == lst.user_id,
                 UserProfile.account_active.is_(True),
                 UserProfile.deleted_at.is_(None),
             )
         )).first()
-    owner_display_name, owner_must_set, owner_role, owner_login = (
-        owner if owner else (None, True, None, None)
+    owner_display_name, owner_must_set, owner_role = (
+        owner if owner else (None, True, None)
     )
     if posters is _UNSET:
         posters = (await db.execute(
@@ -292,7 +289,6 @@ async def _serialize_list(
         "owner_id": lst.user_id,
         "owner_username": public_display_name(
             owner_display_name, owner_must_set, lst.user_id, lang,
-            role=owner_role, login=owner_login,
         ),
         "owner_badge": staff_badge(owner_role),
         "is_owner": lst.user_id == user_id,

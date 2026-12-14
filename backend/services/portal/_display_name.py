@@ -12,12 +12,14 @@ revealing the underlying identifier. Admin endpoints keep the raw Emby
 Per-viewer localization only covers the *generated* pseudo. Once a user
 confirms or types a display name it is stored verbatim and shown as-is to
 every viewer — so a pseudo confirmed from the first-login modal keeps the
-language it was generated in (an EN viewer may then see the FR form). No
-raw login is ever exposed either way.
+language it was generated in (an EN viewer may then see the FR form).
 
-Staff accounts follow the same rule and carry a ``badge`` beside the pseudo
-(:func:`staff_badge`). Their sign-in name is never shown, even when stored as
-their pseudo: older provisioning copied it there without the owner choosing it.
+Staff accounts follow the same rule and carry a ``badge`` beside their name
+(:func:`staff_badge`). A name they never picked is theirs in storage only:
+provisioning once copied the sign-in name there, so the profile carries the
+"still owes a name" flag and every surface renders the generated pseudo. A
+name they did pick is shown verbatim, their sign-in name included if that is
+what they chose.
 """
 from __future__ import annotations
 
@@ -55,21 +57,10 @@ def public_display_name(
     must_set: bool | None,
     user_id: int,
     lang: str = "fr",
-    *,
-    role: str | None = None,
-    login: str | None = None,
 ) -> str:
     """Name other viewers see for a stored profile name.
 
-    ``login`` is the account's sign-in name: a staff pseudo equal to it is
-    treated as never picked and replaced by the generated pseudo.
+    One rule for members and staff alike: a profile that still owes a name
+    shows the generated pseudo, whatever sits in storage.
     """
-    chosen = None if must_set else display_name
-    if (
-        chosen
-        and login
-        and staff_badge(role)
-        and chosen.strip().casefold() == login.strip().casefold()
-    ):
-        chosen = None
-    return resolve_display_name(chosen, user_id, lang)
+    return resolve_display_name(None if must_set else display_name, user_id, lang)

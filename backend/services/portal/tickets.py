@@ -316,7 +316,6 @@ async def _load_user_summaries(
             "display_name": (
                 public_display_name(
                     profile.display_name, profile.display_name_must_set, user.id, lang,
-                    role=role, login=user.username,
                 )
                 if profile else resolve_display_name(None, user.id, lang)
             ),

@@ -29,14 +29,15 @@ from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, porta
 
 ADMIN_LOGIN = "alice_signin"
 
-# (stored pseudo, chosen): a login stored by old provisioning is not a choice.
+# (stored pseudo, chosen): a login stored by old provisioning is not a choice,
+# and such a profile carries the "still owes a name" flag since migration 076.
 ADMIN_NAMES = [(ADMIN_LOGIN, False), ("Alice", True)]
 
 
-async def _admin_and_member(db_session, stored: str):
+async def _admin_and_member(db_session, stored: str, chosen: bool = True):
     admin, _ = await make_portal_user(
         db_session, username=ADMIN_LOGIN, display_name=stored, role="admin",
-        emby_user_id=None,
+        emby_user_id=None, must_set=not chosen,
     )
     member, _ = await make_portal_user(db_session, username="bob_signin", display_name="Bob")
     return admin, member
@@ -49,7 +50,7 @@ def _expected(admin, stored: str, chosen: bool) -> str:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("stored", "chosen"), ADMIN_NAMES)
 async def test_chat_history_and_send(db_session, stored, chosen):
-    admin, member = await _admin_and_member(db_session, stored)
+    admin, member = await _admin_and_member(db_session, stored, chosen)
     room = ChatRoom(type="lounge", name="lounge")
     db_session.add(room)
     await db_session.commit()
@@ -75,7 +76,7 @@ async def test_chat_history_and_send(db_session, stored, chosen):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("stored", "chosen"), ADMIN_NAMES)
 async def test_event_room_chat(db_session, stored, chosen):
-    admin, member = await _admin_and_member(db_session, stored)
+    admin, member = await _admin_and_member(db_session, stored, chosen)
     event = MKEvent(
         creator_user_id=member.id, title="Test Movie night", kind="private",
         tmdb_ids=[1], scheduled_at=datetime.now(UTC),
@@ -100,7 +101,7 @@ async def test_event_room_chat(db_session, stored, chosen):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("stored", "chosen"), ADMIN_NAMES)
 async def test_ticket_thread_seen_by_its_requester(client, db_session, stored, chosen):
-    admin, member = await _admin_and_member(db_session, stored)
+    admin, member = await _admin_and_member(db_session, stored, chosen)
     created = await ticket_svc.create_ticket(db_session, member.id, {
         "media_title": "Test Movie", "media_type": "movie",
         "issue_type": "audio", "description": "No sound",
@@ -123,7 +124,7 @@ async def test_ticket_thread_seen_by_its_requester(client, db_session, stored, c
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("stored", "chosen"), ADMIN_NAMES)
 async def test_list_contributors_and_history(db_session, stored, chosen):
-    admin, member = await _admin_and_member(db_session, stored)
+    admin, member = await _admin_and_member(db_session, stored, chosen)
     lst = UserList(user_id=member.id, name="Weekend", privacy=PRIVACY_COLLABORATIVE)
     db_session.add(lst)
     await db_session.commit()
@@ -145,7 +146,7 @@ async def test_list_contributors_and_history(db_session, stored, chosen):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("stored", "chosen"), ADMIN_NAMES)
 async def test_list_owner_on_detail_and_public_feed(client, db_session, stored, chosen):
-    admin, member = await _admin_and_member(db_session, stored)
+    admin, member = await _admin_and_member(db_session, stored, chosen)
     lst = UserList(user_id=admin.id, name="Staff picks", privacy=PRIVACY_COLLABORATIVE)
     db_session.add(lst)
     await db_session.commit()

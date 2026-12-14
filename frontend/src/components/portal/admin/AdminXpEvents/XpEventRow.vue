@@ -17,6 +17,16 @@
     <div class="pt-xp-info">
       <div class="pt-xp-name">{{ ev.name }}</div>
       <div class="pt-xp-dates">{{ formatDate(ev.starts_at) }} → {{ formatDate(ev.ends_at) }}</div>
+      <div v-if="eventLibraries.length" class="pt-xp-filters">
+        <span
+          v-for="lib in eventLibraries"
+          :key="lib.id"
+          class="pt-xp-filter pt-xp-filter--library"
+          :title="$t('portal.admin.xpEvents.libraries')"
+        >
+          {{ lib.name || $t('portal.admin.xpEvents.libraryGone') }}
+        </span>
+      </div>
       <div v-if="ev.action_filter" class="pt-xp-filters">
         <span
           v-for="a in ev.action_filter
@@ -42,13 +52,20 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
 
-defineProps({
+const props = defineProps({
   ev: { type: Object, required: true },
   formatDate: { type: Function, required: true },
+  // The name of each known library, by Emby id; one missing was dropped from the media server.
+  libraryNames: { type: Object, default: () => ({}) },
 })
 defineEmits(['edit', 'remove'])
+
+const eventLibraries = computed(() =>
+  (props.ev.title_criteria?.libraries || []).map(id => ({ id, name: props.libraryNames[id] })),
+)
 </script>
 
 <style scoped>
@@ -108,6 +125,10 @@ defineEmits(['edit', 'remove'])
   border-radius: var(--radius-sm);
   font-size: var(--text-2xs);
   font-weight: var(--font-medium);
+}
+.pt-xp-filter--library {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
 }
 .pt-icon-btn {
   background: none;
