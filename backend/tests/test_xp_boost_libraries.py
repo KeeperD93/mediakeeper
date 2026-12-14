@@ -105,7 +105,7 @@ async def test_an_unknown_library_id_pays_nothing_extra(db_session):
     assert [paid for _, _, paid in await watch_rows(db_session)] == [40]
 
 
-# --- The admin settings behind the rule ---
+# The admin settings behind the rule
 
 
 async def test_the_libraries_offered_hold_movies_or_episodes(db_session):
@@ -204,7 +204,7 @@ async def test_the_same_refusal_on_an_edit(client, admin_user, db_session, porta
     assert r.status_code == 400, r.text
 
 
-# --- The recalculation applies the same rule ---
+# The recalculation applies the same rule
 
 
 async def test_the_recalculation_pays_the_bonus_to_the_same_titles(db_session):
