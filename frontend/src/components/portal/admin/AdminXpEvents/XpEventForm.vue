@@ -213,8 +213,10 @@ function onLibraryToggle(libraryId, checked) {
   color: var(--text-primary) !important;
   margin: 0 !important;
 }
-.pt-action-row:hover {
-  background: rgb(var(--accent-rgb), 0.08);
+@media (hover: hover) {
+  .pt-action-row:hover {
+    background: rgb(var(--accent-rgb), 0.08);
+  }
 }
 .pt-action-row--all {
   border-bottom: 1px solid var(--border);
@@ -230,7 +232,7 @@ function onLibraryToggle(libraryId, checked) {
   flex: 1;
 }
 .pt-action-row--off {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 .pt-action-row--off input[type='checkbox'] {
@@ -240,6 +242,11 @@ function onLibraryToggle(libraryId, checked) {
   font-size: var(--text-2xs);
   color: var(--text-muted);
   margin: 0 0 0.35rem;
+}
+@media (max-width: 767px) {
+  .pt-action-row {
+    min-height: 44px;
+  }
 }
 .pt-action-code {
   font-family: var(--font-mono);
