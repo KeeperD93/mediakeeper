@@ -123,6 +123,8 @@ export function boostView(boost, now = Date.now()) {
       key: `portal.dailyDigest.boost.actions.${action}`,
       action,
     })),
+    // Empty when the bonus counts every library.
+    libraries: boost.libraries || [],
   }
 }
 

@@ -17,7 +17,7 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - Help — starter articles also in English.
 - First sign-in — step-by-step guide (username, profile, notifications, animated help).
-- Today's digest — running XP boosts: multiplier, end and actions that count.
+- Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
 
 ### Changed
