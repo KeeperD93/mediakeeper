@@ -38,6 +38,11 @@ PORTAL_SETTING_FLAGS: dict[str, bool] = {
     # Master switch for the nightly engagement-based auto quota recompute.
     # ON by default; still a no-op unless users are in auto mode.
     "quota.auto.enabled": True,
+    # Instance-wide switch for notifications pushed to phones and browsers.
+    # ON by default: nothing leaves anyway until a member allows their own
+    # device. Turning it off stops every send, the test one included. Key
+    # name in ``constants.push`` (PUSH_ENABLED_SETTING), read by the sender.
+    "portal.push.enabled": True,
 }
 
 PORTAL_SETTING_INTS: dict[str, tuple[int, int, int]] = {
@@ -87,6 +92,11 @@ PORTAL_SETTING_STRINGS: dict[str, str] = {
 # "support" panel surfaced to every portal user once the operator turns
 # on ``portal.donation.enabled``.
 PORTAL_SETTING_FREETEXT: dict[str, tuple[str, int]] = {
+    # Who a push service may reach the operator at, signed into every message
+    # (RFC 8292 ``sub``). Blank falls back to the portal's own origin. Its form
+    # is checked by the admin route, which refuses anything but a mail address
+    # or an https page.
+    "portal.push.subject": ("", 200),
     "portal.donation.url": ("", 500),
     # Optional custom label for the operator's donation button; blank falls
     # back to the translated default on the frontend.

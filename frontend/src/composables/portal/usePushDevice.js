@@ -15,6 +15,10 @@ import { NOTIFY_STATE } from '@/constants/portalOnboarding'
 const registered = ref(false)
 const devices = ref([])
 const busy = ref(false)
+// Whether the instance itself can send: its administrator may have turned
+// notifications off, and an instance behind no configured address has nothing
+// to sign with. `null` until the portal has been asked.
+const instanceReady = ref(null)
 
 /** The application server key travels as base64url; subscribe() wants bytes. */
 function keyToBytes(raw) {
@@ -35,6 +39,19 @@ export function usePushDevice() {
   const { apiGet, apiPost, apiDelete } = useApi()
   const { state, request } = useBrowserNotifications()
 
+  /** The public key to subscribe with, and what the instance says of itself. */
+  async function readKey() {
+    const answer = await apiGet('/api/portal/push/key')
+    instanceReady.value = Boolean(answer?.ready)
+    return answer?.key || ''
+  }
+
+  /** Whether a message can leave this instance at all. */
+  async function checkInstance() {
+    await readKey()
+    return instanceReady.value
+  }
+
   /** Whether this browser already handed its box over. */
   async function refresh() {
     registered.value = Boolean(await currentSubscription())
@@ -51,15 +68,15 @@ export function usePushDevice() {
   async function registerCurrentDevice() {
     busy.value = true
     try {
-      const answer = await apiGet('/api/portal/push/key')
-      if (!answer?.key) return false
+      const key = await readKey()
+      if (!key) return false
 
       const registration = await navigator.serviceWorker.ready
       const subscription =
         (await registration.pushManager.getSubscription()) ||
         (await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: keyToBytes(answer.key),
+          applicationServerKey: keyToBytes(key),
         }))
 
       const box = subscription.toJSON()
@@ -135,6 +152,8 @@ export function usePushDevice() {
     registered,
     devices,
     busy,
+    instanceReady,
+    checkInstance,
     refresh,
     enable,
     registerCurrentDevice,

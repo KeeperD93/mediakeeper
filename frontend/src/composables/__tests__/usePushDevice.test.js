@@ -57,6 +57,39 @@ beforeEach(() => {
   apiDelete.mockResolvedValue({ ok: true })
 })
 
+describe('what the instance says of itself', () => {
+  it('reads an instance that cannot send', async () => {
+    browser()
+    apiGet.mockResolvedValue({ key: KEY, ready: false })
+    const push = await load()
+
+    expect(await push.checkInstance()).toBe(false)
+    expect(push.instanceReady.value).toBe(false)
+    expect(apiGet).toHaveBeenCalledWith('/api/portal/push/key')
+  })
+
+  it('reads an instance that can', async () => {
+    browser()
+    apiGet.mockResolvedValue({ key: KEY, ready: true })
+    const push = await load()
+
+    expect(await push.checkInstance()).toBe(true)
+    expect(push.instanceReady.value).toBe(true)
+  })
+
+  it('learns it from the key it asks for before subscribing', async () => {
+    browser()
+    apiGet.mockResolvedValue({ key: KEY, ready: false })
+    const push = await load()
+
+    await push.enable()
+
+    // The box is still handed over: it will serve the day sending is back on.
+    expect(push.instanceReady.value).toBe(false)
+    expect(apiPost).toHaveBeenCalled()
+  })
+})
+
 describe('turning notifications on for this device', () => {
   it('asks the browser, subscribes it, and hands the box over', async () => {
     const { pushManager } = browser()

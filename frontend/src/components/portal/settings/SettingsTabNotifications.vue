@@ -5,7 +5,10 @@
     </h3>
     <p class="pt-settings-section-sub">{{ $t('portal.settings.notifications.deviceHint') }}</p>
 
-    <p v-if="unavailable" class="pt-settings-hint">
+    <p v-if="instanceReady === false" class="pt-settings-hint">
+      {{ $t('portal.settings.notifications.instanceOff') }}
+    </p>
+    <p v-else-if="unavailable" class="pt-settings-hint">
       {{ $t(`portal.settings.notifications.${state}`) }}
     </p>
 
@@ -96,6 +99,8 @@ const {
   registered,
   devices,
   busy,
+  instanceReady,
+  checkInstance,
   refresh,
   enable,
   disable,
@@ -142,6 +147,7 @@ async function runTest() {
 }
 
 onMounted(async () => {
+  await checkInstance()
   await refresh()
   await loadDevices()
 })

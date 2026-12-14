@@ -7,9 +7,10 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
-from constants.push import GONE, SENT
+from constants.push import GONE, SENT, VAPID_SUBJECT_SETTING
 from models.portal.push_subscription import PushSubscription
-from services.portal.push import b64url_encode
+from services.portal.push import b64url_encode, ensure_keys
+from services.settings._kv import set_settings_map
 
 ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
 OTHER_ENDPOINT = "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"
@@ -25,6 +26,18 @@ def _device_key() -> str:
 
 def _box(endpoint: str = ENDPOINT, **over) -> dict:
     return {"endpoint": endpoint, "p256dh": _device_key(), "auth": AUTH, **over}
+
+
+@pytest.fixture
+async def ready_instance(db_session):
+    """An instance a message can leave: its key pair, and a contact to sign with.
+
+    The pair is normally generated the first time a browser asks for the public
+    half; a test that subscribes a device straight through the API skips that.
+    """
+    await ensure_keys(db_session)
+    await set_settings_map(db_session, {VAPID_SUBJECT_SETTING: "mailto:admin@example.invalid"})
+    await db_session.commit()
 
 
 async def _rows(db_session) -> list[PushSubscription]:
@@ -141,7 +154,9 @@ async def test_a_test_without_any_device_says_so(client, admin_user, portal_logi
 
 
 @pytest.mark.asyncio
-async def test_a_test_reaches_every_device_of_the_account(client, admin_user, db_session, portal_login):
+async def test_a_test_reaches_every_device_of_the_account(
+    client, admin_user, db_session, portal_login, ready_instance
+):
     await portal_login(client)
     await client.post("/api/portal/push/subscribe", json=_box())
     await client.post("/api/portal/push/subscribe", json=_box(OTHER_ENDPOINT))
@@ -160,7 +175,9 @@ async def test_a_test_reaches_every_device_of_the_account(client, admin_user, db
 
 
 @pytest.mark.asyncio
-async def test_a_device_reported_gone_is_dropped_by_the_test(client, admin_user, db_session, portal_login):
+async def test_a_device_reported_gone_is_dropped_by_the_test(
+    client, admin_user, db_session, portal_login, ready_instance
+):
     await portal_login(client)
     await client.post("/api/portal/push/subscribe", json=_box())
 
@@ -179,7 +196,9 @@ async def test_a_visitor_can_neither_subscribe_nor_test(client):
 
 
 @pytest.mark.asyncio
-async def test_the_test_reaches_the_devices_side_by_side(client, admin_user, portal_login):
+async def test_the_test_reaches_the_devices_side_by_side(
+    client, admin_user, portal_login, ready_instance
+):
     """Two devices are pushed to at once, not one after the other.
 
     Counted rather than timed: the stand-in records how many sends are in

@@ -4333,6 +4333,7 @@
         "denied": "Votre navigateur bloque les notifications de ce site. Autorisez-les dans ses réglages, puis revenez ici.",
         "insecure": "Les notifications demandent une adresse sécurisée (https) : elles ne sont pas possibles avec l’adresse actuelle du portail.",
         "unsupported": "Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad, ajoutez d’abord le portail à l’écran d’accueil, puis ouvrez-le depuis son icône.",
+        "instanceOff": "Les notifications sont désactivées sur ce serveur : demandez à votre administrateur de les rétablir.",
         "devicesSection": "Vos appareils",
         "devicesHint": "Les appareils qui reçoivent vos notifications.",
         "devicesEmpty": "Aucun appareil pour l’instant.",
@@ -4483,8 +4484,37 @@
         "featured": "Mise en avant",
         "settings": "Paramètres",
         "xpEvents": "Events XP",
+        "notifications": "Notifications",
         "lists": "Listes",
         "debug": "Debug"
+      },
+      "push": {
+        "cat": "Notifications poussées",
+        "catDesc": "Les messages envoyés aux téléphones et aux navigateurs, même portail fermé.",
+        "enabled": {
+          "title": "Envoi des notifications",
+          "desc": "Coupe l’envoi pour toute l’instance. Chaque membre autorise malgré tout son propre appareil."
+        },
+        "subject": {
+          "title": "Adresse de contact",
+          "desc": "Transmise aux services de notification pour vous joindre en cas de problème. Vide, l’adresse du portail est utilisée.",
+          "placeholder": "admin{'@'}exemple.fr"
+        },
+        "state": "État de la chaîne",
+        "stateDesc": "Ce qu’il faut réunir pour qu’une notification parte.",
+        "keys": "Clés de signature",
+        "keysDesc": "Créées au premier appareil activé.",
+        "keysPresent": "Présentes",
+        "keysAbsent": "Absentes",
+        "contact": "Contact de signature",
+        "contactDesc": "L’adresse ci-dessus, ou celle du portail.",
+        "contactPresent": "Renseigné",
+        "contactAbsent": "Non renseigné",
+        "devices": "Appareils inscrits",
+        "devicesDesc": "Sur toute l’instance, tous comptes confondus.",
+        "lastError": "Dernier échec",
+        "lastErrorDesc": "Le dernier envoi refusé par un service de notification.",
+        "noError": "Aucun"
       },
       "debug": {
         "title": "Outils de debug",

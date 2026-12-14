@@ -10,6 +10,7 @@ __all__ = [
     "VAPID_PUBLIC_SETTING",
     "VAPID_PRIVATE_SETTING",
     "VAPID_SUBJECT_SETTING",
+    "PUSH_ENABLED_SETTING",
     "RECORD_SIZE",
     "MAX_PAYLOAD_BYTES",
     "VAPID_TOKEN_TTL_SECONDS",
@@ -27,6 +28,9 @@ __all__ = [
 VAPID_PUBLIC_SETTING: Final[str] = "portal.push.vapid_public"
 VAPID_PRIVATE_SETTING: Final[str] = "portal.push.vapid_private.secret"
 VAPID_SUBJECT_SETTING: Final[str] = "portal.push.subject"
+# The instance-wide switch, read before every send. Its default and its admin
+# control live with the other portal settings (services.portal.admin_settings).
+PUSH_ENABLED_SETTING: Final[str] = "portal.push.enabled"
 
 # RFC 8188 record size. One record carries the whole payload: a push service is
 # free to refuse more than 4096 bytes of body, and every browser accepts it.

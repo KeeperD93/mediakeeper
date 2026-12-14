@@ -4,6 +4,10 @@ Notifications service — universal bell for the Portal module.
 Used by the events flow (invitation, accepted, declined, cancelled,
 modified, removed, room_open, reminder) and by requests, tickets and lists
 (request_approved, request_available, request_rejected, ticket_replied, …).
+
+Writing a notification here is also what sends it to the person's phone or
+browser: ``queue_for_devices`` is the single graft point of the push chain, and
+it keeps to the types wired for it.
 """
 import logging
 from datetime import datetime, timedelta, timezone
@@ -13,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.event import MKNotification
 from services.portal.media_title_localize import localize_titles
+from services.portal.push import queue_for_devices
 
 logger = logging.getLogger("mediakeeper.portal.notifications")
 
@@ -43,6 +48,9 @@ async def create(
     )
     db.add(n)
     await db.flush()
+    # Reaches the phones once this transaction commits; a no-op for a type no
+    # device is told about.
+    queue_for_devices(db, user_id, notif_type, payload or {})
     return n
 
 
@@ -66,6 +74,8 @@ async def create_many(
     ]
     db.add_all(rows)
     await db.flush()
+    for uid in user_ids:
+        queue_for_devices(db, uid, notif_type, payload or {})
     return len(rows)
 
 

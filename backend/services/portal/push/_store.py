@@ -6,8 +6,9 @@ the account that asks, which is what a shared computer expects — the person
 signed in now is the one its notifications are for.
 """
 import logging
+from datetime import datetime, timezone
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,3 +97,44 @@ async def drop_gone_device(db: AsyncSession, *, endpoint: str) -> None:
         delete(PushSubscription).where(PushSubscription.endpoint == endpoint)
     )
     logger.info("[PUSH] Dropped a device its service reported gone")
+
+
+async def stamp_reached(db: AsyncSession, endpoints: list[str]) -> None:
+    """Mark these devices as having just taken a message.
+
+    Without it the column would keep the day the device subscribed and the
+    person would read a date that says nothing about their notifications.
+    """
+    if not endpoints:
+        return
+    await db.execute(
+        update(PushSubscription)
+        .where(PushSubscription.endpoint.in_(endpoints))
+        .values(last_seen_at=datetime.now(timezone.utc))
+        .execution_options(synchronize_session="fetch")
+    )
+
+
+async def stamp_failed(db: AsyncSession, endpoints: list[str]) -> None:
+    """Mark these devices as having refused a message, for the admin screen."""
+    if not endpoints:
+        return
+    await db.execute(
+        update(PushSubscription)
+        .where(PushSubscription.endpoint.in_(endpoints))
+        .values(last_error_at=datetime.now(timezone.utc))
+        .execution_options(synchronize_session="fetch")
+    )
+
+
+async def fleet_overview(db: AsyncSession) -> tuple[int, datetime | None]:
+    """How many devices the whole instance holds, and the latest failure of any.
+
+    Read by the administrator's screen: on an instance where nothing arrives,
+    these two say whether anyone subscribed at all and whether sending is what
+    broke.
+    """
+    row = (await db.execute(
+        select(func.count(PushSubscription.id), func.max(PushSubscription.last_error_at))
+    )).one()
+    return int(row[0] or 0), row[1]

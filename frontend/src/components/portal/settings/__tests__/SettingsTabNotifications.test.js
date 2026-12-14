@@ -21,6 +21,8 @@ const push = {
   registered: ref(false),
   devices: ref([]),
   busy: ref(false),
+  instanceReady: ref(true),
+  checkInstance: vi.fn(async () => push.instanceReady.value),
   refresh: vi.fn(async () => push.registered.value),
   enable: vi.fn(async () => true),
   disable: vi.fn(async () => undefined),
@@ -30,10 +32,16 @@ const push = {
 }
 vi.mock('@/composables/portal/usePushDevice', () => ({ usePushDevice: () => push }))
 
-async function tab({ state = 'default', registered = false, devices = [] } = {}) {
+async function tab({
+  state = 'default',
+  registered = false,
+  devices = [],
+  instanceReady = true,
+} = {}) {
   push.state.value = state
   push.registered.value = registered
   push.devices.value = devices
+  push.instanceReady.value = instanceReady
   const wrapper = mount(SettingsTabNotifications)
   await flushPromises()
   return wrapper
@@ -51,6 +59,19 @@ describe('what the tab offers', () => {
 
     expect(push.refresh).toHaveBeenCalledTimes(1)
     expect(push.loadDevices).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so, and offers nothing, when the instance itself cannot send', async () => {
+    const wrapper = await tab({ instanceReady: false })
+
+    expect(wrapper.text()).toContain('portal.settings.notifications.instanceOff')
+    expect(buttons(wrapper)).toEqual([])
+  })
+
+  it('asks the portal about the instance as it opens', async () => {
+    await tab()
+
+    expect(push.checkInstance).toHaveBeenCalledTimes(1)
   })
 
   it('offers to turn notifications on when the browser has not been asked', async () => {

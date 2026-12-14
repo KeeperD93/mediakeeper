@@ -14,6 +14,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
+- Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

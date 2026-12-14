@@ -1,4 +1,5 @@
 """Portal admin endpoints: user management, stats, index sync."""
+import re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -112,6 +113,11 @@ async def sync_index(
 
 # Portal-wide settings (flags), exposed to admins only.
 
+# A plain mail address, as an administrator types a contact. Deliberately loose:
+# it only has to be a shape a push service can read back, not a verified inbox.
+PLAIN_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
+
+
 class PortalSettingsUpdate(BaseModel):
     # Strict mode: any unknown key (e.g. a frontend typo or a stale field
     # left over after a backend rename) surfaces as 422 instead of being
@@ -160,6 +166,12 @@ class PortalSettingsUpdate(BaseModel):
     )
     # Instance-wide default portal language; "" lets users inherit MK_DEFAULT_LOCALE.
     default_language: Optional[str] = Field(default=None, max_length=10)
+    # Instance-wide switch for notifications pushed to phones and browsers.
+    # Off stops every send; each member still allows their own device.
+    push_enabled: bool | None = Field(default=None, alias="push.enabled")
+    # Where a push service reaches the operator, signed into every message.
+    # A bare mail address is accepted and stored as a ``mailto:`` link.
+    push_subject: str | None = Field(default=None, max_length=200, alias="push.subject")
     # Operator donation link surfaced on the heart panel. ``donation_url`` is
     # scheme-checked below; ``donation_message`` is the optional appeal text.
     donation_enabled: Optional[bool] = Field(default=None, alias="donation.enabled")
@@ -191,6 +203,19 @@ class PortalSettingsUpdate(BaseModel):
     quota_auto_down_step: Optional[int] = Field(
         default=None, ge=1, le=50, alias="quota.auto.down_step"
     )
+
+    @field_validator("push_subject")
+    @classmethod
+    def _validate_push_subject(cls, v: str | None) -> str | None:
+        """A mail address, an https page, or blank to fall back to the origin."""
+        if v is None:
+            return None
+        v = v.strip()
+        if not v or v.startswith(("mailto:", "https://")):
+            return v
+        if PLAIN_EMAIL_RE.fullmatch(v):
+            return f"mailto:{v}"
+        raise ValueError("push_subject must be a mail address or an https URL")
 
     @field_validator("donation_url")
     @classmethod
@@ -250,6 +275,10 @@ async def patch_settings(
         updates["portal.events.max_participants_max"] = payload.events_max_participants_max
     if payload.default_language is not None:
         updates["portal.default_language"] = payload.default_language
+    if payload.push_enabled is not None:
+        updates["portal.push.enabled"] = payload.push_enabled
+    if payload.push_subject is not None:
+        updates["portal.push.subject"] = payload.push_subject
     if payload.donation_enabled is not None:
         updates["portal.donation.enabled"] = payload.donation_enabled
     if payload.donation_url is not None:

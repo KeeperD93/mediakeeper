@@ -1,0 +1,176 @@
+"""The bell's own graft point: what the devices get, and when.
+
+A notification written on the bell must reach the phones only once its
+transaction lands, exactly once per device, and never for a type no device is
+told about.
+"""
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import sessionmaker
+
+from constants.notifications import NOTIF_REQUEST_AVAILABLE, NOTIF_TICKET_REPLIED
+from constants.push import FAILED, GONE, SENT, VAPID_SUBJECT_SETTING
+from models.portal.profile import UserProfile
+from models.portal.push_subscription import PushSubscription
+from services.portal import notifications as bell
+from services.portal.push import _dispatch, b64url_encode, ensure_keys
+from services.settings._kv import set_settings_map
+
+ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
+OTHER_ENDPOINT = "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"
+AUTH = b64url_encode(b"0123456789abcdef")
+P256DH = b64url_encode(b"\x04" + b"\x01" * 64)
+
+BELL_PAYLOAD = {
+    "tmdb_id": 12345,
+    "media_type": "movie",
+    "title": "Test Movie",
+    "request_id": 7,
+}
+
+
+def _factory(db_session):
+    """Sessionmaker on the engine the fixture uses, so the detached send sees
+    the rows the test committed."""
+    return sessionmaker(bind=db_session.bind, class_=AsyncSession, expire_on_commit=False)
+
+
+@pytest.fixture
+async def reader(db_session, make_user):
+    """A member with notifications turned on for two of their devices."""
+    user = await make_user("alice", role="user")
+    for endpoint in (ENDPOINT, OTHER_ENDPOINT):
+        db_session.add(PushSubscription(
+            user_id=user.id, endpoint=endpoint, p256dh=P256DH, auth=AUTH,
+            device_label="A browser",
+        ))
+    await ensure_keys(db_session)
+    await set_settings_map(db_session, {VAPID_SUBJECT_SETTING: "mailto:admin@example.invalid"})
+    await db_session.commit()
+    return user
+
+
+async def _devices(db_session) -> list[PushSubscription]:
+    rows = await db_session.execute(
+        select(PushSubscription).order_by(PushSubscription.id)
+    )
+    return list(rows.scalars().all())
+
+
+@pytest.mark.asyncio
+async def test_a_notification_leaves_only_once_its_transaction_lands(db_session, reader):
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        await bell.create(db_session, reader.id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+        deliver.assert_not_called()
+
+        await db_session.commit()
+
+    deliver.assert_called_once()
+    queued = deliver.call_args.args[0]
+    assert [(q.user_id, q.kind) for q in queued] == [(reader.id, NOTIF_REQUEST_AVAILABLE)]
+
+
+@pytest.mark.asyncio
+async def test_a_notification_rolled_back_never_leaves(db_session, reader):
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        await bell.create(db_session, reader.id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+        await db_session.rollback()
+        # The row is gone with the transaction, and a later commit on the same
+        # session must not send what that one wrote.
+        await db_session.commit()
+
+    deliver.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_type_no_device_is_told_about_queues_nothing(db_session, reader):
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        await bell.create(db_session, reader.id, NOTIF_TICKET_REPLIED, {"ticket_id": 3})
+        await db_session.commit()
+
+    deliver.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_every_device_of_the_reader_gets_the_message(db_session, reader, monkeypatch):
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    send = AsyncMock(return_value=SENT)
+    monkeypatch.setattr(_dispatch, "send_to_device", send)
+
+    await _dispatch._deliver([_dispatch._Queued(
+        user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD,
+    )])
+
+    assert send.await_count == 2
+    assert {call.args[0] for call in send.await_args_list} == {ENDPOINT, OTHER_ENDPOINT}
+    payload = send.await_args.kwargs["payload"]
+    assert payload["url"] == "/portal/media/movie/12345"
+    assert "Test Movie" in payload["body"]
+
+
+@pytest.mark.asyncio
+async def test_a_device_its_service_reports_gone_is_forgotten(db_session, reader, monkeypatch):
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    monkeypatch.setattr(_dispatch, "send_to_device", AsyncMock(side_effect=[SENT, GONE]))
+
+    await _dispatch._deliver([_dispatch._Queued(
+        user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD,
+    )])
+
+    remaining = await _devices(db_session)
+    assert [d.endpoint for d in remaining] == [ENDPOINT]
+    assert remaining[0].last_error_at is None
+
+
+@pytest.mark.asyncio
+async def test_what_came_of_each_send_is_written_on_the_device(db_session, reader, monkeypatch):
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    monkeypatch.setattr(_dispatch, "send_to_device", AsyncMock(side_effect=[SENT, FAILED]))
+    before = [d.last_seen_at for d in await _devices(db_session)]
+
+    await _dispatch._deliver([_dispatch._Queued(
+        user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD,
+    )])
+
+    reached, failed = await _devices(db_session)
+    assert reached.last_seen_at > before[0]
+    assert reached.last_error_at is None
+    assert failed.last_error_at is not None
+
+
+@pytest.mark.asyncio
+async def test_nothing_leaves_an_instance_whose_switch_is_off(db_session, reader, monkeypatch):
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    send = AsyncMock(return_value=SENT)
+    monkeypatch.setattr(_dispatch, "send_to_device", send)
+    await set_settings_map(db_session, {"portal.push.enabled": "false"})
+    await db_session.commit()
+
+    await _dispatch._deliver([_dispatch._Queued(
+        user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD,
+    )])
+
+    send.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_the_message_is_written_in_the_reader_s_own_language(
+    db_session, reader, monkeypatch
+):
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    send = AsyncMock(return_value=SENT)
+    monkeypatch.setattr(_dispatch, "send_to_device", send)
+    profile = (await db_session.execute(
+        select(UserProfile).where(UserProfile.user_id == reader.id)
+    )).scalar_one()
+    profile.language = "en"
+    await db_session.commit()
+
+    await _dispatch._deliver([_dispatch._Queued(
+        user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD,
+    )])
+
+    assert "is now available" in send.await_args.kwargs["payload"]["body"]
