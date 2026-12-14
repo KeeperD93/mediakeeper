@@ -1,4 +1,6 @@
 """Portal push endpoints: the key a browser subscribes with, its box, one test."""
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -131,12 +133,21 @@ async def send_test_notification(
     keys = await push.ensure_keys(db)
     payload = push.message_for(push.TEST, locale, url="/portal")
 
+    # Sent side by side: one slow push service would otherwise hold the request
+    # for its own timeout, once per device the person owns.
+    outcomes = await asyncio.gather(
+        *(
+            push.send_to_device(
+                endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys
+            )
+            for endpoint, p256dh, auth in boxes
+        )
+    )
+
     reached = 0
     gone = 0
-    for endpoint, p256dh, auth in boxes:
-        outcome = await push.send_to_device(
-            endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys
-        )
+    # The rows are touched here, one at a time: a session is not concurrent.
+    for (endpoint, _p256dh, _auth), outcome in zip(boxes, outcomes, strict=True):
         if outcome == SENT:
             reached += 1
         elif outcome == GONE:

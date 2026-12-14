@@ -3,7 +3,12 @@ import pytest
 from sqlalchemy import select
 
 from models.portal.push_subscription import PushSubscription
-from services.portal.push import devices_of, drop_gone_device, forget_device, save_device
+from services.portal.push import (
+    devices_of,
+    drop_gone_device,
+    forget_device,
+    save_device,
+)
 
 ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
 OTHER_ENDPOINT = "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"

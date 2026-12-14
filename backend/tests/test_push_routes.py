@@ -1,4 +1,5 @@
 """The four portal push endpoints: the key, the box, its removal, one test."""
+import asyncio
 from unittest.mock import patch
 
 import pytest
@@ -175,3 +176,33 @@ async def test_a_device_reported_gone_is_dropped_by_the_test(client, admin_user,
 async def test_a_visitor_can_neither_subscribe_nor_test(client):
     assert (await client.post("/api/portal/push/subscribe", json=_box())).status_code == 401
     assert (await client.post("/api/portal/push/test")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_the_test_reaches_the_devices_side_by_side(client, admin_user, portal_login):
+    """Two devices are pushed to at once, not one after the other.
+
+    Counted rather than timed: the stand-in records how many sends are in
+    flight together, so a sequential loop reads 1 and fails outright.
+    """
+    await portal_login(client)
+    await client.post("/api/portal/push/subscribe", json=_box())
+    await client.post("/api/portal/push/subscribe", json=_box(OTHER_ENDPOINT))
+
+    in_flight = 0
+    peak = 0
+
+    async def _send(*_args, **_kwargs):
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0)
+        in_flight -= 1
+        return SENT
+
+    with patch("api.portal.push.push.send_to_device", new=_send):
+        r = await client.post("/api/portal/push/test")
+
+    assert r.status_code == 200
+    assert r.json() == {"reached": 2, "gone": 0}
+    assert peak == 2
