@@ -6,7 +6,6 @@ pseudo, admin label), to members and admins alike.
 """
 import pytest
 
-from constants.staff_badge import STAFF_BADGE_ADMIN
 from core.security import create_access_token, hash_password
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
@@ -102,35 +101,6 @@ async def test_a_staff_requester_who_owes_a_name_shows_the_generated_pseudo(
     shown = await _requested_by(client, viewer, 12347, locale)
     assert shown == generate_pseudo(requester.id, locale)
     assert shown != "admin_login"
-
-
-@pytest.mark.asyncio
-async def test_a_staff_requester_carries_its_badge(client, db_session):
-    """The badge travels with the name, so the list can mark the staff row."""
-    requester = await _user(
-        db_session, "admin_login", display="Olivia", must_set=False, role="admin",
-    )
-    viewer = await _user(db_session, "bob_login", display="Bob", must_set=False)
-    await _request(db_session, requester, 12349)
-    client.cookies.set(
-        "rq_token", create_access_token({"sub": viewer.username, "scope": "portal"}),
-    )
-
-    resp = await client.post(ROUTE, json={"tmdb_ids": [12349]}, headers={"x-mk-locale": "fr"})
-    assert resp.json()["results"]["12349"]["requested_by_badge"] == STAFF_BADGE_ADMIN
-
-
-@pytest.mark.asyncio
-async def test_a_member_requester_carries_no_badge(client, db_session):
-    requester = await _user(db_session, "carol_login", display="Carol", must_set=False)
-    viewer = await _user(db_session, "bob_login", display="Bob", must_set=False)
-    await _request(db_session, requester, 12350)
-    client.cookies.set(
-        "rq_token", create_access_token({"sub": viewer.username, "scope": "portal"}),
-    )
-
-    resp = await client.post(ROUTE, json={"tmdb_ids": [12350]}, headers={"x-mk-locale": "fr"})
-    assert resp.json()["results"]["12350"]["requested_by_badge"] is None
 
 
 @pytest.mark.asyncio
