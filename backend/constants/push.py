@@ -9,7 +9,6 @@ from typing import Final
 __all__ = [
     "VAPID_PUBLIC_SETTING",
     "VAPID_PRIVATE_SETTING",
-    "PUSH_ENABLED_SETTING",
     "VAPID_SUBJECT_SETTING",
     "RECORD_SIZE",
     "MAX_PAYLOAD_BYTES",
@@ -27,7 +26,6 @@ __all__ = [
 # to every browser, so it stays in clear.
 VAPID_PUBLIC_SETTING: Final[str] = "portal.push.vapid_public"
 VAPID_PRIVATE_SETTING: Final[str] = "portal.push.vapid_private.secret"
-PUSH_ENABLED_SETTING: Final[str] = "portal.push.enabled"
 VAPID_SUBJECT_SETTING: Final[str] = "portal.push.subject"
 
 # RFC 8188 record size. One record carries the whole payload: a push service is

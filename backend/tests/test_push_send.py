@@ -8,7 +8,12 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from constants.push import FAILED, GONE, MAX_PAYLOAD_BYTES, RETRY, SENT
-from services.portal.push import VapidKeys, b64url_encode, generate_key_pair, send_to_device
+from services.portal.push import (
+    VapidKeys,
+    b64url_encode,
+    generate_key_pair,
+    send_to_device,
+)
 
 ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
 AUTH = b64url_encode(b"0123456789abcdef")

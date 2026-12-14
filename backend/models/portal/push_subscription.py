@@ -31,7 +31,7 @@ class PushSubscription(Base):
         index=True,
     )
     # The push service's address for this device. 500 leaves room for the
-    # longest form seen in the wild (Google's is ~200 characters).
+    # longest form seen in the wild, around 200 characters.
     endpoint = Column(String(500), nullable=False)
     # The device's public key (65 bytes) and shared secret (16 bytes), both
     # base64url, used to encrypt every message we send it.
