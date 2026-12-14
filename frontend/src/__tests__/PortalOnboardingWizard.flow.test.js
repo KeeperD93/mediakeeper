@@ -92,7 +92,11 @@ describe('PortalOnboardingWizard, the window', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     const bar = wrapper.get('[role="progressbar"]')
-    expect(bar.attributes()).toMatchObject({ 'aria-valuenow': '1', 'aria-valuemax': '10' })
+    expect(bar.attributes()).toMatchObject({
+      'aria-label': 'Progression de l’assistant',
+      'aria-valuenow': '1',
+      'aria-valuemax': '10',
+    })
     expect(wrapper.get('.wz-count').text()).toBe('Étape 1 sur 10')
     expect(wrapper.get('.dd-date').text()).toBe('Votre pseudo')
     expect(plain(document.activeElement.textContent.trim())).toBe(
