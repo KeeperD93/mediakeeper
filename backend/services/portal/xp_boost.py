@@ -165,7 +165,8 @@ def _clean_criteria(criteria: dict | None) -> dict | None:
     all. The criteria to come (genres, release years, language) clean up here too.
     """
     libraries = list(dict.fromkeys(
-        str(lib_id) for lib_id in (criteria or {}).get("libraries") or () if lib_id
+        stripped for lib_id in (criteria or {}).get("libraries") or ()
+        if (stripped := str(lib_id).strip())
     ))
     return {"libraries": libraries} if libraries else None
 

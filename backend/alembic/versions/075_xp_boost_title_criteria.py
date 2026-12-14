@@ -4,8 +4,9 @@
 ``{"libraries": ["<Emby library id>", ...]}``. Empty on every existing event, so
 they keep covering every title: a bonus limited to libraries is a new setting,
 never a change to the ones already running. Libraries are held by their Emby id,
-not by their name, so a library renamed in Emby keeps its bonus. The column is a
-JSON map rather than one column per criterion: the criteria still to come
+which an admin's choice survives, while a watched title is matched to one through
+the library name kept on it. The column is a JSON map rather than one column per
+criterion: the criteria still to come
 (genres, release years, original language, all-or-any) then ship without another
 migration. Downgrade drops the column.
 

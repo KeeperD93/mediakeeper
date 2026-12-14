@@ -1,11 +1,13 @@
 """A bonus limited to libraries: only the titles watched in one of them earn it.
 
-The libraries are held by their Emby id, so a library renamed in Emby keeps its
-bonus; a title whose library the collector never found earns nothing extra, and
-neither does an action outside watching (a sign-in, a request, a trophy).
+A watched title is matched to a library through the library name kept on it, so a
+title watched after a rename in Emby still earns the bonus while one watched
+before it no longer does. A title whose library the collector never found earns
+nothing extra, and neither does an action outside watching (a sign-in, a request,
+a trophy).
 """
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -33,11 +35,17 @@ async def _libraries(db) -> None:
     await db.commit()
 
 
-async def _christmas_boost(db, *, libraries: Sequence[str] | None = (CHRISTMAS_ID,)) -> None:
-    """A ×2 bonus running over ``T``, limited to ``libraries`` unless None."""
+async def _christmas_boost(
+    db, *, libraries: Sequence[str] | None = (CHRISTMAS_ID,), around: datetime = T,
+) -> None:
+    """A ×2 bonus running over ``around``, limited to ``libraries`` unless None.
+
+    ``around``: the moment the grant under test reads. Watch XP reads the instant
+    the title counted as watched (``T``); a direct grant reads the present.
+    """
     db.add(XpBoostEvent(
         name="Christmas Boost", multiplier=2.0,
-        starts_at=T - timedelta(hours=1), ends_at=T + timedelta(hours=1),
+        starts_at=around - timedelta(hours=1), ends_at=around + timedelta(hours=1),
         title_criteria={"libraries": list(libraries)} if libraries else None,
     ))
     await db.commit()
@@ -68,24 +76,45 @@ async def test_a_bonus_without_libraries_still_pays_every_title(db_session):
     assert [paid for _, _, paid in await watch_rows(db_session)] == [80]
 
 
-async def test_a_library_renamed_in_emby_keeps_its_bonus(db_session):
-    """The bonus holds the Emby id: the titles watched under the new name earn it."""
+async def _rename_christmas(db, new_name: str = "Winter holidays") -> None:
+    library = await db.scalar(select(LibraryCache).where(LibraryCache.lib_id == CHRISTMAS_ID))
+    library.name = new_name
+    await db.commit()
+
+
+async def test_a_title_watched_after_a_rename_still_earns_the_bonus(db_session):
+    """The admin's choice is an Emby id, which a rename leaves alone: a title
+    watched once the library goes by its new name earns the bonus."""
     await _libraries(db_session)
     await _christmas_boost(db_session)
     await account(db_session)
-    library = await db_session.scalar(select(LibraryCache).where(LibraryCache.lib_id == CHRISTMAS_ID))
-    library.name = "Winter holidays"
-    await db_session.commit()
+    await _rename_christmas(db_session)
 
     await pay_watch_xp(db_session, [await watched(db_session, library="Winter holidays")])
 
     assert [paid for _, _, paid in await watch_rows(db_session)] == [80]
 
 
+async def test_a_title_watched_before_a_rename_loses_the_bonus(db_session):
+    """Known limit, pinned here: a watched title keeps the library name of its day,
+    which the rename leaves behind, so nothing matches it to the library any more.
+    XP already paid is kept as it was; only a title paid after the rename (a
+    catch-up, a recalculation) pays the plain amount."""
+    await _libraries(db_session)
+    await _christmas_boost(db_session)
+    await account(db_session)
+    title = await watched(db_session, library=CHRISTMAS)
+    await _rename_christmas(db_session)
+
+    await pay_watch_xp(db_session, [title])
+
+    assert [paid for _, _, paid in await watch_rows(db_session)] == [40]
+
+
 async def test_a_library_bonus_leaves_the_other_actions_alone(db_session):
     """A request has no library: a bonus limited to some never pays it."""
     await _libraries(db_session)
-    await _christmas_boost(db_session)
+    await _christmas_boost(db_session, around=datetime.now(UTC))
     user_id = await account(db_session)
 
     granted = await grant_xp(db_session, user_id, "request_created", "REQ-1")
@@ -126,9 +155,14 @@ async def test_the_libraries_offered_hold_movies_or_episodes(db_session):
     ]
 
 
-@pytest.mark.parametrize("libraries", [[], [CHRISTMAS_ID, CHRISTMAS_ID]])
+@pytest.mark.parametrize("libraries", [
+    [],
+    [CHRISTMAS_ID, CHRISTMAS_ID],
+    [f"  {CHRISTMAS_ID} ", CHRISTMAS_ID],  # an id pasted with spaces matches nothing
+])
 async def test_the_libraries_of_an_event_are_kept_clean(db_session, libraries):
-    """No empty criteria in the database, and an id never kept twice."""
+    """No empty criteria in the database, no surrounding space, and an id never
+    kept twice: the action filter trims its own values the same way."""
     created = await svc.create_event(db_session, {
         "name": "Christmas Boost", "starts_at": T, "ends_at": T + timedelta(days=1),
         "title_criteria": {"libraries": libraries},
