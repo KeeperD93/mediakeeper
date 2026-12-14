@@ -3176,7 +3176,7 @@
       "dialogLabel": "Assistant de première connexion",
       "dialogLabelReset": "Choisir un nouveau pseudo",
       "bannerAlt": "MediaKeeper",
-      "progress": {
+      "stepCount": {
         "label": "Progression de l’assistant",
         "text": "Étape {n} sur {total}"
       },
@@ -3237,6 +3237,11 @@
           "eyebrow": "Le portail",
           "title": "Ce que vous pouvez faire ici",
           "sub": "Bien plus que des demandes : voici l’essentiel, en un coup d’œil."
+        },
+        "progress": {
+          "eyebrow": "Votre progression",
+          "title": "Comment vous progressez",
+          "sub": "Regarder et demander font monter votre niveau, débloquent des trophées et vous placent au classement."
         },
         "help": {
           "eyebrow": "Aides",
@@ -3345,11 +3350,6 @@
             "text": "Votre niveau, vos trophées, vos demandes en cours et des idées à regarder selon vos goûts.",
             "where": "Mon profil"
           },
-          "ranking": {
-            "title": "Classement du mois",
-            "text": "Regarder, noter, participer rapporte de l’XP. Seuls les profils publics y figurent.",
-            "where": "Mon profil"
-          },
           "lists": {
             "title": "Listes",
             "text": "Créez des listes privées, publiques ou à plusieurs, et parcourez celles des autres.",
@@ -3390,6 +3390,34 @@
           "calendar": "Calendrier : dans le menu de votre avatar",
           "fab": "Bouton « + » : en bas à droite"
         }
+      },
+      "progress": {
+        "rank": {
+          "label": "Votre carte de rang",
+          "level": "Niveau {level}",
+          "xp": "{xp} / {next} XP",
+          "xpMaxed": "{xp} XP · niveau maximum"
+        },
+        "xp": {
+          "title": "Gagner de l’XP",
+          "gains": {
+            "watch": "+{perHour} XP par heure de film ou d’épisode vu en entier : un film de 2 h rapporte {example} XP.",
+            "request": "+{perRequest} XP par demande, jusqu’à {dailyCap} XP par jour.",
+            "trophy": "De l’XP à chaque trophée débloqué, selon sa rareté.",
+            "login": "De l’XP à votre première visite de la journée."
+          }
+        },
+        "trophies": {
+          "title": "Trophées",
+          "text": "Plus d’une centaine de trophées à débloquer, du plus commun au plus mythique. Certains offrent un titre à porter sous votre pseudo.",
+          "more": "D’autres restent secrets : à vous de les découvrir."
+        },
+        "ranking": {
+          "title": "Classement du mois",
+          "text": "Il repart à zéro chaque mois, et se consulte aussi sur la journée, la semaine ou depuis toujours.",
+          "more": "Seule votre activité compte : ce que vous regardez, vos visites et vos demandes. Les profils privés n’y figurent pas."
+        },
+        "helpHint": "Vous retrouverez tout le détail dans l’aide, depuis le menu de votre avatar."
       },
       "expiry": {
         "pathLabel": "Chemin",

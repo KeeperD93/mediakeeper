@@ -139,7 +139,7 @@ import { ICON_MAP } from '@/utils/portal/iconMap'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { useApi } from '@/composables/useApi'
 import { usePortalAchievements } from '@/composables/portal/usePortalAchievements'
-import { levelBarPercent, xpForLevel } from '@/composables/portal/useProfileXp'
+import { levelBarPercent, titleForLevel, xpForLevel } from '@/composables/portal/useProfileXp'
 import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
 
 import '@/assets/styles/portal/settings-premium.css'
@@ -179,15 +179,6 @@ function tierForLevel(level) {
   if (level >= 11) return 'gold'
   if (level >= 6) return 'silver'
   return 'bronze'
-}
-function titleForLevel(level) {
-  if (level >= 50) return 'legend'
-  if (level >= 30) return 'master'
-  if (level >= 20) return 'expert'
-  if (level >= 12) return 'passionate'
-  if (level >= 6) return 'regular'
-  if (level >= 3) return 'amateur'
-  return 'spectator'
 }
 
 const rankTier = computed(() => tierForLevel(data.value?.level || 1))

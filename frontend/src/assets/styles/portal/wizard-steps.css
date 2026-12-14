@@ -200,8 +200,56 @@
   color: var(--portal-color-warning-soft);
 }
 
+/* Progress: the viewer's rank card, then what pays XP */
+.wz-rank {
+  display: flex;
+  align-items: center;
+  gap: var(--portal-space-4);
+  padding: var(--portal-space-4) var(--portal-space-4-5);
+}
+.wz-rank-level {
+  margin: var(--portal-space-1) 0 0;
+  font-family: var(--portal-font-display);
+  font-size: var(--portal-text-lg);
+  font-weight: var(--portal-font-extrabold);
+  line-height: var(--portal-lh-tight);
+}
+.wz-rank-title {
+  margin: var(--portal-space-0-5) 0 var(--portal-space-2-5);
+  font-size: var(--portal-text-sm);
+  font-weight: var(--portal-font-medium);
+  color: var(--portal-accent-light);
+}
+.wz-rank-xp {
+  margin: var(--portal-space-1-5) 0 0;
+  font-size: var(--portal-text-xs);
+  color: var(--portal-text-muted-solid);
+}
+/* A plain list, not a flex one: a flex item draws no bullet. The bullet itself is
+ * asked for again, the global reset having taken it away. */
+.wz-gain {
+  margin: 0;
+  padding-left: var(--portal-space-4);
+  list-style: disc;
+}
+.wz-gain li {
+  font-size: var(--portal-text-sm);
+  line-height: var(--portal-lh-normal);
+  color: var(--portal-text-secondary-solid);
+}
+.wz-gain li + li {
+  margin-top: var(--portal-space-1-5);
+}
+.wz-gain li::marker {
+  color: var(--portal-accent-400);
+}
+
 @container dd (min-width: 640px) {
   .wz-feats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Earning XP carries a list: it keeps the whole row, the two others pair up. */
+  .wz-feat--wide {
+    grid-column: 1 / -1;
   }
 }

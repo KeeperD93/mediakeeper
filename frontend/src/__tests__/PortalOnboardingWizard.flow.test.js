@@ -85,15 +85,15 @@ describe('PortalOnboardingWizard, the window', () => {
     expect(wrapper.emitted('done')).toBeUndefined()
   })
 
-  it('counts the nine steps between welcome and done, and moves the focus to each title', async () => {
+  it('counts the ten steps between welcome and done, and moves the focus to each title', async () => {
     serverAnswers()
     const wrapper = await open(member())
     await next(wrapper)
     await vi.advanceTimersByTimeAsync(0)
 
     const bar = wrapper.get('[role="progressbar"]')
-    expect(bar.attributes()).toMatchObject({ 'aria-valuenow': '1', 'aria-valuemax': '9' })
-    expect(wrapper.get('.wz-count').text()).toBe('Étape 1 sur 9')
+    expect(bar.attributes()).toMatchObject({ 'aria-valuenow': '1', 'aria-valuemax': '10' })
+    expect(wrapper.get('.wz-count').text()).toBe('Étape 1 sur 10')
     expect(wrapper.get('.dd-date').text()).toBe('Votre pseudo')
     expect(plain(document.activeElement.textContent.trim())).toBe(
       'Comment devons-nous vous appeler ?',
