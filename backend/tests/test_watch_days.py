@@ -226,6 +226,6 @@ async def test_a_long_run_of_late_films_keeps_every_day(db_session, monkeypatch)
     await save_paris(db_session)
 
     players = PlaybackSession.user_name == "alice"
-    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS) == 124
+    assert await profile_stats_playback.compute_streak(db_session, players, [], PARIS, frozenset()) == 124
     stats = await get_records(db_session)
     assert (stats["current_streak"], stats["longest_streak"]) == (124, 124)

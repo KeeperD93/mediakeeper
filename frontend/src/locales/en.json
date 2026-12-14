@@ -4620,7 +4620,7 @@
           "language": "Language",
           "languageDesc": "Default language for new members.",
           "maintenance": "Maintenance",
-          "maintenanceDesc": "Public holding page during an outage."
+          "maintenanceDesc": "Public holding page and days the server was down."
         },
         "anonymizeRequests": {
           "title": "Anonymize requests",
@@ -4659,6 +4659,25 @@
           "title": "Maintenance mode",
           "desc": "When on, the entire portal navigation redirects to a customizable holding page. Admins keep full access.",
           "textLabel": "Displayed message (current locale)"
+        },
+        "streakPauses": {
+          "title": "Pause days",
+          "hint": "Days when the server was down do not break the portal's day streaks. An outage of at least 6 hours between 8 am and midnight is detected automatically; an outage can also be declared here.",
+          "from": "From",
+          "to": "To",
+          "empty": "No pause day recorded.",
+          "single": "On {day}",
+          "range": "From {start} to {end}",
+          "originManual": "Declared",
+          "originAuto": "Detected",
+          "remove": "Remove this period",
+          "confirmRemove": "{span}: those days will break the streaks again.",
+          "errors": {
+            "pause_end_before_start": "The end date is before the start date.",
+            "pause_out_of_range": "Period outside the allowed dates: 90 days ahead at most.",
+            "pause_too_long": "Period too long: one year at most, merged periods included.",
+            "pause_not_found": "This period no longer exists."
+          }
         },
         "donation": {
           "title": "Donation button",

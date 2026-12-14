@@ -2,11 +2,12 @@
 
 One pure function per rule that needs nothing but the plays of a player: they go in, a
 progress value comes out, in any zone, with nothing written. Durations stay real seconds,
-whatever the clock does on that day. The pass adds the day streak and the lonely new year;
-the all-nighter and the king read more rows, in ``playback_algorithms``.
+whatever the clock does on that day. The pass adds the day streak and the gourmet, which
+also skip the pause days, and the lonely new year; the all-nighter and the king read more
+rows, in ``playback_algorithms``.
 """
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from datetime import date, datetime, timedelta, tzinfo
 from typing import NamedTuple
 
@@ -15,6 +16,7 @@ from services.instance_time import to_local
 from services.portal.achievements_utils import _session_duration_seconds
 from services.portal.play_streak import longest_streak
 
+GOURMET = "secret_gourmet"
 _MOVIE = "Movie"
 _EPISODE = "Episode"
 _FRIDAY, _SATURDAY, _SUNDAY = 4, 5, 6
@@ -130,9 +132,9 @@ def triple(plays: list[LocalPlay]) -> int:
     return int(_days_with_items(plays, _MOVIE, _TRIPLE_MIN_MOVIES) > 0)
 
 
-def gourmet(plays: list[LocalPlay]) -> int:
+def gourmet(plays: list[LocalPlay], paused: Collection[date] = frozenset()) -> int:
     noons = {at.date() for _, at in plays if at.hour == 12}
-    return _GOURMET_DAYS if longest_streak(noons) >= _GOURMET_DAYS else 0
+    return _GOURMET_DAYS if longest_streak(noons, paused) >= _GOURMET_DAYS else 0
 
 
 def speed_runner(plays: list[LocalPlay]) -> int:
@@ -186,5 +188,4 @@ LOCAL_TIME_RULES: dict[str, Callable[[list[LocalPlay]], int]] = {
     "secret_sunday": sunday,
     "secret_butterfly": butterfly,
     "secret_triple": triple,
-    "secret_gourmet": gourmet,
 }

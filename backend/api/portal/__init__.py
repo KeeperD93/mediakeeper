@@ -38,6 +38,7 @@ from api.portal.profile_settings import (
 from api.portal.profiles import router as profiles_router
 from api.portal.requests import router as requests_router
 from api.portal.social import router as social_router
+from api.portal.streak_pauses import router as streak_pauses_router
 from api.portal.tickets import router as tickets_router
 from api.portal.top20 import router as top20_router
 from api.portal.trailers import router as trailers_router
@@ -76,5 +77,6 @@ router.include_router(xp_events_router)
 router.include_router(daily_digest_router)
 router.include_router(gdpr_router)
 router.include_router(maintenance_router)
+router.include_router(streak_pauses_router)
 router.include_router(help_router)
 router.include_router(help_admin_router)
