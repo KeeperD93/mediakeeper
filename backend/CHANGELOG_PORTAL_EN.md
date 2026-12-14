@@ -24,6 +24,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
+- Help — Notifications article brought up to date (per-device permission, iPhone, refusal).
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Days in a row — the days the server was down no longer break the run.
