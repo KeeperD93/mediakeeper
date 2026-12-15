@@ -34,7 +34,7 @@
       />
       <PortalRowSkeleton v-else-if="!answered.top20" />
 
-      <!-- 2. Recommandations for vous -->
+      <!-- 2. Recommended for you -->
       <PortalHomeRow
         :title="$t('portal.sections.recommended')"
         :items="recommended"
@@ -54,7 +54,7 @@
         @request="handleRequest"
       />
 
-      <!-- 4. Seriess populaires -->
+      <!-- 4. Popular series -->
       <PortalHomeRow
         :title="$t('portal.sections.popularTv')"
         :items="popularTv"
@@ -73,7 +73,7 @@
         @request="handleRequest"
       />
 
-      <!-- 6. Categorys par genres — header non cliquable, cartes cliquables -->
+      <!-- 6. Genre categories — plain heading, clickable cards -->
       <CategoryCards :title="$t('portal.sections.genres')" :items="genres" @select="goGenre" />
 
       <!-- 7. Recently added to Emby — scroll-triggered hero. Poster clicks
