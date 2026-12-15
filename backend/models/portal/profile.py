@@ -14,7 +14,6 @@ from sqlalchemy import (
 )
 
 from models.base import Base
-from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.display_name_text import display_name_key, display_name_skeleton
 
 
@@ -91,9 +90,12 @@ class UserProfile(Base):
 @event.listens_for(UserProfile, "before_insert")
 @event.listens_for(UserProfile, "before_update")
 def _fill_display_name_columns(_mapper, _connection, profile: UserProfile) -> None:
-    """Keep the comparison columns in step with the name, the flag and the role, in
-    every process that writes a profile. An unset flag is the server default: true."""
-    chosen = profile.display_name_must_set is False and profile.role != ROLE_ADMIN
+    """Keep the comparison columns in step with the name and the flag, in every
+    process that writes a profile. An unset flag is the server default: true.
+
+    A staff account holds its name like anyone else: nobody may take the name it
+    picked, nor one that reads the same."""
+    chosen = profile.display_name_must_set is False
     name = (profile.display_name or "") if chosen else ""
     profile.display_name_key = display_name_key(name) or None
     profile.display_name_skeleton = display_name_skeleton(name) or None

@@ -11,10 +11,9 @@ from constants.leaderboard import LeaderboardPeriod
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import to_local
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import public_display_name, staff_badge
 from services.portal._leaderboard_periods import period_bounds
 from services.portal._rank_tiers import tier_for_level
-from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.profile_serializers import _resolve_avatar_url
 from services.portal.xp import MIN_LEVEL
 
@@ -23,14 +22,12 @@ logger = logging.getLogger("mediakeeper.portal.daily_digest")
 
 def me(profile: UserProfile, name_lang: str) -> dict:
     """The viewer as the other players see them: the public name, never the login."""
-    chosen = (
-        None if (profile.display_name_must_set or profile.display_name is None)
-        else profile.display_name
-    )
     return {
-        "display_name": resolve_display_name(
-            chosen, profile.user_id, name_lang, is_admin=profile.role == ROLE_ADMIN,
+        "display_name": public_display_name(
+            profile.display_name, profile.display_name_must_set,
+            profile.user_id, name_lang,
         ),
+        "badge": staff_badge(profile.role),
         "avatar_url": _resolve_avatar_url(profile),
         "avatar_effect": profile.avatar_effect,
         "tier": tier_for_level(profile.level or MIN_LEVEL),

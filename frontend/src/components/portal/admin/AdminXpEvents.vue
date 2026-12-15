@@ -13,6 +13,7 @@
         :key="ev.id"
         :ev="ev"
         :format-date="formatDate"
+        :library-names="libraryNames"
         @edit="openEdit"
         @remove="remove"
       />
@@ -22,8 +23,11 @@
     <XpEventForm
       v-if="showForm"
       v-model:selected-actions="selectedActions"
+      v-model:selected-libraries="selectedLibraries"
       :form="form"
       :available-actions="availableActions"
+      :libraries="libraries"
+      :watch-actions="WATCH_ACTIONS"
       :can-save="canSave"
       :is-edit="!!editingId"
       @close="showForm = false"
@@ -50,9 +54,11 @@ const { showToast } = useToast()
 const { t } = useI18n()
 
 const events = ref([])
+const libraries = ref([])
 const showForm = ref(false)
 const editingId = ref(null)
 const selectedActions = ref([])
+const selectedLibraries = ref([])
 const form = reactive({
   name: '',
   description: '',
@@ -61,6 +67,10 @@ const form = reactive({
   ends_at: '',
   enabled: true,
 })
+
+// A bonus limited to libraries only pays watched titles, so only these two actions
+// stay available next to one.
+const WATCH_ACTIONS = ['watch_movie', 'watch_episode']
 
 const availableActions = [
   'achievement_unlocked',
@@ -80,6 +90,10 @@ const canSave = computed(
   () => form.name.trim() && form.starts_at && form.ends_at && form.multiplier > 0,
 )
 
+// The name of each known library, for the rows: a library dropped from the media
+// server is named by the rows themselves.
+const libraryNames = computed(() => Object.fromEntries(libraries.value.map(l => [l.id, l.name])))
+
 function formatDate(s) {
   if (!s) return '—'
   return localizedDateTime(new Date(s), { dateStyle: 'short', timeStyle: 'short' })
@@ -93,6 +107,7 @@ function reset() {
   form.ends_at = ''
   form.enabled = true
   selectedActions.value = []
+  selectedLibraries.value = []
   editingId.value = null
 }
 
@@ -120,6 +135,7 @@ function openEdit(ev) {
         .map(s => s.trim())
         .filter(Boolean)
     : []
+  selectedLibraries.value = [...(ev.title_criteria?.libraries || [])]
   form.enabled = ev.enabled
   showForm.value = true
 }
@@ -134,6 +150,11 @@ async function fetchEvents() {
   events.value = r?.items || []
 }
 
+async function fetchLibraries() {
+  const r = await apiGet('/api/portal/admin/xp-events/libraries').catch(() => null)
+  libraries.value = r?.items || []
+}
+
 async function submit() {
   const payload = {
     name: form.name.trim(),
@@ -142,6 +163,7 @@ async function submit() {
     starts_at: new Date(form.starts_at).toISOString(),
     ends_at: new Date(form.ends_at).toISOString(),
     action_filter: selectedActions.value.length ? selectedActions.value.join(',') : null,
+    title_criteria: { libraries: selectedLibraries.value },
     enabled: form.enabled,
   }
   try {
@@ -172,7 +194,7 @@ async function remove(id) {
   await fetchEvents()
 }
 
-onMounted(fetchEvents)
+onMounted(() => Promise.all([fetchEvents(), fetchLibraries()]))
 </script>
 
 <style scoped>

@@ -9,24 +9,29 @@ import os
 import re
 from urllib.parse import quote
 
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.csv_safe import safe_csv_row
-from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.social import (
-    UserList, UserListItem, UserListContributor, UserListHistory,
     PRIVACY_COLLABORATIVE,
+    UserList,
+    UserListContributor,
+    UserListHistory,
+    UserListItem,
 )
-from services.portal._display_name import resolve_display_name
+from models.user import User
+from services.portal._display_name import public_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import resolve_avatar_url
 from services.portal.lists import (
-    _log, _contributor_row, can_view, can_manage,
+    _contributor_row,
+    _log,
+    can_manage,
+    can_view,
 )
 from services.portal.media_title_localize import localize_titles
-from services.portal.admin_users_constants import ROLE_ADMIN
 
 logger = logging.getLogger("mediakeeper.portal.lists_admin")
 
@@ -87,8 +92,8 @@ async def get_contributors(
     #
     # Privacy boundary: expose the contributor's chosen
     # portal pseudo or the localized anonymous alias — never the raw
-    # Emby ``User.username``. The User row is still joined so the gate
-    # on ``is_active`` survives. No admin caller reuses this function
+    # Emby ``User.username``, joined here only for the gate on
+    # ``is_active``. No admin caller reuses this function
     # today (audited 2026-05-12); admin moderation paths must keep
     # raw fields by querying directly.
     rows = (await db.execute(
@@ -114,10 +119,8 @@ async def get_contributors(
     return [
         {
             "user_id": c.user_id,
-            "username": resolve_display_name(
-                None if must_set else display_name, c.user_id, lang,
-                is_admin=role == ROLE_ADMIN,
-            ),
+            "username": public_display_name(display_name, must_set, c.user_id, lang),
+            "badge": staff_badge(role),
             "avatar_url": resolve_avatar_url(avatar_url, avatar_custom_path),
             "level": level or 1,
             "tier": tier_for_level(level or 1),
@@ -169,12 +172,10 @@ async def get_history(
             "title": h.title, "extra": h.extra or {},
             "user_id": h.user_id,
             "username": (
-                resolve_display_name(
-                    None if must_set else display_name, h.user_id, lang,
-                    is_admin=role == ROLE_ADMIN,
-                )
+                public_display_name(display_name, must_set, h.user_id, lang)
                 if h.user_id is not None else None
             ),
+            "badge": staff_badge(role),
             "created_at": h.created_at.isoformat() if h.created_at else None,
         }
         for h, display_name, must_set, role in rows

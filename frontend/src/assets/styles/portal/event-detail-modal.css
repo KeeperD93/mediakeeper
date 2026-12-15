@@ -176,6 +176,10 @@
 }
 .pt-evd-invitee-name {
   flex: 1;
+  /* The staff badge sits beside the name, on its baseline. */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--portal-space-1-5);
 }
 .pt-evd-invitee-status {
   font-size: var(--portal-text-2xs);

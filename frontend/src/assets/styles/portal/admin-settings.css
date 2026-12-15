@@ -1,8 +1,19 @@
-/* Shared controls for the portal admin Configuration screen
-   (AdminSettings.vue + its settings/ panels). Non-scoped so inputs, selects,
-   textareas and action buttons reused across panels (save bar, maintenance)
-   share one consistent style instead of each panel redeclaring its own. Page
-   layout lives scoped in AdminSettings.vue. */
+/* Shared controls for the portal admin Configuration screen (its Settings and
+   Notifications tabs, and their settings/ panels). Non-scoped so the page
+   layout, inputs, selects, textareas and action buttons reused across panels
+   (save bar, maintenance) share one consistent style instead of each tab
+   redeclaring its own. The `.set-` prefix is this screen's own, so nothing
+   leaks into another component. */
+.set-page {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+}
+.set-block + .set-block {
+  margin-top: 1.75rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--border);
+}
 .set-input,
 .set-select {
   background: var(--bg-primary);

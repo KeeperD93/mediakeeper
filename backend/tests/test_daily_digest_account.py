@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from constants.daily_digest import EXPIRY_WARNING_DAYS
+from constants.staff_badge import STAFF_BADGE_ADMIN
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
@@ -33,6 +34,7 @@ def test_me_shows_the_chosen_name_with_its_frame_and_tier():
     me = account.me(_profile(avatar_effect="watching", avatar_url="/api/emby/user-image/1"), "fr")
     assert me == {
         "display_name": "Alice",
+        "badge": None,
         "avatar_url": "/api/emby/user-image/1",
         "avatar_effect": "watching",
         "tier": "gold",
@@ -45,8 +47,18 @@ def test_me_never_shows_the_login_of_an_unconfirmed_account(lang):
     assert me["display_name"] == generate_pseudo(12345, lang)
 
 
-def test_me_names_the_administrator_by_the_role_label():
-    assert account.me(_profile(role="admin"), "en")["display_name"] == "Administrator"
+def test_me_badges_a_staff_account_and_names_it_like_anyone_else():
+    """A staff account reads its own name as the other players read it: the name
+    it picked, or the generated pseudo while it owes one, plus its badge."""
+    picked = account.me(_profile(role="admin"), "en")
+    assert (picked["display_name"], picked["badge"]) == ("Alice", STAFF_BADGE_ADMIN)
+
+    owed = account.me(
+        _profile(role="admin", display_name="admin_login", display_name_must_set=True), "en",
+    )
+    assert (owed["display_name"], owed["badge"]) == (
+        generate_pseudo(12345, "en"), STAFF_BADGE_ADMIN,
+    )
 
 
 def test_no_expiry_without_an_end_date():

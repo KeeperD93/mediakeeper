@@ -58,7 +58,11 @@
             />
           </div>
           <div class="gc-lb-info">
-            <span class="gc-lb-n">{{ entry.display_name }}</span>
+            <LeaderboardName
+              class="gc-lb-n"
+              :name="entry.display_name || ''"
+              :badge="entry.badge || null"
+            />
             <LeaderboardMePill v-if="entry.is_current_user" />
             <span class="gc-lb-tier">
               <LeaderboardLevelTitle :entry="entry" />
@@ -82,6 +86,7 @@ import MkAvatar from '@/components/common/MkAvatar.vue'
 import LeaderboardLevelTitle from '@/components/portal/leaderboard/LeaderboardLevelTitle.vue'
 import LeaderboardMePill from '@/components/portal/leaderboard/LeaderboardMePill.vue'
 import LeaderboardMove from '@/components/portal/leaderboard/LeaderboardMove.vue'
+import LeaderboardName from '@/components/portal/leaderboard/LeaderboardName.vue'
 import LeaderboardPeriodTabs from '@/components/portal/leaderboard/LeaderboardPeriodTabs.vue'
 import LeaderboardTrophies from '@/components/portal/leaderboard/LeaderboardTrophies.vue'
 import { LEADERBOARD_PERIODS, LEADERBOARD_PROFILE_LIMIT } from '@/constants/leaderboard'

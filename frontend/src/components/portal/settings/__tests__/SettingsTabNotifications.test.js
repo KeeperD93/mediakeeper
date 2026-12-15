@@ -1,0 +1,179 @@
+/**
+ * Notifications tab of the settings: what it offers depends on what the browser
+ * allows, and the device list is the person's own.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { ref } from 'vue'
+
+import SettingsTabNotifications from '../SettingsTabNotifications.vue'
+
+vi.mock('vue-i18n', async importOriginal => ({
+  ...(await importOriginal()),
+  useI18n: () => ({ locale: ref('fr'), t: key => key }),
+}))
+
+const showToast = vi.fn()
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+
+const push = {
+  state: ref('default'),
+  registered: ref(false),
+  devices: ref([]),
+  busy: ref(false),
+  instanceReady: ref(true),
+  checkInstance: vi.fn(async () => push.instanceReady.value),
+  refresh: vi.fn(async () => push.registered.value),
+  enable: vi.fn(async () => true),
+  disable: vi.fn(async () => undefined),
+  loadDevices: vi.fn(async () => push.devices.value),
+  forget: vi.fn(async () => undefined),
+  sendTest: vi.fn(async () => ({ reached: 1, gone: 0 })),
+}
+vi.mock('@/composables/portal/usePushDevice', () => ({ usePushDevice: () => push }))
+
+async function tab({
+  state = 'default',
+  registered = false,
+  devices = [],
+  instanceReady = true,
+} = {}) {
+  push.state.value = state
+  push.registered.value = registered
+  push.devices.value = devices
+  push.instanceReady.value = instanceReady
+  const wrapper = mount(SettingsTabNotifications)
+  await flushPromises()
+  return wrapper
+}
+
+const buttons = wrapper => wrapper.findAll('.pn-actions button').map(b => b.text())
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('what the tab offers', () => {
+  it('reads this browser and the device list as it opens', async () => {
+    await tab()
+
+    expect(push.refresh).toHaveBeenCalledTimes(1)
+    expect(push.loadDevices).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so, and offers nothing, when the instance itself cannot send', async () => {
+    const wrapper = await tab({ instanceReady: false })
+
+    expect(wrapper.text()).toContain('portal.settings.notifications.instanceOff')
+    expect(buttons(wrapper)).toEqual([])
+  })
+
+  it('asks the portal about the instance as it opens', async () => {
+    await tab()
+
+    expect(push.checkInstance).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers to turn notifications on when the browser has not been asked', async () => {
+    const wrapper = await tab()
+
+    expect(buttons(wrapper)).toEqual(['portal.settings.notifications.enable'])
+  })
+
+  it('offers a test and a way out once this browser is registered', async () => {
+    const wrapper = await tab({ registered: true })
+
+    expect(buttons(wrapper)).toEqual([
+      'portal.settings.notifications.test',
+      'portal.settings.notifications.disable',
+    ])
+  })
+
+  it.each(['insecure', 'unsupported', 'denied'])(
+    'offers nothing but the reason when the browser answers %s',
+    async state => {
+      const wrapper = await tab({ state })
+
+      expect(wrapper.find('.pn-actions').exists()).toBe(false)
+      expect(wrapper.text()).toContain(`portal.settings.notifications.${state}`)
+    },
+  )
+})
+
+describe('the device list', () => {
+  it('says when no device is held', async () => {
+    const wrapper = await tab()
+
+    expect(wrapper.find('.pn-devices').exists()).toBe(false)
+    expect(wrapper.text()).toContain('portal.settings.notifications.devicesEmpty')
+  })
+
+  it('names each device and when it was added', async () => {
+    const wrapper = await tab({
+      devices: [
+        { id: 1, label: 'Chrome · Windows', created_at: '2026-12-14T10:00:00Z' },
+        { id: 2, label: null, created_at: '2026-12-01T10:00:00Z' },
+      ],
+    })
+
+    const rows = wrapper.findAll('.pn-device')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].get('.pn-device-name').text()).toBe('Chrome · Windows')
+    // A device the browser never named still reads as something.
+    expect(rows[1].get('.pn-device-name').text()).toBe('portal.settings.notifications.unnamed')
+  })
+
+  it('forgets the device of the row that was pressed', async () => {
+    const wrapper = await tab({ devices: [{ id: 7, label: 'A phone' }] })
+
+    await wrapper.get('.pn-forget').trigger('click')
+    await flushPromises()
+
+    expect(push.forget).toHaveBeenCalledWith(7)
+    expect(push.refresh).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the actions', () => {
+  it('reloads the list once this browser is registered', async () => {
+    const wrapper = await tab()
+
+    await wrapper.get('.pt-settings-btn--primary').trigger('click')
+    await flushPromises()
+
+    expect(push.enable).toHaveBeenCalledTimes(1)
+    expect(push.loadDevices).toHaveBeenCalledTimes(2)
+    expect(showToast).toHaveBeenCalledWith('portal.settings.notifications.on', 'ok')
+  })
+
+  it('says nothing and reloads nothing when the person refuses', async () => {
+    push.enable.mockResolvedValueOnce(false)
+    const wrapper = await tab()
+
+    await wrapper.get('.pt-settings-btn--primary').trigger('click')
+    await flushPromises()
+
+    expect(push.loadDevices).toHaveBeenCalledTimes(1)
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('tells how many devices the test reached', async () => {
+    const wrapper = await tab({ registered: true })
+
+    await wrapper.findAll('.pn-actions button')[0].trigger('click')
+    await flushPromises()
+
+    expect(push.sendTest).toHaveBeenCalledTimes(1)
+    expect(showToast).toHaveBeenCalledWith('portal.settings.notifications.testSent', 'ok')
+  })
+
+  it('warns when the test reached nobody', async () => {
+    push.sendTest.mockResolvedValueOnce({ reached: 0, gone: 1 })
+    const wrapper = await tab({ registered: true })
+
+    await wrapper.findAll('.pn-actions button')[0].trigger('click')
+    await flushPromises()
+
+    expect(showToast).toHaveBeenCalledWith('portal.settings.notifications.testNone', 'err')
+  })
+})

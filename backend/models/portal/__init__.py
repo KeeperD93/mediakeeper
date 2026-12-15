@@ -21,6 +21,7 @@ from models.portal.event import (
 )
 from models.portal.featured import FeaturedHero
 from models.portal.help import HelpArticle, HelpArticleTranslation
+from models.portal.push_subscription import PushSubscription
 from models.portal.tmdb_runtime import TmdbRuntimeCache
 
 __all__ = [
@@ -39,5 +40,6 @@ __all__ = [
     "MKEvent", "MKEventInvitation", "MKEventMessage", "MKNotification",
     "FeaturedHero",
     "HelpArticle", "HelpArticleTranslation",
+    "PushSubscription",
     "TmdbRuntimeCache",
 ]

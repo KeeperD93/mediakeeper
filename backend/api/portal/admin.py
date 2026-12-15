@@ -1,10 +1,12 @@
 """Portal admin endpoints: user management, stats, index sync."""
+import re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.push import PUSH_ENABLED_SETTING, VAPID_SUBJECT_SETTING
 from constants.quota import QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from core.database import get_db
 from models.user import User
@@ -112,6 +114,11 @@ async def sync_index(
 
 # Portal-wide settings (flags), exposed to admins only.
 
+# A plain mail address, as an administrator types a contact. Deliberately loose:
+# it only has to be a shape a push service can read back, not a verified inbox.
+PLAIN_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
+
+
 class PortalSettingsUpdate(BaseModel):
     # Strict mode: any unknown key (e.g. a frontend typo or a stale field
     # left over after a backend rename) surfaces as 422 instead of being
@@ -160,6 +167,12 @@ class PortalSettingsUpdate(BaseModel):
     )
     # Instance-wide default portal language; "" lets users inherit MK_DEFAULT_LOCALE.
     default_language: Optional[str] = Field(default=None, max_length=10)
+    # Instance-wide switch for notifications pushed to phones and browsers.
+    # Off stops every send; each member still allows their own device.
+    push_enabled: bool | None = Field(default=None, alias="push.enabled")
+    # Where a push service reaches the operator, signed into every message.
+    # A bare mail address is accepted and stored as a ``mailto:`` link.
+    push_subject: str | None = Field(default=None, max_length=200, alias="push.subject")
     # Operator donation link surfaced on the heart panel. ``donation_url`` is
     # scheme-checked below; ``donation_message`` is the optional appeal text.
     donation_enabled: Optional[bool] = Field(default=None, alias="donation.enabled")
@@ -191,6 +204,19 @@ class PortalSettingsUpdate(BaseModel):
     quota_auto_down_step: Optional[int] = Field(
         default=None, ge=1, le=50, alias="quota.auto.down_step"
     )
+
+    @field_validator("push_subject")
+    @classmethod
+    def _validate_push_subject(cls, v: str | None) -> str | None:
+        """A mail address, an https page, or blank to fall back to the origin."""
+        if v is None:
+            return None
+        v = v.strip()
+        if not v or v.startswith(("mailto:", "https://")):
+            return v
+        if PLAIN_EMAIL_RE.fullmatch(v):
+            return f"mailto:{v}"
+        raise ValueError("push_subject must be a mail address or an https URL")
 
     @field_validator("donation_url")
     @classmethod
@@ -226,6 +252,34 @@ async def get_settings(
     return _without_portal_prefix(raw)
 
 
+# Which settings key each field of the schema writes. A table rather than a
+# cascade of ifs: the mapping is the whole job, and a test holds it against the
+# schema so a field added without its key cannot pass unnoticed.
+_SETTING_OF_FIELD: dict[str, str] = {
+    "anonymize_requests": "portal.anonymize_requests",
+    "allow_adult_requests": "portal.allow_adult_requests",
+    "hero_trend_count": "portal.hero_trend_count",
+    "requests_auto_cleanup_days": "requests.auto_cleanup_days",
+    "chat_retention_days": "chat.retention_days",
+    "events_max_participants_min": "portal.events.max_participants_min",
+    "events_max_participants_max": "portal.events.max_participants_max",
+    "default_language": "portal.default_language",
+    "push_enabled": PUSH_ENABLED_SETTING,
+    "push_subject": VAPID_SUBJECT_SETTING,
+    "donation_enabled": "portal.donation.enabled",
+    "donation_url": "portal.donation.url",
+    "donation_message": "portal.donation.message",
+    "donation_button_label": "portal.donation.button_label",
+    "quota_auto_enabled": "quota.auto.enabled",
+    "quota_auto_min": "quota.auto.min",
+    "quota_auto_max": "quota.auto.max",
+    "quota_auto_window_days": "quota.auto.window_days",
+    "quota_auto_grace_days": "quota.auto.grace_days",
+    "quota_auto_up_step": "quota.auto.up_step",
+    "quota_auto_down_step": "quota.auto.down_step",
+}
+
+
 @router.patch("/settings")
 async def patch_settings(
     payload: PortalSettingsUpdate,
@@ -234,43 +288,9 @@ async def patch_settings(
 ):
     """Update one or more Portal-wide admin settings."""
     updates: dict = {}
-    if payload.anonymize_requests is not None:
-        updates["portal.anonymize_requests"] = payload.anonymize_requests
-    if payload.allow_adult_requests is not None:
-        updates["portal.allow_adult_requests"] = payload.allow_adult_requests
-    if payload.hero_trend_count is not None:
-        updates["portal.hero_trend_count"] = payload.hero_trend_count
-    if payload.requests_auto_cleanup_days is not None:
-        updates["requests.auto_cleanup_days"] = payload.requests_auto_cleanup_days
-    if payload.chat_retention_days is not None:
-        updates["chat.retention_days"] = payload.chat_retention_days
-    if payload.events_max_participants_min is not None:
-        updates["portal.events.max_participants_min"] = payload.events_max_participants_min
-    if payload.events_max_participants_max is not None:
-        updates["portal.events.max_participants_max"] = payload.events_max_participants_max
-    if payload.default_language is not None:
-        updates["portal.default_language"] = payload.default_language
-    if payload.donation_enabled is not None:
-        updates["portal.donation.enabled"] = payload.donation_enabled
-    if payload.donation_url is not None:
-        updates["portal.donation.url"] = payload.donation_url
-    if payload.donation_message is not None:
-        updates["portal.donation.message"] = payload.donation_message
-    if payload.donation_button_label is not None:
-        updates["portal.donation.button_label"] = payload.donation_button_label
-    if payload.quota_auto_enabled is not None:
-        updates["quota.auto.enabled"] = payload.quota_auto_enabled
-    if payload.quota_auto_min is not None:
-        updates["quota.auto.min"] = payload.quota_auto_min
-    if payload.quota_auto_max is not None:
-        updates["quota.auto.max"] = payload.quota_auto_max
-    if payload.quota_auto_window_days is not None:
-        updates["quota.auto.window_days"] = payload.quota_auto_window_days
-    if payload.quota_auto_grace_days is not None:
-        updates["quota.auto.grace_days"] = payload.quota_auto_grace_days
-    if payload.quota_auto_up_step is not None:
-        updates["quota.auto.up_step"] = payload.quota_auto_up_step
-    if payload.quota_auto_down_step is not None:
-        updates["quota.auto.down_step"] = payload.quota_auto_down_step
+    for field, key in _SETTING_OF_FIELD.items():
+        value = getattr(payload, field)
+        if value is not None:
+            updates[key] = value
     raw = await admin_svc.update_portal_settings(db, updates)
     return _without_portal_prefix(raw)

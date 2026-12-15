@@ -20,6 +20,8 @@ const DEFAULTS = {
   'events.max_participants_min': 5,
   'events.max_participants_max': 20,
   default_language: '',
+  'push.enabled': true,
+  'push.subject': '',
 }
 const KEYS = Object.keys(DEFAULTS)
 

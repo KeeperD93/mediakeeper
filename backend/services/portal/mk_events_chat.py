@@ -2,7 +2,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user import User
 from models.portal.event import (
     InvitationStatus,
     MKEvent,
@@ -10,9 +9,9 @@ from models.portal.event import (
     MKEventMessage,
 )
 from models.portal.profile import UserProfile
+from models.user import User
 from services.portal import strip_tags_and_trim
-from services.portal._display_name import resolve_display_name
-from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal._display_name import public_display_name, staff_badge
 
 
 async def list_messages(
@@ -56,8 +55,8 @@ async def list_messages(
     # ``user_id`` is nullable since migration 041 (``ON DELETE SET NULL``):
     # surface a ``user_deleted`` flag so the frontend can render the
     # "Deleted user" placeholder, mirroring ``chat_presenters.serialize_message``.
-    # The raw Emby ``User.username`` is intentionally NOT selected — accounts
-    # that have not picked a portal pseudo render as the anonymous alias.
+    # Accounts that have not picked a portal pseudo render as the anonymous
+    # alias, staff included: their profile carries the flag.
     return {"items": [
         {
             "id": m.id,
@@ -65,13 +64,9 @@ async def list_messages(
             "username": (
                 None
                 if m.user_id is None
-                else resolve_display_name(
-                    None if (must_set or display is None) else display,
-                    m.user_id,
-                    lang,
-                    is_admin=role == ROLE_ADMIN,
-                )
+                else public_display_name(display, must_set, m.user_id, lang)
             ),
+            "badge": staff_badge(role),
             "user_deleted": m.user_id is None,
             "content": m.content,
             "sent_at": m.sent_at.isoformat() if m.sent_at else None,

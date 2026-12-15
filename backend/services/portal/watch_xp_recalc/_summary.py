@@ -26,10 +26,10 @@ def _event(ctx: Context, ev: BonusEvent, plan: Plan) -> dict:
     """The titles an event covers, and the XP it adds to them (``enabled``) or would add."""
     others = [other for other in ctx.events if other.id != ev.id]
     with_it = [*others, replace(ev, enabled=True)]
-    covered = [t for t in plan.targets if event_applies(ev, t.action, t.at)]
+    covered = [t for t in plan.targets if event_applies(ev, t.action, t.at, t.library_id)]
     bonus = sum(
-        boosted_watch_xp(t.runtime, multiplier_at(with_it, t.action, t.at))
-        - boosted_watch_xp(t.runtime, multiplier_at(others, t.action, t.at))
+        boosted_watch_xp(t.runtime, multiplier_at(with_it, t.action, t.at, t.library_id))
+        - boosted_watch_xp(t.runtime, multiplier_at(others, t.action, t.at, t.library_id))
         for t in covered
     )
     return {

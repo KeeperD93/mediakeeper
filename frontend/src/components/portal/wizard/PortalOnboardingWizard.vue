@@ -94,6 +94,7 @@ import WizardStepHelp from './WizardStepHelp.vue'
 import WizardStepLanguage from './WizardStepLanguage.vue'
 import WizardStepName from './WizardStepName.vue'
 import WizardStepNotifications from './WizardStepNotifications.vue'
+import WizardStepProgress from './WizardStepProgress.vue'
 import WizardStepVisibility from './WizardStepVisibility.vue'
 import WizardStepWelcome from './WizardStepWelcome.vue'
 
@@ -103,6 +104,7 @@ const BODIES = {
   [WIZARD_STEP.LANGUAGE]: WizardStepLanguage,
   [WIZARD_STEP.VISIBILITY]: WizardStepVisibility,
   [WIZARD_STEP.FEATURES]: WizardStepFeatures,
+  [WIZARD_STEP.PROGRESS]: WizardStepProgress,
   [WIZARD_STEP.EXPIRY]: WizardStepExpiry,
   [WIZARD_STEP.NOTIFICATIONS]: WizardStepNotifications,
   [WIZARD_STEP.GENRES]: WizardStepGenres,
