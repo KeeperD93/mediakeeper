@@ -73,6 +73,7 @@ utilisateurs.
 - Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.
+- Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

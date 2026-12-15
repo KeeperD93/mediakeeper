@@ -130,6 +130,31 @@ test.describe('Portal home while it loads', () => {
     expect(await page.locator('.pt-rowskel').count()).toBe(0)
   })
 
+  test('comes back as it was left, with nothing to wait for', async ({ page }) => {
+    await openHome(page)
+    await expect(page.locator('.pt-carousel:not(.pt-rowskel)').first()).toBeVisible()
+    await page.waitForTimeout(2500)
+    const rowsSeen = await page.locator('.pt-carousel:not(.pt-rowskel)').count()
+    expect(rowsSeen).toBeGreaterThan(0)
+
+    // Leave and come back inside the app, never a reload: a reload starts a
+    // fresh tab, which keeps nothing and would prove nothing. A row title
+    // routes to its category page, and going back returns without reloading.
+    await page.locator('.pt-carousel-title--link').first().click()
+    await expect(page.locator('.pt-home-body')).toHaveCount(0)
+    await page.goBack()
+    await expect(page.locator('.pt-home-body')).toBeVisible()
+
+    // At least as many rows as the reader left with, and right now: not one of
+    // them waits on the server a second time. It can be more — with every row
+    // already in hand, each one within reach is built at once, where the first
+    // visit built them as their answers came. Rows still below the fold keep
+    // their frame, as on any visit: they are built when they come up.
+    expect(await page.locator('.pt-carousel:not(.pt-rowskel)').count()).toBeGreaterThanOrEqual(
+      rowsSeen,
+    )
+  })
+
   test('gives the place back when both banner sources come back empty', async ({ page }) => {
     await openHome(page, { emptyRows: true })
 

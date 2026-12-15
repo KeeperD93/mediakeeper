@@ -1,32 +1,26 @@
 /**
- * All the data-loading + hero-rotation plumbing for the Portal home.
+ * The loading of the Portal home: one source per row, fired together and
+ * applied as each answers, plus the rows kept from the last visit.
  *
- * The home page renders ~15 horizontal carousels plus a rotating hero
- * banner. Keeping this many refs + the Promise.all loader + the hero
- * interval all in the view file pushed it well past the 300-line rule.
- * This composable owns the state and the refresh cycle; the view stays
- * focused on layout + user interactions.
+ * The view stays on layout and interactions; the banner's rotation lives in
+ * usePortalHeroRotation. Coming back to the home shows the rows the reader
+ * left, and this refreshes them underneath.
  */
-import { ref, reactive, computed, watch, onUnmounted } from 'vue'
+import { ref, reactive, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
-import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
-
-// Hero rotation cadence (ms): the carousel advances one item per tick.
-// nextHero() also treats it as a floor so a manual jump (dot strip)
-// still gets a full window before the next auto-advance. Rotation pauses
-// while a trailer lightbox is open (heroPaused) and does not run at all
-// when the device asks for reduced motion.
-const HERO_MIN_INTERVAL_MS = 10000
+import { homeCacheKey, readHomeCache, writeHomeCache } from '@/composables/portal/portalHomeCache'
+import { usePortalHeroRotation } from '@/composables/portal/usePortalHeroRotation'
 
 export function usePortalHomeData() {
   const { apiGet } = useApi()
-  const { ui } = usePortalAuth()
+  const { ui, profile } = usePortalAuth()
+  const { locale } = useI18n()
   const { checkAvailability, getAvailability } = useAvailability()
   const { checkStatus: checkRequestStatus, clearCache: clearRequestCache } = useRequestStatus()
-  const reducedMotion = usePrefersReducedMotion()
 
   // Carousel sources (one ref per row so Vue can react granularly
   // and we avoid re-rendering the whole page when any single endpoint
@@ -44,6 +38,22 @@ export function usePortalHomeData() {
   const family = ref([])
   const animation = ref([])
   const becauseYouWatched = ref({ pivot: null, items: [] })
+  // Every row by its key: what gets kept for the tab, and what gets read back.
+  const rows = {
+    trending,
+    featured,
+    top20,
+    popularMovies,
+    popularTv,
+    recentEmby,
+    upcoming,
+    topRatedYear,
+    recommended,
+    oscars,
+    family,
+    animation,
+    becauseYouWatched,
+  }
   // Which rows the server has answered for, by row key. A row that has not
   // answered yet holds its place, so the one that lands pushes nothing down.
   // Never reset: a later refresh keeps each row where the reader last saw it,
@@ -61,16 +71,6 @@ export function usePortalHomeData() {
   // do not get pushed down when it lands — and nothing is held when the
   // admin turned the banner off, or when both sources came back empty.
   const heroSourcesPending = ref(true)
-  const heroIndex = ref(0)
-  const heroPaused = ref(false)
-  let heroTimer = null
-  // Tracks the last actual ``heroIndex`` switch so ``nextHero`` can delay
-  // the next auto-advance after a manual jump to honour HERO_MIN_INTERVAL_MS.
-  let lastHeroSwitchTs = Date.now()
-  let pendingNextHeroTimer = null
-  // Set when the page is left: a banner source that loads afterwards must
-  // not start a rotation that nothing would stop.
-  let disposed = false
 
   // Hero: manual featured first, then trending. `heroTrendCount` caps
   // the total items. Featured items take priority and eat into the
@@ -88,61 +88,22 @@ export function usePortalHomeData() {
 
   const heroExpected = computed(() => heroSourcesPending.value && heroTrendCount.value > 0)
 
-  function advanceHero() {
-    if (heroItems.value.length <= 1) return
-    heroIndex.value = (heroIndex.value + 1) % heroItems.value.length
-    lastHeroSwitchTs = Date.now()
-    pendingNextHeroTimer = null
+  // Back on the home: show the rows of the last visit at once, exactly as they
+  // were left. The refresh below then swaps in whatever changed, with no
+  // placeholder and no spinner — the reader is not told to wait twice.
+  const keptKey = homeCacheKey(profile.value, locale.value)
+  const kept = readHomeCache(keptKey)
+  if (kept) {
+    for (const [key, row] of Object.entries(rows)) {
+      if (kept.rows[key] !== undefined) row.value = kept.rows[key]
+    }
+    Object.assign(answered, kept.answered)
+    heroTrendCount.value = kept.heroTrendCount
+    // Both hero sources answered on the visit that filled this.
+    heroSourcesPending.value = false
   }
 
-  // Manual jump from the dot strip — refresh the anti-skip sentinel and
-  // cancel any pending early rotation so the user always sees the full
-  // HERO_MIN_INTERVAL_MS window on the slide they picked.
-  function gotoHero(index) {
-    const items = heroItems.value
-    if (items.length <= 1) return
-    if (!Number.isInteger(index) || index < 0 || index >= items.length) return
-    if (pendingNextHeroTimer) {
-      clearTimeout(pendingNextHeroTimer)
-      pendingNextHeroTimer = null
-    }
-    heroIndex.value = index
-    lastHeroSwitchTs = Date.now()
-  }
-
-  function startHeroRotation() {
-    stopHeroRotation()
-    if (disposed || reducedMotion.value) return
-    heroTimer = setInterval(() => {
-      if (heroItems.value.length > 1 && !heroPaused.value) {
-        nextHero()
-      }
-    }, HERO_MIN_INTERVAL_MS)
-  }
-  function stopHeroRotation() {
-    if (heroTimer) {
-      clearInterval(heroTimer)
-      heroTimer = null
-    }
-    if (pendingNextHeroTimer) {
-      clearTimeout(pendingNextHeroTimer)
-      pendingNextHeroTimer = null
-    }
-  }
-  function nextHero() {
-    if (heroItems.value.length <= 1) return
-    if (pendingNextHeroTimer) return
-    const elapsed = Date.now() - lastHeroSwitchTs
-    const delay = Math.max(0, HERO_MIN_INTERVAL_MS - elapsed)
-    if (delay === 0) {
-      advanceHero()
-    } else {
-      pendingNextHeroTimer = setTimeout(advanceHero, delay)
-    }
-  }
-
-  // The setting can change while the page is open.
-  watch(reducedMotion, reduced => (reduced ? stopHeroRotation() : startHeroRotation()))
+  const { heroIndex, heroPaused, gotoHero, startHeroRotation } = usePortalHeroRotation(heroItems)
 
   // Back-fill emby_url / availability on a list after its availability
   // check has resolved. Hero strips read these fields directly instead
@@ -165,7 +126,9 @@ export function usePortalHomeData() {
     // `anonymize_requests` toggle reaches connected users without
     // requiring a full page reload on their side.
     clearRequestCache()
-    heroSourcesPending.value = true
+    // Nothing to hold a place for when a banner is already on screen: only a
+    // home that has none expects one.
+    heroSourcesPending.value = heroItems.value.length === 0
 
     // Fire every endpoint in parallel but apply each result AS SOON
     // as it resolves — the slowest request no longer blocks the rest
@@ -173,7 +136,11 @@ export function usePortalHomeData() {
     const runRow = async (key, url, target, { isHeroList = false, extraApply } = {}) => {
       const data = await apiGet(url).catch(() => null)
       answered[key] = true
-      const items = data?.items || []
+      // A call that failed says nothing about the row: leave whatever is on
+      // screen. On a first visit that is still an empty row, which gives its
+      // place up as before; on a return it is what the reader was reading.
+      if (!data) return
+      const items = data.items || []
       // A hero list waits for its availability: shown earlier, the main banner would
       // offer "Request" on a title Emby holds, the Emby row flip a series to partial.
       if (!isHeroList) target.value = items
@@ -213,7 +180,8 @@ export function usePortalHomeData() {
       (async () => {
         const data = await apiGet('/api/portal/catalog/because-you-watched').catch(() => null)
         answered.becauseYouWatched = true
-        becauseYouWatched.value = data || { pivot: null, items: [] }
+        if (!data) return
+        becauseYouWatched.value = data
         const items = becauseYouWatched.value.items || []
         if (items.length) {
           await Promise.all([checkAvailability(items), checkRequestStatus(items)])
@@ -237,12 +205,15 @@ export function usePortalHomeData() {
     })
 
     await Promise.all(tasks)
-  }
 
-  onUnmounted(() => {
-    disposed = true
-    stopHeroRotation()
-  })
+    // Kept only once the whole home has answered, so a visit cut short never
+    // leaves half a home to come back to.
+    writeHomeCache(homeCacheKey(profile.value, locale.value), {
+      rows: Object.fromEntries(Object.entries(rows).map(([key, row]) => [key, row.value])),
+      answered: { ...answered },
+      heroTrendCount: heroTrendCount.value,
+    })
+  }
 
   return {
     // Carousels
