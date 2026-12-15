@@ -1,9 +1,9 @@
 """Continue-watching carousel builder — extracted from ``available.py``
 to stay under the 300-line rule. Episodes collapse into their parent
-series so the user sees one poster per show, and anything without a
-TMDB match or without an Emby poster is dropped so the strip stays
-clean."""
+series so the user sees one card per show. An item is dropped only when Emby
+has no image at all for it, or when its series cannot be read."""
 import logging
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -14,6 +14,40 @@ from services.settings import (
 )
 
 logger = logging.getLogger("mediakeeper.portal.available")
+
+
+# Emby's own Continue Watching row shows the thumbnail; the backdrop has the
+# same wide shape as the 16/9 card, and the poster is the last resort.
+_IMAGE_KINDS = ("Thumb", "Backdrop", "Primary")
+
+
+def _image_url(item: dict, emby_id: str) -> str:
+    """The image the card shows: the first one Emby really holds for that item.
+    Only a tagged image is proposed — the proxy answers 404 for the others, and
+    the card would show a broken picture. Empty when Emby holds none."""
+    if not emby_id:
+        return ""
+    tags = item.get("ImageTags") or {}
+    for kind in _IMAGE_KINDS:
+        held = item.get("BackdropImageTags") if kind == "Backdrop" else tags.get(kind)
+        if held:
+            return f"/api/emby/image/{emby_id}?type={kind}"
+    return ""
+
+
+def _progress_percent(item: dict) -> int:
+    """How far the viewer is into the item being resumed, 0-100. Emby gives the
+    percentage outright on a resumable item; the ticks are the fallback."""
+    user_data = item.get("UserData") or {}
+    played = user_data.get("PlayedPercentage")
+    if played is None:
+        position = user_data.get("PlaybackPositionTicks") or 0
+        runtime = item.get("RunTimeTicks") or 0
+        played = (position / runtime * 100) if runtime else 0
+    try:
+        return max(0, min(100, round(float(played))))
+    except (TypeError, ValueError):
+        return 0
 
 
 async def get_continue_watching(
@@ -29,7 +63,7 @@ async def get_continue_watching(
         return []
     # Lazy import to avoid a circular import with ``available`` (which
     # re-exports this function).
-    from services.portal.available import _get_config, _normalize_emby
+    from services.portal.available import _get_config
 
     cfg = await _get_config(db)
     if not cfg:
@@ -51,7 +85,7 @@ async def get_continue_watching(
             # Ask for more raw items than we'll ship so there's enough
             # material after collapsing episodes into series.
             "Limit": str(max(limit * 4, 30)),
-            "Fields": "ProviderIds,Overview,SeriesId,SeriesName,ImageTags",
+            "Fields": "ProviderIds,Overview,SeriesId,SeriesName,ImageTags,BackdropImageTags,UserData",
         }
         endpoint = f"{url}/Users/{emby_user_id}/Items"
         res = await client.get(endpoint, params=params, headers=headers)
@@ -77,7 +111,7 @@ async def get_continue_watching(
         try:
             s_res = await client.get(
                 f"{url}/Items",
-                params={"Ids": ",".join(series_ids), "Fields": "ProviderIds,ImageTags"},
+                params={"Ids": ",".join(series_ids), "Fields": "ProviderIds,ImageTags,BackdropImageTags"},
                 headers=headers, timeout=10.0,
             )
             if s_res.status_code == 200:
@@ -89,34 +123,50 @@ async def get_continue_watching(
     out: list[dict] = []
     emitted_ids: set[str] = set()
     for it in raw:
-        item_type = it.get("Type", "")
-        if item_type == "Movie":
-            entry = _normalize_emby(it, public_url, server_id)
-            has_image = bool((it.get("ImageTags") or {}).get("Primary"))
-        elif item_type == "Episode":
-            sid = it.get("SeriesId")
-            meta = series_meta.get(sid or "")
-            if not meta:
-                continue
-            entry = _normalize_emby({
-                "Id": sid, "Type": "Series",
-                "Name": it.get("SeriesName") or meta.get("Name", ""),
-                "ProviderIds": meta.get("ProviderIds") or {},
-                "ImageTags": meta.get("ImageTags") or {},
-                "ProductionYear": meta.get("ProductionYear"),
-                "Overview": meta.get("Overview") or "",
-                "CommunityRating": meta.get("CommunityRating"),
-                "PremiereDate": meta.get("PremiereDate") or "",
-            }, public_url, server_id)
-            has_image = bool((meta.get("ImageTags") or {}).get("Primary"))
-        else:
-            continue
-        if not entry.get("tmdb_id") or not has_image:
-            continue
-        if entry["emby_item_id"] in emitted_ids:
+        entry = _card(it, series_meta, public_url, server_id)
+        if entry is None or entry["emby_item_id"] in emitted_ids:
             continue
         emitted_ids.add(entry["emby_item_id"])
         out.append(entry)
         if len(out) >= limit:
             break
     return out
+
+
+def _card(it: dict, series_meta: dict, public_url: str, server_id: str) -> dict | None:
+    """One card from one resumable item: the film itself, or the series behind an
+    episode. None when the row cannot show it — an unreadable series, or an item
+    Emby holds no image at all for."""
+    from services.portal.available import _normalize_emby
+
+    item_type = it.get("Type", "")
+    if item_type == "Movie":
+        entry = _normalize_emby(it, public_url, server_id)
+        entry["image_url"] = _image_url(it, it.get("Id", ""))
+    elif item_type == "Episode":
+        sid = it.get("SeriesId")
+        meta = series_meta.get(sid or "")
+        if not meta:
+            return None
+        entry = _normalize_emby({
+            "Id": sid, "Type": "Series",
+            "Name": it.get("SeriesName") or meta.get("Name", ""),
+            "ProviderIds": meta.get("ProviderIds") or {},
+            "ImageTags": meta.get("ImageTags") or {},
+            "ProductionYear": meta.get("ProductionYear"),
+            "Overview": meta.get("Overview") or "",
+            "CommunityRating": meta.get("CommunityRating"),
+            "PremiereDate": meta.get("PremiereDate") or "",
+        }, public_url, server_id)
+        entry["image_url"] = _image_url(meta, sid or "")
+        # The card stands for the series; these say which episode is next.
+        entry["season_number"] = it.get("ParentIndexNumber")
+        entry["episode_number"] = it.get("IndexNumber")
+        entry["episode_title"] = it.get("Name") or ""
+    else:
+        return None
+    if not entry["image_url"]:
+        return None
+    # Always the progress of the item being resumed, never the series'.
+    entry["progress_percent"] = _progress_percent(it)
+    return entry

@@ -201,6 +201,9 @@
   scrollbar-width: none;
   scroll-behavior: smooth;
   scroll-snap-type: x mandatory;
+  /* Without it the snap aligns the first card on the scrollport edge, i.e.
+     4% to the left of the page margin, and the left arrow shows at rest. */
+  scroll-padding-left: 4%;
 }
 .dp-cw-track::-webkit-scrollbar {
   display: none;
@@ -215,7 +218,8 @@
   flex-shrink: 0;
   width: clamp(260px, 28vw, 360px);
   aspect-ratio: 16/9;
-  border-radius: var(--radius-btn);
+  border-radius: var(--portal-radius-btn);
+  background: var(--portal-surface-3);
   overflow: hidden;
   position: relative;
   text-decoration: none;
@@ -227,7 +231,7 @@
 }
 .dp-cw-card:hover {
   transform: scale(1.04);
-  box-shadow: 0 8px 28px rgb(0, 0, 0, 0.5);
+  box-shadow: var(--portal-shadow-card-hover);
 }
 .dp-cw-img {
   width: 100%;
@@ -239,15 +243,38 @@
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 0.5rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  /* Room under the text for the progress bar pinned to the card edge. */
+  padding: 0.5rem 0.75rem calc(0.5rem + var(--portal-space-1));
   background: linear-gradient(to top, rgb(0, 0, 0, 0.85) 0%, transparent 100%);
+}
+.dp-cw-title,
+.dp-cw-ep {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dp-cw-title {
   font-size: var(--portal-text-sm);
   font-weight: var(--portal-font-bold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.dp-cw-ep {
+  font-size: var(--portal-text-2xs);
+  color: var(--portal-text-body-muted);
+}
+/* How far the viewer is into the film, or into the episode being resumed. */
+.dp-cw-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--portal-space-1);
+  background: var(--portal-surface-5);
+}
+.dp-cw-progress-fill {
+  height: 100%;
+  background: var(--portal-accent-500);
 }
 
 /* ═══ SECTIONS ═══

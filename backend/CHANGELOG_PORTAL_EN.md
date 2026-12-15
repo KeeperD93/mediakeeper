@@ -21,6 +21,7 @@ This section intentionally has no date so it is not shown to users.
 - Install the app — offered by the first sign-in guide and the avatar menu.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
 - Notifications — a request that became available now reaches your phone too, portal closed.
+- My profile — "Continue watching": progress and the episode being resumed on each card.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -64,6 +65,9 @@ This section intentionally has no date so it is not shown to users.
 - Usernames — "taken" spots accents, capitals and look-alikes; an existing duplicate or refused username is chosen again.
 - Usernames — trying a username no longer reveals an administrator's sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
+- My profile — "Continue watching": row lined up with the others, left arrow only when useful.
+- My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
+- My profile — "Continue watching": titles that are in Emby no longer go missing.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
