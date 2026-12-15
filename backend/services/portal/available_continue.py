@@ -16,8 +16,8 @@ from services.settings import (
 logger = logging.getLogger("mediakeeper.portal.available")
 
 
-# Emby's own Continue Watching row shows the thumbnail; the backdrop then the
-# poster are the fallbacks, both wider than tall like the 16/9 card.
+# Emby's own Continue Watching row shows the thumbnail; the backdrop has the
+# same wide shape as the 16/9 card, and the poster is the last resort.
 _IMAGE_KINDS = ("Thumb", "Backdrop", "Primary")
 
 

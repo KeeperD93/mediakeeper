@@ -61,7 +61,7 @@ const props = defineProps({
 
 const { t } = useI18n()
 
-// Which episode is being resumed, as Emby writes it: "S2:E2 · Title".
+// Which episode is being resumed, the short way Emby labels one: "S2:E2".
 // Specials and odd numbering can arrive without a season or an episode
 // number; the episode title alone still says something useful.
 function episodeLabel(item) {
