@@ -12,6 +12,7 @@ from .activity import (
     get_activity_users,
 )
 from .charts import get_daily_chart_data, get_weekly_heatmap
+from .episode_genres import repair_episode_genres
 from .exclusions import add_exclusion, get_exclusions, remove_exclusion
 from .libraries import get_libraries_stats, refresh_library_cache
 from .playback import get_playback_stats
@@ -48,5 +49,6 @@ __all__ = [
     "merge_user_stats",
     "refresh_library_cache",
     "remove_exclusion",
+    "repair_episode_genres",
     "unhide_user",
 ]

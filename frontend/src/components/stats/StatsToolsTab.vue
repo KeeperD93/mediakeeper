@@ -60,6 +60,27 @@
           {{ $t('stats.launch') }}
         </MkButton>
       </div>
+      <div class="glass-card tool-card">
+        <div class="tool-head">
+          <Tags :size="18" class="tool-ico-accent" />
+          <h3 class="tool-title">{{ $t('stats.episodeGenres.title') }}</h3>
+        </div>
+        <p class="tool-desc">{{ $t('stats.episodeGenres.desc') }}</p>
+        <div role="status">
+          <div v-if="genresStatus" class="tool-status" :class="genresStatus.type">
+            {{ genresStatus.text }}
+          </div>
+        </div>
+        <MkButton
+          class="tool-action"
+          variant="primary"
+          icon="refresh-cw"
+          :loading="genresRunning"
+          @click="repairEpisodeGenres"
+        >
+          {{ $t('stats.launch') }}
+        </MkButton>
+      </div>
     </div>
     <div class="glass-card tool-card tool-card-excl">
       <div class="tool-head">
@@ -81,7 +102,7 @@
 </template>
 
 <script setup>
-import { Ban, Plus, RefreshCw, Trash2, Upload } from 'lucide-vue-next'
+import { Ban, Plus, RefreshCw, Tags, Trash2, Upload } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import StatsExclusions from '@/components/stats/StatsExclusions.vue'
 import StatsRepairOverlay from '@/components/stats/StatsRepairOverlay.vue'
@@ -98,6 +119,9 @@ const {
   importJellystats,
   purgeJellystats,
   repairLibraryNames,
+  genresRunning,
+  genresStatus,
+  repairEpisodeGenres,
 } = useStatsTools()
 
 // Cleared once the import ends: the same file can then be imported again, but

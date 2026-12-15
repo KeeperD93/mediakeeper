@@ -19,6 +19,9 @@ const MESSAGES = vi.hoisted(() => ({
   'stats.playsImported': '{n} imported',
   'stats.duplicatesIgnored': '{n} skipped',
   'stats.playsPurged': '{n} deleted',
+  'stats.episodeGenres.done': '{filled} ({left})',
+  'stats.episodeGenres.filled': '{n} filled in',
+  'stats.episodeGenres.left': '{n} left',
 }))
 const render = (key, named = {}) =>
   (MESSAGES[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => named[name])
@@ -176,5 +179,58 @@ describe('useStatsTools — library repair', () => {
       '[useStatsTools.repairLibraryNames]',
       expect.any(Error),
     )
+  })
+})
+
+describe('useStatsTools — episode-genre repair', () => {
+  it('reports how many rows were filled in and how many were left', async () => {
+    m.apiPost.mockResolvedValue({ candidates: 40, migrated: 38, unresolved: 2, errors: 0 })
+    const s = useStatsTools()
+    const done = s.repairEpisodeGenres()
+    expect(s.genresRunning.value).toBe(true)
+    expect(s.genresStatus.value).toEqual({
+      type: TOAST_TYPE.INFO,
+      text: 'stats.episodeGenres.running',
+    })
+    await done
+
+    expect(m.apiPost).toHaveBeenCalledWith('/api/stats/migrate/episode-genres')
+    expect(s.genresStatus.value).toEqual({ type: TOAST_TYPE.OK, text: '38 filled in (2 left)' })
+    expect(s.genresRunning.value).toBe(false)
+  })
+
+  it.each([
+    ['no_active_media_source', 'stats.repair.errNoSource'],
+    ['missing_url_or_api_key', 'stats.repair.errNoConfig'],
+    ['something_else', 'common.error'],
+  ])('explains a %s answer', async (code, key) => {
+    m.apiPost.mockResolvedValue({ error: code })
+    const s = useStatsTools()
+    await s.repairEpisodeGenres()
+    expect(s.genresStatus.value).toEqual({ type: TOAST_TYPE.ERR, text: key })
+    expect(s.genresRunning.value).toBe(false)
+  })
+
+  it('shows nothing when the session expired (no answer)', async () => {
+    m.apiPost.mockResolvedValue(null)
+    const s = useStatsTools()
+    await s.repairEpisodeGenres()
+    expect(s.genresStatus.value).toBeNull()
+    expect(s.genresRunning.value).toBe(false)
+  })
+
+  it('says the repair failed, or leaves only the rate-limit toast', async () => {
+    const s = useStatsTools()
+    m.apiPost.mockRejectedValueOnce(lostConnection())
+    await s.repairEpisodeGenres()
+    expect(s.genresStatus.value).toEqual({ type: TOAST_TYPE.ERR, text: 'common.error' })
+    expect(consoleError).toHaveBeenCalledWith(
+      '[useStatsTools.repairEpisodeGenres]',
+      expect.any(TypeError),
+    )
+
+    m.apiPost.mockRejectedValueOnce(new Error('rate_limited_notified'))
+    await s.repairEpisodeGenres()
+    expect(s.genresStatus.value).toBeNull()
   })
 })

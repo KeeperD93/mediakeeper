@@ -1,4 +1,4 @@
-"""Maintenance: remove library from cache, resolve series image, migrate library_name."""
+"""Maintenance: remove library from cache, resolve series image, migrate library_name and episode genres."""
 from fastapi import APIRouter, Depends
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,3 +50,20 @@ async def migrate_library_names(
     from services.stats_aggregator.libraries import repair_library_names
 
     return await repair_library_names(db, collect_details=True)
+
+
+@router.post("/migrate/episode-genres")
+async def migrate_episode_genres(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """Stamp the genres of its series on every episode row stored without any.
+
+    Emby leaves the genres empty on an episode, so every episode recorded before
+    the collector learnt to read the series was stored without one. Thin wrapper
+    over the shared repair routine — the same repair also runs with the periodic
+    library-cache pass. Requests the per-series ``details`` so the admin can see
+    which series were filled in."""
+    from services.stats_aggregator import repair_episode_genres
+
+    return await repair_episode_genres(db, collect_details=True)
