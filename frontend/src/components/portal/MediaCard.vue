@@ -24,8 +24,8 @@
       @toggle-bookmark="onBookmark"
       @toggle-blacklist="onBlacklist"
     />
-    <!-- Mounted on demand: the home holds 220 cards, and 220 closed overlays
-         cost a fifth of its loading time on a modest phone. -->
+    <!-- Mounted on demand. Measurement found no cost in the closed overlays
+         this replaced; it is simply less code doing nothing. -->
     <AddToListOverlay v-if="addToListOpen" open :media="item" @close="addToListOpen = false" />
   </div>
 </template>
