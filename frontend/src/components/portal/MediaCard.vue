@@ -24,7 +24,9 @@
       @toggle-bookmark="onBookmark"
       @toggle-blacklist="onBlacklist"
     />
-    <AddToListOverlay :open="addToListOpen" :media="item" @close="addToListOpen = false" />
+    <!-- Mounted on demand: the home holds 220 cards, and 220 closed overlays
+         cost a fifth of its loading time on a modest phone. -->
+    <AddToListOverlay v-if="addToListOpen" open :media="item" @close="addToListOpen = false" />
   </div>
 </template>
 

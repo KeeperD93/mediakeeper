@@ -59,6 +59,18 @@ function measureNav() {
   navOffset.value = Math.max(navBottom, dpbBottom)
 }
 
+// measureNav reads two bounding boxes, which forces the browser to lay the
+// page out. Scrolling, resizing and the observers below can all ask for it
+// many times in one frame: ask once.
+let measureFrame = 0
+function queueMeasureNav() {
+  if (measureFrame) return
+  measureFrame = requestAnimationFrame(() => {
+    measureFrame = 0
+    measureNav()
+  })
+}
+
 const SHOW_MS = 30000
 const HIDE_MS = 5 * 60 * 1000
 
@@ -115,11 +127,11 @@ let dpbObserver = null
 let bodyObserver = null
 onMounted(async () => {
   measureNav()
-  window.addEventListener('resize', measureNav)
-  window.addEventListener('scroll', measureNav, { passive: true })
+  window.addEventListener('resize', queueMeasureNav)
+  window.addEventListener('scroll', queueMeasureNav, { passive: true })
   const nav = document.querySelector('.pt-nav')
   if (nav && typeof ResizeObserver !== 'undefined') {
-    navObserver = new ResizeObserver(measureNav)
+    navObserver = new ResizeObserver(queueMeasureNav)
     navObserver.observe(nav)
   }
   // The deletion banner is teleported to <body> and only mounts when
@@ -128,14 +140,17 @@ onMounted(async () => {
   // (and unmount) and re-runs measureNav.
   if (typeof MutationObserver !== 'undefined') {
     bodyObserver = new MutationObserver(() => {
-      measureNav()
+      queueMeasureNav()
       const dpb = document.querySelector('.pt-dpb')
       if (dpb && !dpbObserver && typeof ResizeObserver !== 'undefined') {
-        dpbObserver = new ResizeObserver(measureNav)
+        dpbObserver = new ResizeObserver(queueMeasureNav)
         dpbObserver.observe(dpb)
       }
     })
-    bodyObserver.observe(document.body, { childList: true, subtree: true })
+    // Direct children only: the banner is teleported straight into <body>, so
+    // watching the whole subtree just woke this up on every card the portal
+    // home renders — a tenth of its loading time on a modest phone.
+    bodyObserver.observe(document.body, { childList: true })
   }
   await fetchAll()
   if (myEvents.value.length) showOnce()
@@ -147,8 +162,9 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (cycleTimer) clearTimeout(cycleTimer)
   if (refreshTimer) clearInterval(refreshTimer)
-  window.removeEventListener('resize', measureNav)
-  window.removeEventListener('scroll', measureNav)
+  if (measureFrame) cancelAnimationFrame(measureFrame)
+  window.removeEventListener('resize', queueMeasureNav)
+  window.removeEventListener('scroll', queueMeasureNav)
   if (navObserver) navObserver.disconnect()
   if (dpbObserver) dpbObserver.disconnect()
   if (bodyObserver) bodyObserver.disconnect()
