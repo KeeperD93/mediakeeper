@@ -58,7 +58,7 @@ async def get_continue_watching(
         return []
     # Lazy import to avoid a circular import with ``available`` (which
     # re-exports this function).
-    from services.portal.available import _get_config, _normalize_emby
+    from services.portal.available import _get_config
 
     cfg = await _get_config(db)
     if not cfg:
@@ -118,42 +118,52 @@ async def get_continue_watching(
     out: list[dict] = []
     emitted_ids: set[str] = set()
     for it in raw:
-        item_type = it.get("Type", "")
-        if item_type == "Movie":
-            entry = _normalize_emby(it, public_url, server_id)
-            entry["thumb_url"] = _thumb_url(it, it.get("Id", ""))
-            has_image = _has_any_image(it)
-        elif item_type == "Episode":
-            sid = it.get("SeriesId")
-            meta = series_meta.get(sid or "")
-            if not meta:
-                continue
-            entry = _normalize_emby({
-                "Id": sid, "Type": "Series",
-                "Name": it.get("SeriesName") or meta.get("Name", ""),
-                "ProviderIds": meta.get("ProviderIds") or {},
-                "ImageTags": meta.get("ImageTags") or {},
-                "ProductionYear": meta.get("ProductionYear"),
-                "Overview": meta.get("Overview") or "",
-                "CommunityRating": meta.get("CommunityRating"),
-                "PremiereDate": meta.get("PremiereDate") or "",
-            }, public_url, server_id)
-            entry["thumb_url"] = _thumb_url(meta, sid or "")
-            # The card stands for the series; these say which episode is next.
-            entry["season_number"] = it.get("ParentIndexNumber")
-            entry["episode_number"] = it.get("IndexNumber")
-            entry["episode_title"] = it.get("Name") or ""
-            has_image = _has_any_image(meta)
-        else:
-            continue
-        # Always the progress of the item being resumed, never the series'.
-        entry["progress_percent"] = _progress_percent(it)
-        if not has_image:
-            continue
-        if entry["emby_item_id"] in emitted_ids:
+        entry = _card(it, series_meta, public_url, server_id)
+        if entry is None or entry["emby_item_id"] in emitted_ids:
             continue
         emitted_ids.add(entry["emby_item_id"])
         out.append(entry)
         if len(out) >= limit:
             break
     return out
+
+
+def _card(it: dict, series_meta: dict, public_url: str, server_id: str) -> dict | None:
+    """One card from one resumable item: the film itself, or the series behind an
+    episode. None when the row cannot show it — an unreadable series, or an item
+    Emby holds no image at all for."""
+    from services.portal.available import _normalize_emby
+
+    item_type = it.get("Type", "")
+    if item_type == "Movie":
+        entry = _normalize_emby(it, public_url, server_id)
+        entry["thumb_url"] = _thumb_url(it, it.get("Id", ""))
+        has_image = _has_any_image(it)
+    elif item_type == "Episode":
+        sid = it.get("SeriesId")
+        meta = series_meta.get(sid or "")
+        if not meta:
+            return None
+        entry = _normalize_emby({
+            "Id": sid, "Type": "Series",
+            "Name": it.get("SeriesName") or meta.get("Name", ""),
+            "ProviderIds": meta.get("ProviderIds") or {},
+            "ImageTags": meta.get("ImageTags") or {},
+            "ProductionYear": meta.get("ProductionYear"),
+            "Overview": meta.get("Overview") or "",
+            "CommunityRating": meta.get("CommunityRating"),
+            "PremiereDate": meta.get("PremiereDate") or "",
+        }, public_url, server_id)
+        entry["thumb_url"] = _thumb_url(meta, sid or "")
+        # The card stands for the series; these say which episode is next.
+        entry["season_number"] = it.get("ParentIndexNumber")
+        entry["episode_number"] = it.get("IndexNumber")
+        entry["episode_title"] = it.get("Name") or ""
+        has_image = _has_any_image(meta)
+    else:
+        return None
+    if not has_image:
+        return None
+    # Always the progress of the item being resumed, never the series'.
+    entry["progress_percent"] = _progress_percent(it)
+    return entry
