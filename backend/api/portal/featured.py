@@ -56,12 +56,13 @@ async def list_featured(
     is admin-writable via PATCH /admin/settings and defaults to 10.
     """
     from services.portal.admin import get_portal_int
+    from services.portal.admin_settings import HERO_TREND_COUNT_SETTING
     result = await db.execute(
         select(FeaturedHero)
         .where(FeaturedHero.active == True)  # noqa: E712
         .order_by(FeaturedHero.sort_order, FeaturedHero.id.desc())
     )
-    hero_trend_count = await get_portal_int(db, "portal.hero_trend_count")
+    hero_trend_count = await get_portal_int(db, HERO_TREND_COUNT_SETTING)
     return {
         "items": [_serialize(f) for f in result.scalars().all()],
         "hero_trend_count": hero_trend_count,

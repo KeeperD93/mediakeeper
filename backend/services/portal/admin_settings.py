@@ -11,6 +11,7 @@ form.
 """
 import logging
 import re
+from typing import Final
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,11 +46,15 @@ PORTAL_SETTING_FLAGS: dict[str, bool] = {
     PUSH_ENABLED_SETTING: True,
 }
 
+# Read by the home itself and by both payloads that tell it the banner size
+# (/portal/featured, and the ``ui`` block of /auth/me and of portal-login).
+HERO_TREND_COUNT_SETTING: Final[str] = "portal.hero_trend_count"
+
 PORTAL_SETTING_INTS: dict[str, tuple[int, int, int]] = {
     # (default, min, max) — how many items appear in the hero banner on
     # the Portal home (featured + trending combined). 0 hides the hero
     # entirely.
-    "portal.hero_trend_count": (10, 0, 20),
+    HERO_TREND_COUNT_SETTING: (10, 0, 20),
     # Auto-archive delay for fulfilled (``available``) requests, in days
     # (the stored key keeps its former ``cleanup`` name). 0 disables the
     # job. The scheduler handler reads the same key directly via

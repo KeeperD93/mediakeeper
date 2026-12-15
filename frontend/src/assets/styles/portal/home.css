@@ -22,9 +22,3 @@
     padding-bottom: 3rem;
   }
 }
-.pt-skeleton-row {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0 4%;
-  overflow: hidden;
-}
