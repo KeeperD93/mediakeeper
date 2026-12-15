@@ -26,7 +26,10 @@
           :class="{ 'pt-erc-msg--mine': msg.user_id === myUserId }"
         >
           <div class="pt-erc-msg-head">
-            <span class="pt-erc-pseudo">{{ msg.username }}</span>
+            <span class="pt-erc-pseudo">
+              {{ msg.username }}
+              <StaffBadge :badge="msg.badge" />
+            </span>
             <span class="pt-erc-time">{{ formatTime(msg.sent_at) }}</span>
           </div>
           <div class="pt-erc-body">{{ msg.content }}</div>
@@ -60,6 +63,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { ChevronLeft, ChevronRight, Send } from 'lucide-vue-next'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import { localizedTime } from '@/utils/datetime'
 
 const props = defineProps({

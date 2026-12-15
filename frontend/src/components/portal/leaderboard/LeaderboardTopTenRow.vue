@@ -19,7 +19,7 @@
     </div>
     <div class="lb-top-row-info">
       <span class="lb-top-row-pseudo">
-        <span class="lb-top-row-name">{{ entry.display_name }}</span>
+        <LeaderboardName class="lb-top-row-name" :name="entry.display_name" :badge="entry.badge" />
         <LeaderboardMePill v-if="entry.is_current_user" />
       </span>
       <span class="lb-top-row-title">
@@ -44,6 +44,7 @@ import MkAvatar from '@/components/common/MkAvatar.vue'
 import LeaderboardLevelTitle from '@/components/portal/leaderboard/LeaderboardLevelTitle.vue'
 import LeaderboardMePill from '@/components/portal/leaderboard/LeaderboardMePill.vue'
 import LeaderboardMove from '@/components/portal/leaderboard/LeaderboardMove.vue'
+import LeaderboardName from '@/components/portal/leaderboard/LeaderboardName.vue'
 import LeaderboardTrophies from '@/components/portal/leaderboard/LeaderboardTrophies.vue'
 import { LEADERBOARD_PERIOD } from '@/constants/leaderboard'
 import { localizedNumber } from '@/utils/localizedNumber'
@@ -103,12 +104,6 @@ defineProps({
   font-size: var(--portal-text-base);
   font-weight: var(--portal-font-medium);
   color: var(--portal-text-primary);
-}
-.lb-top-row-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .lb-top-row-title {
   font-size: var(--portal-text-3xs);

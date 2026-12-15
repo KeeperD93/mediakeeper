@@ -37,6 +37,7 @@
             {{
               msg.user_deleted ? $t('portal.chatDeletedUser') : msg.user_name || '#' + msg.user_id
             }}
+            <StaffBadge :badge="msg.badge" />
           </span>
         </div>
         <div v-if="msg.deleted" class="pt-chat-body pt-chat-body--deleted">
@@ -102,7 +103,7 @@
 
     <!-- Emoji popover -->
     <div v-if="emojiOpen" class="pt-chat-emoji" @click.stop>
-      <button v-for="e in EMOJIS" :key="e" class="pt-chat-emoji-btn" @click="insertEmoji(e)">
+      <button v-for="e in CHAT_EMOJIS" :key="e" class="pt-chat-emoji-btn" @click="insertEmoji(e)">
         {{ e }}
       </button>
     </div>
@@ -114,6 +115,8 @@ import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { Flag, FlagOff, Send, Smile, Trash2, X } from 'lucide-vue-next'
+import StaffBadge from '@/components/common/StaffBadge.vue'
+import { CHAT_EMOJIS } from '@/constants/chatEmojis'
 
 import '@/assets/styles/portal/chat-panel.css'
 
@@ -145,70 +148,6 @@ const emojiOpen = ref(false)
 const reportedIds = ref(new Set())
 const reportingId = ref(null)
 const flashId = ref(null)
-
-// Hardcoded 60 emoji grid — good enough for a first pass.
-const EMOJIS = [
-  '😀',
-  '😁',
-  '😂',
-  '🤣',
-  '😃',
-  '😄',
-  '😅',
-  '😆',
-  '😉',
-  '😊',
-  '😍',
-  '😘',
-  '😗',
-  '😎',
-  '🤩',
-  '🤔',
-  '😐',
-  '😑',
-  '🙄',
-  '😬',
-  '😪',
-  '😴',
-  '😷',
-  '🤒',
-  '🤕',
-  '🤢',
-  '🤮',
-  '🥳',
-  '🥺',
-  '😢',
-  '😭',
-  '😱',
-  '😡',
-  '🤬',
-  '🤯',
-  '😳',
-  '🥵',
-  '🥶',
-  '😈',
-  '👻',
-  '👍',
-  '👎',
-  '👏',
-  '🙌',
-  '🙏',
-  '💪',
-  '🤝',
-  '❤️',
-  '💔',
-  '💯',
-  '🔥',
-  '⭐',
-  '✨',
-  '🎉',
-  '🎬',
-  '🍿',
-  '📺',
-  '🎮',
-  '🎵',
-  '🎤',
-]
 
 // Tick ref used to re-compute the 60s countdown without setting up a
 // watcher on every message.

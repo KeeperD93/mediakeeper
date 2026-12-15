@@ -25,14 +25,16 @@ restores the **applicative key/value layer**: `settings`,
 `pg_dump.sql` and never writes the embedded Fernet key on disk.
 
 A ZIP restore replaces the settings: one the archive does not hold goes
-back to its default. Two kinds of values never change, whatever the
+back to its default. Three kinds of values never change, whatever the
 archive holds:
 
 - those tied to the installation: the date of the last media
   announcement, the last subtitle check, the setup wizard state and the
   backup folder;
 - how long backups, chat messages and rejected reports are kept, because
-  a shorter delay would delete what the current one protects.
+  a shorter delay would delete what the current one protects;
+- the pause days of the day streaks and the last sign of life of the
+  server, which go with the watch history: a ZIP restore leaves it alone.
 
 Fingerprints of people erased at their request are never removed, so a
 restore cannot give them an account back.

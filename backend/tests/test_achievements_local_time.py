@@ -7,6 +7,7 @@ import pytest
 from models.playback_stats import PlaybackSession
 from services.portal.achievements_local_time import (
     LOCAL_TIME_RULES,
+    gourmet,
     local_plays,
     new_year_rows,
 )
@@ -154,7 +155,7 @@ def test_naive_starts_are_utc_and_rows_without_a_start_are_left_out():
 def test_a_date_at_the_edge_of_the_calendar_breaks_no_rule(zone, moment):
     plays = local_plays([_row(moment)], ZoneInfo(zone))
     assert plays[0].at == moment
-    for rule in LOCAL_TIME_RULES.values():
+    for rule in (*LOCAL_TIME_RULES.values(), gourmet):
         rule(plays)
 
 

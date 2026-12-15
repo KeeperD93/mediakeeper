@@ -10,8 +10,7 @@ from constants.requests import (
 )
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
-from services.portal._display_name import resolve_display_name
-from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal._display_name import public_display_name
 
 
 async def get_batch_status(
@@ -55,7 +54,6 @@ async def get_batch_status(
             MediaRequest,
             UserProfile.display_name,
             UserProfile.display_name_must_set,
-            UserProfile.role,
         )
         .join(UserProfile, UserProfile.user_id == MediaRequest.user_id, isouter=True)
         .where(
@@ -67,7 +65,7 @@ async def get_batch_status(
     )
 
     out: dict[str, dict] = {}
-    for req, display, must_set, role in rows.all():
+    for req, display, must_set in rows.all():
         key = str(req.tmdb_id)
         existing = out.get(key)
         new_prio = PRIO.get(req.status, 0)
@@ -90,11 +88,8 @@ async def get_batch_status(
                 entry["requested_by"] = None
                 entry["requested_by_deleted"] = True
             else:
-                entry["requested_by"] = resolve_display_name(
-                    None if (must_set or display is None) else display,
-                    req.user_id,
-                    lang,
-                    is_admin=role == ROLE_ADMIN,
+                entry["requested_by"] = public_display_name(
+                    display, must_set, req.user_id, lang,
                 )
                 entry["requested_by_deleted"] = False
         out[key] = entry

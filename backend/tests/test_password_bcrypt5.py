@@ -9,6 +9,7 @@ or schema-validate up front. The tests below pin both layers:
 """
 from __future__ import annotations
 
+import bcrypt
 import pytest
 from sqlalchemy import select
 
@@ -19,6 +20,18 @@ from core.security import (
     verify_password,
 )
 from models.user import User
+
+
+def test_tests_hash_cheaply_while_production_asks_for_cost_12(monkeypatch, real_gensalt):
+    """Two guards in one: the suite stays fast, production stays strong.
+
+    Lower the cost in :mod:`core.security` and the first assertion says so;
+    lose the cheap-hash fixture of the conftest and the second one does.
+    """
+    in_tests = hash_password("SafePassword123!")
+    monkeypatch.setattr(bcrypt, "gensalt", real_gensalt)
+    assert hash_password("SafePassword123!").startswith("$2b$12$")
+    assert int(in_tests.split("$")[2]) < 12
 
 
 def test_hash_then_verify_roundtrip():

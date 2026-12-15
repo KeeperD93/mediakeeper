@@ -16,15 +16,20 @@ This section intentionally has no date so it is not shown to users.
 
 ### Added
 - Help — starter articles also in English.
-- First sign-in — step-by-step guide (username, profile, notifications, animated help).
+- First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
+- Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
+- Settings — Notifications tab: turn them on per device, send a test, list the devices.
+- Notifications — a request that became available now reaches your phone too, portal closed.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
+- Help — Notifications article brought up to date (per-device permission, iPhone, refusal).
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
+- Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
-- Today's digest — redesigned: news first, compact view, expiry notice, "For you", new version.
+- Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 
 ### Fixed
@@ -58,6 +63,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
 - Usernames — "taken" spots accents, capitals and look-alikes; an existing duplicate or refused username is chosen again.
 - Usernames — trying a username no longer reveals an administrator's sign-in name.
+- Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

@@ -16,7 +16,7 @@
         class="tth-row"
         :class="[
           entry.mine ? 'tth-row--mine' : 'tth-row--other',
-          entry.isAdmin ? 'tth-row--admin' : null,
+          entry.badge ? 'tth-row--admin' : null,
           entry.deleted ? 'tth-row--anon' : null,
         ]"
       >
@@ -36,9 +36,7 @@
                   ? $t('portal.common.deletedUser')
                   : entry.author?.display_name || $t('portal.tickets.user')
               }}
-            </span>
-            <span v-if="!entry.deleted && entry.isAdmin" class="tth-role-pill">
-              {{ $t('portal.tickets.thread.adminBadge') }}
+              <StaffBadge :badge="entry.badge" />
             </span>
             <span class="tth-time" :title="formatAbsolute(entry.created_at)">
               {{ formatRelative(entry.created_at) }}
@@ -80,6 +78,7 @@ import { useI18n } from 'vue-i18n'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { MessageSquare } from 'lucide-vue-next'
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import { TICKET_STATUS } from '@/constants/tickets'
 import { localizedDateTime } from '@/utils/datetime'
 
@@ -114,7 +113,7 @@ const entries = computed(() => {
       content: tk.description,
       created_at: tk.created_at,
       author: tk.requester,
-      isAdmin: tk.requester?.role === 'admin',
+      badge: tk.requester?.badge,
       mine: tk.requester?.user_id === myUserId.value,
       deleted: !!tk.requester_deleted,
     })
@@ -125,7 +124,7 @@ const entries = computed(() => {
       content: r.content,
       created_at: r.created_at,
       author: r.author,
-      isAdmin: r.author?.role === 'admin',
+      badge: r.author?.badge,
       mine: r.author?.user_id === myUserId.value,
       deleted: !!r.author_deleted,
     })

@@ -1,8 +1,8 @@
-"""Sentinel : les 3 fixtures autouse de conftest sont la barrière
-contre la pollution cross-tests (cf. PR #97 event-loop poisoning).
-Si une est supprimée ou downgradée en opt-in, ce test casse
-immédiatement avant qu'un autre test cross-file commence à mentir
-silencieusement."""
+"""Sentinel of the three autouse fixtures that stop cross-test pollution
+(cf. PR #97, event-loop poisoning). The conftest holds more autouse fixtures
+than these three: this file watches the ones whose loss would let another
+test lie silently, and it breaks the moment one of them is removed or turned
+opt-in."""
 import inspect
 
 from tests import conftest

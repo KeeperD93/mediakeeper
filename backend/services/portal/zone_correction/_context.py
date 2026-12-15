@@ -1,11 +1,12 @@
-"""What every player of a correction run shares: the clocks, the months, the admin's gifts.
+"""What every player of a correction run shares: the clocks, the months, the admin's gifts,
+the pause days.
 
 Read once per run and free of ORM objects, so it outlives the read-only transaction it
 comes from and serves each per-player transaction of an apply, which reads that player's
 gifts again just before planning them.
 """
 from dataclasses import dataclass
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, date, datetime, tzinfo
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +36,7 @@ from services.portal.exclusions import get_exclusion_filters
 from services.portal.monthly_ranking import month_rankings
 from services.portal.playback_algorithms import king_month_leaders, king_monthly_totals
 from services.portal.playback_overlap import has_distinct_user_universe
+from services.portal.streak_pauses import load_paused_days
 
 type Month = tuple[int, int]
 
@@ -74,6 +76,7 @@ class Context:
     excl_filters: list
     competitor_months: dict[str, int]
     king_months: dict[str, int]
+    paused: frozenset[date]
 
     @property
     def zone_name(self) -> str:
@@ -198,4 +201,5 @@ async def build_context(db: AsyncSession) -> Context:
         excl_filters=await get_exclusion_filters(db),
         competitor_months=_month_differences(contested_utc, contested_local),
         king_months=_month_differences(king_utc, king_local),
+        paused=await load_paused_days(db),
     )
