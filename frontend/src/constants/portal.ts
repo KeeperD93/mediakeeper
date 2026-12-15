@@ -22,6 +22,20 @@ export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]
 export const MIN_LEVEL = 1
 export const MAX_LEVEL = 50
 
+/**
+ * What an action pays, as the server pays it: the single place the portal reads
+ * these amounts from, so no screen spells a figure of its own.
+ * `backend/tests/test_portal_xp_rates_parity.py` fails if they drift apart.
+ */
+export const PORTAL_XP_RATES = Object.freeze({
+  /** Per hour of a movie or an episode watched through (`WATCH_XP_PER_HOUR`). */
+  WATCH_PER_HOUR: 20,
+  /** Per request made (`XP_TABLE["request_created"]`). */
+  REQUEST: 5,
+  /** Most a day of requests can pay (`DAILY_REQUEST_XP_CAP`). */
+  REQUEST_DAILY_CAP: 25,
+} as const)
+
 /** Rank tier of a player by level, lowest first (server `tier_for_level`). */
 export const RANK_TIER = Object.freeze({
   BRONZE: 'bronze',

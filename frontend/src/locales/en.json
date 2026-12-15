@@ -3176,7 +3176,7 @@
       "dialogLabel": "First sign-in guide",
       "dialogLabelReset": "Choose a new username",
       "bannerAlt": "MediaKeeper",
-      "progress": {
+      "stepCount": {
         "label": "Guide progress",
         "text": "Step {n} of {total}"
       },
@@ -3237,6 +3237,11 @@
           "eyebrow": "The portal",
           "title": "What you can do here",
           "sub": "Much more than requests: here are the essentials at a glance."
+        },
+        "progress": {
+          "eyebrow": "Your progress",
+          "title": "How you move up",
+          "sub": "Watching and requesting raise your level, unlock trophies and place you on the leaderboard."
         },
         "help": {
           "eyebrow": "Help",
@@ -3345,11 +3350,6 @@
             "text": "Your level, your trophies, your pending requests and ideas to watch based on your tastes.",
             "where": "My profile"
           },
-          "ranking": {
-            "title": "Monthly leaderboard",
-            "text": "Watching, rating and taking part earn XP. Only public profiles are listed.",
-            "where": "My profile"
-          },
           "lists": {
             "title": "Lists",
             "text": "Create private, public or shared lists, and browse other members' lists.",
@@ -3390,6 +3390,34 @@
           "calendar": "Calendar: in your avatar menu",
           "fab": "\"+\" button: bottom right"
         }
+      },
+      "progress": {
+        "rank": {
+          "label": "Your rank card",
+          "level": "Level {level}",
+          "xp": "{xp} / {next} XP",
+          "xpMaxed": "{xp} XP · max level"
+        },
+        "xp": {
+          "title": "Earning XP",
+          "gains": {
+            "watch": "+{perHour} XP per hour of a movie or an episode watched through: a 2-hour film pays {example} XP.",
+            "request": "+{perRequest} XP per request, up to {dailyCap} XP a day.",
+            "trophy": "XP for every trophy unlocked, depending on how rare it is.",
+            "login": "XP for your first visit of the day."
+          }
+        },
+        "trophies": {
+          "title": "Trophies",
+          "text": "Over a hundred trophies to unlock, from the most common to the most mythic. Some grant a title to wear under your name.",
+          "more": "Others stay secret: finding them is up to you."
+        },
+        "ranking": {
+          "title": "Monthly leaderboard",
+          "text": "It starts over every month, and also reads by day, by week or all time.",
+          "more": "Only your activity counts: what you watch, your visits and your requests. Private profiles are not listed."
+        },
+        "helpHint": "You'll find all the details in Help, from your avatar menu."
       },
       "expiry": {
         "pathLabel": "Path",
