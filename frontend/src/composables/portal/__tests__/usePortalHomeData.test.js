@@ -5,8 +5,14 @@
  * once the page is left.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
+
+// Partial: the app's own i18n module, pulled in through useApi, needs createI18n.
+vi.mock('vue-i18n', async importOriginal => ({
+  ...(await importOriginal()),
+  useI18n: () => ({ t: key => key, locale: ref('fr') }),
+}))
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
@@ -27,6 +33,7 @@ vi.mock('@/composables/portal/useRequestStatus', () => ({
 }))
 
 import { usePortalHomeData } from '@/composables/portal/usePortalHomeData'
+import { clearHomeCache } from '@/composables/portal/portalHomeCache'
 
 const ROWS = {
   '/api/portal/catalog/trending': {
@@ -53,6 +60,9 @@ function mountHome() {
 
 describe('usePortalHomeData', () => {
   beforeEach(() => {
+    // Rows are kept for the tab, so one test would otherwise hand its home to
+    // the next and hide a load that never happened.
+    clearHomeCache()
     vi.resetAllMocks()
     mocks.apiGet.mockImplementation(async url => ROWS[url] ?? { items: [] })
     mocks.getAvailability.mockImplementation(id =>
