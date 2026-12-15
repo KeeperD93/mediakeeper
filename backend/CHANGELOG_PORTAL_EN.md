@@ -69,6 +69,7 @@ This section intentionally has no date so it is not shown to users.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
 - My profile — "Continue watching": titles that are in Emby no longer go missing.
 - Portal home — the page no longer drops all at once when the banner appears.
+- Portal home — rows keep their place while loading: nothing jumps if you scroll.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

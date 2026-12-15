@@ -5,6 +5,9 @@
 // whole body down by its own height — 752px measured on a 1280x800 screen,
 // 378px on a phone. The page now holds that place from the first frame, and
 // holds nothing at all when the admin turned the banner off.
+//
+// Each row still in flight holds its own place too, so a reader who starts
+// scrolling before the page is full is not chased down it.
 
 import { test, expect } from '@playwright/test'
 import { DEFAULT_VIEWER_PROFILE, mockAuthenticatedPortal } from './_fixtures/portal-auth-mocks.js'
@@ -58,6 +61,48 @@ test.describe('Portal home while it loads', () => {
     await page.waitForTimeout(2000)
     expect(await page.locator('.pt-hero').count()).toBe(0)
     expect(await bodyTop(page)).toBe(before)
+  })
+
+  test('holds a waiting row exactly as tall as the row that replaces it', async ({ page }) => {
+    await openHome(page)
+
+    // One row still in flight, one that has landed: every standard row shares
+    // the same shape, so the two heights must match. Guards the phone clamp
+    // and the caption box SkeletonCard mirrors from MediaCard.
+    const waiting = await page
+      .locator('.pt-rowskel')
+      .first()
+      .evaluate(el => el.getBoundingClientRect().height)
+    const real = await page
+      .locator('.pt-carousel:not(.pt-rowskel)')
+      .first()
+      .evaluate(el => el.getBoundingClientRect().height)
+    expect(Math.abs(real - waiting)).toBeLessThanOrEqual(2)
+  })
+
+  test('does not move under a reader who scrolls while it fills', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__shift = 0
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (!entry.hadRecentInput) window.__shift += entry.value
+        }
+      }).observe({ type: 'layout-shift', buffered: true })
+    })
+    await openHome(page)
+
+    // Reading starts before the page is full — the reported complaint. The
+    // shifts here totalled 1.30 on a desktop and 1.71 on a phone, against
+    // 0.25 for "poor"; nothing should move now.
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.documentElement.clientHeight * 0.95 }),
+    )
+    // Wait on the rows themselves, never on the placeholders: with no
+    // placeholder at all this must still watch the whole fill.
+    await expect(page.locator('.pt-carousel:not(.pt-rowskel)')).toHaveCount(9, {
+      timeout: 10_000,
+    })
+    expect(await page.evaluate(() => window.__shift)).toBeLessThan(0.05)
   })
 
   test('gives the place back when both banner sources come back empty', async ({ page }) => {

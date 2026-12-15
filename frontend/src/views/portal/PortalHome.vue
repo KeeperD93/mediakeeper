@@ -21,13 +21,9 @@
     <div v-else-if="heroExpected" class="pt-hero" aria-hidden="true" />
 
     <div class="pt-home-body">
-      <!-- Initial skeleton: shown only while NO carousel has any data
-           yet. Each row below appears independently as its endpoint
-           responds, so we no longer wait for the slowest request
-           before showing anything. -->
-      <div v-if="showInitialSkeleton" class="pt-skeleton-row">
-        <SkeletonCard v-for="i in 7" :key="i" width="185px" />
-      </div>
+      <!-- Every row that has not answered yet holds its own place, so each
+           one lands without pushing the others down. A row the server
+           answered with nothing simply leaves, once. -->
 
       <!-- 1. Top 20 du mois sur Emby — NON cliquable -->
       <Top20Carousel
@@ -36,6 +32,7 @@
         :items="top20.slice(0, 20)"
         @select="showDetail"
       />
+      <PortalRowSkeleton v-else-if="!answered.top20" />
 
       <!-- 2. Recommandations for vous -->
       <MediaCarousel
@@ -47,6 +44,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.recommended" />
 
       <!-- 3. Films populaires -->
       <MediaCarousel
@@ -58,6 +56,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.popularMovies" />
 
       <!-- 4. Seriess populaires -->
       <MediaCarousel
@@ -69,6 +68,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.popularTv" />
 
       <!-- 5. Because you watched X — NOT clickable (personal pivot) -->
       <MediaCarousel
@@ -79,6 +79,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.becauseYouWatched" />
 
       <!-- 6. Categorys par genres — header non cliquable, cartes cliquables -->
       <CategoryCards :title="$t('portal.sections.genres')" :items="genres" @select="goGenre" />
@@ -106,6 +107,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.upcoming" />
 
       <!-- 9. Top rated this year -->
       <MediaCarousel
@@ -117,6 +119,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.topRatedYear" />
 
       <!-- 10. Platforms (international + FR merged) -->
       <CategoryCards
@@ -135,6 +138,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.oscars" />
 
       <!-- 12. Family-friendly -->
       <MediaCarousel
@@ -146,6 +150,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.family" />
 
       <!-- 13. Animation — series only -->
       <MediaCarousel
@@ -157,6 +162,7 @@
         @select="showDetail"
         @request="handleRequest"
       />
+      <PortalRowSkeleton v-else-if="!answered.animation" />
     </div>
 
     <RequestModal
@@ -183,7 +189,7 @@ import Top20Carousel from '@/components/portal/Top20Carousel.vue'
 import MediaCarousel from '@/components/portal/MediaCarousel.vue'
 import EmbyRecentHero from '@/components/portal/EmbyRecentHero.vue'
 import CategoryCards from '@/components/portal/CategoryCards.vue'
-import SkeletonCard from '@/components/portal/SkeletonCard.vue'
+import PortalRowSkeleton from '@/components/portal/PortalRowSkeleton.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { buildGenres, buildPlatforms, PROVIDER_ID_TO_SLUG } from '@/constants/portal-home'
 import { MEDIA_TYPE, isTv } from '@/constants/media'
@@ -213,7 +219,7 @@ const {
   family,
   animation,
   becauseYouWatched,
-  loadingAll,
+  answered,
   heroItems,
   heroExpected,
   heroIndex,
@@ -222,21 +228,6 @@ const {
   gotoHero,
   loadAllData,
 } = usePortalHomeData()
-
-// Hide the initial skeleton as soon as ANY row has landed — the hero
-// banner and the first carousel become the loading anchors. Without
-// this, the skeleton would sit above real carousels until the slowest
-// endpoint (typically recommended-for-me / because-you-watched) came
-// back, which is exactly what the all-or-nothing gate used to do.
-const showInitialSkeleton = computed(
-  () =>
-    loadingAll.value &&
-    !heroItems.value.length &&
-    !top20.value.length &&
-    !popularMovies.value.length &&
-    !popularTv.value.length &&
-    !recentEmby.value.length,
-)
 
 const currentYear = new Date().getFullYear()
 const topRatedYearTitle = computed(() => t('portal.sections.topRatedYear', { year: currentYear }))
