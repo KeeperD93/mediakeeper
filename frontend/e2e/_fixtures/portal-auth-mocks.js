@@ -51,7 +51,7 @@ const DEFAULT_GDPR = Object.freeze({
   pending_deletion_at: null,
 })
 
-const DEFAULT_UI = Object.freeze({ show_requests_tab: false })
+const DEFAULT_UI = Object.freeze({ show_requests_tab: false, hero_trend_count: 10 })
 
 function pathHandler(name, pathname, body, status = 200) {
   return {

@@ -19,7 +19,8 @@ from models.portal.profile import UserProfile
 from services.portal.profiles import serialize_profile_with_effective_lang
 from services.portal.news import get_unread_news
 from services.feedback import get_feedback_config
-from services.portal.admin import get_donation_config, get_portal_flag
+from services.portal.admin import get_donation_config, get_portal_flag, get_portal_int
+from services.portal.admin_settings import HERO_TREND_COUNT_SETTING, PORTAL_SETTING_INTS
 from services.portal.admin_users_constants import ROLE_ADMIN
 
 logger = logging.getLogger("mediakeeper.portal.auth")
@@ -43,6 +44,11 @@ async def _serialize_ui_flags(db: AsyncSession, profile: UserProfile) -> dict:
         "donation": await get_donation_config(db),
         "feedback_enabled": bool(feedback["enabled"] and feedback["webhook_url"]),
         "can_report": is_admin or bool(profile.can_report_feedback),
+        # How many titles the home banner holds, 0 when the admin turned it
+        # off. /portal/featured carries it too, but the home needs it before
+        # any row has answered to reserve the banner's place and stop the
+        # page jumping down when it lands.
+        "hero_trend_count": await get_portal_int(db, HERO_TREND_COUNT_SETTING),
     }
 
 
@@ -63,6 +69,9 @@ async def _safe_serialize_ui_flags(db: AsyncSession, profile: UserProfile) -> di
             "donation": {"enabled": False, "url": "", "message": "", "button_label": ""},
             "feedback_enabled": False,
             "can_report": False,
+            # The banner is on by default: reserving its place is the right
+            # guess when the setting cannot be read.
+            "hero_trend_count": PORTAL_SETTING_INTS[HERO_TREND_COUNT_SETTING][0],
         }
 
 

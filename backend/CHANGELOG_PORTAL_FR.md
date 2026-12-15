@@ -70,6 +70,7 @@ utilisateurs.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
 - Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
+- Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

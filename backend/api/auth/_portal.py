@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.admin import get_portal_flag
+from services.portal.admin import get_portal_flag, get_portal_int
+from services.portal.admin_settings import HERO_TREND_COUNT_SETTING, PORTAL_SETTING_INTS
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.news import get_unread_news
 
@@ -29,6 +30,10 @@ async def _serialize_portal_ui_flags(
     )
     return {
         "show_requests_tab": is_admin or not anonymize_requests,
+        # Signing in lands on the home without a /auth/me round-trip, and the
+        # home needs the banner size before any row answers to reserve its
+        # place. Keep this block's shape in step with the one /auth/me serves.
+        "hero_trend_count": await get_portal_int(db, HERO_TREND_COUNT_SETTING),
     }
 
 
@@ -44,7 +49,10 @@ async def _safe_serialize_portal_ui_flags(
             getattr(profile, "user_id", "unknown"),
             exc,
         )
-        return {"show_requests_tab": True}
+        return {
+            "show_requests_tab": True,
+            "hero_trend_count": PORTAL_SETTING_INTS[HERO_TREND_COUNT_SETTING][0],
+        }
 
 
 async def _safe_get_unread_news_count(db: AsyncSession, user_id: int) -> int:

@@ -9,6 +9,7 @@
  */
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
@@ -22,6 +23,7 @@ const HERO_MIN_INTERVAL_MS = 10000
 
 export function usePortalHomeData() {
   const { apiGet } = useApi()
+  const { ui } = usePortalAuth()
   const { checkAvailability, getAvailability } = useAvailability()
   const { checkStatus: checkRequestStatus, clearCache: clearRequestCache } = useRequestStatus()
   const reducedMotion = usePrefersReducedMotion()
@@ -46,9 +48,15 @@ export function usePortalHomeData() {
 
   // Admin-configurable hero size (0 = hidden, 20 = max). Featured items
   // eat into this budget: if hero_trend_count is 15 and there are 3
-  // featured, only 12 trending slots remain. Default 10 until the
-  // backend responds with the real value.
-  const heroTrendCount = ref(10)
+  // featured, only 12 trending slots remain. /auth/me carries it, and the
+  // route guard awaits that call, so the value is known before the first
+  // frame; /portal/featured confirms it on every load.
+  const heroTrendCount = ref(ui.value?.hero_trend_count ?? 10)
+  // True until both hero sources have answered. Together with the count it
+  // says "a banner is coming": the view holds its place, so the rows below
+  // do not get pushed down when it lands — and nothing is held when the
+  // admin turned the banner off, or when both sources came back empty.
+  const heroSourcesPending = ref(true)
   const heroIndex = ref(0)
   const heroPaused = ref(false)
   let heroTimer = null
@@ -73,6 +81,8 @@ export function usePortalHomeData() {
   })
 
   const featuredCount = computed(() => featured.value.filter(f => f.active !== false).length)
+
+  const heroExpected = computed(() => heroSourcesPending.value && heroTrendCount.value > 0)
 
   function advanceHero() {
     if (heroItems.value.length <= 1) return
@@ -152,6 +162,7 @@ export function usePortalHomeData() {
     // requiring a full page reload on their side.
     clearRequestCache()
     loadingAll.value = true
+    heroSourcesPending.value = true
 
     // Fire every endpoint in parallel but apply each result AS SOON
     // as it resolves — the slowest request no longer blocks the rest
@@ -203,11 +214,17 @@ export function usePortalHomeData() {
 
     // Start the hero rotation as soon as the first hero-capable source
     // (featured or trending) arrives — don't wait for the slowest row.
-    Promise.race([
+    const heroSources = [
       tasks[0], // featured
       tasks[1], // trending
-    ]).then(() => {
+    ]
+    Promise.race(heroSources).then(() => {
       startHeroRotation()
+    })
+    // Both answered: whatever they brought, the banner's place is no longer
+    // held on spec. ``runRow`` swallows its own failures, so this settles.
+    Promise.all(heroSources).then(() => {
+      heroSourcesPending.value = false
     })
 
     try {
@@ -240,6 +257,7 @@ export function usePortalHomeData() {
     loadingAll,
     // Hero
     heroItems,
+    heroExpected,
     heroIndex,
     heroPaused,
     featuredCount,

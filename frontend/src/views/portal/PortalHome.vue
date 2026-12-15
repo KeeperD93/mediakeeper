@@ -14,6 +14,11 @@
       @trailer-open="heroPaused = true"
       @trailer-close="heroPaused = false"
     />
+    <!-- Holds the banner's place while it loads. Same class, so the same
+         height — which depends on the window only, never on the content —
+         and the rows below never get pushed down when the banner lands.
+         Empty space, not a grey slab: the banner fades into it. -->
+    <div v-else-if="heroExpected" class="pt-hero" aria-hidden="true" />
 
     <div class="pt-home-body">
       <!-- Initial skeleton: shown only while NO carousel has any data
@@ -210,6 +215,7 @@ const {
   becauseYouWatched,
   loadingAll,
   heroItems,
+  heroExpected,
   heroIndex,
   heroPaused,
   featuredCount,
