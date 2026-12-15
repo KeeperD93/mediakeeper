@@ -3448,7 +3448,8 @@
         "confirmTitle": "Are you sure?",
         "confirmText": "You won't get news about Emby, MediaKeeper, your requests and your invitations.",
         "continueWithout": "Continue without",
-        "retry": "Try again"
+        "retry": "Try again",
+        "changeLater": "You can come back to these choices at any time in your Settings, Notifications tab."
       },
       "genres": {
         "count": "No genre chosen | 1 genre chosen | {n} genres chosen",
@@ -4314,9 +4315,32 @@
         "identity": "Identity",
         "appearance": "Appearance",
         "preferences": "Preferences",
+        "notifications": "Notifications",
         "visibility": "Visibility",
         "account": "Account",
         "privacy": "Privacy"
+      },
+      "notifications": {
+        "deviceSection": "On this device",
+        "deviceHint": "Get the portal's notifications even when it is closed.",
+        "on": "Notifications are on for this device.",
+        "off": "Notifications are off for this device.",
+        "enable": "Turn notifications on",
+        "disable": "Turn off here",
+        "test": "Send a test",
+        "testSent": "Test sent to {n} device | Test sent to {n} devices",
+        "testNone": "No device could be reached.",
+        "denied": "Your browser blocks notifications for this site. Allow them in its settings, then come back here.",
+        "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
+        "unsupported": "This browser does not offer notifications here. On iPhone or iPad, add the portal to the home screen first, then open it from its icon.",
+        "instanceOff": "Notifications are switched off on this server: ask your administrator to turn them back on.",
+        "devicesSection": "Your devices",
+        "devicesHint": "The devices that receive your notifications.",
+        "devicesEmpty": "No device yet.",
+        "deviceSince": "Added on {date}",
+        "unnamed": "Unknown device",
+        "forget": "Remove",
+        "forgetOne": "Remove {name}"
       },
       "save": {
         "saveBtn": "Save",
@@ -4460,8 +4484,37 @@
         "featured": "Featured",
         "settings": "Settings",
         "xpEvents": "XP Events",
+        "notifications": "Notifications",
         "lists": "Lists",
         "debug": "Debug"
+      },
+      "push": {
+        "cat": "Pushed notifications",
+        "catDesc": "The messages sent to phones and browsers, even with the portal closed.",
+        "enabled": {
+          "title": "Sending",
+          "desc": "Stops sending for the whole instance. Members still allow their own device."
+        },
+        "subject": {
+          "title": "Contact address",
+          "desc": "Handed to push services so they can reach you about a problem. Blank uses the portal's own address.",
+          "placeholder": "admin{'@'}example.com"
+        },
+        "state": "Chain state",
+        "stateDesc": "What a notification needs in order to leave.",
+        "keys": "Signing keys",
+        "keysDesc": "Created when the first device is turned on.",
+        "keysPresent": "Present",
+        "keysAbsent": "Missing",
+        "contact": "Signing contact",
+        "contactDesc": "The address above, or the portal's own.",
+        "contactPresent": "Set",
+        "contactAbsent": "Not set",
+        "devices": "Subscribed devices",
+        "devicesDesc": "Across the whole instance, all accounts together.",
+        "lastError": "Last failure",
+        "lastErrorDesc": "The last send a push service refused.",
+        "noError": "None"
       },
       "debug": {
         "title": "Debug tools",

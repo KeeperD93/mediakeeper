@@ -6,6 +6,7 @@
       <AdminFeatured v-else-if="activeTab === 'featured'" />
       <AdminXpEvents v-else-if="activeTab === 'xpEvents'" />
       <AdminSettings v-else-if="activeTab === 'settings'" />
+      <AdminPushNotifications v-else-if="activeTab === 'notifications'" />
       <AdminDebug v-else-if="activeTab === 'debug'" />
     </div>
   </div>
@@ -19,6 +20,7 @@ import AdminNews from '@/components/portal/admin/AdminNews.vue'
 import AdminFeatured from '@/components/portal/admin/AdminFeatured.vue'
 import AdminXpEvents from '@/components/portal/admin/AdminXpEvents.vue'
 import AdminSettings from '@/components/portal/admin/AdminSettings.vue'
+import AdminPushNotifications from '@/components/portal/admin/AdminPushNotifications.vue'
 import AdminDebug from '@/components/portal/admin/AdminDebug.vue'
 
 const TAB_IDS = SIDEBAR_SUB_TABS['/admin/portal'].map(t => t.id)

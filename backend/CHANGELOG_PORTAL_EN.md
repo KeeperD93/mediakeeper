@@ -19,9 +19,12 @@ This section intentionally has no date so it is not shown to users.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
+- Settings — Notifications tab: turn them on per device, send a test, list the devices.
+- Notifications — a request that became available now reaches your phone too, portal closed.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
+- Help — Notifications article brought up to date (per-device permission, iPhone, refusal).
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Days in a row — the days the server was down no longer break the run.

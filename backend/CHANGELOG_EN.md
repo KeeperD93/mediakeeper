@@ -14,6 +14,7 @@ This section intentionally has no date so it is not shown to users.
 - Debug tools — watch XP recalculation, with a preview and a backup.
 - XP events — a bonus can be limited to the titles of chosen libraries.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
+- Pushed notifications — new tab: instance switch, contact address, state of the chain.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

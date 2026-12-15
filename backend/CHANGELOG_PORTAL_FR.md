@@ -21,9 +21,12 @@ utilisateurs.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
+- Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
+- Notifications — une demande devenue disponible prévient aussi ton téléphone, portail fermé.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
+- Aide — article Notifications remis à jour (activation par appareil, iPhone, refus définitif).
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.

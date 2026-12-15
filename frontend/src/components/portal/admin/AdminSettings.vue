@@ -44,16 +44,3 @@ provide('settingsDraft', draftApi)
 
 onMounted(load)
 </script>
-
-<style scoped>
-.set-page {
-  display: flex;
-  flex-direction: column;
-  max-width: 760px;
-}
-.set-block + .set-block {
-  margin-top: 1.75rem;
-  padding-top: 1.75rem;
-  border-top: 1px solid var(--border);
-}
-</style>
