@@ -95,6 +95,7 @@ export const SIDEBAR_SUB_TABS = {
   ],
   '/admin/portal': [
     { id: 'settings', labelKey: 'portal.admin.tabs.settings', icon: markRaw(Settings) },
+    { id: 'notifications', labelKey: 'portal.admin.tabs.notifications', icon: markRaw(Bell) },
     { id: 'blacklist', labelKey: 'portal.admin.tabs.blacklist', icon: markRaw(Slash) },
     { id: 'news', labelKey: 'portal.admin.tabs.news', icon: markRaw(Newspaper) },
     { id: 'featured', labelKey: 'portal.admin.tabs.featured', icon: markRaw(Star) },

@@ -54,6 +54,8 @@
       </div>
     </div>
   </template>
+
+  <p class="wz-where">{{ $t('portal.wizard.notifications.changeLater') }}</p>
 </template>
 
 <script setup>

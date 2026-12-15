@@ -19,7 +19,10 @@
       <div v-if="loadingHistory" class="ale-loading"><MkSpinner size="md" /></div>
       <ul v-else-if="history.length" class="ale-history">
         <li v-for="h in history" :key="h.id" class="ale-event">
-          <span v-if="h.username" class="ale-event-who">{{ h.username }}</span>
+          <span v-if="h.username" class="ale-event-who">
+            {{ h.username }}
+            <StaffBadge :badge="h.badge" />
+          </span>
           <span class="ale-event-action" :class="`ale-event--${h.action}`">
             {{ actionLabel(h) }}
           </span>
@@ -34,6 +37,7 @@
 <script setup>
 import { ChevronDown } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 
 defineProps({
   history: { type: Array, required: true },

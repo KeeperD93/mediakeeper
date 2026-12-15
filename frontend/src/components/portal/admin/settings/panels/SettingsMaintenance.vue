@@ -48,6 +48,8 @@
         <span v-if="savedMessage" class="set-maint-saved">{{ savedMessage }}</span>
       </div>
     </div>
+
+    <MaintenanceStreakPauses />
   </SettingsSection>
 </template>
 
@@ -61,6 +63,7 @@ import { TOAST_TYPE } from '@/constants/toast'
 import MkToggle from '@/components/common/MkToggle.vue'
 import SettingsSection from '../SettingsSection.vue'
 import SettingRow from '../SettingRow.vue'
+import MaintenanceStreakPauses from './MaintenanceStreakPauses.vue'
 
 const MAINTENANCE_URL = '/api/portal/admin/maintenance'
 const SAVED_MESSAGE_TIMEOUT_MS = 2000

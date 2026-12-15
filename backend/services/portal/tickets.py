@@ -2,19 +2,24 @@
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_TICKET_REPLIED, NOTIF_TICKET_RESOLVED
-from models.user import User
-from models.portal.ticket import Ticket, TicketReply
+from core.pagination import build_cursor_response, decode_cursor
 from models.portal.profile import UserProfile
-from core.pagination import decode_cursor, build_cursor_response
+from models.portal.ticket import Ticket, TicketReply
+from models.user import User
 from services.portal import strip_tags_and_trim
+from services.portal._display_name import (
+    public_display_name,
+    resolve_display_name,
+    staff_badge,
+)
 from services.portal._rank_tiers import tier_for_level
+from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
 from services.portal.avatars import avatar_public_url
 from services.portal.media_title_localize import localize_titles
-from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
 
 logger = logging.getLogger("mediakeeper.portal.tickets")
 
@@ -140,7 +145,7 @@ async def get_ticket(db: AsyncSession, ticket_id: int, *, locale: str = "fr") ->
         for uid in {ticket.user_id, *(r["user_id"] for r in replies)}
         if uid is not None
     }
-    summaries = await _load_user_summaries(db, actor_ids)
+    summaries = await _load_user_summaries(db, actor_ids, locale)
 
     data = _serialize(ticket)
     requester = summaries.get(ticket.user_id) if ticket.user_id is not None else None
@@ -280,13 +285,13 @@ async def _get_replies(db: AsyncSession, ticket_id: int) -> list[dict]:
 
 
 async def _load_user_summaries(
-    db: AsyncSession, user_ids: set[int]
+    db: AsyncSession, user_ids: set[int], lang: str = "fr",
 ) -> dict[int, dict]:
-    """Return ``{user_id: {username, display_name, avatar_url, role}}``.
+    """Return ``{user_id: {display_name, badge, avatar_url, role, ...}}``.
 
     Uses a single LEFT JOIN so users without a portal profile (edge case
-    for legacy admin accounts) still resolve to a usable display_name
-    falling back to the raw username.
+    for legacy admin accounts) still resolve, to the generated pseudo. The
+    thread is read by the requester too: no sign-in name ever goes out.
     """
     if not user_ids:
         return {}
@@ -305,12 +310,18 @@ async def _load_user_summaries(
                 else profile.avatar_url
             )
         level = (profile.level if profile and profile.level else 1)
+        role = profile.role if profile else ROLE_VIEWER
         out[user.id] = {
             "user_id": user.id,
-            "username": user.username,
-            "display_name": (profile.display_name if profile else None) or user.username,
+            "display_name": (
+                public_display_name(
+                    profile.display_name, profile.display_name_must_set, user.id, lang,
+                )
+                if profile else resolve_display_name(None, user.id, lang)
+            ),
+            "badge": staff_badge(role),
             "avatar_url": avatar,
-            "role": profile.role if profile else ROLE_VIEWER,
+            "role": role,
             "level": level,
             "tier": tier_for_level(level),
         }

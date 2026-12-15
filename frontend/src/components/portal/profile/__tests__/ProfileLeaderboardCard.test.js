@@ -234,6 +234,15 @@ describe('LeaderboardCard.vue without a period', () => {
     ).toBe(false)
   })
 
+  it('marks a staff row with its badge, and no other', () => {
+    const wrapper = mount(LeaderboardCard, {
+      props: { entries: [row(1, 'Olivia', { badge: 'admin' }), row(2, 'Bob')] },
+    })
+    const rows = wrapper.findAll('.gc-lb-n')
+    expect(rows[0].find('.mk-staff-badge').exists()).toBe(true)
+    expect(rows[1].find('.mk-staff-badge').exists()).toBe(false)
+  })
+
   it('reserves the room of a full list only past the top and the viewer', () => {
     const rows = count => Array.from({ length: count }, (_, i) => row(i + 1, `Player ${i}`))
     const full = count =>

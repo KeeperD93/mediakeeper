@@ -3082,6 +3082,34 @@
         "showAllCompact": "See the change | See the {n} changes",
         "collapse": "Collapse what's new"
       },
+      "boost": {
+        "section": "Current XP boosts",
+        "badge": "XP boost",
+        "badgeReduced": "Reduced XP",
+        "line": "{name} · XP ×{multiplier}",
+        "until": "until {date}",
+        "counts": "Counts for: {actions}",
+        "inLibraries": "In the {libraries} library | In the {libraries} libraries",
+        "ends": "Until {date} · {left}",
+        "left": {
+          "days": "{n} day left | {n} days left",
+          "hours": "{n} hour left | {n} hours left",
+          "minutes": "{n} minute left | {n} minutes left"
+        },
+        "actions": {
+          "achievement_unlocked": "Trophy unlocked",
+          "watch_movie": "Movie watched",
+          "watch_episode": "Episode watched",
+          "complete_series": "Series completed",
+          "daily_login": "Daily login",
+          "request_created": "Request created",
+          "request_approved": "Request approved",
+          "event_created": "Event created",
+          "event_joined": "Event joined",
+          "streak_7": "7-day streak",
+          "streak_30": "30-day streak"
+        }
+      },
       "expiry": {
         "title": "Your account expires on {date}, {when}.",
         "when": "today | tomorrow | in {n} days",
@@ -3148,7 +3176,7 @@
       "dialogLabel": "First sign-in guide",
       "dialogLabelReset": "Choose a new username",
       "bannerAlt": "MediaKeeper",
-      "progress": {
+      "stepCount": {
         "label": "Guide progress",
         "text": "Step {n} of {total}"
       },
@@ -3209,6 +3237,11 @@
           "eyebrow": "The portal",
           "title": "What you can do here",
           "sub": "Much more than requests: here are the essentials at a glance."
+        },
+        "progress": {
+          "eyebrow": "Your progress",
+          "title": "How you move up",
+          "sub": "Watching and requesting raise your level, unlock trophies and place you on the leaderboard."
         },
         "help": {
           "eyebrow": "Help",
@@ -3317,11 +3350,6 @@
             "text": "Your level, your trophies, your pending requests and ideas to watch based on your tastes.",
             "where": "My profile"
           },
-          "ranking": {
-            "title": "Monthly leaderboard",
-            "text": "Watching, rating and taking part earn XP. Only public profiles are listed.",
-            "where": "My profile"
-          },
           "lists": {
             "title": "Lists",
             "text": "Create private, public or shared lists, and browse other members' lists.",
@@ -3363,6 +3391,34 @@
           "fab": "\"+\" button: bottom right"
         }
       },
+      "progress": {
+        "rank": {
+          "label": "Your rank card",
+          "level": "Level {level}",
+          "xp": "{xp} / {next} XP",
+          "xpMaxed": "{xp} XP · max level"
+        },
+        "xp": {
+          "title": "Earning XP",
+          "gains": {
+            "watch": "+{perHour} XP per hour of a movie or an episode watched through: a 2-hour film pays {example} XP.",
+            "request": "+{perRequest} XP per request, up to {dailyCap} XP a day.",
+            "trophy": "XP for every trophy unlocked, depending on how rare it is.",
+            "login": "XP for your first visit of the day."
+          }
+        },
+        "trophies": {
+          "title": "Trophies",
+          "text": "Over a hundred trophies to unlock, from the most common to the most mythic. Some grant a title to wear under your name.",
+          "more": "Others stay secret: finding them is up to you."
+        },
+        "ranking": {
+          "title": "Monthly leaderboard",
+          "text": "It starts over every month, and also reads by day, by week or all time.",
+          "more": "Only your activity counts: what you watch, your visits and your requests. Private profiles are not listed."
+        },
+        "helpHint": "You'll find all the details in Help, from your avatar menu."
+      },
       "expiry": {
         "pathLabel": "Path",
         "crumbAvatar": "Your avatar, top right",
@@ -3392,7 +3448,8 @@
         "confirmTitle": "Are you sure?",
         "confirmText": "You won't get news about Emby, MediaKeeper, your requests and your invitations.",
         "continueWithout": "Continue without",
-        "retry": "Try again"
+        "retry": "Try again",
+        "changeLater": "You can come back to these choices at any time in your Settings, Notifications tab."
       },
       "genres": {
         "count": "No genre chosen | 1 genre chosen | {n} genres chosen",
@@ -3778,7 +3835,6 @@
       "thread": {
         "title": "Conversation",
         "empty": "No messages yet",
-        "adminBadge": "Admin",
         "statusFooter": {
           "resolved": "Ticket resolved",
           "closed": "Ticket closed — replies disabled"
@@ -4259,9 +4315,32 @@
         "identity": "Identity",
         "appearance": "Appearance",
         "preferences": "Preferences",
+        "notifications": "Notifications",
         "visibility": "Visibility",
         "account": "Account",
         "privacy": "Privacy"
+      },
+      "notifications": {
+        "deviceSection": "On this device",
+        "deviceHint": "Get the portal's notifications even when it is closed.",
+        "on": "Notifications are on for this device.",
+        "off": "Notifications are off for this device.",
+        "enable": "Turn notifications on",
+        "disable": "Turn off here",
+        "test": "Send a test",
+        "testSent": "Test sent to {n} device | Test sent to {n} devices",
+        "testNone": "No device could be reached.",
+        "denied": "Your browser blocks notifications for this site. Allow them in its settings, then come back here.",
+        "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
+        "unsupported": "This browser does not offer notifications here. On iPhone or iPad, add the portal to the home screen first, then open it from its icon.",
+        "instanceOff": "Notifications are switched off on this server: ask your administrator to turn them back on.",
+        "devicesSection": "Your devices",
+        "devicesHint": "The devices that receive your notifications.",
+        "devicesEmpty": "No device yet.",
+        "deviceSince": "Added on {date}",
+        "unnamed": "Unknown device",
+        "forget": "Remove",
+        "forgetOne": "Remove {name}"
       },
       "save": {
         "saveBtn": "Save",
@@ -4405,8 +4484,37 @@
         "featured": "Featured",
         "settings": "Settings",
         "xpEvents": "XP Events",
+        "notifications": "Notifications",
         "lists": "Lists",
         "debug": "Debug"
+      },
+      "push": {
+        "cat": "Pushed notifications",
+        "catDesc": "The messages sent to phones and browsers, even with the portal closed.",
+        "enabled": {
+          "title": "Sending",
+          "desc": "Stops sending for the whole instance. Members still allow their own device."
+        },
+        "subject": {
+          "title": "Contact address",
+          "desc": "Handed to push services so they can reach you about a problem. Blank uses the portal's own address.",
+          "placeholder": "admin{'@'}example.com"
+        },
+        "state": "Chain state",
+        "stateDesc": "What a notification needs in order to leave.",
+        "keys": "Signing keys",
+        "keysDesc": "Created when the first device is turned on.",
+        "keysPresent": "Present",
+        "keysAbsent": "Missing",
+        "contact": "Signing contact",
+        "contactDesc": "The address above, or the portal's own.",
+        "contactPresent": "Set",
+        "contactAbsent": "Not set",
+        "devices": "Subscribed devices",
+        "devicesDesc": "Across the whole instance, all accounts together.",
+        "lastError": "Last failure",
+        "lastErrorDesc": "The last send a push service refused.",
+        "noError": "None"
       },
       "debug": {
         "title": "Debug tools",
@@ -4592,7 +4700,7 @@
           "language": "Language",
           "languageDesc": "Default language for new members.",
           "maintenance": "Maintenance",
-          "maintenanceDesc": "Public holding page during an outage."
+          "maintenanceDesc": "Public holding page and days the server was down."
         },
         "anonymizeRequests": {
           "title": "Anonymize requests",
@@ -4631,6 +4739,25 @@
           "title": "Maintenance mode",
           "desc": "When on, the entire portal navigation redirects to a customizable holding page. Admins keep full access.",
           "textLabel": "Displayed message (current locale)"
+        },
+        "streakPauses": {
+          "title": "Pause days",
+          "hint": "Days when the server was down do not break the portal's day streaks. An outage of at least 6 hours between 8 am and midnight is detected automatically; an outage can also be declared here.",
+          "from": "From",
+          "to": "To",
+          "empty": "No pause day recorded.",
+          "single": "On {day}",
+          "range": "From {start} to {end}",
+          "originManual": "Declared",
+          "originAuto": "Detected",
+          "remove": "Remove this period",
+          "confirmRemove": "{span}: those days will break the streaks again.",
+          "errors": {
+            "pause_end_before_start": "The end date is before the start date.",
+            "pause_out_of_range": "Period outside the allowed dates: 90 days ahead at most.",
+            "pause_too_long": "Period too long: one year at most, merged periods included.",
+            "pause_not_found": "This period no longer exists."
+          }
         },
         "donation": {
           "title": "Donation button",
@@ -4735,6 +4862,12 @@
         "multiplier": "Multiplier",
         "actionFilter": "Action filter",
         "allActions": "All actions",
+        "libraries": "Libraries",
+        "librariesHint": "With none selected, the bonus counts titles from every library.",
+        "librariesWatchOnly": "A bonus limited to libraries only counts movies and episodes watched.",
+        "allLibraries": "Every library",
+        "librariesEmpty": "No library known yet.",
+        "libraryGone": "Library removed",
         "startsAt": "Starts",
         "endsAt": "Ends",
         "enabled": "Enabled",

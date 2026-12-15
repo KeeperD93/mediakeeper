@@ -3,6 +3,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth import PORTAL_COOKIE_NAME
 from constants.auth import (
     MUST_CHANGE_PASSWORD,
     NOT_AUTHENTICATED,
@@ -14,9 +15,8 @@ from constants.security import ACCOUNT_DISABLED
 from core.database import get_db
 from core.i18n import get_request_locale
 from core.security import decode_access_token, is_token_valid_for_revocation_pivot
-from api.auth import PORTAL_COOKIE_NAME
-from models.user import User
 from models.portal.profile import UserProfile
+from models.user import User
 from services.portal.admin_users_constants import PERMISSION_KEYS, ROLE_ADMIN
 
 
@@ -24,7 +24,7 @@ async def get_request_lang(locale: str = Depends(get_request_locale)) -> str:
     """Reduce the viewer's locale to ``"fr"`` or ``"en"``.
 
     The server writes its own texts in these two languages only: generated
-    pseudos, the admin label and the month names of the ranking.
+    pseudos and the month names of the ranking.
     """
     return "en" if locale == "en" else "fr"
 

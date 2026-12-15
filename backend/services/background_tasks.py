@@ -7,6 +7,7 @@ from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from models.portal.chat import ChatMessage
+from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
 from services.scheduler import init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
@@ -24,6 +25,8 @@ HEALTH_MONITOR_DB_TIMEOUT_SEC = 3.0
 # Two consecutive failed pings (~10 minutes) before alerting, to ride
 # out brief connectivity blips without spamming the webhook.
 HEALTH_MONITOR_FAILURES_BEFORE_ALERT = 2
+# Past it, a beat the database never answers would silence the next ones for good.
+HEARTBEAT_TIMEOUT_SEC = 60
 
 
 async def purge_chat_messages(db: AsyncSession) -> int | None:
@@ -78,6 +81,18 @@ class BackgroundTaskManager:
     async def _run_scheduler(self):
         scheduler = init_scheduler(self._engine)
         await scheduler.run()
+
+    async def _periodic_heartbeat(self):
+        heartbeat = Heartbeat()
+        while True:
+            try:
+                async with asyncio.timeout(HEARTBEAT_TIMEOUT_SEC), AsyncSession(
+                    self._engine, expire_on_commit=False,
+                ) as session:
+                    await heartbeat.beat(session)
+            except Exception as e:
+                logger.error("[HEARTBEAT] error: %r", e)
+            await asyncio.sleep(BEAT_INTERVAL_SECONDS)
 
     async def _periodic_stats_collection(self):
         await asyncio.sleep(10)
@@ -231,6 +246,8 @@ class BackgroundTaskManager:
             return
 
         wl_engine_ref[0] = self._engine
+        # Before Emby is asked anything: the days just spent down are paused without waiting for it.
+        self._tasks = [asyncio.create_task(self._supervised("heartbeat", self._periodic_heartbeat))]
 
         try:
             async with AsyncSession(self._engine, expire_on_commit=False) as session:
@@ -238,7 +255,7 @@ class BackgroundTaskManager:
         except Exception as e:
             logger.error("Error during initial Emby log collection: %s", e)
 
-        self._tasks = [
+        self._tasks += [
             asyncio.create_task(self._supervised("scheduler", self._run_scheduler)),
             asyncio.create_task(self._supervised("stats_collection", self._periodic_stats_collection)),
             asyncio.create_task(self._supervised("library_cache", self._periodic_library_cache)),

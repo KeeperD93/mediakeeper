@@ -3,23 +3,26 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.pagination import decode_cursor, encode_cursor
 from models.portal.profile import UserProfile
 from models.portal.social import (
-    UserList, UserListItem, UserListContributor,
-    PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE,
+    PRIVACY_COLLABORATIVE,
+    PRIVACY_PUBLIC_READONLY,
+    UserList,
+    UserListContributor,
+    UserListItem,
 )
 from models.user import User
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import public_display_name, staff_badge
 from services.portal.lists import (
-    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, can_view,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+    can_view,
 )
 from services.portal.media_title_localize import localize_titles
-from services.portal.admin_users_constants import ROLE_ADMIN
-
 
 # Sentinel: lets a batched caller hand _serialize_list ready values
 # (including a legitimate None / 0 / empty) and skip its per-list queries.
@@ -284,12 +287,10 @@ async def _serialize_list(
     base = {
         "id": lst.id,
         "owner_id": lst.user_id,
-        "owner_username": resolve_display_name(
-            None if owner_must_set else owner_display_name,
-            lst.user_id,
-            lang,
-            is_admin=owner_role == ROLE_ADMIN,
+        "owner_username": public_display_name(
+            owner_display_name, owner_must_set, lst.user_id, lang,
         ),
+        "owner_badge": staff_badge(owner_role),
         "is_owner": lst.user_id == user_id,
         "name": lst.name,
         "description": lst.description,

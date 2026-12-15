@@ -1,40 +1,57 @@
-"""Chat display-name lookup and message serialization."""
+"""Chat author lookup and message serialization."""
+from collections.abc import Iterable
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.chat import ChatMessage
 from models.portal.profile import UserProfile
-from services.portal._display_name import resolve_display_name
-from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal._display_name import (
+    public_display_name,
+    resolve_display_name,
+    staff_badge,
+)
 
 
-async def chat_user_display_name(
-    db: AsyncSession, user_id: int, lang: str = "fr"
-) -> str:
-    """Resolve a portal-safe display name for ``user_id``.
+async def chat_authors(
+    db: AsyncSession, user_ids: Iterable[int], lang: str = "fr"
+) -> dict[int, tuple[str, str | None]]:
+    """Resolve the portal-safe display name and staff badge of each user, in one query.
 
-    Returns the user's chosen pseudo when one has been picked, otherwise
-    the localized anonymous alias (the raw Emby ``username``
-    must never reach a third-party portal viewer).
+    The name is the user's chosen pseudo when one has been picked, otherwise
+    the localized anonymous alias (the raw ``username`` must never reach a
+    third-party portal viewer).
     """
-    row = (
+    ids = set(user_ids)
+    if not ids:
+        return {}
+    rows = (
         await db.execute(
             select(
+                UserProfile.user_id,
                 UserProfile.display_name,
                 UserProfile.display_name_must_set,
                 UserProfile.role,
             )
-            .where(UserProfile.user_id == user_id)
+            .where(UserProfile.user_id.in_(ids))
         )
-    ).first()
-    if row is None:
-        return resolve_display_name(None, user_id, lang)
-    display_name, must_set, role = row
-    effective = None if must_set else display_name
-    return resolve_display_name(effective, user_id, lang, is_admin=role == ROLE_ADMIN)
+    ).all()
+    authors = {
+        uid: (
+            public_display_name(name, must_set, uid, lang),
+            staff_badge(role),
+        )
+        for uid, name, must_set, role in rows
+    }
+    # Users without a profile row (rare — migration drift) get the generated pseudo.
+    for uid in ids:
+        authors.setdefault(uid, (resolve_display_name(None, uid, lang), None))
+    return authors
 
 
-def serialize_message(m: ChatMessage, user_name: str | None = None) -> dict:
+def serialize_message(
+    m: ChatMessage, user_name: str | None = None, badge: str | None = None
+) -> dict:
     """Serialise a chat message for the API.
 
     Once a GDPR purge removes the original author, ``m.user_id`` is
@@ -42,12 +59,14 @@ def serialize_message(m: ChatMessage, user_name: str | None = None) -> dict:
     relies on the ``user_deleted`` flag to render an anonymous
     placeholder instead of the live username + avatar.
     """
+    author_known = m.user_id is not None
     return {
         "id": m.id,
         "room_id": m.room_id,
         "user_id": m.user_id,
-        "user_name": user_name if m.user_id is not None else None,
-        "user_deleted": m.user_id is None,
+        "user_name": user_name if author_known else None,
+        "badge": badge if author_known else None,
+        "user_deleted": not author_known,
         "content": m.content,
         "deleted": bool(getattr(m, "deleted", False)),
         "created_at": m.created_at.isoformat() if m.created_at else None,

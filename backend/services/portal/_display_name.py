@@ -12,40 +12,55 @@ revealing the underlying identifier. Admin endpoints keep the raw Emby
 Per-viewer localization only covers the *generated* pseudo. Once a user
 confirms or types a display name it is stored verbatim and shown as-is to
 every viewer — so a pseudo confirmed from the first-login modal keeps the
-language it was generated in (an EN viewer may then see the FR form). No
-raw login is ever exposed either way.
+language it was generated in (an EN viewer may then see the FR form).
 
-The backoffice administrator never gets a random pseudo: it always renders
-as the localized ``Administrateur`` / ``Administrator`` label.
+Staff accounts follow the same rule and carry a ``badge`` beside their name
+(:func:`staff_badge`). A name they never picked is theirs in storage only:
+provisioning once copied the sign-in name there, so the profile carries the
+"still owes a name" flag and every surface renders the generated pseudo. A
+name they did pick is shown verbatim, their sign-in name included if that is
+what they chose.
 """
 from __future__ import annotations
 
+from constants.staff_badge import STAFF_BADGE_ADMIN
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.admin_users_constants import ROLE_ADMIN
 
-_ADMIN_LABEL_FR = "Administrateur"
-_ADMIN_LABEL_EN = "Administrator"
-
-
-def _is_en(lang: str | None) -> bool:
-    return (lang or "").lower().startswith("en")
+_BADGE_BY_ROLE: dict[str, str] = {ROLE_ADMIN: STAFF_BADGE_ADMIN}
 
 
 def resolve_display_name(
     username: str | None,
     user_id: int,
     lang: str = "fr",
-    *,
-    is_admin: bool = False,
 ) -> str:
     """Resolve the public name for a user.
 
-    Order: the admin label wins, then an explicitly-set pseudo, then the
-    generated anonymous pseudo for accounts that never picked one. An
-    explicitly-set name is returned verbatim (no per-viewer localization);
-    only the generated fallback follows ``lang``.
+    Order: an explicitly-set pseudo, then the generated anonymous pseudo for
+    accounts that never picked one. An explicitly-set name is returned
+    verbatim (no per-viewer localization); only the generated fallback
+    follows ``lang``.
     """
-    if is_admin:
-        return _ADMIN_LABEL_EN if _is_en(lang) else _ADMIN_LABEL_FR
     if username is not None and username.strip():
         return username.strip()
     return generate_pseudo(user_id, lang)
+
+
+def staff_badge(role: str | None) -> str | None:
+    """Badge shown beside the pseudo of a staff account, ``None`` for a member."""
+    return _BADGE_BY_ROLE.get(role) if role else None
+
+
+def public_display_name(
+    display_name: str | None,
+    must_set: bool | None,
+    user_id: int,
+    lang: str = "fr",
+) -> str:
+    """Name other viewers see for a stored profile name.
+
+    One rule for members and staff alike: a profile that still owes a name
+    shows the generated pseudo, whatever sits in storage.
+    """
+    return resolve_display_name(None if must_set else display_name, user_id, lang)

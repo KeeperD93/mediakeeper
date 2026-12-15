@@ -38,6 +38,9 @@ from models.base import Base  # noqa: E402
 from models.portal.profile import UserProfile  # noqa: E402
 from models.user import User  # noqa: E402
 
+# Collected from here: the cheap-hash fixtures of the suite.
+from tests._bcrypt_fixtures import _cheap_bcrypt, real_gensalt  # noqa: E402,F401
+
 
 def _without_lone_surrogates(value):
     if isinstance(value, str):
@@ -173,6 +176,16 @@ def _reset_update_check_cache():
     _uc._release_cache.update({"tags": None, "at": None})
     yield
     _uc._release_cache.update({"tags": None, "at": None})
+
+
+@pytest.fixture(autouse=True)
+def _reset_daily_digest_cache():
+    """Drop the cached daily digest payloads between tests: user ids restart with
+    each test database, so a payload one test leaves would answer the next."""
+    from services.portal import daily_digest_cache as _dd_cache
+    _dd_cache.clear_cache()
+    yield
+    _dd_cache.clear_cache()
 
 
 @pytest.fixture(autouse=True)

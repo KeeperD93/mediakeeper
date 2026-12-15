@@ -23,7 +23,7 @@
           :tier="entry.tier || 'bronze'"
         />
       </div>
-      <div class="pt-lb-podium-name">{{ entry.display_name }}</div>
+      <LeaderboardName class="pt-lb-podium-name" :name="entry.display_name" :badge="entry.badge" />
       <LeaderboardMePill v-if="entry.is_current_user" />
       <div class="pt-lb-podium-meta">
         <span class="pt-lb-podium-level">{{ $t('portal.level') }} {{ entry.level }}</span>
@@ -52,6 +52,7 @@ import MkAvatar from '@/components/common/MkAvatar.vue'
 import LeaderboardChosenTitle from '@/components/portal/leaderboard/LeaderboardChosenTitle.vue'
 import LeaderboardMePill from '@/components/portal/leaderboard/LeaderboardMePill.vue'
 import LeaderboardMove from '@/components/portal/leaderboard/LeaderboardMove.vue'
+import LeaderboardName from '@/components/portal/leaderboard/LeaderboardName.vue'
 import LeaderboardTrophies from '@/components/portal/leaderboard/LeaderboardTrophies.vue'
 import { LEADERBOARD_PERIOD } from '@/constants/leaderboard'
 import { localizedNumber } from '@/utils/localizedNumber'
@@ -126,13 +127,10 @@ function metalFor(idx) {
   padding: 3px;
 }
 .pt-lb-podium-name {
+  justify-content: center;
   font-size: var(--portal-text-lg);
   font-weight: var(--portal-font-bold);
-  text-align: center;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pt-lb-podium-meta {
   display: flex;

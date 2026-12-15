@@ -86,15 +86,32 @@ async def test_unconfirmed_name_shows_the_generated_pseudo(client, db_session):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("locale", "label"), [("fr", "Administrateur"), ("en", "Administrator")])
-async def test_admin_requester_shows_the_admin_label(client, db_session, locale, label):
+@pytest.mark.parametrize("locale", ["fr", "en"])
+async def test_a_staff_requester_who_owes_a_name_shows_the_generated_pseudo(
+    client, db_session, locale,
+):
+    """A staff account is named like anyone else, badge aside: its sign-in name
+    never reaches another viewer, whatever sits in storage."""
     requester = await _user(
-        db_session, "admin_login", display="admin_login", must_set=False, role="admin",
+        db_session, "admin_login", display="admin_login", must_set=True, role="admin",
     )
     viewer = await _user(db_session, "bob_login", display="Bob", must_set=False)
     await _request(db_session, requester, 12347)
 
-    assert await _requested_by(client, viewer, 12347, locale) == label
+    shown = await _requested_by(client, viewer, 12347, locale)
+    assert shown == generate_pseudo(requester.id, locale)
+    assert shown != "admin_login"
+
+
+@pytest.mark.asyncio
+async def test_a_staff_requester_who_picked_a_name_shows_it(client, db_session):
+    requester = await _user(
+        db_session, "admin_login", display="Olivia", must_set=False, role="admin",
+    )
+    viewer = await _user(db_session, "bob_login", display="Bob", must_set=False)
+    await _request(db_session, requester, 12348)
+
+    assert await _requested_by(client, viewer, 12348) == "Olivia"
 
 
 @pytest.mark.asyncio
