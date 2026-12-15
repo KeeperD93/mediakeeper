@@ -69,6 +69,7 @@ utilisateurs.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».
+- Genres — les séries comptent pour les genres du profil et les trophées de genre.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

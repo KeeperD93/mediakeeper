@@ -53,6 +53,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
+- Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 
 ## [1.0.0-rc.10] - 2026-11-11
 

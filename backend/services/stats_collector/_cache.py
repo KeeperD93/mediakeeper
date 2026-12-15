@@ -1,7 +1,10 @@
-"""In-memory item_id -> library_name cache + normalization helpers."""
+"""In-memory caches of the collector (library name, series genres) + normalization."""
 
-_MAX_LIB_CACHE = 10_000
+_MAX_CACHE = 10_000
 _item_lib_cache: dict[str, str] = {}
+# Genres of a series, by Emby series id. "" means Emby answered that the series
+# has no genre — worth remembering, so it is not asked again at every poll.
+_series_genre_cache: dict[str, str] = {}
 
 
 def _normalize_library_name(name: str) -> str:
@@ -16,10 +19,17 @@ def _normalize_library_name(name: str) -> str:
     )
 
 
+def _remember(cache: dict[str, str], key: str, value: str) -> None:
+    """Add to a cache, evicting the oldest quarter if it grows too large."""
+    if len(cache) >= _MAX_CACHE:
+        for k in list(cache.keys())[: _MAX_CACHE // 4]:
+            del cache[k]
+    cache[key] = value
+
+
 def _cache_lib(item_id: str, lib_name: str):
-    """Add to the cache, evicting if it grows too large."""
-    if len(_item_lib_cache) >= _MAX_LIB_CACHE:
-        keys = list(_item_lib_cache.keys())[: _MAX_LIB_CACHE // 4]
-        for k in keys:
-            del _item_lib_cache[k]
-    _item_lib_cache[item_id] = lib_name
+    _remember(_item_lib_cache, item_id, lib_name)
+
+
+def _cache_series_genres(series_id: str, genre_csv: str):
+    _remember(_series_genre_cache, series_id, genre_csv)

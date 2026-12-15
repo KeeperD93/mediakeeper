@@ -36,6 +36,7 @@ from ._player_reports import (
 )
 from ._resolver import _session_library_name
 from ._resume_zones import refresh_resume_zones
+from ._series_genres import episode_genres
 from ._watch_xp import pay_watch_xp
 
 __all__ = ["_after_rows_closed", "_process_pause_events", "collect_active_sessions", "pay_watch_xp"]
@@ -66,6 +67,9 @@ async def _open_row(
     user_id = session.get("UserId", "")
     library = await _session_library_name(session["NowPlayingItem"], item_id, url, api_key, aliases, user_id)
     credit = fresh_start_seconds(position)
+    meta = session_metadata(session)
+    if not meta["genres"]:
+        meta["genres"] = await episode_genres(session["NowPlayingItem"], url, api_key)
     row = PlaybackSession(
         session_key=f"{key}:{int(now.timestamp())}",
         emby_session_key=key,
@@ -80,7 +84,7 @@ async def _open_row(
         last_tick_at=now,
         last_tick_position_ticks=position,
         measured=True,
-        **session_metadata(session),
+        **meta,
     )
     db.add(row)
     return row
@@ -91,7 +95,9 @@ async def _refresh_metadata(
 ) -> None:
     now_playing = session["NowPlayingItem"]
     if not row.genres:
-        row.genres = genres(now_playing)
+        row.genres = genres(now_playing) or await episode_genres(now_playing, url, api_key)
+        if row.genres:
+            logger.info("Session %s: genres resolved → %s", row.session_key, row.genres)
     if not row.library_name:
         row.library_name = await _session_library_name(
             now_playing, row.item_id, url, api_key, aliases, row.user_id,

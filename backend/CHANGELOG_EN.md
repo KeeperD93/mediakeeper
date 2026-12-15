@@ -53,6 +53,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
+- Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 
 ## [1.0.0-rc.10] - 2026-11-11
 
