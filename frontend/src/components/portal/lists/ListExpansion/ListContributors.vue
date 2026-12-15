@@ -12,7 +12,10 @@
           :tier="c.tier || 'bronze'"
           class="ale-contrib-avatar"
         />
-        <span class="ale-contrib-name">{{ c.username || `#${c.user_id}` }}</span>
+        <span class="ale-contrib-name">
+          {{ c.username || `#${c.user_id}` }}
+          <StaffBadge :badge="c.badge" />
+        </span>
         <span v-if="c.is_owner_row" class="ale-contrib-owner">
           {{ $t('portal.lists.ownerBadge') }}
         </span>
@@ -40,6 +43,7 @@
 
 <script setup>
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 
 defineProps({
   contributors: { type: Array, required: true },

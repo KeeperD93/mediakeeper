@@ -18,7 +18,14 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>You are <strong>invited to an event</strong> (watch party, seasonal event).</li>
   <li>One of your <strong>collaborative lists</strong> changes.</li>
 </ul>
-<p>You can turn off each category on its own in <strong>Settings → Preferences → Notifications</strong>. Critical notifications (account security) always stay on.</p>
+<p><strong>On your phone or your browser:</strong> under <strong>Settings → Notifications</strong>, the <strong>“Turn notifications on”</strong> button asks the device you are using for permission, then adds it to your list of devices. The <strong>“Send a test”</strong> button checks that they really arrive, portal closed.</p>
+<ul>
+  <li>To do again on <strong>every device</strong>: permission only covers the one you are using.</li>
+  <li>On <strong>iPhone and iPad</strong>, add the portal to your home screen first, then open it from its icon.</li>
+  <li>If you refused permission, the browser never asks again: you have to restore it in its settings, then come back here.</li>
+  <li>For now, only <strong>requests that became available</strong> go out to the device; the others will follow.</li>
+</ul>
+<p>The bell's notifications arrive either way: what you turn on for a device changes nothing to what you find when you open the portal.</p>
 """.strip(),
     },
     "regarder-du-contenu-surprise": {

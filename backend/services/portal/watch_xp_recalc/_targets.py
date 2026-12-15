@@ -23,7 +23,7 @@ from services.portal.xp import (
     watch_xp_amount,
     watch_xp_eligible,
 )
-from services.portal.xp_boost import multiplier_at
+from services.portal.xp_boost import library_id_of, multiplier_at
 
 from ._context import Context
 
@@ -50,6 +50,8 @@ class Target:
     base: int
     xp: int
     at: datetime
+    # The Emby library the title was watched in, for the events limited to some.
+    library_id: str | None
 
 
 @dataclass
@@ -76,11 +78,12 @@ def _refused(ctx: Context, title: Title) -> str | None:
 
 def _target(ctx: Context, user_id: int, watched: WatchedTitle) -> Target:
     action = watch_action(watched.item_type)
-    multiplier = multiplier_at(ctx.events, action, watched.completed_at)
+    library_id = library_id_of(ctx.libraries, watched.library_name)
+    multiplier = multiplier_at(ctx.events, action, watched.completed_at, library_id)
     return Target(
         user_id, watched.id, action, completion_reference(watched.item_id, watched.id), watched.runtime_seconds,
         watch_xp_amount(watched.runtime_seconds), boosted_watch_xp(watched.runtime_seconds, multiplier),
-        watched.completed_at,
+        watched.completed_at, library_id,
     )
 
 

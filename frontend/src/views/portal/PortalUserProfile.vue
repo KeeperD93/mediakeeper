@@ -45,7 +45,10 @@
         </section>
 
         <div class="pt-up-summary">
-          <h1 class="pt-up-name">{{ data.display_name }}</h1>
+          <h1 class="pt-up-name">
+            {{ data.display_name }}
+            <StaffBadge :badge="data.badge" />
+          </h1>
           <p v-if="data.bio" class="pt-up-bio">{{ data.bio }}</p>
           <p v-else class="pt-up-bio pt-up-bio--empty">—</p>
 
@@ -129,13 +132,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { Link2, Lock, Settings, UserX, HelpCircle } from 'lucide-vue-next'
 
 import MkSpinner from '@/components/common/MkSpinner.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
 import { GENRE_LOOKUP } from '@/utils/portal/genreLookup'
 import { ICON_MAP } from '@/utils/portal/iconMap'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { useApi } from '@/composables/useApi'
 import { usePortalAchievements } from '@/composables/portal/usePortalAchievements'
-import { levelBarPercent, xpForLevel } from '@/composables/portal/useProfileXp'
+import { levelBarPercent, titleForLevel, xpForLevel } from '@/composables/portal/useProfileXp'
 import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
 
 import '@/assets/styles/portal/settings-premium.css'
@@ -175,15 +179,6 @@ function tierForLevel(level) {
   if (level >= 11) return 'gold'
   if (level >= 6) return 'silver'
   return 'bronze'
-}
-function titleForLevel(level) {
-  if (level >= 50) return 'legend'
-  if (level >= 30) return 'master'
-  if (level >= 20) return 'expert'
-  if (level >= 12) return 'passionate'
-  if (level >= 6) return 'regular'
-  if (level >= 3) return 'amateur'
-  return 'spectator'
 }
 
 const rankTier = computed(() => tierForLevel(data.value?.level || 1))

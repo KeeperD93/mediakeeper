@@ -51,4 +51,16 @@ describe('LeaderboardTopTenRow.vue', () => {
     expect(viewer.find('.lb-top-row-name').text()).toBe('Alice')
     expect(viewer.find('.lb-top-row-pseudo .lb-me-pill').exists()).toBe(true)
   })
+
+  it('keeps the pseudo of an admin, with the staff badge beside the cut name', () => {
+    const admin = mount(LeaderboardTopTenRow, {
+      props: { entry: { ...buildEntry('gold'), badge: 'admin' } },
+    })
+    expect(admin.find('.lb-top-row-name .lb-name-text').text()).toBe('Alice')
+    const badge = admin.find('.lb-top-row-name .mk-staff-badge')
+    expect(badge.attributes('aria-label')).toBe('common.administrator')
+
+    const member = mount(LeaderboardTopTenRow, { props: { entry: buildEntry('gold') } })
+    expect(member.find('.mk-staff-badge').exists()).toBe(false)
+  })
 })

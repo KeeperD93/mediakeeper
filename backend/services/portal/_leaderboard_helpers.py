@@ -16,14 +16,14 @@ from constants.leaderboard import LeaderboardPeriod
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import resolve_display_name, staff_badge
 from services.portal._leaderboard_periods import period_label
 from services.portal._rank_tiers import (
     tier_for_level,
     tier_for_title,
     title_for_level,
 )
-from services.portal.admin_users_constants import ROLE_ADMIN, SOURCE_EMBY
+from services.portal.admin_users_constants import SOURCE_EMBY
 from services.portal.profile_serializers import _resolve_avatar_url
 from services.portal.xp import ACTIVITY_XP_ACTIONS
 
@@ -142,9 +142,8 @@ def build_entry(
     return {
         "rank": rank_idx + 1,
         "user_id": row.user_id,
-        "display_name": resolve_display_name(
-            effective, row.user_id, lang, is_admin=bool(prof) and prof.role == ROLE_ADMIN
-        ),
+        "display_name": resolve_display_name(effective, row.user_id, lang),
+        "badge": staff_badge(prof.role) if prof else None,
         "avatar_url": _resolve_avatar_url(prof) if prof else None,
         "avatar_effect": prof.avatar_effect if prof else None,
         "level": p_level,

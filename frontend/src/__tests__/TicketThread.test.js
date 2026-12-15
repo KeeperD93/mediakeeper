@@ -50,7 +50,7 @@ describe('TicketThread', () => {
     expect(w.find('.tth-row--mine').exists()).toBe(true)
   })
 
-  it('renders an admin role badge for admin authors', () => {
+  it('shows the pseudo of an admin author with the staff badge beside it', () => {
     const ticket = {
       ...BASE_TICKET,
       replies: [
@@ -58,13 +58,20 @@ describe('TicketThread', () => {
           id: 1,
           content: 'Pris en charge.',
           created_at: new Date().toISOString(),
-          author: { user_id: 1, display_name: 'Admin', role: 'admin', avatar_url: null },
+          author: { user_id: 1, display_name: 'Bob', role: 'admin', badge: 'admin' },
         },
       ],
     }
     const w = mount(TicketThread, { props: { ticket } })
-    expect(w.find('.tth-role-pill').exists()).toBe(true)
-    expect(w.find('.tth-row--admin').exists()).toBe(true)
+    const [requester, admin] = w.findAll('.tth-row')
+    expect(admin.classes()).toContain('tth-row--admin')
+    expect(admin.find('.tth-name').text()).toBe('Bob')
+    const badge = admin.find('.tth-name .mk-staff-badge')
+    expect(badge.attributes('aria-label')).toBe('common.administrator')
+    expect(badge.attributes('title')).toBe('common.administrator')
+    // A member author gets neither the badge nor the staff bubble.
+    expect(requester.find('.mk-staff-badge').exists()).toBe(false)
+    expect(requester.classes()).not.toContain('tth-row--admin')
   })
 
   it('shows the resolved footer when the ticket is resolved', () => {
@@ -118,8 +125,8 @@ describe('TicketThread', () => {
     expect(row.text()).toContain('portal.common.deletedUser')
     // Avatar renders the silhouette icon instead of the previous ``?`` letter.
     expect(w.find('.tth-avatar').exists()).toBe(true)
-    // The role pill is suppressed for an anonymised author.
-    expect(row.find('.tth-role-pill').exists()).toBe(false)
+    // No staff badge for an anonymised author.
+    expect(row.find('.mk-staff-badge').exists()).toBe(false)
   })
 
   it('renders the deleted-user placeholder for a purged reply author', () => {

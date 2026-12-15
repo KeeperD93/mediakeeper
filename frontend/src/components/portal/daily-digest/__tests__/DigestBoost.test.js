@@ -181,6 +181,29 @@ describe('the boost row in the news list', () => {
     expect(wrapper.text()).not.toContain(`${K}.counts`)
   })
 
+  it('names the libraries a boost is limited to, above the actions', async () => {
+    wrapper = mount(DigestNews, {
+      props: {
+        news: [news(1)],
+        boosts: [boost(1, { actions: ['watch_movie'], libraries: ['Christmas', 'Films'] })],
+      },
+    })
+
+    await wrapper.find('.dd-more-item--boost .dd-more-row').trigger('click')
+
+    const lines = wrapper.findAll('.dd-more-item--boost .dd-more-body p').map(p => p.text())
+    expect(lines[2]).toBe(`${K}.inLibraries:{"libraries":"Christmas and Films"}`)
+    expect(lines[3]).toContain(`${K}.counts`)
+  })
+
+  it('says nothing of libraries when every library counts', async () => {
+    wrapper = mount(DigestNews, { props: { news: [news(1)], boosts: [boost(1)] } })
+
+    await wrapper.find('.dd-more-item--boost .dd-more-row').trigger('click')
+
+    expect(wrapper.text()).not.toContain(`${K}.inLibraries`)
+  })
+
   it('turns orange as « Reduced XP » under ×1', () => {
     wrapper = mount(DigestNews, {
       props: { news: [news(1)], boosts: [boost(1, { multiplier: 0.5 })] },

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from core.security import has_backoffice_access
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import resolve_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import resolve_avatar_url
@@ -91,9 +91,8 @@ def serialize_public_profile(profile: UserProfile, *, lang: str = "fr") -> dict:
     return {
         "id": profile.id,
         "user_id": profile.user_id,
-        "display_name": resolve_display_name(
-            effective, profile.user_id, lang, is_admin=profile.role == ROLE_ADMIN
-        ),
+        "display_name": resolve_display_name(effective, profile.user_id, lang),
+        "badge": staff_badge(profile.role),
         "avatar_url": _resolve_avatar_url(profile),
         "bio": profile.bio,
         "level": profile.level,

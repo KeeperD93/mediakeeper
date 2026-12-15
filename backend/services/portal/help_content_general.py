@@ -25,7 +25,14 @@ HELP_GENERAL: list[dict] = [
   <li>Tu es <strong>invité à un événement</strong> (watch party, événement saisonnier).</li>
   <li>Une de tes <strong>listes collaboratives</strong> est modifiée.</li>
 </ul>
-<p>Tu peux désactiver chaque catégorie individuellement dans <strong>Paramètres → Préférences → Notifications</strong>. Les notifications critiques (sécurité du compte) restent toujours actives.</p>
+<p><strong>Sur ton téléphone ou ton navigateur :</strong> dans <strong>Paramètres → Notifications</strong>, le bouton <strong>« Activer les notifications »</strong> demande l'autorisation à l'appareil que tu utilises, puis l'ajoute à la liste de tes appareils. Le bouton <strong>« Envoyer un essai »</strong> vérifie qu'elles arrivent vraiment, portail fermé.</p>
+<ul>
+  <li>À refaire sur <strong>chaque appareil</strong> : l'autorisation ne vaut que pour celui que tu utilises.</li>
+  <li>Sur <strong>iPhone et iPad</strong>, ajoute d'abord le portail à ton écran d'accueil, puis ouvre-le depuis son icône.</li>
+  <li>Si tu as refusé l'autorisation, le navigateur ne la redemande jamais : il faut la rétablir dans ses réglages, puis revenir ici.</li>
+  <li>Pour l'instant, seules les <strong>demandes devenues disponibles</strong> partent sur l'appareil ; les autres suivront.</li>
+</ul>
+<p>Les notifications de la cloche, elles, arrivent dans tous les cas : ce que tu actives sur un appareil ne change rien à ce que tu retrouves en ouvrant le portail.</p>
 """.strip(),
         },
     },

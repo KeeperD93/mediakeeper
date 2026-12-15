@@ -165,8 +165,9 @@ async def is_display_name_taken(
     db: AsyncSession, candidate: str, *, exclude_user_id: int | None = None,
 ) -> bool:
     """Another member shows this name, or one that reads the same: the same key,
-    or the same non-empty skeleton. Admins and members who still owe a name hold
-    none. An unlocked read: the unique key refuses the second of two saves."""
+    or the same non-empty skeleton. Staff hold the name they picked like anyone
+    else; an account that still owes one holds none. An unlocked read: the unique
+    key refuses the second of two saves."""
     key = display_name_key(candidate)
     if not key:
         return False
@@ -209,7 +210,9 @@ async def judge_display_name(
     if not name or hides_text(name) or not has_ink(name):
         return dn.INVALID
     is_admin = profile.role == ROLE_ADMIN
-    # An admin never owes a public name: the flag is masked for them everywhere.
+    # Staff carry the flag like anyone else, and every surface renders the
+    # generated pseudo while it is set. Only this verdict masks it: the names
+    # reserved for the role stay theirs to pick.
     must_set = bool(profile.display_name_must_set) and not is_admin
     refusal = _refused_even_if_stored(profile, name, must_set=must_set, is_admin=is_admin)
     if refusal:

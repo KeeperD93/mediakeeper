@@ -99,6 +99,7 @@ const allContributors = computed(() => {
   const owner = {
     user_id: props.lst.owner_id,
     username: props.lst.owner_username || detail.value?.owner_username,
+    badge: props.lst.owner_badge || detail.value?.owner_badge,
     muted: props.lst.owner_muted,
     is_owner_row: true,
   }

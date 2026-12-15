@@ -12,6 +12,11 @@ const showToast = vi.fn()
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPatch }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: k => k, locale: { value: 'fr' } }) }))
+// Pause days have their own suite. Mocked whole, so this one neither loads the
+// real i18n instance behind its date labels nor counts its ``.set-bar-btn``.
+vi.mock('@/components/portal/admin/settings/panels/MaintenanceStreakPauses.vue', () => ({
+  default: { template: '<div class="streak-pauses-stub" />' },
+}))
 
 import SettingsMaintenance from '@/components/portal/admin/settings/panels/SettingsMaintenance.vue'
 

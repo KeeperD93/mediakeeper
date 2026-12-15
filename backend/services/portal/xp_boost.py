@@ -3,11 +3,15 @@ from collections.abc import Iterable
 from datetime import datetime, timezone, tzinfo
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.playback_stats import LibraryCache
 from models.portal.xp_boost import XpBoostEvent
 from services.instance_time import to_local
+
+# What Emby calls a library of movies or of series: both hold titles watch XP pays.
+WATCHABLE_COLLECTION_TYPES = ("movies", "tvshows")
 
 
 async def _running_events(db: AsyncSession, now: datetime) -> list[XpBoostEvent]:
@@ -28,15 +32,58 @@ def _limited_to(ev: XpBoostEvent) -> list[str] | None:
     return list(dict.fromkeys(a.strip() for a in ev.action_filter.split(",") if a.strip()))
 
 
-def event_applies(ev: XpBoostEvent, action: str, at: datetime) -> bool:
-    """Whether ``ev`` covers ``at`` (aware) for ``action``, enabled or not."""
+def limited_to_libraries(ev) -> list[str] | None:
+    """The Emby ids of the libraries an event is limited to, in the admin's order;
+    None when it covers the titles of every library.
+
+    ``ev``: a stored event, or the frozen copy a recalculation reads.
+    """
+    libraries = (ev.title_criteria or {}).get("libraries") or ()
+    return list(dict.fromkeys(str(lib_id) for lib_id in libraries if lib_id)) or None
+
+
+async def load_library_ids(db: AsyncSession) -> dict[str, str]:
+    """The Emby id of each known library, by the name Emby gives it."""
+    rows = (await db.execute(select(LibraryCache.name, LibraryCache.lib_id))).all()
+    return {row.name: str(row.lib_id) for row in rows if row.name and row.lib_id}
+
+
+async def load_library_names(db: AsyncSession) -> dict[str, str]:
+    """The name of each known library, by its Emby id: how a bonus names the libraries
+    it is limited to."""
+    rows = (await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).all()
+    return {str(row.lib_id): row.name for row in rows if row.lib_id and row.name}
+
+
+def library_id_of(libraries: dict[str, str], library_name: str | None) -> str | None:
+    """The Emby id of the library a title was watched in, from the name kept on it.
+
+    A watched title keeps the Emby library's own name, the one ``library_cache``
+    holds. Any other name is a sub-folder the collector could not match to a
+    library, and no library bonus covers it.
+    """
+    return libraries.get(library_name) if library_name else None
+
+
+def event_applies(ev: XpBoostEvent, action: str, at: datetime, library_id: str | None = None) -> bool:
+    """Whether ``ev`` covers ``at`` (aware) for ``action``, enabled or not.
+
+    ``library_id``: the Emby library of the title watched, for an event limited to
+    some. None stands for every grant without one — an action outside watching, a
+    title whose library is unknown — and no such event covers it.
+    """
     if not _parse_dt(ev.starts_at) <= at <= _parse_dt(ev.ends_at):
         return False
     actions = _limited_to(ev)
-    return actions is None or action in actions
+    if actions is not None and action not in actions:
+        return False
+    libraries = limited_to_libraries(ev)
+    return libraries is None or (library_id is not None and library_id in libraries)
 
 
-def multiplier_at(events: Iterable[XpBoostEvent], action: str, at: datetime) -> float:
+def multiplier_at(
+    events: Iterable[XpBoostEvent], action: str, at: datetime, library_id: str | None = None,
+) -> float:
     """Combined multiplier of the enabled ``events`` covering ``at`` (aware) for ``action``.
 
     Overlapping events multiply together; 1.0 when none applies.
@@ -44,7 +91,7 @@ def multiplier_at(events: Iterable[XpBoostEvent], action: str, at: datetime) -> 
     # Decimal: in floats, 1.15 × 1.5 falls just under 1.725 and a half would round down.
     multiplier = Decimal(1)
     for ev in events:
-        if ev.enabled and event_applies(ev, action, at):
+        if ev.enabled and event_applies(ev, action, at, library_id):
             multiplier *= Decimal(str(ev.multiplier or 1.0))
     return float(multiplier)
 
@@ -57,21 +104,41 @@ def boosted_xp(xp: int, multiplier: float) -> int:
     return int((xp * Decimal(str(multiplier))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-async def get_active_multiplier(db: AsyncSession, action: str, at: datetime | None = None) -> float:
-    """Combined multiplier of the events active at ``at`` (aware, now by default) for ``action``."""
+async def get_active_multiplier(
+    db: AsyncSession, action: str, at: datetime | None = None, library_name: str | None = None,
+) -> float:
+    """Combined multiplier of the events active at ``at`` (aware, now by default) for ``action``.
+
+    ``library_name``: the library of the title watched, as it was kept on it. The
+    libraries are read only when an event running then is limited to some.
+    """
     at = at or datetime.now(timezone.utc)
-    return multiplier_at(await _running_events(db, at), action, at)
+    events = await _running_events(db, at)
+    library_id = None
+    if library_name and any(limited_to_libraries(ev) for ev in events):
+        library_id = library_id_of(await load_library_ids(db), library_name)
+    return multiplier_at(events, action, at, library_id)
 
 
 async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[dict]:
     """The events running at ``now`` as the daily digest lists them. ``ends_local`` is
     the end on the clock of ``zone``, without offset, shown as is to every viewer;
-    an empty ``actions`` means every action counts."""
+    an empty ``actions`` means every action counts, and an empty ``libraries`` every
+    library. The names are read only when an event running then is limited to some."""
+    events = await _running_events(db, now)
+    names = (
+        await load_library_names(db)
+        if any(limited_to_libraries(ev) for ev in events) else {}
+    )
     boosts = []
-    for ev in await _running_events(db, now):
+    for ev in events:
         actions = _limited_to(ev)
         if actions == []:
             continue  # a filter of separators only matches no action: nothing to announce
+        limited_to = limited_to_libraries(ev)
+        libraries = [names[lib_id] for lib_id in limited_to or () if lib_id in names]
+        if limited_to and not libraries:
+            continue  # every library it named is gone: it pays nothing, nothing to announce
         ends = _parse_dt(ev.ends_at)
         boosts.append({
             "id": ev.id,
@@ -81,8 +148,25 @@ async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[d
             "ends_at": ends.isoformat(timespec="seconds"),
             "ends_local": to_local(ends, zone).replace(tzinfo=None).isoformat(timespec="seconds"),
             "actions": actions or [],
+            "libraries": libraries,
         })
     return boosts
+
+
+async def boost_libraries(db: AsyncSession) -> list[dict]:
+    """The libraries a bonus can be limited to, by name: those that hold movies or
+    episodes. A library Emby calls one of the two counts even before its hourly
+    count ran, and one of another kind counts once it holds some (home videos)."""
+    rows = (await db.execute(
+        select(LibraryCache.lib_id, LibraryCache.name).where(
+            or_(
+                LibraryCache.collection_type.in_(WATCHABLE_COLLECTION_TYPES),
+                LibraryCache.count_movies > 0,
+                LibraryCache.count_episodes > 0,
+            )
+        ).order_by(LibraryCache.name)
+    )).all()
+    return [{"id": str(row.lib_id), "name": row.name} for row in rows if row.lib_id and row.name]
 
 
 async def list_events(db: AsyncSession) -> list[dict]:
@@ -93,6 +177,18 @@ async def list_events(db: AsyncSession) -> list[dict]:
     return [_serialize(ev, now) for ev in rows]
 
 
+def _clean_criteria(criteria: dict | None) -> dict | None:
+    """The title criteria as they are kept: library ids deduplicated, nothing empty.
+    None when none is left, so an event covering every title holds no criteria at
+    all. The criteria to come (genres, release years, language) clean up here too.
+    """
+    libraries = list(dict.fromkeys(
+        stripped for lib_id in (criteria or {}).get("libraries") or ()
+        if (stripped := str(lib_id).strip())
+    ))
+    return {"libraries": libraries} if libraries else None
+
+
 async def create_event(db: AsyncSession, payload: dict) -> dict:
     ev = XpBoostEvent(
         name=payload["name"],
@@ -101,12 +197,17 @@ async def create_event(db: AsyncSession, payload: dict) -> dict:
         starts_at=_parse_dt(payload["starts_at"]),
         ends_at=_parse_dt(payload["ends_at"]),
         action_filter=payload.get("action_filter") or None,
+        title_criteria=_clean_criteria(payload.get("title_criteria")),
         enabled=bool(payload.get("enabled", True)),
     )
     db.add(ev)
     await db.commit()
     await db.refresh(ev)
     return _serialize(ev, datetime.now(timezone.utc))
+
+
+async def get_event(db: AsyncSession, event_id: int) -> XpBoostEvent | None:
+    return await db.get(XpBoostEvent, event_id)
 
 
 async def update_event(db: AsyncSession, event_id: int, payload: dict) -> dict | None:
@@ -123,6 +224,8 @@ async def update_event(db: AsyncSession, event_id: int, payload: dict) -> dict |
     for field in ("name", "description", "action_filter"):
         if field in payload:
             setattr(ev, field, payload[field] or None)
+    if "title_criteria" in payload:
+        ev.title_criteria = _clean_criteria(payload["title_criteria"])
     if "multiplier" in payload:
         ev.multiplier = float(payload["multiplier"])
     ev.starts_at = new_start
@@ -165,6 +268,7 @@ def _serialize(ev: XpBoostEvent, now: datetime) -> dict:
         "starts_at": starts.isoformat() if starts else None,
         "ends_at": ends.isoformat() if ends else None,
         "action_filter": ev.action_filter,
+        "title_criteria": ev.title_criteria or None,
         "enabled": ev.enabled,
         "is_active": is_active,
         "created_at": ev.created_at.isoformat() if ev.created_at else None,

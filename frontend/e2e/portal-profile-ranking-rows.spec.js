@@ -104,6 +104,9 @@ async function expectViewerRow(page) {
     const range = document.createRange()
     range.selectNodeContents(pill)
     const name = element.querySelector('.gc-lb-n')
+    // The name sits in its own element beside the staff badge, which stays whole:
+    // the cut falls on the text, not on the row holding the two.
+    const nameCut = name.querySelector('.lb-name-text') ?? name
     const nameText = document.createRange()
     nameText.selectNodeContents(name)
     const swatch = document.createElement('i')
@@ -123,7 +126,7 @@ async function expectViewerRow(page) {
       margin: box.width - range.getBoundingClientRect().width,
       after: box.left - name.getBoundingClientRect().left - name.getBoundingClientRect().width,
       sameLine: box.top < name.getBoundingClientRect().bottom,
-      cut: name.scrollWidth > name.clientWidth,
+      cut: nameCut.scrollWidth > nameCut.clientWidth,
       infoRight: element.querySelector('.gc-lb-info').getBoundingClientRect().right - box.right,
       edge: [style.borderLeftWidth, style.borderLeftColor === accent],
       dashes: getComputedStyle(element, '::before').content,

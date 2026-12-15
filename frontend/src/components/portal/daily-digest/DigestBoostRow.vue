@@ -15,6 +15,7 @@
     </button>
     <div v-if="open" :class="look.body">
       <p v-for="(text, i) in boost.paragraphs" :key="i">{{ text }}</p>
+      <p v-if="libraries">{{ libraries }}</p>
       <p v-if="actions">{{ actions }}</p>
       <p class="dd-boost-end">{{ ends }}</p>
     </div>
@@ -71,6 +72,15 @@ const title = computed(() =>
   t(k('line'), { name: props.boost.name, multiplier: props.boost.multiplier }),
 )
 const until = computed(() => t(k('until'), { date: props.boost.until }))
+const libraries = computed(() => {
+  const names = props.boost.libraries
+  if (!names.length) return ''
+  return t(
+    k('inLibraries'),
+    { libraries: new Intl.ListFormat(locale.value).format(names) },
+    names.length,
+  )
+})
 // An action the portal has no name for keeps its own.
 const actions = computed(() => {
   const names = props.boost.actions.map(({ key, action }) => t(key, action))

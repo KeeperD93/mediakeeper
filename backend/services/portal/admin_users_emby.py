@@ -20,10 +20,14 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password, is_backoffice_admin
+from core.security import (
+    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    hash_password,
+    is_backoffice_admin,
+)
+from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
-from models.portal.profile import UserProfile
 from services.emby.users import email_from_emby_user, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.gdpr_erased import is_erased, load_erased_identities
@@ -368,8 +372,8 @@ async def create_local_user(
     db.add(user)
     await db.flush()
 
-    unique_name = await resolve_unique_display_name(
-        db, (display_name or cleaned_username), exclude_user_id=user.id,
+    unique_name = await resolve_unique_display_name(  # never the login when no pseudo is given
+        db, display_name or generate_pseudo(user.id, "fr"), exclude_user_id=user.id,
     )
     profile = UserProfile(
         user_id=user.id,
@@ -377,7 +381,7 @@ async def create_local_user(
         role=ROLE_ADMIN,
         source=SOURCE_LOCAL,
         account_active=account_active,
-        display_name_must_set=False,
+        display_name_must_set=not display_name,
         first_name=first_name or None,
         last_name=last_name or None,
         email=email or None,

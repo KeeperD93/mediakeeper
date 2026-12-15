@@ -3,7 +3,7 @@
     <div
       class="wz-prog"
       role="progressbar"
-      :aria-label="$t('portal.wizard.progress.label')"
+      :aria-label="$t('portal.wizard.stepCount.label')"
       aria-valuemin="1"
       :aria-valuemax="total"
       :aria-valuenow="num"
@@ -30,5 +30,5 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const text = computed(() => t('portal.wizard.progress.text', { n: props.num, total: props.total }))
+const text = computed(() => t('portal.wizard.stepCount.text', { n: props.num, total: props.total }))
 </script>

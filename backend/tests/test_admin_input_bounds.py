@@ -15,16 +15,24 @@ from api.duplicates import IgnoreRequest as DupIgnoreRequest
 from api.media._release_tags import ReleaseTagsPayload
 from api.portal.requests import BatchStatusQuery, CreateRequest, StatusUpdate
 from api.portal.tickets import CreateTicket, TicketReplyBody, TicketStatusUpdate
-from api.portal.xp_events import XpEventPayload, XpEventUpdate
+from api.portal.xp_events import (
+    MAX_BOOST_LIBRARIES,
+    TitleCriteria,
+    XpEventPayload,
+    XpEventUpdate,
+)
 from api.scheduler import TaskUpdateRequest
 from api.security import BlockRequest
 from api.settings import (
-    MediaFolderRequest, MediaFoldersSaveRequest, NetworkSettingsRequest, ToolSaveRequest,
+    MediaFolderRequest,
+    MediaFoldersSaveRequest,
+    NetworkSettingsRequest,
+    ToolSaveRequest,
 )
 from api.stats._exclusions import ExclusionRequest
 from api.stats._users import MergeRequest
-from api.watchlist import IgnoreRequest as WlIgnoreRequest, TrackRequest, UntrackRequest
-
+from api.watchlist import IgnoreRequest as WlIgnoreRequest
+from api.watchlist import TrackRequest, UntrackRequest
 
 # --- Pydantic schema bounds (no auth needed) ---
 
@@ -140,6 +148,20 @@ def test_xp_event_schemas_reject_unknown_fields():
         XpEventPayload(name="X", starts_at=now, ends_at=now, bogus=1)
     with pytest.raises(ValidationError):
         XpEventUpdate(name="X", bogus=1)
+    with pytest.raises(ValidationError):
+        TitleCriteria(bogus=1)
+
+
+def test_xp_event_title_criteria_caps_the_libraries():
+    """A bonus holds a bounded list of library ids, each of a bounded length."""
+    assert TitleCriteria().libraries == []
+    assert TitleCriteria(libraries=["lib-1"] * MAX_BOOST_LIBRARIES).libraries
+    with pytest.raises(ValidationError):
+        TitleCriteria(libraries=["lib-1"] * (MAX_BOOST_LIBRARIES + 1))
+    with pytest.raises(ValidationError):
+        TitleCriteria(libraries=["x" * 101])
+    with pytest.raises(ValidationError):
+        TitleCriteria(libraries=[""])
 
 
 def test_settings_schemas_reject_unknown_fields():
