@@ -125,14 +125,14 @@ class BackgroundTaskManager:
         try:
             await self._library_cache_pass()
         except Exception as e:
-            logger.error("Error refresh initial library cache: %s", e)
+            logger.error("Error on the initial library-cache pass: %s", e)
 
         while True:
             await asyncio.sleep(3600)
             try:
                 await self._library_cache_pass()
             except Exception as e:
-                logger.error("Error refresh library cache: %s", e)
+                logger.error("Error on the library-cache pass: %s", e)
 
     async def _periodic_ticket_auto_close(self):
         await asyncio.sleep(180)

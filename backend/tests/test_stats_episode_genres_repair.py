@@ -96,6 +96,28 @@ async def test_every_row_of_a_series_is_filled_in_with_one_lookup(db_session):
 
 
 @pytest.mark.asyncio
+async def test_episodes_are_asked_for_in_batches_of_fifty(db_session):
+    """A long history must not go to Emby as one oversized query string."""
+    db_session.add_all([_row(f"k{n}", f"EP-{n:03d}") for n in range(120)])
+    await db_session.commit()
+
+    client = _fake_emby(
+        series_of={f"EP-{n:03d}": "SERIES-1" for n in range(120)},
+        genres_of={"SERIES-1": ["Drama"]},
+    )
+    result = await _run(db_session, client)
+
+    assert result["migrated"] == 120
+    batches = [
+        call.kwargs["params"]["Ids"].split(",")
+        for call in client.get.await_args_list
+        if "Ids" in call.kwargs["params"] and call.kwargs["params"]["Ids"].startswith("EP-")
+    ]
+    assert [len(b) for b in batches] == [50, 50, 20]
+    assert len({one for b in batches for one in b}) == 120  # every episode asked once
+
+
+@pytest.mark.asyncio
 async def test_an_episode_gone_from_emby_falls_back_to_its_series_name(db_session):
     db_session.add(_row("k1", "EP-GONE", series_name="Test Series"))
     await db_session.commit()
