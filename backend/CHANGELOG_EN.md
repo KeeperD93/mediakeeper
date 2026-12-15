@@ -15,6 +15,7 @@ This section intentionally has no date so it is not shown to users.
 - XP events — a bonus can be limited to the titles of chosen libraries.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
+- Statistics — Tools: repair the genres of the episodes already recorded.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -53,6 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
+- Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 
 ## [1.0.0-rc.10] - 2026-11-11
 

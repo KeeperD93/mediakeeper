@@ -67,6 +67,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
+- Genres — series count towards the profile's genres and the genre trophies.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

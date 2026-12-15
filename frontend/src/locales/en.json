@@ -760,6 +760,14 @@
       "errNoSource": "No active media source.",
       "errNoConfig": "Incomplete Emby configuration."
     },
+    "episodeGenres": {
+      "title": "Episode genres",
+      "desc": "Fills in the episodes recorded without a genre with the genre of their series. Applied automatically on refresh; this button forces an immediate repair.",
+      "running": "Repair running…",
+      "done": "{filled} ({left}).",
+      "filled": "{n} episode filled in | {n} episodes filled in",
+      "left": "{n} left without a genre | {n} left without a genre"
+    },
     "video": "Video",
     "audio": "Audio",
     "subtitles": "Subtitles",

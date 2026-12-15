@@ -5,15 +5,15 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useStats } from '@/composables/useStats'
 import { TOAST_TYPE } from '@/constants/toast'
 
-// Codes the library repair answers with (200) when it cannot start.
+// Codes a repair answers with (200) when it cannot start.
 const REPAIR_ERROR_KEYS = {
   no_active_media_source: 'stats.repair.errNoSource',
   missing_url_or_api_key: 'stats.repair.errNoConfig',
 }
 
 /**
- * Statistics → Tools tab: history import and purge, and the library-name
- * repair. The tab only renders the state returned here.
+ * Statistics → Tools tab: history import and purge, the library-name repair
+ * and the episode-genre repair. The tab only renders the state returned here.
  */
 export function useStatsTools() {
   const { t } = useI18n()
@@ -28,6 +28,8 @@ export function useStatsTools() {
   const repairRunning = ref(false)
   const repairResult = ref(null)
   const repairError = ref('')
+  const genresRunning = ref(false)
+  const genresStatus = ref(null)
 
   // The server's code names the failure; without one (lost connection, bare
   // status) the action's own message does. A rate limit resolves to '' (own toast).
@@ -99,6 +101,37 @@ export function useStatsTools() {
     }
   }
 
+  // One line of feedback for a finished episode-genre repair: the server's own
+  // reason, or how many rows were filled in. No answer at all means the session
+  // expired and a redirect follows, so the "running" line is dropped.
+  function genresOutcome(d) {
+    if (!d) return null
+    if (d.error) {
+      return { type: TOAST_TYPE.ERR, text: t(REPAIR_ERROR_KEYS[d.error] || 'common.error') }
+    }
+    return {
+      type: TOAST_TYPE.OK,
+      text: t('stats.episodeGenres.done', {
+        filled: t('stats.episodeGenres.filled', { n: d.migrated }, d.migrated),
+        left: t('stats.episodeGenres.left', { n: d.unresolved }, d.unresolved),
+      }),
+    }
+  }
+
+  // Unlike the library repair there is no Emby ancestry to show, so the result
+  // stays a line under the card instead of an overlay.
+  async function repairEpisodeGenres() {
+    genresRunning.value = true
+    genresStatus.value = { type: TOAST_TYPE.INFO, text: t('stats.episodeGenres.running') }
+    try {
+      genresStatus.value = genresOutcome(await apiPost('/api/stats/migrate/episode-genres'))
+    } catch (e) {
+      genresStatus.value = errStatus(failure('repairEpisodeGenres', e, 'common.error'))
+    } finally {
+      genresRunning.value = false
+    }
+  }
+
   return {
     importing,
     importStatus,
@@ -110,5 +143,8 @@ export function useStatsTools() {
     importJellystats,
     purgeJellystats,
     repairLibraryNames,
+    genresRunning,
+    genresStatus,
+    repairEpisodeGenres,
   }
 }

@@ -38,7 +38,7 @@ describe('StatsToolsTab — tool card layout', () => {
   it('ends each tool card with its action', () => {
     wrapper = mount(StatsToolsTab)
 
-    expect(cards(wrapper)).toHaveLength(3)
+    expect(cards(wrapper)).toHaveLength(4)
     for (const card of cards(wrapper)) {
       expect(card.element.lastElementChild.classList).toContain('tool-action')
     }

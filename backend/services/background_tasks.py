@@ -11,6 +11,7 @@ from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
 from services.scheduler import init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
+from services.stats_aggregator import repair_episode_genres
 from services.stats_collector import (
     POLL_INTERVAL_SECONDS,
     WATCH_XP_CATCH_UP_SECONDS,
@@ -112,21 +113,26 @@ class BackgroundTaskManager:
                     logger.exception("Error catching up watch XP")
             await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
+    async def _library_cache_pass(self):
+        """Refresh the library cache, then heal the history it lets us read:
+        library names, and the genres of episodes stored without any."""
+        async with AsyncSession(self._engine, expire_on_commit=False) as session:
+            await refresh_library_cache(session)
+            await repair_episode_genres(session)
+
     async def _periodic_library_cache(self):
         await asyncio.sleep(20)
         try:
-            async with AsyncSession(self._engine, expire_on_commit=False) as session:
-                await refresh_library_cache(session)
+            await self._library_cache_pass()
         except Exception as e:
-            logger.error("Error refresh initial library cache: %s", e)
+            logger.error("Error on the initial library-cache pass: %s", e)
 
         while True:
             await asyncio.sleep(3600)
             try:
-                async with AsyncSession(self._engine, expire_on_commit=False) as session:
-                    await refresh_library_cache(session)
+                await self._library_cache_pass()
             except Exception as e:
-                logger.error("Error refresh library cache: %s", e)
+                logger.error("Error on the library-cache pass: %s", e)
 
     async def _periodic_ticket_auto_close(self):
         await asyncio.sleep(180)

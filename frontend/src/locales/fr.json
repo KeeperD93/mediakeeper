@@ -760,6 +760,14 @@
       "errNoSource": "Aucune source média active.",
       "errNoConfig": "Configuration Emby incomplète."
     },
+    "episodeGenres": {
+      "title": "Genres des épisodes",
+      "desc": "Complète les épisodes enregistrés sans genre avec celui de leur série. Appliqué automatiquement au rafraîchissement ; ce bouton force une réparation immédiate.",
+      "running": "Réparation en cours…",
+      "done": "{filled} ({left}).",
+      "filled": "{n} épisode complété | {n} épisodes complétés",
+      "left": "{n} laissé sans genre | {n} laissés sans genre"
+    },
     "video": "Vidéo",
     "audio": "Audio",
     "subtitles": "Sous-titres",
