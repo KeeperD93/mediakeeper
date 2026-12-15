@@ -45,7 +45,9 @@ import MediaCard from '@/components/portal/MediaCard.vue'
 const stubs = {
   AddToListOverlay: {
     name: 'AddToListOverlay',
-    props: ['open', 'media'],
+    // ``open`` is typed Boolean on the real component, so a bare attribute
+    // means true; an untyped stub prop would read it as an empty string.
+    props: { open: { type: Boolean, default: false }, media: { type: Object, default: null } },
     template: '<div class="stub-add-overlay" :data-open="open" />',
   },
   PosterCard: {
@@ -189,7 +191,8 @@ describe('MediaCard — emits', () => {
 
   it('emits addToList and opens the overlay when bookmark is clicked', async () => {
     const w = mountCard({ tmdb_id: 14, title: 'E' })
-    expect(w.find('.stub-add-overlay').attributes('data-open')).toBe('false')
+    // Not mounted until it is wanted: 220 cards fill the portal home.
+    expect(w.find('.stub-add-overlay').exists()).toBe(false)
     await w.find('.stub-bookmark').trigger('click')
     expect(w.emitted('addToList')).toHaveLength(1)
     expect(w.find('.stub-add-overlay').attributes('data-open')).toBe('true')

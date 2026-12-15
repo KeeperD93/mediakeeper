@@ -90,7 +90,8 @@ describe('AddToListOverlay — failures', () => {
 
   it('does not report a good add as failed when the refresh after it fails', async () => {
     h.addItems.mockResolvedValue({ success: true })
-    h.fetchMyLists.mockRejectedValue(new Error('http_500'))
+    // Resolves for the load the panel runs when it opens, fails afterwards.
+    h.fetchMyLists.mockResolvedValueOnce([]).mockRejectedValue(new Error('http_500'))
 
     await pickTheList()
 
@@ -105,7 +106,9 @@ describe('AddToListOverlay — failures', () => {
     await createThenAdd()
 
     expect(errors()).toEqual([['portal.lists.errors.owner_muted', 'err']])
-    expect(h.fetchMyLists).toHaveBeenCalledTimes(1) // the new list still shows up
+    // Once when the panel opened, once after the list was created — the new
+    // list still shows up.
+    expect(h.fetchMyLists).toHaveBeenCalledTimes(2)
   })
 
   it('creates the list once however fast Save is clicked', async () => {

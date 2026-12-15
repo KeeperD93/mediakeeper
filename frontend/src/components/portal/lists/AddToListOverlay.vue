@@ -1,6 +1,8 @@
 <template>
   <Teleport to="body">
-    <transition name="atl-fade">
+    <!-- ``appear`` so the panel fades in when the card mounts it already
+         open, exactly as it did when it was mounted closed beforehand. -->
+    <transition name="atl-fade" appear>
       <div
         v-if="open"
         class="atl-overlay mk-modal-sheet"
@@ -166,7 +168,9 @@ watch(
       reportFailure('load', e, 'common.apiError.loadFailed')
     }
   },
-  { immediate: false },
+  // Immediate: the card mounts this overlay already open, so there is no
+  // false -> true change to react to.
+  { immediate: true },
 )
 
 function close() {

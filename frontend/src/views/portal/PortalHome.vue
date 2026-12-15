@@ -34,54 +34,46 @@
       />
       <PortalRowSkeleton v-else-if="!answered.top20" />
 
-      <!-- 2. Recommandations for vous -->
-      <MediaCarousel
-        v-if="recommended.length"
+      <!-- 2. Recommended for you -->
+      <PortalHomeRow
         :title="$t('portal.sections.recommended')"
-        :items="recommended.slice(0, 20)"
-        card-width="185px"
+        :items="recommended"
+        :answered="answered.recommended"
         :title-route="{ name: 'portal-category', params: { type: 'recommended-full' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.recommended" />
 
       <!-- 3. Films populaires -->
-      <MediaCarousel
-        v-if="popularMovies.length"
+      <PortalHomeRow
         :title="$t('portal.sections.popularMovies')"
-        :items="popularMovies.slice(0, 20)"
-        card-width="185px"
+        :items="popularMovies"
+        :answered="answered.popularMovies"
         :title-route="{ name: 'portal-category', params: { type: 'popular-movies' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.popularMovies" />
 
-      <!-- 4. Seriess populaires -->
-      <MediaCarousel
-        v-if="popularTv.length"
+      <!-- 4. Popular series -->
+      <PortalHomeRow
         :title="$t('portal.sections.popularTv')"
-        :items="popularTv.slice(0, 20)"
-        card-width="185px"
+        :items="popularTv"
+        :answered="answered.popularTv"
         :title-route="{ name: 'portal-category', params: { type: 'popular-tv' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.popularTv" />
 
       <!-- 5. Because you watched X — NOT clickable (personal pivot) -->
-      <MediaCarousel
-        v-if="becauseYouWatched.items?.length && becauseYouWatched.pivot"
+      <PortalHomeRow
         :title="becauseYouWatchedTitle"
-        :items="becauseYouWatched.items.slice(0, 20)"
-        card-width="185px"
+        :items="becauseYouWatchedItems"
+        :answered="answered.becauseYouWatched"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.becauseYouWatched" />
 
-      <!-- 6. Categorys par genres — header non cliquable, cartes cliquables -->
+      <!-- 6. Genre categories — plain heading, clickable cards -->
       <CategoryCards :title="$t('portal.sections.genres')" :items="genres" @select="goGenre" />
 
       <!-- 7. Recently added to Emby — scroll-triggered hero. Poster clicks
@@ -98,28 +90,24 @@
       />
 
       <!-- 8. Prochainement -->
-      <MediaCarousel
-        v-if="upcoming.length"
+      <PortalHomeRow
         :title="$t('portal.sections.upcoming')"
-        :items="upcoming.slice(0, 20)"
-        card-width="185px"
+        :items="upcoming"
+        :answered="answered.upcoming"
         :title-route="{ name: 'portal-category', params: { type: 'upcoming' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.upcoming" />
 
       <!-- 9. Top rated this year -->
-      <MediaCarousel
-        v-if="topRatedYear.length"
+      <PortalHomeRow
         :title="topRatedYearTitle"
-        :items="topRatedYear.slice(0, 20)"
-        card-width="185px"
+        :items="topRatedYear"
+        :answered="answered.topRatedYear"
         :title-route="{ name: 'portal-category', params: { type: 'top-rated-year' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.topRatedYear" />
 
       <!-- 10. Platforms (international + FR merged) -->
       <CategoryCards
@@ -129,40 +117,34 @@
       />
 
       <!-- 11. Oscars & award winners -->
-      <MediaCarousel
-        v-if="oscars.length"
+      <PortalHomeRow
         :title="$t('portal.sections.oscars')"
-        :items="oscars.slice(0, 20)"
-        card-width="185px"
+        :items="oscars"
+        :answered="answered.oscars"
         :title-route="{ name: 'portal-category', params: { type: 'oscars' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.oscars" />
 
       <!-- 12. Family-friendly -->
-      <MediaCarousel
-        v-if="family.length"
+      <PortalHomeRow
         :title="$t('portal.sections.family')"
-        :items="family.slice(0, 20)"
-        card-width="185px"
+        :items="family"
+        :answered="answered.family"
         :title-route="{ name: 'portal-category', params: { type: 'family' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.family" />
 
       <!-- 13. Animation — series only -->
-      <MediaCarousel
-        v-if="animation.length"
+      <PortalHomeRow
         :title="$t('portal.sections.animation')"
-        :items="animation.slice(0, 20)"
-        card-width="185px"
+        :items="animation"
+        :answered="answered.animation"
         :title-route="{ name: 'portal-category', params: { type: 'animation' } }"
         @select="showDetail"
         @request="handleRequest"
       />
-      <PortalRowSkeleton v-else-if="!answered.animation" />
     </div>
 
     <RequestModal
@@ -186,9 +168,9 @@ import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePortalRequestFeedback } from '@/composables/portal/usePortalRequestFeedback'
 import HeroBanner from '@/components/portal/HeroBanner.vue'
 import Top20Carousel from '@/components/portal/Top20Carousel.vue'
-import MediaCarousel from '@/components/portal/MediaCarousel.vue'
 import EmbyRecentHero from '@/components/portal/EmbyRecentHero.vue'
 import CategoryCards from '@/components/portal/CategoryCards.vue'
+import PortalHomeRow from '@/components/portal/PortalHomeRow.vue'
 import PortalRowSkeleton from '@/components/portal/PortalRowSkeleton.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { buildGenres, buildPlatforms, PROVIDER_ID_TO_SLUG } from '@/constants/portal-home'
@@ -233,6 +215,11 @@ const currentYear = new Date().getFullYear()
 const topRatedYearTitle = computed(() => t('portal.sections.topRatedYear', { year: currentYear }))
 const becauseYouWatchedTitle = computed(() =>
   t('portal.sections.becauseYouWatched', { title: becauseYouWatched.value.pivot?.title || '' }),
+)
+// Titles picked from what the reader watched only mean something next to
+// the title they were picked from: no pivot, no row.
+const becauseYouWatchedItems = computed(() =>
+  becauseYouWatched.value.pivot ? becauseYouWatched.value.items || [] : [],
 )
 
 const genres = computed(() => buildGenres(t))
