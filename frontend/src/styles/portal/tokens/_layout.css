@@ -52,6 +52,8 @@
   --portal-shadow-sm: 0 4px 12px rgb(0, 0, 0, 0.3);
   --portal-shadow-md: 0 8px 24px rgb(0, 0, 0, 0.4);
   --portal-shadow-lg: 0 12px 32px rgb(0, 0, 0, 0.5);
+  /* Hover lift of a wide 16/9 card (Continue Watching). */
+  --portal-shadow-card-hover: 0 8px 28px rgb(0, 0, 0, 0.5);
   --portal-shadow-popup: 0 24px 60px rgb(0, 0, 0, 0.55);
   --portal-shadow-panel: 0 32px 80px rgb(0, 0, 0, 0.55);
   --portal-shadow-deep: 0 30px 80px rgb(0, 0, 0, 0.7);

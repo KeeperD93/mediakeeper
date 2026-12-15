@@ -16,18 +16,23 @@ from services.settings import (
 logger = logging.getLogger("mediakeeper.portal.available")
 
 
-def _thumb_url(item: dict, emby_id: str) -> str:
-    """Emby's own thumbnail — the image its own Continue Watching row shows.
-    Empty when the item has none, so the caller falls back to another one."""
-    if not emby_id or not (item.get("ImageTags") or {}).get("Thumb"):
+# Emby's own Continue Watching row shows the thumbnail; the backdrop then the
+# poster are the fallbacks, both wider than tall like the 16/9 card.
+_IMAGE_KINDS = ("Thumb", "Backdrop", "Primary")
+
+
+def _image_url(item: dict, emby_id: str) -> str:
+    """The image the card shows: the first one Emby really holds for that item.
+    Only a tagged image is proposed — the proxy answers 404 for the others, and
+    the card would show a broken picture. Empty when Emby holds none."""
+    if not emby_id:
         return ""
-    return f"/api/emby/image/{emby_id}?type=Thumb"
-
-
-def _has_any_image(item: dict) -> bool:
-    """Any image Emby can really serve for that item."""
     tags = item.get("ImageTags") or {}
-    return bool(tags.get("Thumb") or tags.get("Primary") or (item.get("BackdropImageTags") or []))
+    for kind in _IMAGE_KINDS:
+        held = item.get("BackdropImageTags") if kind == "Backdrop" else tags.get(kind)
+        if held:
+            return f"/api/emby/image/{emby_id}?type={kind}"
+    return ""
 
 
 def _progress_percent(item: dict) -> int:
@@ -137,8 +142,7 @@ def _card(it: dict, series_meta: dict, public_url: str, server_id: str) -> dict 
     item_type = it.get("Type", "")
     if item_type == "Movie":
         entry = _normalize_emby(it, public_url, server_id)
-        entry["thumb_url"] = _thumb_url(it, it.get("Id", ""))
-        has_image = _has_any_image(it)
+        entry["image_url"] = _image_url(it, it.get("Id", ""))
     elif item_type == "Episode":
         sid = it.get("SeriesId")
         meta = series_meta.get(sid or "")
@@ -154,15 +158,14 @@ def _card(it: dict, series_meta: dict, public_url: str, server_id: str) -> dict 
             "CommunityRating": meta.get("CommunityRating"),
             "PremiereDate": meta.get("PremiereDate") or "",
         }, public_url, server_id)
-        entry["thumb_url"] = _thumb_url(meta, sid or "")
+        entry["image_url"] = _image_url(meta, sid or "")
         # The card stands for the series; these say which episode is next.
         entry["season_number"] = it.get("ParentIndexNumber")
         entry["episode_number"] = it.get("IndexNumber")
         entry["episode_title"] = it.get("Name") or ""
-        has_image = _has_any_image(meta)
     else:
         return None
-    if not has_image:
+    if not entry["image_url"]:
         return None
     # Always the progress of the item being resumed, never the series'.
     entry["progress_percent"] = _progress_percent(it)

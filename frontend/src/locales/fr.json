@@ -2876,6 +2876,11 @@
       "becauseYouWatched": "Parce que vous avez regardé {title}",
       "preferencesBased": "Basé sur vos préférences"
     },
+    "continueWatching": {
+      "episode": "S{season}:E{episode}",
+      "episodeWithTitle": "S{season}:E{episode} · {title}",
+      "progress": "{n} % vu"
+    },
     "reco": {
       "chosenForYou": "Choisi pour vous",
       "totalPlays": "lectures",

@@ -23,6 +23,7 @@ utilisateurs.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
 - Notifications — une demande devenue disponible prévient aussi ton téléphone, portail fermé.
+- Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -66,6 +67,9 @@ utilisateurs.
 - Pseudos — « déjà pris » repère accents, majuscules et sosies ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
+- Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
+- Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
+- Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

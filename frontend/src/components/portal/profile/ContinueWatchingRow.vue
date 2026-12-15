@@ -10,14 +10,22 @@
         rel="noopener noreferrer"
         class="dp-cw-card"
       >
-        <img
-          :src="item.poster_url || item.backdrop"
-          :alt="item.title"
-          class="dp-cw-img"
-          loading="lazy"
-        />
+        <!-- Decorative: the title right below already names the card. -->
+        <img :src="item.image_url" alt="" class="dp-cw-img" loading="lazy" />
         <div class="dp-cw-info">
           <span class="dp-cw-title">{{ item.title }}</span>
+          <span v-if="item.episodeLabel" class="dp-cw-ep">{{ item.episodeLabel }}</span>
+        </div>
+        <div
+          v-if="item.progress_percent"
+          class="dp-cw-progress"
+          role="progressbar"
+          :aria-valuenow="item.progress_percent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-label="$t('portal.continueWatching.progress', { n: item.progress_percent })"
+        >
+          <div class="dp-cw-progress-fill" :style="{ width: item.progress_percent + '%' }" />
         </div>
       </a>
     </div>
@@ -42,6 +50,7 @@
 
 <script setup>
 import { computed, toRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useCarouselArrows } from '@/composables/portal/useCarouselArrows'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { safeHref } from '@/utils/safeUrl'
@@ -50,9 +59,26 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
 })
 
+const { t } = useI18n()
+
+// Which episode is being resumed, as Emby writes it: "S2:E2 · Title".
+// Specials and odd numbering can arrive without a season or an episode
+// number; the episode title alone still says something useful.
+function episodeLabel(item) {
+  const { season_number: season, episode_number: episode } = item
+  const title = item.episode_title || ''
+  if (season == null || episode == null) return title
+  const key = title ? 'episodeWithTitle' : 'episode'
+  return t(`portal.continueWatching.${key}`, { season, episode, title })
+}
+
 // Precompute a scheme-safe Emby deep-link per card (dead '#' if unsafe).
 const safeItems = computed(() =>
-  props.items.map(item => ({ ...item, embyHref: safeHref(item.emby_url) || '#' })),
+  props.items.map(item => ({
+    ...item,
+    embyHref: safeHref(item.emby_url) || '#',
+    episodeLabel: episodeLabel(item),
+  })),
 )
 
 const itemsRef = toRef(props, 'items')

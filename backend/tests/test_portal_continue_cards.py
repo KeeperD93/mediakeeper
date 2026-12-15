@@ -1,5 +1,6 @@
-"""What a Continue Watching card carries: Emby's thumbnail, the progress of the
-item being resumed, which episode is next, and which items are dropped."""
+"""What a Continue Watching card carries: the image Emby really holds, the
+progress of the item being resumed, which episode is next, and which items are
+dropped."""
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -53,25 +54,33 @@ def _movie(item_id="MOVIE-1", *, image_tags=None, backdrops=None, tmdb="12345",
 
 @pytest.mark.asyncio
 async def test_a_movie_carries_embys_thumbnail_and_its_progress():
-    cards = await _cards([_movie()])
+    cards = await _cards([_movie(backdrops=["b1"])])
     assert len(cards) == 1
-    assert cards[0]["thumb_url"] == "/api/emby/image/MOVIE-1?type=Thumb"
+    # The thumbnail wins over the backdrop and the poster the movie also has.
+    assert cards[0]["image_url"] == "/api/emby/image/MOVIE-1?type=Thumb"
     assert cards[0]["progress_percent"] == 42
 
 
 @pytest.mark.asyncio
-async def test_a_movie_without_a_thumbnail_is_kept_with_an_empty_one():
-    """The card falls back to another image rather than disappearing."""
+async def test_a_movie_without_a_thumbnail_falls_back_to_its_backdrop():
+    cards = await _cards([_movie(image_tags={"Primary": "p1"}, backdrops=["b1"])])
+    assert len(cards) == 1
+    assert cards[0]["image_url"] == "/api/emby/image/MOVIE-1?type=Backdrop"
+
+
+@pytest.mark.asyncio
+async def test_a_movie_with_only_a_poster_shows_that_poster():
+    """Last resort: the card would rather be narrow than empty."""
     cards = await _cards([_movie(image_tags={"Primary": "p1"})])
     assert len(cards) == 1
-    assert cards[0]["thumb_url"] == ""
-    assert cards[0]["poster_url"] == "/api/emby/image/MOVIE-1?type=Primary"
+    assert cards[0]["image_url"] == "/api/emby/image/MOVIE-1?type=Primary"
 
 
 @pytest.mark.asyncio
 async def test_a_movie_with_only_a_backdrop_is_kept():
     cards = await _cards([_movie(image_tags={}, backdrops=["b1"])])
     assert len(cards) == 1
+    assert cards[0]["image_url"] == "/api/emby/image/MOVIE-1?type=Backdrop"
 
 
 @pytest.mark.asyncio
@@ -136,7 +145,8 @@ async def test_an_episode_becomes_its_series_and_says_which_episode_is_next():
     card = cards[0]
     assert card["title"] == "Test Series"
     assert card["emby_item_id"] == "SERIES-1"
-    assert card["thumb_url"] == "/api/emby/image/SERIES-1?type=Thumb"
+    # The series' image, not the episode's — the card stands for the show.
+    assert card["image_url"] == "/api/emby/image/SERIES-1?type=Thumb"
     assert (card["season_number"], card["episode_number"]) == (2, 2)
     assert card["episode_title"] == "The Test Episode"
     # The progress is the episode's, never the series'.
