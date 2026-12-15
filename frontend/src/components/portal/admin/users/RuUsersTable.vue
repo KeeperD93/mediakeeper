@@ -58,7 +58,10 @@
           </td>
           <td>
             <div class="ru-name">
-              <span>{{ u.display_name }}</span>
+              <span>
+                {{ u.display_name }}
+                <StaffBadge :badge="u.badge" />
+              </span>
               <RuUserBadge v-if="u.deleted_at" variant="muted">
                 {{ $t('requestsAdmin.users.labels.deletedShort') }}
               </RuUserBadge>
@@ -102,6 +105,7 @@
 <script setup>
 import { computed } from 'vue'
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import RuUserBadge from './RuUserBadge.vue'
 import RuUserStatusCell from './RuUserStatusCell.vue'
 import RuExpiryCell from './RuExpiryCell.vue'

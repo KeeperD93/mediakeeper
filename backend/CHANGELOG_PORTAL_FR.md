@@ -62,6 +62,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
 - Pseudos — « déjà pris » repère accents, majuscules et sosies ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
+- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

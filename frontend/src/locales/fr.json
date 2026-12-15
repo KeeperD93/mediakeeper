@@ -3806,7 +3806,6 @@
       "thread": {
         "title": "Conversation",
         "empty": "Aucun message pour le moment",
-        "adminBadge": "Admin",
         "statusFooter": {
           "resolved": "Ticket résolu",
           "closed": "Ticket fermé — réponse désactivée"

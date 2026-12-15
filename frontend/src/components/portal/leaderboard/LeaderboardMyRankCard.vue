@@ -9,7 +9,11 @@
         :tier="viewerEntry.tier || 'bronze'"
       />
     </div>
-    <div class="lb-my-rank-pseudo">{{ viewerEntry.display_name }}</div>
+    <LeaderboardName
+      class="lb-my-rank-pseudo"
+      :name="viewerEntry.display_name"
+      :badge="viewerEntry.badge"
+    />
     <div class="lb-my-rank-rank">#{{ viewerRank }}</div>
     <div class="lb-my-rank-stats">
       <LeaderboardTrophies :count="viewerEntry.trophies_won" />
@@ -40,6 +44,7 @@
 
 <script setup>
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import LeaderboardName from '@/components/portal/leaderboard/LeaderboardName.vue'
 import LeaderboardTrophies from '@/components/portal/leaderboard/LeaderboardTrophies.vue'
 import { LEADERBOARD_PERIOD } from '@/constants/leaderboard'
 import { localizedNumber } from '@/utils/localizedNumber'
@@ -84,10 +89,6 @@ defineProps({
 .lb-my-rank-pseudo {
   font-size: var(--portal-text-base);
   font-weight: var(--portal-font-bold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
 }
 .lb-my-rank-rank {
   font-family: var(--portal-font-display);

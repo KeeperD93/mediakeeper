@@ -60,6 +60,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
 - Usernames — "taken" spots accents, capitals and look-alikes; an existing duplicate or refused username is chosen again.
 - Usernames — trying a username no longer reveals an administrator's sign-in name.
+- Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

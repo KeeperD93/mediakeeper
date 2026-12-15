@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from constants.staff_badge import STAFF_BADGE_ADMIN
 from core.i18n import DEFAULT_LOCALE
 from core.security import hash_password
 from models.portal.event import EventStatus, MKEvent, MKEventInvitation, MKNotification
@@ -49,6 +50,26 @@ def _guest_name(serialized: dict, user_id: int) -> str:
     return next(i["username"] for i in serialized["invitations"] if i["user_id"] == user_id)
 
 
+def _guest_badge(serialized: dict, user_id: int) -> str | None:
+    return next(i["badge"] for i in serialized["invitations"] if i["user_id"] == user_id)
+
+
+@pytest.mark.asyncio
+async def test_a_staff_guest_carries_its_badge(db_session):
+    """The seats mark a staff guest, so two accounts of the same name stay apart."""
+    creator, _ = await make_portal_user(db_session, username="alice_login", display_name="Alice")
+    staff, _ = await make_portal_user(
+        db_session, username="admin_login", display_name="Olivia", role="admin",
+    )
+    member, _ = await make_portal_user(db_session, username="bob_login", display_name="Bob")
+    event = await _event(db_session, creator.id, [staff.id, member.id])
+
+    out = await _serialize_event(db_session, event, "en")
+
+    assert _guest_badge(out, staff.id) == STAFF_BADGE_ADMIN
+    assert _guest_badge(out, member.id) is None
+
+
 @pytest.mark.asyncio
 async def test_guests_show_their_public_name(db_session):
     creator, _ = await make_portal_user(db_session, username="alice_login", display_name="Alice")
@@ -66,12 +87,28 @@ async def test_guests_show_their_public_name(db_session):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("lang", "label"), [("fr", "Administrateur"), ("en", "Administrator")])
-async def test_admin_creator_shows_the_admin_label(db_session, lang, label):
-    admin, _ = await make_portal_user(db_session, username="admin_login", role="admin")
+@pytest.mark.parametrize("lang", ["fr", "en"])
+async def test_a_staff_creator_who_owes_a_name_shows_the_generated_pseudo(db_session, lang):
+    admin, _ = await make_portal_user(
+        db_session, username="admin_login", display_name="admin_login",
+        role="admin", must_set=True,
+    )
     event = await _event(db_session, admin.id, [])
 
-    assert (await _serialize_event(db_session, event, lang))["creator_label"] == label
+    label = (await _serialize_event(db_session, event, lang))["creator_label"]
+    assert label == generate_pseudo(admin.id, lang)
+    assert label != "admin_login"
+
+
+@pytest.mark.asyncio
+async def test_a_staff_creator_who_picked_a_name_shows_it(db_session):
+    admin, _ = await make_portal_user(
+        db_session, username="admin_login", display_name="Olivia",
+        role="admin", must_set=False,
+    )
+    event = await _event(db_session, admin.id, [])
+
+    assert (await _serialize_event(db_session, event, "fr"))["creator_label"] == "Olivia"
 
 
 @pytest.mark.asyncio
