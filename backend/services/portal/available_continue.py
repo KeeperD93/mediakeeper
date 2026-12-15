@@ -1,9 +1,9 @@
 """Continue-watching carousel builder — extracted from ``available.py``
 to stay under the 300-line rule. Episodes collapse into their parent
-series so the user sees one poster per show, and anything without a
-TMDB match or without an Emby poster is dropped so the strip stays
-clean."""
+series so the user sees one card per show. An item is dropped only when Emby
+has no image at all for it, or when its series cannot be read."""
 import logging
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -14,6 +14,35 @@ from services.settings import (
 )
 
 logger = logging.getLogger("mediakeeper.portal.available")
+
+
+def _thumb_url(item: dict, emby_id: str) -> str:
+    """Emby's own thumbnail — the image its own Continue Watching row shows.
+    Empty when the item has none, so the caller falls back to another one."""
+    if not emby_id or not (item.get("ImageTags") or {}).get("Thumb"):
+        return ""
+    return f"/api/emby/image/{emby_id}?type=Thumb"
+
+
+def _has_any_image(item: dict) -> bool:
+    """Any image Emby can really serve for that item."""
+    tags = item.get("ImageTags") or {}
+    return bool(tags.get("Thumb") or tags.get("Primary") or (item.get("BackdropImageTags") or []))
+
+
+def _progress_percent(item: dict) -> int:
+    """How far the viewer is into the item being resumed, 0-100. Emby gives the
+    percentage outright on a resumable item; the ticks are the fallback."""
+    user_data = item.get("UserData") or {}
+    played = user_data.get("PlayedPercentage")
+    if played is None:
+        position = user_data.get("PlaybackPositionTicks") or 0
+        runtime = item.get("RunTimeTicks") or 0
+        played = (position / runtime * 100) if runtime else 0
+    try:
+        return max(0, min(100, round(float(played))))
+    except (TypeError, ValueError):
+        return 0
 
 
 async def get_continue_watching(
@@ -51,7 +80,7 @@ async def get_continue_watching(
             # Ask for more raw items than we'll ship so there's enough
             # material after collapsing episodes into series.
             "Limit": str(max(limit * 4, 30)),
-            "Fields": "ProviderIds,Overview,SeriesId,SeriesName,ImageTags",
+            "Fields": "ProviderIds,Overview,SeriesId,SeriesName,ImageTags,BackdropImageTags,UserData",
         }
         endpoint = f"{url}/Users/{emby_user_id}/Items"
         res = await client.get(endpoint, params=params, headers=headers)
@@ -77,7 +106,7 @@ async def get_continue_watching(
         try:
             s_res = await client.get(
                 f"{url}/Items",
-                params={"Ids": ",".join(series_ids), "Fields": "ProviderIds,ImageTags"},
+                params={"Ids": ",".join(series_ids), "Fields": "ProviderIds,ImageTags,BackdropImageTags"},
                 headers=headers, timeout=10.0,
             )
             if s_res.status_code == 200:
@@ -92,7 +121,8 @@ async def get_continue_watching(
         item_type = it.get("Type", "")
         if item_type == "Movie":
             entry = _normalize_emby(it, public_url, server_id)
-            has_image = bool((it.get("ImageTags") or {}).get("Primary"))
+            entry["thumb_url"] = _thumb_url(it, it.get("Id", ""))
+            has_image = _has_any_image(it)
         elif item_type == "Episode":
             sid = it.get("SeriesId")
             meta = series_meta.get(sid or "")
@@ -108,10 +138,17 @@ async def get_continue_watching(
                 "CommunityRating": meta.get("CommunityRating"),
                 "PremiereDate": meta.get("PremiereDate") or "",
             }, public_url, server_id)
-            has_image = bool((meta.get("ImageTags") or {}).get("Primary"))
+            entry["thumb_url"] = _thumb_url(meta, sid or "")
+            # The card stands for the series; these say which episode is next.
+            entry["season_number"] = it.get("ParentIndexNumber")
+            entry["episode_number"] = it.get("IndexNumber")
+            entry["episode_title"] = it.get("Name") or ""
+            has_image = _has_any_image(meta)
         else:
             continue
-        if not entry.get("tmdb_id") or not has_image:
+        # Always the progress of the item being resumed, never the series'.
+        entry["progress_percent"] = _progress_percent(it)
+        if not has_image:
             continue
         if entry["emby_item_id"] in emitted_ids:
             continue
