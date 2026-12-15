@@ -13,8 +13,7 @@ const CONTINUE = Array.from({ length: 10 }, (_, index) => ({
   id: index + 1,
   emby_item_id: `item-${index + 1}`,
   title: `Test Movie ${index + 1}`,
-  poster_url: null,
-  backdrop: null,
+  image_url: null,
   emby_url: null,
 }))
 
