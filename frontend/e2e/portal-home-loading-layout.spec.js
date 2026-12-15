@@ -97,12 +97,37 @@ test.describe('Portal home while it loads', () => {
     await page.evaluate(() =>
       window.scrollTo({ top: document.documentElement.clientHeight * 0.95 }),
     )
-    // Wait on the rows themselves, never on the placeholders: with no
-    // placeholder at all this must still watch the whole fill.
+    // Every row has answered by now — the slowest sits on 1600ms. How many of
+    // them are built depends on the window, since a row is only built when it
+    // comes into view, so wait on the fill itself and count places held, not
+    // rows: all nine must still be there, as a frame or as titles.
+    await page.waitForTimeout(2500)
+    await expect(page.locator('.pt-carousel')).toHaveCount(9)
+    expect(await page.evaluate(() => window.__shift)).toBeLessThan(0.05)
+  })
+
+  test('builds a row only once it comes into view', async ({ page }) => {
+    await openHome(page)
+
+    // Every row has answered, and the ones far below the fold are still the
+    // frames that hold their place: 220 cards are no longer built up front.
+    await page.waitForTimeout(2500)
+    const built = await page.locator('.pt-carousel:not(.pt-rowskel)').count()
+    expect(built).toBeGreaterThan(0)
+    expect(built).toBeLessThan(9)
+    expect(await page.locator('.pt-rowskel').count()).toBeGreaterThan(0)
+
+    // Reading down the page builds the rest. One screen at a time, the way a
+    // reader goes: a jump straight to the bottom never takes the middle rows
+    // past the viewport, and leaves them held — which is also correct.
+    for (let screen = 1; screen <= 12; screen++) {
+      await page.evaluate(n => window.scrollTo({ top: window.innerHeight * n }), screen)
+      await page.waitForTimeout(100)
+    }
     await expect(page.locator('.pt-carousel:not(.pt-rowskel)')).toHaveCount(9, {
       timeout: 10_000,
     })
-    expect(await page.evaluate(() => window.__shift)).toBeLessThan(0.05)
+    expect(await page.locator('.pt-rowskel').count()).toBe(0)
   })
 
   test('gives the place back when both banner sources come back empty', async ({ page }) => {
