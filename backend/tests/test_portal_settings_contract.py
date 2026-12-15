@@ -8,7 +8,11 @@ These tests lock that registry<->schema contract.
 """
 import pytest
 
-from api.portal.admin import PortalSettingsUpdate, _without_portal_prefix
+from api.portal.admin import (
+    _SETTING_OF_FIELD,
+    PortalSettingsUpdate,
+    _without_portal_prefix,
+)
 from services.portal.admin_settings import (
     PORTAL_SETTING_FLAGS,
     PORTAL_SETTING_FREETEXT,
@@ -42,6 +46,23 @@ def test_every_registry_key_is_an_accepted_patch_key():
     deprefixed = set(_without_portal_prefix(dict.fromkeys(registry)))
     missing = deprefixed - _accepted_patch_keys()
     assert not missing, f"GET keys with no PATCH alias (would 422 on re-save): {missing}"
+
+
+def test_every_field_of_the_schema_writes_a_settings_key():
+    """A field added without its key would be accepted and then ignored."""
+    assert set(PortalSettingsUpdate.model_fields) == set(_SETTING_OF_FIELD)
+
+
+def test_every_key_the_patch_writes_belongs_to_the_registry():
+    registry = set(
+        list(PORTAL_SETTING_FLAGS)
+        + list(PORTAL_SETTING_INTS)
+        + list(PORTAL_SETTING_STRINGS)
+        + list(PORTAL_SETTING_FREETEXT)
+        + list(PORTAL_SETTING_HTML)
+    )
+    unknown = set(_SETTING_OF_FIELD.values()) - registry
+    assert not unknown, f"keys the service layer would drop as unknown: {unknown}"
 
 
 @pytest.mark.asyncio

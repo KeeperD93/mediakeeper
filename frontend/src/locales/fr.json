@@ -3082,6 +3082,34 @@
         "showAllCompact": "Voir le changement | Voir les {n} changements",
         "collapse": "Réduire les nouveautés"
       },
+      "boost": {
+        "section": "Bonus d'XP en cours",
+        "badge": "Bonus d'XP",
+        "badgeReduced": "XP réduite",
+        "line": "{name} · XP ×{multiplier}",
+        "until": "jusqu'au {date}",
+        "counts": "Compte pour : {actions}",
+        "inLibraries": "Dans la bibliothèque {libraries} | Dans les bibliothèques {libraries}",
+        "ends": "Jusqu'au {date} · {left}",
+        "left": {
+          "days": "encore {n} jour | encore {n} jours",
+          "hours": "encore {n} heure | encore {n} heures",
+          "minutes": "encore {n} minute | encore {n} minutes"
+        },
+        "actions": {
+          "achievement_unlocked": "Trophée débloqué",
+          "watch_movie": "Film regardé",
+          "watch_episode": "Épisode regardé",
+          "complete_series": "Série terminée",
+          "daily_login": "Connexion quotidienne",
+          "request_created": "Demande créée",
+          "request_approved": "Demande approuvée",
+          "event_created": "Événement créé",
+          "event_joined": "Événement rejoint",
+          "streak_7": "7 jours d'affilée",
+          "streak_30": "30 jours d'affilée"
+        }
+      },
       "expiry": {
         "title": "Votre compte expire le {date}, {when}.",
         "when": "aujourd'hui | demain | dans {n} jours",
@@ -3148,7 +3176,7 @@
       "dialogLabel": "Assistant de première connexion",
       "dialogLabelReset": "Choisir un nouveau pseudo",
       "bannerAlt": "MediaKeeper",
-      "progress": {
+      "stepCount": {
         "label": "Progression de l’assistant",
         "text": "Étape {n} sur {total}"
       },
@@ -3209,6 +3237,11 @@
           "eyebrow": "Le portail",
           "title": "Ce que vous pouvez faire ici",
           "sub": "Bien plus que des demandes : voici l’essentiel, en un coup d’œil."
+        },
+        "progress": {
+          "eyebrow": "Votre progression",
+          "title": "Comment vous progressez",
+          "sub": "Regarder et demander font monter votre niveau, débloquent des trophées et vous placent au classement."
         },
         "help": {
           "eyebrow": "Aides",
@@ -3317,11 +3350,6 @@
             "text": "Votre niveau, vos trophées, vos demandes en cours et des idées à regarder selon vos goûts.",
             "where": "Mon profil"
           },
-          "ranking": {
-            "title": "Classement du mois",
-            "text": "Regarder, noter, participer rapporte de l’XP. Seuls les profils publics y figurent.",
-            "where": "Mon profil"
-          },
           "lists": {
             "title": "Listes",
             "text": "Créez des listes privées, publiques ou à plusieurs, et parcourez celles des autres.",
@@ -3363,6 +3391,34 @@
           "fab": "Bouton « + » : en bas à droite"
         }
       },
+      "progress": {
+        "rank": {
+          "label": "Votre carte de rang",
+          "level": "Niveau {level}",
+          "xp": "{xp} / {next} XP",
+          "xpMaxed": "{xp} XP · niveau maximum"
+        },
+        "xp": {
+          "title": "Gagner de l’XP",
+          "gains": {
+            "watch": "+{perHour} XP par heure de film ou d’épisode vu en entier : un film de 2 h rapporte {example} XP.",
+            "request": "+{perRequest} XP par demande, jusqu’à {dailyCap} XP par jour.",
+            "trophy": "De l’XP à chaque trophée débloqué, selon sa rareté.",
+            "login": "De l’XP à votre première visite de la journée."
+          }
+        },
+        "trophies": {
+          "title": "Trophées",
+          "text": "Plus d’une centaine de trophées à débloquer, du plus commun au plus mythique. Certains offrent un titre à porter sous votre pseudo.",
+          "more": "D’autres restent secrets : à vous de les découvrir."
+        },
+        "ranking": {
+          "title": "Classement du mois",
+          "text": "Il repart à zéro chaque mois, et se consulte aussi sur la journée, la semaine ou depuis toujours.",
+          "more": "Seule votre activité compte : ce que vous regardez, vos visites et vos demandes. Les profils privés n’y figurent pas."
+        },
+        "helpHint": "Vous retrouverez tout le détail dans l’aide, depuis le menu de votre avatar."
+      },
       "expiry": {
         "pathLabel": "Chemin",
         "crumbAvatar": "Votre avatar, en haut à droite",
@@ -3392,7 +3448,8 @@
         "confirmTitle": "Êtes-vous sûr ?",
         "confirmText": "Vous ne recevrez pas les informations sur Emby, MediaKeeper, vos demandes et vos invitations.",
         "continueWithout": "Continuer sans",
-        "retry": "Réessayer"
+        "retry": "Réessayer",
+        "changeLater": "Vous pourrez revenir sur ces choix à tout moment dans vos Paramètres, onglet Notifications."
       },
       "genres": {
         "count": "Aucun genre choisi | 1 genre choisi | {n} genres choisis",
@@ -3778,7 +3835,6 @@
       "thread": {
         "title": "Conversation",
         "empty": "Aucun message pour le moment",
-        "adminBadge": "Admin",
         "statusFooter": {
           "resolved": "Ticket résolu",
           "closed": "Ticket fermé — réponse désactivée"
@@ -4259,9 +4315,32 @@
         "identity": "Identité",
         "appearance": "Apparence",
         "preferences": "Préférences",
+        "notifications": "Notifications",
         "visibility": "Visibilité",
         "account": "Compte",
         "privacy": "Confidentialité"
+      },
+      "notifications": {
+        "deviceSection": "Sur cet appareil",
+        "deviceHint": "Recevez les notifications du portail même lorsqu’il est fermé.",
+        "on": "Notifications activées sur cet appareil.",
+        "off": "Notifications désactivées sur cet appareil.",
+        "enable": "Activer les notifications",
+        "disable": "Désactiver ici",
+        "test": "Envoyer un essai",
+        "testSent": "Essai envoyé à {n} appareil | Essai envoyé à {n} appareils",
+        "testNone": "Aucun appareil n’a pu être joint.",
+        "denied": "Votre navigateur bloque les notifications de ce site. Autorisez-les dans ses réglages, puis revenez ici.",
+        "insecure": "Les notifications demandent une adresse sécurisée (https) : elles ne sont pas possibles avec l’adresse actuelle du portail.",
+        "unsupported": "Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad, ajoutez d’abord le portail à l’écran d’accueil, puis ouvrez-le depuis son icône.",
+        "instanceOff": "Les notifications sont désactivées sur ce serveur : demandez à votre administrateur de les rétablir.",
+        "devicesSection": "Vos appareils",
+        "devicesHint": "Les appareils qui reçoivent vos notifications.",
+        "devicesEmpty": "Aucun appareil pour l’instant.",
+        "deviceSince": "Ajouté le {date}",
+        "unnamed": "Appareil inconnu",
+        "forget": "Retirer",
+        "forgetOne": "Retirer {name}"
       },
       "save": {
         "saveBtn": "Enregistrer",
@@ -4405,8 +4484,37 @@
         "featured": "Mise en avant",
         "settings": "Paramètres",
         "xpEvents": "Events XP",
+        "notifications": "Notifications",
         "lists": "Listes",
         "debug": "Debug"
+      },
+      "push": {
+        "cat": "Notifications poussées",
+        "catDesc": "Les messages envoyés aux téléphones et aux navigateurs, même portail fermé.",
+        "enabled": {
+          "title": "Envoi des notifications",
+          "desc": "Coupe l’envoi pour toute l’instance. Chaque membre autorise malgré tout son propre appareil."
+        },
+        "subject": {
+          "title": "Adresse de contact",
+          "desc": "Transmise aux services de notification pour vous joindre en cas de problème. Vide, l’adresse du portail est utilisée.",
+          "placeholder": "admin{'@'}exemple.fr"
+        },
+        "state": "État de la chaîne",
+        "stateDesc": "Ce qu’il faut réunir pour qu’une notification parte.",
+        "keys": "Clés de signature",
+        "keysDesc": "Créées au premier appareil activé.",
+        "keysPresent": "Présentes",
+        "keysAbsent": "Absentes",
+        "contact": "Contact de signature",
+        "contactDesc": "L’adresse ci-dessus, ou celle du portail.",
+        "contactPresent": "Renseigné",
+        "contactAbsent": "Non renseigné",
+        "devices": "Appareils inscrits",
+        "devicesDesc": "Sur toute l’instance, tous comptes confondus.",
+        "lastError": "Dernier échec",
+        "lastErrorDesc": "Le dernier envoi refusé par un service de notification.",
+        "noError": "Aucun"
       },
       "debug": {
         "title": "Outils de debug",
@@ -4592,7 +4700,7 @@
           "language": "Langue",
           "languageDesc": "Langue par défaut des nouveaux membres.",
           "maintenance": "Maintenance",
-          "maintenanceDesc": "Page d'attente publique pendant une coupure."
+          "maintenanceDesc": "Page d'attente publique et jours où le serveur était arrêté."
         },
         "anonymizeRequests": {
           "title": "Anonymisation des demandes",
@@ -4631,6 +4739,25 @@
           "title": "Mode maintenance",
           "desc": "Quand activé, toute la navigation portail redirige vers une page d'attente personnalisable. Les administrateurs gardent leur accès.",
           "textLabel": "Message affiché (langue actuelle)"
+        },
+        "streakPauses": {
+          "title": "Jours de pause",
+          "hint": "Les jours où le serveur était arrêté ne cassent pas les séries de jours d'affilée du portail. Un arrêt d'au moins 6 heures entre 8 h et minuit est détecté automatiquement ; une coupure peut aussi être déclarée ici.",
+          "from": "Du",
+          "to": "Au",
+          "empty": "Aucun jour de pause enregistré.",
+          "single": "Le {day}",
+          "range": "Du {start} au {end}",
+          "originManual": "Déclarée",
+          "originAuto": "Détectée",
+          "remove": "Supprimer cette période",
+          "confirmRemove": "{span} : ces jours casseront de nouveau les séries.",
+          "errors": {
+            "pause_end_before_start": "La date de fin est avant la date de début.",
+            "pause_out_of_range": "Période hors des dates permises : 90 jours d'avance au plus.",
+            "pause_too_long": "Période trop longue : un an au plus, périodes fusionnées comprises.",
+            "pause_not_found": "Cette période n'existe plus."
+          }
         },
         "donation": {
           "title": "Bouton de don",
@@ -4735,6 +4862,12 @@
         "multiplier": "Multiplicateur",
         "actionFilter": "Filtre d'action",
         "allActions": "Toutes les actions",
+        "libraries": "Bibliothèques",
+        "librariesHint": "Sans sélection, le bonus compte les titres de toutes les bibliothèques.",
+        "librariesWatchOnly": "Un bonus limité à des bibliothèques ne compte que les films et les épisodes regardés.",
+        "allLibraries": "Toutes les bibliothèques",
+        "librariesEmpty": "Aucune bibliothèque connue pour l'instant.",
+        "libraryGone": "Bibliothèque supprimée",
         "startsAt": "Début",
         "endsAt": "Fin",
         "enabled": "Activé",

@@ -49,6 +49,7 @@ Excluded on purpose:
 Not in this archive yet (ask the operator of this instance if you need them):
   - support tickets and their replies, feedback reports, chat reports
   - XP history, seasonal progress, request quotas, notifications
+  - the devices you turned notifications on for
   - playback history
   - events with their invitations and messages, watch parties you hosted
   - list contributions and history, rating likes, news read, alerts seen

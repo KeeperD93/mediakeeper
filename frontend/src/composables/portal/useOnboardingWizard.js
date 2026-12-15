@@ -23,6 +23,7 @@ import { useOnboardingName } from '@/composables/portal/useOnboardingName'
 import { useOnboardingSave } from '@/composables/portal/useOnboardingSave'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
+import { usePushDevice } from '@/composables/portal/usePushDevice'
 import { avatarFileProblem, initialOf } from '@/utils/portal/onboarding'
 
 export const ONBOARDING_WIZARD_KEY = Symbol('onboarding-wizard')
@@ -84,6 +85,7 @@ export function useOnboardingWizard(mode, onDone) {
     reset: !full,
   })
   const notify = useBrowserNotifications()
+  const { registerCurrentDevice } = usePushDevice()
   const notifyConfirm = ref(false)
 
   const save = useOnboardingSave({
@@ -147,7 +149,18 @@ export function useOnboardingWizard(mode, onDone) {
   }
 
   async function askNotifications() {
-    notifyConfirm.value = (await notify.request()) !== NOTIFY_STATE.GRANTED
+    const granted = (await notify.request()) === NOTIFY_STATE.GRANTED
+    notifyConfirm.value = !granted
+    if (!granted) return
+    try {
+      // The permission alone reaches nobody: the device has to be handed over
+      // as well, through the very code the settings tab uses.
+      await registerCurrentDevice()
+    } catch {
+      // A network hiccup must not hold the wizard: the step says notifications
+      // are on for this browser, and the person can hand the device over again
+      // from their settings, which the step tells them about.
+    }
   }
 
   function next() {

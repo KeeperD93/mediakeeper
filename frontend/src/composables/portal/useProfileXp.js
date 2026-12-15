@@ -25,6 +25,17 @@ export function xpForLevel(n) {
   return 50 * n * (n + 1)
 }
 
+/** Title a level carries, keyed under `portal.profile.titles` (server `title_for_level`). */
+export function titleForLevel(level) {
+  if (level >= 50) return 'legend'
+  if (level >= 30) return 'master'
+  if (level >= 20) return 'expert'
+  if (level >= 12) return 'passionate'
+  if (level >= 6) return 'regular'
+  if (level >= 3) return 'amateur'
+  return 'spectator'
+}
+
 /** Total XP at which a level starts: 0 for the first, the curve above it (server rule). */
 export function levelFloorXp(level) {
   return level <= MIN_LEVEL ? 0 : xpForLevel(level)

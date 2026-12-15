@@ -8,7 +8,7 @@ existing callers keep a single import surface:
 import logging
 from collections import Counter
 from collections.abc import Iterable
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, date, datetime, tzinfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -75,12 +75,12 @@ async def _local_starts(
 
 
 async def compute_streak(
-    db: AsyncSession, user_filter, excl_filters: list, zone: tzinfo,
+    db: AsyncSession, user_filter, excl_filters: list, zone: tzinfo, paused: frozenset[date],
 ) -> int:
-    """Consecutive days with watching in them, on the calendar of ``zone``."""
+    """Consecutive days with watching in them, on the calendar of ``zone``, ``paused`` skipped."""
     try:
         days = await load_watch_days(db, (user_filter, *excl_filters), zone)
-        return current_streak(days, to_local(datetime.now(UTC), zone).date())
+        return current_streak(days, to_local(datetime.now(UTC), zone).date(), paused)
     except Exception as e:
         logger.debug("[PROFILE] streak error: %s", e)
     return 0

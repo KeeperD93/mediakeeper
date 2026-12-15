@@ -66,7 +66,10 @@
               class="pt-evd-invitee"
               :class="`pt-evd-invitee--${inv.status}`"
             >
-              <span class="pt-evd-invitee-name">{{ inv.username }}</span>
+              <span class="pt-evd-invitee-name">
+                {{ inv.username }}
+                <StaffBadge :badge="inv.badge || null" />
+              </span>
               <span class="pt-evd-invitee-status">
                 {{ $t(`portal.mkEvents.detail.status.${inv.status}`) }}
               </span>
@@ -156,6 +159,7 @@ import { useRouter } from 'vue-router'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useNotifications } from '@/composables/portal/useNotifications'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import { EVENT_STATUS, INVITATION_STATUS } from '@/constants/events'
 import { isTv } from '@/constants/media'
 import { X } from 'lucide-vue-next'

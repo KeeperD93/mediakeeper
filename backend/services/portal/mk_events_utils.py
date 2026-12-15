@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.portal.event import EventStatus, InvitationStatus, MKEvent, MKEventInvitation
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal._display_name import resolve_display_name
+from services.portal._display_name import public_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import avatar_public_url
@@ -115,12 +115,9 @@ async def _user_label(
             UserProfile.role,
         ).where(UserProfile.user_id == user_id)
     )).first()
-    display, must_set, role = row if row else (None, True, None)
-    return resolve_display_name(
-        None if (must_set or display is None) else display,
-        user_id,
-        lang or await get_portal_default_language(db),
-        is_admin=role == ROLE_ADMIN,
+    display, must_set, _role = row if row else (None, True, None)
+    return public_display_name(
+        display, must_set, user_id, lang or await get_portal_default_language(db),
     )
 
 
@@ -187,12 +184,8 @@ async def _serialize_event(
         invitations.append({
             "id": inv.id,
             "user_id": inv.user_id,
-            "username": resolve_display_name(
-                None if (must_set or display is None) else display,
-                inv.user_id,
-                lang,
-                is_admin=role == ROLE_ADMIN,
-            ),
+            "username": public_display_name(display, must_set, inv.user_id, lang),
+            "badge": staff_badge(role),
             "avatar_url": avatar,
             "level": eff_level,
             "tier": tier_for_level(eff_level),

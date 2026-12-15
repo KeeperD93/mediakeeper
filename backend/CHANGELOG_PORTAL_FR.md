@@ -18,15 +18,20 @@ utilisateurs.
 
 ### Added
 - Aide — articles de départ aussi en anglais.
-- Première connexion — assistant pas à pas (pseudo, profil, notifications, aides animées).
+- Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
+- Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
+- Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
+- Notifications — une demande devenue disponible prévient aussi ton téléphone, portail fermé.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
+- Aide — article Notifications remis à jour (activation par appareil, iPhone, refus définitif).
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
+- Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
-- Quoi de neuf aujourd'hui ? — refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
+- Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 
 ### Fixed
@@ -60,6 +65,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
 - Pseudos — « déjà pris » repère accents, majuscules et sosies ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
+- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

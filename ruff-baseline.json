@@ -151,10 +151,6 @@
     "B905": 1,
     "I001": 1
   },
-  "backend/api/portal/xp_events.py": {
-    "I001": 1,
-    "UP045": 9
-  },
   "backend/api/portal_admin_gdpr.py": {
     "I001": 1,
     "UP045": 5
@@ -307,9 +303,6 @@
     "I001": 1
   },
   "backend/models/portal/tmdb_runtime.py": {
-    "I001": 1
-  },
-  "backend/models/portal/xp_boost.py": {
     "I001": 1
   },
   "backend/models/portal/xp_ledger.py": {

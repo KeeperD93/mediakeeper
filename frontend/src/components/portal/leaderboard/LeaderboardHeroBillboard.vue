@@ -21,7 +21,7 @@
         <span class="lb-hero-rank-num lb-metal-digits">#1</span>
         <LeaderboardMePill v-if="entry.is_current_user" />
       </div>
-      <div class="lb-hero-name">{{ entry.display_name }}</div>
+      <LeaderboardName class="lb-hero-name" :name="entry.display_name" :badge="entry.badge" />
       <div class="lb-hero-meta">
         {{
           $t('portal.leaderboard.hero.levelTitle', {
@@ -59,6 +59,7 @@ import { Crown } from 'lucide-vue-next'
 
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import LeaderboardMePill from '@/components/portal/leaderboard/LeaderboardMePill.vue'
+import LeaderboardName from '@/components/portal/leaderboard/LeaderboardName.vue'
 import LeaderboardTrophies from '@/components/portal/leaderboard/LeaderboardTrophies.vue'
 import { useCountUp } from '@/composables/portal/useCountUp'
 import { localizedNumber } from '@/utils/localizedNumber'
@@ -160,9 +161,6 @@ const { displayed: displayedXp } = useCountUp(targetXp, { duration: 1400 })
   font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: var(--portal-font-extrabold);
   color: var(--portal-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .lb-hero-meta {
   font-size: var(--portal-text-xs);

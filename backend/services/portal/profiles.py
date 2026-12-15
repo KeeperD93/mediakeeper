@@ -83,11 +83,12 @@ async def get_or_create_profile(
     is_admin = is_backoffice_admin(user.username)
     profile = UserProfile(
         user_id=user.id,
-        # A member never stores the sign-in name: a provisional pseudo until they
-        # pick one. The admin account shows as « Administrateur » and never picks.
-        display_name=user.username if is_admin else generate_pseudo(user.id, "fr"),
+        # Nobody stores the sign-in name, staff included: a provisional pseudo
+        # until the owner picks one. A staff account keeps the flag too, so
+        # every surface renders that pseudo beside its badge until they do.
+        display_name=generate_pseudo(user.id, "fr"),
         role=ROLE_ADMIN if is_admin else ROLE_VIEWER,
-        display_name_must_set=not is_admin,
+        display_name_must_set=True,
     )
     db.add(profile)
     await db.commit()

@@ -44,6 +44,7 @@ from services.portal.profile_stats_ranking import (
 )
 from services.portal.profile_stats_next import fetch_next_to_finish
 from services.portal.media_title_localize import localize_titles
+from services.portal.streak_pauses import load_paused_days
 
 logger = logging.getLogger("mediakeeper.portal.profile_stats")
 
@@ -61,9 +62,10 @@ async def get_profile_full(
     excl_filters = await get_exclusion_filters(db)
     # Read before the fan-out, which shares one session.
     zone = await get_instance_zone(db)
+    paused = await load_paused_days(db)
 
-    # Fan out the independent aggregation queries. Each coroutine only
-    # reads ``db``, the two filter tuples and the zone, so running them concurrently
+    # Fan out the independent aggregation queries. Each coroutine only reads ``db``,
+    # the two filter tuples, the zone and the pause days, so running them concurrently
     # turns ~13 sequential round-trips (≈400 ms) into ~50 ms on warm caches.
     (
         totals,
@@ -79,7 +81,7 @@ async def get_profile_full(
         ranking,
     ) = await asyncio.gather(
         compute_totals(db, user_filter, excl_filters),
-        _compute_streak(db, user_filter, excl_filters, zone),
+        _compute_streak(db, user_filter, excl_filters, zone, paused),
         compute_calendar_stats(db, user_filter, excl_filters, zone),
         compute_most_rewatched(db, user_filter, excl_filters),
         compute_genre_stats(db, user, profile, user_filter, excl_filters),

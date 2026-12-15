@@ -15,8 +15,10 @@ from services.backup._state import RETENTION_DAYS_KEY
 from services.backup.restore import SETTINGS_KEPT_ON_RESTORE, BackupRestoreError
 from services.emby import config as emby_config
 from services.feedback import KEY_RETENTION
+from services.heartbeat import LAST_ALIVE_KEY
 from services.portal import dns_cache
 from services.portal.gdpr import purge_pending_deletions
+from services.portal.streak_pauses import STREAK_PAUSES_KEY
 from services.settings import (
     get_setting,
     get_user_preferences,
@@ -94,6 +96,11 @@ async def test_a_single_json_file_leaves_what_belongs_to_the_installation(db_ses
 
 def test_how_long_things_are_kept_stays_out_of_a_restore():
     assert {RETENTION_DAYS_KEY, KEY_RETENTION, "chat.retention_days"} <= SETTINGS_KEPT_ON_RESTORE
+
+
+def test_the_pause_days_stay_with_the_watch_history():
+    """A ZIP brings no plays back: older pauses would break runs, an older beat pause played days."""
+    assert {STREAK_PAUSES_KEY, LAST_ALIVE_KEY} <= SETTINGS_KEPT_ON_RESTORE
 
 
 async def _add_overdue_deletion(db_session) -> int:

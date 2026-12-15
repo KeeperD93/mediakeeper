@@ -72,7 +72,7 @@ async def _titles(db: AsyncSession) -> list[Title]:
             PlaybackCompletion.id, PlaybackCompletion.item_id, PlaybackCompletion.item_type,
             PlaybackCompletion.runtime_seconds, PlaybackCompletion.exclusive_seconds,
             PlaybackCompletion.completed_at, PlaybackCompletion.user_id, PlaybackCompletion.user_name,
-            PlaybackCompletion.item_name,
+            PlaybackCompletion.item_name, PlaybackCompletion.library_name,
         ).order_by(PlaybackCompletion.completed_at, PlaybackCompletion.id)
     )).all()
     return [Title(WatchedTitle.of(row), row.user_id, row.user_name, row.item_name) for row in rows]

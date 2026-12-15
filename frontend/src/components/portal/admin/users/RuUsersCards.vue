@@ -26,7 +26,10 @@
           :tier="u.tier || 'bronze'"
         />
         <div>
-          <div class="ru-card-name">{{ u.display_name }}</div>
+          <div class="ru-card-name">
+            {{ u.display_name }}
+            <StaffBadge :badge="u.badge" />
+          </div>
           <div class="ru-card-username">@{{ u.username }}</div>
         </div>
       </div>
@@ -57,6 +60,7 @@
 
 <script setup>
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import StaffBadge from '@/components/common/StaffBadge.vue'
 import RuUserBadge from './RuUserBadge.vue'
 import RuUserStatusCell from './RuUserStatusCell.vue'
 import RuExpiryCell from './RuExpiryCell.vue'

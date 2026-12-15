@@ -1,0 +1,86 @@
+"""The instance's VAPID key pair and the contact it signs with.
+
+Generated the first time a browser asks for the public half, not at boot: an
+instance where nobody ever turns notifications on never holds a key it does not
+use. The private half goes through the settings layer under a ``.secret`` name,
+so it is encrypted at rest like every other secret of the project.
+"""
+import logging
+import os
+from dataclasses import dataclass
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants import env_vars
+from constants.push import (
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
+    VAPID_SUBJECT_SETTING,
+)
+from services.portal.push._crypto import generate_key_pair
+from services.settings._kv import get_setting, get_settings_map, set_settings_map
+
+logger = logging.getLogger("mediakeeper.portal.push")
+
+
+@dataclass(frozen=True)
+class VapidKeys:
+    """What one send needs: the signing half, the half the browser holds, the contact."""
+
+    private_pem: str
+    public_raw: str
+    subject: str
+
+
+def _subject(configured: str) -> str:
+    """The ``sub`` claim a push service may use to reach the operator.
+
+    An administrator may set a contact; otherwise the portal's own origin
+    stands in, which tells a push service nothing it does not already see on
+    the request itself. Never anything derived from a member's account.
+    """
+    if configured:
+        return configured
+    origin = os.getenv(env_vars.FRONTEND_ORIGIN, "").strip()
+    return origin.rstrip("/")
+
+
+async def read_keys(db: AsyncSession) -> VapidKeys | None:
+    """The stored pair, or ``None`` when this instance holds none yet."""
+    stored = await get_settings_map(
+        db, [VAPID_PRIVATE_SETTING, VAPID_PUBLIC_SETTING, VAPID_SUBJECT_SETTING]
+    )
+    private = stored.get(VAPID_PRIVATE_SETTING, "")
+    public = stored.get(VAPID_PUBLIC_SETTING, "")
+    if not private or not public:
+        return None
+    return VapidKeys(
+        private_pem=private,
+        public_raw=public,
+        subject=_subject(stored.get(VAPID_SUBJECT_SETTING, "")),
+    )
+
+
+async def ensure_keys(db: AsyncSession) -> VapidKeys:
+    """The stored pair, generating one on the first call.
+
+    Two first calls at once would each write a pair and the last one would win.
+    The browser served by the losing call holds a public half whose private half
+    was overwritten: its push service refuses the first message, the device is
+    reported gone and subscribes again. The window is one request wide, on a
+    brand-new instance, so it is left as is rather than locked.
+    """
+    existing = await read_keys(db)
+    if existing is not None:
+        return existing
+
+    private_pem, public_raw = generate_key_pair()
+    await set_settings_map(
+        db,
+        {VAPID_PRIVATE_SETTING: private_pem, VAPID_PUBLIC_SETTING: public_raw},
+    )
+    logger.info("[PUSH] Generated this instance's signing key pair")
+    subject = await get_setting(db, VAPID_SUBJECT_SETTING)
+    return VapidKeys(
+        private_pem=private_pem, public_raw=public_raw, subject=_subject(subject)
+    )
