@@ -5,8 +5,13 @@ name: Validate PR title
 # against the same Conventional Commits types as commitlint.config.js so a
 # non-conforming title can't become a squash commit that breaks the
 # changelog / history format.
+#
+# `pull_request`, not `pull_request_target`: nothing here checks out the PR's
+# code, so the lower-privilege trigger is enough — and GitHub blocks
+# `pull_request_target` by default on public repositories without an event
+# policy, which silently kept this check from starting at all.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
