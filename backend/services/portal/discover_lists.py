@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.http_client import get_external_client
 from core.ttl_cache import cached_tmdb_list
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
-from services.portal.adult_filter import ADULT_KEYWORDS_CSV
+from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
 from services.portal.runtime_cache import resolve_runtimes
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -244,10 +244,13 @@ async def _fetch_list_params(
     ``None`` (callers that don't know the user yet), it falls back to the
     portal-wide default language.
 
-    ``include_adult`` controls BOTH the TMDB query param AND the post-filter
-    that drops adult items. When False (default, safe), adult content is
-    excluded twice. When True, adult items pass through (used when the user
-    has explicitly disabled ``hide_adult`` in their Portal profile).
+    ``include_adult`` controls BOTH the TMDB query params (``include_adult``,
+    ``without_keywords``) AND the post-filter that drops whatever those
+    params miss: the ``adult`` flag, explicit wording and titles with no
+    genre at all (see ``adult_filter.is_adult_item``). When False (default,
+    safe), adult content is excluded on both sides. When True, adult items
+    pass through (used when the user has explicitly disabled ``hide_adult``
+    in their Portal profile).
     """
     api_key = await _get_tmdb_key(db)
     try:
@@ -283,6 +286,11 @@ async def _fetch_list_params(
                 and (n := _normalize(r)).get("poster")
                 and n.get("tmdb_id") not in blacklist
             ]
+            # Single decision point for the nets TMDB's own query params
+            # cannot express (explicit wording, no genre at all). Applied
+            # here rather than per-route so every list, category and
+            # personalised row inherits it — see adult_filter.
+            out = drop_adult(out, hide_adult=True)
         await resolve_runtimes(out)
         return out
     except Exception as e:

@@ -8,6 +8,8 @@ from services.portal.adult_filter import (
     ADULT_KEYWORDS_CSV,
     drop_adult,
     has_adult_keyword,
+    has_adult_wording,
+    is_adult_item,
 )
 from services.portal.discover_lists import _normalize
 
@@ -70,11 +72,14 @@ async def test_create_request_blocks_adult_when_disabled(db_session, monkeypatch
     async def _flag(db, key):
         return False
 
-    async def _keywords(media_type, tmdb_id, db=None, *, strict=False):
-        return {198385}  # hentai
+    async def _signals(media_type, tmdb_id, db=None, *, strict=False):
+        return {
+            "adult": False, "title": "Test Movie", "overview": "",
+            "genres": [18], "keyword_ids": {198385},  # hentai
+        }
 
     monkeypatch.setattr("services.portal.admin.get_portal_flag", _flag)
-    monkeypatch.setattr("services.tmdb.get_keyword_ids", _keywords)
+    monkeypatch.setattr("services.tmdb.get_adult_signals", _signals)
 
     result = await requests_create.create_request(
         db_session, 1,
@@ -94,7 +99,7 @@ class _BoomClient:
 class _StatusClient:
     """TMDB client stub returning a non-200 response — a TMDB-side error
     (rate limit, 5xx) that arrives as a real Response, not a transport
-    exception, so it exercises the status_code branch of get_keyword_ids."""
+    exception, so it exercises the status_code branch of get_adult_signals."""
 
     def __init__(self, status_code):
         self._status_code = status_code
@@ -104,7 +109,7 @@ class _StatusClient:
 
 
 @pytest.mark.asyncio
-async def test_get_keyword_ids_strict_raises_on_tmdb_error(monkeypatch):
+async def test_get_adult_signals_strict_raises_on_tmdb_error(monkeypatch):
     from services import tmdb
 
     async def _key(db=None):
@@ -113,11 +118,11 @@ async def test_get_keyword_ids_strict_raises_on_tmdb_error(monkeypatch):
     monkeypatch.setattr("services.tmdb._get_tmdb_key", _key)
     monkeypatch.setattr("services.tmdb.get_external_client", lambda: _BoomClient())
     with pytest.raises(tmdb.TmdbUnavailable):
-        await tmdb.get_keyword_ids("movie", 1, None, strict=True)
+        await tmdb.get_adult_signals("movie", 1, None, strict=True)
 
 
 @pytest.mark.asyncio
-async def test_get_keyword_ids_lenient_swallows_tmdb_error(monkeypatch):
+async def test_get_adult_signals_lenient_swallows_tmdb_error(monkeypatch):
     from services import tmdb
 
     async def _key(db=None):
@@ -125,11 +130,11 @@ async def test_get_keyword_ids_lenient_swallows_tmdb_error(monkeypatch):
 
     monkeypatch.setattr("services.tmdb._get_tmdb_key", _key)
     monkeypatch.setattr("services.tmdb.get_external_client", lambda: _BoomClient())
-    assert await tmdb.get_keyword_ids("movie", 1, None) == set()
+    assert (await tmdb.get_adult_signals("movie", 1, None))["keyword_ids"] == frozenset()
 
 
 @pytest.mark.asyncio
-async def test_get_keyword_ids_strict_raises_on_non_200(monkeypatch):
+async def test_get_adult_signals_strict_raises_on_non_200(monkeypatch):
     # A non-200 TMDB response (503 here) is a genuine error distinct from a
     # transport failure: strict mode must raise so the adult-request guard
     # fails closed rather than treat an unverifiable item as clean.
@@ -141,11 +146,11 @@ async def test_get_keyword_ids_strict_raises_on_non_200(monkeypatch):
     monkeypatch.setattr("services.tmdb._get_tmdb_key", _key)
     monkeypatch.setattr("services.tmdb.get_external_client", lambda: _StatusClient(503))
     with pytest.raises(tmdb.TmdbUnavailable):
-        await tmdb.get_keyword_ids("movie", 1, None, strict=True)
+        await tmdb.get_adult_signals("movie", 1, None, strict=True)
 
 
 @pytest.mark.asyncio
-async def test_get_keyword_ids_lenient_swallows_non_200(monkeypatch):
+async def test_get_adult_signals_lenient_swallows_non_200(monkeypatch):
     from services import tmdb
 
     async def _key(db=None):
@@ -153,11 +158,11 @@ async def test_get_keyword_ids_lenient_swallows_non_200(monkeypatch):
 
     monkeypatch.setattr("services.tmdb._get_tmdb_key", _key)
     monkeypatch.setattr("services.tmdb.get_external_client", lambda: _StatusClient(503))
-    assert await tmdb.get_keyword_ids("movie", 1, None) == set()
+    assert (await tmdb.get_adult_signals("movie", 1, None))["keyword_ids"] == frozenset()
 
 
 @pytest.mark.asyncio
-async def test_get_keyword_ids_no_key_never_blocks(monkeypatch):
+async def test_get_adult_signals_no_key_never_blocks(monkeypatch):
     # No TMDB key is a permanent config state, not an outage: the check is
     # inoperative and must never block, even in strict mode.
     from services import tmdb
@@ -166,7 +171,7 @@ async def test_get_keyword_ids_no_key_never_blocks(monkeypatch):
         return ""
 
     monkeypatch.setattr("services.tmdb._get_tmdb_key", _no_key)
-    assert await tmdb.get_keyword_ids("movie", 1, None, strict=True) == set()
+    assert (await tmdb.get_adult_signals("movie", 1, None, strict=True))["keyword_ids"] == frozenset()
 
 
 @pytest.mark.asyncio
@@ -179,11 +184,11 @@ async def test_create_request_fails_closed_when_adult_check_unavailable(db_sessi
     async def _flag(db, key):
         return False
 
-    async def _keywords(media_type, tmdb_id, db=None, *, strict=False):
+    async def _signals(media_type, tmdb_id, db=None, *, strict=False):
         raise TmdbUnavailable("tmdb_down")
 
     monkeypatch.setattr("services.portal.admin.get_portal_flag", _flag)
-    monkeypatch.setattr("services.tmdb.get_keyword_ids", _keywords)
+    monkeypatch.setattr("services.tmdb.get_adult_signals", _signals)
 
     result = await requests_create.create_request(
         db_session, 1,
@@ -191,3 +196,124 @@ async def test_create_request_fails_closed_when_adult_check_unavailable(db_sessi
         is_admin=False,
     )
     assert result == {"error": "adult_check_unavailable"}
+
+
+# --- Explicit-wording net -------------------------------------------------
+
+
+def test_wording_catches_explicit_words_in_several_languages():
+    assert has_adult_wording("Test Porn Movie") is True
+    assert has_adult_wording("Test Porno 3") is True
+    assert has_adult_wording(None, "Un collectif de pornographie belge") is True
+    assert has_adult_wording("Test Hentai Movie") is True
+    assert has_adult_wording("Test Pornografie") is True
+
+
+def test_wording_ignores_substrings_and_borderline_words():
+    # Word boundaries: a legit title must never be hidden by a substring.
+    assert has_adult_wording("Popcorn Time") is False
+    assert has_adult_wording("Pornography Test") is True  # control: the word itself
+    # Words deliberately left out of the list, each a real false positive.
+    assert has_adult_wording("Hardcore Test") is False
+    assert has_adult_wording("Test Erotic Thriller") is False
+    assert has_adult_wording("Sex Test Education") is False
+    assert has_adult_wording("Test Adult Animation") is False
+
+
+def test_wording_handles_blank_inputs():
+    assert has_adult_wording() is False
+    assert has_adult_wording(None, "", None) is False
+
+
+# --- is_adult_item: the single decision point ------------------------------
+
+
+def test_is_adult_item_flags_the_tmdb_boolean():
+    assert is_adult_item({"adult": True, "title": "Test Movie", "genres": [18]}) is True
+
+
+def test_is_adult_item_flags_explicit_wording_in_title_or_overview():
+    assert is_adult_item({"title": "Test Porn", "genres": [18]}) is True
+    assert is_adult_item(
+        {"title": "Test Movie", "overview": "A porno shoot.", "genres": [18]},
+    ) is True
+
+
+def test_is_adult_item_flags_a_title_with_no_genre_at_all():
+    assert is_adult_item({"title": "Test Movie", "genres": []}) is True
+
+
+def test_is_adult_item_keeps_a_genreless_title_when_the_net_is_off():
+    assert is_adult_item(
+        {"title": "Test Movie", "genres": []}, hide_genreless=False,
+    ) is False
+
+
+def test_is_adult_item_stays_silent_when_the_source_carries_no_genres():
+    # "genres" absent (another source) must not be read as "TMDB knows none":
+    # that would empty a whole list.
+    assert is_adult_item({"title": "Test Movie"}) is False
+
+
+def test_is_adult_item_keeps_a_normal_title():
+    assert is_adult_item(
+        {"adult": False, "title": "Test Movie", "overview": "A drama.", "genres": [18]},
+    ) is False
+
+
+# --- drop_adult: the nets reach every surface that calls it ---------------
+
+
+def test_drop_adult_removes_untagged_pornographic_titles():
+    items = [
+        {"tmdb_id": 1, "title": "Test Movie", "genres": [18]},
+        {"tmdb_id": 2, "title": "Test Porn", "genres": [18]},
+        {"tmdb_id": 3, "title": "Test Movie 3", "overview": "Porno.", "genres": [18]},
+        {"tmdb_id": 4, "title": "Test Movie 4", "genres": []},
+    ]
+    kept = drop_adult(items, hide_adult=True)
+    assert [i["tmdb_id"] for i in kept] == [1]
+
+
+def test_drop_adult_keeps_genreless_titles_when_the_net_is_off():
+    items = [
+        {"tmdb_id": 1, "title": "Test Movie", "genres": []},
+        {"tmdb_id": 2, "title": "Test Porn", "genres": [18]},
+    ]
+    kept = drop_adult(items, hide_adult=True, hide_genreless=False)
+    assert [i["tmdb_id"] for i in kept] == [1]
+
+
+def test_drop_adult_still_keeps_everything_when_not_hiding():
+    items = [{"tmdb_id": 1, "title": "Test Porn", "genres": []}]
+    assert drop_adult(items, hide_adult=False) == items
+
+
+def test_normalized_item_feeds_the_nets():
+    """The nets read the shape _normalize produces, not raw TMDB fields."""
+    item = _normalize({
+        "id": 7, "title": "Test Porn", "overview": "", "genre_ids": [18],
+        "poster_path": "/p.jpg",
+    })
+    assert is_adult_item(item) is True
+    genreless = _normalize({"id": 8, "title": "Test Movie", "poster_path": "/p.jpg"})
+    assert genreless["genres"] == []
+    assert is_adult_item(genreless) is True
+
+
+def test_is_adult_item_reads_the_original_title():
+    """TMDB localises title and overview; the original title does not move."""
+    assert is_adult_item({
+        "title": "Test Movie", "original_title": "Test Porno", "genres": [18],
+    }) is True
+
+
+def test_adult_signals_shape_feeds_the_predicate():
+    """get_adult_signals returns exactly what the nets read."""
+    from services.tmdb import _EMPTY_ADULT_SIGNALS
+    empty = _EMPTY_ADULT_SIGNALS
+    assert set(empty) == {"adult", "title", "original_title", "overview", "keyword_ids"}
+    # No genres key: a TMDB outage must not make the no-genre net fire.
+    assert "genres" not in empty
+    assert is_adult_item(dict(empty)) is False
+

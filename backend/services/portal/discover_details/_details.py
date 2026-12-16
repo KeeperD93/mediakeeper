@@ -11,7 +11,7 @@ from services.portal.discover_details_enrich import (
     pick_certification,
     pick_watch_providers,
 )
-from services.portal.adult_filter import has_adult_keyword
+from services.portal.adult_filter import has_adult_keyword, is_adult_item
 from services.portal.discover_lists import _IMG_BASE, _normalize
 from services.portal.runtime_cache import resolve_runtimes
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
@@ -100,9 +100,20 @@ async def get_full_details(
         kw_payload = d.get("keywords", {}) or {}
         raw_kw = kw_payload.get("keywords") or kw_payload.get("results") or []
         keywords = [k.get("name", "") for k in raw_kw if k.get("name")]
+        # Judged with the same nets as the lists and the request guard, so a
+        # title the catalog hides never shows a live "Request" button.
         is_adult = has_adult_keyword(
             {k.get("id") for k in raw_kw if isinstance(k.get("id"), int)}
-        )
+        ) or is_adult_item({
+            "adult": d.get("adult"),
+            "title": title,
+            "original_title": d.get("original_title") or d.get("original_name"),
+            "overview": d.get("overview"),
+            "genres": [
+                g["id"] for g in d.get("genres") or []
+                if isinstance(g, dict) and isinstance(g.get("id"), int)
+            ],
+        })
 
         reviews = extract_reviews(d.get("reviews", {}))
         studios = extract_studios(d.get("production_companies", []))

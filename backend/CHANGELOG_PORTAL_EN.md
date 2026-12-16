@@ -34,6 +34,8 @@ This section intentionally has no date so it is not shown to users.
 - Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 
 ### Fixed
+- Hide adult content — also hides films TMDB does not flag.
+- Requesting a title — an unflagged pornographic film is refused too.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.

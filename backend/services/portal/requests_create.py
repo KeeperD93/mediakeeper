@@ -75,21 +75,24 @@ async def create_request(
     season_request = media_type == TMDB_MEDIA_TV and bool(data.get("requested_seasons"))
 
     # Block pornographic requests for non-admins unless the instance allows
-    # them. The TMDB keyword lookup only runs when the policy is restrictive
+    # them. The TMDB lookup only runs when the policy is restrictive
     # (default), so enabling adult requests adds zero per-request cost.
     if not is_admin:
         from services.portal.admin import get_portal_flag
         if not await get_portal_flag(db, "portal.allow_adult_requests"):
-            from services.portal.adult_filter import has_adult_keyword
-            from services.tmdb import TmdbUnavailable, get_keyword_ids
+            from services.portal.adult_filter import has_adult_keyword, is_adult_item
+            from services.tmdb import TmdbUnavailable, get_adult_signals
             try:
-                keyword_ids = await get_keyword_ids(media_type, tmdb_id, db, strict=True)
+                signals = await get_adult_signals(media_type, tmdb_id, db, strict=True)
             except TmdbUnavailable:
                 # Fail closed: we cannot confirm the item is non-adult, so
                 # refuse rather than risk letting restricted content through
                 # while the policy is off.
                 return {"error": "adult_check_unavailable"}
-            if has_adult_keyword(keyword_ids):
+            # Same nets as the catalog surfaces, so a title the lists hide
+            # cannot be requested either. A genreless title is refused too:
+            # an admin stays able to request it, a member does not.
+            if has_adult_keyword(signals["keyword_ids"]) or is_adult_item(signals):
                 return {"error": "adult_requests_disabled"}
 
     # The "already_available" guard is binary for movies but wrong for

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.http_client import get_external_client
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, TMDB_BASE
 from services.portal.runtime_cache import resolve_runtimes
-from services.portal.adult_filter import ADULT_KEYWORDS_CSV
+from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
 from services.portal.discover_lists import _normalize
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -132,6 +132,10 @@ async def discover_paginated(
                 normed = [n for r in results if (n := _normalize({**r, "media_type": mt})).get("poster")]
             else:
                 normed = [n for r in results if not r.get("adult") and (n := _normalize({**r, "media_type": mt})).get("poster")]
+                # Same single decision point as the list endpoints: drop what
+                # the TMDB query params cannot express (explicit wording, no
+                # genre at all) — see adult_filter.
+                normed = drop_adult(normed, hide_adult=True)
             await resolve_runtimes(normed)
             if "with_watch_providers" in query_params:
                 logger.info(
