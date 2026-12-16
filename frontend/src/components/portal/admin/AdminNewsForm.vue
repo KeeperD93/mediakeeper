@@ -48,6 +48,8 @@ import { reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
+import { NEWS_TYPE } from '@/constants/dailyDigest'
+
 const props = defineProps({
   initial: { type: Object, default: null },
   editingId: { type: [Number, null], default: null },
@@ -56,11 +58,11 @@ const emit = defineEmits(['close', 'submit'])
 
 const { t } = useI18n()
 
-const types = ['announcement', 'additions', 'maintenance', 'event', 'other']
+const types = Object.values(NEWS_TYPE)
 const form = reactive({
   title: '',
   content: '',
-  type: 'announcement',
+  type: NEWS_TYPE.ANNOUNCEMENT,
   pinned: false,
   start_at: '',
   end_at: '',
@@ -90,7 +92,7 @@ function toIso(value) {
 function hydrate(source) {
   form.title = source?.title || ''
   form.content = source?.content || ''
-  form.type = source?.type || 'announcement'
+  form.type = source?.type || NEWS_TYPE.ANNOUNCEMENT
   form.pinned = Boolean(source?.pinned)
   form.start_at = toLocalInput(source?.start_at)
   form.end_at = toLocalInput(source?.end_at)

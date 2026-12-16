@@ -81,6 +81,14 @@ describe('AdminNewsForm.vue — pin checkbox', () => {
     wrapper.unmount()
   })
 
+  it('offers exactly the types the server validates', () => {
+    const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
+
+    const options = wrapper.findAll('option').map(o => o.element.value)
+    expect(options).toEqual(['announcement', 'additions', 'maintenance', 'event', 'other'])
+    wrapper.unmount()
+  })
+
   it('ticks the box for an item already pinned', () => {
     const wrapper = mount(AdminNewsForm, {
       props: { initial: article({ pinned: true }), editingId: 1 },
