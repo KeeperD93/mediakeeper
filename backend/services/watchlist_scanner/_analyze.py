@@ -5,7 +5,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ._emby import _get_emby_episodes
+from ._emby import EmbyUnavailable, _get_emby_episodes
 from ._tmdb import _tmdb_season, _tmdb_series
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
@@ -25,7 +25,7 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
     if not td:
         return None
 
-    emby_episodes = await _get_emby_episodes(db, series_id)
+    emby_episodes = await _get_emby_episodes(db, series_id, strict=True)
     today = date.today().isoformat()
     pp = td.get("poster_path", "")
 
@@ -118,6 +118,10 @@ async def _analyze_series_batch(
         async with semaphore:
             try:
                 return item, await _analyze_one(db, item)
+            except EmbyUnavailable:
+                # Emby is down: aborting beats finishing with a shrunken list
+                # that would then be stored in place of the real one.
+                raise
             except Exception as e:
                 logger.error("Error analyse %s: %s", item.get("Name", "?"), e)
                 return item, None

@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 
 ### Fixed
+- Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - News — each row type translated in the list.
 - Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.

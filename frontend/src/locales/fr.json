@@ -80,6 +80,7 @@
       "invalid_description": "Description invalide",
       "no_download_link": "Lien de téléchargement indisponible",
       "emby_not_configured": "Emby non configuré",
+      "emby_unreachable": "Emby ne répond pas : analyse annulée, liste précédente conservée",
       "item_not_found": "Élément introuvable",
       "no_media_source": "Aucune source média",
       "no_file_path": "Chemin du fichier manquant",

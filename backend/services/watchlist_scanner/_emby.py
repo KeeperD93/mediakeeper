@@ -3,11 +3,23 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
+from core.errors import CodedError
 from core.http_client import get_internal_client
 from services.emby import _get_emby_config
 from services.portal.iso_lang_map import to_display_code
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
+
+
+class EmbyUnavailable(CodedError):
+    """Emby could not be asked, which is not the same as "it holds nothing".
+
+    Only raised by the helpers below when ``strict=True``. A caller that
+    persists what it reads (the watchlist scan) must tell the two apart:
+    taking a failure for an empty library wipes the stored results.
+    """
+
 
 # Cap the per-episode language list to keep the scan_results JSON bounded
 # even on multi-dub releases. Five distinct dubs already covers the worst
@@ -55,9 +67,18 @@ async def get_series_libraries(db: AsyncSession) -> list[dict]:
         return []
 
 
-async def _get_all_emby_series(db: AsyncSession, library_id: str = "") -> list[dict]:
+async def _get_all_emby_series(
+    db: AsyncSession, library_id: str = "", *, strict: bool = False,
+) -> list[dict]:
+    """Return the Emby series items, ``[]`` when Emby cannot be asked.
+
+    ``strict=True`` raises ``EmbyUnavailable`` instead of that empty list, for
+    the callers that would otherwise store "no series" as a scan result.
+    """
     cfg = await _get_emby_config(db)
     if not cfg:
+        if strict:
+            raise EmbyUnavailable(EMBY_NOT_CONFIGURED)
         return []
     url, ak = cfg
     params = {"IncludeItemTypes": "Series", "Recursive": "true",
@@ -67,14 +88,21 @@ async def _get_all_emby_series(db: AsyncSession, library_id: str = "") -> list[d
         params["ParentId"] = library_id
     try:
         r = await get_internal_client().get(f"{url}/Items", params=params, headers={"X-Emby-Token": ak}, timeout=30.0)
-        return r.json().get("Items", []) if r.status_code == 200 else []
+        if r.status_code == 200:
+            return r.json().get("Items", [])
+        logger.error("_get_all_emby_series: Emby answered HTTP %s", r.status_code)
     except Exception as e:
         logger.error("_get_all_emby_series: %s", e)
+        if strict:
+            raise EmbyUnavailable(EMBY_UNREACHABLE) from e
         return []
+    if strict:
+        raise EmbyUnavailable(EMBY_UNREACHABLE)
+    return []
 
 
 async def _get_emby_episodes(
-    db: AsyncSession, series_id: str, *, present_only: bool = False,
+    db: AsyncSession, series_id: str, *, present_only: bool = False, strict: bool = False,
 ) -> dict[tuple[int, int], list[str]]:
     """Return ``{(season, episode): [audio_lang, …]}`` for the series' episodes.
 
@@ -82,9 +110,15 @@ async def _get_emby_episodes(
     user-visible match anyway). The audio language list may be empty
     when Emby returns no audio streams for that file. ``present_only``
     also drops the placeholders Emby can list for missing episodes.
+
+    ``{}`` also stands for "Emby could not be asked"; ``strict=True`` raises
+    ``EmbyUnavailable`` there instead, so a scan does not read a silent
+    failure as "every episode is missing".
     """
     cfg = await _get_emby_config(db)
     if not cfg:
+        if strict:
+            raise EmbyUnavailable(EMBY_NOT_CONFIGURED)
         return {}
     url, ak = cfg
     try:
@@ -92,18 +126,23 @@ async def _get_emby_episodes(
             f"{url}/Shows/{series_id}/Episodes",
             params={"Fields": "PremiereDate,ProviderIds,MediaStreams,LocationType"},
             headers={"X-Emby-Token": ak}, timeout=20.0)
-        if r.status_code != 200:
-            return {}
-        out: dict[tuple[int, int], list[str]] = {}
-        for ep in r.json().get("Items", []):
-            sn = ep.get("ParentIndexNumber")
-            en = ep.get("IndexNumber")
-            if sn is None or en is None:
-                continue
-            if present_only and ep.get("LocationType") == "Virtual":
-                continue
-            out[(sn, en)] = _extract_audio_languages(ep.get("MediaStreams"))
-        return out
+        if r.status_code == 200:
+            out: dict[tuple[int, int], list[str]] = {}
+            for ep in r.json().get("Items", []):
+                sn = ep.get("ParentIndexNumber")
+                en = ep.get("IndexNumber")
+                if sn is None or en is None:
+                    continue
+                if present_only and ep.get("LocationType") == "Virtual":
+                    continue
+                out[(sn, en)] = _extract_audio_languages(ep.get("MediaStreams"))
+            return out
+        logger.error("_get_emby_episodes: Emby answered HTTP %s", r.status_code)
     except Exception as e:
         logger.error("_get_emby_episodes: %s", e)
+        if strict:
+            raise EmbyUnavailable(EMBY_UNREACHABLE) from e
         return {}
+    if strict:
+        raise EmbyUnavailable(EMBY_UNREACHABLE)
+    return {}

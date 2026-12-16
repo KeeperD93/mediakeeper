@@ -80,6 +80,7 @@
       "invalid_description": "Invalid description",
       "no_download_link": "Download link unavailable",
       "emby_not_configured": "Emby not configured",
+      "emby_unreachable": "Emby is not answering: scan cancelled, previous list kept",
       "item_not_found": "Item not found",
       "no_media_source": "No media source",
       "no_file_path": "File path missing",

@@ -6,7 +6,12 @@ Package split into modules (Rule 9, <= 300 lines).
 the `__getattr__` below (used by api/watchlist.py for direct cache access).
 """
 from . import _state
-from ._emby import _get_all_emby_series, _get_emby_episodes, get_series_libraries
+from ._emby import (
+    EmbyUnavailable,
+    _get_all_emby_series,
+    _get_emby_episodes,
+    get_series_libraries,
+)
 from ._state import (
     engine_ref,
     ensure_cache_loaded,
@@ -29,6 +34,7 @@ def __getattr__(name):
 
 
 __all__ = [
+    "EmbyUnavailable",
     "_get_all_emby_series",
     "_get_emby_episodes",
     "_h",

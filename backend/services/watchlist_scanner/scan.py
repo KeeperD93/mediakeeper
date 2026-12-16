@@ -11,7 +11,7 @@ from services.settings import set_watchlist_data
 
 from . import _state
 from ._analyze import _analyze_one, _analyze_series_batch
-from ._emby import _get_all_emby_series, _get_emby_episodes
+from ._emby import EmbyUnavailable, _get_all_emby_series, _get_emby_episodes
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -47,7 +47,7 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
 
     logger.info("[WATCHLIST] Full scan started...")
     try:
-        series_list = await _get_all_emby_series(db, library_id)
+        series_list = await _get_all_emby_series(db, library_id, strict=True)
         results = await _analyze_series_batch(db, series_list, progress_cb=progress_cb)
         results = dedupe_by_tmdb(results)
         total_m = sum(a["missing_count"] for a in results)
@@ -62,6 +62,10 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
         logger.info("[WATCHLIST] Scan complete : %s series, %s missing, %s upcoming", len(results), total_m, total_u)
         _state.finish_scan()
         return data
+    except EmbyUnavailable as exc:
+        # Nothing was written: the previous results stay served as they were.
+        _state.finish_scan(error=exc.code)
+        raise
     except Exception:
         # The status shows a code; the caller logs the exception itself.
         _state.finish_scan(error=SCAN_FAILED)
@@ -86,7 +90,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
 
         logger.info("[WATCHLIST] Incremental scan...")
 
-        emby_series = await _get_all_emby_series(db)
+        emby_series = await _get_all_emby_series(db, strict=True)
         emby_by_tmdb = {}
         for s in emby_series:
             tid = s.get("ProviderIds", {}).get("Tmdb")
@@ -111,7 +115,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
                 continue
 
             series_id = emby_item.get("Id", "")
-            emby_episodes = await _get_emby_episodes(db, series_id)
+            emby_episodes = await _get_emby_episodes(db, series_id, strict=True)
             m_count, u_count = 0, 0
 
             for season in cached.get("seasons", []):
@@ -157,6 +161,8 @@ async def incremental_scan(db: AsyncSession) -> dict:
                 a = await _analyze_one(db, emby_by_tmdb[tid])
                 if a:
                     updated_series.append(a)
+            except EmbyUnavailable:
+                raise
             except Exception as e:
                 logger.error("Error analyzing new series TMDB#%s: %s", tid, e)
 
@@ -174,6 +180,10 @@ async def incremental_scan(db: AsyncSession) -> dict:
         logger.info("[WATCHLIST] Incremental: +%s new, -%s removed, %s missing", len(new_ids), len(removed_ids), total_m)
         _state.finish_scan()
         return data
+    except EmbyUnavailable as exc:
+        # Nothing was written: the previous results stay served as they were.
+        _state.finish_scan(error=exc.code)
+        raise
     except Exception:
         _state.finish_scan(error=SCAN_FAILED)
         raise
@@ -189,5 +199,9 @@ async def run_background_scan():
                 await incremental_scan(db)
             else:
                 await full_scan(db)
+    except EmbyUnavailable as exc:
+        # Routine on a restarting media server: the stored results are intact,
+        # the next pass will catch up. No stack trace for an expected outage.
+        logger.warning("[WATCHLIST] Scan skipped (%s), stored results kept", exc.code)
     except Exception:
         logger.exception("[WATCHLIST] Error scan background")
