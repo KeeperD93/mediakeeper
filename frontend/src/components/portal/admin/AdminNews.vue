@@ -101,14 +101,12 @@ function refusalText(err, fallbackKey) {
 function openCreate() {
   editingId.value = null
   editing.value = null
-  formError.value = ''
   showForm.value = true
 }
 
 function openEdit(n) {
   editingId.value = n.id
   editing.value = n
-  formError.value = ''
   showForm.value = true
 }
 
