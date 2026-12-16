@@ -4648,6 +4648,9 @@
       "delete": "Supprimer",
       "createNews": "Nouvelle actualité",
       "news": {
+        "imageUrlLabel": "Adresse de l'image (optionnelle)",
+        "imageUrlHint": "Seules les images hébergées sur TMDB ou Imgur s'affichent dans le portail.",
+        "imagePreviewFailed": "Cette image ne s'affiche pas : vérifiez l'adresse.",
         "startAtLabel": "Date de début (optionnelle)",
         "endAtLabel": "Date de fin (optionnelle)",
         "pinnedLabel": "Épingler cette actualité",
@@ -4661,6 +4664,7 @@
         "editSave": "Enregistrer",
         "errors": {
           "start_at_must_precede_end_at": "La date de fin doit être après la date de début.",
+          "invalid_image_url": "Adresse d'image refusée : seules TMDB et Imgur s'affichent dans le portail.",
           "validation_failed": "Le titre et le contenu sont obligatoires.",
           "not_found": "Cette actualité n'existe plus."
         }

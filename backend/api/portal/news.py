@@ -1,10 +1,9 @@
 """Portal news endpoints."""
 import logging
 from datetime import datetime
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,18 +18,6 @@ logger = logging.getLogger("mediakeeper.portal.news")
 router = APIRouter(prefix="/news", tags=["portal-news"])
 
 
-def _clean_image_url(value: str | None) -> str | None:
-    if value is None:
-        return None
-    value = value.strip()
-    if not value:
-        return None
-    parsed = urlsplit(value)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("invalid_image_url")
-    return value
-
-
 class CreateNews(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -43,11 +30,6 @@ class CreateNews(BaseModel):
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None
 
-    @field_validator("image_url")
-    @classmethod
-    def validate_image_url(cls, value: str | None) -> str | None:
-        return _clean_image_url(value)
-
 
 class UpdateNews(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -59,11 +41,6 @@ class UpdateNews(BaseModel):
     pinned: Optional[bool] = None
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None
-
-    @field_validator("image_url")
-    @classmethod
-    def validate_image_url(cls, value: str | None) -> str | None:
-        return _clean_image_url(value)
 
 
 @router.get("")

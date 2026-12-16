@@ -4648,6 +4648,9 @@
       "delete": "Delete",
       "createNews": "New article",
       "news": {
+        "imageUrlLabel": "Image address (optional)",
+        "imageUrlHint": "Only images hosted on TMDB or Imgur are displayed in the portal.",
+        "imagePreviewFailed": "This image does not load: check the address.",
         "startAtLabel": "Start date (optional)",
         "endAtLabel": "End date (optional)",
         "pinnedLabel": "Pin this news item",
@@ -4661,6 +4664,7 @@
         "editSave": "Save",
         "errors": {
           "start_at_must_precede_end_at": "The end date must come after the start date.",
+          "invalid_image_url": "Image address refused: only TMDB and Imgur are displayed in the portal.",
           "validation_failed": "The title and the content are both required.",
           "not_found": "This news item no longer exists."
         }

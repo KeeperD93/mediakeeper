@@ -25,6 +25,13 @@
               {{ $t(`portal.news.types.${type}`) }}
             </option>
           </select>
+          <label>{{ $t('portal.admin.news.imageUrlLabel') }}</label>
+          <input v-model="form.image_url" class="pt-input" maxlength="500" inputmode="url" />
+          <p class="pt-field-hint">{{ $t('portal.admin.news.imageUrlHint') }}</p>
+          <div v-if="previewUrl" class="pt-image-preview">
+            <img v-if="!previewFailed" :src="previewUrl" alt="" @error="previewFailed = true" />
+            <span v-else>{{ $t('portal.admin.news.imagePreviewFailed') }}</span>
+          </div>
           <label>{{ $t('portal.admin.news.startAtLabel') }}</label>
           <input v-model="form.start_at" type="datetime-local" class="pt-input" />
           <label>{{ $t('portal.admin.news.endAtLabel') }}</label>
@@ -50,7 +57,7 @@
 </template>
 
 <script setup>
-import { reactive, computed, watch } from 'vue'
+import { reactive, computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
@@ -67,15 +74,23 @@ const emit = defineEmits(['close', 'submit'])
 
 const { t } = useI18n()
 
+// An address is typed or pasted character by character: a short wait keeps the
+// browser from fetching a dozen half-written URLs.
+const PREVIEW_DEBOUNCE_MS = 400
+
 const types = Object.values(NEWS_TYPE)
 const form = reactive({
   title: '',
   content: '',
   type: NEWS_TYPE.ANNOUNCEMENT,
+  image_url: '',
   pinned: false,
   start_at: '',
   end_at: '',
 })
+const previewUrl = ref('')
+const previewFailed = ref(false)
+let previewTimer = null
 
 const formTitle = computed(() =>
   props.editingId ? t('portal.admin.news.editMode') : t('portal.admin.createNews'),
@@ -102,12 +117,32 @@ function hydrate(source) {
   form.title = source?.title || ''
   form.content = source?.content || ''
   form.type = source?.type || NEWS_TYPE.ANNOUNCEMENT
+  form.image_url = source?.image_url || ''
   form.pinned = Boolean(source?.pinned)
   form.start_at = toLocalInput(source?.start_at)
   form.end_at = toLocalInput(source?.end_at)
 }
 
 watch(() => props.initial, hydrate, { immediate: true })
+
+watch(
+  () => form.image_url,
+  value => {
+    clearTimeout(previewTimer)
+    previewFailed.value = false
+    const next = value.trim()
+    if (!next) {
+      previewUrl.value = ''
+      return
+    }
+    previewTimer = setTimeout(() => {
+      previewUrl.value = next
+    }, PREVIEW_DEBOUNCE_MS)
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => clearTimeout(previewTimer))
 
 function close() {
   if (props.busy) return
@@ -119,6 +154,7 @@ function onSubmit() {
     title: form.title,
     content: form.content,
     type: form.type,
+    image_url: form.image_url.trim() || null,
     pinned: form.pinned,
     start_at: toIso(form.start_at),
     end_at: toIso(form.end_at),
@@ -203,6 +239,30 @@ function onSubmit() {
   .pt-popup-body .pt-check-row {
     min-height: auto;
   }
+}
+.pt-field-hint {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  margin-top: var(--space-1);
+}
+.pt-image-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: var(--aspect-banner);
+  margin-top: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.pt-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .pt-input {
   width: 100%;

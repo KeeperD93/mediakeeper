@@ -1,18 +1,43 @@
+"""The address of a news image: only a host the portal can actually display.
+
+The rule lives in the service (``services.portal.news``) rather than in the
+Pydantic schema, so a refusal comes back as a 400 carrying its own code and
+the admin form can word it. The schema keeps the length bound.
+"""
 import pytest
-from pydantic import ValidationError
 
-from api.portal.news import CreateNews, UpdateNews
-
-
-def test_news_image_url_accepts_http_urls():
-    payload = CreateNews(title="News", content="Content", image_url=" https://example.test/news.png ")
-
-    assert payload.image_url == "https://example.test/news.png"
+from api.portal.news import CreateNews
+from constants.portal_content import INVALID_IMAGE_URL
+from services.portal.news import NewsInputError, _clean_image_url
 
 
-def test_news_image_url_rejects_non_http_urls():
-    with pytest.raises(ValidationError):
-        CreateNews(title="News", content="Content", image_url="javascript:alert(1)")
+@pytest.mark.parametrize("raw", [
+    "https://image.tmdb.org/t/p/w500/test.jpg",
+    " https://i.imgur.com/test.png ",
+])
+def test_an_address_on_an_allowed_host_is_kept(raw):
+    assert _clean_image_url(raw) == raw.strip()
 
-    with pytest.raises(ValidationError):
-        UpdateNews(image_url="/api/emby/image/1")
+
+@pytest.mark.parametrize("raw", [
+    "https://example.test/news.png",          # host outside the whitelist
+    "http://image.tmdb.org/t/p/w500/x.jpg",   # http, not https
+    "https://image.tmdb.org@example.test/x",  # userinfo bypass
+    "javascript:alert(1)",
+    "/api/emby/image/1",
+])
+def test_an_address_the_portal_cannot_show_is_refused(raw):
+    with pytest.raises(NewsInputError) as excinfo:
+        _clean_image_url(raw)
+
+    assert excinfo.value.code == INVALID_IMAGE_URL
+
+
+@pytest.mark.parametrize("raw", [None, "", "   "])
+def test_an_empty_field_clears_the_image(raw):
+    assert _clean_image_url(raw) is None
+
+
+def test_the_schema_still_bounds_the_length():
+    with pytest.raises(ValueError):
+        CreateNews(title="News", content="Content", image_url="https://i.imgur.com/" + "a" * 500)
