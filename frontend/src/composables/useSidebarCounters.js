@@ -6,18 +6,11 @@ import { useRouter } from 'vue-router'
 /**
  * Live counters shared across the sidebar.
  * Reactive singleton — a single poll even if several components use it.
- * Raw data (sessions, alerts) is also exposed to avoid the dashboard
- * making the same calls again.
  */
 const counters = reactive({
   duplicates: 0,
   watchlistMissing: 0,
   activeSessions: 0,
-})
-
-// Raw shared data (reusable by other components)
-const sharedData = reactive({
-  sessions: [],
 })
 
 const CACHE_KEY = 'mk_sidebar_counters'
@@ -62,8 +55,8 @@ async function fetchCounters(api) {
         ? duplicates.filter(item => !ignoredKeys.has(`${item.id}_${item.sources.length}`)).length
         : 0
     counters.watchlistMissing = watchlist?.total_missing || 0
-    sharedData.sessions = Array.isArray(sessions) ? sessions : []
-    counters.activeSessions = sharedData.sessions.filter(x => x.is_playing || x.is_paused).length
+    const liveSessions = Array.isArray(sessions) ? sessions : []
+    counters.activeSessions = liveSessions.filter(x => x.is_playing || x.is_paused).length
 
     try {
       sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ...counters, at: Date.now() }))
@@ -114,5 +107,5 @@ export function useSidebarCounters() {
     /* silent: router not available in test/SSR context */
   }
 
-  return { counters, sharedData, fetchCounters: refresh }
+  return { counters, fetchCounters: refresh }
 }
