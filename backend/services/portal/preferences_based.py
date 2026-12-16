@@ -28,7 +28,7 @@ PAGE_SIZE = 40
 
 async def get_preferences_based(
     db: AsyncSession, profile: UserProfile, page: int = 1,
-    *, locale: str | None = None,
+    *, locale: str | None = None, hide_genreless: bool = True,
 ) -> dict:
     """Merged movie + TV Discover filtered by the user's ticked genres."""
     raw_genres = profile.favorite_genres or []
@@ -63,7 +63,8 @@ async def get_preferences_based(
         for tp in (tmdb_page_start, tmdb_page_start + 1):
             part = await _fetch_list_params(
                 db, f"/discover/{mt}", tp, params,
-                include_adult=include_adult, language=locale,
+                include_adult=include_adult, hide_genreless=hide_genreless,
+            language=locale,
             )
             out.extend(part)
         return out

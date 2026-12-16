@@ -80,6 +80,7 @@ async def create_request(
     if not is_admin:
         from services.portal.admin import get_portal_flag
         if not await get_portal_flag(db, "portal.allow_adult_requests"):
+            from services.portal.admin_settings import HIDE_GENRELESS_SETTING
             from services.portal.adult_filter import has_adult_keyword, is_adult_item
             from services.tmdb import TmdbUnavailable, get_adult_signals
             try:
@@ -91,8 +92,12 @@ async def create_request(
                 return {"error": "adult_check_unavailable"}
             # Same nets as the catalog surfaces, so a title the lists hide
             # cannot be requested either. A genreless title is refused too:
-            # an admin stays able to request it, a member does not.
-            if has_adult_keyword(signals["keyword_ids"]) or is_adult_item(signals):
+            # an admin stays able to request it, a member does not — unless
+            # the admin turned that net off.
+            hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
+            if has_adult_keyword(signals["keyword_ids"]) or is_adult_item(
+                signals, hide_genreless=hide_genreless,
+            ):
                 return {"error": "adult_requests_disabled"}
 
     # The "already_available" guard is binary for movies but wrong for

@@ -27,6 +27,17 @@
     </SettingRow>
 
     <SettingRow
+      :label="$t('portal.admin.settings.hideGenrelessTitles.title')"
+      :description="$t('portal.admin.settings.hideGenrelessTitles.desc')"
+    >
+      <MkToggle
+        :model-value="draft['hide_genreless_titles']"
+        :aria-label="$t('portal.admin.settings.hideGenrelessTitles.title')"
+        @update:model-value="v => (draft['hide_genreless_titles'] = v)"
+      />
+    </SettingRow>
+
+    <SettingRow
       :label="$t('portal.admin.settings.requestsCleanup.title')"
       :description="$t('portal.admin.settings.requestsCleanup.desc')"
       :control-id="cleanupId"

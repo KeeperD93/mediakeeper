@@ -18,6 +18,7 @@ from services.portal import admin_engagement as engagement_svc
 from services.portal import chat as chat_svc
 from services.portal import daily_digest as dd_svc
 from services.portal import mk_events as mk_events_svc
+from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 from services.portal.emby_index import sync_emby_tmdb_index
 
 router = APIRouter(prefix="/admin", tags=["portal-admin"])
@@ -130,6 +131,7 @@ class PortalSettingsUpdate(BaseModel):
 
     anonymize_requests: Optional[bool] = None
     allow_adult_requests: Optional[bool] = None
+    hide_genreless_titles: bool | None = None
     hero_trend_count: Optional[int] = None
     # Dotted JSON key (``requests.auto_cleanup_days``) preserved via
     # alias so the frontend can address the setting under its real
@@ -258,6 +260,7 @@ async def get_settings(
 _SETTING_OF_FIELD: dict[str, str] = {
     "anonymize_requests": "portal.anonymize_requests",
     "allow_adult_requests": "portal.allow_adult_requests",
+    "hide_genreless_titles": HIDE_GENRELESS_SETTING,
     "hero_trend_count": "portal.hero_trend_count",
     "requests_auto_cleanup_days": "requests.auto_cleanup_days",
     "chat_retention_days": "chat.retention_days",

@@ -24,6 +24,10 @@ from services.portal._html_sanitize import sanitize_html
 
 logger = logging.getLogger("mediakeeper.portal.admin")
 
+# Read by every catalog route that serves TMDB items, and passed down to
+# ``adult_filter`` — see its "no genre at all" net.
+HIDE_GENRELESS_SETTING: Final[str] = "portal.hide_genreless_titles"
+
 
 PORTAL_SETTING_FLAGS: dict[str, bool] = {
     # When True, request responses strip `requested_by` for non-admin users
@@ -33,6 +37,12 @@ PORTAL_SETTING_FLAGS: dict[str, bool] = {
     # adult keywords) once they disable hide_adult. Default False: even a
     # viewer who unhides adult content cannot file such a request.
     "portal.allow_adult_requests": False,
+    # When True, a title TMDB knows no genre for counts as adult for the
+    # viewers who hide adult content: it leaves their lists and they cannot
+    # request it. ON by default — porn is overwhelmingly what comes back
+    # with no genre at all. Turn it off when obscure, poorly filled-in
+    # titles disappear from the catalog.
+    HIDE_GENRELESS_SETTING: True,
     # When True, the heart panel surfaces the operator's own donation link
     # + message to every portal user. Independent of the static MediaKeeper
     # support links (admin-only). Has no effect until a link is also set.

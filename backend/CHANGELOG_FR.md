@@ -19,6 +19,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
+- Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

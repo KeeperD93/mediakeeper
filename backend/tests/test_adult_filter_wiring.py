@@ -87,7 +87,8 @@ async def test_create_request_blocks_a_genreless_title(db_session, monkeypatch):
     from services.portal import requests_create
 
     async def _flag(db, key):
-        return False
+        # Adult requests stay off; the no-genre net stays on (its default).
+        return key != "portal.allow_adult_requests"
 
     async def _signals(media_type, tmdb_id, db=None, *, strict=False):
         return {
@@ -111,7 +112,8 @@ async def test_create_request_blocks_explicit_wording_without_keyword(db_session
     from services.portal import requests_create
 
     async def _flag(db, key):
-        return False
+        # Adult requests stay off; the no-genre net stays on (its default).
+        return key != "portal.allow_adult_requests"
 
     async def _signals(media_type, tmdb_id, db=None, *, strict=False):
         return {

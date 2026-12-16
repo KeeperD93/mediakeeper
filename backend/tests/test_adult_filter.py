@@ -70,7 +70,8 @@ async def test_create_request_blocks_adult_when_disabled(db_session, monkeypatch
     from services.portal import requests_create
 
     async def _flag(db, key):
-        return False
+        # Adult requests stay off; the no-genre net stays on (its default).
+        return key != "portal.allow_adult_requests"
 
     async def _signals(media_type, tmdb_id, db=None, *, strict=False):
         return {
@@ -182,7 +183,8 @@ async def test_create_request_fails_closed_when_adult_check_unavailable(db_sessi
     from services.tmdb import TmdbUnavailable
 
     async def _flag(db, key):
-        return False
+        # Adult requests stay off; the no-genre net stays on (its default).
+        return key != "portal.allow_adult_requests"
 
     async def _signals(media_type, tmdb_id, db=None, *, strict=False):
         raise TmdbUnavailable("tmdb_down")
@@ -317,3 +319,46 @@ def test_adult_signals_shape_feeds_the_predicate():
     assert "genres" not in empty
     assert is_adult_item(dict(empty)) is False
 
+
+
+# --- Admin switch for the "no genre at all" net ---------------------------
+
+
+def test_hide_genreless_flag_registered_and_on_by_default():
+    from services.portal.admin_settings import (
+        HIDE_GENRELESS_SETTING, PORTAL_SETTING_FLAGS,
+    )
+    assert PORTAL_SETTING_FLAGS.get(HIDE_GENRELESS_SETTING) is True
+
+
+def test_patch_schema_accepts_hide_genreless_titles():
+    from api.portal.admin import PortalSettingsUpdate, _SETTING_OF_FIELD
+    from services.portal.admin_settings import HIDE_GENRELESS_SETTING
+
+    payload = PortalSettingsUpdate(hide_genreless_titles=False)
+    assert payload.hide_genreless_titles is False
+    assert _SETTING_OF_FIELD["hide_genreless_titles"] == HIDE_GENRELESS_SETTING
+
+
+@pytest.mark.asyncio
+async def test_turning_the_net_off_brings_genreless_titles_back(db_session):
+    """End to end on the stored setting: write it, read it, and check the
+    predicate follows."""
+    from services.portal.admin_settings import (
+        HIDE_GENRELESS_SETTING, get_portal_flag, update_portal_settings,
+    )
+
+    assert await get_portal_flag(db_session, HIDE_GENRELESS_SETTING) is True
+    genreless = {"title": "Test Movie", "genres": []}
+    assert is_adult_item(
+        genreless,
+        hide_genreless=await get_portal_flag(db_session, HIDE_GENRELESS_SETTING),
+    ) is True
+
+    await update_portal_settings(db_session, {HIDE_GENRELESS_SETTING: False})
+
+    assert await get_portal_flag(db_session, HIDE_GENRELESS_SETTING) is False
+    assert is_adult_item(
+        genreless,
+        hide_genreless=await get_portal_flag(db_session, HIDE_GENRELESS_SETTING),
+    ) is False

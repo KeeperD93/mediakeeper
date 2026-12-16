@@ -10,6 +10,7 @@ from core.database import get_db
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 from services.portal.adult_filter import drop_adult
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -25,7 +26,10 @@ async def recommended_for_me(
     from services.portal.personal import get_recommendations_for_user
     user, profile = up
     try:
-        return {"items": await get_recommendations_for_user(db, user, profile, locale=locale)}
+        return {"items": await get_recommendations_for_user(
+            db, user, profile, locale=locale,
+            hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+        )}
     except Exception as e:
         logger.error("[RECO] recommended-for-me failed: %s", e)
         return {"items": []}
@@ -107,7 +111,10 @@ async def recommendations_full(
     )
     user, profile = up
     try:
-        items = await get_recommendations_for_user(db, user, profile, locale=locale)
+        hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
+        items = await get_recommendations_for_user(
+            db, user, profile, locale=locale, hide_genreless=hide_genreless,
+        )
         logger.info("[RECO-FULL] user=%s got %s items from base engine", user.id, len(items))
 
         total_plays = await _count_total_plays(db, user, profile)
@@ -144,6 +151,7 @@ async def recommendations_full(
                         extra = await _fetch_list_params(
                             db, mt, page, extra_params,
                             include_adult=include_adult, language=locale,
+                            hide_genreless=hide_genreless,
                         )
                         for it in extra:
                             tid = it.get("tmdb_id")
@@ -177,7 +185,10 @@ async def because_you_watched(
     user, profile = up
     try:
         result = await get_because_you_watched(db, user, profile, media_type_filter=media_type)
-        result["items"] = drop_adult(result.get("items"), bool(profile.hide_adult))
+        result["items"] = drop_adult(
+            result.get("items"), bool(profile.hide_adult),
+            hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+        )
         return result
     except Exception as e:
         logger.error("[RECO] because-you-watched failed: %s", e)
@@ -195,7 +206,10 @@ async def preferences_based(
     from services.portal.preferences_based import get_preferences_based
     user, profile = up
     try:
-        return await get_preferences_based(db, profile, page=page, locale=locale)
+        return await get_preferences_based(
+            db, profile, page=page, locale=locale,
+            hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+        )
     except Exception as e:
         logger.error("[RECO] preferences-based failed: %s", e)
         return {"items": [], "page": page, "has_more": False}
@@ -215,7 +229,10 @@ async def recommended_full_paginated(
     user, profile = up
     PAGE_SIZE = 40
     try:
-        base = await get_recommendations_for_user(db, user, profile, locale=locale)
+        hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
+        base = await get_recommendations_for_user(
+            db, user, profile, locale=locale, hide_genreless=hide_genreless,
+        )
         if not base:
             return {"items": [], "page": page, "has_more": False}
         # Extend with popularity-ordered discover pages matching the
@@ -248,6 +265,7 @@ async def recommended_full_paginated(
                     extra = await _fetch_list_params(
                         db, mt, tp, extra_params,
                         include_adult=include_adult, language=locale,
+                        hide_genreless=hide_genreless,
                     )
                     for it in extra:
                         tid = it.get("tmdb_id")

@@ -19,6 +19,7 @@ This section intentionally has no date so it is not shown to users.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
 - Statistics — Tools: repair the genres of the episodes already recorded.
+- Portal settings — switch: hide titles with no genre at all.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

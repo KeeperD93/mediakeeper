@@ -8,6 +8,7 @@ from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import discover as disc_svc
+from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 from services.portal.adult_filter import drop_adult
 from services.portal.discover_details import get_person_filmography, get_collection
 from services.portal.tmdb_search import search_with_cache
@@ -44,10 +45,16 @@ async def media_detail(
     Metadata language follows the viewer's active locale (X-MK-Locale).
     """
     _, profile = up
-    result = await disc_svc.get_full_details(db, media_type, tmdb_id, language=locale)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
+    result = await disc_svc.get_full_details(
+        db, media_type, tmdb_id, language=locale, hide_genreless=hide_genreless,
+    )
     if not result:
         raise HTTPException(status_code=404, detail="not_found")
-    result["recommendations"] = drop_adult(result.get("recommendations"), bool(profile.hide_adult))
+    result["recommendations"] = drop_adult(
+        result.get("recommendations"), bool(profile.hide_adult),
+        hide_genreless=hide_genreless,
+    )
     return result
 
 
@@ -64,7 +71,10 @@ async def search(
     items = await search_with_cache(
         db, q, page, available_only=available_only, language=locale,
     )
-    return {"items": drop_adult(items, bool(profile.hide_adult))}
+    return {"items": drop_adult(
+        items, bool(profile.hide_adult),
+        hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+    )}
 
 
 @router.get("/person/{person_id}")
@@ -81,7 +91,10 @@ async def person_filmography(
     result = await get_person_filmography(
         db, person_id, role=role, media_filter=media, language=locale,
     )
-    result["items"] = drop_adult(result.get("items"), bool(profile.hide_adult))
+    result["items"] = drop_adult(
+        result.get("items"), bool(profile.hide_adult),
+        hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+    )
     return result
 
 
@@ -95,7 +108,10 @@ async def collection_detail(
     """TMDB franchise / collection items."""
     _, profile = up
     result = await get_collection(db, collection_id, language=locale)
-    result["items"] = drop_adult(result.get("items"), bool(profile.hide_adult))
+    result["items"] = drop_adult(
+        result.get("items"), bool(profile.hide_adult),
+        hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+    )
     return result
 
 

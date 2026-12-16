@@ -14,6 +14,7 @@ const SETTINGS_URL = '/api/portal/admin/settings'
 const DEFAULTS = {
   anonymize_requests: false,
   allow_adult_requests: false,
+  hide_genreless_titles: true,
   'requests.auto_cleanup_days': 0,
   'chat.retention_days': 365,
   hero_trend_count: 10,

@@ -21,6 +21,7 @@ from ._constants import logger
 
 async def get_full_details(
     db: AsyncSession, media_type: str, tmdb_id: int, language: str | None = None,
+    *, hide_genreless: bool = True,
 ) -> dict | None:
     """
     Full media details: cast, crew, budget, runtime, etc.
@@ -113,7 +114,7 @@ async def get_full_details(
                 g["id"] for g in d.get("genres") or []
                 if isinstance(g, dict) and isinstance(g.get("id"), int)
             ],
-        })
+        }, hide_genreless=hide_genreless)
 
         reviews = extract_reviews(d.get("reviews", {}))
         studios = extract_studios(d.get("production_companies", []))

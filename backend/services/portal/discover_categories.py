@@ -45,6 +45,7 @@ async def discover_paginated(
     movie_extra: dict | None = None,
     tv_extra: dict | None = None,
     include_adult: bool = False,
+    hide_genreless: bool = True,
 ) -> dict:
     """
     Generic paginated discover query.
@@ -135,7 +136,7 @@ async def discover_paginated(
                 # Same single decision point as the list endpoints: drop what
                 # the TMDB query params cannot express (explicit wording, no
                 # genre at all) — see adult_filter.
-                normed = drop_adult(normed, hide_adult=True)
+                normed = drop_adult(normed, hide_adult=True, hide_genreless=hide_genreless)
             await resolve_runtimes(normed)
             if "with_watch_providers" in query_params:
                 logger.info(
@@ -190,7 +191,7 @@ async def discover_paginated(
 async def discover_category(
     db: AsyncSession, category: str, page: int = 1,
     sort: str = "popularity", language: str | None = None,
-    *, include_adult: bool = False,
+    *, include_adult: bool = False, hide_genreless: bool = True,
 ) -> dict:
     """
     Paginated discover for one of the UX categories defined in
@@ -249,6 +250,7 @@ async def discover_category(
         movie_extra=movie_extra,
         tv_extra=tv_extra,
         include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )
 
 
@@ -256,6 +258,7 @@ async def discover_provider(
     db: AsyncSession, provider_id: int, page: int = 1,
     sort: str = "popularity", language: str | None = None,
     region: str = "FR", *, include_adult: bool = False,
+    hide_genreless: bool = True,
 ) -> dict:
     """
     Paginated discover for a watch provider (Netflix=8, Prime=9,
@@ -270,5 +273,5 @@ async def discover_provider(
     }
     return await discover_paginated(
         db, "mixed", page, sort=sort, language=language, extra=extra,
-        include_adult=include_adult,
+        include_adult=include_adult, hide_genreless=hide_genreless,
     )
