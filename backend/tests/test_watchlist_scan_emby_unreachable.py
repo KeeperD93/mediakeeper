@@ -257,3 +257,69 @@ async def test_the_scan_routes_name_the_outage_to_the_screen(raw_client, admin_u
 
     assert resp.status_code == 503
     assert resp.json()["detail"] == EMBY_UNREACHABLE
+
+
+# --- The incremental re-stamping, until now uncovered ----------------------
+
+def _season(*episodes: dict) -> dict:
+    return {"season": 1, "name": "Season 1", "episode_count_tmdb": len(episodes),
+            "episode_count_emby": 0, "all_present": False, "episodes": list(episodes)}
+
+
+def test_restamping_sorts_present_missing_and_upcoming_episodes():
+    cached = {"seasons": [_season(
+        {"episode": 1, "name": "Ep 1", "air_date": "2020-01-01", "status": "missing"},
+        {"episode": 2, "name": "Ep 2", "air_date": "2020-02-01", "status": "present",
+         "audio_languages": ["FR"]},
+        {"episode": 3, "name": "Ep 3", "air_date": "2099-01-01", "status": "missing"},
+    )]}
+    # Emby holds episode 1 (two dubs) and episode 2 (no audio stream reported).
+    emby = {(1, 1): ["FR", "EN"], (1, 2): []}
+
+    missing, upcoming = scan_mod._restamp_cached_seasons(cached, emby, "2026-12-16")
+
+    episodes = cached["seasons"][0]["episodes"]
+    assert [e["status"] for e in episodes] == ["present", "present", "upcoming"]
+    assert episodes[0]["audio_languages"] == ["FR", "EN"]
+    # Emby no longer reports a track for episode 2: the stale tag goes away.
+    assert "audio_languages" not in episodes[1]
+    assert (missing, upcoming) == (0, 1)
+    assert cached["seasons"][0]["all_present"] is False
+    assert cached["seasons"][0]["episode_count_emby"] == 2
+
+
+def test_restamping_counts_an_aired_episode_emby_lost_as_missing():
+    cached = {"seasons": [_season(
+        {"episode": 1, "name": "Ep 1", "air_date": "2020-01-01", "status": "present",
+         "audio_languages": ["FR"]},
+    )]}
+
+    missing, upcoming = scan_mod._restamp_cached_seasons(cached, {}, "2026-12-16")
+
+    episode = cached["seasons"][0]["episodes"][0]
+    assert episode["status"] == "missing"
+    assert "audio_languages" not in episode
+    assert (missing, upcoming) == (1, 0)
+    assert cached["seasons"][0]["episode_count_emby"] == 0
+
+
+def test_restamping_marks_a_fully_present_season():
+    cached = {"seasons": [_season(
+        {"episode": 1, "name": "Ep 1", "air_date": "2020-01-01", "status": "missing"},
+    )]}
+
+    missing, upcoming = scan_mod._restamp_cached_seasons(cached, {(1, 1): ["FR"]}, "2026-12-16")
+
+    assert (missing, upcoming) == (0, 0)
+    assert cached["seasons"][0]["all_present"] is True
+    assert cached["seasons"][0]["episode_count_emby"] == 1
+
+
+def test_indexing_emby_items_skips_the_ones_without_a_tmdb_id():
+    items = [
+        {"Id": "a", "ProviderIds": {"Tmdb": "42"}},
+        {"Id": "b", "ProviderIds": {}},
+        {"Id": "c"},
+    ]
+
+    assert scan_mod._by_tmdb_id(items) == {42: items[0]}

@@ -72,6 +72,76 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
         raise
 
 
+def _by_tmdb_id(emby_series: list[dict]) -> dict[int, dict]:
+    """Index Emby items by their TMDB id, skipping the ones without one."""
+    indexed: dict[int, dict] = {}
+    for item in emby_series:
+        tid = item.get("ProviderIds", {}).get("Tmdb")
+        if tid:
+            indexed[int(tid)] = item
+    return indexed
+
+
+def _restamp_cached_seasons(
+    cached: dict, emby_episodes: dict[tuple[int, int], list[str]], today: str,
+) -> tuple[int, int]:
+    """Re-stamp a cached series' episodes against what Emby holds right now.
+
+    Mutates ``cached`` in place (episode status, audio languages, per-season
+    totals) and returns its ``(missing, upcoming)`` counts.
+    """
+    m_count, u_count = 0, 0
+    for season in cached.get("seasons", []):
+        all_present = True
+        for ep in season.get("episodes", []):
+            sn, en = season["season"], ep["episode"]
+            present = (sn, en) in emby_episodes
+            air = ep.get("air_date", "")
+
+            if present:
+                ep["status"] = "present"
+                langs = emby_episodes.get((sn, en)) or []
+                if langs:
+                    ep["audio_languages"] = langs
+                else:
+                    ep.pop("audio_languages", None)
+            else:
+                ep.pop("audio_languages", None)
+                all_present = False
+                if air and air > today:
+                    ep["status"] = "upcoming"
+                    u_count += 1
+                else:
+                    ep["status"] = "missing"
+                    m_count += 1
+
+        season["all_present"] = all_present
+        season["episode_count_emby"] = sum(1 for e in season["episodes"] if e["status"] == "present")
+    return m_count, u_count
+
+
+async def _analyze_newcomers(
+    db: AsyncSession, emby_by_tmdb: dict[int, dict], new_ids: set[int],
+) -> list[dict]:
+    """Analyse the series Emby has gained since the last scan.
+
+    One series TMDB cannot answer for is skipped; an unreachable Emby is not,
+    since the caller must then leave the stored results alone.
+    """
+    analyzed: list[dict] = []
+    for tid in new_ids:
+        try:
+            one = await _analyze_one(db, emby_by_tmdb[tid])
+        except EmbyUnavailable:
+            raise
+        except Exception as e:
+            logger.error("Error analyzing new series TMDB#%s: %s", tid, e)
+            continue
+        if one:
+            analyzed.append(one)
+    return analyzed
+
+
 async def incremental_scan(db: AsyncSession) -> dict:
     """
     Incremental scan: compare the current Emby list with the cache.
@@ -90,13 +160,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
 
         logger.info("[WATCHLIST] Incremental scan...")
 
-        emby_series = await _get_all_emby_series(db, strict=True)
-        emby_by_tmdb = {}
-        for s in emby_series:
-            tid = s.get("ProviderIds", {}).get("Tmdb")
-            if tid:
-                emby_by_tmdb[int(tid)] = s
-
+        emby_by_tmdb = _by_tmdb_id(await _get_all_emby_series(db, strict=True))
         old_by_tmdb = {s["tmdb_id"]: s for s in old["series"]}
 
         new_ids = set(emby_by_tmdb.keys()) - set(old_by_tmdb.keys())
@@ -116,35 +180,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
 
             series_id = emby_item.get("Id", "")
             emby_episodes = await _get_emby_episodes(db, series_id, strict=True)
-            m_count, u_count = 0, 0
-
-            for season in cached.get("seasons", []):
-                all_present = True
-                for ep in season.get("episodes", []):
-                    sn, en = season["season"], ep["episode"]
-                    present = (sn, en) in emby_episodes
-                    air = ep.get("air_date", "")
-
-                    if present:
-                        ep["status"] = "present"
-                        langs = emby_episodes.get((sn, en)) or []
-                        if langs:
-                            ep["audio_languages"] = langs
-                        else:
-                            ep.pop("audio_languages", None)
-                    else:
-                        ep.pop("audio_languages", None)
-                        if air and air > today:
-                            ep["status"] = "upcoming"
-                            u_count += 1
-                            all_present = False
-                        else:
-                            ep["status"] = "missing"
-                            m_count += 1
-                            all_present = False
-
-                season["all_present"] = all_present
-                season["episode_count_emby"] = sum(1 for e in season["episodes"] if e["status"] == "present")
+            m_count, u_count = _restamp_cached_seasons(cached, emby_episodes, today)
 
             cached["missing_count"] = m_count
             cached["upcoming_count"] = u_count
@@ -155,16 +191,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
             if m_count > 0 or u_count > 0:
                 updated_series.append(cached)
 
-        # Analyze new series
-        for tid in new_ids:
-            try:
-                a = await _analyze_one(db, emby_by_tmdb[tid])
-                if a:
-                    updated_series.append(a)
-            except EmbyUnavailable:
-                raise
-            except Exception as e:
-                logger.error("Error analyzing new series TMDB#%s: %s", tid, e)
+        updated_series += await _analyze_newcomers(db, emby_by_tmdb, new_ids)
 
         updated_series = dedupe_by_tmdb(updated_series)
         updated_series.sort(key=lambda x: x["missing_count"], reverse=True)
