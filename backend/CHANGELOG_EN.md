@@ -27,6 +27,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - News — each row type translated in the list.
+- News — a refused save says why, and the window stays open to fix it.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — header names the page, bar lasts as long as the message, full message on small phones.
 - Labels — colons placed right in English and French.

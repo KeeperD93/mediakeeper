@@ -4658,7 +4658,12 @@
         "deleteButton": "Delete",
         "confirmDelete": "Permanently delete this news entry?",
         "editMode": "Edit news entry",
-        "editSave": "Save"
+        "editSave": "Save",
+        "errors": {
+          "start_at_must_precede_end_at": "The end date must come after the start date.",
+          "validation_failed": "The title and the content are both required.",
+          "not_found": "This news item no longer exists."
+        }
       },
       "req": {
         "title": "Requests",

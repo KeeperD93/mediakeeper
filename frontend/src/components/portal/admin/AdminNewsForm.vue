@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay" @click.self="$emit('close')">
+    <div class="pt-popup-overlay" @click.self="close">
       <div class="pt-popup pt-popup--md">
         <div class="pt-popup-header">
           <h2>{{ formTitle }}</h2>
@@ -8,7 +8,8 @@
             class="pt-popup-close"
             type="button"
             :aria-label="$t('common.close')"
-            @click="$emit('close')"
+            :disabled="busy"
+            @click="close"
           >
             <X :size="14" />
           </button>
@@ -32,9 +33,14 @@
             <input v-model="form.pinned" type="checkbox" />
             <span>{{ $t('portal.admin.news.pinnedLabel') }}</span>
           </label>
+          <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
         </div>
         <div class="pt-popup-footer">
-          <button class="pt-btn pt-btn--primary" :disabled="!form.title.trim()" @click="onSubmit">
+          <button
+            class="pt-btn pt-btn--primary"
+            :disabled="busy || !form.title.trim()"
+            @click="onSubmit"
+          >
             {{ submitLabel }}
           </button>
         </div>
@@ -53,6 +59,9 @@ import { NEWS_TYPE } from '@/constants/dailyDigest'
 const props = defineProps({
   initial: { type: Object, default: null },
   editingId: { type: [Number, null], default: null },
+  // The server's reason for turning the last save down, worded by the parent.
+  errorMessage: { type: String, default: '' },
+  busy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'submit'])
 
@@ -99,6 +108,11 @@ function hydrate(source) {
 }
 
 watch(() => props.initial, hydrate, { immediate: true })
+
+function close() {
+  if (props.busy) return
+  emit('close')
+}
 
 function onSubmit() {
   emit('submit', {
@@ -153,6 +167,19 @@ function onSubmit() {
   font-size: var(--text-md);
   cursor: pointer;
 }
+.pt-popup-close:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.pt-form-error {
+  background: rgb(var(--color-error-rgb), 0.15);
+  border: 1px solid rgb(var(--color-error-rgb), 0.4);
+  border-radius: var(--radius-sm);
+  color: var(--color-error-soft);
+  font-size: var(--text-sm);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
 .pt-popup-body {
   padding: 1rem 1.5rem;
 }
@@ -202,5 +229,9 @@ function onSubmit() {
 .pt-btn--primary {
   background: var(--accent);
   color: var(--text-primary);
+}
+.pt-btn:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
 }
 </style>

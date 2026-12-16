@@ -4658,7 +4658,12 @@
         "deleteButton": "Supprimer",
         "confirmDelete": "Supprimer définitivement cette actualité ?",
         "editMode": "Modifier l'actualité",
-        "editSave": "Enregistrer"
+        "editSave": "Enregistrer",
+        "errors": {
+          "start_at_must_precede_end_at": "La date de fin doit être après la date de début.",
+          "validation_failed": "Le titre et le contenu sont obligatoires.",
+          "not_found": "Cette actualité n'existe plus."
+        }
       },
       "req": {
         "title": "Demandes",
