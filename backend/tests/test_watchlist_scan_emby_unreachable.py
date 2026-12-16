@@ -15,6 +15,7 @@ import httpx
 import pytest
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
+from core.security import create_access_token
 from services.settings import get_watchlist_data, set_watchlist_data
 from services.watchlist_scanner import _state
 from services.watchlist_scanner import scan as scan_mod
@@ -226,3 +227,33 @@ async def test_the_background_scan_swallows_the_outage_without_a_stack_trace(db_
     warnings = [r for r in caplog.records if r.levelname == "WARNING"]
     assert any(EMBY_UNREACHABLE in r.getMessage() for r in warnings)
     assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
+# --- The route: the code the screen reads ----------------------------------
+
+def _csrf_headers(client):
+    return {"x-csrf-token": client.cookies.get("mk_csrf", ""), "origin": "http://test"}
+
+
+async def _admin_client(raw_client, admin_user):
+    raw_client.cookies.set(
+        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+    )
+    await raw_client.get("/api/auth/me")
+    return raw_client
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route, target", [
+    ("/api/watchlist/scan/refresh", "api.watchlist.incremental_scan"),
+    ("/api/watchlist/scan/full", "api.watchlist.full_scan"),
+])
+async def test_the_scan_routes_name_the_outage_to_the_screen(raw_client, admin_user, route, target):
+    """The toast reads this code: pin it, or the screen quietly goes generic."""
+    client = await _admin_client(raw_client, admin_user)
+
+    with patch(target, new=AsyncMock(side_effect=EmbyUnavailable(EMBY_UNREACHABLE))):
+        resp = await client.post(route, headers=_csrf_headers(client))
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == EMBY_UNREACHABLE
