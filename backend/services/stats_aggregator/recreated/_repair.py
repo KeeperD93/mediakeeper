@@ -18,6 +18,13 @@ import logging
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.stats_repair import (
+    EPISODE_NOT_FOUND,
+    LOOKUP_FAILED,
+    MOVIE_NOT_FOUND,
+    NOTHING_TO_MATCH_ON,
+    SERIES_NOT_FOUND,
+)
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
@@ -104,11 +111,11 @@ async def _pair_one(client, url: str, api_key: str, row, caches: _Caches) -> tup
             )
         series_id = caches.series[row.series_name]
         if not series_id:
-            return None, "series_not_found"
+            return None, SERIES_NOT_FOUND
         if series_id not in caches.episodes:
             caches.episodes[series_id] = await _episode_ids(client, url, api_key, series_id)
         new_id = caches.episodes[series_id].get((row.season_number, row.episode_number))
-        return (new_id, "") if new_id else (None, "episode_not_found")
+        return (new_id, "") if new_id else (None, EPISODE_NOT_FOUND)
 
     if row.item_type == "Movie" and row.item_name:
         if row.item_name not in caches.movies:
@@ -116,9 +123,9 @@ async def _pair_one(client, url: str, api_key: str, row, caches: _Caches) -> tup
                 client, url, api_key, row.item_name, "Movie",
             )
         new_id = caches.movies[row.item_name]
-        return (new_id, "") if new_id else (None, "movie_not_found")
+        return (new_id, "") if new_id else (None, MOVIE_NOT_FOUND)
 
-    return None, "nothing_to_match_on"
+    return None, NOTHING_TO_MATCH_ON
 
 
 async def _pair_orphans(client, url: str, api_key: str, orphans: list) -> tuple[dict, list, list, _Caches]:
@@ -134,7 +141,7 @@ async def _pair_orphans(client, url: str, api_key: str, orphans: list) -> tuple[
             new_id, reason = await _pair_one(client, url, api_key, row, caches)
         except Exception as exc:  # noqa: BLE001 -- best-effort per row, keep pairing the rest
             logger.warning("[RECREATED] lookup failed for %s: %s", row.item_id, exc)
-            new_id, reason = None, "lookup_failed"
+            new_id, reason = None, LOOKUP_FAILED
         if not new_id:
             skipped.append({"item_id": row.item_id, "title": title, "reason": reason})
             continue

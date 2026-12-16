@@ -13,6 +13,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
 - Actualités — donner une image à une actualité en collant son adresse, avec aperçu.
+- Statistiques — Outils : rattacher l'historique d'un titre recréé après un renommage de dossier.
 - Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.

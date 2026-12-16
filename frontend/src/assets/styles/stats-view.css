@@ -167,3 +167,116 @@
     padding: 12px 16px 24px;
   }
 }
+
+/* Tools tab cards — moved out of the tab component so its sub-components
+   (the recreated-titles card) share one look, scoped by the page root. */
+.cinema-stats .tools-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.cinema-stats .tool-card {
+  padding: var(--space-5);
+}
+/* Grid cards share a row height; the text takes the spare room so the
+   status and the action sit at the bottom-left. */
+.cinema-stats .tools-grid > .tool-card {
+  display: flex;
+  flex-direction: column;
+}
+.cinema-stats .tools-grid > .tool-card > .tool-desc {
+  flex-grow: 1;
+}
+.cinema-stats .tool-action {
+  align-self: flex-start;
+}
+.cinema-stats .tool-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  margin-bottom: var(--space-2-5);
+}
+.cinema-stats .tool-title {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-primary);
+  margin: 0;
+}
+.cinema-stats .tool-desc {
+  font-size: var(--text-2xs);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-5);
+  line-height: var(--lh-normal);
+}
+.cinema-stats .tool-btn-accent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3-5);
+  border-radius: var(--radius-btn);
+  font-size: var(--text-xs);
+  font-weight: var(--font-regular);
+  background: rgb(var(--accent-rgb), 0.15);
+  color: var(--accent-400);
+  border: var(--border-width-thin) solid rgb(var(--accent-rgb), 0.2);
+  cursor: pointer;
+  transition: var(--transition-bg);
+}
+/* The file input is visually hidden but focusable: the label shows its focus. */
+.cinema-stats .tool-btn-accent:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.cinema-stats .tool-btn-accent:has(:disabled) {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.cinema-stats .tool-status {
+  margin-bottom: var(--space-2-5);
+  font-size: var(--text-2xs);
+  padding: var(--space-2) var(--space-2-5);
+  border-radius: var(--radius-sm);
+}
+.cinema-stats .tool-status.info {
+  background: rgb(var(--accent-rgb), 0.1);
+  color: var(--accent-400);
+}
+.cinema-stats .tool-status.ok {
+  background: rgb(var(--color-success-rgb), 0.1);
+  color: var(--color-success);
+}
+.cinema-stats .tool-status.err {
+  background: rgb(var(--color-error-rgb), 0.1);
+  color: var(--color-error);
+}
+
+.cinema-stats .tool-ico-accent {
+  color: var(--accent-500);
+}
+.cinema-stats .tool-ico-danger {
+  color: var(--color-error);
+}
+.cinema-stats .tool-card-excl {
+  margin-top: var(--space-3-5);
+}
+@media (max-width: 1280px) {
+  .cinema-stats .tools-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 768px) {
+  .cinema-stats .tools-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Touch targets ≥ 44px on mobile for the tool actions. */
+@media (max-width: 767px) {
+  .cinema-stats .tool-action {
+    min-height: var(--touch-target);
+  }
+}
+@media (hover: hover) {
+  .cinema-stats .tool-btn-accent:hover:not(:has(:disabled)) {
+    background: rgb(var(--accent-rgb), 0.25);
+  }
+}

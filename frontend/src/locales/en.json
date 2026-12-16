@@ -760,6 +760,26 @@
       "errNoSource": "No active media source.",
       "errNoConfig": "Incomplete Emby configuration."
     },
+    "recreated": {
+      "title": "Titles the media server recreated",
+      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. This tool relinks it. Checking changes nothing.",
+      "look": "Check",
+      "relink": "Relink the history",
+      "found": "{n} title to relink | {n} titles to relink",
+      "none": "No recreated title: the history is up to date.",
+      "skipped": "{n} title left aside | {n} titles left aside",
+      "confirmTitle": "Relink the history?",
+      "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles and pauses are kept.",
+      "done": "History relinked: {rows} row(s) updated.",
+      "errLookup": "The media server did not answer: nothing was changed.",
+      "reasons": {
+        "series_not_found": "series not found, or several series carry that name",
+        "episode_not_found": "episode missing from the new listing, or listed twice",
+        "movie_not_found": "film not found, or several films carry that name",
+        "nothing_to_match_on": "neither a series name nor a title on record",
+        "lookup_failed": "the media server did not answer for this title"
+      }
+    },
     "episodeGenres": {
       "title": "Episode genres",
       "desc": "Fills in the episodes recorded without a genre with the genre of their series. Applied automatically on refresh; this button forces an immediate repair.",

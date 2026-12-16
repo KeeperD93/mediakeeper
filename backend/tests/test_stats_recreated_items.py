@@ -258,3 +258,49 @@ async def test_no_media_source_answers_its_code(db_session):
         out = await repair_recreated_items(db_session)
 
     assert out == {"error": "no_active_media_source"}
+@pytest.mark.asyncio
+async def test_the_admin_endpoint_reports_without_touching_anything(authed_client, db_session):
+    db_session.add(_episode("k1", "old-1", 1, 1))
+    await db_session.commit()
+    client = _client(
+        alive=("new-1", "series-new"),
+        series=({"Id": "series-new", "Name": "Test-Series"},),
+        episodes=({"Id": "new-1", "ParentIndexNumber": 1, "IndexNumber": 1},),
+        names={"series-new": "Test-Series"},
+    )
+
+    with patch(SOURCE, AsyncMock(return_value=EMBY)), patch(CLIENT, return_value=client):
+        res = await authed_client.post("/api/stats/migrate/recreated-items", json={"apply": False})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert (body["candidates"], body["paired"], body["applied"]) == (1, 1, False)
+    assert body["details"][0]["new_item_id"] == "new-1"
+    assert (await db_session.execute(select(PlaybackSession.item_id))).scalar_one() == "old-1"
+
+
+@pytest.mark.asyncio
+async def test_the_admin_endpoint_applies_when_asked(authed_client, db_session):
+    db_session.add(_episode("k1", "old-1", 1, 1))
+    await db_session.commit()
+    client = _client(
+        alive=("new-1", "series-new"),
+        series=({"Id": "series-new", "Name": "Test Series"},),
+        episodes=({"Id": "new-1", "ParentIndexNumber": 1, "IndexNumber": 1},),
+        names={"series-new": "Test Series"},
+    )
+
+    with patch(SOURCE, AsyncMock(return_value=EMBY)), patch(CLIENT, return_value=client):
+        res = await authed_client.post("/api/stats/migrate/recreated-items", json={"apply": True})
+
+    assert res.json()["applied"] is True
+    assert (await db_session.execute(select(PlaybackSession.item_id))).scalar_one() == "new-1"
+
+
+@pytest.mark.asyncio
+async def test_the_admin_endpoint_refuses_an_unknown_field(authed_client):
+    res = await authed_client.post(
+        "/api/stats/migrate/recreated-items", json={"apply": True, "force": True},
+    )
+
+    assert res.status_code == 422

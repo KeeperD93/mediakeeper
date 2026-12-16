@@ -13,6 +13,7 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - News — pin a news item, flagged in the list.
 - News — give a news item an image by pasting its address, with a preview.
+- Statistics — Tools: relink the history of a title recreated after a folder rename.
 - Debug tools — watch XP recalculation, with a preview and a backup.
 - XP events — a bonus can be limited to the titles of chosen libraries.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
