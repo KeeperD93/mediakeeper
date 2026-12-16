@@ -28,6 +28,10 @@
           <input v-model="form.start_at" type="datetime-local" class="pt-input" />
           <label>{{ $t('portal.admin.news.endAtLabel') }}</label>
           <input v-model="form.end_at" type="datetime-local" class="pt-input" />
+          <label class="pt-check-row">
+            <input v-model="form.pinned" type="checkbox" />
+            <span>{{ $t('portal.admin.news.pinnedLabel') }}</span>
+          </label>
         </div>
         <div class="pt-popup-footer">
           <button class="pt-btn pt-btn--primary" :disabled="!form.title.trim()" @click="onSubmit">
@@ -57,6 +61,7 @@ const form = reactive({
   title: '',
   content: '',
   type: 'announcement',
+  pinned: false,
   start_at: '',
   end_at: '',
 })
@@ -86,6 +91,7 @@ function hydrate(source) {
   form.title = source?.title || ''
   form.content = source?.content || ''
   form.type = source?.type || 'announcement'
+  form.pinned = Boolean(source?.pinned)
   form.start_at = toLocalInput(source?.start_at)
   form.end_at = toLocalInput(source?.end_at)
 }
@@ -97,6 +103,7 @@ function onSubmit() {
     title: form.title,
     content: form.content,
     type: form.type,
+    pinned: form.pinned,
     start_at: toIso(form.start_at),
     end_at: toIso(form.end_at),
   })
@@ -152,6 +159,21 @@ function onSubmit() {
   font-size: var(--text-sm);
   color: var(--text-muted);
   margin: 0.75rem 0 0.25rem;
+}
+/* Beats ``.pt-popup-body label`` (block, muted) without !important. */
+.pt-popup-body .pt-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  min-height: var(--touch-target);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+@media (min-width: 768px) {
+  .pt-popup-body .pt-check-row {
+    min-height: auto;
+  }
 }
 .pt-input {
   width: 100%;

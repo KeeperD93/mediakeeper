@@ -11,6 +11,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ## [Unreleased]
 
 ### Added
+- Actualités — épingler une actualité, repérée dans la liste.
 - Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
@@ -25,6 +26,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 
 ### Fixed
+- Actualités — type de chaque ligne traduit dans la liste.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — en-tête au nom de la page, barre à la bonne durée, message entier sur petits téléphones.
 - Textes — deux-points à la bonne place en français et en anglais.

@@ -4650,6 +4650,8 @@
       "news": {
         "startAtLabel": "Start date (optional)",
         "endAtLabel": "End date (optional)",
+        "pinnedLabel": "Pin this news item",
+        "pinnedBadge": "Pinned",
         "scheduledBadge": "Scheduled",
         "expiredBadge": "Expired",
         "editButton": "Edit",

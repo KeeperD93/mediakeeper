@@ -9,8 +9,13 @@
 
     <div class="pt-admin-table">
       <div v-for="n in news" :key="n.id" class="pt-news-row">
-        <span class="pt-news-badge-mini" :class="`pt-badge--${n.type}`">{{ n.type }}</span>
+        <span class="pt-news-badge-mini" :class="`pt-badge--${n.type}`">
+          {{ $t(`portal.news.types.${n.type}`) }}
+        </span>
         <span class="pt-news-title">{{ n.title }}</span>
+        <span v-if="n.pinned" class="pt-news-schedule pt-news-schedule--pinned">
+          {{ $t('portal.admin.news.pinnedBadge') }}
+        </span>
         <span
           v-if="scheduleState(n) === 'scheduled'"
           class="pt-news-schedule pt-news-schedule--scheduled"
@@ -204,6 +209,10 @@ onMounted(() => fetchNews(true, { admin: true }))
 .pt-news-schedule--scheduled {
   background: rgb(var(--accent-rgb), 0.15);
   color: var(--accent-300);
+}
+.pt-news-schedule--pinned {
+  background: rgb(var(--color-premium-rgb), 0.2);
+  color: var(--color-premium);
 }
 .pt-news-schedule--expired {
   background: var(--bg-tertiary);
