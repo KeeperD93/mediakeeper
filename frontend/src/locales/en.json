@@ -762,7 +762,7 @@
     },
     "recreated": {
       "title": "Titles the media server recreated",
-      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. This tool relinks it. Checking changes nothing.",
+      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh; here, Check shows what would move, without changing anything.",
       "look": "Check",
       "relink": "Relink the history",
       "found": "{n} title to relink | {n} titles to relink",

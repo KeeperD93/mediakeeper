@@ -762,7 +762,7 @@
     },
     "recreated": {
       "title": "Titres recréés par le serveur média",
-      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Cet outil le rattache. Vérifier ne change rien.",
+      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement ; ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
       "look": "Vérifier",
       "relink": "Rattacher l'historique",
       "found": "{n} titre à rattacher | {n} titres à rattacher",

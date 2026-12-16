@@ -12,6 +12,7 @@ from services.logs import fetch_and_store_emby_logs
 from services.scheduler import init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
 from services.stats_aggregator import repair_episode_genres
+from services.stats_aggregator.recreated import repair_recreated_items
 from services.stats_collector import (
     POLL_INTERVAL_SECONDS,
     WATCH_XP_CATCH_UP_SECONDS,
@@ -115,9 +116,14 @@ class BackgroundTaskManager:
 
     async def _library_cache_pass(self):
         """Refresh the library cache, then heal the history it lets us read:
-        library names, and the genres of episodes stored without any."""
+        titles the server recreated, library names, and the genres of episodes
+        stored without any.
+
+        The relink runs first: once the rows point at ids the server still
+        knows, the genre pass can read those titles from it."""
         async with AsyncSession(self._engine, expire_on_commit=False) as session:
             await refresh_library_cache(session)
+            await repair_recreated_items(session, apply=True)
             await repair_episode_genres(session)
 
     async def _periodic_library_cache(self):

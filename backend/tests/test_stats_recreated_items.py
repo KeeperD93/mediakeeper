@@ -304,3 +304,29 @@ async def test_the_admin_endpoint_refuses_an_unknown_field(authed_client):
     )
 
     assert res.status_code == 422
+@pytest.mark.asyncio
+async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
+    """The periodic library pass applies the relink, and does it first: the
+    genre pass that follows reads titles the server can still answer about.
+    """
+    from services import background_tasks as bg
+
+    calls = []
+
+    def record(name):
+        """A stand-in that notes it ran, in order, with its keyword arguments."""
+        async def ran(_session, **kwargs):
+            calls.append((name, kwargs))
+
+        return ran
+
+    with patch.object(bg, "AsyncSession") as session_cls, \
+         patch.object(bg, "refresh_library_cache", record("refresh")), \
+         patch.object(bg, "repair_recreated_items", record("relink")), \
+         patch.object(bg, "repair_episode_genres", record("genres")):
+        session_cls.return_value.__aenter__ = AsyncMock(return_value=object())
+        session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+        await bg.BackgroundTaskManager(object())._library_cache_pass()
+
+    assert [name for name, _ in calls] == ["refresh", "relink", "genres"]
+    assert dict(calls)["relink"] == {"apply": True}
