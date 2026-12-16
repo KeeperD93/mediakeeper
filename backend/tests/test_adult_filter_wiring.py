@@ -199,3 +199,57 @@ async def test_detail_marks_explicit_wording_as_adult(monkeypatch, db_session):
 @pytest.mark.asyncio
 async def test_detail_keeps_a_normal_title_clean(monkeypatch, db_session):
     assert await _detail_is_adult(monkeypatch, db_session, _detail_payload()) is False
+
+
+@pytest.mark.asyncio
+async def test_list_cache_separates_viewers_who_hide_from_those_who_do_not(db_session):
+    """The list cache keys on include_adult, so one viewer's results can
+    never be served to a viewer with the opposite preference."""
+    from services.portal.discover_lists import get_popular_movies
+
+    get_popular_movies._cache.invalidate()
+    try:
+        with patch("services.portal.discover_lists.get_external_client",
+                   return_value=_tmdb_page(_LEAKY_RESULTS)), \
+             patch("services.portal.discover_lists._get_tmdb_key",
+                   new=AsyncMock(return_value="k")), \
+             patch("services.portal.discover_lists.resolve_runtimes", new=AsyncMock()):
+            shown = await get_popular_movies(db_session, 1, include_adult=True)
+            hidden = await get_popular_movies(db_session, 1, include_adult=False)
+    finally:
+        get_popular_movies._cache.invalidate()
+
+    assert [i["tmdb_id"] for i in shown] == [1, 2, 3, 4]
+    assert [i["tmdb_id"] for i in hidden] == [1]
+
+
+@pytest.mark.asyncio
+async def test_request_guard_asks_tmdb_once(db_session, monkeypatch):
+    """The guard reads the item and its keywords in a single upstream call,
+    so the added nets cost nothing per request."""
+    from services import tmdb
+
+    calls: list[dict] = []
+
+    class _CountingClient:
+        async def get(self, url, *, params=None, headers=None):
+            calls.append({"url": url, "params": params})
+            resp = MagicMock()
+            resp.status_code = 200
+            resp.json = MagicMock(return_value={
+                "id": 1, "title": "Test Movie", "original_title": "Test Movie",
+                "overview": "A drama.", "adult": False,
+                "genres": [{"id": 18, "name": "Drama"}],
+                "keywords": {"keywords": [{"id": 198385}]},
+            })
+            return resp
+
+    monkeypatch.setattr(tmdb, "_get_tmdb_key", AsyncMock(return_value="k"))
+    monkeypatch.setattr(tmdb, "get_external_client", lambda: _CountingClient())
+
+    signals = await tmdb.get_adult_signals("movie", 1, db_session, strict=True)
+
+    assert len(calls) == 1
+    assert calls[0]["params"] == {"append_to_response": "keywords"}
+    assert signals["keyword_ids"] == {198385}
+    assert signals["genres"] == [18]
