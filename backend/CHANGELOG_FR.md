@@ -28,6 +28,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Fixed
 - Actualités — type de chaque ligne traduit dans la liste.
+- Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
 - Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.
 - Actualités — une suppression qui échoue le dit, au lieu d'annoncer une réussite.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.

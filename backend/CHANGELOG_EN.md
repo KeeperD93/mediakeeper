@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - News — each row type translated in the list.
+- Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.
 - News — a failed deletion says so instead of announcing success.
 - XP bar — same percentage in today's digest and the profile.
