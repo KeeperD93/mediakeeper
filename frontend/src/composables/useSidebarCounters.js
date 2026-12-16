@@ -20,10 +20,19 @@ const sharedData = reactive({
   sessions: [],
 })
 
-// Immediate retrieval from cache for instant display
+const CACHE_KEY = 'mk_sidebar_counters'
+// How long a cached count may still be shown before the first poll answers.
+// Past it, an empty badge beats a number from a page opened hours ago.
+const CACHE_MAX_AGE_MS = 120_000
+
+// Immediate retrieval from cache for instant display, while it can still be true
 try {
-  const cached = sessionStorage.getItem('mk_sidebar_counters')
-  if (cached) Object.assign(counters, JSON.parse(cached))
+  const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null')
+  if (cached && Date.now() - (cached.at || 0) <= CACHE_MAX_AGE_MS) {
+    counters.duplicates = cached.duplicates || 0
+    counters.watchlistMissing = cached.watchlistMissing || 0
+    counters.activeSessions = cached.activeSessions || 0
+  }
 } catch {
   /* silent: corrupted sessionStorage cache → keep defaults */
 }
@@ -44,22 +53,20 @@ async function fetchCounters(api) {
       api.apiGet('/api/duplicates/ignored').catch(() => null),
     ])
 
-    if (Array.isArray(duplicates)) {
-      const ignoredKeys = new Set((Array.isArray(ignored) ? ignored : []).map(i => i.key))
-      counters.duplicates = duplicates.filter(
-        item => !ignoredKeys.has(`${item.id}_${item.sources.length}`),
-      ).length
-    }
-    if (watchlist) {
-      counters.watchlistMissing = watchlist?.total_missing || 0
-    }
-    if (Array.isArray(sessions)) {
-      sharedData.sessions = sessions
-      counters.activeSessions = sessions.filter(x => x.is_playing || x.is_paused).length
-    }
+    // A call that did not answer clears its own counter: an empty badge says
+    // nothing, the number from before the outage says something false. The
+    // duplicates count needs both of its calls to mean anything.
+    const ignoredKeys = Array.isArray(ignored) ? new Set(ignored.map(i => i.key)) : null
+    counters.duplicates =
+      Array.isArray(duplicates) && ignoredKeys
+        ? duplicates.filter(item => !ignoredKeys.has(`${item.id}_${item.sources.length}`)).length
+        : 0
+    counters.watchlistMissing = watchlist?.total_missing || 0
+    sharedData.sessions = Array.isArray(sessions) ? sessions : []
+    counters.activeSessions = sharedData.sessions.filter(x => x.is_playing || x.is_paused).length
 
     try {
-      sessionStorage.setItem('mk_sidebar_counters', JSON.stringify(counters))
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ...counters, at: Date.now() }))
     } catch {
       /* silent: sessionStorage quota/privacy mode */
     }

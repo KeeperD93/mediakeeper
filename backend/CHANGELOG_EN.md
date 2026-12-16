@@ -29,6 +29,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
+- Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.
