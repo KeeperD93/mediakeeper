@@ -4,6 +4,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.watchlist import CALENDAR_KEY_PREFIX
 from services.settings import get_watchlist_data, set_watchlist_data
 
 from ._emby import _get_all_emby_series
@@ -19,7 +20,7 @@ async def get_calendar(db: AsyncSession, year: int, month: int) -> list[dict]:
     if cache_key in _calendar_cache:
         return _calendar_cache[cache_key]
 
-    raw = await get_watchlist_data(db, f"calendar.{cache_key}")
+    raw = await get_watchlist_data(db, f"{CALENDAR_KEY_PREFIX}{cache_key}")
     if raw:
         try:
             items = json.loads(raw)
@@ -30,7 +31,7 @@ async def get_calendar(db: AsyncSession, year: int, month: int) -> list[dict]:
 
     items = await _build_calendar(db, year, month)
     _calendar_cache[cache_key] = items
-    await set_watchlist_data(db, f"calendar.{cache_key}", json.dumps(items))
+    await set_watchlist_data(db, f"{CALENDAR_KEY_PREFIX}{cache_key}", json.dumps(items))
     return items
 
 
@@ -39,7 +40,7 @@ async def refresh_calendar_month(db: AsyncSession, year: int, month: int):
     cache_key = f"{year}-{month:02d}"
     items = await _build_calendar(db, year, month)
     _calendar_cache[cache_key] = items
-    await set_watchlist_data(db, f"calendar.{cache_key}", json.dumps(items))
+    await set_watchlist_data(db, f"{CALENDAR_KEY_PREFIX}{cache_key}", json.dumps(items))
     return items
 
 

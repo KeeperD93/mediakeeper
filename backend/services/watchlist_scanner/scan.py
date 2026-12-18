@@ -7,6 +7,7 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.background_jobs import SCAN_FAILED
+from constants.watchlist import SCAN_RESULTS_KEY
 from services.settings import set_watchlist_data
 
 from . import _state
@@ -57,7 +58,7 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
         data = {"series": results, "total_missing": total_m, "total_upcoming": total_u,
                 "scan_time": time.time()}
 
-        await set_watchlist_data(db, "scan_results", json.dumps(data))
+        await set_watchlist_data(db, SCAN_RESULTS_KEY, json.dumps(data))
         _state.set_cache(data)
         logger.info("[WATCHLIST] Scan complete : %s series, %s missing, %s upcoming", len(results), total_m, total_u)
         _state.finish_scan()
@@ -201,7 +202,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
         data = {"series": updated_series, "total_missing": total_m, "total_upcoming": total_u,
                 "scan_time": time.time()}
 
-        await set_watchlist_data(db, "scan_results", json.dumps(data))
+        await set_watchlist_data(db, SCAN_RESULTS_KEY, json.dumps(data))
         _state.set_cache(data)
 
         logger.info("[WATCHLIST] Incremental: +%s new, -%s removed, %s missing", len(new_ids), len(removed_ids), total_m)

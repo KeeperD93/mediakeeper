@@ -913,11 +913,6 @@
     "C901": 1
   },
   "backend/services/watchlist_scanner/scan.py": {
-    "C901": 1,
-    "DTZ011": 1,
-    "PLR0915": 1
-  },
-  "backend/services/watchlist_tracking.py": {
-    "I001": 1
+    "DTZ011": 1
   }
 }
