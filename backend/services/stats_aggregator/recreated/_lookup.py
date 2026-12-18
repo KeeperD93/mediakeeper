@@ -1,5 +1,5 @@
-"""What the media server answers about a title: which ids are still live, and
-which title now carries a given name."""
+"""What the media server answers about a title: which ids are still live, which
+title now carries a given name, and which episodes a series now holds."""
 import re
 from dataclasses import dataclass, field
 
