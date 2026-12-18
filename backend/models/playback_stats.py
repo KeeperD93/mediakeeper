@@ -1,7 +1,18 @@
-from sqlalchemy import (
-    JSON, BigInteger, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint,
-)
 from datetime import datetime, timezone
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
+
 from models.base import Base
 
 
@@ -44,6 +55,10 @@ class PlaybackSession(Base):
     series_name   = Column(String(500), nullable=True)
     season_number = Column(Integer, nullable=True)
     episode_number= Column(Integer, nullable=True)
+    # The played file, without its folders: what a folder rename never changes,
+    # so the history of a title the server recreated can be paired back onto it.
+    # Empty on the plays recorded before it was kept.
+    file_name     = Column(String(500), nullable=True)
 
     library_name  = Column(String(200), nullable=True)
     client_name   = Column(String(200), nullable=True)

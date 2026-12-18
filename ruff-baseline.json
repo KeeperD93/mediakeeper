@@ -252,9 +252,6 @@
   "backend/models/notification_log.py": {
     "I001": 1
   },
-  "backend/models/playback_stats.py": {
-    "I001": 1
-  },
   "backend/models/portal/__init__.py": {
     "I001": 1
   },

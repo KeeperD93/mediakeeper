@@ -14,6 +14,7 @@ from services.settings import get_active_media_source
 from ._cache import _normalize_library_name
 from ._closure import _after_rows_closed
 from ._completions import record_completions
+from ._file_name import session_file_name
 from ._held_hours import HeldHours
 from ._measure import (
     FRESH_START_MAX_SECONDS,
@@ -75,6 +76,7 @@ async def _open_row(
         emby_session_key=key,
         user_id=user_id,
         item_id=item_id,
+        file_name=await session_file_name(session["NowPlayingItem"], item_id, url, api_key),
         library_name=library,
         position_ticks=position,
         started_at=now - timedelta(seconds=credit),
@@ -104,6 +106,10 @@ async def _refresh_metadata(
         )
         if row.library_name:
             logger.info("Session %s: library_name resolved → %s", row.session_key, row.library_name)
+    if not row.file_name:
+        row.file_name = await session_file_name(now_playing, row.item_id, url, api_key)
+        if row.file_name:
+            logger.info("Session %s: file name resolved → %s", row.session_key, row.file_name)
 
 
 def _is_leftover(lost: bool, position: int, previous: PlaybackSession | None) -> bool:

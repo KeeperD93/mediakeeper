@@ -1,10 +1,13 @@
-"""In-memory caches of the collector (library name, series genres) + normalization."""
+"""In-memory caches of the collector (library name, series genres, file name) + normalization."""
 
 _MAX_CACHE = 10_000
 _item_lib_cache: dict[str, str] = {}
 # Genres of a series, by Emby series id. "" means Emby answered that the series
 # has no genre — worth remembering, so it is not asked again at every poll.
 _series_genre_cache: dict[str, str] = {}
+# Name of the played file, by Emby item id. "" means Emby answered without any
+# path for it — remembered too, so the item is not asked again at every poll.
+_item_file_cache: dict[str, str] = {}
 
 
 def _normalize_library_name(name: str) -> str:
@@ -33,3 +36,7 @@ def _cache_lib(item_id: str, lib_name: str):
 
 def _cache_series_genres(series_id: str, genre_csv: str):
     _remember(_series_genre_cache, series_id, genre_csv)
+
+
+def _cache_item_file(item_id: str, file_name: str):
+    _remember(_item_file_cache, item_id, file_name)
