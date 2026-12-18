@@ -12,34 +12,13 @@ an episode's genres: the item itself is asked for it, once, and remembered.
 import logging
 
 from core.http_client import get_internal_client
+from services.emby.paths import item_file_name
 
 from ._cache import _cache_item_file, _item_file_cache
 
 logger = logging.getLogger("mediakeeper.stats.collector")
 
 _EMBY_TIMEOUT_SECONDS = 5.0
-
-
-def _basename(path: str | None) -> str:
-    """The file's own name, without its folders — the part a folder rename keeps.
-
-    The server answers with its own separator, which is not the container's: both
-    are cut, so a media server running on Windows stays readable from here.
-    """
-    if not path:
-        return ""
-    return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-
-
-def _path_of(item: dict) -> str:
-    """Where Emby says the file of this item sits.
-
-    Its first media source carries the path of what is really played; the item's
-    own ``Path`` answers for the titles Emby describes without media sources.
-    """
-    sources = item.get("MediaSources") or []
-    first = sources[0].get("Path") if sources else None
-    return first or item.get("Path") or ""
 
 
 async def _fetch_file_name(item_id: str, url: str, api_key: str) -> str | None:
@@ -62,7 +41,7 @@ async def _fetch_file_name(item_id: str, url: str, api_key: str) -> str | None:
         items = res.json().get("Items", [])
         if not items:  # the title is gone from Emby: no answer about its file
             return None
-        return _basename(_path_of(items[0]))
+        return item_file_name(items[0])
     except Exception as e:
         logger.warning("Error _fetch_file_name(%s): %s", item_id, e)
         return None
@@ -75,7 +54,7 @@ async def session_file_name(now_playing: dict, item_id: str, url: str, api_key: 
     one Emby reports without a path is remembered as such, so it costs one call
     and not one per poll. A session that already carries its path costs none.
     """
-    carried = _basename(_path_of(now_playing))
+    carried = item_file_name(now_playing)
     if carried:
         return carried
     if not item_id or not url:

@@ -58,7 +58,9 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
     return SimpleNamespace(get=AsyncMock(side_effect=get))
 
 
-def _episode(session_key, item_id, season, number, series_name="Test Series"):
+def _episode(session_key, item_id, season, number, series_name="Test Series", file_name=None):
+    """One play of an episode. ``file_name`` is None on the plays recorded before
+    the collector kept it."""
     return PlaybackSession(
         session_key=session_key,
         user_id="u1",
@@ -69,6 +71,7 @@ def _episode(session_key, item_id, season, number, series_name="Test Series"):
         series_name=series_name,
         season_number=season,
         episode_number=number,
+        file_name=file_name,
         library_name="Series",
     )
 

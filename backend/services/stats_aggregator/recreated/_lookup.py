@@ -1,6 +1,9 @@
 """What the media server answers about a title: which ids are still live, and
 which title now carries a given name."""
 import re
+from dataclasses import dataclass, field
+
+from services.emby.paths import item_file_name
 
 # Emby caps the ids it accepts on one /Items call; 200 keeps us well under it.
 ID_CHUNK = 200
@@ -64,26 +67,53 @@ async def _search_one(client, url: str, api_key: str, name: str, item_type: str)
     return hits[0] if len(hits) == 1 else None
 
 
-async def _episode_ids(
-    client, url: str, api_key: str, series_id: str,
-) -> dict[tuple[int | None, int | None], str]:
-    """``(season, episode) -> id`` for the series as the server holds it now."""
+@dataclass
+class Episodes:
+    """The episodes of one series, as the server holds them now.
+
+    Two ways in, because a rename leaves the file alone but the server may
+    renumber the specials: ``by_file`` pairs what ``by_number`` would misplace.
+    """
+
+    by_number: dict[tuple[int | None, int | None], str] = field(default_factory=dict)
+    by_file: dict[str, str] = field(default_factory=dict)
+
+
+def _drop_duplicates(found: dict, duplicates: set) -> None:
+    """Two episodes sharing a key cannot be told apart: drop both."""
+    for key in duplicates:
+        found.pop(key, None)
+
+
+async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episodes:
+    """The ids of the series' episodes, by number and by file name."""
     res = await client.get(
         f"{url}/Shows/{series_id}/Episodes",
-        params={"Limit": "500", "Fields": "ParentIndexNumber,IndexNumber"},
+        params={
+            "Limit": "500",
+            "Fields": "ParentIndexNumber,IndexNumber,Path,MediaSources",
+        },
         headers={"X-Emby-Token": api_key},
     )
     if res.status_code != 200:
         raise RuntimeError(f"episodes_http_{res.status_code}")
-    found: dict[tuple[int | None, int | None], str] = {}
-    duplicates: set[tuple[int | None, int | None]] = set()
+    episodes = Episodes()
+    twice_numbered: set[tuple[int | None, int | None]] = set()
+    twice_named: set[str] = set()
     for item in (res.json() or {}).get("Items", []):
-        key = (item.get("ParentIndexNumber"), item.get("IndexNumber"))
-        if key in found:
-            duplicates.add(key)
+        item_id = str(item.get("Id"))
+        number = (item.get("ParentIndexNumber"), item.get("IndexNumber"))
+        if number in episodes.by_number:
+            twice_numbered.add(number)
+        else:
+            episodes.by_number[number] = item_id
+        name = item_file_name(item)
+        if not name:
             continue
-        found[key] = str(item.get("Id"))
-    # Two episodes sharing a number cannot be told apart: drop both.
-    for key in duplicates:
-        found.pop(key, None)
-    return found
+        if name in episodes.by_file:
+            twice_named.add(name)
+        else:
+            episodes.by_file[name] = item_id
+    _drop_duplicates(episodes.by_number, twice_numbered)
+    _drop_duplicates(episodes.by_file, twice_named)
+    return episodes

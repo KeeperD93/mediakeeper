@@ -6,12 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from services.stats_collector._cache import _item_file_cache
-from services.stats_collector._file_name import (
-    _basename,
-    _fetch_file_name,
-    _path_of,
-    session_file_name,
-)
+from services.stats_collector._file_name import _fetch_file_name, session_file_name
 from services.stats_collector.collect import collect_active_sessions
 from tests._watch_measurement_helpers import T0, emby_session, poll, rows
 
@@ -35,33 +30,6 @@ def _fake_client(items, status_code=200):
 
 def _item(path="/media/Films/Test Movie (2026)/Test.Movie.mkv"):
     return {"Id": "MOVIE-1", "MediaSources": [{"Path": path}]}
-
-
-# ── _basename ───────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize(("path", "expected"), [
-    ("/media/Films/Test Movie/Test.Movie.mkv", "Test.Movie.mkv"),
-    ("D:\\Medias\\Series\\Test Series\\S01E01.mkv", "S01E01.mkv"),
-    ("/media/Films/Test Movie/", "Test Movie"),
-    ("Test.Movie.mkv", "Test.Movie.mkv"),
-    ("", ""),
-    (None, ""),
-])
-def test_only_the_file_itself_is_kept(path, expected):
-    """A folder rename changes everything but the last part: that is what we keep."""
-    assert _basename(path) == expected
-
-
-# ── _path_of ────────────────────────────────────────────────────────────────
-
-def test_the_media_source_carries_the_path_of_what_is_played():
-    assert _path_of({"MediaSources": [{"Path": "/a/b.mkv"}], "Path": "/other.mkv"}) == "/a/b.mkv"
-
-
-def test_the_item_answers_when_it_has_no_media_source():
-    assert _path_of({"Path": "/a/b.mkv"}) == "/a/b.mkv"
-    assert _path_of({"MediaSources": [{}], "Path": "/a/b.mkv"}) == "/a/b.mkv"
-    assert _path_of({}) == ""
 
 
 # ── session_file_name ───────────────────────────────────────────────────────

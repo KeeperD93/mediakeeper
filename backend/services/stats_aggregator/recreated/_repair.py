@@ -6,9 +6,10 @@ too. The history keeps the old id and the old name, so its rows fall out of
 reach: the same series shows up twice in the charts and the watched counters
 start over for it.
 
-The pairing leans on what a rename never changes — the season and episode
-numbers, and the title once stripped to its letters and digits. A title whose
-pairing is not certain is reported and never rewritten.
+The pairing leans on what a rename never changes: the name of the played file
+for the plays that kept one, the season and episode numbers for the others, and
+the title once stripped to its letters and digits. A title whose pairing is not
+certain is reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
@@ -19,7 +20,7 @@ periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.stats_repair import (
@@ -37,6 +38,7 @@ from models.playback_stats import (
 )
 from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._lookup import (
+    Episodes,
     _episode_ids,
     _known_ids,
     _search_one,
@@ -59,6 +61,9 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.series_name,
             PlaybackSession.season_number,
             PlaybackSession.episode_number,
+            # Aggregated, not grouped on: the plays of one title recorded before
+            # the file name was kept have none, and must not split the group.
+            func.max(PlaybackSession.file_name).label("file_name"),
         ).group_by(
             PlaybackSession.item_id,
             PlaybackSession.item_type,
@@ -106,7 +111,7 @@ class _Caches:
 
     def __init__(self) -> None:
         self.series: dict[str, str | None] = {}
-        self.episodes: dict[str, dict[tuple[int | None, int | None], str]] = {}
+        self.episodes: dict[str, Episodes] = {}
         self.movies: dict[str, str | None] = {}
 
 
@@ -122,7 +127,11 @@ async def _pair_one(client, url: str, api_key: str, row, caches: _Caches) -> tup
             return None, SERIES_NOT_FOUND
         if series_id not in caches.episodes:
             caches.episodes[series_id] = await _episode_ids(client, url, api_key, series_id)
-        new_id = caches.episodes[series_id].get((row.season_number, row.episode_number))
+        episodes = caches.episodes[series_id]
+        # The file name is certain; the numbers answer for the plays recorded
+        # before it was kept, and for a file the series no longer lists.
+        new_id = episodes.by_file.get(row.file_name) if row.file_name else None
+        new_id = new_id or episodes.by_number.get((row.season_number, row.episode_number))
         return (new_id, "") if new_id else (None, EPISODE_NOT_FOUND)
 
     if row.item_type == "Movie" and row.item_name:
