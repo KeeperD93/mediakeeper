@@ -18,6 +18,7 @@ import { useSettingsDraft } from '@/composables/portal/useSettingsDraft'
 const SETTINGS = {
   anonymize_requests: false,
   allow_adult_requests: false,
+  hide_genreless_titles: true,
   'requests.auto_cleanup_days': 0,
   'chat.retention_days': 365,
   hero_trend_count: 10,
@@ -54,6 +55,21 @@ describe('useSettingsDraft', () => {
     expect(apiPatch).toHaveBeenCalledWith('/api/portal/admin/settings', {
       anonymize_requests: true,
       hero_trend_count: 12,
+    })
+  })
+
+  it('keeps the no-genre net on by default and ships it when turned off', async () => {
+    const d = useSettingsDraft()
+    expect(d.draft.hide_genreless_titles).toBe(true)
+
+    await d.load()
+    expect(d.draft.hide_genreless_titles).toBe(true)
+    expect(d.dirty.value).toBe(false)
+
+    d.draft.hide_genreless_titles = false
+    await d.save()
+    expect(apiPatch).toHaveBeenCalledWith('/api/portal/admin/settings', {
+      hide_genreless_titles: false,
     })
   })
 

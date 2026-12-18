@@ -37,7 +37,7 @@ async def test_trending_uses_request_locale(client, db_session, monkeypatch):
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, page=1, *, language=None, include_adult=False):
+    async def _fake(db, page=1, *, language=None, include_adult=False, **kw):
         captured["language"] = language
         return []
 
@@ -52,7 +52,7 @@ async def test_trending_defaults_without_header(client, db_session, monkeypatch)
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, page=1, *, language=None, include_adult=False):
+    async def _fake(db, page=1, *, language=None, include_adult=False, **kw):
         captured["language"] = language
         return []
 
@@ -67,7 +67,7 @@ async def test_category_uses_request_locale(client, db_session, monkeypatch):
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, category, page=1, sort="popularity", language=None, include_adult=False):
+    async def _fake(db, category, page=1, sort="popularity", language=None, include_adult=False, **kw):
         captured["language"] = language
         return {"items": [], "page": page, "has_more": False}
 
@@ -173,7 +173,7 @@ async def test_videos_uses_request_locale(client, db_session, monkeypatch):
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, media_type, tmdb_id, *, language=None):
+    async def _fake(db, media_type, tmdb_id, *, language=None, **kw):
         captured["language"] = language
         return []
 
@@ -188,7 +188,7 @@ async def test_media_detail_uses_request_locale(client, db_session, monkeypatch)
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, media_type, tmdb_id, *, language=None):
+    async def _fake(db, media_type, tmdb_id, *, language=None, **kw):
         captured["language"] = language
         return {"title": "X", "recommendations": []}
 
@@ -203,7 +203,7 @@ async def test_media_detail_defaults_without_header(client, db_session, monkeypa
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, media_type, tmdb_id, *, language=None):
+    async def _fake(db, media_type, tmdb_id, *, language=None, **kw):
         captured["language"] = language
         return {"title": "X", "recommendations": []}
 
@@ -218,7 +218,7 @@ async def test_recommended_for_me_uses_request_locale(client, db_session, monkey
     await _auth(client, db_session)
     captured = {}
 
-    async def _reco(db, user, profile, *, locale=None):
+    async def _reco(db, user, profile, *, locale=None, **kw):
         captured["locale"] = locale
         return []
 
@@ -233,7 +233,7 @@ async def test_recommendations_full_uses_request_locale(client, db_session, monk
     await _auth(client, db_session)
     captured = {}
 
-    async def _reco(db, user, profile, *, locale=None):
+    async def _reco(db, user, profile, *, locale=None, **kw):
         captured["locale"] = locale
         return []
 
@@ -256,7 +256,7 @@ async def test_recommended_full_uses_request_locale(client, db_session, monkeypa
     await _auth(client, db_session)
     captured = {}
 
-    async def _reco(db, user, profile, *, locale=None):
+    async def _reco(db, user, profile, *, locale=None, **kw):
         captured["locale"] = locale
         return []
 
@@ -271,7 +271,7 @@ async def test_preferences_based_uses_request_locale(client, db_session, monkeyp
     await _auth(client, db_session)
     captured = {}
 
-    async def _fake(db, profile, page=1, *, locale=None):
+    async def _fake(db, profile, page=1, *, locale=None, **kw):
         captured["locale"] = locale
         return {"items": [], "page": page, "has_more": False}
 

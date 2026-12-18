@@ -1,5 +1,6 @@
 """Maintenance: remove library from cache, resolve series image, migrate library_name and episode genres."""
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,3 +68,29 @@ async def migrate_episode_genres(
     from services.stats_aggregator import repair_episode_genres
 
     return await repair_episode_genres(db, collect_details=True)
+
+
+class RecreatedItemsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: False only reports what would move; True rewrites the history rows.
+    apply: bool = False
+
+
+@router.post("/migrate/recreated-items")
+async def migrate_recreated_items(
+    data: RecreatedItemsRequest,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """Pair the history of titles the media server recreated with their new ids.
+
+    A folder rename makes the server drop a title and add it again under a new
+    internal id, leaving the rows recorded before the rename out of reach: the
+    charts then split that title in two. Thin wrapper over the shared repair
+    routine. Reports by default — the card shows what would move and the admin
+    decides — and requests the per-row ``details`` so the pairing can be read
+    before it is applied."""
+    from services.stats_aggregator.recreated import repair_recreated_items
+
+    return await repair_recreated_items(db, apply=data.apply, collect_details=True)

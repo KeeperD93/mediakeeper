@@ -8,6 +8,7 @@ from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import discover as disc_svc
+from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 
 router = APIRouter()
 
@@ -21,8 +22,10 @@ async def trending(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_trending(
         db, page, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -35,8 +38,10 @@ async def popular(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_popular_movies(
         db, page, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -49,8 +54,10 @@ async def popular_tv(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_popular_tv(
         db, page, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -63,8 +70,10 @@ async def top_rated(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_top_rated(
         db, page, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -76,8 +85,10 @@ async def oscars(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_oscar_winners(
         db, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -89,8 +100,10 @@ async def family(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_family(
         db, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -103,8 +116,10 @@ async def top_rated_year(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_top_rated_year(
         db, page, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}
 
 
@@ -122,6 +137,7 @@ async def by_provider(
         "items": await disc_svc.get_by_provider(
             db, provider_id, media_type, page, language=locale,
             include_adult=not bool(profile.hide_adult),
+            hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
         ),
     }
 
@@ -135,6 +151,8 @@ async def upcoming(
 ):
     _, profile = up
     include_adult = not bool(profile.hide_adult)
+    hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     return {"items": await disc_svc.get_upcoming(
         db, page, language=locale, include_adult=include_adult,
+        hide_genreless=hide_genreless,
     )}

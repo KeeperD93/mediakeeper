@@ -1,0 +1,93 @@
+"""Stand-in media server and history rows for the relink tests.
+
+Shared by the pairing tests and the store tests next door: both need a server
+that answers like the real one — a loose search, an episode listing, and the
+title it now reports for a series.
+"""
+import re
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from models.playback_stats import PlaybackSession
+from services.stats_aggregator.recreated import repair_recreated_items
+
+CLIENT = "services.stats_aggregator.recreated._repair.get_internal_client"
+SOURCE = "services.stats_aggregator.recreated._repair.get_active_media_source"
+EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "k"}
+
+
+def _loose(name):
+    """A title reduced to its letters and digits, as a loose search compares."""
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+
+
+def _answer(payload, status=200):
+    return SimpleNamespace(status_code=status, json=lambda: payload)
+
+
+def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
+    """Stand-in media server.
+
+    ``alive`` are the ids it still knows, ``series``/``movies`` what a search by
+    name returns, ``episodes`` the episode list of a series, ``names`` the title
+    it reports for a series id.
+    """
+    names = names or {}
+
+    async def get(endpoint, params=None, headers=None):
+        params = params or {}
+        if endpoint.endswith("/Items") and "Ids" in params:
+            asked = params["Ids"].split(",")
+            known = [i for i in asked if i in alive]
+            # A single id is also how the caller reads a series' current name.
+            if len(asked) == 1 and asked[0] in names:
+                return _answer({"Items": [{"Id": asked[0], "Name": names[asked[0]]}]})
+            return _answer({"Items": [{"Id": i} for i in known]})
+        if endpoint.endswith("/Items"):
+            wanted = params.get("IncludeItemTypes")
+            pool = series if wanted == "Series" else movies
+            # The real server searches loosely: asking for "Test Series"
+            # returns "Test-Series" (checked against the instance).
+            term = _loose(params.get("SearchTerm"))
+            hits = [i for i in pool if _loose(i["Name"]) == term]
+            return _answer({"Items": hits})
+        if "/Episodes" in endpoint:
+            return _answer({"Items": list(episodes)})
+        return _answer({}, status=404)
+
+    return SimpleNamespace(get=AsyncMock(side_effect=get))
+
+
+def _episode(session_key, item_id, season, number, series_name="Test Series", file_name=None):
+    """One play of an episode. ``file_name`` is None on the plays recorded before
+    the collector kept it."""
+    return PlaybackSession(
+        session_key=session_key,
+        user_id="u1",
+        user_name="User One",
+        item_id=item_id,
+        item_name=f"Episode {number}",
+        item_type="Episode",
+        series_name=series_name,
+        season_number=season,
+        episode_number=number,
+        file_name=file_name,
+        library_name="Series",
+    )
+
+
+def _movie(session_key, item_id, name="Test Movie"):
+    return PlaybackSession(
+        session_key=session_key,
+        user_id="u1",
+        user_name="User One",
+        item_id=item_id,
+        item_name=name,
+        item_type="Movie",
+        library_name="Movies",
+    )
+
+
+async def _run(db, client, **kwargs):
+    with patch(SOURCE, AsyncMock(return_value=EMBY)), patch(CLIENT, return_value=client):
+        return await repair_recreated_items(db, **kwargs)

@@ -11,11 +11,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ## [Unreleased]
 
 ### Added
+- Actualités — épingler une actualité, repérée dans la liste.
+- Actualités — donner une image à une actualité en collant son adresse, avec aperçu.
+- Statistiques — l'historique d'un titre recréé après un renommage est rattaché, seul ou à la demande.
 - Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
+- Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -25,6 +29,12 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 
 ### Fixed
+- Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
+- Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
+- Actualités — type de chaque ligne traduit dans la liste.
+- Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
+- Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.
+- Actualités — une suppression qui échoue le dit, au lieu d'annoncer une réussite.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — en-tête au nom de la page, barre à la bonne durée, message entier sur petits téléphones.
 - Textes — deux-points à la bonne place en français et en anglais.

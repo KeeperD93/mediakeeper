@@ -80,6 +80,7 @@
       "invalid_description": "Invalid description",
       "no_download_link": "Download link unavailable",
       "emby_not_configured": "Emby not configured",
+      "emby_unreachable": "Emby is not answering: scan cancelled, previous list kept",
       "item_not_found": "Item not found",
       "no_media_source": "No media source",
       "no_file_path": "File path missing",
@@ -759,6 +760,27 @@
       "noAncestry": "(no ancestry returned)",
       "errNoSource": "No active media source.",
       "errNoConfig": "Incomplete Emby configuration."
+    },
+    "recreated": {
+      "title": "Titles the media server recreated",
+      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh; here, Check shows what would move, without changing anything.",
+      "look": "Check",
+      "relink": "Relink the history",
+      "found": "{n} title to relink | {n} titles to relink",
+      "none": "No recreated title: the history is up to date.",
+      "skipped": "{n} title left aside | {n} titles left aside",
+      "confirmTitle": "Relink the history?",
+      "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
+      "done": "History relinked: {rows} row(s) updated.",
+      "errLookup": "The media server did not answer: nothing was changed.",
+      "errRolledBack": "Nothing was changed: a check found a discrepancy during the relink.",
+      "reasons": {
+        "series_not_found": "series not found, or several series carry that name",
+        "episode_not_found": "episode missing from the new listing, or listed twice",
+        "movie_not_found": "film not found, or several films carry that name",
+        "nothing_to_match_on": "neither a series name nor a title on record",
+        "lookup_failed": "the media server did not answer for this title"
+      }
     },
     "episodeGenres": {
       "title": "Episode genres",
@@ -4648,15 +4670,26 @@
       "delete": "Delete",
       "createNews": "New article",
       "news": {
+        "imageUrlLabel": "Image address (optional)",
+        "imageUrlHint": "Only images hosted on TMDB or Imgur are displayed in the portal.",
+        "imagePreviewFailed": "This image does not load: check the address.",
         "startAtLabel": "Start date (optional)",
         "endAtLabel": "End date (optional)",
+        "pinnedLabel": "Pin this news item",
+        "pinnedBadge": "Pinned",
         "scheduledBadge": "Scheduled",
         "expiredBadge": "Expired",
         "editButton": "Edit",
         "deleteButton": "Delete",
         "confirmDelete": "Permanently delete this news entry?",
         "editMode": "Edit news entry",
-        "editSave": "Save"
+        "editSave": "Save",
+        "errors": {
+          "start_at_must_precede_end_at": "The end date must come after the start date.",
+          "invalid_image_url": "Image address refused: only TMDB and Imgur are displayed in the portal.",
+          "validation_failed": "The title and the content are both required.",
+          "not_found": "This news item no longer exists."
+        }
       },
       "req": {
         "title": "Requests",
@@ -4722,6 +4755,10 @@
         "allowAdultRequests": {
           "title": "Allow adult content requests",
           "desc": "When off, users cannot request pornographic titles even after disabling \"hide adult content\" in their preferences. Turn on to let them request adult content."
+        },
+        "hideGenrelessTitles": {
+          "title": "Hide titles with no genre at all",
+          "desc": "When on, a film or series TMDB lists no genre for is hidden from members who ticked \"Hide adult content\", and they cannot request it: such a title is nearly always pornographic. Turn it off if obscure, poorly filled-in titles disappear from the catalog."
         },
         "heroTrendCount": {
           "title": "Hero trend count",

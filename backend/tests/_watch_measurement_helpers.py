@@ -62,9 +62,13 @@ def library_saves_from(min_pct: float, min_duration_s: int = 120) -> None:
 
 async def poll(
     db, at: datetime, *sessions: dict, stored: dict | None = None, closed: AsyncMock | None = None,
-    refresh: AsyncMock | None = None, real_xp: bool = False,
+    refresh: AsyncMock | None = None, real_xp: bool = False, file_name: str | None = None,
 ) -> None:
-    """One poll; watch XP and the follow-up of closed rows are left out unless ``real_xp``."""
+    """One poll; watch XP and the follow-up of closed rows are left out unless ``real_xp``.
+
+    ``file_name`` is what Emby answers when asked for the file a session plays;
+    None, its default, stands for a server that answers no path at all.
+    """
     source = {"source": "emby", "url": "http://emby.test", "api_key": "k"}
     with ExitStack() as stack:
         for target, value in (
@@ -72,6 +76,7 @@ async def poll(
             ("get_raw_sessions", list(sessions)),
             ("fetch_stored_positions", stored or {}),
             ("_session_library_name", "Films"),
+            ("session_file_name", file_name),
         ):
             stack.enter_context(patch(f"services.stats_collector.collect.{target}", new=AsyncMock(return_value=value)))
         stack.enter_context(patch("services.stats_collector.collect.refresh_resume_zones", new=refresh or AsyncMock()))

@@ -124,6 +124,23 @@ def is_backoffice_admin(username: str) -> bool:
     return username in get_backoffice_admin_usernames()
 
 
+@lru_cache(maxsize=32)
+def _sentinel_password_cached(hashed: str) -> bool:
+    """``is_external_auth_only_password`` memoised, for the portal payload only.
+
+    The answer for a given hash never changes: a new password is a new hash,
+    so a stale answer cannot exist. Without this, the bcrypt behind it (~0.3 s
+    on the NAS) ran on the event loop on every portal load of a listed admin,
+    serving no other request meanwhile.
+
+    Deliberately not applied to ``is_external_auth_only_password`` itself: the
+    sign-in path leans on that call costing the same bcrypt time for a listed
+    name whether or not the account exists (``api/auth/login.py``), and a
+    memoised answer would shorten the second try.
+    """
+    return is_external_auth_only_password(hashed)
+
+
 def has_backoffice_access(
     username: str | None,
     hashed_password: str | None,
@@ -140,7 +157,7 @@ def has_backoffice_access(
         return False
     if not is_backoffice_admin(username):
         return False
-    if is_external_auth_only_password(hashed_password or ""):
+    if _sentinel_password_cached(hashed_password or ""):
         return False
     return True
 

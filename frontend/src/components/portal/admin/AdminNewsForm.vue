@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay" @click.self="$emit('close')">
+    <div class="pt-popup-overlay" @click.self="close">
       <div class="pt-popup pt-popup--md">
         <div class="pt-popup-header">
           <h2>{{ formTitle }}</h2>
@@ -8,7 +8,8 @@
             class="pt-popup-close"
             type="button"
             :aria-label="$t('common.close')"
-            @click="$emit('close')"
+            :disabled="busy"
+            @click="close"
           >
             <X :size="14" />
           </button>
@@ -24,13 +25,29 @@
               {{ $t(`portal.news.types.${type}`) }}
             </option>
           </select>
+          <label>{{ $t('portal.admin.news.imageUrlLabel') }}</label>
+          <input v-model="form.image_url" class="pt-input" maxlength="500" inputmode="url" />
+          <p class="pt-field-hint">{{ $t('portal.admin.news.imageUrlHint') }}</p>
+          <div v-if="previewUrl" class="pt-image-preview">
+            <img v-if="!previewFailed" :src="previewUrl" alt="" @error="previewFailed = true" />
+            <span v-else>{{ $t('portal.admin.news.imagePreviewFailed') }}</span>
+          </div>
           <label>{{ $t('portal.admin.news.startAtLabel') }}</label>
           <input v-model="form.start_at" type="datetime-local" class="pt-input" />
           <label>{{ $t('portal.admin.news.endAtLabel') }}</label>
           <input v-model="form.end_at" type="datetime-local" class="pt-input" />
+          <label class="pt-check-row">
+            <input v-model="form.pinned" type="checkbox" />
+            <span>{{ $t('portal.admin.news.pinnedLabel') }}</span>
+          </label>
+          <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
         </div>
         <div class="pt-popup-footer">
-          <button class="pt-btn pt-btn--primary" :disabled="!form.title.trim()" @click="onSubmit">
+          <button
+            class="pt-btn pt-btn--primary"
+            :disabled="busy || !form.title.trim()"
+            @click="onSubmit"
+          >
             {{ submitLabel }}
           </button>
         </div>
@@ -40,26 +57,40 @@
 </template>
 
 <script setup>
-import { reactive, computed, watch } from 'vue'
+import { reactive, computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
+
+import { NEWS_TYPE } from '@/constants/dailyDigest'
 
 const props = defineProps({
   initial: { type: Object, default: null },
   editingId: { type: [Number, null], default: null },
+  // The server's reason for turning the last save down, worded by the parent.
+  errorMessage: { type: String, default: '' },
+  busy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'submit'])
 
 const { t } = useI18n()
 
-const types = ['announcement', 'additions', 'maintenance', 'event', 'other']
+// An address is typed or pasted character by character: a short wait keeps the
+// browser from fetching a dozen half-written URLs.
+const PREVIEW_DEBOUNCE_MS = 400
+
+const types = Object.values(NEWS_TYPE)
 const form = reactive({
   title: '',
   content: '',
-  type: 'announcement',
+  type: NEWS_TYPE.ANNOUNCEMENT,
+  image_url: '',
+  pinned: false,
   start_at: '',
   end_at: '',
 })
+const previewUrl = ref('')
+const previewFailed = ref(false)
+let previewTimer = null
 
 const formTitle = computed(() =>
   props.editingId ? t('portal.admin.news.editMode') : t('portal.admin.createNews'),
@@ -85,18 +116,46 @@ function toIso(value) {
 function hydrate(source) {
   form.title = source?.title || ''
   form.content = source?.content || ''
-  form.type = source?.type || 'announcement'
+  form.type = source?.type || NEWS_TYPE.ANNOUNCEMENT
+  form.image_url = source?.image_url || ''
+  form.pinned = Boolean(source?.pinned)
   form.start_at = toLocalInput(source?.start_at)
   form.end_at = toLocalInput(source?.end_at)
 }
 
 watch(() => props.initial, hydrate, { immediate: true })
 
+watch(
+  () => form.image_url,
+  value => {
+    clearTimeout(previewTimer)
+    previewFailed.value = false
+    const next = value.trim()
+    if (!next) {
+      previewUrl.value = ''
+      return
+    }
+    previewTimer = setTimeout(() => {
+      previewUrl.value = next
+    }, PREVIEW_DEBOUNCE_MS)
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => clearTimeout(previewTimer))
+
+function close() {
+  if (props.busy) return
+  emit('close')
+}
+
 function onSubmit() {
   emit('submit', {
     title: form.title,
     content: form.content,
     type: form.type,
+    image_url: form.image_url.trim() || null,
+    pinned: form.pinned,
     start_at: toIso(form.start_at),
     end_at: toIso(form.end_at),
   })
@@ -144,6 +203,19 @@ function onSubmit() {
   font-size: var(--text-md);
   cursor: pointer;
 }
+.pt-popup-close:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.pt-form-error {
+  background: rgb(var(--color-error-rgb), 0.15);
+  border: 1px solid rgb(var(--color-error-rgb), 0.4);
+  border-radius: var(--radius-sm);
+  color: var(--color-error-soft);
+  font-size: var(--text-sm);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
 .pt-popup-body {
   padding: 1rem 1.5rem;
 }
@@ -152,6 +224,45 @@ function onSubmit() {
   font-size: var(--text-sm);
   color: var(--text-muted);
   margin: 0.75rem 0 0.25rem;
+}
+/* Beats ``.pt-popup-body label`` (block, muted) without !important. */
+.pt-popup-body .pt-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  min-height: var(--touch-target);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+@media (min-width: 768px) {
+  .pt-popup-body .pt-check-row {
+    min-height: auto;
+  }
+}
+.pt-field-hint {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  margin-top: var(--space-1);
+}
+.pt-image-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: var(--aspect-banner);
+  margin-top: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.pt-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .pt-input {
   width: 100%;
@@ -178,5 +289,9 @@ function onSubmit() {
 .pt-btn--primary {
   background: var(--accent);
   color: var(--text-primary);
+}
+.pt-btn:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
 }
 </style>

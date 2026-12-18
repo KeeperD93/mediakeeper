@@ -25,6 +25,7 @@ from services.watchlist import (
     get_tracked, add_tracked, remove_tracked,
     search_tmdb_multi,
 )
+from services.watchlist_scanner import EmbyUnavailable
 from services.watchlist_scanner._localize import (
     localize_series_list, localize_calendar_items, localize_tracked_items,
 )
@@ -83,7 +84,10 @@ async def scan_refresh(
     _: User = Depends(get_current_user),
 ):
     """Start an incremental scan (or a full one if no result exists)."""
-    result = await incremental_scan(db)
+    try:
+        result = await incremental_scan(db)
+    except EmbyUnavailable as exc:
+        raise HTTPException(status_code=503, detail=exc.code) from exc
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
     return result
@@ -96,7 +100,10 @@ async def scan_full(
     _: User = Depends(get_current_user),
 ):
     """Force a full scan."""
-    result = await full_scan(db)
+    try:
+        result = await full_scan(db)
+    except EmbyUnavailable as exc:
+        raise HTTPException(status_code=503, detail=exc.code) from exc
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
     return result

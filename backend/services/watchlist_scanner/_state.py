@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.watchlist import SCAN_RESULTS_KEY
 from services.settings import get_watchlist_data
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
@@ -39,7 +40,7 @@ async def _load_from_db(db: AsyncSession) -> dict | None:
     global _cache
     if _cache:
         return _cache
-    raw = await get_watchlist_data(db, "scan_results")
+    raw = await get_watchlist_data(db, SCAN_RESULTS_KEY)
     if raw:
         try:
             _cache = json.loads(raw)

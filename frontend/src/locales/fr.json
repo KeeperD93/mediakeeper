@@ -80,6 +80,7 @@
       "invalid_description": "Description invalide",
       "no_download_link": "Lien de téléchargement indisponible",
       "emby_not_configured": "Emby non configuré",
+      "emby_unreachable": "Emby ne répond pas : analyse annulée, liste précédente conservée",
       "item_not_found": "Élément introuvable",
       "no_media_source": "Aucune source média",
       "no_file_path": "Chemin du fichier manquant",
@@ -759,6 +760,27 @@
       "noAncestry": "(aucune arborescence renvoyée)",
       "errNoSource": "Aucune source média active.",
       "errNoConfig": "Configuration Emby incomplète."
+    },
+    "recreated": {
+      "title": "Titres recréés par le serveur média",
+      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement ; ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
+      "look": "Vérifier",
+      "relink": "Rattacher l'historique",
+      "found": "{n} titre à rattacher | {n} titres à rattacher",
+      "none": "Aucun titre recréé : l'historique est à jour.",
+      "skipped": "{n} titre laissé de côté | {n} titres laissés de côté",
+      "confirmTitle": "Rattacher l'historique ?",
+      "confirmBody": "L'historique de {n} titre(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus, les pauses et l'expérience déjà gagnée sont conservés.",
+      "done": "Historique rattaché : {rows} ligne(s) mise(s) à jour.",
+      "errLookup": "Le serveur média n'a pas répondu : rien n'a été modifié.",
+      "errRolledBack": "Rien n'a été modifié : un contrôle a trouvé un écart pendant le rattachement.",
+      "reasons": {
+        "series_not_found": "série introuvable, ou plusieurs séries portent ce nom",
+        "episode_not_found": "épisode absent de la nouvelle liste, ou en double",
+        "movie_not_found": "film introuvable, ou plusieurs films portent ce nom",
+        "nothing_to_match_on": "ni nom de série ni titre enregistré",
+        "lookup_failed": "le serveur média n'a pas répondu pour ce titre"
+      }
     },
     "episodeGenres": {
       "title": "Genres des épisodes",
@@ -4648,15 +4670,26 @@
       "delete": "Supprimer",
       "createNews": "Nouvelle actualité",
       "news": {
+        "imageUrlLabel": "Adresse de l'image (optionnelle)",
+        "imageUrlHint": "Seules les images hébergées sur TMDB ou Imgur s'affichent dans le portail.",
+        "imagePreviewFailed": "Cette image ne s'affiche pas : vérifiez l'adresse.",
         "startAtLabel": "Date de début (optionnelle)",
         "endAtLabel": "Date de fin (optionnelle)",
+        "pinnedLabel": "Épingler cette actualité",
+        "pinnedBadge": "Épinglée",
         "scheduledBadge": "Planifiée",
         "expiredBadge": "Expirée",
         "editButton": "Modifier",
         "deleteButton": "Supprimer",
         "confirmDelete": "Supprimer définitivement cette actualité ?",
         "editMode": "Modifier l'actualité",
-        "editSave": "Enregistrer"
+        "editSave": "Enregistrer",
+        "errors": {
+          "start_at_must_precede_end_at": "La date de fin doit être après la date de début.",
+          "invalid_image_url": "Adresse d'image refusée : seules TMDB et Imgur s'affichent dans le portail.",
+          "validation_failed": "Le titre et le contenu sont obligatoires.",
+          "not_found": "Cette actualité n'existe plus."
+        }
       },
       "req": {
         "title": "Demandes",
@@ -4722,6 +4755,10 @@
         "allowAdultRequests": {
           "title": "Autoriser les demandes de contenu adulte",
           "desc": "Désactivé, les utilisateurs ne peuvent pas demander de contenu pornographique, même après avoir décoché « masquer le contenu adulte » dans leurs préférences. Activez pour leur permettre de demander du contenu adulte."
+        },
+        "hideGenrelessTitles": {
+          "title": "Cacher les titres sans aucun genre",
+          "desc": "Activé, un film ou une série dont le site des fiches ne renseigne aucun genre est caché aux membres qui ont coché « Masquer les contenus adultes », et ils ne peuvent pas le demander : c'est presque toujours du contenu pornographique. Désactivez si des titres obscurs, mal renseignés, disparaissent du catalogue."
         },
         "heroTrendCount": {
           "title": "Tendances dans le héro",

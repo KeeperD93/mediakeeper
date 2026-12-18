@@ -5,7 +5,10 @@ Extracted from watchlist.py for maintainability.
 
 import json
 import logging
+
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants.watchlist import IGNORED_KEY, TRACKED_KEY
 from core.http_client import get_external_client
 from services.settings import get_watchlist_data, set_watchlist_data
 from services.tmdb import _get_tmdb_key
@@ -16,7 +19,7 @@ TMDB_BASE = "https://api.themoviedb.org/3"
 
 
 async def get_ignored(db: AsyncSession) -> list[str]:
-    raw = await get_watchlist_data(db, "ignored")
+    raw = await get_watchlist_data(db, IGNORED_KEY)
     try:
         return json.loads(raw) if raw else []
     except Exception:
@@ -25,17 +28,17 @@ async def get_ignored(db: AsyncSession) -> list[str]:
 async def add_ignored(db: AsyncSession, keys: list[str]):
     c = set(await get_ignored(db))
     c.update(keys)
-    await set_watchlist_data(db, "ignored", json.dumps(list(c)))
+    await set_watchlist_data(db, IGNORED_KEY, json.dumps(list(c)))
 
 async def remove_ignored(db: AsyncSession, keys: list[str]):
     c = set(await get_ignored(db))
     for k in keys:
         c.discard(k)
-    await set_watchlist_data(db, "ignored", json.dumps(list(c)))
+    await set_watchlist_data(db, IGNORED_KEY, json.dumps(list(c)))
 
 
 async def get_tracked(db: AsyncSession) -> list[dict]:
-    raw = await get_watchlist_data(db, "tracked")
+    raw = await get_watchlist_data(db, TRACKED_KEY)
     try:
         return json.loads(raw) if raw else []
     except Exception:
@@ -46,13 +49,13 @@ async def add_tracked(db: AsyncSession, media: dict):
     existing = {(t["tmdb_id"], t["media_type"]) for t in current}
     if (media["tmdb_id"], media["media_type"]) not in existing:
         current.append(media)
-        await set_watchlist_data(db, "tracked", json.dumps(current))
+        await set_watchlist_data(db, TRACKED_KEY, json.dumps(current))
     return current
 
 async def remove_tracked(db: AsyncSession, tmdb_id: int, media_type: str):
     current = await get_tracked(db)
     current = [t for t in current if not (t["tmdb_id"] == tmdb_id and t["media_type"] == media_type)]
-    await set_watchlist_data(db, "tracked", json.dumps(current))
+    await set_watchlist_data(db, TRACKED_KEY, json.dumps(current))
     return current
 
 

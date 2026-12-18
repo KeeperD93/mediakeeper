@@ -1,6 +1,6 @@
 import { ref, computed, readonly } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from './useApi'
+import { useApi, resolveApiError } from './useApi'
 import { useToast } from './useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { isMovie } from '@/constants/media'
@@ -102,8 +102,11 @@ async function refreshScan() {
       data.value = d
       showToast(_t('watchlist.scanDone'), TOAST_TYPE.OK)
     }
-  } catch {
-    showToast(_t('watchlist.scanError'), TOAST_TYPE.ERR)
+  } catch (err) {
+    // The server names its refusal (Emby unreachable, not configured…) so the
+    // viewer learns why nothing moved; the generic message covers the rest.
+    console.error('[useWatchlist.refreshScan]', err)
+    showToast(resolveApiError(err?.message, 'watchlist.scanError'), TOAST_TYPE.ERR)
   }
   loading.value = false
 }

@@ -91,6 +91,8 @@
       <StatsExclusions />
     </div>
 
+    <StatsRecreatedCard />
+
     <StatsRepairOverlay
       :open="repairOpen"
       :running="repairRunning"
@@ -105,6 +107,7 @@
 import { Ban, Plus, RefreshCw, Tags, Trash2, Upload } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import StatsExclusions from '@/components/stats/StatsExclusions.vue'
+import StatsRecreatedCard from '@/components/stats/StatsRecreatedCard.vue'
 import StatsRepairOverlay from '@/components/stats/StatsRepairOverlay.vue'
 import { useStatsTools } from '@/composables/useStatsTools'
 
@@ -132,122 +135,3 @@ async function onFilePicked(e) {
   e.target.value = ''
 }
 </script>
-
-<style scoped>
-.tools-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.tool-card {
-  padding: var(--space-5);
-}
-/* Grid cards share a row height; the text takes the spare room so the
-   status and the action sit at the bottom-left. */
-.tools-grid > .tool-card {
-  display: flex;
-  flex-direction: column;
-}
-.tools-grid > .tool-card > .tool-desc {
-  flex-grow: 1;
-}
-.tool-action {
-  align-self: flex-start;
-}
-.glass-card {
-  background: var(--surface-1);
-  backdrop-filter: blur(16px);
-  border: var(--border-width-thin) solid var(--border-default);
-  border-radius: var(--radius-card);
-}
-.tool-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  margin-bottom: var(--space-2-5);
-}
-.tool-title {
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  color: var(--text-primary);
-  margin: 0;
-}
-.tool-desc {
-  font-size: var(--text-2xs);
-  color: var(--text-secondary);
-  margin-bottom: var(--space-5);
-  line-height: var(--lh-normal);
-}
-.tool-btn-accent {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3-5);
-  border-radius: var(--radius-btn);
-  font-size: var(--text-xs);
-  font-weight: var(--font-regular);
-  background: rgb(var(--accent-rgb), 0.15);
-  color: var(--accent-400);
-  border: var(--border-width-thin) solid rgb(var(--accent-rgb), 0.2);
-  cursor: pointer;
-  transition: var(--transition-bg);
-}
-/* The file input is visually hidden but focusable: the label shows its focus. */
-.tool-btn-accent:has(:focus-visible) {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-.tool-btn-accent:has(:disabled) {
-  opacity: var(--opacity-disabled);
-  cursor: not-allowed;
-}
-.tool-status {
-  margin-bottom: var(--space-2-5);
-  font-size: var(--text-2xs);
-  padding: var(--space-2) var(--space-2-5);
-  border-radius: var(--radius-sm);
-}
-.tool-status.info {
-  background: rgb(var(--accent-rgb), 0.1);
-  color: var(--accent-400);
-}
-.tool-status.ok {
-  background: rgb(var(--color-success-rgb), 0.1);
-  color: var(--color-success);
-}
-.tool-status.err {
-  background: rgb(var(--color-error-rgb), 0.1);
-  color: var(--color-error);
-}
-
-.tool-ico-accent {
-  color: var(--accent-500);
-}
-.tool-ico-danger {
-  color: var(--color-error);
-}
-.tool-card-excl {
-  margin-top: var(--space-3-5);
-}
-@media (max-width: 1280px) {
-  .tools-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 768px) {
-  .tools-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* Touch targets ≥ 44px on mobile for the tool actions. */
-@media (max-width: 767px) {
-  .tool-action {
-    min-height: var(--touch-target);
-  }
-}
-@media (hover: hover) {
-  .tool-btn-accent:hover:not(:has(:disabled)) {
-    background: rgb(var(--accent-rgb), 0.25);
-  }
-}
-</style>

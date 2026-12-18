@@ -11,11 +11,15 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Added
+- News — pin a news item, flagged in the list.
+- News — give a news item an image by pasting its address, with a preview.
+- Statistics — the history of a title recreated after a rename is relinked, on its own or on demand.
 - Debug tools — watch XP recalculation, with a preview and a backup.
 - XP events — a bonus can be limited to the titles of chosen libraries.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
 - Statistics — Tools: repair the genres of the episodes already recorded.
+- Portal settings — switch: hide titles with no genre at all.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -25,6 +29,12 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 
 ### Fixed
+- Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
+- Sidebar — the badges no longer keep a stale number when the server does not answer.
+- News — each row type translated in the list.
+- Portal — opens right away for an admin, without the third-of-a-second pause.
+- News — a refused save says why, and the window stays open to fix it.
+- News — a failed deletion says so instead of announcing success.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — header names the page, bar lasts as long as the message, full message on small phones.
 - Labels — colons placed right in English and French.

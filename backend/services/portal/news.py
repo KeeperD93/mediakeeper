@@ -5,12 +5,13 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.portal_content import START_AT_MUST_PRECEDE_END_AT
+from constants.portal_content import INVALID_IMAGE_URL, START_AT_MUST_PRECEDE_END_AT
 from models.portal.news import News, NewsRead
 from core.errors import CodedError
 from core.pagination import decode_cursor, build_cursor_response
 from services.instance_time import to_local
 from services.portal import strip_tags_and_trim
+from services.portal.image_urls import safe_image_url
 
 logger = logging.getLogger("mediakeeper.portal.news")
 
@@ -22,6 +23,23 @@ class NewsInputError(CodedError, ValueError):
 def _as_utc(value: datetime) -> datetime:
     """A time without a zone is read as UTC, so it compares with one that has a zone."""
     return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _clean_image_url(raw: str | None) -> str | None:
+    """The address to store, or None when the field is left empty.
+
+    An address the portal could not display is refused rather than stored:
+    the browser only loads images from the hosts of the CSP whitelist, so
+    anything else would be saved and then never shown.
+    """
+    if raw is None:
+        return None
+    if not raw.strip():
+        return None
+    safe = safe_image_url(raw)
+    if safe is None:
+        raise NewsInputError(INVALID_IMAGE_URL)
+    return safe
 
 
 def _validate_window(start_at, end_at) -> None:
@@ -45,7 +63,7 @@ async def create_news(db: AsyncSession, author_id: int, data: dict) -> dict:
         author_id=author_id,
         title=strip_tags_and_trim(data["title"], 300),
         content=strip_tags_and_trim(data["content"], 10000),
-        image_url=data.get("image_url"),
+        image_url=_clean_image_url(data.get("image_url")),
         type=data.get("type", "announcement"),
         pinned=data.get("pinned", False),
         notify_discord=data.get("notify_discord", False),
@@ -164,6 +182,9 @@ async def update_news(db: AsyncSession, news_id: int, data: dict) -> dict:
     new_start = data["start_at"] if "start_at" in data else article.start_at
     new_end = data["end_at"] if "end_at" in data else article.end_at
     _validate_window(new_start, new_end)
+    # Checked before the first assignment, so a refused address leaves the row as it was.
+    if "image_url" in data:
+        data = {**data, "image_url": _clean_image_url(data["image_url"])}
     for key in (
         "title", "content", "image_url", "type", "pinned",
         "notify_discord", "start_at", "end_at",

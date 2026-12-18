@@ -36,6 +36,8 @@ utilisateurs.
 - Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 
 ### Fixed
+- Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
+- Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.

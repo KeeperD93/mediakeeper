@@ -30,7 +30,7 @@ logger = logging.getLogger("mediakeeper.portal.personal")
 
 async def get_recommendations_for_user(
     db: AsyncSession, user: User, profile: UserProfile,
-    *, locale: str | None = None,
+    *, locale: str | None = None, hide_genreless: bool = True,
 ) -> list[dict]:
     """
     Build "Recommended for you" row by:
@@ -85,11 +85,13 @@ async def get_recommendations_for_user(
     movies, tv, indexed_movies, indexed_tv = await asyncio.gather(
         _fetch_list_params(
             db, "/discover/movie", 1, discover_params,
-            include_adult=include_adult, language=locale,
+            include_adult=include_adult, hide_genreless=hide_genreless,
+            language=locale,
         ),
         _fetch_list_params(
             db, "/discover/tv", 1, discover_params,
-            include_adult=include_adult, language=locale,
+            include_adult=include_adult, hide_genreless=hide_genreless,
+            language=locale,
         ),
         _get_indexed_tmdb_ids(db, "movie"),
         _get_indexed_tmdb_ids(db, "tv"),
@@ -111,11 +113,13 @@ async def get_recommendations_for_user(
             break
         more_movies = await _fetch_list_params(
             db, "/discover/movie", page, discover_params,
-            include_adult=include_adult, language=locale,
+            include_adult=include_adult, hide_genreless=hide_genreless,
+            language=locale,
         )
         more_tv = await _fetch_list_params(
             db, "/discover/tv", page, discover_params,
-            include_adult=include_adult, language=locale,
+            include_adult=include_adult, hide_genreless=hide_genreless,
+            language=locale,
         )
         for m in more_movies:
             mid = m.get("tmdb_id")

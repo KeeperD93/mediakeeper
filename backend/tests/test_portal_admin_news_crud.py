@@ -200,3 +200,57 @@ async def test_one_bound_is_checked_against_the_stored_one_whatever_its_zone(cli
     r = await client.put(f"/api/portal/news/{news_id}", json={"end_at": "2030-01-01T00:00:00Z"})
     assert r.status_code == 400
     assert r.json() == {"detail": "start_at_must_precede_end_at"}
+@pytest.mark.asyncio
+async def test_an_image_the_portal_cannot_show_is_refused_on_create_and_update(
+    client, db_session, caplog,
+):
+    """An address outside the CSP whitelist would be stored and never shown."""
+    _auth(client, await _seed_admin(db_session))
+    news_id = (await client.post("/api/portal/news", json={"title": "Test", "content": "Body"})).json()["id"]
+    elsewhere = {"image_url": "https://example.test/news.png"}
+
+    with caplog.at_level(logging.WARNING, logger="mediakeeper.portal.news"):
+        created = await client.post("/api/portal/news", json={
+            "title": "Test", "content": "Body", **elsewhere,
+        })
+        updated = await client.put(f"/api/portal/news/{news_id}", json=elsewhere)
+
+    for resp in (created, updated):
+        assert resp.status_code == 400
+        assert resp.json() == {"detail": "invalid_image_url"}
+    assert caplog.text.count("invalid_image_url") == 2  # both stay visible server-side
+
+
+@pytest.mark.asyncio
+async def test_a_refused_image_leaves_the_stored_item_untouched(client, db_session):
+    _auth(client, await _seed_admin(db_session))
+    news_id = (await client.post("/api/portal/news", json={
+        "title": "Original", "content": "Body", "image_url": "https://i.imgur.com/test.png",
+    })).json()["id"]
+
+    refused = await client.put(f"/api/portal/news/{news_id}", json={
+        "title": "Renamed", "image_url": "https://example.test/news.png",
+    })
+
+    assert refused.status_code == 400
+    item = next(n for n in (await news_svc.list_news(db_session, None, 20, respect_schedule=False))["items"]
+                if n["id"] == news_id)
+    assert item["title"] == "Original"
+    assert item["image_url"] == "https://i.imgur.com/test.png"
+
+
+@pytest.mark.asyncio
+async def test_an_allowed_image_is_stored_and_an_empty_field_clears_it(client, db_session):
+    _auth(client, await _seed_admin(db_session))
+    poster = "https://image.tmdb.org/t/p/w500/test.jpg"
+
+    news_id = (await client.post("/api/portal/news", json={
+        "title": "Test", "content": "Body", "image_url": poster,
+    })).json()["id"]
+    listed = await news_svc.list_news(db_session, None, 20, respect_schedule=False)
+    assert next(n for n in listed["items"] if n["id"] == news_id)["image_url"] == poster
+
+    cleared = await client.put(f"/api/portal/news/{news_id}", json={"image_url": None})
+    assert cleared.status_code == 200
+    listed = await news_svc.list_news(db_session, None, 20, respect_schedule=False)
+    assert next(n for n in listed["items"] if n["id"] == news_id)["image_url"] is None

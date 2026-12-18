@@ -249,54 +249,81 @@ async def get_season_episodes(tmdb_id: int, season: int, db: AsyncSession | None
 
 
 class TmdbUnavailable(Exception):
-    """Raised by keyword lookups when TMDB cannot be reached or returns an
-    error, so a caller enforcing a content policy can fail closed instead
-    of treating an unverifiable item as clean."""
+    """Raised by the adult-signal lookup when TMDB cannot be reached or
+    returns an error, so a caller enforcing a content policy can fail closed
+    instead of treating an unverifiable item as clean."""
 
 
-async def get_keyword_ids(
+# No usable signal: no flag, no wording, and "genres" absent on purpose so
+# the no-genre net stays silent on an item TMDB never answered for.
+_EMPTY_ADULT_SIGNALS: dict = {
+    "adult": False, "title": "", "original_title": "", "overview": "",
+    "keyword_ids": frozenset(),
+}
+
+
+async def get_adult_signals(
     media_type: str,
     tmdb_id: int,
     db: AsyncSession | None = None,
     *,
     strict: bool = False,
-) -> set[int]:
-    """Return the set of TMDB keyword IDs attached to an item.
+) -> dict:
+    """Return everything the adult-content nets need about one TMDB item.
 
-    Movies expose them under ``keywords``, TV shows under ``results``. Used to
-    detect pornographic content TMDB's ``adult`` flag misses (e.g. hentai).
+    One request: the item itself plus its keywords (``append_to_response``),
+    so the request guard costs no more than the keyword-only lookup it
+    replaces. The shape matches ``discover_lists._normalize`` — ``adult``,
+    ``title``, ``overview``, ``genres`` (IDs) — with ``keyword_ids`` added,
+    so ``adult_filter`` can judge it like any catalog item.
 
-    Returns an empty set when no TMDB key is configured — that is a
+    Returns empty signals when no TMDB key is configured — that is a
     permanent state (the check is simply inoperative), never a reason to
     block, even in strict mode. On a genuine TMDB error (non-200,
-    transport failure) the default is also an empty set (fail open); pass
+    transport failure) the default is also empty (fail open); pass
     ``strict=True`` to raise :class:`TmdbUnavailable` instead, so the
     adult-request guard can fail closed during a TMDB outage rather than
     silently treat an unverifiable item as clean.
     """
     api_key = await _get_tmdb_key(db)
     if not api_key:
-        return set()
+        return _EMPTY_ADULT_SIGNALS.copy()
     try:
         client = get_external_client()
         res = await client.get(
-            f"{TMDB_BASE}/{media_type}/{tmdb_id}/keywords",
+            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
+            params={"append_to_response": "keywords"},
             headers=_tmdb_headers_sync(api_key),
         )
         if res.status_code != 200:
             if strict:
                 raise TmdbUnavailable(f"tmdb_status_{res.status_code}")
-            return set()
-        data = res.json() or {}
-        items = data.get("keywords") or data.get("results") or []
-        return {k["id"] for k in items if isinstance(k, dict) and isinstance(k.get("id"), int)}
+            return _EMPTY_ADULT_SIGNALS.copy()
+        d = res.json() or {}
+        # Movies expose keywords under ``keywords``, TV shows under ``results``.
+        kw_payload = d.get("keywords") or {}
+        raw_kw = kw_payload.get("keywords") or kw_payload.get("results") or []
+        return {
+            "adult": bool(d.get("adult")),
+            "title": d.get("title") or d.get("name") or "",
+            "original_title": d.get("original_title") or d.get("original_name") or "",
+            "overview": d.get("overview") or "",
+            "genres": [
+                g["id"] for g in d.get("genres") or []
+                if isinstance(g, dict) and isinstance(g.get("id"), int)
+            ],
+            "keyword_ids": {
+                k["id"] for k in raw_kw
+                if isinstance(k, dict) and isinstance(k.get("id"), int)
+            },
+        }
     except TmdbUnavailable:
         raise
     except Exception as e:
-        logger.debug("[TMDB] keywords fetch failed for %s/%s: %s", media_type, tmdb_id, e)
+        logger.debug("[TMDB] adult signals fetch failed for %s/%s: %s", media_type, tmdb_id, e)
         if strict:
             raise TmdbUnavailable("tmdb_request_failed") from e
-        return set()
+        return _EMPTY_ADULT_SIGNALS.copy()
 
 
 async def get_media_detail(media_type: str, tmdb_id: int, db: AsyncSession | None = None, locale: str | None = None) -> dict:

@@ -9,8 +9,13 @@
 
     <div class="pt-admin-table">
       <div v-for="n in news" :key="n.id" class="pt-news-row">
-        <span class="pt-news-badge-mini" :class="`pt-badge--${n.type}`">{{ n.type }}</span>
+        <span class="pt-news-badge-mini" :class="`pt-badge--${n.type}`">
+          {{ $t(`portal.news.types.${n.type}`) }}
+        </span>
         <span class="pt-news-title">{{ n.title }}</span>
+        <span v-if="n.pinned" class="pt-news-schedule pt-news-schedule--pinned">
+          {{ $t('portal.admin.news.pinnedBadge') }}
+        </span>
         <span
           v-if="scheduleState(n) === 'scheduled'"
           class="pt-news-schedule pt-news-schedule--scheduled"
@@ -52,6 +57,8 @@
       v-if="showForm"
       :initial="editing"
       :editing-id="editingId"
+      :error-message="formError"
+      :busy="saving"
       @close="closeForm"
       @submit="onSubmit"
     />
@@ -61,6 +68,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
+import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -78,6 +86,17 @@ const { t } = useI18n()
 const showForm = ref(false)
 const editingId = ref(null)
 const editing = ref(null)
+const formError = ref('')
+const saving = ref(false)
+
+// This screen's words for a refusal, else what the failed action was.
+function refusalText(err, fallbackKey) {
+  return resolveScopedError(
+    'portal.admin.news.errors',
+    err instanceof Error ? err.message : '',
+    fallbackKey,
+  )
+}
 
 function openCreate() {
   editingId.value = null
@@ -95,6 +114,7 @@ function closeForm() {
   showForm.value = false
   editingId.value = null
   editing.value = null
+  formError.value = ''
 }
 
 function scheduleState(n) {
@@ -107,14 +127,22 @@ function scheduleState(n) {
 }
 
 async function onSubmit(payload) {
-  if (editingId.value) {
-    await updateNews(editingId.value, payload)
-  } else {
-    await createNews(payload)
+  formError.value = ''
+  saving.value = true
+  try {
+    const res = editingId.value
+      ? await updateNews(editingId.value, payload)
+      : await createNews(payload)
+    if (!res) return // The session ended: the page is leaving for the sign-in.
+    closeForm()
+    showToast(t('common.saved'), TOAST_TYPE.OK)
+    await fetchNews(true, { admin: true })
+  } catch (e) {
+    console.error('[AdminNews.onSubmit]', e)
+    formError.value = refusalText(e, 'common.apiError.saveFailed')
+  } finally {
+    saving.value = false
   }
-  closeForm()
-  showToast(t('common.saved'), TOAST_TYPE.OK)
-  await fetchNews(true, { admin: true })
 }
 
 async function remove(id) {
@@ -124,9 +152,15 @@ async function remove(id) {
     message: t('portal.admin.news.confirmDelete'),
   })
   if (!ok) return
-  await deleteNews(id)
-  showToast(t('common.success'), TOAST_TYPE.OK)
-  await fetchNews(true, { admin: true })
+  try {
+    const res = await deleteNews(id)
+    if (!res) return // The session ended: the page is leaving for the sign-in.
+    showToast(t('common.success'), TOAST_TYPE.OK)
+    await fetchNews(true, { admin: true })
+  } catch (e) {
+    console.error('[AdminNews.remove]', e)
+    showToast(refusalText(e, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
+  }
 }
 
 onMounted(() => fetchNews(true, { admin: true }))
@@ -204,6 +238,10 @@ onMounted(() => fetchNews(true, { admin: true }))
 .pt-news-schedule--scheduled {
   background: rgb(var(--accent-rgb), 0.15);
   color: var(--accent-300);
+}
+.pt-news-schedule--pinned {
+  background: rgb(var(--color-premium-rgb), 0.2);
+  color: var(--color-premium);
 }
 .pt-news-schedule--expired {
   background: var(--bg-tertiary);
