@@ -18,13 +18,14 @@ from models.portal.xp_ledger import XpLedger
 from models.subtitle_history import SubtitleDownload
 from models.watchlist_scans import WatchlistScan
 from services.portal.xp._watch import WatchedTitle, _paid_lately
+from services.stats_aggregator.recreated._stores import _recount, _row_census
 from tests._stats_recreated_helpers import _client, _episode, _run
 from tests._watch_xp_helpers import account
 
 pytestmark = pytest.mark.asyncio
 
 WATCHED_AT = datetime(2026, 3, 7, 20, 0, tzinfo=UTC)
-TOTALS = "services.stats_aggregator.recreated._stores._row_totals"
+RECOUNT = "services.stats_aggregator.recreated._stores._recount"
 
 
 async def _relink(db, **kwargs):
@@ -145,20 +146,40 @@ async def test_the_watchlist_caches_go_and_the_user_choices_stay(db_session):
     assert sorted(kept) == ["ignored", "tracked"]
 
 
+async def _one_row_short(db, census):
+    """Count back as if a ledger row had vanished during the rewrite."""
+    counts = {label: counted for label, (_, counted) in census.items()}
+    counts["xp_ledger"] -= 1
+    return counts
+
+
 async def test_a_store_losing_a_row_sends_the_whole_relink_back(db_session):
     """Nothing is written, the history included: a half-moved ledger is worse."""
     alice = await account(db_session, "alice")
     db_session.add(XpLedger(user_id=alice, action="watch_episode", reference="old-1:c5", xp=8))
     await db_session.commit()
-    totals = AsyncMock(side_effect=[{"xp_ledger": 1}, {"xp_ledger": 0}])
 
-    with patch(TOTALS, totals):
+    with patch(RECOUNT, AsyncMock(side_effect=_one_row_short)):
         out = await _relink(db_session)
 
     assert out["error"] == "row_total_changed"
     assert out["applied"] is False
     assert (await db_session.execute(select(PlaybackSession.item_id))).scalar_one() == "old-1"
     assert (await db_session.execute(select(XpLedger.reference))).scalar_one() == "old-1:c5"
+
+
+async def test_xp_earned_while_the_relink_runs_does_not_trip_the_guard(db_session):
+    """The count stops at the ids the rewrite found, so a viewer earning XP
+    meanwhile is not mistaken for a row the rewrite conjured up."""
+    alice = await account(db_session, "alice")
+    db_session.add(XpLedger(user_id=alice, action="watch_episode", reference="old-1:c5", xp=8))
+    await db_session.commit()
+
+    census = await _row_census(db_session)
+    db_session.add(XpLedger(user_id=alice, action="watch_movie", reference="other-1:c9", xp=40))
+    await db_session.commit()
+
+    assert (await _recount(db_session, census))["xp_ledger"] == census["xp_ledger"][1]
 
 
 async def test_an_old_grant_without_a_completion_follows_too(db_session):

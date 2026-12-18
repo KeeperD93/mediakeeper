@@ -11,9 +11,11 @@ stale series id in them is not worth rewriting: they are dropped and rebuilt on
 the next read. The two rows holding the user's own choices are keyed by TMDB id
 and a rename never touches them.
 
-Every store is counted before and after the rewrite: none may gain or lose a
-row. The caller rolls the whole relink back at the first discrepancy — a ledger
-moved halfway is worse than one left alone.
+Every store is counted before and after the rewrite, up to the highest id it
+held when the rewrite began: none of those rows may appear or vanish, while a
+viewer earning XP meanwhile writes above the mark and is not mistaken for one.
+The caller rolls the whole relink back at the first discrepancy — a ledger moved
+halfway is worse than one left alone.
 """
 import logging
 
@@ -32,8 +34,8 @@ from services.watchlist_scanner._state import invalidate_calendar_cache, set_cac
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
-#: Counted before and after the rewrite: a store that gains or loses a row means
-#: the pairing hit something it was not meant to touch.
+#: Counted before and after the rewrite: one of these losing or gaining a row it
+#: already held means the pairing hit something it was not meant to touch.
 _GUARDED = (
     ("xp_ledger", XpLedger),
     ("healthcheck_results", HealthCheckResult),
@@ -42,12 +44,33 @@ _GUARDED = (
 )
 
 
-async def _row_totals(db: AsyncSession) -> dict[str, int]:
-    """How many rows each guarded store holds right now."""
-    totals: dict[str, int] = {}
+async def _count_up_to(db: AsyncSession, model, ceiling: int) -> int:
+    """How many rows of ``model`` carry an id no higher than ``ceiling``."""
+    return await db.scalar(
+        select(func.count()).select_from(model).where(model.id <= ceiling)
+    ) or 0
+
+
+async def _row_census(db: AsyncSession) -> dict[str, tuple[int, int]]:
+    """Per store, its highest id and how many rows reach up to it.
+
+    The ceiling is what makes the guard usable on a live instance: a viewer
+    earning XP while the relink runs writes above it, so the count stays
+    comparable and the guard watches only the rows it is moving.
+    """
+    census: dict[str, tuple[int, int]] = {}
     for label, model in _GUARDED:
-        totals[label] = await db.scalar(select(func.count()).select_from(model)) or 0
-    return totals
+        ceiling = await db.scalar(select(func.max(model.id))) or 0
+        census[label] = (ceiling, await _count_up_to(db, model, ceiling))
+    return census
+
+
+async def _recount(db: AsyncSession, census: dict[str, tuple[int, int]]) -> dict[str, int]:
+    """Count every store again, up to the ceiling it had before the rewrite."""
+    return {
+        label: await _count_up_to(db, model, census[label][0])
+        for label, model in _GUARDED
+    }
 
 
 async def _move_watch_xp(db: AsyncSession, pairs: dict[str, str]) -> tuple[int, int]:
@@ -214,7 +237,7 @@ async def rewrite_stores(
     Returns the rows moved per store, then the reason the caller must roll the
     whole relink back, or ``None`` when every store came out whole.
     """
-    before = await _row_totals(db)
+    census = await _row_census(db)
 
     xp_moved, xp_clashed = await _move_watch_xp(db, pairs)
     items, series = await _move_healthcheck(db, pairs, series_ids)
@@ -230,8 +253,12 @@ async def rewrite_stores(
         "subtitle_downloads": subtitles,
     }
 
-    after = await _row_totals(db)
-    changed = {k: (before[k], after[k]) for k in before if before[k] != after[k]}
+    after = await _recount(db, census)
+    changed = {
+        label: (counted, after[label])
+        for label, (_, counted) in census.items()
+        if counted != after[label]
+    }
     if changed:
         logger.error("[RECREATED] row totals moved while relinking: %s", changed)
         return counts, "row_total_changed"
