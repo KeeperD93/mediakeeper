@@ -770,9 +770,10 @@
       "none": "Aucun titre recréé : l'historique est à jour.",
       "skipped": "{n} titre laissé de côté | {n} titres laissés de côté",
       "confirmTitle": "Rattacher l'historique ?",
-      "confirmBody": "L'historique de {n} titre(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus et les pauses sont conservés.",
+      "confirmBody": "L'historique de {n} titre(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus, les pauses et l'expérience déjà gagnée sont conservés.",
       "done": "Historique rattaché : {rows} ligne(s) mise(s) à jour.",
       "errLookup": "Le serveur média n'a pas répondu : rien n'a été modifié.",
+      "errRolledBack": "Rien n'a été modifié : un contrôle a trouvé un écart pendant le rattachement.",
       "reasons": {
         "series_not_found": "série introuvable, ou plusieurs séries portent ce nom",
         "episode_not_found": "épisode absent de la nouvelle liste, ou en double",

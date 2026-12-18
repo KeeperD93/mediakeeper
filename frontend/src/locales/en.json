@@ -770,9 +770,10 @@
       "none": "No recreated title: the history is up to date.",
       "skipped": "{n} title left aside | {n} titles left aside",
       "confirmTitle": "Relink the history?",
-      "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles and pauses are kept.",
+      "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
       "done": "History relinked: {rows} row(s) updated.",
       "errLookup": "The media server did not answer: nothing was changed.",
+      "errRolledBack": "Nothing was changed: a check found a discrepancy during the relink.",
       "reasons": {
         "series_not_found": "series not found, or several series carry that name",
         "episode_not_found": "episode missing from the new listing, or listed twice",

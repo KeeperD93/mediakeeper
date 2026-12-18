@@ -10,6 +10,10 @@ The pairing leans on what a rename never changes — the season and episode
 numbers, and the title once stripped to its letters and digits. A title whose
 pairing is not certain is reported and never rewritten.
 
+What merely names a title, the XP already paid for it above all, moves in the
+same transaction: ``_stores`` holds those and guards them, and a store that
+comes out of shape rolls the whole relink back.
+
 Shared by the manual ``/api/stats/migrate/recreated-items`` endpoint and the
 periodic library-cache refresh, like ``repair_library_names`` next door.
 """
@@ -36,6 +40,10 @@ from services.stats_aggregator.recreated._lookup import (
     _episode_ids,
     _known_ids,
     _search_one,
+)
+from services.stats_aggregator.recreated._stores import (
+    forget_watchlist_caches,
+    rewrite_stores,
 )
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
@@ -223,11 +231,21 @@ async def repair_recreated_items(
         result["details"] = details
 
     if apply and pairs:
-        result["rewritten"] = await _rewrite(db, pairs, names)
+        rewritten = await _rewrite(db, pairs, names)
+        stores, problem = await rewrite_stores(db, pairs, caches.series)
+        if problem:
+            # The history and the stores move in one transaction: a store that
+            # came out of shape takes the whole relink down with it.
+            await db.rollback()
+            logger.error("[RECREATED] relink rolled back, nothing written: %s", problem)
+            return {**result, "error": problem}
+        rewritten.update(stores)
+        result["rewritten"] = rewritten
         await db.commit()
+        forget_watchlist_caches()
         result["applied"] = True
         logger.info(
             "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
-            len(pairs), sum(result["rewritten"].values()), len(skipped),
+            len(pairs), sum(rewritten.values()), len(skipped),
         )
     return result

@@ -6,11 +6,13 @@ import { TOAST_TYPE } from '@/constants/toast'
 
 const ENDPOINT = '/api/stats/migrate/recreated-items'
 
-// Codes the repair answers with (200) when it cannot even start.
+// Codes the repair answers with (200) when it cannot even start, plus the one
+// it answers with when a guard sent the whole rewrite back.
 const START_ERROR_KEYS = {
   no_active_media_source: 'stats.repair.errNoSource',
   missing_url_or_api_key: 'stats.repair.errNoConfig',
   lookup_failed: 'stats.recreated.errLookup',
+  row_total_changed: 'stats.recreated.errRolledBack',
 }
 
 /**
