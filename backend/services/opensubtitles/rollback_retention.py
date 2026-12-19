@@ -82,7 +82,7 @@ def purge_rollback_artifacts(
         if not directory.is_dir():
             return 0
     except OSError as exc:
-        logger.debug(f"[opensubtitles] Rollback purge: cannot stat {directory}: {exc}")
+        logger.debug("[opensubtitles] Rollback purge: cannot stat %s: %s", directory, exc)
         return 0
 
     excluded: set[Path] = set()
@@ -97,7 +97,7 @@ def purge_rollback_artifacts(
     try:
         entries = list(directory.iterdir())
     except OSError as exc:
-        logger.debug(f"[opensubtitles] Rollback purge: cannot list {directory}: {exc}")
+        logger.debug("[opensubtitles] Rollback purge: cannot list %s: %s", directory, exc)
         return 0
 
     for entry in entries:
@@ -115,9 +115,9 @@ def purge_rollback_artifacts(
                 continue
             entry.unlink(missing_ok=True)
             removed += 1
-            logger.info(f"[opensubtitles] Rollback retention removed {entry.name}")
+            logger.info("[opensubtitles] Rollback retention removed %s", entry.name)
         except OSError as exc:
-            logger.debug(f"[opensubtitles] Rollback purge skipped {entry}: {exc}")
+            logger.debug("[opensubtitles] Rollback purge skipped %s: %s", entry, exc)
         except Exception as exc:  # noqa: BLE001 -- best-effort, never propagate
-            logger.debug(f"[opensubtitles] Rollback purge unexpected error {entry}: {exc}")
+            logger.debug("[opensubtitles] Rollback purge unexpected error %s: %s", entry, exc)
     return removed

@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_external_client
 from services.settings import get_settings_map
-from ._constants import logger, OS_API_BASE, OS_USER_AGENT
+
+from ._constants import OS_API_BASE, OS_USER_AGENT, logger
 
 # Cache token en memory
 _token_cache = {"token": None, "expires": 0}
@@ -81,7 +82,7 @@ async def _login(cfg: dict) -> str | None:
                 logger.info("[opensubtitles] Login OK")
                 return token
         else:
-            logger.warning(f"[opensubtitles] Login failed: {res.status_code}")
+            logger.warning("[opensubtitles] Login failed: %s", res.status_code)
     except Exception as e:
-        logger.error(f"[opensubtitles] Login error: {e}")
+        logger.error("[opensubtitles] Login error: %s", e)
     return None

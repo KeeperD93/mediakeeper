@@ -32,7 +32,7 @@ def compute_file_hash(filepath: str) -> str | None:
 
         return f"{hash_val:016x}"
     except Exception as e:
-        logger.debug(f"[opensubtitles] Hash error for {filepath}: {e}")
+        logger.debug("[opensubtitles] Hash error for %s: %s", filepath, e)
         return None
 
 

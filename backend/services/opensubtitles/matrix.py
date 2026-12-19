@@ -3,10 +3,10 @@ import time as _time
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.http_client import get_internal_client, get_external_client
+from core.http_client import get_external_client, get_internal_client
 
 from . import auth
-from ._constants import logger, OS_API_BASE, _IMAGE_CODECS
+from ._constants import _IMAGE_CODECS, OS_API_BASE, logger
 from ._lang import _normalize_lang
 
 # Cache memory for les counts (1h TTL)
@@ -107,7 +107,7 @@ async def get_series_matrix(
         }
 
     except Exception as e:
-        logger.error(f"[subtitles] Series matrix error: {e}")
+        logger.error("[subtitles] Series matrix error: %s", e)
         return {"series_name": "", "seasons": {}, "languages": languages, "total_episodes": 0, "coverage": {}}
 
 
