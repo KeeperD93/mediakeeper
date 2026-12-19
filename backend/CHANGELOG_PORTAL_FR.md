@@ -81,6 +81,7 @@ utilisateurs.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 - Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
+- Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

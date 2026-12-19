@@ -1,5 +1,5 @@
 """Trophy rules on the local clock: each rule on both sides of its limit, in UTC and in Paris."""
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -7,6 +7,7 @@ import pytest
 from models.playback_stats import PlaybackSession
 from services.portal.achievements_local_time import (
     LOCAL_TIME_RULES,
+    _easter_sunday,
     gourmet,
     local_plays,
     new_year_rows,
@@ -110,10 +111,103 @@ def test_summer(moment, genres, in_utc, in_paris):
 
 
 @pytest.mark.parametrize(
+    ("moment", "genres", "in_utc", "in_paris"),
+    [
+        (_at(2026, 10, 30, 23, 59), "Horror", 0, 1),  # 00:59 on October 31
+        (_at(2026, 10, 31, 22, 59), "Horreur, Comedy", 1, 1),  # 23:59 the same day
+        (_at(2026, 10, 31, 23, 0), " horror ", 1, 0),  # 00:00 on November 1
+        (_at(2026, 10, 31, 12, 0), "Comedy", 0, 0),
+        (_at(2026, 10, 31, 12, 0), None, 0, 0),
+        (_at(2026, 10, 30, 12, 0), "Horror", 0, 0),  # the day before
+    ],
+)
+def test_halloween(moment, genres, in_utc, in_paris):
+    assert _values("secret_halloween", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+
+
+@pytest.mark.parametrize(
+    ("moment", "genres", "in_utc", "in_paris"),
+    [
+        (_at(2026, 2, 13, 23, 59), "Romance", 0, 1),  # 00:59 on February 14
+        (_at(2026, 2, 14, 22, 59), "Comedy, Romance", 1, 1),  # 23:59 the same day
+        (_at(2026, 2, 14, 23, 0), " romance ", 1, 0),  # 00:00 on February 15
+        (_at(2026, 2, 14, 12, 0), "Drama", 0, 0),
+        (_at(2026, 2, 14, 12, 0), None, 0, 0),
+        (_at(2026, 2, 15, 12, 0), "Romance", 0, 0),  # the day after
+    ],
+)
+def test_valentine(moment, genres, in_utc, in_paris):
+    assert _values("secret_valentine", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+
+
+@pytest.mark.parametrize(
+    ("moment", "genres", "in_utc", "in_paris"),
+    [
+        # Easter Sunday falls on April 5 in 2026 and on March 28 in 2027.
+        (_at(2026, 4, 4, 22, 59), "Family", 0, 1),  # 00:59 on April 5
+        (_at(2026, 4, 5, 21, 59), "Familial, Comedy", 1, 1),  # 23:59 the same day
+        (_at(2026, 4, 5, 22, 0), " famille ", 1, 0),  # 00:00 on April 6
+        (_at(2027, 3, 28, 12, 0), "Family", 1, 1),  # the next year, another date
+        (_at(2026, 4, 5, 12, 0), "Horror", 0, 0),
+        (_at(2026, 4, 5, 12, 0), None, 0, 0),
+        (_at(2026, 3, 28, 12, 0), "Family", 0, 0),  # Easter of the year after
+        (_at(2026, 4, 12, 12, 0), "Family", 0, 0),  # the Sunday after Easter
+    ],
+)
+def test_easter(moment, genres, in_utc, in_paris):
+    assert _values("secret_easter", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+
+
+@pytest.mark.parametrize(
+    ("year", "expected"),
+    [
+        (2024, date(2024, 3, 31)),
+        (2025, date(2025, 4, 20)),
+        (2026, date(2026, 4, 5)),
+        (2027, date(2027, 3, 28)),
+        (2038, date(2038, 4, 25)),  # the latest Easter can fall
+    ],
+)
+def test_easter_sunday_matches_the_calendar(year, expected):
+    assert _easter_sunday(year) == expected
+    assert _easter_sunday(year).weekday() == 6
+
+
+@pytest.mark.parametrize(
+    ("moment", "item_name", "in_utc", "in_paris"),
+    [
+        (_at(2026, 11, 30, 23, 59), "A Test Christmas", 0, 1),  # 00:59 on December 1
+        (_at(2026, 12, 31, 22, 59), "Un Noël de test", 1, 1),  # 23:59 on December 31
+        (_at(2026, 12, 31, 23, 0), "Test Xmas", 1, 0),  # 00:00 on January 1
+        (_at(2026, 12, 15, 12, 0), "Santa Test", 1, 1),
+        (_at(2026, 12, 15, 12, 0), "Réveillon de test", 1, 1),
+        (_at(2026, 12, 15, 12, 0), "NOEL EN MAJUSCULES", 1, 1),
+        (_at(2026, 12, 15, 12, 0), "Test Movie", 0, 0),
+        (_at(2026, 12, 15, 12, 0), "Santaverde Test", 0, 0),  # a word that merely starts alike
+        (_at(2026, 7, 15, 12, 0), "A Test Christmas", 0, 0),  # right title, wrong month
+    ],
+)
+def test_christmas_reads_the_title(moment, item_name, in_utc, in_paris):
+    """No genre names a Christmas movie: the title does, in either language."""
+    assert _values("secret_christmas", [_row(moment, item_name=item_name)]) == (in_utc, in_paris)
+
+
+def test_christmas_counts_movies_only():
+    moment = _at(2026, 12, 15, 12, 0)
+    assert _values("secret_christmas", [_row(moment, item_name="A Test Christmas")]) == (1, 1)
+    for item_type in ("Episode", "Video"):
+        row = _row(moment, item_name="A Test Christmas", item_type=item_type)
+        assert _values("secret_christmas", [row]) == (0, 0)
+
+
+@pytest.mark.parametrize(
     ("condition", "moment", "genres"),
     [
         ("secret_friday13", _at(2026, 2, 13, 12, 0), "Horror"),
         ("secret_summer", _at(2026, 7, 15, 12, 0), "Adventure"),
+        ("secret_halloween", _at(2026, 10, 31, 12, 0), "Horror"),
+        ("secret_valentine", _at(2026, 2, 14, 12, 0), "Romance"),
+        ("secret_easter", _at(2026, 4, 5, 12, 0), "Family"),
     ],
 )
 @pytest.mark.parametrize("item_type", ["Episode", "Video"])

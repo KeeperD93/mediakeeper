@@ -48,7 +48,8 @@ KNOWN_CONDITION_TYPES: frozenset[str] = frozenset({
     "speed_runner", "binge_session", "secret_early_bird", "secret_newyear",
     "secret_friday13", "secret_indecisive", "secret_summer", "secret_ghost",
     "secret_countdown", "secret_sunday", "secret_butterfly", "secret_triple",
-    "secret_gourmet", "secret_lonely",
+    "secret_gourmet", "secret_lonely", "secret_halloween", "secret_valentine",
+    "secret_easter", "secret_christmas",
     # check_progression
     "leaderboard_top10", "leaderboard_top5", "leaderboard_top3",
     "leaderboard_first", "achievements_unlocked", "profile_level",
@@ -64,9 +65,9 @@ KNOWN_CONDITION_TYPES: frozenset[str] = frozenset({
     "secret_zapper", "secret_ultimate_collector", "secret_purist",
     "secret_allnight", "secret_no_life", "secret_king", "secret_pilot",
     "secret_late", "secret_pipi", "secret_sync",
-    # seasonal/themed secrets that have their own condition_type
-    "secret_christmas", "secret_halloween", "secret_valentine",
-    "secret_easter", "secret_total",
+    # declared, not implemented: "watched everything in a library" needs a
+    # per-library inventory, which nothing collects.
+    "secret_total",
     # meta
     "meta",
 })

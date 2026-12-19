@@ -79,6 +79,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
+- Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
