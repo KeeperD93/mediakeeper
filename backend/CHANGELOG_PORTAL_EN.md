@@ -34,6 +34,7 @@ This section intentionally has no date so it is not shown to users.
 - Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 
 ### Fixed
+- Home — the banner stays on its title for the whole trailer.
 - My lists — the "Public" tab shows the lists made public.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.

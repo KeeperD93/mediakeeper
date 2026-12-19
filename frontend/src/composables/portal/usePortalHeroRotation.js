@@ -3,7 +3,7 @@
  * moves it on.
  *
  * Split out of usePortalHomeData, which owns the loading of the home, so each
- * file keeps one job. The behaviour is unchanged.
+ * file keeps one job.
  */
 import { ref, watch, onUnmounted } from 'vue'
 import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
@@ -32,10 +32,15 @@ export function usePortalHeroRotation(heroItems) {
   let disposed = false
 
   function advanceHero() {
+    // Cleared first: an early return used to leave the handle set, and
+    // ``nextHero`` then refused to queue anything ever again.
+    pendingNextHeroTimer = null
     if (heroItems.value.length <= 1) return
+    // A trailer opened after this advance was queued: the reader is watching
+    // the item, so drop the move instead of wrapping the banner under them.
+    if (heroPaused.value) return
     heroIndex.value = (heroIndex.value + 1) % heroItems.value.length
     lastHeroSwitchTs = Date.now()
-    pendingNextHeroTimer = null
   }
 
   // Manual jump from the dot strip — refresh the anti-skip sentinel and
