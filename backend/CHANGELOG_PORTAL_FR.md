@@ -82,6 +82,8 @@ utilisateurs.
 - Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
+- Trophées — « La Totale », que rien ne pouvait gagner, est mise de côté : le 100 % redevient atteignable.
+- Trophées « Le Collectionneur Ultime » et « Maître du Profil » — ne demandent plus un trophée que personne ne peut gagner.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

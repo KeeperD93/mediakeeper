@@ -136,11 +136,13 @@ EXCLUSIVE_FROM_META: set[str] = {
     "secret_ultimate_collector",   # requires all other trophies → circular dep
 }
 
-# Achievements whose check is intentionally a stub — the underlying signal
-# (Emby "date added" metadata, pause/resume events, leaderboard history,
-# etc.) is not wired yet. They stay declared so the catalogue remains
-# stable across releases, but the runner skips their condition_type and
-# the profile payload excludes them from `total_count` / `items` so the
-# global progression percentage exposed to the UI reflects what is
-# actually attainable.
-PLACEHOLDER_IDS: frozenset[str] = frozenset()
+# Achievements whose check is intentionally a stub — the signal underneath is
+# not wired yet. They stay declared so the catalogue remains stable across
+# releases, but the runner skips their condition_type and the profile payload
+# excludes them from `total_count` / `items`, so the progression percentage the
+# UI shows reflects what is actually attainable.
+#
+# secret_total ("watch everything in a library") needs to know what a library
+# holds, title by title. Only its counters are collected, which cannot tell a
+# complete library from one that gained a title since.
+PLACEHOLDER_IDS: frozenset[str] = frozenset({"secret_total"})

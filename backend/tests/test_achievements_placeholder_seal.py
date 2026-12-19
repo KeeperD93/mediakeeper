@@ -1,0 +1,96 @@
+"""A hidden trophy must not seal the one that asks for all the others.
+
+``secret_total`` is declared but unimplemented, so it is hidden through
+``PLACEHOLDER_IDS``. Hiding it from the profile was not enough on its own: the
+Ultimate Collector counted every row of the catalogue, placeholders included, so
+it stayed out of reach for everyone while a single trophy could never be earned.
+"""
+import pytest
+from sqlalchemy import select
+
+from models.portal.achievement import Achievement, UserAchievement
+from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.achievements import (
+    check_all_achievements,
+    get_achievements_for_profile,
+    seed_achievements,
+)
+from tests._portal_profile_helpers import make_portal_user
+
+COLLECTOR = "secret_ultimate_collector"
+# Named, not read from PLACEHOLDER_IDS: a test that takes its expectation from
+# the value under test passes whatever that value is, and proves nothing. The
+# day this trophy leaves the hidden set, these tests must go red and be rewritten.
+HIDDEN = "secret_total"
+# An earnable trophy no pass can grant an account with no history, so leaving it
+# locked is the test's doing and not a side effect. Picking whichever row came
+# first would have made the result depend on the order the catalogue was seeded.
+MISSING = "secret_king"  # twelve months running as the strict number one
+
+
+async def _unlock_everything_but(db, user_id: int, spared: set[str]) -> int:
+    """Mark every catalogue trophy unlocked except ``spared``. Returns how many."""
+    ids = (await db.execute(select(Achievement.id))).scalars().all()
+    granted = [ach_id for ach_id in ids if ach_id not in spared]
+    for ach_id in granted:
+        db.add(UserAchievement(
+            user_id=user_id, achievement_id=ach_id,
+            progress=1, unlocked=True,
+        ))
+    await db.commit()
+    return len(granted)
+
+
+async def _is_unlocked(db, user_id: int, achievement_id: str) -> bool:
+    row = (await db.execute(
+        select(UserAchievement).where(
+            UserAchievement.user_id == user_id,
+            UserAchievement.achievement_id == achievement_id,
+        )
+    )).scalar_one_or_none()
+    return bool(row and row.unlocked)
+
+
+@pytest.mark.asyncio
+async def test_the_collector_unlocks_without_the_hidden_trophy(db_session):
+    """What no one can earn cannot be required: the placeholder is out of the count."""
+    alice, _ = await make_portal_user(db_session, username="Alice")
+    await seed_achievements(db_session)
+    granted = await _unlock_everything_but(
+        db_session, alice.id, spared={COLLECTOR, HIDDEN},
+    )
+    assert granted  # the catalogue is seeded, so the setup proves something
+    assert HIDDEN in PLACEHOLDER_IDS  # the premise this test rests on
+
+    await check_all_achievements(db_session, alice.id)
+
+    assert await _is_unlocked(db_session, alice.id, COLLECTOR)
+
+
+@pytest.mark.asyncio
+async def test_the_collector_stays_locked_while_a_reachable_trophy_is_missing(db_session):
+    """The count still bites: one earnable trophy short and it does not unlock."""
+    alice, _ = await make_portal_user(db_session, username="Alice")
+    await seed_achievements(db_session)
+    await _unlock_everything_but(
+        db_session, alice.id, spared={COLLECTOR, HIDDEN, MISSING},
+    )
+
+    await check_all_achievements(db_session, alice.id)
+
+    assert not await _is_unlocked(db_session, alice.id, MISSING)  # the premise
+    assert not await _is_unlocked(db_session, alice.id, COLLECTOR)
+
+
+@pytest.mark.asyncio
+async def test_the_hidden_trophy_is_absent_from_the_profile(db_session):
+    """Hidden means out of the total too, so progress is not capped under 100 %."""
+    alice, _ = await make_portal_user(db_session, username="Alice")
+    await seed_achievements(db_session)
+
+    payload = await get_achievements_for_profile(db_session, alice.id)
+
+    shown = {item["id"] for item in payload["items"]}
+    assert HIDDEN not in shown
+    assert shown.isdisjoint(PLACEHOLDER_IDS)
+    assert payload["total_count"] == len(shown)

@@ -80,6 +80,8 @@ This section intentionally has no date so it is not shown to users.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
+- Trophies — "The Whole Thing", which nothing could earn, is set aside: 100 % is reachable again.
+- "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
