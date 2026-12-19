@@ -23,6 +23,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
+- Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Tableau de bord — widget du classement aligné sur la page Classement.
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
