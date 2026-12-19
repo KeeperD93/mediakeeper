@@ -60,6 +60,14 @@ def test_is_token_valid_for_revocation_pivot_compares_fractions_of_a_second():
     assert is_token_valid_for_revocation_pivot(pivot.timestamp() + 0.2, pivot) is True
 
 
+def test_is_token_valid_for_revocation_pivot_reads_a_zone_less_pivot_as_utc():
+    """SQLite hands the pivot back without its zone; comparing it raw would raise."""
+    pivot = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    naive = pivot.replace(tzinfo=None)
+    assert is_token_valid_for_revocation_pivot(pivot.timestamp() - 1, naive) is False
+    assert is_token_valid_for_revocation_pivot(pivot.timestamp() + 1, naive) is True
+
+
 def test_tokens_carry_a_sub_second_iat(monkeypatch):
     minted = datetime(2026, 1, 1, 12, 0, 0, 250_000, tzinfo=timezone.utc)
 
