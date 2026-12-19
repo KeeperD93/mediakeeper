@@ -10,11 +10,12 @@ XP for watching a movie or an episode, paid when the title counts as watched.
 """
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from models.portal.xp_ledger import XpLedger
 from services.portal.xp_boost import boosted_xp, get_active_multiplier
 
@@ -54,7 +55,7 @@ class WatchedTitle:
         at = done.completed_at
         return cls(
             done.id, done.item_id, done.item_type, done.runtime_seconds, done.exclusive_seconds,
-            at.replace(tzinfo=UTC) if at.tzinfo is None else at,  # SQLite drops the offset
+            assume_utc(at),  # SQLite drops the offset
             done.library_name,
         )
 

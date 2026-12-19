@@ -1,9 +1,10 @@
 """Pause / resume events observed on Emby ``/Sessions``."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from models.playback_stats import PlaybackPauseEvent, PlaybackSession
 
 _PAUSE_OPEN_PROOF_WINDOW = timedelta(seconds=90)
@@ -78,9 +79,7 @@ async def _process_pause_events(db: AsyncSession, sessions: list, now: datetime)
         proof = playing_proof.get(session_key)
         if proof is None or proof.last_seen_at is None:
             continue
-        last_seen = proof.last_seen_at
-        if last_seen.tzinfo is None:
-            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        last_seen = assume_utc(proof.last_seen_at)
         if (now - last_seen) > _PAUSE_OPEN_PROOF_WINDOW:
             continue
         np = s.get("NowPlayingItem") or {}
@@ -104,11 +103,6 @@ async def _process_pause_events(db: AsyncSession, sessions: list, now: datetime)
         ev.resumed_at = now
         # SQLite returns naive datetimes even when written with tzinfo,
         # so coerce both sides to UTC before subtracting.
-        started = ev.pause_started_at
-        if started is None:
-            delta = 0.0
-        else:
-            if started.tzinfo is None:
-                started = started.replace(tzinfo=timezone.utc)
-            delta = (now - started).total_seconds()
+        started = assume_utc(ev.pause_started_at)
+        delta = 0.0 if started is None else (now - started).total_seconds()
         ev.duration_seconds = max(0, int(delta))

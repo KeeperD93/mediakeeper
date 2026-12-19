@@ -3,7 +3,7 @@
 Mounted under ``/api/portal/admin/debug/watch-xp``, admin role only. Simulating writes
 nothing; applying backs up first and needs the moment and the plan the simulation returned.
 """
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
 from core.database import get_db
+from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.watch_xp_recalc import (
@@ -46,7 +47,7 @@ async def apply_watch_xp_route(
 ):
     # Read before the service ends the request's transaction, which expires these rows.
     admin_user_id = admin[0].id
-    as_of = body.as_of if body.as_of.tzinfo else body.as_of.replace(tzinfo=UTC)
+    as_of = assume_utc(body.as_of)
     try:
         return await apply_watch_xp_recalc(
             db, as_of=as_of, plan=body.plan, admin_user_id=admin_user_id,

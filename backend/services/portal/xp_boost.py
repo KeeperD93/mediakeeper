@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from models.playback_stats import LibraryCache
 from models.portal.xp_boost import XpBoostEvent
 from services.instance_time import to_local
@@ -248,10 +249,10 @@ async def delete_event(db: AsyncSession, event_id: int) -> bool:
 
 def _parse_dt(value) -> datetime:
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return assume_utc(value)
     s = str(value).rstrip("Z")
     dt = datetime.fromisoformat(s)
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return assume_utc(dt)
 
 
 def _serialize(ev: XpBoostEvent, now: datetime) -> dict:
