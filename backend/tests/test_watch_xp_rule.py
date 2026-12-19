@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
@@ -18,7 +19,6 @@ from services.portal.user_import import ensure_user_for_emby_session
 from services.portal.xp import WatchedTitle, grant_completion_xp, watch_xp_eligible
 from services.portal.xp._watch import watch_xp_amount
 from services.settings import set_setting
-from services.stats_collector._measure import as_utc
 from services.stats_collector.collect import pay_watch_xp
 from tests._watch_xp_helpers import T, account, watch_rows, watched
 
@@ -54,7 +54,7 @@ async def test_a_watched_title_pays_its_runtime_dated_when_it_counted(db_session
         ("watch_movie", f"MOVIE-1:c{film}", 40), ("watch_episode", f"EP-1:c{episode}", 15),
     ]
     dates = (await db_session.execute(select(XpLedger.created_at).order_by(XpLedger.id))).scalars().all()
-    assert [as_utc(at) for at in dates] == [T, T + timedelta(hours=3)]
+    assert [to_utc(at) for at in dates] == [T, T + timedelta(hours=3)]
 
 
 @pytest.mark.asyncio

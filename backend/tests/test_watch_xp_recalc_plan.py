@@ -16,6 +16,7 @@ from constants.watch_xp_recalc import (
     SKIP_NOT_EARNING,
     SKIP_PARALLEL,
 )
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
@@ -25,7 +26,6 @@ from services.portal.gdpr_erased import _identity_keys
 from services.portal.xp import level_from_xp
 from services.settings import set_setting
 from services.stats_aggregator.users_admin import delete_user_stats, merge_user_stats
-from services.stats_collector._measure import as_utc
 from services.stats_collector.collect import pay_watch_xp
 from tests._watch_xp_helpers import T, account, watched
 from tests._watch_xp_recalc_helpers import (
@@ -69,7 +69,7 @@ async def test_the_plan_finds_exactly_what_the_collector_paid(db_session):
     paid = (await db.execute(
         select(XpLedger.reference, XpLedger.xp, XpLedger.created_at).order_by(XpLedger.created_at, XpLedger.id)
     )).all()
-    assert [(t.reference, t.xp, t.at) for t in found.targets] == [(ref, xp, as_utc(at)) for ref, xp, at in paid]
+    assert [(t.reference, t.xp, t.at) for t in found.targets] == [(ref, xp, to_utc(at)) for ref, xp, at in paid]
     assert found.skipped == {SKIP_COOLDOWN: 1, SKIP_PARALLEL: 1}
 
 

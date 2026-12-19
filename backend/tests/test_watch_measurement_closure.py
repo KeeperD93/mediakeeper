@@ -2,9 +2,9 @@
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
+from core.datetimes import to_utc
 import pytest
 
-from services.stats_collector._measure import as_utc
 from tests._watch_measurement_helpers import (
     STEP,
     T0,
@@ -27,7 +27,7 @@ async def test_a_row_ends_at_its_last_real_second_after_thirty_minutes(db_sessio
         at = last + timedelta(minutes=minute)
         await poll(db_session, at, emby_session(at=at, position_s=position + 54 * minute), stored=saved(position_saved), closed=closed)
     (row,) = await rows(db_session)
-    assert row.is_active is False and as_utc(row.ended_at) == last
+    assert row.is_active is False and to_utc(row.ended_at) == last
     assert row.watched_seconds == 120
     closed.assert_awaited_once()
     # Back the next day: a new row, with only what is really played.
@@ -53,14 +53,14 @@ async def test_a_lost_activity_jump_neither_extends_nor_reopens_the_row(db_sessi
     jump = last + timedelta(minutes=10)
     await poll(db_session, jump, emby_session(at=jump, position_s=position), stored=saved(position))
     (row,) = await rows(db_session)
-    assert as_utc(row.last_seen_at) == last
+    assert to_utc(row.last_seen_at) == last
     # The session stays listed, frozen: the row ends, a later jump opens nothing.
     closing = last + timedelta(minutes=31)
     await poll(db_session, closing, emby_session(at=closing, position_s=position, silent_since=jump), stored=saved(position))
     second_jump = last + timedelta(hours=2)
     await poll(db_session, second_jump, emby_session(at=second_jump, position_s=position), stored=saved(position))
     (row,) = await rows(db_session)
-    assert row.is_active is False and as_utc(row.ended_at) == last
+    assert row.is_active is False and to_utc(row.ended_at) == last
 
 
 async def _closed_by_silence(db):
@@ -125,7 +125,7 @@ async def test_a_pause_longer_than_the_limit_makes_two_rows(db_session):
         at = start + STEP * i
         await poll(db_session, at, emby_session(at=at, position_s=position + 1 + 5 * i), stored=saved(position + 1 + 10 * (i // 2)))
     first, second = await rows(db_session)
-    assert first.is_active is False and as_utc(first.ended_at) == last
+    assert first.is_active is False and to_utc(first.ended_at) == last
     assert first.watched_seconds == 120 and second.watched_seconds == 60
 
 
@@ -146,7 +146,7 @@ async def test_a_session_without_position_keeps_its_wall_time(db_session):
         at = T0 + timedelta(minutes=minute)
         await poll(db_session, at, emby_session(at=at, position_s=0, item_type="TvChannel"))
     (row,) = await rows(db_session)
-    assert row.is_active is True and as_utc(row.last_seen_at) == T0 + timedelta(minutes=40)
+    assert row.is_active is True and to_utc(row.last_seen_at) == T0 + timedelta(minutes=40)
 
 
 async def test_a_second_sitting_without_position_gets_its_row(db_session):

@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from core.datetimes import to_utc
 from services.stats_collector._measure import (
-    as_utc,
     client_is_alive,
     exclusive_shares,
     history_measure,
@@ -30,7 +30,7 @@ async def test_real_playback_is_counted_poll_by_poll(db_session):
     assert row.watched_seconds == 40 and row.exclusive_seconds == 40
     assert row.measured is True
     # The seconds played before the first poll count, and the start is moved back.
-    assert as_utc(row.started_at) == T0 - timedelta(seconds=25)
+    assert to_utc(row.started_at) == T0 - timedelta(seconds=25)
 
 
 @pytest.mark.asyncio
@@ -63,7 +63,7 @@ async def test_silent_player_adds_nothing_even_if_emby_keeps_advancing(db_sessio
         await _poll(db_session, at, _session(at=at, position_s=10 + 180 * i, silent_since=last_live))
     (row,) = await _rows(db_session)
     assert row.watched_seconds == 10
-    assert as_utc(row.last_seen_at) == last_live
+    assert to_utc(row.last_seen_at) == last_live
     assert row.position_ticks == 10 * TICK  # the extrapolated position is not "reached"
 
     # Switched back on: the player reports its own position, where it stopped.
@@ -71,7 +71,7 @@ async def test_silent_player_adds_nothing_even_if_emby_keeps_advancing(db_sessio
     await _poll(db_session, back, _session(at=back, position_s=15))
     (row,) = await _rows(db_session)
     assert row.watched_seconds == 15
-    assert as_utc(row.last_seen_at) == back
+    assert to_utc(row.last_seen_at) == back
 
 
 @pytest.mark.asyncio
@@ -85,7 +85,7 @@ async def test_a_player_lost_mid_playback_is_not_counted_while_emby_keeps_going(
     await _poll(db_session, last_live + timedelta(seconds=25))
     (row,) = await _rows(db_session)
     assert row.watched_seconds == 15
-    assert row.is_active is False and as_utc(row.ended_at) == last_live
+    assert row.is_active is False and to_utc(row.ended_at) == last_live
 
 
 @pytest.mark.asyncio
@@ -128,7 +128,7 @@ async def test_a_new_row_is_opened_for_each_playback(db_session):
     assert first.emby_session_key == second.emby_session_key
     assert first.session_key != second.session_key
     # The first row is not stretched over the 20 hours between the two plays.
-    assert as_utc(first.ended_at) == T0 + timedelta(seconds=5)
+    assert to_utc(first.ended_at) == T0 + timedelta(seconds=5)
 
 
 @pytest.mark.asyncio

@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import TICKS_PER_SECOND, WATCH_ITEM_TYPES
+from core.datetimes import to_utc
 from models.playback_stats import LibraryCache, PlaybackSession
 from services.emby import get_raw_sessions
 from services.portal.gdpr_erased import is_erased, load_erased_identities
@@ -21,7 +22,6 @@ from ._measure import (
     MAX_REOPEN_CREDIT_SECONDS,
     RESUME_WINDOW,
     SILENCE_LIMIT,
-    as_utc,
     client_is_alive,
     fresh_start_seconds,
     measure_progress,
@@ -124,12 +124,12 @@ def _resumable(row: PlaybackSession | None, now: datetime) -> bool:
     """Closed moments ago by a pause that made Emby drop the session. A title
     already watched to the end is never resumed: playing it again is a new
     viewing."""
-    seen = as_utc(row.last_seen_at) if row else None
+    seen = to_utc(row.last_seen_at) if row else None
     return seen is not None and row.completed_at is None and seen >= now - RESUME_WINDOW
 
 
 def _silent_too_long(row: PlaybackSession, now: datetime) -> bool:
-    seen = as_utc(row.last_seen_at)
+    seen = to_utc(row.last_seen_at)
     return seen is not None and now - seen > SILENCE_LIMIT
 
 
