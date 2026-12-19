@@ -199,6 +199,27 @@ async def test_post_block_rejects_inert_non_permanent_block(client, admin_user):
 
 
 @pytest.mark.asyncio
+async def test_post_block_reads_an_expiry_without_a_time_zone_as_utc(client, admin_user):
+    """An expiry sent with no zone is read as UTC before the expiry check:
+    compared raw against an aware now, it would raise instead of answering."""
+    _auth_admin(client, admin_user)
+
+    naive_future = (datetime.now(timezone.utc) + timedelta(days=1)).replace(tzinfo=None)
+    accepted = await client.post("/api/security/blocks", json={
+        "ip": "203.0.113.9", "scope": "all", "permanent": False,
+        "blocked_until": naive_future.isoformat(),
+    })
+    assert accepted.status_code == 200
+
+    refused = await client.post("/api/security/blocks", json={
+        "ip": "203.0.113.10", "scope": "all", "permanent": False,
+        "blocked_until": "2000-01-01T00:00:00",
+    })
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == "block_requires_future_expiry"
+
+
+@pytest.mark.asyncio
 async def test_post_block_refuses_self_block_by_username(client, admin_user):
     """Blocking the operator's own username would lock them out of the
     backoffice after JWT expiry; the API must refuse it."""
