@@ -15,7 +15,7 @@
     </header>
 
     <TabStrip
-      v-model="activeTab"
+      :model-value="activeTab"
       :tabs="listsTabs"
       placement="top"
       @update:model-value="switchTab"
@@ -163,6 +163,8 @@ async function loadMorePublic() {
   loadingMorePublic.value = false
 }
 
+// The strip is bound one-way on purpose: with ``v-model``, Vue's own
+// assignment handler runs first and the guard below swallowed every switch.
 async function switchTab(tab) {
   if (activeTab.value === tab) return
   activeTab.value = tab

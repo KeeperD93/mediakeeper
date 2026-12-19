@@ -27,6 +27,7 @@ utilisateurs.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
+- Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Aide — article Notifications remis à jour (activation par appareil, iPhone, refus définitif).
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
@@ -36,6 +37,8 @@ utilisateurs.
 - Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 
 ### Fixed
+- Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
+- Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.

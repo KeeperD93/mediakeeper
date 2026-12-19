@@ -116,6 +116,13 @@
   --mk-btn-success-hover: #00a000;
   --mk-btn-success-active: #006400;
 
+  /* ─── Wordmark — the violet of "Keeper" on the banner, sampled from
+   * branding/mk_banner_clair.png and mk_banner_sombre.png (same hue on
+   * both). Fixed brand colour: never --accent-* here, which the admin
+   * can repaint. "Media" takes --text-primary so it follows the theme,
+   * as the banner does (white on the dark band, dark on the light one). ─── */
+  --mk-brand-keeper: #835ef6;
+
   /* ─── Text emphasis token — replaces ``color: var(--accent-*)`` on
    * copy so the global accent stays reserved for actions / actives /
    * focus rings. Defaults to --text-primary (white) so existing call

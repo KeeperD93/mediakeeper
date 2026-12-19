@@ -88,6 +88,11 @@
   white-space: nowrap;
 }
 
+/* Wordmark in the banner's two colours: "Media" inherits the text colour. */
+.sb-logo-keeper {
+  color: var(--mk-brand-keeper);
+}
+
 /* Collapse button */
 .sb-collapse-btn {
   position: absolute;

@@ -25,6 +25,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
+- Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Help — Notifications article brought up to date (per-device permission, iPhone, refusal).
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
@@ -34,6 +35,8 @@ This section intentionally has no date so it is not shown to users.
 - Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 
 ### Fixed
+- Home — the banner stays on its title for the whole trailer.
+- My lists — the "Public" tab shows the lists made public.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.

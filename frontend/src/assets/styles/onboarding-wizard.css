@@ -51,6 +51,11 @@
   color: var(--text-primary);
 }
 
+/* Wordmark in the banner's two colours: "Media" inherits the text colour. */
+.ob-brand-keeper {
+  color: var(--mk-brand-keeper);
+}
+
 .ob-nav {
   display: flex;
   flex-direction: column;

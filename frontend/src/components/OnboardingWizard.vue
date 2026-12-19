@@ -12,7 +12,12 @@
                 alt=""
                 onerror="this.style.display = 'none'"
               />
-              <span class="ob-brand-name">MediaKeeper</span>
+              <!-- Two sibling spans: see AppSidebar — nested in text the
+                   wordmark would read "Media Keeper" once reformatted. -->
+              <span class="ob-brand-name">
+                <span>Media</span>
+                <span class="ob-brand-keeper">Keeper</span>
+              </span>
             </div>
 
             <nav class="ob-nav">

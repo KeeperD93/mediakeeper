@@ -8,7 +8,13 @@
         :class="{ 'sb-logo-sm': collapsed }"
       />
       <transition name="sb-fade">
-        <span v-if="!collapsed" class="sb-logo-text">MediaKeeper</span>
+        <!-- Two sibling spans, never text + span: the formatter is free to put
+             them on separate lines, and Vue drops the whitespace node between
+             two elements. Nested in text it would read "Media Keeper". -->
+        <span v-if="!collapsed" class="sb-logo-text">
+          <span>Media</span>
+          <span class="sb-logo-keeper">Keeper</span>
+        </span>
       </transition>
     </div>
 

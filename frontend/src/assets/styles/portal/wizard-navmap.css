@@ -48,6 +48,12 @@
   gap: var(--portal-space-1-5);
   padding: var(--portal-space-2) var(--portal-space-2-5);
 }
+/* ``.wz-mname`` wraps both halves so the flex gap below applies between
+   the logo and the whole word, never inside it. */
+.wz-mkeeper {
+  color: var(--portal-brand-keeper);
+}
+
 .wz-mbrand {
   display: flex;
   align-items: center;
