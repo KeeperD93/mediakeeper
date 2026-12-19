@@ -10,7 +10,15 @@ from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
-from tests._watch_measurement_helpers import STEP, T0, TICK, completions, emby_session, poll, rows
+from tests._watch_measurement_helpers import (
+    STEP,
+    T0,
+    TICK,
+    completions,
+    emby_session,
+    poll,
+    rows,
+)
 
 pytestmark = pytest.mark.asyncio
 FILM = 7200

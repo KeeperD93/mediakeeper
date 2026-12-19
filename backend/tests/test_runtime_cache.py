@@ -12,12 +12,12 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
 import pytest
-from core.datetimes import assume_utc
 from sqlalchemy import select
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import sessionmaker
 
 import services.portal.runtime_cache as rc
+from core.datetimes import assume_utc
 from models.portal.tmdb_runtime import TmdbRuntimeCache
 
 

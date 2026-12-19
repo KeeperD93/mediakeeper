@@ -2,9 +2,9 @@
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
-from core.datetimes import to_utc
 import pytest
 
+from core.datetimes import to_utc
 from tests._watch_measurement_helpers import (
     STEP,
     T0,
