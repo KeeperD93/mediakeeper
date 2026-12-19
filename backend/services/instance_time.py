@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from services.settings import get_setting
 
 logger = logging.getLogger("mediakeeper.instance_time")
@@ -87,10 +88,9 @@ def zone_is_chosen(zone: tzinfo) -> bool:
 
 def to_local(moment: datetime | None, zone: tzinfo) -> datetime | None:
     """``moment`` on the clock of ``zone``. A naive value is UTC: SQLite drops the offset."""
+    moment = assume_utc(moment)
     if moment is None:
         return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
     try:
         return moment.astimezone(zone)
     except OverflowError:

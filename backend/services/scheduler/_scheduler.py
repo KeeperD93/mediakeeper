@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from core.datetimes import assume_utc
 from models.scheduler_task import SchedulerTask
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
@@ -120,9 +121,7 @@ class Scheduler:
                 self._timers[key] = now + 60
                 logger.info("[scheduler] %s: never executed, run in 60s", key)
                 continue
-            if last_run.tzinfo is None:
-                last_run = last_run.replace(tzinfo=timezone.utc)
-            elapsed = (now_dt - last_run).total_seconds()
+            elapsed = (now_dt - assume_utc(last_run)).total_seconds()
             if elapsed >= interval:
                 self._timers[key] = now + 60
                 logger.info("[scheduler] %s : overdue by %.1fh, run in 60s", key, elapsed / 3600)
