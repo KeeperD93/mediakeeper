@@ -31,23 +31,15 @@ reap orphaned rows.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 
-
 OPEN_SESSION_FALLBACK = timedelta(hours=4)
-
-
-def _as_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 def _effective_end(started_at: datetime, ended_at: datetime | None) -> datetime:
@@ -87,10 +79,10 @@ async def find_concurrent_other_user_session(
     Python-side ``_effective_end`` so the NULL ``ended_at`` fallback
     behaves the same on SQLite and PostgreSQL.
     """
-    window_start = _as_utc(started_at)
+    window_start = to_utc(started_at)
     if window_start is None:
         return False
-    window_end = _effective_end(window_start, _as_utc(ended_at))
+    window_end = _effective_end(window_start, to_utc(ended_at))
 
     candidates = (await db.execute(
         select(PlaybackSession.started_at, PlaybackSession.ended_at)
@@ -101,10 +93,10 @@ async def find_concurrent_other_user_session(
     )).all()
 
     for row_started, row_ended in candidates:
-        other_start = _as_utc(row_started)
+        other_start = to_utc(row_started)
         if other_start is None:
             continue
-        other_end = _effective_end(other_start, _as_utc(row_ended))
+        other_end = _effective_end(other_start, to_utc(row_ended))
         if other_end > window_start:
             return True
     return False
@@ -154,17 +146,17 @@ async def has_same_item_other_user_overlap(
 
     others_by_item: dict[str, list[tuple[datetime, datetime]]] = {}
     for row in other_sessions:
-        ostart = _as_utc(row.started_at)
+        ostart = to_utc(row.started_at)
         if ostart is None:
             continue
-        oend = _effective_end(ostart, _as_utc(row.ended_at))
+        oend = _effective_end(ostart, to_utc(row.ended_at))
         others_by_item.setdefault(row.item_id, []).append((ostart, oend))
 
     for row in own_sessions:
-        astart = _as_utc(row.started_at)
+        astart = to_utc(row.started_at)
         if astart is None:
             continue
-        aend = _effective_end(astart, _as_utc(row.ended_at))
+        aend = _effective_end(astart, to_utc(row.ended_at))
         for ostart, oend in others_by_item.get(row.item_id, ()):
             if astart < oend and aend > ostart:
                 return True

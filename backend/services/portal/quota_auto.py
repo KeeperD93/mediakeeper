@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.quota import QUOTA_AUTO_DEFAULTS, QUOTA_BAND_MAX, QUOTA_BAND_MIN
+from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
 from models.portal.login_history import UserLoginHistory
 from models.portal.profile import UserProfile
@@ -87,12 +88,6 @@ def _clamp(value: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, value))
 
 
-def _aware(dt: datetime | None) -> datetime | None:
-    if dt is None:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-
-
 async def _scalar(db: AsyncSession, stmt) -> int:
     return (await db.execute(stmt)).scalar() or 0
 
@@ -137,7 +132,9 @@ async def _gather(
     # the decay would shrink their cap despite real engagement.
     last_seen = profile.last_seen_at if profile else None
     stamps = [
-        s for s in (_aware(last_login), _aware(last_play), _aware(last_seen)) if s is not None
+        s
+        for s in (assume_utc(last_login), assume_utc(last_play), assume_utc(last_seen))
+        if s is not None
     ]
     return counts, (max(stamps) if stamps else None)
 
@@ -192,7 +189,7 @@ async def recompute_auto_quotas(db: AsyncSession, *, now: datetime | None = None
     for quota in quotas:
         if quota.unlimited:
             continue
-        if quota.last_recomputed_at and _aware(quota.last_recomputed_at) >= guard:
+        if quota.last_recomputed_at and assume_utc(quota.last_recomputed_at) >= guard:
             continue
         user = (await db.execute(
             select(User).where(User.id == quota.user_id)

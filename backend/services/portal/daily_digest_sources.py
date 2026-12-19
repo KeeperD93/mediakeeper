@@ -10,32 +10,39 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.daily_digest import NEWS_LIMIT
-from models.user import User
+from core.datetimes import assume_utc
 from models.portal.event import EventStatus, InvitationStatus
 from models.portal.profile import UserProfile
 from models.portal.ticket import Ticket
+from models.user import User
 from services.instance_time import get_instance_zone
+from services.portal.achievements_profile import get_achievements_for_profile
 from services.portal.available import get_recently_added
 from services.portal.available_localize import localize_emby_items
+from services.portal.exclusions import get_exclusion_filters
 from services.portal.mk_events_crud import list_for_user as list_events_for_user
 from services.portal.news import list_active_for_user as list_news_for_user
-from services.portal.profile_stats_ranking import (
-    compute_ranking, title_for_level, tier_for_level,
-)
-from services.portal.requests_quota import get_user_quota
-from services.portal.exclusions import get_exclusion_filters
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import compute_streak
+from services.portal.profile_stats_ranking import (
+    compute_ranking,
+    tier_for_level,
+    title_for_level,
+)
+from services.portal.requests_quota import get_user_quota
 from services.portal.streak_pauses import load_paused_days
-from services.portal.achievements_profile import get_achievements_for_profile
 from services.portal.xp import (
-    MAX_LEVEL, MIN_LEVEL, level_bar_percent, level_floor_xp, xp_for_level,
+    MAX_LEVEL,
+    MIN_LEVEL,
+    level_bar_percent,
+    level_floor_xp,
+    xp_for_level,
 )
 
 logger = logging.getLogger("mediakeeper.portal.daily_digest")
@@ -58,7 +65,7 @@ def _parse_emby_iso(raw: str) -> datetime | None:
         dt = datetime.fromisoformat(s)
     except ValueError:
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return assume_utc(dt)
 
 
 async def recent_adds(
@@ -138,8 +145,7 @@ async def upcoming_events(db: AsyncSession, user_id: int) -> list[dict]:
             sched_dt = datetime.fromisoformat(sched_raw.replace("Z", "+00:00"))
         except ValueError:
             continue
-        if sched_dt.tzinfo is None:
-            sched_dt = sched_dt.replace(tzinfo=timezone.utc)
+        sched_dt = assume_utc(sched_dt)
         if not (now <= sched_dt <= horizon):
             continue
         out.append({

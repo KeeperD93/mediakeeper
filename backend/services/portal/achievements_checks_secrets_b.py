@@ -1,25 +1,26 @@
 """Secret achievement checks — part B (bilingual, ultra, zapper, ultimate, cross-user, placeholders)."""
 from datetime import timedelta, tzinfo
-from sqlalchemy import select, func, distinct
+
+from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.portal.achievement import Achievement
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackPauseEvent, PlaybackSession
+from models.portal.achievement import Achievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.achievements_utils import (
-    update_progress,
-    _coerce_utc,
     _session_duration_seconds,
+    update_progress,
 )
 from services.portal.iso_lang_map import audio_matches_original
+from services.portal.playback_algorithms import (
+    has_12_consecutive_top1_months,
+    has_24h_in_48h_window,
+    has_all_night_chain,
+)
 from services.portal.playback_overlap import (
     has_distinct_user_universe,
     has_same_item_other_user_overlap,
-)
-from services.portal.playback_algorithms import (
-    has_24h_in_48h_window,
-    has_12_consecutive_top1_months,
-    has_all_night_chain,
 )
 from services.portal.playback_pilot import is_first_viewer_of_fresh_content
 
@@ -107,12 +108,12 @@ async def check_secrets_b(
         val = 0
         window = timedelta(minutes=30)
         for i in range(len(zapper_rows)):
-            start_time = _coerce_utc(zapper_rows[i].started_at)
+            start_time = to_utc(zapper_rows[i].started_at)
             if not start_time:
                 continue
             items_in_window = set()
             for j in range(i, len(zapper_rows)):
-                t = _coerce_utc(zapper_rows[j].started_at)
+                t = to_utc(zapper_rows[j].started_at)
                 if not t or t - start_time > window:
                     break
                 items_in_window.add(zapper_rows[j].item_id)
@@ -262,8 +263,8 @@ async def check_secrets_b(
         late_threshold = timedelta(days=365)
         hit = False
         for started, created in rows:
-            s = _coerce_utc(started)
-            c = _coerce_utc(created)
+            s = to_utc(started)
+            c = to_utc(created)
             if s and c and (s - c) >= late_threshold:
                 hit = True
                 break

@@ -7,16 +7,17 @@ helpers and the interleave + emby-index lookups used by both the
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta
 from typing import Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user import User
+from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
-from models.portal.profile import UserProfile
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.profile import UserProfile
+from models.user import User
 from services.portal.playback_owner import played_by
 
 logger = logging.getLogger("mediakeeper.portal.personal")
@@ -91,8 +92,7 @@ def _weight_for_age(now: datetime, started_at: Optional[datetime]) -> int:
     # Normalise naive datetimes to UTC so the delta is consistent. Emby
     # sessions are stored with tzinfo, but a DB driver edge case could
     # strip it — be forgiving.
-    if started_at.tzinfo is None:
-        started_at = started_at.replace(tzinfo=timezone.utc)
+    started_at = assume_utc(started_at)
     age = now - started_at
     if age < timedelta(days=_WEIGHT_RECENT_DAYS):
         return _WEIGHT_RECENT

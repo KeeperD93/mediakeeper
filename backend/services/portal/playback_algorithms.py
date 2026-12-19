@@ -12,7 +12,7 @@ pipeline already does (4h cap from the collector).
 
 Conventions:
 
-* All timestamps are normalised to UTC via :func:`_as_utc` before any
+* All timestamps are normalised to UTC via :func:`core.datetimes.to_utc` before any
   comparison; naive datetimes are assumed UTC.
 * The night of ``secret_allnight`` and the months of ``secret_king`` start
   on the clock of the instance zone; durations stay real seconds.
@@ -41,10 +41,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackSession
+from core.datetimes import to_utc
 from services.instance_time import to_local
 from services.portal.playback_overlap import (
     OPEN_SESSION_FALLBACK,
-    _as_utc,
     _effective_end,
 )
 
@@ -95,10 +95,10 @@ def session_spans(
     """``(started_at, ended_at)`` pairs as UTC spans sorted by start; NULL ends bounded."""
     sessions: list[tuple[datetime, datetime]] = []
     for started_at, ended_at in rows:
-        start = _as_utc(started_at)
+        start = to_utc(started_at)
         if start is None:
             continue
-        end = _effective_end(start, _as_utc(ended_at))
+        end = _effective_end(start, to_utc(ended_at))
         sessions.append((start, end))
     sessions.sort(key=lambda pair: pair[0])
     return sessions
@@ -260,10 +260,10 @@ def king_monthly_totals(
     for user_id, started_at, ended_at in rows:
         if user_id is None:
             continue
-        start = _as_utc(started_at)
+        start = to_utc(started_at)
         if start is None:
             continue
-        end = _effective_end(start, _as_utc(ended_at))
+        end = _effective_end(start, to_utc(ended_at))
         local_start = to_local(start, zone)
         bucket = (local_start.year, local_start.month)
         seconds = (end - start).total_seconds()

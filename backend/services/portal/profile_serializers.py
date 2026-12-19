@@ -1,6 +1,7 @@
 """Portal profile serialization helpers."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
+from core.datetimes import assume_utc
 from core.security import has_backoffice_access
 from models.portal.profile import UserProfile
 from models.user import User
@@ -19,8 +20,7 @@ def display_name_locked_until(profile: UserProfile) -> datetime | None:
     changed_at = profile.display_name_changed_at
     if not changed_at:
         return None
-    if changed_at.tzinfo is None:
-        changed_at = changed_at.replace(tzinfo=timezone.utc)
+    changed_at = assume_utc(changed_at)
     return changed_at + timedelta(days=DISPLAY_NAME_LOCK_DAYS)
 
 

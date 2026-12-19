@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.profile import UserProfile
@@ -263,9 +264,7 @@ async def delete_message(
         return {"error": "forbidden"}
     # 60-second grace window for self-delete.
     now = datetime.now(timezone.utc)
-    created = msg.created_at
-    if created and created.tzinfo is None:
-        created = created.replace(tzinfo=timezone.utc)
+    created = assume_utc(msg.created_at)
     if created and (now - created).total_seconds() > 60:
         return {"error": "delete_window_expired"}
     msg.deleted = True

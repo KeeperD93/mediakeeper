@@ -4,9 +4,9 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from services.portal.playback_overlap import _as_utc
 
 # How recent an item must be (relative to its Emby ``DateCreated``) for the
 # first-viewer claim to count. 30 days mirrors the "recently added" shelf
@@ -26,7 +26,7 @@ async def is_first_viewer_of_fresh_content(
     ``session.started_at - date_created <= PILOT_FRESHNESS_DAYS``. Items
     without a cached ``date_created`` are skipped — without the
     metadata we cannot prove the freshness claim, so they cannot fire
-    the trophy. Timestamps are normalised to UTC via :func:`_as_utc`.
+    the trophy. Timestamps are normalised to UTC via :func:`core.datetimes.to_utc`.
 
     The "first viewer" guard is a NOT-EXISTS subquery: for each
     candidate session of the observed user, we look for any session of
@@ -57,8 +57,8 @@ async def is_first_viewer_of_fresh_content(
 
     fresh_window = timedelta(days=PILOT_FRESHNESS_DAYS)
     for item_id, started_at, date_created in candidates:
-        started = _as_utc(started_at)
-        created = _as_utc(date_created)
+        started = to_utc(started_at)
+        created = to_utc(date_created)
         if started is None or created is None:
             continue
         if started - created > fresh_window or started < created:

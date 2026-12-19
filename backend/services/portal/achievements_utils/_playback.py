@@ -1,11 +1,12 @@
 """Helpers over PlaybackSession: user filters, watch time, season binges."""
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import WATCH_ITEM_TYPES
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackPauseEvent, PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
@@ -29,14 +30,6 @@ async def _build_playback_user_filter(db: AsyncSession, user_id: int):
 
 async def _build_pause_user_filter(db: AsyncSession, user_id: int):
     return played_by(PlaybackPauseEvent, *await _player_identity(db, user_id))
-
-
-def _coerce_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 def _session_duration_seconds(row: PlaybackSession) -> int:
@@ -67,8 +60,8 @@ def _estimated_seconds(row: PlaybackSession) -> int:
 
     We take the wall clock and clamp it down with whichever upper bound
     is tighter — anti-cheat for the marathon trophies."""
-    started = _coerce_utc(row.started_at)
-    ended = _coerce_utc(row.ended_at) or _coerce_utc(row.last_seen_at)
+    started = to_utc(row.started_at)
+    ended = to_utc(row.ended_at) or to_utc(row.last_seen_at)
     wall = int((ended - started).total_seconds()) if (
         started and ended and ended >= started
     ) else 0
@@ -85,7 +78,7 @@ def _estimated_seconds(row: PlaybackSession) -> int:
 def _count_season_binges(rows: list[PlaybackSession]) -> int:
     windows = defaultdict(list)
     for row in rows:
-        started = _coerce_utc(row.started_at)
+        started = to_utc(row.started_at)
         if (
             row.item_type != "Episode"
             or not row.series_name

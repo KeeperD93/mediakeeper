@@ -10,8 +10,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user import User
+from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
+from models.user import User
 from services.emby.users import set_emby_user_enabled
 from services.portal.display_name_rules import (
     is_display_name_taken,
@@ -19,6 +20,7 @@ from services.portal.display_name_rules import (
     stored_name_refused,
 )
 
+from .admin_users_audit import record_audit
 from .admin_users_constants import (
     ACTION_USER_ACCESS_EXTENDED,
     ACTION_USER_ACCESS_WINDOW,
@@ -34,8 +36,7 @@ from .admin_users_constants import (
     ROLE_PRESETS,
     ROLES,
 )
-from .admin_users_audit import record_audit
-from .admin_users_serialize import _aware, now_utc
+from .admin_users_serialize import now_utc
 
 
 async def _owe_a_name_if_no_member_may_wear_it(db: AsyncSession, profile: UserProfile) -> None:
@@ -171,9 +172,9 @@ async def extend_access(
 ) -> dict[str, Any]:
     if months <= 0 or months > 60:
         return {"error": "invalid_months"}
-    # _aware() pins SQLite tz-naive datetimes to UTC so the comparison
+    # assume_utc() pins SQLite tz-naive datetimes to UTC so the comparison
     # below never raises in the test env.
-    base = _aware(profile.access_end_date) or now_utc()
+    base = assume_utc(profile.access_end_date) or now_utc()
     if base < now_utc():
         base = now_utc()
     profile.access_end_date = base + timedelta(days=30 * months)

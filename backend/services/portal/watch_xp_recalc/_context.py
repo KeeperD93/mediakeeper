@@ -6,12 +6,12 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from sqlalchemy import and_, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.instance_time import get_instance_zone
-from services.portal.achievements_utils import _coerce_utc
 from services.portal.exclusions import load_exclusion_entries
 from services.portal.gdpr_erased import load_erased_identities
 from services.portal.xp import COMPLETION_MARK, LINKED_ACCOUNT, WATCH_XP_ACTIONS
@@ -60,8 +60,8 @@ async def _ledger_start(db: AsyncSession) -> datetime | None:
     """The first instant the ledger kept. A row of the current rule counts as dated, without
     the margin: dated by its title, it never moves the start earlier, so a run after an
     applied one finds the same titles too old."""
-    former = _coerce_utc(await db.scalar(select(func.min(XpLedger.created_at)).where(not_(this_rule_rows()))))
-    current = _coerce_utc(await db.scalar(select(func.min(XpLedger.created_at)).where(this_rule_rows())))
+    former = to_utc(await db.scalar(select(func.min(XpLedger.created_at)).where(not_(this_rule_rows()))))
+    current = to_utc(await db.scalar(select(func.min(XpLedger.created_at)).where(this_rule_rows())))
     starts = [moment for moment in (former and former - LEDGER_START_MARGIN, current) if moment]
     return min(starts, default=None)
 
@@ -79,7 +79,7 @@ async def build_context(db: AsyncSession, as_of: datetime | None = None) -> Cont
         exclusions=tuple(await load_exclusion_entries(db)),
         events=tuple(
             BonusEvent(
-                ev.id, ev.name, ev.multiplier, _coerce_utc(ev.starts_at), _coerce_utc(ev.ends_at),
+                ev.id, ev.name, ev.multiplier, to_utc(ev.starts_at), to_utc(ev.ends_at),
                 ev.action_filter, ev.title_criteria, ev.enabled,
             )
             for ev in events

@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import resolve_display_name, staff_badge
@@ -30,18 +31,8 @@ def iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
 
 
-def _aware(value: datetime | None) -> datetime | None:
-    """SQLite (test env) sometimes hands back tz-naive datetimes — pin
-    them to UTC so the comparisons below never raise."""
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value
-
-
 def is_online(profile: UserProfile, *, ref: datetime | None = None) -> bool:
-    seen = _aware(profile.last_seen_at)
+    seen = assume_utc(profile.last_seen_at)
     if not seen:
         return False
     ref = ref or now_utc()
@@ -49,7 +40,7 @@ def is_online(profile: UserProfile, *, ref: datetime | None = None) -> bool:
 
 
 def expires_in_days(profile: UserProfile, *, ref: datetime | None = None) -> int | None:
-    end = _aware(profile.access_end_date)
+    end = assume_utc(profile.access_end_date)
     if not end:
         return None
     ref = ref or now_utc()
@@ -57,7 +48,7 @@ def expires_in_days(profile: UserProfile, *, ref: datetime | None = None) -> int
 
 
 def is_expired(profile: UserProfile, *, ref: datetime | None = None) -> bool:
-    end = _aware(profile.access_end_date)
+    end = assume_utc(profile.access_end_date)
     if not end:
         return False
     ref = ref or now_utc()

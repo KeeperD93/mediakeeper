@@ -5,12 +5,20 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from sqlalchemy import select
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
-from services.stats_collector._measure import as_utc
-from tests._watch_measurement_helpers import STEP, T0, TICK, completions, emby_session, poll, rows
+from tests._watch_measurement_helpers import (
+    STEP,
+    T0,
+    TICK,
+    completions,
+    emby_session,
+    poll,
+    rows,
+)
 
 pytestmark = pytest.mark.asyncio
 FILM = 7200
@@ -108,7 +116,7 @@ async def test_a_title_watched_over_two_sittings_pays_once_when_it_counts(db_ses
     (done,) = await completions(db_session)
     assert await _watch_rows(db_session) == [("watch_movie", f"MOVIE-1:c{done.id}", 3)]
     paid_at = await db_session.scalar(select(XpLedger.created_at))
-    assert as_utc(paid_at) == as_utc(done.completed_at)
+    assert to_utc(paid_at) == to_utc(done.completed_at)
 
 
 async def test_the_collector_hands_over_plain_ids_after_its_commit(db_session):

@@ -23,9 +23,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AsyncSessionLocal
+from core.datetimes import assume_utc
 from core.http_client import get_external_client
 from models.portal.tmdb_runtime import TmdbRuntimeCache
-from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, TMDB_BASE
+from services.tmdb import TMDB_BASE, _get_tmdb_key, _tmdb_headers_sync
 
 logger = logging.getLogger("mediakeeper.portal.runtime_cache")
 
@@ -40,11 +41,6 @@ _sem = asyncio.Semaphore(_FETCH_CONCURRENCY)
 # (0 — e.g. an upcoming title TMDB has no duration for yet) is only trusted
 # for this window, then re-resolved so a later-published duration is picked up.
 _ZERO_RUNTIME_TTL_DAYS = 7
-
-
-def _as_utc(dt: datetime) -> datetime:
-    """SQLite hands back naive datetimes; treat them as UTC for comparison."""
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 async def resolve_runtimes(items: list[dict]) -> None:
@@ -103,7 +99,7 @@ async def _read_cache(
     for r in rows.all():
         if r.runtime and r.runtime > 0:
             found[(r.tmdb_id, r.media_type)] = r.runtime
-        elif r.fetched_at and _as_utc(r.fetched_at) >= cutoff:
+        elif r.fetched_at and assume_utc(r.fetched_at) >= cutoff:
             found[(r.tmdb_id, r.media_type)] = r.runtime  # fresh "absent" → trust
         # else: stale absent (0) → omit so it re-resolves as a miss
     return {k: v for k, v in found.items() if k in targets}

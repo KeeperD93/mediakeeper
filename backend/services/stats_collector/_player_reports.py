@@ -16,10 +16,11 @@ from enum import Enum
 import httpx
 
 from constants.playback import TICKS_PER_SECOND, WATCH_ITEM_TYPES
+from core.datetimes import to_utc
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
 
-from ._measure import MAX_CARRY_SECONDS, POLL_INTERVAL_SECONDS, as_utc
+from ._measure import MAX_CARRY_SECONDS, POLL_INTERVAL_SECONDS
 from ._resume_zones import resume_zone
 
 logger = logging.getLogger("mediakeeper.stats.collector")
@@ -133,7 +134,7 @@ def _far(first_ticks: int, second_ticks: int) -> bool:
 
 
 def _on_hold(row: PlaybackSession, now: datetime) -> bool:
-    reference = as_utc(row.last_tick_at)
+    reference = to_utc(row.last_tick_at)
     return reference is not None and now - reference > _ON_HOLD_AFTER
 
 
@@ -152,7 +153,7 @@ def _last_confirmed(row: PlaybackSession | None, previous_row: PlaybackSession |
     if row is not None:
         return row.position_ticks or 0
     last = _last_stored.get(key)
-    seen = as_utc(previous_row.last_seen_at) if previous_row is not None else None
+    seen = to_utc(previous_row.last_seen_at) if previous_row is not None else None
     if seen is None or last is None or last.ticks or last.changed_at > seen:
         return None
     return previous_row.position_ticks or 0

@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.portal.deps import get_current_profile, get_request_lang
 from constants import display_name as dn
 from core.database import get_db
+from core.datetimes import assume_utc
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
@@ -266,9 +267,7 @@ async def public_profile_by_user(
 
     member_since_months = 0
     if row.created_at:
-        created_at = row.created_at
-        if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=timezone.utc)
+        created_at = assume_utc(row.created_at)
         delta = datetime.now(timezone.utc) - created_at
         member_since_months = max(1, delta.days // 30)
 

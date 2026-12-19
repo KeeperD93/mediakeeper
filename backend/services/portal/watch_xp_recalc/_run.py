@@ -24,13 +24,13 @@ from constants.watch_xp_recalc import (
     BACKUP_INCOMPLETE,
     PLAN_CHANGED,
 )
+from core.datetimes import to_utc
 from core.errors import CodedError
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.backup.create import create_backup
 from services.portal import daily_digest as dd_svc
-from services.portal.achievements_utils import _coerce_utc
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_WATCH_XP_RECALC,
@@ -83,7 +83,7 @@ async def simulate_watch_xp_recalc(db: AsyncSession) -> dict:
 
 
 def _iso(moment: datetime | None) -> str | None:
-    utc = _coerce_utc(moment)
+    utc = to_utc(moment)
     return utc.isoformat() if utc else None
 
 
