@@ -9,6 +9,10 @@ import pytest
 from sqlalchemy import select
 
 from models.portal.achievement import Achievement, UserAchievement
+from services.portal.achievement_defs import (
+    META_TARGET_CATEGORY,
+    achievements_for_category,
+)
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements import (
     check_all_achievements,
@@ -26,6 +30,9 @@ HIDDEN = "secret_total"
 # locked is the test's doing and not a side effect. Picking whichever row came
 # first would have made the result depend on the order the catalogue was seeded.
 MISSING = "secret_king"  # twelve months running as the strict number one
+# The mastery whose category holds the hidden trophy, and whose threshold the
+# seed therefore sizes one lower than before.
+MASTERY = "meta_master_profile"
 
 
 async def _unlock_everything_but(db, user_id: int, spared: set[str]) -> int:
@@ -80,6 +87,31 @@ async def test_the_collector_stays_locked_while_a_reachable_trophy_is_missing(db
 
     assert not await _is_unlocked(db_session, alice.id, MISSING)  # the premise
     assert not await _is_unlocked(db_session, alice.id, COLLECTOR)
+
+
+@pytest.mark.asyncio
+async def test_a_restart_lowers_a_mastery_threshold_left_too_high(db_session):
+    """Instances already running hold the old threshold; a restart must fix it.
+
+    The seed sizes each mastery from its category, so hiding a trophy only
+    reaches a live instance if the seed rewrites the threshold it stored. If it
+    stopped doing that, the mastery would stay sealed wherever it already runs,
+    and every test on a fresh database would keep passing.
+    """
+    await seed_achievements(db_session)
+    mastery = (await db_session.execute(
+        select(Achievement).where(Achievement.id == MASTERY)
+    )).scalar_one()
+    expected = mastery.threshold
+
+    mastery.threshold = expected + 1  # as a database seeded before the fix holds it
+    await db_session.commit()
+
+    await seed_achievements(db_session)
+    await db_session.refresh(mastery)
+
+    assert expected == len(achievements_for_category(META_TARGET_CATEGORY[MASTERY]))
+    assert mastery.threshold == expected
 
 
 @pytest.mark.asyncio
