@@ -77,6 +77,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
+- "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

@@ -1,4 +1,5 @@
 """Secret achievement checks — part A (first_play, content-based)."""
+from bisect import bisect_left
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -11,6 +12,39 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.achievements_utils import (
     update_progress,
 )
+
+# "Back-to-back" means the next movie starts after the previous one ends, five
+# minutes later at most. A negative gap is two players running at once.
+_BACK_TO_BACK_MAX_GAP_SECONDS = 300
+
+
+def _has_back_to_back_movies(rows: list) -> bool:
+    """True when two different movies ran one after the other, within the gap.
+
+    Any play can be the second half, including one still running, so the starts
+    are collected apart from the ends and searched by bisection: a long movie
+    with many plays started while it ran stays cheap to check. The starts are
+    re-sorted because the database ordered them before the zone was applied.
+    """
+    starts: list[tuple[datetime, str]] = []
+    for row in rows:
+        started = to_utc(row.started_at)
+        if started:
+            starts.append((started, row.item_id))
+    starts.sort(key=lambda start: start[0])
+    start_times = [started for started, _ in starts]
+
+    for row in rows:
+        ended = to_utc(row.ended_at)
+        if not ended:
+            continue
+        for position in range(bisect_left(start_times, ended), len(starts)):
+            started, item_id = starts[position]
+            if (started - ended).total_seconds() > _BACK_TO_BACK_MAX_GAP_SECONDS:
+                break
+            if item_id != row.item_id:
+                return True
+    return False
 
 
 async def check_secrets_a(
@@ -89,26 +123,22 @@ async def check_secrets_a(
                 item_first_seen[row.item_id] = started
         await _apply("secret_nostalgia", val)
 
-    # --- secret_double: 2 movies ending/starting within 5 min ---
+    # --- secret_double: two different movies, the second starting within
+    # five minutes after the first one ends ---
     if "secret_double" in by_type:
-        movie_sessions = (await db.execute(
-            select(PlaybackSession.started_at, PlaybackSession.ended_at)
+        movie_rows = (await db.execute(
+            select(
+                PlaybackSession.item_id,
+                PlaybackSession.started_at,
+                PlaybackSession.ended_at,
+            )
             .where(
                 user_filter, *excl_filters,
                 PlaybackSession.item_type == "Movie",
             )
             .order_by(PlaybackSession.started_at)
         )).all()
-        val = 0
-        for i in range(len(movie_sessions) - 1):
-            ended = to_utc(movie_sessions[i].ended_at)
-            next_started = to_utc(movie_sessions[i + 1].started_at)
-            if ended and next_started:
-                gap = abs((next_started - ended).total_seconds())
-                if gap <= 300:
-                    val = 1
-                    break
-        await _apply("secret_double", val)
+        await _apply("secret_double", 1 if _has_back_to_back_movies(movie_rows) else 0)
 
     # --- secret_4k: count plays with 4K resolution ---
     if "secret_4k" in by_type:
