@@ -6,6 +6,8 @@ whatever the clock does on that day. The pass adds the day streak and the gourme
 also skip the pause days, and the lonely new year; the all-nighter and the king read more
 rows, in ``playback_algorithms``.
 """
+import re
+import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable
 from datetime import date, datetime, timedelta, tzinfo
@@ -21,8 +23,18 @@ _MOVIE = "Movie"
 _EPISODE = "Episode"
 _FRIDAY, _SATURDAY, _SUNDAY = 4, 5, 6
 _HORROR_GENRES = frozenset({"horror", "horreur"})
+_ROMANCE_GENRES = frozenset({"romance"})
+_FAMILY_GENRES = frozenset({"family", "familial", "famille"})
 _SUMMER_GENRES = frozenset({"adventure", "aventure", "action"})
 _SUMMER_MONTHS = (7, 8)
+_HALLOWEEN = (10, 31)
+_VALENTINE = (2, 14)
+_CHRISTMAS_MONTH = 12
+# No genre names a Christmas movie, neither here nor at the metadata source, so
+# the title is what tells: in both languages, since the media server may give
+# either. Matched on whole words, so a longer word starting the same is left out.
+_CHRISTMAS_WORDS = frozenset({"noel", "reveillon", "christmas", "xmas", "santa"})
+_WORD = re.compile(r"[a-z0-9]+")
 _COUNTDOWN_MINUTES = ((23, 59), (0, 0), (0, 1))
 _NEW_YEAR_DAYS = ((12, 31), (1, 1))
 
@@ -43,7 +55,11 @@ class LocalPlay(NamedTuple):
 
 
 def local_plays(rows: Iterable[PlaybackSession], zone: tzinfo) -> list[LocalPlay]:
-    """The rows that have a start, each with that start on the clock of ``zone``."""
+    """The rows that have a start, each with that start on the clock of ``zone``.
+
+    A row of selected columns passes too, as the year badges send: only a start
+    is read here, and each rule reads what it needs of the row it is handed.
+    """
     return [LocalPlay(row, to_local(row.started_at, zone)) for row in rows if row.started_at]
 
 
@@ -53,6 +69,48 @@ def _genres(row: PlaybackSession) -> list[str]:
 
 def _has_genre(row: PlaybackSession, wanted: frozenset[str]) -> bool:
     return any(name.lower() in wanted for name in _genres(row))
+
+
+def _movie_of_genre(
+    plays: Iterable[LocalPlay],
+    genres: frozenset[str],
+    on_day: Callable[[datetime], bool],
+) -> int:
+    """A movie of one of ``genres`` started on a day ``on_day`` accepts.
+
+    Their descriptions all name a movie, so an episode of the right genre on the
+    right day counts for nothing.
+    """
+    return int(any(
+        on_day(at) and row.item_type == _MOVIE and _has_genre(row, genres)
+        for row, at in plays
+    ))
+
+
+def _title_words(title: str | None) -> set[str]:
+    """The words of a title, lowercase and stripped of their accents."""
+    decomposed = unicodedata.normalize("NFKD", title or "")
+    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return set(_WORD.findall(plain.lower()))
+
+
+def _easter_sunday(year: int) -> date:
+    """Easter Sunday of ``year``, by the anonymous Gregorian computus.
+
+    Written out rather than pulled from a package: the rule has not moved since
+    1582, and one date a year does not pay for a dependency to keep up to date.
+    """
+    golden = year % 19
+    century, year_of_century = divmod(year, 100)
+    leap_centuries, century_rest = divmod(century, 4)
+    correction = (century + 8) // 25
+    shift = (century - correction + 1) // 3
+    epact = (19 * golden + century - leap_centuries - shift + 15) % 30
+    leap_years, year_rest = divmod(year_of_century, 4)
+    sunday_shift = (32 + 2 * century_rest + 2 * leap_years - epact - year_rest) % 7
+    adjust = (golden + 11 * epact + 22 * sunday_shift) // 451
+    month, day = divmod(epact + sunday_shift - 7 * adjust + 114, 31)
+    return date(year, month, day + 1)
 
 
 def _rows_by_day(plays: Iterable[LocalPlay]) -> dict[date, list[PlaybackSession]]:
@@ -85,9 +143,34 @@ def new_year(plays: list[LocalPlay]) -> int:
 
 
 def friday_13(plays: list[LocalPlay]) -> int:
+    return _movie_of_genre(
+        plays, _HORROR_GENRES, lambda at: at.day == 13 and at.weekday() == _FRIDAY,
+    )
+
+
+def halloween(plays: list[LocalPlay]) -> int:
+    return _movie_of_genre(
+        plays, _HORROR_GENRES, lambda at: (at.month, at.day) == _HALLOWEEN,
+    )
+
+
+def valentine(plays: list[LocalPlay]) -> int:
+    return _movie_of_genre(
+        plays, _ROMANCE_GENRES, lambda at: (at.month, at.day) == _VALENTINE,
+    )
+
+
+def easter(plays: list[LocalPlay]) -> int:
+    return _movie_of_genre(
+        plays, _FAMILY_GENRES, lambda at: at.date() == _easter_sunday(at.year),
+    )
+
+
+def christmas(plays: list[LocalPlay]) -> int:
+    """A movie whose title names Christmas, watched in December."""
     return int(any(
-        at.day == 13 and at.weekday() == _FRIDAY
-        and row.item_type == _MOVIE and _has_genre(row, _HORROR_GENRES)
+        at.month == _CHRISTMAS_MONTH and row.item_type == _MOVIE
+        and not _CHRISTMAS_WORDS.isdisjoint(_title_words(row.item_name))
         for row, at in plays
     ))
 
@@ -101,11 +184,7 @@ def indecisive(plays: list[LocalPlay]) -> int:
 
 
 def summer(plays: list[LocalPlay]) -> int:
-    return int(any(
-        at.month in _SUMMER_MONTHS
-        and row.item_type == _MOVIE and _has_genre(row, _SUMMER_GENRES)
-        for row, at in plays
-    ))
+    return _movie_of_genre(plays, _SUMMER_GENRES, lambda at: at.month in _SUMMER_MONTHS)
 
 
 def ghost(plays: list[LocalPlay]) -> int:
@@ -181,6 +260,10 @@ LOCAL_TIME_RULES: dict[str, Callable[[list[LocalPlay]], int]] = {
     "secret_early_bird": early_bird,
     "secret_newyear": new_year,
     "secret_friday13": friday_13,
+    "secret_halloween": halloween,
+    "secret_valentine": valentine,
+    "secret_easter": easter,
+    "secret_christmas": christmas,
     "secret_indecisive": indecisive,
     "secret_summer": summer,
     "secret_ghost": ghost,

@@ -8,6 +8,7 @@ from core.datetimes import to_utc
 from models.playback_stats import PlaybackPauseEvent, PlaybackSession
 from models.portal.achievement import Achievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_utils import (
     _session_duration_seconds,
     update_progress,
@@ -123,8 +124,14 @@ async def check_secrets_b(
         await _apply("secret_zapper", val)
 
     # --- secret_ultimate_collector: all OTHER trophies unlocked ---
+    # Placeholders are out of the count: nothing can unlock them, and requiring
+    # them would seal this one for good. The profile hides them the same way, so
+    # both sides agree on what "all the others" means.
     if "secret_ultimate_collector" in by_type:
-        total_others = sum(1 for a in all_achs if a.id != "secret_ultimate_collector")
+        total_others = sum(
+            1 for a in all_achs
+            if a.id != "secret_ultimate_collector" and a.id not in PLACEHOLDER_IDS
+        )
         unlocked_others = len(unlocked_ids - {"secret_ultimate_collector"})
         val = 1 if unlocked_others >= total_others and total_others > 0 else 0
         await _apply("secret_ultimate_collector", val)

@@ -5,8 +5,9 @@ This module is the single public entry point for the achievement data layer.
 The definitions themselves are split into three files to keep each under 300 lines:
 
   - achievement_defs_standard.py  — tiered families (Bronze → Mythique)
-  - achievement_defs_secrets.py   — 28 unique secrets (never stacked)
-  - achievement_defs_constants.py — SECRET_THEMES, TITLE_REWARDS, TIER_NAMES
+  - achievement_defs_secrets.py   — unique secrets (never stacked)
+  - achievement_defs_constants.py — themes, titles, tier names, and the sets
+    that decide what counts: secondary categories, exclusions, placeholders
 
 Consumers import from this file, not the split files, so the public API stays stable.
 """
@@ -18,6 +19,7 @@ from services.portal.achievement_defs_constants import (
     SECRET_THEMES,
     SECONDARY_CATEGORIES,
     EXCLUSIVE_FROM_META,
+    PLACEHOLDER_IDS,
     TITLE_REWARDS,
     TIER_NAMES,
 )
@@ -39,10 +41,16 @@ __all__ = [
 def achievements_for_category(category: str) -> list[str]:
     """Return every non-excluded achievement ID that belongs to `category`
     via primary or secondary category (secrets). Meta achievements never
-    count toward another meta."""
+    count toward another meta.
+
+    Placeholders are left out as well: nothing can unlock them, so asking for
+    one would seal the mastery of its category exactly as it sealed the
+    Ultimate Collector. The seed reads this to size each mastery's threshold,
+    so a category that loses a placeholder asks for one trophy fewer.
+    """
     ids: list[str] = []
     for d in STANDARD_DEFS + SECRET_DEFS:
-        if d["id"] in EXCLUSIVE_FROM_META:
+        if d["id"] in EXCLUSIVE_FROM_META or d["id"] in PLACEHOLDER_IDS:
             continue
         if d.get("category") == category:
             ids.append(d["id"])
