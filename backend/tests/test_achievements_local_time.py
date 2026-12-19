@@ -161,10 +161,17 @@ def test_easter(moment, genres, in_utc, in_paris):
 @pytest.mark.parametrize(
     ("year", "expected"),
     [
+        (1981, date(1981, 4, 19)),
+        (2020, date(2020, 4, 12)),
+        (2021, date(2021, 4, 4)),
+        (2022, date(2022, 4, 17)),
+        (2023, date(2023, 4, 9)),
         (2024, date(2024, 3, 31)),
         (2025, date(2025, 4, 20)),
         (2026, date(2026, 4, 5)),
         (2027, date(2027, 3, 28)),
+        (2028, date(2028, 4, 16)),
+        (2030, date(2030, 4, 21)),
         (2038, date(2038, 4, 25)),  # the latest Easter can fall
     ],
 )

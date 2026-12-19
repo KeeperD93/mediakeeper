@@ -60,7 +60,7 @@ KNOWN_CONDITION_TYPES: frozenset[str] = frozenset({
     # check_secrets_a
     "secret_first_play", "secret_classic", "secret_nostalgia",
     "secret_double", "secret_4k",
-    # check_secrets_b (incl. placeholders)
+    # check_secrets_b
     "secret_bilingual", "secret_bgNoise", "secret_ultramarathon",
     "secret_zapper", "secret_ultimate_collector", "secret_purist",
     "secret_allnight", "secret_no_life", "secret_king", "secret_pilot",
