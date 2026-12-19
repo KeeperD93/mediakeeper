@@ -10,15 +10,13 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
-from services.portal.achievements_utils import (
-    _build_playback_user_filter,
-    _coerce_utc,
-)
+from services.portal.achievements_utils import _build_playback_user_filter
 from services.portal.playback_algorithms import session_spans
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.xp import (
@@ -105,7 +103,7 @@ async def plan_player(db: AsyncSession, ctx: Context, profile: UserProfile) -> P
         select(UserAchievement.achievement_id, UserAchievement.unlocked_at)
         .where(UserAchievement.user_id == user_id, UserAchievement.unlocked.is_(True))
     )).all()
-    held = {achievement_id: _coerce_utc(unlocked_at) for achievement_id, unlocked_at in rows}
+    held = {achievement_id: to_utc(unlocked_at) for achievement_id, unlocked_at in rows}
     gifts = {a for a in held if (user_id, a) in ctx.admin_gifts}
 
     # Unlocked once the zone was saved, a trophy was judged on its clock: never taken back here.

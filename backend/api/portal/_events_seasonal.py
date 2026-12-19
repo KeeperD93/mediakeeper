@@ -1,5 +1,5 @@
 """Seasonal events + watch parties (community challenges)."""
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -8,20 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, require_admin
 from core.database import get_db
+from core.datetimes import require_aware_utc
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import events as events_svc
 
 router = APIRouter()
-
-
-def _aware_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None or value.utcoffset() is None:
-        raise ValueError("timezone_required")
-    return value.astimezone(timezone.utc)
 
 
 class CreateEvent(BaseModel):
@@ -37,7 +30,7 @@ class CreateEvent(BaseModel):
     @field_validator("start_date", "end_date")
     @classmethod
     def _dates_must_be_aware(cls, value: datetime) -> datetime:
-        return _aware_utc(value)
+        return require_aware_utc(value)
 
     @model_validator(mode="after")
     def _window_not_inverted(self) -> "CreateEvent":
@@ -57,7 +50,7 @@ class CreateParty(BaseModel):
     @field_validator("scheduled_at")
     @classmethod
     def _scheduled_at_must_be_aware(cls, value: datetime) -> datetime:
-        return _aware_utc(value)
+        return require_aware_utc(value)
 
 
 # ── Seasonal events ──

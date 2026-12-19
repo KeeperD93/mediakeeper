@@ -1,14 +1,16 @@
 """News and announcements system."""
 import logging
 from datetime import UTC, datetime
-from sqlalchemy import select, func
+
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.portal_content import INVALID_IMAGE_URL, START_AT_MUST_PRECEDE_END_AT
-from models.portal.news import News, NewsRead
+from core.datetimes import assume_utc
 from core.errors import CodedError
-from core.pagination import decode_cursor, build_cursor_response
+from core.pagination import build_cursor_response, decode_cursor
+from models.portal.news import News, NewsRead
 from services.instance_time import to_local
 from services.portal import strip_tags_and_trim
 from services.portal.image_urls import safe_image_url
@@ -18,11 +20,6 @@ logger = logging.getLogger("mediakeeper.portal.news")
 
 class NewsInputError(CodedError, ValueError):
     """A rejected admin input; ``code`` is safe to send to the client."""
-
-
-def _as_utc(value: datetime) -> datetime:
-    """A time without a zone is read as UTC, so it compares with one that has a zone."""
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 def _clean_image_url(raw: str | None) -> str | None:
@@ -43,7 +40,7 @@ def _clean_image_url(raw: str | None) -> str | None:
 
 
 def _validate_window(start_at, end_at) -> None:
-    if start_at is not None and end_at is not None and _as_utc(start_at) >= _as_utc(end_at):
+    if start_at is not None and end_at is not None and assume_utc(start_at) >= assume_utc(end_at):
         raise NewsInputError(START_AT_MUST_PRECEDE_END_AT)
 
 

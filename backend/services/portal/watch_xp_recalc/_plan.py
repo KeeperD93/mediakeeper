@@ -9,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watch_xp_recalc import LOST_NO_END, LOST_NO_STATS, LOST_NOT_DUE
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
-from services.portal.achievements_utils import _coerce_utc
 from services.portal.user_import import find_account_for_emby_user
 from services.portal.xp import MIN_LEVEL, WatchedTitle, level_from_xp
 
@@ -94,7 +94,7 @@ async def _watch_rows(db: AsyncSession, user_ids: list[int]) -> dict[int, list[L
         .where(XpLedger.action.in_(WATCH_ACTIONS), XpLedger.user_id.in_(user_ids))
         .order_by(XpLedger.id)
     )).all():
-        held[row.user_id].append(LedgerRow(row.id, row.action, row.reference, row.xp, _coerce_utc(row.created_at)))
+        held[row.user_id].append(LedgerRow(row.id, row.action, row.reference, row.xp, to_utc(row.created_at)))
     return held
 
 

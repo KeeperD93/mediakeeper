@@ -2,7 +2,6 @@
 from ._playback import (
     _build_pause_user_filter,
     _build_playback_user_filter,
-    _coerce_utc,
     _count_season_binges,
     _normalize_library_name,
     _session_duration_seconds,
@@ -25,7 +24,6 @@ __all__ = [
     "_enforce_user_achievement_uniqueness",
     "_build_playback_user_filter",
     "_build_pause_user_filter",
-    "_coerce_utc",
     "_session_duration_seconds",
     "_count_season_binges",
     "_normalize_library_name",

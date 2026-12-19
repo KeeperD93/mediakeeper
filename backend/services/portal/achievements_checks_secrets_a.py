@@ -1,14 +1,15 @@
 """Secret achievement checks — part A (first_play, content-based)."""
 from datetime import datetime
-from sqlalchemy import select, func
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.portal.achievement import Achievement
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
+from models.portal.achievement import Achievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.achievements_utils import (
     update_progress,
-    _coerce_utc,
 )
 
 
@@ -76,7 +77,7 @@ async def check_secrets_a(
         item_first_seen: dict[str, datetime] = {}
         val = 0
         for row in rewatch_rows:
-            started = _coerce_utc(row.started_at)
+            started = to_utc(row.started_at)
             if not started:
                 continue
             if row.item_id in item_first_seen:
@@ -100,8 +101,8 @@ async def check_secrets_a(
         )).all()
         val = 0
         for i in range(len(movie_sessions) - 1):
-            ended = _coerce_utc(movie_sessions[i].ended_at)
-            next_started = _coerce_utc(movie_sessions[i + 1].started_at)
+            ended = to_utc(movie_sessions[i].ended_at)
+            next_started = to_utc(movie_sessions[i + 1].started_at)
             if ended and next_started:
                 gap = abs((next_started - ended).total_seconds())
                 if gap <= 300:

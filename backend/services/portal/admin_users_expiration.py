@@ -15,13 +15,14 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby.users import set_emby_user_enabled
 
 from .admin_users_audit import record_audit
 from .admin_users_constants import ACTION_USER_ACCESS_EXPIRED
-from .admin_users_serialize import _aware, now_utc
+from .admin_users_serialize import now_utc
 
 logger = logging.getLogger("mediakeeper.portal.expiration")
 
@@ -84,7 +85,7 @@ async def _deactivate_one(
 
     payload: dict[str, Any] = {
         "reason": reason,
-        "access_end_date": _aware(profile.access_end_date).isoformat()
+        "access_end_date": assume_utc(profile.access_end_date).isoformat()
         if profile.access_end_date
         else None,
     }
@@ -162,7 +163,7 @@ async def expire_profile_if_due(
     Returns ``True`` if the profile was expired (and therefore
     deactivated), ``False`` otherwise. Safe to call on any profile —
     no-ops when ``access_end_date`` is null or in the future."""
-    end = _aware(profile.access_end_date)
+    end = assume_utc(profile.access_end_date)
     if not end:
         return False
     ref = now_utc()
