@@ -93,6 +93,11 @@
   white-space: nowrap;
 }
 
+/* Wordmark in the banner's two colours: "Media" inherits the text colour. */
+.pt-brand-keeper {
+  color: var(--portal-brand-keeper);
+}
+
 .pt-nav-tabs {
   display: flex;
   align-items: center;

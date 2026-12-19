@@ -7,7 +7,13 @@
           :alt="$t('portal.nav.brand')"
           class="pt-brand-img"
         />
-        <span class="pt-brand-text">{{ $t('portal.nav.brand') }}</span>
+        <!-- Two sibling spans, never text + span: see AppSidebar. The name is
+             not translated, so it is written here rather than read from a key;
+             the key stays for the logo's alt text. -->
+        <span class="pt-brand-text">
+          <span>Media</span>
+          <span class="pt-brand-keeper">Keeper</span>
+        </span>
       </button>
 
       <div class="pt-nav-tabs">

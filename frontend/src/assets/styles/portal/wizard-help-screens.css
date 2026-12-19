@@ -38,6 +38,12 @@
   box-shadow: none;
 }
 
+/* ``.wzh-pv-name`` wraps both halves so the flex gap below applies between
+   the logo and the whole word, never inside it. */
+.wzh-pv-keeper {
+  color: var(--portal-brand-keeper);
+}
+
 .wzh-pv-brand {
   display: flex;
   align-items: center;

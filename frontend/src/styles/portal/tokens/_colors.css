@@ -76,6 +76,11 @@
   --portal-color-info-light-rgb: 96, 165, 250;
   --portal-color-info-soft: #93c5fd;
 
+  /* Wordmark — mirrors admin --mk-brand-keeper, the violet of "Keeper" on
+     the banner. A fixed brand colour, never --portal-accent-*: "Media"
+     takes --portal-text-primary and follows the theme, "Keeper" does not. */
+  --portal-brand-keeper: #835ef6;
+
   /* Portal-specific palette (immersion) ------------------- */
   --portal-color-premium: #a855f7; /* purple premium badges */
   --portal-color-premium-rgb: 168, 85, 247;

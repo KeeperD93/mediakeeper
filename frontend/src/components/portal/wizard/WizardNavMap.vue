@@ -23,7 +23,10 @@
         <div class="wz-mbar">
           <span class="wz-mbrand">
             <img :src="BRAND_LOGO_SRC" alt="" />
-            {{ $t('portal.nav.brand') }}
+            <span class="wz-mname">
+              <span>Media</span>
+              <span class="wz-mkeeper">Keeper</span>
+            </span>
           </span>
           <span class="dd-grow" />
           <span class="wz-mic"><Search :size="16" /></span>

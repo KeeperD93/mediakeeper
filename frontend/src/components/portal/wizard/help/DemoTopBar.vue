@@ -2,7 +2,10 @@
   <div class="wzh-pv-nav" :class="{ 'wzh-pv-nav--clear': clear }">
     <span class="wzh-pv-brand">
       <img :src="BRAND_LOGO_SRC" alt="" class="wzh-pv-logo" />
-      {{ $t('portal.nav.brand') }}
+      <span class="wzh-pv-name">
+        <span>Media</span>
+        <span class="wzh-pv-keeper">Keeper</span>
+      </span>
     </span>
     <span
       v-for="item in TABS"
