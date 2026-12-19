@@ -80,6 +80,7 @@ utilisateurs.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 - Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
+- Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».
