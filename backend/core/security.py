@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from core.datetimes import assume_utc
 from core.env_flags import env_int
 
 # JWT secret key — priority:
@@ -239,7 +240,4 @@ def is_token_valid_for_revocation_pivot(payload_iat, revocation_pivot) -> bool:
         issued = datetime.fromtimestamp(float(payload_iat), tz=timezone.utc)
     except (TypeError, ValueError):
         return False
-    pivot = revocation_pivot
-    if pivot.tzinfo is None:
-        pivot = pivot.replace(tzinfo=timezone.utc)
-    return issued >= pivot
+    return issued >= assume_utc(revocation_pivot)

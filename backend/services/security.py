@@ -27,6 +27,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import FAIL_WINDOW_SECONDS, LOGIN_BLOCKED, TEMP_BLOCK_SECONDS
+from core.datetimes import assume_utc
 from models.security import SecurityAttempt, SecurityBlock
 from services.security_admin import (
     create_block as create_block,
@@ -93,7 +94,7 @@ def _retry_after(blocks: list[SecurityBlock]) -> dict[str, str] | None:
     if any(block.permanent for block in blocks):
         return None
     # SQLite hands dates back without their time zone.
-    ends = [b.blocked_until.replace(tzinfo=b.blocked_until.tzinfo or timezone.utc) for b in blocks]
+    ends = [assume_utc(b.blocked_until) for b in blocks]
     seconds = ceil((max(ends) - datetime.now(timezone.utc)).total_seconds())
     return {"Retry-After": str(max(1, seconds))}
 

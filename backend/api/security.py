@@ -14,6 +14,7 @@ from constants.security import (
     UNKNOWN_CLIENT_IP,
 )
 from core.database import get_db
+from core.datetimes import assume_utc
 from core.proxy import get_client_ip, normalize_ip
 from models.user import User
 from services.security import (
@@ -91,9 +92,7 @@ async def post_block(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(get_current_user),
 ):
-    blocked_until = payload.blocked_until
-    if blocked_until and blocked_until.tzinfo is None:
-        blocked_until = blocked_until.replace(tzinfo=timezone.utc)
+    blocked_until = assume_utc(payload.blocked_until)
     # A non-permanent block with no future expiry is inert (never active and
     # hidden from the list) — reject it so the operator isn't misled into
     # thinking an attacker is blocked mid-incident.
