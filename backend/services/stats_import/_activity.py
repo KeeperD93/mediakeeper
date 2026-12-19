@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
@@ -32,7 +33,7 @@ def _parse_date(date_str: str, fallback: datetime) -> datetime:
     if not date_str:
         return fallback
     try:
-        return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+        return assume_utc(datetime.fromisoformat(date_str.replace("Z", "+00:00")))
     except Exception:
         for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
             try:
