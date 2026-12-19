@@ -55,7 +55,11 @@ class LocalPlay(NamedTuple):
 
 
 def local_plays(rows: Iterable[PlaybackSession], zone: tzinfo) -> list[LocalPlay]:
-    """The rows that have a start, each with that start on the clock of ``zone``."""
+    """The rows that have a start, each with that start on the clock of ``zone``.
+
+    A row of selected columns passes too, as the year badges send: only a start
+    is read here, and each rule reads what it needs of the row it is handed.
+    """
     return [LocalPlay(row, to_local(row.started_at, zone)) for row in rows if row.started_at]
 
 

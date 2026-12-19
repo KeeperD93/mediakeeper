@@ -1,0 +1,179 @@
+"""The year badges of the dated secrets say the same thing as the trophies.
+
+They used to be computed by queries of their own, which read the day in the
+zone of the database and skipped the genre and the movie the rules ask for. A
+badge could therefore name a year the trophy was never earned on, and miss the
+year it was. These tests pin both ends on the hours where the two readings
+disagree: around local midnight, where a Paris day and a UTC day part ways.
+"""
+from collections import namedtuple
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from models.playback_stats import PlaybackSession
+from services.instance_time import INSTANCE_TIMEZONE_KEY
+from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.achievements_local_time import LOCAL_TIME_RULES, LocalPlay
+from services.portal.achievements_seasonal import (
+    SEASONAL_COLUMNS,
+    SEASONAL_IDS,
+    _compute_seasonal_years,
+)
+from services.settings import set_setting
+from tests._portal_profile_helpers import make_portal_user
+
+# 23:30 UTC on Thursday the 12th is 00:30 on Friday the 13th in Paris.
+EVE_OF_FRIDAY_13 = datetime(2026, 2, 12, 23, 30, tzinfo=UTC)
+# 23:30 UTC on Friday the 13th is 00:30 on Saturday the 14th in Paris.
+END_OF_FRIDAY_13 = datetime(2026, 2, 13, 23, 30, tzinfo=UTC)
+
+
+def _play(db, *, started: datetime, genres: str | None = None,
+          item_name: str = "Test Movie", item_type: str = "Movie") -> None:
+    key = f"sess-{started:%Y%m%d%H%M}-{item_name}"
+    db.add(PlaybackSession(
+        session_key=key, user_id="emby-Alice", user_name="Alice",
+        item_id=f"item-{key}", item_name=item_name, item_type=item_type,
+        library_name="Movies", genres=genres, started_at=started,
+        last_seen_at=started + timedelta(hours=2), ended_at=started + timedelta(hours=2),
+        is_active=False, measured=True, watched_seconds=7200, exclusive_seconds=7200,
+    ))
+
+
+async def _years(db, user_id: int, achievement_id: str) -> list[int]:
+    return (await _compute_seasonal_years(db, user_id)).get(achievement_id, [])
+
+
+@pytest.fixture
+async def alice_in_paris(db_session):
+    """A player on an instance whose day starts in Paris."""
+    alice, _ = await make_portal_user(db_session, username="Alice")
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
+    await seed_achievements(db_session)
+    return alice
+
+
+@pytest.mark.asyncio
+async def test_a_badge_follows_the_local_day_not_the_stored_one(db_session, alice_in_paris):
+    """Watched at 00:30 Paris on Friday the 13th: the badge belongs to that year."""
+    _play(db_session, started=EVE_OF_FRIDAY_13, genres="Horror")
+    await db_session.commit()
+
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == [2026]
+
+
+@pytest.mark.asyncio
+async def test_no_badge_for_a_play_that_fell_on_the_next_local_day(
+    db_session, alice_in_paris,
+):
+    """Watched at 00:30 Paris on Saturday: no Friday the 13th, so no badge."""
+    _play(db_session, started=END_OF_FRIDAY_13, genres="Horror")
+    await db_session.commit()
+
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("achievement_id", "started", "genres"),
+    [
+        ("secret_friday13", datetime(2026, 2, 13, 12, tzinfo=UTC), "Comedy"),
+        ("secret_summer", datetime(2026, 7, 15, 12, tzinfo=UTC), "Comedy"),
+        ("secret_halloween", datetime(2026, 10, 31, 12, tzinfo=UTC), "Comedy"),
+        ("secret_valentine", datetime(2026, 2, 14, 12, tzinfo=UTC), "Horror"),
+        ("secret_easter", datetime(2026, 4, 5, 12, tzinfo=UTC), "Horror"),
+    ],
+)
+async def test_no_badge_on_the_right_day_with_the_wrong_genre(
+    db_session, alice_in_paris, achievement_id, started, genres,
+):
+    """The badge asks what the trophy asks, genre included."""
+    _play(db_session, started=started, genres=genres)
+    await db_session.commit()
+
+    assert await _years(db_session, alice_in_paris.id, achievement_id) == []
+
+
+@pytest.mark.asyncio
+async def test_no_badge_for_an_episode_of_the_right_genre(db_session, alice_in_paris):
+    """"Watch a horror movie" means a movie, for the badge as for the trophy."""
+    _play(db_session, started=EVE_OF_FRIDAY_13, genres="Horror", item_type="Episode")
+    await db_session.commit()
+
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == []
+
+
+@pytest.mark.asyncio
+async def test_the_badge_and_the_trophy_agree_on_the_same_history(
+    db_session, alice_in_paris,
+):
+    """The point of reading one rule: both answers come from the same place."""
+    _play(db_session, started=EVE_OF_FRIDAY_13, genres="Horror")
+    await db_session.commit()
+
+    unlocks = await check_all_achievements(db_session, alice_in_paris.id)
+
+    assert "secret_friday13" in {unlock["achievement_id"] for unlock in unlocks}
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == [2026]
+
+
+@pytest.mark.asyncio
+async def test_each_dated_secret_gets_the_year_of_its_own_rule(
+    db_session, alice_in_paris,
+):
+    """One history, four festive days of two different years, each badge its own."""
+    _play(db_session, started=datetime(2026, 10, 31, 12, tzinfo=UTC), genres="Horror")
+    _play(db_session, started=datetime(2027, 2, 14, 12, tzinfo=UTC), genres="Romance")
+    _play(db_session, started=datetime(2026, 4, 5, 12, tzinfo=UTC), genres="Family")
+    _play(db_session, started=datetime(2027, 12, 15, 12, tzinfo=UTC),
+          genres="Comedy", item_name="A Test Christmas")
+    await db_session.commit()
+
+    years = await _compute_seasonal_years(db_session, alice_in_paris.id)
+
+    assert years["secret_halloween"] == [2026]
+    assert years["secret_valentine"] == [2027]
+    assert years["secret_easter"] == [2026]
+    assert years["secret_christmas"] == [2027]
+    assert years["secret_friday13"] == []
+
+
+# The day each rule says yes to, so it reads a play to the end instead of
+# stopping at the date: a rule asked on the wrong day touches no column at all.
+TRIGGERING_DAY = {
+    "secret_christmas": datetime(2026, 12, 15, 12, tzinfo=UTC),
+    "secret_halloween": datetime(2026, 10, 31, 12, tzinfo=UTC),
+    "secret_valentine": datetime(2026, 2, 14, 12, tzinfo=UTC),
+    "secret_easter": datetime(2026, 4, 5, 12, tzinfo=UTC),
+    "secret_newyear": datetime(2026, 1, 1, 0, 30, tzinfo=UTC),
+    "secret_summer": datetime(2026, 7, 15, 12, tzinfo=UTC),
+    "secret_friday13": datetime(2026, 2, 13, 12, tzinfo=UTC),
+}
+
+
+@pytest.mark.parametrize("achievement_id", SEASONAL_IDS)
+def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id):
+    """The badges load four columns, not whole rows, to keep the profile quick.
+
+    A rule that comes to need a fifth would raise on a real profile, where only
+    these four are there. Here it raises in CI instead, naming the attribute.
+    Each rule is asked on a day it answers to, so it reaches the columns.
+    """
+    loaded = sorted({column.key for column in SEASONAL_COLUMNS} - {"started_at"})
+    play = namedtuple("Play", loaded)(
+        genres="Horror", item_name="A Test Christmas", item_type="Movie",
+    )
+    plays = [LocalPlay(play, TRIGGERING_DAY[achievement_id])]
+
+    LOCAL_TIME_RULES[achievement_id](plays)
+
+
+@pytest.mark.asyncio
+async def test_a_badge_lists_every_year_the_rule_was_met(db_session, alice_in_paris):
+    """Two Halloweens, two years, in order."""
+    _play(db_session, started=datetime(2025, 10, 31, 20, tzinfo=UTC), genres="Horror")
+    _play(db_session, started=datetime(2026, 10, 31, 20, tzinfo=UTC), genres="Horreur")
+    await db_session.commit()
+
+    assert await _years(db_session, alice_in_paris.id, "secret_halloween") == [2025, 2026]
