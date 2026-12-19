@@ -5,9 +5,15 @@ import json as _json
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
+
 from ._constants import logger
-from .paths import _resolve_local_path, _empty_existing_payload
-from .streams import _extract_first_emby_item, _parse_ffprobe_streams, _parse_emby_media_streams, _scan_external_subtitles
+from .paths import _empty_existing_payload, _resolve_local_path
+from .streams import (
+    _extract_first_emby_item,
+    _parse_emby_media_streams,
+    _parse_ffprobe_streams,
+    _scan_external_subtitles,
+)
 
 
 async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
@@ -17,7 +23,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
 
     cfg = await _get_emby_config(db)
     if not cfg:
-        logger.warning(f"[opensubtitles] existing/{item_id}: Emby not configured")
+        logger.warning("[opensubtitles] existing/%s: Emby not configured", item_id)
         return _empty_existing_payload()
 
     url, api_key = cfg
@@ -26,7 +32,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
 
     try:
         client = get_internal_client()
-        logger.info(f"[opensubtitles] existing/{item_id}: querying Emby")
+        logger.info("[opensubtitles] existing/%s: querying Emby", item_id)
         res = await client.get(
             f"{url}/Items",
             params={
@@ -37,12 +43,12 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
             headers=headers, timeout=10.0,
         )
         if res.status_code != 200:
-            logger.warning(f"[opensubtitles] existing/{item_id}: Emby returned {res.status_code}")
+            logger.warning("[opensubtitles] existing/%s: Emby returned %s", item_id, res.status_code)
             return _empty_existing_payload()
 
         item_data = _extract_first_emby_item(res.json())
         if not item_data:
-            logger.warning(f"[opensubtitles] existing/{item_id}: item not found in Emby")
+            logger.warning("[opensubtitles] existing/%s: item not found in Emby", item_id)
             return _empty_existing_payload()
         sources = item_data.get("MediaSources") or []
         file_path = sources[0].get("Path", "") if sources else ""
@@ -52,7 +58,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         if not media_streams:
             media_streams = item_data.get("MediaStreams") or []
         if not file_path:
-            logger.warning(f"[opensubtitles] No file path for item {item_id}")
+            logger.warning("[opensubtitles] No file path for item %s", item_id)
             fallback_streams, fallback_audio = _parse_emby_media_streams(media_streams)
             return {
                 "streams": fallback_streams,
@@ -61,11 +67,11 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
                 "analysis_source": "emby",
             }
     except Exception as e:
-        logger.error(f"[opensubtitles] existing/{item_id}: exception: {e}")
+        logger.error("[opensubtitles] existing/%s: exception: %s", item_id, e)
         return _empty_existing_payload()
 
     local_path = await _resolve_local_path(db, file_path)
-    logger.info(f"[opensubtitles] existing: emby={file_path} local={local_path}")
+    logger.info("[opensubtitles] existing: emby=%s local=%s", file_path, local_path)
 
     if not local_path:
         # The resolver refused the Emby-reported path (outside configured
@@ -93,16 +99,16 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         )
         stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
         if not stdout.strip():
-            logger.warning(f"[opensubtitles] ffprobe empty for {local_path}")
+            logger.warning("[opensubtitles] ffprobe empty for %s", local_path)
             analysis_source = "emby"
         else:
             data = _json.loads(stdout)
             streams, audio_streams = _parse_ffprobe_streams(data)
     except asyncio.TimeoutError:
-        logger.error(f"[opensubtitles] ffprobe timeout for {local_path}")
+        logger.error("[opensubtitles] ffprobe timeout for %s", local_path)
         analysis_source = "emby"
     except Exception as e:
-        logger.error(f"[opensubtitles] ffprobe error: {e}")
+        logger.error("[opensubtitles] ffprobe error: %s", e)
         analysis_source = "emby"
 
     media_duration_sec = 0

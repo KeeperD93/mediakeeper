@@ -25,9 +25,9 @@ def _cleanup_old_log_files(base_name: str):
     for old_file in archives[MAX_LOG_FILES - 1:]:
         try:
             old_file.unlink()
-            logger.info(f"Ancien log deleted : {old_file.name}")
+            logger.info("Ancien log deleted : %s", old_file.name)
         except Exception as e:
-            logger.error(f"Error deletion {old_file.name}: {e}")
+            logger.error("Error deletion %s: %s", old_file.name, e)
 
 
 def rotate_logs_if_needed():
@@ -67,7 +67,7 @@ def rotate_logs_if_needed():
                     line_count = sum(1 for _ in f)
                 if line_count >= MAX_LOG_LINES:
                     needs_rotate = True
-                    logger.info(f"Rotation {active_name} : {line_count} lines (max {MAX_LOG_LINES})")
+                    logger.info("Rotation %s : %s lines (max %s)", active_name, line_count, MAX_LOG_LINES)
             except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
                 pass
 
@@ -85,10 +85,10 @@ def rotate_logs_if_needed():
 
             try:
                 filepath.rename(archive_path)
-                logger.info(f"Log rotated : {active_name} → {archive_name}")
+                logger.info("Log rotated : %s → %s", active_name, archive_name)
                 _cleanup_old_log_files(base_name)
             except Exception as e:
-                logger.error(f"Error rotation {active_name}: {e}")
+                logger.error("Error rotation %s: %s", active_name, e)
                 continue
 
             filepath.touch()

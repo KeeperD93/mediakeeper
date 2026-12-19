@@ -2,7 +2,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
-from ._constants import logger, _IMAGE_CODECS
+
+from ._constants import _IMAGE_CODECS, logger
 from ._lang import _normalize_lang
 
 
@@ -129,7 +130,7 @@ async def search_streams_in_library(
                         need_collect -= 1
 
         except Exception as e:
-            logger.error(f"[opensubtitles] search_streams error at offset {emby_offset}: {e}")
+            logger.error("[opensubtitles] search_streams error at offset %s: %s", emby_offset, e)
 
         emby_offset += batch_size
 
@@ -187,14 +188,14 @@ async def scan_missing_subtitles(
         }, headers=headers, timeout=15.0)
         total_items = count_res.json().get("TotalRecordCount", 0) if count_res.status_code == 200 else 0
     except Exception as e:
-        logger.error(f"[opensubtitles] Count query failed: {e}")
+        logger.error("[opensubtitles] Count query failed: %s", e)
         total_items = 0
 
     if total_items == 0:
         logger.info("[opensubtitles] Scan missing: no items found in Emby")
         return []
 
-    logger.info(f"[opensubtitles] Scan missing: {total_items} items, languages={languages}")
+    logger.info("[opensubtitles] Scan missing: %s items, languages=%s", total_items, languages)
 
     missing = []
     batch_size = 100
@@ -212,7 +213,7 @@ async def scan_missing_subtitles(
             }, headers=headers, timeout=30.0)
 
             if res.status_code != 200:
-                logger.warning(f"[opensubtitles] Emby returned {res.status_code} at offset {offset}")
+                logger.warning("[opensubtitles] Emby returned %s at offset %s", res.status_code, offset)
                 continue
 
             data = res.json()
@@ -259,8 +260,8 @@ async def scan_missing_subtitles(
                     })
 
         except Exception as e:
-            logger.error(f"[opensubtitles] Scan error at offset {offset}: {e}")
+            logger.error("[opensubtitles] Scan error at offset %s: %s", offset, e)
             continue
 
-    logger.info(f"[opensubtitles] Scan missing complete: {len(missing)} items without subtitles")
+    logger.info("[opensubtitles] Scan missing complete: %s items without subtitles", len(missing))
     return missing

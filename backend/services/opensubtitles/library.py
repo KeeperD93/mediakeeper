@@ -2,6 +2,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
+
 from ._constants import logger
 from ._lang import _normalize_lang
 
@@ -22,7 +23,7 @@ async def get_emby_libraries(db: AsyncSession) -> list[dict]:
         return [{"id": vf.get("ItemId", ""), "name": vf.get("Name", "")}
                 for vf in res.json() if vf.get("Name")]
     except Exception as e:
-        logger.error(f"[opensubtitles] Get libraries error: {e}")
+        logger.error("[opensubtitles] Get libraries error: %s", e)
         return []
 
 
@@ -200,5 +201,5 @@ async def browse_library(
         return {"items": matched, "total": estimated_total}
 
     except Exception as e:
-        logger.error(f"[subtitles] Browse library error: {e}")
+        logger.error("[subtitles] Browse library error: %s", e)
         return {"items": [], "total": 0}

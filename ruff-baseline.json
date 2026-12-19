@@ -63,7 +63,6 @@
     "I001": 1
   },
   "backend/api/portal/_events_rooms.py": {
-    "I001": 1,
     "UP045": 8
   },
   "backend/api/portal/_events_seasonal.py": {
@@ -424,22 +423,16 @@
     "C901": 1,
     "PLR0915": 1
   },
-  "backend/services/opensubtitles/auth.py": {
-    "I001": 1
-  },
   "backend/services/opensubtitles/existing.py": {
     "C901": 1,
-    "I001": 1,
     "PLR0915": 1
   },
   "backend/services/opensubtitles/library.py": {
     "C901": 2,
-    "I001": 1,
     "PLR0915": 1
   },
   "backend/services/opensubtitles/matrix.py": {
-    "C901": 1,
-    "I001": 1
+    "C901": 1
   },
   "backend/services/opensubtitles/paths.py": {
     "ASYNC240": 1,
@@ -457,13 +450,11 @@
   },
   "backend/services/opensubtitles/scan.py": {
     "C901": 2,
-    "I001": 1,
     "PLR0915": 2
   },
   "backend/services/opensubtitles/search.py": {
     "ASYNC240": 1,
-    "C901": 2,
-    "I001": 1
+    "C901": 2
   },
   "backend/services/path_config.py": {
     "C901": 1,
@@ -495,12 +486,10 @@
     "PLR0915": 1
   },
   "backend/services/portal/achievements_checks_secrets_a.py": {
-    "C901": 1,
-    "I001": 1
+    "C901": 1
   },
   "backend/services/portal/achievements_checks_secrets_b.py": {
     "C901": 1,
-    "I001": 1,
     "PLR0915": 1
   },
   "backend/services/portal/achievements_checks_standard.py": {
@@ -539,9 +528,6 @@
     "C901": 2,
     "I001": 2
   },
-  "backend/services/portal/admin_users_actions.py": {
-    "I001": 1
-  },
   "backend/services/portal/admin_users_activity.py": {
     "I001": 2
   },
@@ -578,9 +564,6 @@
   "backend/services/portal/avatars.py": {
     "B904": 1,
     "C901": 1
-  },
-  "backend/services/portal/daily_digest_sources.py": {
-    "I001": 1
   },
   "backend/services/portal/discover.py": {
     "I001": 1
@@ -683,12 +666,6 @@
   "backend/services/portal/mk_events_room.py": {
     "I001": 1
   },
-  "backend/services/portal/mk_events_utils.py": {
-    "I001": 1
-  },
-  "backend/services/portal/news.py": {
-    "I001": 1
-  },
   "backend/services/portal/notifications.py": {
     "B905": 1,
     "I001": 1
@@ -705,7 +682,6 @@
   },
   "backend/services/portal/personal_utils.py": {
     "ERA001": 1,
-    "I001": 1,
     "UP045": 2
   },
   "backend/services/portal/personal_watched.py": {
@@ -716,8 +692,7 @@
     "I001": 1
   },
   "backend/services/portal/playback_overlap.py": {
-    "C901": 1,
-    "I001": 1
+    "C901": 1
   },
   "backend/services/portal/preferences_based.py": {
     "C901": 1,
@@ -784,8 +759,7 @@
     "C901": 1
   },
   "backend/services/portal/runtime_cache.py": {
-    "B905": 1,
-    "I001": 1
+    "B905": 1
   },
   "backend/services/portal/social.py": {
     "I001": 1

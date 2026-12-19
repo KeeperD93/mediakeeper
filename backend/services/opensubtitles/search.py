@@ -7,7 +7,7 @@ from core.http_client import get_external_client
 from services.path_config import validate_path_in_roots
 
 from . import auth
-from ._constants import logger, OS_API_BASE, _SUBTITLE_FILE_EXTENSIONS
+from ._constants import _SUBTITLE_FILE_EXTENSIONS, OS_API_BASE, logger
 from .hashing import compute_quality_score
 from .paths import _normalize_path_validation_error
 
@@ -195,8 +195,9 @@ async def download_subtitle(
                 result["desync"] = desync
                 if desync.get("desynced"):
                     logger.warning(
-                        f"[opensubtitles] Desync detected for {dest}: "
-                        f"delta={desync['delta_sec']}s"
+                        "[opensubtitles] Desync detected for %s: delta=%ss",
+                        dest,
+                        desync["delta_sec"],
                     )
             except Exception as e:
                 logger.warning("[opensubtitles] Desync check error: %s", e)

@@ -30,6 +30,14 @@ select = [
 ]
 # A timeout parameter on a coroutine is a normal pattern in this codebase.
 ignore = ["ASYNC109"]
+# G004 only recognises a logger built in the file it checks. These four are
+# created once and imported by their package, which hid their calls from it.
+logger-objects = [
+  "api.backup._shared.logger",
+  "services.logs._config.logger",
+  "services.opensubtitles._constants.logger",
+  "services.portal.discover_details._constants.logger",
+]
 
 [lint.flake8-bugbear]
 # FastAPI declares its dependencies through calls in default arguments.
