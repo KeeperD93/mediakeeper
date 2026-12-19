@@ -11,20 +11,21 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import select
 
 from core.security import hash_password
+from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.event import EventStatus, MKEvent
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.social import (
-    UserList,
     PRIVACY_PRIVATE,
     PRIVACY_PUBLIC_READONLY,
+    UserList,
 )
 from models.portal.ticket import Ticket
-from models.playback_stats import LibraryCache, PlaybackSession
 from models.user import User
 from services.portal import lists as lists_svc
 from services.portal import lists_items as lists_items_svc
@@ -39,8 +40,6 @@ from services.portal.admin_debug import (
     admin_lock_achievement,
     admin_unlock_achievement,
 )
-from sqlalchemy import select
-
 
 # ── Fixtures ────────────────────────────────────────────────────────────
 
@@ -251,7 +250,7 @@ async def test_avatar_set_unlocks_photogenic(db_session):
     user, profile = await _make_user_and_profile(db_session)
     await seed_achievements(db_session)
 
-    profile.avatar_url = "https://example.test/avatar.png"
+    profile.avatar_custom_path = "avatars/1/portrait.webp"
     db_session.add(profile)
     await db_session.commit()
 

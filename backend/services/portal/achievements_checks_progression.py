@@ -99,9 +99,10 @@ async def check_progression(
     if "profile_level" in by_type and profile:
         await _apply("profile_level", profile.level or 1)
 
-    # --- avatar_changed: user has set an avatar ---
+    # --- avatar_changed: the user uploaded a picture of their own. The Emby
+    # avatar (avatar_url) is synced, not chosen, so it does not count.
     if "avatar_changed" in by_type and profile:
-        await _apply("avatar_changed", 1 if profile.avatar_url is not None else 0)
+        await _apply("avatar_changed", 1 if profile.avatar_custom_path is not None else 0)
 
     # --- member_years: years since account creation ---
     if "member_years" in by_type and profile and profile.created_at:
