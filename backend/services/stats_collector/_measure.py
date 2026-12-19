@@ -7,9 +7,10 @@ its side every second, so the precision follows the polling interval.
 """
 import re
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from constants.playback import TICKS_PER_SECOND, WATCH_HOUR_KEY_FORMAT, WATCH_ITEM_TYPES
+from core.datetimes import to_utc
 from services.watch_hours import spread_over_hours
 
 # Delay between two polls: the precision of every measured session.
@@ -37,12 +38,6 @@ CLIENT_SILENCE_LIMIT = timedelta(seconds=60)
 _EXTRA_FRACTION_DIGITS = re.compile(r"(\.\d{6})\d+")
 
 
-def as_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
-
-
 def parse_emby_date(value: str | None) -> datetime | None:
     """Emby dates carry 7 fractional digits ("…:50.2057071Z"); Python reads 6."""
     if not value:
@@ -51,7 +46,7 @@ def parse_emby_date(value: str | None) -> datetime | None:
         parsed = datetime.fromisoformat(_EXTRA_FRACTION_DIGITS.sub(r"\1", value).replace("Z", "+00:00"))
     except ValueError:
         return None
-    return as_utc(parsed)
+    return to_utc(parsed)
 
 
 def client_is_alive(session: dict, now: datetime) -> bool:
@@ -68,7 +63,7 @@ def player_confirms(session: dict, since: datetime | None) -> bool:
     can tell how far it really played, once it reports again.
     """
     last_activity = parse_emby_date(session.get("LastActivityDate"))
-    since = as_utc(since)
+    since = to_utc(since)
     return last_activity is None or since is None or last_activity > since
 
 
@@ -79,7 +74,7 @@ def progress_seconds(
     now: datetime,
 ) -> int:
     """Seconds really watched since the previous poll of the same row."""
-    previous_at = as_utc(previous_tick_at)
+    previous_at = to_utc(previous_tick_at)
     if previous_at is None or previous_position_ticks is None:
         return 0
     elapsed = (now - previous_at).total_seconds()
@@ -105,7 +100,7 @@ def measure_progress(
     The reference only moves by what was credited, so a jerk of the position
     is made up by the following polls. A pause leaves nothing to make up.
     """
-    previous_at = as_utc(previous_tick_at)
+    previous_at = to_utc(previous_tick_at)
     if previous_at is None or previous_position_ticks is None:
         return 0, now, position_ticks
     progressed = (position_ticks - previous_position_ticks) / TICKS_PER_SECOND
@@ -132,7 +127,7 @@ def add_to_hour(buckets: dict | None, at: datetime, seconds: int) -> dict | None
     if seconds <= 0:
         return buckets
     updated = dict(buckets or {})  # a new object so the JSON column is flagged dirty
-    key = as_utc(at).strftime(WATCH_HOUR_KEY_FORMAT)
+    key = to_utc(at).strftime(WATCH_HOUR_KEY_FORMAT)
     updated[key] = updated.get(key, 0) + seconds
     return updated
 

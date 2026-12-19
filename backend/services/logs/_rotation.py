@@ -1,6 +1,8 @@
 """Weekly rotation + cleanup of old archived files."""
 from datetime import datetime, timedelta, timezone
 
+from core.datetimes import assume_utc
+
 from ._config import (
     EMBY_LOG,
     LOG_DIR,
@@ -50,9 +52,7 @@ def rotate_logs_if_needed():
         marker_path = LOG_DIR / f".{active_name}.start"
         if marker_path.is_file():
             try:
-                start_date = datetime.fromisoformat(marker_path.read_text().strip())
-                if start_date.tzinfo is None:
-                    start_date = start_date.replace(tzinfo=timezone.utc)
+                start_date = assume_utc(datetime.fromisoformat(marker_path.read_text().strip()))
             except Exception:
                 start_date = created
         else:

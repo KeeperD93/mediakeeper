@@ -1,10 +1,11 @@
 """Orchestration: iterate over Emby items and apply the TMDB -> IMDB -> search cascade."""
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from core.http_client import get_internal_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.settings import get_active_media_source
@@ -53,9 +54,7 @@ def _parse_emby_date_created(value: object) -> datetime | None:
         parsed = datetime.fromisoformat(text)
     except ValueError:
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+    return to_utc(parsed)
 
 
 # Cap TMDB language fetches per sync run. The enrichment is best-effort

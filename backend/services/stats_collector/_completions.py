@@ -5,10 +5,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import WATCH_ITEM_TYPES
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from services.portal._watch_threshold import WATCHED_THRESHOLD
 
-from ._measure import TICKS_PER_SECOND, as_utc
+from ._measure import TICKS_PER_SECOND
 
 # Share of the runtime that must have been really watched (one or several
 # sittings); the end itself must be reached (``WATCHED_THRESHOLD``).
@@ -21,7 +22,7 @@ async def _watched_before(db: AsyncSession, row: PlaybackSession, now: datetime)
     """Seconds watched, then seconds watched alone, on the same title in the
     other sittings that still count."""
     since = now - COMPLETION_WINDOW
-    last_done = as_utc(await db.scalar(
+    last_done = to_utc(await db.scalar(
         select(func.max(PlaybackCompletion.completed_at)).where(
             PlaybackCompletion.user_id == row.user_id,
             PlaybackCompletion.item_id == row.item_id,

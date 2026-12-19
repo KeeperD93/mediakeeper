@@ -1,5 +1,5 @@
 """MediaKeeper Events (private/public + invitations + cinema room)."""
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang
 from core.database import get_db
+from core.datetimes import require_aware_utc
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
@@ -21,19 +22,15 @@ from services.portal.mk_events_marathon import (
 from services.portal.mk_events_presence import (
     PresenceError,
     advance_self_step,
+)
+from services.portal.mk_events_presence import (
     heartbeat as presence_heartbeat,
+)
+from services.portal.mk_events_presence import (
     leave_room as presence_leave_room,
 )
 
 router = APIRouter()
-
-
-def _aware_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None or value.utcoffset() is None:
-        raise ValueError("timezone_required")
-    return value.astimezone(timezone.utc)
 
 
 class MKEventMedia(BaseModel):
@@ -62,7 +59,7 @@ class CreateMKEvent(BaseModel):
     @field_validator("scheduled_at")
     @classmethod
     def _scheduled_at_must_be_aware(cls, value: datetime) -> datetime:
-        return _aware_utc(value)
+        return require_aware_utc(value)
 
     @field_validator("max_participants")
     @classmethod
@@ -82,7 +79,7 @@ class UpdateMKEvent(BaseModel):
     @field_validator("scheduled_at")
     @classmethod
     def _scheduled_at_must_be_aware(cls, value: datetime | None) -> datetime | None:
-        return _aware_utc(value)
+        return require_aware_utc(value)
 
 
 class RespondPayload(BaseModel):

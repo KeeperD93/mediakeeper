@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
 from constants.daily_digest import RELEASE_SHOWN_DAYS
+from core.datetimes import assume_utc
 from models.user import User
 from services.instance_time import get_instance_zone, to_local
 from services.portal import daily_digest_account as account
@@ -94,7 +95,7 @@ def _parse_dt(raw: str | None) -> datetime | None:
         dt = datetime.fromisoformat(raw)
     except (ValueError, TypeError):
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return assume_utc(dt)
 
 
 def _recent_cutoff(prefs: dict, now: datetime) -> datetime:

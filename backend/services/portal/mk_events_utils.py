@@ -2,10 +2,17 @@
 resolver, event serializer, scheduling-conflict check."""
 import logging
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select, func
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.portal.event import EventStatus, InvitationStatus, MKEvent, MKEventInvitation
+from core.datetimes import assume_utc
+from models.portal.event import (
+    EventStatus,
+    InvitationStatus,
+    MKEvent,
+    MKEventInvitation,
+)
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
@@ -54,12 +61,10 @@ def is_currently_in_room(
     """
     if last_seen_at is None:
         return False
-    reference = now or datetime.now(timezone.utc)
-    stamped = last_seen_at
-    if stamped.tzinfo is None and reference.tzinfo is not None:
-        stamped = stamped.replace(tzinfo=timezone.utc)
-    elif stamped.tzinfo is not None and reference.tzinfo is None:
-        reference = reference.replace(tzinfo=timezone.utc)
+    # Both sides take the same rule, so a naive ``now`` (the atomicity tests
+    # patch it) still subtracts against a stamp read on the same clock.
+    reference = assume_utc(now or datetime.now(timezone.utc))
+    stamped = assume_utc(last_seen_at)
     return (reference - stamped) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
 
 
@@ -79,16 +84,10 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
         return True
     if not event.scheduled_at:
         return False
-    reference = now or datetime.now(timezone.utc)
-    scheduled = event.scheduled_at
-    # Normalise tzinfo on both sides: SQLite (test engine) strips it
-    # whereas PostgreSQL preserves it, and the surrounding callers may
-    # pass either a tz-aware or a tz-naive ``now`` (the atomicity tests
-    # monkey-patch ``datetime.now`` to return naive UTC values).
-    if scheduled.tzinfo is None and reference.tzinfo is not None:
-        scheduled = scheduled.replace(tzinfo=timezone.utc)
-    elif scheduled.tzinfo is not None and reference.tzinfo is None:
-        reference = reference.replace(tzinfo=timezone.utc)
+    # Both sides take the same rule: SQLite strips the offset where
+    # PostgreSQL keeps it, and callers may pass a naive ``now``.
+    reference = assume_utc(now or datetime.now(timezone.utc))
+    scheduled = assume_utc(event.scheduled_at)
     return reference > scheduled + timedelta(hours=ROOM_CLOSE_AFTER_HOURS)
 
 

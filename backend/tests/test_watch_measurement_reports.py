@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from core.datetimes import to_utc
 from services.stats_collector import _player_reports as reports
-from services.stats_collector._measure import as_utc
 from services.stats_collector._player_reports import StoredPosition, judge_player
 from tests._watch_measurement_helpers import (
     STEP,
@@ -40,7 +40,7 @@ async def test_a_lost_player_stops_counting(db_session):
     # 120 s played, then only what passes before the session is 30 s from the saved position.
     assert row.watched_seconds == 147
     assert row.position_ticks < (position + 35) * TICK
-    assert as_utc(row.last_seen_at) < last + timedelta(seconds=40)
+    assert to_utc(row.last_seen_at) < last + timedelta(seconds=40)
 
 
 async def test_what_the_buffer_played_counts_when_the_player_is_back(db_session):

@@ -16,11 +16,11 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.zone_correction import ALREADY_RUNNING, BACKUP_INCOMPLETE, PLAN_CHANGED
+from core.datetimes import to_utc
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.backup.create import create_backup
-from services.portal.achievements_utils import _coerce_utc
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ZONE_CORRECTION,
@@ -71,7 +71,7 @@ async def simulate_zone_correction(db: AsyncSession) -> dict:
 
 
 def _iso(moment: datetime | None) -> str | None:
-    utc = _coerce_utc(moment)
+    utc = to_utc(moment)
     return utc.isoformat() if utc else None
 
 

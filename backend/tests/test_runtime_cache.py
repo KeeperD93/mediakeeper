@@ -13,10 +13,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import sessionmaker
 
 import services.portal.runtime_cache as rc
+from core.datetimes import assume_utc
 from models.portal.tmdb_runtime import TmdbRuntimeCache
 
 
@@ -243,4 +244,4 @@ async def test_resolve_runtimes_rearms_stale_zero_when_still_absent(db_session, 
         select(TmdbRuntimeCache).where(TmdbRuntimeCache.tmdb_id == 99003)
     )).scalar_one()
     assert row.runtime == 0  # unchanged
-    assert rc._as_utc(row.fetched_at) >= cutoff  # re-armed → fresh, no re-fetch next render
+    assert assume_utc(row.fetched_at) >= cutoff  # re-armed → fresh, no re-fetch next render

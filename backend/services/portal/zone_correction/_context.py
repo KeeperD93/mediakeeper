@@ -18,6 +18,7 @@ from constants.zone_correction import (
     ZONE_NOT_CHOSEN,
     ZONE_SAVED_AT_UNKNOWN,
 )
+from core.datetimes import to_utc
 from core.errors import CodedError
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement
@@ -25,7 +26,6 @@ from models.portal.audit import AdminAuditLog
 from services.instance_time import get_instance_zone, to_local, zone_is_chosen
 from services.portal._leaderboard_periods import period_bounds
 from services.portal.achievements_checks_progression import COMPETITOR_MIN_PLAYERS
-from services.portal.achievements_utils import _coerce_utc
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_LOCKED,
     ACTION_DEBUG_ACHIEVEMENT_RESET_ALL,
@@ -96,7 +96,7 @@ async def _zone_saved_at(db: AsyncSession) -> datetime | None:
     )).all()
     for created_at, payload in rows:
         if (payload or {}).get("from") is None:
-            return _coerce_utc(created_at)
+            return to_utc(created_at)
     return None
 
 
