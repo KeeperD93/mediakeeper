@@ -82,15 +82,21 @@ async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
     ).scalar_one_or_none()
 
 
-async def _names_already_held(db: AsyncSession) -> set[str]:
-    """Every account name, folded the way the import compares names.
+def _fold_name(name: str) -> str:
+    """One spelling for one name, so twins meet.
 
     Folded in Python, not by the database: ``lower()`` may leave an accented capital
-    as it is (PostgreSQL in the C locale), and a name that differs only by a
-    surrounding space would read as free.
+    as it is (PostgreSQL in the C locale). An accent also has two spellings a reader
+    cannot tell apart, and a name that differs only by a surrounding space or by one
+    of those spellings would otherwise read as free.
     """
+    return unicodedata.normalize("NFC", name).strip().lower()
+
+
+async def _names_already_held(db: AsyncSession) -> set[str]:
+    """Every account name, folded the way the import compares names."""
     return {
-        name.strip().lower()
+        _fold_name(name)
         for name in (await db.execute(select(User.username))).scalars().all()
     }
 
@@ -222,7 +228,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
         emby_id = eu.get("Id") or ""
         if not name:
             continue
-        if name.lower() in existing_usernames:
+        if _fold_name(name) in existing_usernames:
             continue
         if (emby_id and emby_id in existing_emby_ids) or is_erased(erased, emby_id, name):
             continue
@@ -273,7 +279,7 @@ async def import_selected_emby_users(
         # one person's plays, XP and trophies. The listing hides the name and
         # ``create_local_user`` refuses it, but a listing left open, a parallel import
         # or a direct call still reaches here.
-        if emby_name.lower() in held:
+        if _fold_name(emby_name) in held:
             skipped += 1
             skipped_name_taken += 1
             continue
@@ -324,7 +330,7 @@ async def import_selected_emby_users(
             commit=False,
         )
         created += 1
-        held.add(emby_name.lower())
+        held.add(_fold_name(emby_name))
 
     await db.commit()
     return {

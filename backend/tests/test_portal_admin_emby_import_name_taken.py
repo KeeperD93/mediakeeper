@@ -1,4 +1,5 @@
 """The Emby import never opens a second account for a name one already holds."""
+import unicodedata
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -14,6 +15,9 @@ from services.portal.admin_users_emby import (
 pytestmark = pytest.mark.asyncio
 
 EMBY_ID = "emby-alice"
+# The same name, its accent spelled the two ways a reader cannot tell apart.
+COMPOSED = unicodedata.normalize("NFC", "Élodie")
+DECOMPOSED = unicodedata.normalize("NFD", "Élodie")
 
 
 def _emby_user(name: str, emby_id: str = EMBY_ID) -> dict:
@@ -58,6 +62,35 @@ async def test_a_name_an_account_holds_is_skipped_whatever_its_case_or_spacing(
 
     assert result == {"ok": True, "created": 0, "skipped": 1, "skipped_name_taken": 1}
     assert await _usernames(db_session) == ["alice"]
+
+
+@pytest.mark.parametrize(
+    ("held", "seen"),
+    [
+        (COMPOSED, COMPOSED.lower()),
+        (COMPOSED, DECOMPOSED),
+        (DECOMPOSED, COMPOSED),
+    ],
+)
+async def test_an_accent_never_opens_a_second_account(db_session, held, seen):
+    await _member(db_session, held)
+
+    result = await _import(db_session, [_emby_user(seen)], [EMBY_ID])
+
+    assert result == {"ok": True, "created": 0, "skipped": 1, "skipped_name_taken": 1}
+    assert await _usernames(db_session) == [held]
+
+
+async def test_the_import_window_hides_a_name_held_with_the_other_accent_spelling(db_session):
+    await _member(db_session, COMPOSED)
+
+    with patch(
+        "services.portal.admin_users_emby.list_emby_users",
+        new=AsyncMock(return_value=[_emby_user(DECOMPOSED)]),
+    ):
+        result = await list_unimported_emby_users(db_session)
+
+    assert result["items"] == []
 
 
 async def test_the_account_whose_name_was_claimed_is_left_untouched(db_session):
