@@ -938,6 +938,9 @@
     "addedToTrack": "Ajouté au suivi",
     "removedFromTrack": "Retiré du suivi",
     "episodeIgnored": "Ignoré",
+    "errors": {
+      "emby_unreachable": "Emby ne répond pas : le calendrier des sorties n'a pas pu être construit."
+    },
     "restored": "Restauré",
     "restoreConfirm": "Restaurer les {n} épisodes ignorés ?",
     "noIgnored": "Aucun épisode ignoré",

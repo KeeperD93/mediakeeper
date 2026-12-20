@@ -1,4 +1,4 @@
-import { ref, computed, readonly } from 'vue'
+import { ref, computed, reactive, readonly } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi, resolveApiError } from './useApi'
 import { useToast } from './useToast'
@@ -13,6 +13,11 @@ const ignored = ref([])
 const tracked = ref([])
 const loading = ref(false)
 const calCache = {}
+// Month key -> the refusal the server named, so a screen tells an outage from an empty
+// month instead of drawing a grid with holes in it. A month never holds both a refusal
+// and a cache entry: the fetch writes one or the other, and nothing else creates an
+// entry for a month that has none. Read right after the fetch of that same month.
+const calErrors = reactive({})
 let calDirty = false
 let _scanSeq = 0 // monotonic token so only the latest scan fetch writes data
 
@@ -246,10 +251,20 @@ async function getCalendar(year, month) {
   try {
     const d = await apiGet(`/api/watchlist/calendar?year=${year}&month=${month}`)
     if (d) calCache[ck] = d
+    delete calErrors[ck]
     return d || []
-  } catch {
+  } catch (err) {
+    // The server names its refusal rather than answering an empty month: the screen
+    // says the media server did not answer, where holes would have read as real.
+    console.error('[useWatchlist.getCalendar]', err)
+    calErrors[ck] = err?.message || 'unknown'
     return []
   }
+}
+
+/** The refusal named for this month, '' when it answered. */
+function calendarError(year, month) {
+  return calErrors[`${year}-${month}`] || ''
 }
 
 async function prefetchCalendar() {
@@ -323,6 +338,7 @@ export function useWatchlist() {
     toggleTrack,
     isTracked,
     getCalendar,
+    calendarError,
     calVersion,
     timelineItems: readonly(timelineItems),
     timelineLoading: readonly(timelineLoading),

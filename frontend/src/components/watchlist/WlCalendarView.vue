@@ -11,6 +11,7 @@
     </div>
 
     <div v-if="calLoading" class="wlcal-center"><MkSpinner size="md" /></div>
+    <MkEmptyState v-else-if="monthError" :icon="ServerOff" :title="monthErrorText" />
     <WlCalGrid
       v-else
       :day-names="dayNames"
@@ -40,12 +41,14 @@ import { ref, computed, onMounted, onUnmounted, onActivated, reactive, watch } f
 import { useI18n } from 'vue-i18n'
 import { useWatchlist } from '@/composables/useWatchlist'
 import { rootZoom } from '@/utils/zoom'
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, ServerOff } from 'lucide-vue-next'
+import { resolveScopedError } from '@/composables/useApi'
+import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import WlCalGrid from './WlCalendarView/WlCalGrid.vue'
 import WlCalItemPopup from './WlCalendarView/WlCalItemPopup.vue'
 import WlCalDayModal from './WlCalendarView/WlCalDayModal.vue'
-const { getCalendar, calVersion } = useWatchlist()
+const { getCalendar, calendarError, calVersion } = useWatchlist()
 const { locale } = useI18n()
 
 const isMobile = ref(false)
@@ -73,10 +76,17 @@ const year = ref(now.getFullYear())
 const month = ref(now.getMonth() + 1)
 const calItems = ref([])
 const calLoading = ref(true)
+// Read from the month on screen only: a neighbour prefetched in the background must
+// not hide a month that did answer.
+const monthError = ref('')
 const dayModalDate = ref(null)
 let navTimer = null
 
 const popup = reactive({ visible: false, style: {}, item: null })
+
+const monthErrorText = computed(() =>
+  resolveScopedError('watchlist.errors', monthError.value, 'common.networkError'),
+)
 
 const daysInMonth = computed(() => new Date(year.value, month.value, 0).getDate())
 const startOffset = computed(() => {
@@ -133,6 +143,7 @@ async function loadMonth() {
   // Ne montrer le spinner que si pas encore de data
   if (!calItems.value.length) calLoading.value = true
   calItems.value = [...(await getCalendar(year.value, month.value))]
+  monthError.value = calendarError(year.value, month.value)
   calLoading.value = false
   getCalendar(year.value, month.value === 12 ? 1 : month.value + 1)
   getCalendar(year.value, month.value === 1 ? 12 : month.value - 1)
