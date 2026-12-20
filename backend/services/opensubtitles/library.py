@@ -201,5 +201,5 @@ async def browse_library(
         return {"items": matched, "total": estimated_total}
 
     except Exception as e:
-        logger.error("[subtitles] Browse library error: %s", e)
+        logger.error("[opensubtitles] Browse library error: %s", e)
         return {"items": [], "total": 0}
