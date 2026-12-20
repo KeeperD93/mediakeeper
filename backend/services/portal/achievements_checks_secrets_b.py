@@ -20,8 +20,8 @@ from services.portal.playback_algorithms import (
 )
 from services.portal.playback_king import has_12_consecutive_top1_months
 from services.portal.playback_overlap import (
-    has_distinct_player_universe,
     has_same_item_other_player_overlap,
+    someone_else_has_played,
 )
 from services.portal.playback_pilot import is_first_viewer_of_fresh_content
 
@@ -162,7 +162,7 @@ async def check_secrets_b(
         await _apply("secret_purist", val)
 
     # --- secret_sync: same item watched concurrently with another player ---
-    # Anti-trivial guard: a single-player instance can never satisfy the
+    # Anti-trivial guard: an instance with a single human can never satisfy the
     # "another player" clause; bail out early so a self-join across the
     # same player's multi-device sessions cannot accidentally fire it.
     # These five checks hand ``user_filter`` down rather than the Emby ids
@@ -170,7 +170,7 @@ async def check_secrets_b(
     # clause knows the name that splits their rows.
     if "secret_sync" in by_type:
         hit = (
-            await has_distinct_player_universe(db)
+            await someone_else_has_played(db, user_filter)
             and await has_same_item_other_player_overlap(db, user_filter)
         )
         await _apply("secret_sync", 1 if hit else 0)
@@ -189,17 +189,17 @@ async def check_secrets_b(
     # anti-trivial guard (>= 2 distinct active players per qualifying month).
     if "secret_king" in by_type:
         hit = (
-            await has_distinct_player_universe(db)
+            await someone_else_has_played(db, user_filter)
             and await has_12_consecutive_top1_months(db, user_filter, zone)
         )
         await _apply("secret_king", 12 if hit else 0)
 
     # --- secret_pilot: first viewer on freshly-added content. Anti-trivial
-    # guard mirrors secret_sync / secret_lonely / secret_king: a single-player
-    # instance can never satisfy the "before anyone else" clause.
+    # guard mirrors secret_sync / secret_lonely / secret_king: an instance with
+    # a single human can never satisfy the "before anyone else" clause.
     if "secret_pilot" in by_type:
         hit = (
-            await has_distinct_player_universe(db)
+            await someone_else_has_played(db, user_filter)
             and await is_first_viewer_of_fresh_content(db, user_filter)
         )
         await _apply("secret_pilot", 1 if hit else 0)

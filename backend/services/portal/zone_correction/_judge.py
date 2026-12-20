@@ -33,6 +33,7 @@ from services.portal.playback_king import (
     KING_REQUIRED_CONSECUTIVE_MONTHS,
     holds_12_consecutive_top1_months,
 )
+from services.portal.playback_overlap import someone_else_has_played
 from services.portal.playback_owner import PlayerKey
 from services.portal.watch_days import watch_days
 
@@ -103,8 +104,9 @@ class Judge:
             return sum(rank <= limit for rank in side.competitor_ranks.get(self._plays.user_id, []))
         if condition == _KING:
             leaders = self._ctx.king_leaders_native if native else side.king_leaders
-            held = self._ctx.universe and bool(self._plays.keys) and (
-                holds_12_consecutive_top1_months(leaders, self._plays.keys)
+            held = bool(self._plays.keys) and (
+                await someone_else_has_played(self._db, self._plays.played)
+                and holds_12_consecutive_top1_months(leaders, self._plays.keys)
             )
             return KING_REQUIRED_CONSECUTIVE_MONTHS if held else 0
         if condition == _ALLNIGHT:

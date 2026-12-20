@@ -33,12 +33,11 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
-from services.portal.playback_owner import player_key, shared_emby_ids
 
 OPEN_SESSION_FALLBACK = timedelta(hours=4)
 
@@ -48,24 +47,21 @@ def _effective_end(started_at: datetime, ended_at: datetime | None) -> datetime:
     return ended_at if ended_at is not None else started_at + OPEN_SESSION_FALLBACK
 
 
-async def has_distinct_player_universe(db: AsyncSession) -> bool:
-    """``True`` iff at least 2 distinct players have a recorded session.
+async def someone_else_has_played(db: AsyncSession, played) -> bool:
+    """``True`` iff a recorded session belongs to somebody other than this player.
 
-    Anti-trivial guard for ``secret_lonely`` and ``secret_sync``: on a
-    single-player instance both conditions would fire on every NYE
-    session / every replay, which is not the intent of either trophy.
-    Mirrors the arbitration applied to ``secret_king``.
+    Anti-trivial guard for ``secret_lonely``, ``secret_sync``, ``secret_pilot`` and
+    ``secret_king``: on an instance with a single human none of them is meant to fire,
+    on every NYE session or every replay.
 
-    Two live profiles sharing one Emby id are two players, so the names of a
-    shared id are counted apart; a player the media server renamed keeps one
-    key, their id being theirs alone. The pairs are few — one per name an Emby
-    account ever played under — so counting them in Python costs nothing.
+    Asked of the player, not of the instance. Counting what the instance holds cannot
+    answer it: one human can hold several Emby ids — a reinstalled media server leaves
+    the old one behind — and counting ids would call them two people. The negated clause
+    has no such blind spot, and a single indexed row is enough to settle it.
     """
-    shared = await shared_emby_ids(db)
-    pairs = (await db.execute(
-        select(PlaybackSession.user_id, func.lower(PlaybackSession.user_name)).distinct()
-    )).all()
-    return len({player_key(user_id, name, shared) for user_id, name in pairs}) >= 2
+    return (await db.execute(
+        select(PlaybackSession.id).where(~played).limit(1)
+    )).first() is not None
 
 
 async def find_concurrent_other_player_session(

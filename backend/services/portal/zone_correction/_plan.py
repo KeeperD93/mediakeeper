@@ -18,7 +18,7 @@ from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_utils import _build_playback_user_filter
 from services.portal.playback_algorithms import session_spans
-from services.portal.playback_owner import player_key, shared_emby_ids
+from services.portal.playback_owner import player_key, single_holder_ids
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
@@ -73,7 +73,7 @@ async def _player_plays(db: AsyncSession, ctx: Context, user_id: int) -> PlayerP
     rows = (await db.execute(
         select(PlaybackSession).where(played, *ctx.excl_filters)
     )).scalars().all()
-    shared = await shared_emby_ids(db)
+    single_holder = await single_holder_ids(db)
     sessions = (await db.execute(
         select(
             PlaybackSession.started_at,
@@ -91,7 +91,7 @@ async def _player_plays(db: AsyncSession, ctx: Context, user_id: int) -> PlayerP
         native_spans=session_spans(
             (start, end) for start, end, key, _, _ in sessions if not is_imported(key)
         ),
-        keys={player_key(uid, name, shared) for *_, uid, name in sessions},
+        keys={player_key(uid, name, single_holder) for *_, uid, name in sessions},
     )
 
 

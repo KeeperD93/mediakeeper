@@ -35,8 +35,7 @@ from services.portal.admin_users_constants import (
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.monthly_ranking import month_rankings
 from services.portal.playback_king import king_month_leaders, king_monthly_totals
-from services.portal.playback_overlap import has_distinct_player_universe
-from services.portal.playback_owner import shared_emby_ids
+from services.portal.playback_owner import PlayerKey, single_holder_ids
 from services.portal.streak_pauses import load_paused_days
 
 type Month = tuple[int, int]
@@ -60,7 +59,7 @@ class Side:
 
     zone: tzinfo
     competitor_ranks: dict[int, list[int]]
-    king_leaders: dict[Month, str | None]
+    king_leaders: dict[Month, PlayerKey | None]
 
 
 @dataclass(frozen=True)
@@ -71,8 +70,7 @@ class Context:
     utc: Side
     local: Side
     # Leaders in UTC without the imported history: tells a removal that rests on it.
-    king_leaders_native: dict[Month, str | None]
-    universe: bool
+    king_leaders_native: dict[Month, PlayerKey | None]
     admin_gifts: frozenset[tuple[int, str]]
     excl_filters: list
     competitor_months: dict[str, int]
@@ -177,9 +175,9 @@ async def build_context(db: AsyncSession) -> Context:
         db, zone, period_bounds(LeaderboardPeriod.MONTH, local_now).start,
     ))
 
-    # Lowered by the database, as ``player_key`` requires: two live profiles on one
-    # Emby id are two competitors, each ranked on their own hours.
-    shared = await shared_emby_ids(db)
+    # Lowered by the database, as ``player_key`` requires: wherever an Emby id does not
+    # answer for one player alone, each name on it is ranked on its own hours.
+    single_holder = await single_holder_ids(db)
     sessions = (await db.execute(select(
         PlaybackSession.user_id, func.lower(PlaybackSession.user_name),
         PlaybackSession.started_at, PlaybackSession.ended_at, PlaybackSession.session_key,
@@ -189,8 +187,8 @@ async def build_context(db: AsyncSession) -> Context:
         (user_id, name, started, ended)
         for user_id, name, started, ended, key in sessions if not is_imported(key)
     ]
-    king_utc = king_month_leaders(king_monthly_totals(spans, UTC, shared))
-    king_local = king_month_leaders(king_monthly_totals(spans, zone, shared))
+    king_utc = king_month_leaders(king_monthly_totals(spans, UTC, single_holder))
+    king_local = king_month_leaders(king_monthly_totals(spans, zone, single_holder))
 
     achievements = {
         ach.id: AchievementInfo(ach.id, ach.condition_type, ach.threshold, ach.name_key)
@@ -202,8 +200,7 @@ async def build_context(db: AsyncSession) -> Context:
         achievements=achievements,
         utc=Side(UTC, _ranks_by_user(contested_utc), king_utc),
         local=Side(zone, _ranks_by_user(contested_local), king_local),
-        king_leaders_native=king_month_leaders(king_monthly_totals(native, UTC, shared)),
-        universe=await has_distinct_player_universe(db),
+        king_leaders_native=king_month_leaders(king_monthly_totals(native, UTC, single_holder)),
         admin_gifts=await load_admin_gifts(db),
         excl_filters=await get_exclusion_filters(db),
         competitor_months=_month_differences(contested_utc, contested_local),

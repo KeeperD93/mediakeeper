@@ -18,9 +18,9 @@ Conventions:
   count toward it either). This mirrors the anti-trivial guard applied to
   ``secret_lonely`` / ``secret_sync`` — a single-player instance must not unlock a
   leaderboard trophy by default.
-* Rows are grouped by player, not by Emby id: two live profiles sharing one id are
-  two competitors, each with their own total, and neither wins on the other's hours.
-  :func:`playback_owner.player_key` draws that line, here and in the guard above.
+* Rows are grouped by player, not by Emby id: wherever an id does not answer for one
+  player alone, each name on it is a competitor of its own, with its own total, and
+  none wins on another's hours. :func:`playback_owner.player_key` draws that line.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
 from services.portal.playback_overlap import _effective_end
-from services.portal.playback_owner import PlayerKey, player_key, shared_emby_ids
+from services.portal.playback_owner import PlayerKey, player_key, single_holder_ids
 
 __all__ = [
     "has_12_consecutive_top1_months",
@@ -64,7 +64,7 @@ async def has_12_consecutive_top1_months(db: AsyncSession, played, zone: tzinfo)
     guessed from their profile: the clause already answers that question,
     and a player with no row at all cannot hold a month.
     """
-    shared = await shared_emby_ids(db)
+    single_holder = await single_holder_ids(db)
     rows = (await db.execute(
         select(
             PlaybackSession.user_id,
@@ -77,22 +77,22 @@ async def has_12_consecutive_top1_months(db: AsyncSession, played, zone: tzinfo)
         select(PlaybackSession.user_id, func.lower(PlaybackSession.user_name))
         .where(played).distinct()
     )).all()
-    own_keys = {player_key(user_id, name, shared) for user_id, name in own}
+    own_keys = {player_key(user_id, name, single_holder) for user_id, name in own}
     if not own_keys:
         return False
-    leaders = king_month_leaders(king_monthly_totals(rows, zone, shared))
+    leaders = king_month_leaders(king_monthly_totals(rows, zone, single_holder))
     return holds_12_consecutive_top1_months(leaders, own_keys)
 
 
 def king_monthly_totals(
     rows: Iterable[tuple[str | None, str | None, datetime | None, datetime | None]],
     zone: tzinfo,
-    shared: set[str],
+    single_holder: set[str],
 ) -> dict[tuple[int, int], dict[PlayerKey, float]]:
     """Seconds watched per player in each month of the calendar of ``zone``.
 
-    ``rows`` carries ``(user_id, lower(user_name), started_at, ended_at)``; ``shared``
-    comes from :func:`playback_owner.shared_emby_ids`.
+    ``rows`` carries ``(user_id, lower(user_name), started_at, ended_at)``;
+    ``single_holder`` comes from :func:`playback_owner.single_holder_ids`.
     """
     monthly_totals: dict[tuple[int, int], dict[PlayerKey, float]] = defaultdict(dict)
     for user_id, lowered_name, started_at, ended_at in rows:
@@ -105,7 +105,7 @@ def king_monthly_totals(
         local_start = to_local(start, zone)
         bucket = (local_start.year, local_start.month)
         seconds = (end - start).total_seconds()
-        key = player_key(user_id, lowered_name or "", shared)
+        key = player_key(user_id, lowered_name or "", single_holder)
         monthly_totals[bucket][key] = monthly_totals[bucket].get(key, 0.0) + seconds
     return monthly_totals
 

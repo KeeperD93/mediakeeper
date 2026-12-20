@@ -18,7 +18,7 @@ from services.portal.achievements_utils import update_progress
 from services.portal.play_streak import current_streak, longest_streak
 from services.portal.playback_overlap import (
     find_concurrent_other_player_session,
-    has_distinct_player_universe,
+    someone_else_has_played,
 )
 from services.portal.streak_pauses import load_paused_days
 from services.portal.watch_days import watch_days
@@ -38,7 +38,7 @@ async def _is_lonely(db: AsyncSession, played, rows: list[PlaybackSession]) -> b
     ``played`` is ``None`` only for a player with no account at all, and nothing
     then read a row for them, so ``rows`` is empty and returns before the negation.
     """
-    if not rows or not await has_distinct_player_universe(db):
+    if not rows or not await someone_else_has_played(db, played):
         return False
     for row in rows:
         if not await find_concurrent_other_player_session(
