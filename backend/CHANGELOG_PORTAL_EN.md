@@ -84,6 +84,9 @@ This section intentionally has no date so it is not shown to users.
 - "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
 - Trophies and XP — an old disabled profile no longer takes your plays.
+- Trophies — when two members share one Emby account, each earns on their own plays alone.
+- Trophies — the member sharing your Emby account counts as somebody else.
+- Watch XP — on a shared Emby account, credited to the member named on the play, and to nobody otherwise.
 - Privacy — an account erased on request is no longer re-created.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
 

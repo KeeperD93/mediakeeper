@@ -7,6 +7,7 @@ Competitor.
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackSession
@@ -27,11 +28,13 @@ from services.portal.achievements_local_time import (
     new_year_rows,
 )
 from services.portal.play_streak import current_streak, longest_streak
-from services.portal.playback_algorithms import (
+from services.portal.playback_algorithms import all_night_chain_in
+from services.portal.playback_king import (
     KING_REQUIRED_CONSECUTIVE_MONTHS,
-    all_night_chain_in,
     holds_12_consecutive_top1_months,
 )
+from services.portal.playback_overlap import someone_else_has_played
+from services.portal.playback_owner import PlayerKey
 from services.portal.watch_days import watch_days
 
 from ._context import AchievementInfo, Context, Side, is_imported
@@ -47,10 +50,12 @@ HOUR_CONDITIONS = frozenset({
 @dataclass(frozen=True)
 class PlayerPlays:
     user_id: int
+    # The WHERE clause naming this player's rows, ``None`` when no account matches.
+    played: ColumnElement[bool] | None
     rows: list[PlaybackSession]
     spans: list[tuple[datetime, datetime]]
     native_spans: list[tuple[datetime, datetime]]
-    emby_ids: list[str]
+    keys: set[PlayerKey]
 
 
 class Judge:
@@ -99,8 +104,9 @@ class Judge:
             return sum(rank <= limit for rank in side.competitor_ranks.get(self._plays.user_id, []))
         if condition == _KING:
             leaders = self._ctx.king_leaders_native if native else side.king_leaders
-            held = self._ctx.universe and bool(self._plays.emby_ids) and (
-                holds_12_consecutive_top1_months(leaders, self._plays.emby_ids)
+            held = bool(self._plays.keys) and (
+                await someone_else_has_played(self._db, self._plays.played)
+                and holds_12_consecutive_top1_months(leaders, self._plays.keys)
             )
             return KING_REQUIRED_CONSECUTIVE_MONTHS if held else 0
         if condition == _ALLNIGHT:
@@ -122,5 +128,5 @@ class Judge:
         if condition in LOCAL_TIME_RULES:
             return LOCAL_TIME_RULES[condition](plays)
         if condition == LONELY:
-            return int(await _is_lonely(self._db, new_year_rows(plays)))
+            return int(await _is_lonely(self._db, self._plays.played, new_year_rows(plays)))
         raise ValueError(f"not a trophy of the hour: {condition}")

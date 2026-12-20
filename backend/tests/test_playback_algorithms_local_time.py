@@ -5,12 +5,12 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.portal.playback_algorithms import (
-    _chain_covers_all_night,
-    has_12_consecutive_top1_months,
-)
+from services.portal.playback_algorithms import _chain_covers_all_night
+from services.portal.playback_king import has_12_consecutive_top1_months
+from services.portal.playback_owner import played_by
 
 PARIS = ZoneInfo("Europe/Paris")
+ALICE = played_by(PlaybackSession, "emby-alice", None)
 
 
 def _at(*parts: int) -> datetime:
@@ -82,8 +82,8 @@ async def test_the_king_counts_the_months_of_the_local_calendar(db_session):
     _session(db_session, "bob", _at(2025, 12, 31, 23, 30), 10)
     await db_session.commit()
 
-    assert not await has_12_consecutive_top1_months(db_session, ["emby-alice"], UTC)
-    assert await has_12_consecutive_top1_months(db_session, ["emby-alice"], PARIS)
+    assert not await has_12_consecutive_top1_months(db_session, ALICE, UTC)
+    assert await has_12_consecutive_top1_months(db_session, ALICE, PARIS)
 
 
 @pytest.mark.asyncio
@@ -97,4 +97,4 @@ async def test_the_seconds_of_a_month_stay_real_seconds(db_session):
     _session(db_session, "bob", _at(2025, 3, 15, 12), 3.5)
     await db_session.commit()
 
-    assert not await has_12_consecutive_top1_months(db_session, ["emby-alice"], PARIS)
+    assert not await has_12_consecutive_top1_months(db_session, ALICE, PARIS)

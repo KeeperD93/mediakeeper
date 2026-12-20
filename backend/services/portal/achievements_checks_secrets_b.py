@@ -15,13 +15,13 @@ from services.portal.achievements_utils import (
 )
 from services.portal.iso_lang_map import audio_matches_original
 from services.portal.playback_algorithms import (
-    has_12_consecutive_top1_months,
     has_24h_in_48h_window,
     has_all_night_chain,
 )
+from services.portal.playback_king import has_12_consecutive_top1_months
 from services.portal.playback_overlap import (
-    has_distinct_user_universe,
-    has_same_item_other_user_overlap,
+    has_same_item_other_player_overlap,
+    someone_else_has_played,
 )
 from services.portal.playback_pilot import is_first_viewer_of_fresh_content
 
@@ -161,75 +161,48 @@ async def check_secrets_b(
         val = sum(1 for r in rows if audio_matches_original(r[0], r[1]))
         await _apply("secret_purist", val)
 
-    # --- secret_sync: same item watched concurrently with another user ---
-    # Anti-trivial guard: a single-user instance can never satisfy the
-    # "another user" clause; bail out early so a self-join across the
-    # same MK user's multi-device sessions cannot accidentally fire it.
+    # --- secret_sync: same item watched concurrently with another player ---
+    # Anti-trivial guard: an instance with a single human can never satisfy the
+    # "another player" clause; bail out early so a self-join across the
+    # same player's multi-device sessions cannot accidentally fire it.
+    # These five checks hand ``user_filter`` down rather than the Emby ids
+    # it resolves to: two live profiles can share one id, and only the
+    # clause knows the name that splits their rows.
     if "secret_sync" in by_type:
-        if not await has_distinct_user_universe(db):
-            await _apply("secret_sync", 0)
-        else:
-            emby_uids = (await db.execute(
-                select(PlaybackSession.user_id).where(user_filter).distinct()
-            )).scalars().all()
-            if not emby_uids:
-                await _apply("secret_sync", 0)
-            else:
-                hit = await has_same_item_other_user_overlap(db, list(emby_uids))
-                await _apply("secret_sync", 1 if hit else 0)
+        hit = (
+            await someone_else_has_played(db, user_filter)
+            and await has_same_item_other_player_overlap(db, user_filter)
+        )
+        await _apply("secret_sync", 1 if hit else 0)
 
     # --- secret_allnight: chain of sessions covers 22:00 → 06:00 on the local clock ---
     if "secret_allnight" in by_type:
-        emby_uids = (await db.execute(
-            select(PlaybackSession.user_id).where(user_filter).distinct()
-        )).scalars().all()
-        if not emby_uids:
-            await _apply("secret_allnight", 0)
-        else:
-            hit = await has_all_night_chain(db, list(emby_uids), zone)
-            await _apply("secret_allnight", 1 if hit else 0)
+        hit = await has_all_night_chain(db, user_filter, zone)
+        await _apply("secret_allnight", 1 if hit else 0)
 
     # --- secret_no_life: 24h cumulative within a 48h sliding window ---
     if "secret_no_life" in by_type:
-        emby_uids = (await db.execute(
-            select(PlaybackSession.user_id).where(user_filter).distinct()
-        )).scalars().all()
-        if not emby_uids:
-            await _apply("secret_no_life", 0)
-        else:
-            hit = await has_24h_in_48h_window(db, list(emby_uids))
-            await _apply("secret_no_life", 1 if hit else 0)
+        hit = await has_24h_in_48h_window(db, user_filter)
+        await _apply("secret_no_life", 1 if hit else 0)
 
     # --- secret_king: 12 consecutive months as the strict #1, with the
-    # anti-trivial guard (>= 2 distinct active users per qualifying month).
+    # anti-trivial guard (>= 2 distinct active players per qualifying month).
     if "secret_king" in by_type:
-        if not await has_distinct_user_universe(db):
-            await _apply("secret_king", 0)
-        else:
-            emby_uids = (await db.execute(
-                select(PlaybackSession.user_id).where(user_filter).distinct()
-            )).scalars().all()
-            if not emby_uids:
-                await _apply("secret_king", 0)
-            else:
-                hit = await has_12_consecutive_top1_months(db, list(emby_uids), zone)
-                await _apply("secret_king", 12 if hit else 0)
+        hit = (
+            await someone_else_has_played(db, user_filter)
+            and await has_12_consecutive_top1_months(db, user_filter, zone)
+        )
+        await _apply("secret_king", 12 if hit else 0)
 
     # --- secret_pilot: first viewer on freshly-added content. Anti-trivial
-    # guard mirrors secret_sync / secret_lonely / secret_king: a single-user
-    # instance can never satisfy the "before anyone else" clause.
+    # guard mirrors secret_sync / secret_lonely / secret_king: an instance with
+    # a single human can never satisfy the "before anyone else" clause.
     if "secret_pilot" in by_type:
-        if not await has_distinct_user_universe(db):
-            await _apply("secret_pilot", 0)
-        else:
-            emby_uids = list((await db.execute(
-                select(PlaybackSession.user_id).where(user_filter).distinct()
-            )).scalars().all())
-            hit = (
-                await is_first_viewer_of_fresh_content(db, emby_uids)
-                if emby_uids else False
-            )
-            await _apply("secret_pilot", 1 if hit else 0)
+        hit = (
+            await someone_else_has_played(db, user_filter)
+            and await is_first_viewer_of_fresh_content(db, user_filter)
+        )
+        await _apply("secret_pilot", 1 if hit else 0)
 
     # --- secret_pipi: 5+ closed pause events whose duration sits in the
     # 2..5 minute bracket. Open events (no resume tick yet) and pauses

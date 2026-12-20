@@ -1,23 +1,23 @@
-"""Cross-user concurrency primitives over ``playback_sessions``.
+"""Cross-player concurrency primitives over ``playback_sessions``.
 
 These helpers underpin the ``secret_lonely`` and ``secret_sync`` trophies,
-both of which need to know whether *another* user was watching at the
+both of which need to know whether *another* player was watching at the
 same wall-clock window. The collector polls every few seconds and persists one
 row per session, so this module reads from the same table the rest of
 the achievements pipeline already trusts — no new data dependency.
 
 Two notes on the design:
 
-* ``PlaybackSession.user_id`` stores the **Emby user_id string**, not
-  the internal MediaKeeper ``users.id``. Callers that translate from
-  MK to Emby must do it before invoking these helpers (the achievements
-  runner only knows the MK user via ``user_filter``,
-  so the secrets-b module resolves the matching Emby IDs once and
-  passes them down).
+* A player is named by the WHERE clause :func:`playback_owner.played_by` builds,
+  never by a list of Emby ids: two live profiles can share one id, and only the
+  clause knows the name that splits their rows. "Somebody else" is that clause
+  negated, so both sides of every check agree on where one player stops and the
+  next begins. Both columns the clause reads are ``NOT NULL``, so the negation
+  stays a plain boolean.
 
 * ``excl_filters`` (the global exclusion list maintained by the admin
-  panel) is intentionally **not** applied to the cross-user side of
-  these checks. The exclusions exist to scrub the *observed* user's
+  panel) is intentionally **not** applied to the cross-player side of
+  these checks. The exclusions exist to scrub the *observed* player's
   activity from their own stats; whether their viewing happened to
   coincide with somebody else's is a fact of history regardless of
   whether the other party is on the exclusion list.
@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -47,27 +47,30 @@ def _effective_end(started_at: datetime, ended_at: datetime | None) -> datetime:
     return ended_at if ended_at is not None else started_at + OPEN_SESSION_FALLBACK
 
 
-async def has_distinct_user_universe(db: AsyncSession) -> bool:
-    """``True`` iff at least 2 distinct Emby user_ids have a recorded session.
+async def someone_else_has_played(db: AsyncSession, played) -> bool:
+    """``True`` iff a recorded session belongs to somebody other than this player.
 
-    Anti-trivial guard for ``secret_lonely`` and ``secret_sync``: on a
-    single-user instance both conditions would fire on every NYE
-    session / every replay, which is not the intent of either trophy.
-    Mirrors the arbitration applied to ``secret_king``.
+    Anti-trivial guard for ``secret_lonely``, ``secret_sync``, ``secret_pilot`` and
+    ``secret_king``: on an instance with a single human none of them is meant to fire,
+    on every NYE session or every replay.
+
+    Asked of the player, not of the instance. Counting what the instance holds cannot
+    answer it: one human can hold several Emby ids — a reinstalled media server leaves
+    the old one behind — and counting ids would call them two people. The negated clause
+    has no such blind spot, and a single indexed row is enough to settle it.
     """
-    count = (await db.execute(
-        select(func.count(func.distinct(PlaybackSession.user_id)))
-    )).scalar() or 0
-    return count >= 2
+    return (await db.execute(
+        select(PlaybackSession.id).where(~played).limit(1)
+    )).first() is not None
 
 
-async def find_concurrent_other_user_session(
+async def find_concurrent_other_player_session(
     db: AsyncSession,
-    user_id: str,
+    played,
     started_at: datetime,
     ended_at: datetime | None,
 ) -> bool:
-    """Is there a session of a *different* Emby user overlapping the window?
+    """Is there a session of a *different* player overlapping the window?
 
     Window: ``[started_at, _effective_end(started_at, ended_at)]``.
     A candidate row overlaps iff
@@ -87,7 +90,7 @@ async def find_concurrent_other_user_session(
     candidates = (await db.execute(
         select(PlaybackSession.started_at, PlaybackSession.ended_at)
         .where(
-            PlaybackSession.user_id != user_id,
+            ~played,
             PlaybackSession.started_at < window_end,
         )
     )).all()
@@ -102,27 +105,24 @@ async def find_concurrent_other_user_session(
     return False
 
 
-async def has_same_item_other_user_overlap(
+async def has_same_item_other_player_overlap(
     db: AsyncSession,
-    emby_user_ids: list[str],
+    played,
 ) -> bool:
-    """``True`` iff one of the user's sessions overlaps another user on the same item.
+    """``True`` iff one of the player's sessions overlaps another player on the same item.
 
-    Used by ``secret_sync``. ``emby_user_ids`` covers the (possibly
-    multi-device) Emby identities tied to the observed MK user. We
-    fetch each user's sessions and the candidate set of "other user"
-    sessions on the same ``item_id`` and zip them in Python — bounded
-    per user, no SQL dialect-specific date arithmetic needed.
+    Used by ``secret_sync``. ``played`` is the clause naming the observed
+    player's rows, across however many devices they watched on. We fetch
+    their sessions and the candidate set of "other player" sessions on the
+    same ``item_id`` and zip them in Python — bounded per player, no SQL
+    dialect-specific date arithmetic needed.
     """
-    if not emby_user_ids:
-        return False
-
     own_sessions = (await db.execute(
         select(
             PlaybackSession.item_id,
             PlaybackSession.started_at,
             PlaybackSession.ended_at,
-        ).where(PlaybackSession.user_id.in_(emby_user_ids))
+        ).where(played)
     )).all()
     if not own_sessions:
         return False
@@ -138,7 +138,7 @@ async def has_same_item_other_user_overlap(
             PlaybackSession.ended_at,
         ).where(
             PlaybackSession.item_id.in_(own_item_ids),
-            PlaybackSession.user_id.notin_(emby_user_ids),
+            ~played,
         )
     )).all()
     if not other_sessions:

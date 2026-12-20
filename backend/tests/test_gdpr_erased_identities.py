@@ -101,6 +101,22 @@ async def test_someone_else_still_gets_an_account(db_session):
     assert (await _see(db_session, "bob", "EMBY-BOB")).username == "bob"
 
 
+async def test_an_erased_person_renamed_on_emby_gets_no_account_back(db_session):
+    """The purge keeps an Emby id out of the record while live profiles still hold it,
+    so the MediaKeeper login is all that is remembered — and the media server calls that
+    person something else now, a rename being how two profiles come to share an id in
+    the first place. What refuses the account is the id already having holders: the play
+    is one of theirs, or nobody's, never a new member's."""
+    await gdpr_on(db_session)
+    await member(db_session, "bob", overdue=False)
+    await member(db_session, "alice", overdue=False)
+    await member(db_session, "carl-old")
+    assert await purge_pending_deletions(db_session) == 1
+
+    assert await _see(db_session, "carl", GUID) is None
+    assert await _names(db_session) == ["alice", "bob"]
+
+
 async def test_the_other_profile_of_a_shared_emby_id_keeps_its_account(db_session):
     await gdpr_on(db_session)
     await member(db_session, "alice-old")

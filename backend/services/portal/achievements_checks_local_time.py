@@ -17,8 +17,8 @@ from services.portal.achievements_local_time import (
 from services.portal.achievements_utils import update_progress
 from services.portal.play_streak import current_streak, longest_streak
 from services.portal.playback_overlap import (
-    find_concurrent_other_user_session,
-    has_distinct_user_universe,
+    find_concurrent_other_player_session,
+    someone_else_has_played,
 )
 from services.portal.streak_pauses import load_paused_days
 from services.portal.watch_days import watch_days
@@ -30,13 +30,19 @@ LOCAL_TIME_CONDITIONS = (*LOCAL_TIME_RULES, STREAK, GOURMET, LONELY)
 START_DAY_STREAKS = frozenset({"secret_dedication"})
 
 
-async def _is_lonely(db: AsyncSession, rows: list[PlaybackSession]) -> bool:
-    """A new year session no other user was watching during. Needs a second user at all."""
-    if not rows or not await has_distinct_user_universe(db):
+async def _is_lonely(db: AsyncSession, played, rows: list[PlaybackSession]) -> bool:
+    """A new year session no other player was watching during. Needs a second player at all.
+
+    "Another player" is ``played`` negated, not merely another Emby id: a profile
+    sharing the id was somebody else watching, so it has to break the solitude.
+    ``played`` is ``None`` only for a player with no account at all, and nothing
+    then read a row for them, so ``rows`` is empty and returns before the negation.
+    """
+    if not rows or not await someone_else_has_played(db, played):
         return False
     for row in rows:
-        if not await find_concurrent_other_user_session(
-            db, user_id=row.user_id, started_at=row.started_at, ended_at=row.ended_at,
+        if not await find_concurrent_other_player_session(
+            db, played, started_at=row.started_at, ended_at=row.ended_at,
         ):
             return True
     return False
@@ -51,6 +57,7 @@ async def check_local_time(
     rows: list[PlaybackSession],
     zone: tzinfo,
     unlocks: list[dict],
+    user_filter,
 ) -> None:
     """Run every rule on the clock of ``zone``. Appends each new unlock to ``unlocks``."""
 
@@ -84,6 +91,6 @@ async def check_local_time(
             await _apply(ach, longest if longest >= ach.threshold else current)
 
     if LONELY in by_type:
-        value = int(await _is_lonely(db, new_year_rows(plays)))
+        value = int(await _is_lonely(db, user_filter, new_year_rows(plays)))
         for ach in by_type[LONELY]:
             await _apply(ach, value)

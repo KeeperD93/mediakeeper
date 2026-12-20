@@ -7,7 +7,7 @@ follows. Simulating and applying both plan through here, so they cannot disagree
 import logging
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -18,6 +18,7 @@ from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_utils import _build_playback_user_filter
 from services.portal.playback_algorithms import session_spans
+from services.portal.playback_owner import player_key, single_holder_ids
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
@@ -61,23 +62,36 @@ class PlayerPlan:
 
 
 async def _player_plays(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPlays:
+    """Everything a judgement reads of one player, their own rows only.
+
+    A profile with no account at all matches nothing: ``played`` is then ``None``,
+    which no query may carry — an absent WHERE would read the whole table.
+    """
     played = await _build_playback_user_filter(db, user_id)
+    if played is None:
+        return PlayerPlays(user_id=user_id, played=None, rows=[], spans=[], native_spans=[], keys=set())
     rows = (await db.execute(
         select(PlaybackSession).where(played, *ctx.excl_filters)
     )).scalars().all()
-    emby_ids = sorted((await db.execute(
-        select(PlaybackSession.user_id).distinct().where(played)
-    )).scalars().all())
+    single_holder = await single_holder_ids(db)
     sessions = (await db.execute(
-        select(PlaybackSession.started_at, PlaybackSession.ended_at, PlaybackSession.session_key)
-        .where(PlaybackSession.user_id.in_(emby_ids))
-    )).all() if emby_ids else []
+        select(
+            PlaybackSession.started_at,
+            PlaybackSession.ended_at,
+            PlaybackSession.session_key,
+            PlaybackSession.user_id,
+            func.lower(PlaybackSession.user_name),
+        ).where(played)
+    )).all()
     return PlayerPlays(
         user_id=user_id,
+        played=played,
         rows=list(rows),
-        spans=session_spans((start, end) for start, end, _ in sessions),
-        native_spans=session_spans((start, end) for start, end, key in sessions if not is_imported(key)),
-        emby_ids=emby_ids,
+        spans=session_spans((start, end) for start, end, _, _, _ in sessions),
+        native_spans=session_spans(
+            (start, end) for start, end, key, _, _ in sessions if not is_imported(key)
+        ),
+        keys={player_key(uid, name, single_holder) for *_, uid, name in sessions},
     )
 
 
