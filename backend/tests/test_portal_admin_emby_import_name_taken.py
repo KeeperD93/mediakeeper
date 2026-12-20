@@ -12,7 +12,10 @@ from services.portal.admin_users_emby import (
     import_selected_emby_users,
     list_unimported_emby_users,
 )
-from services.portal.user_import import ensure_user_for_emby_session
+from services.portal.user_import import (
+    ensure_user_for_emby_session,
+    find_account_for_emby_user,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -150,6 +153,21 @@ async def test_a_play_whose_name_is_padded_finds_the_account_already_there(db_se
     assert seen is not None
     assert seen.id == member.id
     assert await _usernames(db_session) == ["alice"]
+
+
+async def test_the_account_resolver_reads_a_padded_name_as_the_account_without_spaces(
+    db_session,
+):
+    # The watch-XP recalculation resolves accounts through this function and must answer
+    # the account the collector paid, for the very same play.
+    member = await _member(db_session, "alice")
+
+    found = await find_account_for_emby_user(
+        db_session, emby_username=" alice ", emby_user_id=None,
+    )
+
+    assert found is not None
+    assert found.id == member.id
 
 
 async def test_a_free_name_is_still_imported(db_session):

@@ -54,6 +54,10 @@ async def find_account_for_emby_user(
     credited to the account the player actually uses. Logins that differ only by case
     are ordered too, never counted: this answers with one account or with none, never
     with an error."""
+    # Trimmed here, where every caller passes: the collector, which provisions the name,
+    # and the watch-XP recalculation, which must answer the same account for the same
+    # play — a name the media server spells with spaces belongs to the account without.
+    emby_username = (emby_username or "").strip()
     named = func.lower(User.username) == func.lower(emby_username)
     holding = await holding_of(db, emby_user_id) if emby_user_id else Holding.NOBODY
     if holding is not Holding.NOBODY:
