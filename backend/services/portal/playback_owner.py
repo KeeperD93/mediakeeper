@@ -1,9 +1,40 @@
-"""Which rows of the playback tables belong to a player."""
-from sqlalchemy import and_, false, func, or_, select
+"""Which rows of the playback tables belong to a player, and which belong to somebody else."""
+from sqlalchemy import Select, and_, false, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT
+
+# What tells two players apart on a row: the Emby id, plus the name on a shared id,
+# the same step ``played_by`` takes.
+PlayerKey = tuple[str, str]
+
+
+def _shared_ids() -> Select:
+    """The Emby ids more than one live profile holds."""
+    return (
+        select(UserProfile.emby_user_id)
+        .join(User, User.id == UserProfile.user_id)
+        .where(UserProfile.emby_user_id.is_not(None), ACTIVE_ACCOUNT)
+        .group_by(UserProfile.emby_user_id)
+        .having(func.count() > 1)
+    )
+
+
+async def shared_emby_ids(db: AsyncSession) -> set[str]:
+    """:func:`_shared_ids` read as values, for the players a row has to be ranked against."""
+    return set((await db.execute(_shared_ids())).scalars().all())
+
+
+def player_key(user_id: str, lowered_name: str, shared: set[str]) -> PlayerKey:
+    """The player a row belongs to, as far as the stored columns can tell them apart.
+
+    ``lowered_name`` must come from ``func.lower(model.user_name)``: the database's own
+    comparison, so this agrees with :func:`played_by` on the accented letters ``lower()``
+    leaves alone under the C locale of production.
+    """
+    return (user_id, lowered_name) if user_id in shared else (user_id, "")
 
 
 def played_by(model, emby_user_id: str | None, login: str | None):
@@ -22,14 +53,9 @@ def played_by(model, emby_user_id: str | None, login: str | None):
     named = func.lower(model.user_name) == func.lower(login) if login else false()
     clauses = []
     if emby_user_id:
-        shared = (
-            select(UserProfile.emby_user_id)
-            .join(User, User.id == UserProfile.user_id)
-            .where(UserProfile.emby_user_id.is_not(None), ACTIVE_ACCOUNT)
-            .group_by(UserProfile.emby_user_id)
-            .having(func.count() > 1)
+        clauses.append(
+            and_(model.user_id == emby_user_id, or_(model.user_id.not_in(_shared_ids()), named))
         )
-        clauses.append(and_(model.user_id == emby_user_id, or_(model.user_id.not_in(shared), named)))
     if login:
         # Any profile holding the id, live or not: a namesake never claims a linked id.
         linked = select(UserProfile.emby_user_id).where(UserProfile.emby_user_id.is_not(None))

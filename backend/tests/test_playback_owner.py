@@ -84,7 +84,7 @@ async def test_every_reader_ignores_the_pseudo(db_session):
     assert await _keys(db_session, played) == {"alice-1"}
     assert await _keys(db_session, paused, PlaybackPauseEvent) == {"alice-1"}
     assert [row.session_key for row in plays.rows] == ["alice-1"]
-    assert plays.emby_ids == ["emby-alice"]
+    assert plays.keys == {("emby-alice", "")}
     assert (await _compute_seasonal_years(db_session, alice.id))["secret_christmas"] == []
 
 

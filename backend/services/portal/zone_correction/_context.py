@@ -8,7 +8,7 @@ gifts again just before planning them.
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, tzinfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.leaderboard import LeaderboardPeriod
@@ -35,7 +35,8 @@ from services.portal.admin_users_constants import (
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.monthly_ranking import month_rankings
 from services.portal.playback_king import king_month_leaders, king_monthly_totals
-from services.portal.playback_overlap import has_distinct_user_universe
+from services.portal.playback_overlap import has_distinct_player_universe
+from services.portal.playback_owner import shared_emby_ids
 from services.portal.streak_pauses import load_paused_days
 
 type Month = tuple[int, int]
@@ -176,14 +177,20 @@ async def build_context(db: AsyncSession) -> Context:
         db, zone, period_bounds(LeaderboardPeriod.MONTH, local_now).start,
     ))
 
+    # Lowered by the database, as ``player_key`` requires: two live profiles on one
+    # Emby id are two competitors, each ranked on their own hours.
+    shared = await shared_emby_ids(db)
     sessions = (await db.execute(select(
-        PlaybackSession.user_id, PlaybackSession.started_at,
-        PlaybackSession.ended_at, PlaybackSession.session_key,
+        PlaybackSession.user_id, func.lower(PlaybackSession.user_name),
+        PlaybackSession.started_at, PlaybackSession.ended_at, PlaybackSession.session_key,
     ))).all()
-    spans = [(user_id, started, ended) for user_id, started, ended, _ in sessions]
-    native = [(user_id, started, ended) for user_id, started, ended, key in sessions if not is_imported(key)]
-    king_utc = king_month_leaders(king_monthly_totals(spans, UTC))
-    king_local = king_month_leaders(king_monthly_totals(spans, zone))
+    spans = [(user_id, name, started, ended) for user_id, name, started, ended, _ in sessions]
+    native = [
+        (user_id, name, started, ended)
+        for user_id, name, started, ended, key in sessions if not is_imported(key)
+    ]
+    king_utc = king_month_leaders(king_monthly_totals(spans, UTC, shared))
+    king_local = king_month_leaders(king_monthly_totals(spans, zone, shared))
 
     achievements = {
         ach.id: AchievementInfo(ach.id, ach.condition_type, ach.threshold, ach.name_key)
@@ -195,8 +202,8 @@ async def build_context(db: AsyncSession) -> Context:
         achievements=achievements,
         utc=Side(UTC, _ranks_by_user(contested_utc), king_utc),
         local=Side(zone, _ranks_by_user(contested_local), king_local),
-        king_leaders_native=king_month_leaders(king_monthly_totals(native, UTC)),
-        universe=await has_distinct_user_universe(db),
+        king_leaders_native=king_month_leaders(king_monthly_totals(native, UTC, shared)),
+        universe=await has_distinct_player_universe(db),
         admin_gifts=await load_admin_gifts(db),
         excl_filters=await get_exclusion_filters(db),
         competitor_months=_month_differences(contested_utc, contested_local),

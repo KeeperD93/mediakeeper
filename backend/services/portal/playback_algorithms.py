@@ -17,10 +17,9 @@ Conventions:
   comparison; naive datetimes are assumed UTC.
 * The night of ``secret_allnight`` starts on the clock of the instance
   zone; durations stay real seconds.
-* ``PlaybackSession.user_id`` stores the **Emby user_id string**, not
-  the MK ``users.id``. Callers resolve the matching Emby IDs upstream
-  (the secrets-b module already does this for ``secret_sync``) and pass
-  them down via ``emby_user_ids``.
+* A player is named by the WHERE clause :func:`playback_owner.played_by`
+  builds, passed down as ``played``: two live profiles can share one Emby
+  id, and only the clause knows the name that splits their rows.
 * ``secret_allnight`` allows up to 5-minute gaps between consecutive
   sessions (and a 40-minute cumulative budget across the night) to
   absorb very short pauses (toilet breaks, device handoff) without
@@ -62,15 +61,12 @@ NO_LIFE_WINDOW = timedelta(hours=48)
 NO_LIFE_TARGET_SECONDS = 24 * 3600
 
 
-async def _load_user_sessions(
-    db: AsyncSession, emby_user_ids: list[str]
+async def _load_player_sessions(
+    db: AsyncSession, played
 ) -> list[tuple[datetime, datetime]]:
     """Return ``[(start_utc, end_utc), ...]`` sorted by start, NULL ends bounded."""
-    if not emby_user_ids:
-        return []
     rows = (await db.execute(
-        select(PlaybackSession.started_at, PlaybackSession.ended_at)
-        .where(PlaybackSession.user_id.in_(emby_user_ids))
+        select(PlaybackSession.started_at, PlaybackSession.ended_at).where(played)
     )).all()
     return session_spans(rows)
 
@@ -93,9 +89,7 @@ def session_spans(
 # secret_allnight
 
 
-async def has_all_night_chain(
-    db: AsyncSession, emby_user_ids: list[str], zone: tzinfo
-) -> bool:
+async def has_all_night_chain(db: AsyncSession, played, zone: tzinfo) -> bool:
     """``True`` iff a continuous chain of sessions covers 22:00 → 06:00 in ``zone``.
 
     Definition of "chain": consecutive sessions are part of the same chain
@@ -106,7 +100,7 @@ async def has_all_night_chain(
     ``chain_end >= 06:00`` for some anchor day ``J`` derived from the chain's
     own time range.
     """
-    return all_night_chain_in(await _load_user_sessions(db, emby_user_ids), zone)
+    return all_night_chain_in(await _load_player_sessions(db, played), zone)
 
 
 def all_night_chain_in(sessions: list[tuple[datetime, datetime]], zone: tzinfo) -> bool:
@@ -176,9 +170,7 @@ def _chain_covers_all_night(
 # secret_no_life
 
 
-async def has_24h_in_48h_window(
-    db: AsyncSession, emby_user_ids: list[str]
-) -> bool:
+async def has_24h_in_48h_window(db: AsyncSession, played) -> bool:
     """``True`` iff some 48h-wide sliding window contains 24h of viewing.
 
     The window is anchored on each session start and extends forward by
@@ -186,7 +178,7 @@ async def has_24h_in_48h_window(
     window are summed. Two-pointer sweep over the time-sorted session
     list keeps the algorithm O(n).
     """
-    sessions = await _load_user_sessions(db, emby_user_ids)
+    sessions = await _load_player_sessions(db, played)
     if not sessions:
         return False
 

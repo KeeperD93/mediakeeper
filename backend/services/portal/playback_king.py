@@ -13,11 +13,14 @@ Conventions:
 * All timestamps are normalised to UTC via :func:`core.datetimes.to_utc` before any
   comparison; naive datetimes are assumed UTC.
 * The months start on the clock of the instance zone; durations stay real seconds.
-* A **N >= 2 distinct active users per month** guard applies: a month with a single
-  active user is *skipped* (it does not break the consecutive chain, but it does not
+* A **N >= 2 distinct active players per month** guard applies: a month with a single
+  active player is *skipped* (it does not break the consecutive chain, but it does not
   count toward it either). This mirrors the anti-trivial guard applied to
-  ``secret_lonely`` / ``secret_sync`` — a single-user instance must not unlock a
+  ``secret_lonely`` / ``secret_sync`` — a single-player instance must not unlock a
   leaderboard trophy by default.
+* Rows are grouped by player, not by Emby id: two live profiles sharing one id are
+  two competitors, each with their own total, and neither wins on the other's hours.
+  :func:`playback_owner.player_key` draws that line, here and in the guard above.
 """
 from __future__ import annotations
 
@@ -25,13 +28,14 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, tzinfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
 from services.portal.playback_overlap import _effective_end
+from services.portal.playback_owner import PlayerKey, player_key, shared_emby_ids
 
 __all__ = [
     "has_12_consecutive_top1_months",
@@ -41,39 +45,57 @@ __all__ = [
 ]
 
 KING_REQUIRED_CONSECUTIVE_MONTHS = 12
-KING_MIN_DISTINCT_USERS_PER_MONTH = 2
+KING_MIN_DISTINCT_PLAYERS_PER_MONTH = 2
 
 
-async def has_12_consecutive_top1_months(
-    db: AsyncSession, emby_user_ids: list[str], zone: tzinfo
-) -> bool:
-    """``True`` iff the observed user holds the monthly #1 spot for at
+async def has_12_consecutive_top1_months(db: AsyncSession, played, zone: tzinfo) -> bool:
+    """``True`` iff the observed player holds the monthly #1 spot for at
     least 12 consecutive *qualifying* months of the calendar of ``zone``.
 
-    A month qualifies iff ``>= 2`` distinct Emby users have at least one
+    A month qualifies iff ``>= 2`` distinct players have at least one
     session starting in that month (anti-trivial guard). Months that do
     not qualify are skipped — they neither count toward nor break the
-    consecutive chain. A qualifying month where the strict #1 is in
-    ``emby_user_ids`` adds 1 to the running streak; a qualifying month
-    where it is not breaks the streak back to 0. Ties at the top are not
-    counted as #1 (the trophy demands a strict win).
-    """
-    if not emby_user_ids:
-        return False
+    consecutive chain. A qualifying month the observed player wins outright
+    adds 1 to the running streak; a qualifying month somebody else wins
+    breaks the streak back to 0. Ties at the top are not counted as #1
+    (the trophy demands a strict win).
 
+    Which keys are the player's own is read from their rows rather than
+    guessed from their profile: the clause already answers that question,
+    and a player with no row at all cannot hold a month.
+    """
+    shared = await shared_emby_ids(db)
     rows = (await db.execute(
-        select(PlaybackSession.user_id, PlaybackSession.started_at, PlaybackSession.ended_at)
+        select(
+            PlaybackSession.user_id,
+            func.lower(PlaybackSession.user_name),
+            PlaybackSession.started_at,
+            PlaybackSession.ended_at,
+        )
     )).all()
-    leaders = king_month_leaders(king_monthly_totals(rows, zone))
-    return holds_12_consecutive_top1_months(leaders, emby_user_ids)
+    own = (await db.execute(
+        select(PlaybackSession.user_id, func.lower(PlaybackSession.user_name))
+        .where(played).distinct()
+    )).all()
+    own_keys = {player_key(user_id, name, shared) for user_id, name in own}
+    if not own_keys:
+        return False
+    leaders = king_month_leaders(king_monthly_totals(rows, zone, shared))
+    return holds_12_consecutive_top1_months(leaders, own_keys)
 
 
 def king_monthly_totals(
-    rows: Iterable[tuple[str | None, datetime | None, datetime | None]], zone: tzinfo,
-) -> dict[tuple[int, int], dict[str, float]]:
-    """Seconds watched per Emby user in each month of the calendar of ``zone``."""
-    monthly_totals: dict[tuple[int, int], dict[str, float]] = defaultdict(dict)
-    for user_id, started_at, ended_at in rows:
+    rows: Iterable[tuple[str | None, str | None, datetime | None, datetime | None]],
+    zone: tzinfo,
+    shared: set[str],
+) -> dict[tuple[int, int], dict[PlayerKey, float]]:
+    """Seconds watched per player in each month of the calendar of ``zone``.
+
+    ``rows`` carries ``(user_id, lower(user_name), started_at, ended_at)``; ``shared``
+    comes from :func:`playback_owner.shared_emby_ids`.
+    """
+    monthly_totals: dict[tuple[int, int], dict[PlayerKey, float]] = defaultdict(dict)
+    for user_id, lowered_name, started_at, ended_at in rows:
         if user_id is None:
             continue
         start = to_utc(started_at)
@@ -83,29 +105,30 @@ def king_monthly_totals(
         local_start = to_local(start, zone)
         bucket = (local_start.year, local_start.month)
         seconds = (end - start).total_seconds()
-        monthly_totals[bucket][user_id] = monthly_totals[bucket].get(user_id, 0.0) + seconds
+        key = player_key(user_id, lowered_name or "", shared)
+        monthly_totals[bucket][key] = monthly_totals[bucket].get(key, 0.0) + seconds
     return monthly_totals
 
 
 def king_month_leaders(
-    monthly_totals: dict[tuple[int, int], dict[str, float]],
-) -> dict[tuple[int, int], str | None]:
+    monthly_totals: dict[tuple[int, int], dict[PlayerKey, float]],
+) -> dict[tuple[int, int], PlayerKey | None]:
     """The strict #1 of each qualifying month; ``None`` when the top is tied."""
-    leaders: dict[tuple[int, int], str | None] = {}
-    for ym, per_user in monthly_totals.items():
-        if len(per_user) < KING_MIN_DISTINCT_USERS_PER_MONTH:
+    leaders: dict[tuple[int, int], PlayerKey | None] = {}
+    for ym, per_player in monthly_totals.items():
+        if len(per_player) < KING_MIN_DISTINCT_PLAYERS_PER_MONTH:
             continue
-        ranked = sorted(per_user.items(), key=lambda kv: kv[1], reverse=True)
-        top_user, top_seconds = ranked[0]
-        leaders[ym] = top_user if top_seconds > ranked[1][1] else None
+        ranked = sorted(per_player.items(), key=lambda kv: kv[1], reverse=True)
+        top_player, top_seconds = ranked[0]
+        leaders[ym] = top_player if top_seconds > ranked[1][1] else None
     return leaders
 
 
 def holds_12_consecutive_top1_months(
-    leaders: dict[tuple[int, int], str | None], emby_user_ids: Iterable[str],
+    leaders: dict[tuple[int, int], PlayerKey | None], own_keys: Iterable[PlayerKey],
 ) -> bool:
-    """Whether ``emby_user_ids`` lead 12 qualifying months in a row; a tie or another leader resets."""
-    observed = set(emby_user_ids)
+    """Whether ``own_keys`` lead 12 qualifying months in a row; a tie or another leader resets."""
+    observed = set(own_keys)
     streak = 0
     for ym in sorted(leaders):
         streak = streak + 1 if leaders[ym] in observed else 0

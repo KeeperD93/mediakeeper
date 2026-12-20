@@ -162,6 +162,7 @@ async def check_all_achievements(
             rows=playback_rows or [],
             zone=zone,
             unlocks=unlocks,
+            user_filter=user_filter,
         ),
     )
     await _safe_pass("progression", check_progression(db, **common_kwargs))
