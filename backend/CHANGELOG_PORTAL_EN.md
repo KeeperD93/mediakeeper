@@ -47,6 +47,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — streak and open tickets shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
 - Carousels, scrolling and counters — instant with "Reduce motion".
+- Trophies — secret pulse and unlocked effects stop with "Reduce motion".
 - Pinned badges — two pins in quick succession no longer overwrite each other.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
