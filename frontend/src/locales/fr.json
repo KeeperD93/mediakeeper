@@ -2350,6 +2350,7 @@
       "toasts": {
         "saved": "Modifications enregistrées",
         "imported": "{created} utilisateur(s) importé(s)",
+        "importedNameTaken": "{created} utilisateur(s) importé(s), {taken} ignoré(s) : un membre porte déjà ce nom",
         "importError": "Erreur lors de l'import",
         "embyDisabled": "Accès Emby désactivé",
         "embyEnabled": "Accès Emby activé",

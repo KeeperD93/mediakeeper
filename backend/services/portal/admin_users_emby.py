@@ -82,6 +82,19 @@ async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
     ).scalar_one_or_none()
 
 
+async def _names_already_held(db: AsyncSession) -> set[str]:
+    """Every account name, folded the way the import compares names.
+
+    Folded in Python, not by the database: ``lower()`` may leave an accented capital
+    as it is (PostgreSQL in the C locale), and a name that differs only by a
+    surrounding space would read as free.
+    """
+    return {
+        name.strip().lower()
+        for name in (await db.execute(select(User.username))).scalars().all()
+    }
+
+
 async def _insert_profile_or_skip(db: AsyncSession, **values: Any) -> bool:
     """Idempotent insert that swallows the duplicate ``user_id`` race.
 
@@ -193,9 +206,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
     if not emby_users:
         return {"items": [], "total_emby": 0}
 
-    existing_usernames = {
-        row.lower() for row in (await db.execute(select(User.username))).scalars().all()
-    }
+    existing_usernames = await _names_already_held(db)
     existing_emby_ids = {
         row for row in (
             await db.execute(
@@ -248,12 +259,23 @@ async def import_selected_emby_users(
 
     created = 0
     skipped = 0
+    skipped_name_taken = 0
     erased = await load_erased_identities(db)
+    held = await _names_already_held(db)
     for eu in selected:
         emby_id = eu.get("Id") or ""
         emby_name = (eu.get("Name") or "").strip()
         if not emby_id or not emby_name or is_erased(erased, emby_id, emby_name):
             skipped += 1
+            continue
+
+        # A name an account already holds never gets a second one: two such rows split
+        # one person's plays, XP and trophies. The listing hides the name and
+        # ``create_local_user`` refuses it, but a listing left open, a parallel import
+        # or a direct call still reaches here.
+        if emby_name.lower() in held:
+            skipped += 1
+            skipped_name_taken += 1
             continue
 
         # Idempotent insert — survives a parallel import on the same name.
@@ -302,9 +324,15 @@ async def import_selected_emby_users(
             commit=False,
         )
         created += 1
+        held.add(emby_name.lower())
 
     await db.commit()
-    return {"ok": True, "created": created, "skipped": skipped}
+    return {
+        "ok": True,
+        "created": created,
+        "skipped": skipped,
+        "skipped_name_taken": skipped_name_taken,
+    }
 
 
 async def create_local_user(

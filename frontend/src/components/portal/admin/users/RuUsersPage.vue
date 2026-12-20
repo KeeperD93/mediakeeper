@@ -373,9 +373,15 @@ async function onBulkAction({ action, payload = null }) {
 
 async function onImported(summary) {
   importOpen.value = false
+  const created = summary?.created || 0
+  // Names an account already holds are left untouched, and said so: the admin decides
+  // whether to activate that member or rename the user on Emby.
+  const taken = summary?.skipped_name_taken || 0
   showToast(
-    t('requestsAdmin.users.toasts.imported', { created: summary?.created || 0 }),
-    TOAST_TYPE.OK,
+    taken
+      ? t('requestsAdmin.users.toasts.importedNameTaken', { created, taken })
+      : t('requestsAdmin.users.toasts.imported', { created }),
+    taken ? TOAST_TYPE.WARN : TOAST_TYPE.OK,
   )
   await reload()
 }
