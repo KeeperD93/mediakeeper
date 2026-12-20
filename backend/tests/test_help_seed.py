@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import delete, func, select
 
+from constants.portal_content import HELP_LANGS
 from models.portal.help import HelpArticle, HelpArticleTranslation
 from services.portal import help as help_service
 from services.portal import help_seed
@@ -224,6 +225,49 @@ async def test_rewriting_the_french_keeps_the_english_the_admin_wrote(db_session
     )
     await db_session.commit()
     assert await _langs_of(db_session, article.id) == {"fr", "en"}
+
+
+def test_starter_titles_are_unique_per_language():
+    """A translation's starter entry is found by its title: two entries sharing
+    one would hide each other."""
+    for lang in HELP_LANGS:
+        titles = [entry[lang]["title"] for entry in HELP_SEED if entry.get(lang)]
+        assert len(set(titles)) == len(titles)
+
+
+@pytest.mark.asyncio
+async def test_rewriting_the_french_drops_the_starter_english_under_a_moved_slug(db_session):
+    await help_seed.ensure_seed(db_session)
+    article = await _first_article(db_session)
+    article.slug = "moved-by-an-old-editor-save"  # an older save moved it, text untouched
+    await db_session.commit()
+
+    await help_service.upsert_translation(
+        db_session, article, lang="fr",
+        title=HELP_SEED[0]["fr"]["title"], body_html="<p>Nos propres règles.</p>",
+    )
+    await db_session.commit()
+    assert await _langs_of(db_session, article.id) == {"fr"}
+
+
+@pytest.mark.asyncio
+async def test_a_starter_english_goes_even_when_the_french_title_already_changed(db_session):
+    await help_seed.ensure_seed(db_session)
+    article = await _first_article(db_session)
+    # An older install: the slug moved and the French was rewritten once under
+    # the old code, so neither of them points back at the starter entry.
+    article.slug = "moved-by-an-old-editor-save"
+    french = _french(article)
+    french.title = "Nos règles à nous"
+    french.body_html = "<p>Nos propres règles.</p>"
+    await db_session.commit()
+
+    await help_service.upsert_translation(
+        db_session, article, lang="fr",
+        title="Nos règles à nous", body_html="<p>Encore réécrites.</p>",
+    )
+    await db_session.commit()
+    assert await _langs_of(db_session, article.id) == {"fr"}
 
 
 @pytest.mark.asyncio
