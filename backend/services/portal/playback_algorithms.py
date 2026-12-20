@@ -90,7 +90,7 @@ def session_spans(
     return sessions
 
 
-# ── secret_allnight ────────────────────────────────────────────────────
+# secret_allnight
 
 
 async def has_all_night_chain(
@@ -173,7 +173,7 @@ def _chain_covers_all_night(
     return False
 
 
-# ── secret_no_life ─────────────────────────────────────────────────────
+# secret_no_life
 
 
 async def has_24h_in_48h_window(
