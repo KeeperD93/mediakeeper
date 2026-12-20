@@ -107,7 +107,7 @@ async def get_series_matrix(
         }
 
     except Exception as e:
-        logger.error("[subtitles] Series matrix error: %s", e)
+        logger.error("[opensubtitles] Series matrix error: %s", e)
         return {"series_name": "", "seasons": {}, "languages": languages, "total_episodes": 0, "coverage": {}}
 
 
