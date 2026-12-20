@@ -1,8 +1,9 @@
-"""Helpers shareds : parsing de dates Emby, detection DND, mapping events."""
-from datetime import datetime, time as dtime, timezone
+"""Shared helpers: Emby dates, Do Not Disturb hours, event-to-template mapping."""
+from datetime import datetime, time as dtime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from services.instance_time import get_instance_zone, zone_is_chosen
 
 # Event -> template key mapping (used by send_system_notification)
@@ -21,14 +22,20 @@ EVENT_TO_TPL = {
 }
 
 
-def _parse_date(s: str):
-    """Parse une date ISO Emby en datetime UTC — robuste aux formats variables."""
+def _parse_date(s: str) -> datetime | None:
+    """Read an Emby ISO date as a UTC datetime, whatever shape it arrives in.
+
+    ``fromisoformat`` reads ``Z`` and microseconds on its own, and ``to_utc`` moves an
+    offset onto UTC instead of dropping it: a date announced as ``+02:00`` used to keep
+    its numbers and lose its two hours, which the notification then told the reader.
+    """
     if not s:
         return None
-    s = s.rstrip("Z").split(".")[0]
     try:
-        return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
-    except Exception:
+        return to_utc(datetime.fromisoformat(s))
+    except (TypeError, ValueError):
+        # Anything the media server sends that is not a date it can be read from: the
+        # caller skips the item rather than stopping on it, as before.
         return None
 
 
