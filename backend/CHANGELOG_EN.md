@@ -67,6 +67,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
+- Users — import: a name already taken is skipped, no more duplicate account.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

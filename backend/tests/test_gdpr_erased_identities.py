@@ -253,7 +253,7 @@ async def test_an_import_naming_them_skips_them(db_session):
         result = await import_selected_emby_users(
             db_session, emby_user_ids=[GUID, "EMBY-BOB"], admin_user_id=None,
         )
-    assert result == {"ok": True, "created": 1, "skipped": 1}
+    assert result == {"ok": True, "created": 1, "skipped": 1, "skipped_name_taken": 0}
     assert await _names(db_session) == ["bob"]
 
 

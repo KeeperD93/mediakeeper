@@ -2350,6 +2350,7 @@
       "toasts": {
         "saved": "Changes saved",
         "imported": "{created} user(s) imported",
+        "importedNameTaken": "{created} user(s) imported, {taken} skipped: a member already has that name",
         "importError": "Import failed",
         "embyDisabled": "Emby access disabled",
         "embyEnabled": "Emby access enabled",

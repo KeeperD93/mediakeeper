@@ -4,6 +4,15 @@ The simplest deployment path: expose MediaKeeper directly on the local
 network, no reverse proxy in front. Recommended for trial setups, home
 labs, or teams that already terminate TLS at the firewall.
 
+> **What plain HTTP costs you.** Served without TLS, MediaKeeper carries
+> sign-in names and passwords in the clear, readable by anyone who can
+> watch the network segment, and the session cookie travels without its
+> `Secure` attribute. The application cannot secure the transport by
+> itself — that part is yours to bring. Keep this mode for a trial run or
+> a segment you trust, and see
+> [`../operations/tls-deployment.md`](../operations/tls-deployment.md)
+> when you are ready to put TLS in front of it.
+
 This guide assumes you have already pulled the container image and
 mounted persistent volumes per the README.
 
