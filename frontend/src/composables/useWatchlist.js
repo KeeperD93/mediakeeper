@@ -7,7 +7,7 @@ import { isMovie } from '@/constants/media'
 import { EPISODE_STATUS } from '@/constants/watchlist'
 import { TRAILER_SOURCE } from '@/constants/trailers'
 
-// ---- Singleton state ----
+// Singleton state
 const data = ref(null)
 const ignored = ref([])
 const tracked = ref([])
@@ -24,13 +24,13 @@ let _scanSeq = 0 // monotonic token so only the latest scan fetch writes data
 // Timeline & Calendar — singleton, pre-filled in the background
 const timelineItems = ref([])
 const timelineLoading = ref(true)
-const calVersion = ref(0) // notifie le calendrier d'un changement de mois
+const calVersion = ref(0) // tells the calendar a month changed
 
 const { apiGet, apiFetch, apiPost } = useApi()
 const { showToast } = useToast()
 let _t = k => k // fallback until useI18n is initialized
 
-// ---- Computed ----
+// Computed
 const ignoredSet = computed(() => new Set(ignored.value))
 
 const missingCount = computed(() => {
@@ -58,7 +58,7 @@ const upcomingCount = computed(() => {
   return data.value.series.reduce((sum, s) => sum + (s.upcoming_count || 0), 0)
 })
 
-// ---- Actions ----
+// Actions
 
 async function loadIgnored() {
   try {

@@ -140,7 +140,7 @@ function openItemPopup(e, item) {
 }
 
 async function loadMonth() {
-  // Ne montrer le spinner que si pas encore de data
+  // The spinner only while there is nothing to show yet
   if (!calItems.value.length) calLoading.value = true
   calItems.value = [...(await getCalendar(year.value, month.value))]
   monthError.value = calendarError(year.value, month.value)

@@ -150,7 +150,7 @@ async def calendar_refresh(
         return await refresh_calendar_month(db, year, month)
 
 
-# --- Ignored ---
+# Ignored
 
 class IgnoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -181,7 +181,7 @@ async def ignore_remove(
     return {"success": True}
 
 
-# --- Tracking ---
+# Tracking
 
 class TrackRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -231,14 +231,14 @@ async def track_remove(
     return {"success": True, "count": len(r)}
 
 
-# --- Search ---
+# Search
 
 @router.get("/search")
 async def search(q: str = Query(..., min_length=2), db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
     return await search_tmdb_multi(db, q)
 
 
-# --- TMDB detail ---
+# TMDB detail
 
 @router.get("/tmdb/{media_type}/{tmdb_id}")
 async def tmdb_detail(media_type: str, tmdb_id: int, locale: str = Depends(get_request_locale), db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
@@ -248,7 +248,7 @@ async def tmdb_detail(media_type: str, tmdb_id: int, locale: str = Depends(get_r
     return await get_media_detail(media_type, tmdb_id, db, locale=locale)
 
 
-# --- Upcoming episodes ---
+# Upcoming episodes
 
 @router.get("/upcoming")
 async def upcoming_episodes(
