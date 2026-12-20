@@ -1025,3 +1025,42 @@
   border-color: rgb(255, 255, 255, 0.15);
   color: rgb(255, 255, 255, 0.8);
 }
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  /* Decoration only. The particles sit at opacity 0 outside their keyframes, so
+     dropping the animation takes them away instead of freezing one frame of the
+     flight; the shimmer sweep waits off-card at left: -100% and does the same. */
+  .gc-trophy-next,
+  .gc-trophy-pfill--supreme,
+  .gc-trophy--secret .gc-trophy-icon-wrap,
+  .gc-fx-shimmer,
+  .gc-sparkle,
+  .gc-ember,
+  .gc-mythic-spark,
+  .gc-fx-mythic-aura-arc {
+    animation: none;
+  }
+
+  /* A secret's icon is dim because it is still locked: it keeps the middle of its
+     pulse, where its own base state would light it up in full. */
+  .gc-trophy--secret .gc-trophy-icon-wrap {
+    opacity: 0.45;
+  }
+
+  /* The card still answers the pointer by its shadow; it only stops lifting. */
+  .gc-trophy {
+    transition: box-shadow var(--portal-dur-fast);
+  }
+  .gc-trophy:hover {
+    transform: none;
+  }
+
+  /* The dot of the page being read is the wide one: it takes that width at once,
+     and keeps the colour change that says which page is open. */
+  .gc-trophy-page-dot {
+    transition:
+      background var(--portal-dur-fast),
+      box-shadow var(--portal-dur-fast);
+  }
+}
