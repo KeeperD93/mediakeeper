@@ -5,10 +5,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.portal.playback_algorithms import (
-    _chain_covers_all_night,
-    has_12_consecutive_top1_months,
-)
+from services.portal.playback_algorithms import _chain_covers_all_night
+from services.portal.playback_king import has_12_consecutive_top1_months
 
 PARIS = ZoneInfo("Europe/Paris")
 

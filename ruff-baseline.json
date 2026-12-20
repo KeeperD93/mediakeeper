@@ -496,9 +496,6 @@
     "C901": 1,
     "I001": 1
   },
-  "backend/services/portal/achievements_seasonal.py": {
-    "I001": 1
-  },
   "backend/services/portal/achievements_seed.py": {
     "C901": 1,
     "I001": 1
@@ -509,7 +506,6 @@
   "backend/services/portal/achievements_validation.py": {
     "B905": 1,
     "C901": 1,
-    "ERA001": 1,
     "I001": 1
   },
   "backend/services/portal/activity.py": {
@@ -686,9 +682,6 @@
   },
   "backend/services/portal/personal_watched.py": {
     "C901": 1,
-    "I001": 1
-  },
-  "backend/services/portal/playback_algorithms.py": {
     "I001": 1
   },
   "backend/services/portal/playback_overlap.py": {

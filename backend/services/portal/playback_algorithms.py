@@ -1,31 +1,26 @@
 """Pure-Python algorithms over ``playback_sessions`` for the
-``secret_allnight``, ``secret_no_life`` and ``secret_king`` trophies.
+``secret_allnight`` and ``secret_no_life`` trophies.
 
-These three checks share the same data dependency as the cross-user
-overlap helpers in :mod:`playback_overlap`: a single read of the
-viewer's own ``PlaybackSession`` rows (``secret_king`` additionally
-needs the cross-user view to compute monthly leaderboards). All date
-arithmetic is performed in Python so the helpers behave identically on
-SQLite (tests) and PostgreSQL (prod), and ``OPEN_SESSION_FALLBACK`` is
-reused so an unclosed session is treated the same way the rest of the
-pipeline already does (4h cap from the collector).
+Both checks share the same data dependency as the cross-user overlap
+helpers in :mod:`playback_overlap`: a single read of the viewer's own
+``PlaybackSession`` rows. All date arithmetic is performed in Python so
+the helpers behave identically on SQLite (tests) and PostgreSQL (prod),
+and ``OPEN_SESSION_FALLBACK`` is reused so an unclosed session is
+treated the same way the rest of the pipeline already does (4h cap from
+the collector). The monthly leaderboard of ``secret_king`` lives in
+:mod:`playback_king`, the only algorithmic trophy that ranks players
+against each other.
 
 Conventions:
 
 * All timestamps are normalised to UTC via :func:`core.datetimes.to_utc` before any
   comparison; naive datetimes are assumed UTC.
-* The night of ``secret_allnight`` and the months of ``secret_king`` start
-  on the clock of the instance zone; durations stay real seconds.
+* The night of ``secret_allnight`` starts on the clock of the instance
+  zone; durations stay real seconds.
 * ``PlaybackSession.user_id`` stores the **Emby user_id string**, not
   the MK ``users.id``. Callers resolve the matching Emby IDs upstream
   (the secrets-b module already does this for ``secret_sync``) and pass
   them down via ``emby_user_ids``.
-* ``secret_king`` enforces an **N >= 2 distinct active users per month**
-  guard: a month with a single active user is *skipped* (it does not
-  break the consecutive chain, but it does not count toward it either).
-  This mirrors the anti-trivial guard applied to ``secret_lonely`` /
-  ``secret_sync`` — a single-user instance must not unlock a leaderboard
-  trophy by default.
 * ``secret_allnight`` allows up to 5-minute gaps between consecutive
   sessions (and a 40-minute cumulative budget across the night) to
   absorb very short pauses (toilet breaks, device handoff) without
@@ -33,31 +28,25 @@ Conventions:
 """
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.playback_stats import PlaybackSession
 from core.datetimes import to_utc
+from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
 from services.portal.playback_overlap import (
     OPEN_SESSION_FALLBACK,
     _effective_end,
 )
 
-
 __all__ = [
     "OPEN_SESSION_FALLBACK",
     "all_night_chain_in",
     "has_all_night_chain",
     "has_24h_in_48h_window",
-    "has_12_consecutive_top1_months",
-    "holds_12_consecutive_top1_months",
-    "king_month_leaders",
-    "king_monthly_totals",
     "session_spans",
 ]
 
@@ -71,9 +60,6 @@ ALL_NIGHT_WINDOW_END_HOUR = 6     # inclusive (local clock, on day J+1)
 
 NO_LIFE_WINDOW = timedelta(hours=48)
 NO_LIFE_TARGET_SECONDS = 24 * 3600
-
-KING_REQUIRED_CONSECUTIVE_MONTHS = 12
-KING_MIN_DISTINCT_USERS_PER_MONTH = 2
 
 
 async def _load_user_sessions(
@@ -222,77 +208,4 @@ async def has_24h_in_48h_window(
                 return True
         # Slide left pointer: shrink running total by the dropped session.
         running_total -= durations[left][1]
-    return False
-
-
-# ── secret_king ────────────────────────────────────────────────────────
-
-
-async def has_12_consecutive_top1_months(
-    db: AsyncSession, emby_user_ids: list[str], zone: tzinfo
-) -> bool:
-    """``True`` iff the observed user holds the monthly #1 spot for at
-    least 12 consecutive *qualifying* months of the calendar of ``zone``.
-
-    A month qualifies iff ``>= 2`` distinct Emby users have at least one
-    session starting in that month (anti-trivial guard). Months that do
-    not qualify are skipped — they neither count toward nor break the
-    consecutive chain. A qualifying month where the strict #1 is in
-    ``emby_user_ids`` adds 1 to the running streak; a qualifying month
-    where it is not breaks the streak back to 0. Ties at the top are not
-    counted as #1 (the trophy demands a strict win).
-    """
-    if not emby_user_ids:
-        return False
-
-    rows = (await db.execute(
-        select(PlaybackSession.user_id, PlaybackSession.started_at, PlaybackSession.ended_at)
-    )).all()
-    leaders = king_month_leaders(king_monthly_totals(rows, zone))
-    return holds_12_consecutive_top1_months(leaders, emby_user_ids)
-
-
-def king_monthly_totals(
-    rows: Iterable[tuple[str | None, datetime | None, datetime | None]], zone: tzinfo,
-) -> dict[tuple[int, int], dict[str, float]]:
-    """Seconds watched per Emby user in each month of the calendar of ``zone``."""
-    monthly_totals: dict[tuple[int, int], dict[str, float]] = defaultdict(dict)
-    for user_id, started_at, ended_at in rows:
-        if user_id is None:
-            continue
-        start = to_utc(started_at)
-        if start is None:
-            continue
-        end = _effective_end(start, to_utc(ended_at))
-        local_start = to_local(start, zone)
-        bucket = (local_start.year, local_start.month)
-        seconds = (end - start).total_seconds()
-        monthly_totals[bucket][user_id] = monthly_totals[bucket].get(user_id, 0.0) + seconds
-    return monthly_totals
-
-
-def king_month_leaders(
-    monthly_totals: dict[tuple[int, int], dict[str, float]],
-) -> dict[tuple[int, int], str | None]:
-    """The strict #1 of each qualifying month; ``None`` when the top is tied."""
-    leaders: dict[tuple[int, int], str | None] = {}
-    for ym, per_user in monthly_totals.items():
-        if len(per_user) < KING_MIN_DISTINCT_USERS_PER_MONTH:
-            continue
-        ranked = sorted(per_user.items(), key=lambda kv: kv[1], reverse=True)
-        top_user, top_seconds = ranked[0]
-        leaders[ym] = top_user if top_seconds > ranked[1][1] else None
-    return leaders
-
-
-def holds_12_consecutive_top1_months(
-    leaders: dict[tuple[int, int], str | None], emby_user_ids: Iterable[str],
-) -> bool:
-    """Whether ``emby_user_ids`` lead 12 qualifying months in a row; a tie or another leader resets."""
-    observed = set(emby_user_ids)
-    streak = 0
-    for ym in sorted(leaders):
-        streak = streak + 1 if leaders[ym] in observed else 0
-        if streak >= KING_REQUIRED_CONSECUTIVE_MONTHS:
-            return True
     return False

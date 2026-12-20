@@ -27,9 +27,9 @@ from services.portal.achievements_local_time import (
     new_year_rows,
 )
 from services.portal.play_streak import current_streak, longest_streak
-from services.portal.playback_algorithms import (
+from services.portal.playback_algorithms import all_night_chain_in
+from services.portal.playback_king import (
     KING_REQUIRED_CONSECUTIVE_MONTHS,
-    all_night_chain_in,
     holds_12_consecutive_top1_months,
 )
 from services.portal.watch_days import watch_days

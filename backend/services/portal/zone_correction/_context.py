@@ -34,7 +34,7 @@ from services.portal.admin_users_constants import (
 )
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.monthly_ranking import month_rankings
-from services.portal.playback_algorithms import king_month_leaders, king_monthly_totals
+from services.portal.playback_king import king_month_leaders, king_monthly_totals
 from services.portal.playback_overlap import has_distinct_user_universe
 from services.portal.streak_pauses import load_paused_days
 

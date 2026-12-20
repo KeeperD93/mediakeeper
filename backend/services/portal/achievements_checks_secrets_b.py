@@ -15,10 +15,10 @@ from services.portal.achievements_utils import (
 )
 from services.portal.iso_lang_map import audio_matches_original
 from services.portal.playback_algorithms import (
-    has_12_consecutive_top1_months,
     has_24h_in_48h_window,
     has_all_night_chain,
 )
+from services.portal.playback_king import has_12_consecutive_top1_months
 from services.portal.playback_overlap import (
     has_distinct_user_universe,
     has_same_item_other_user_overlap,
