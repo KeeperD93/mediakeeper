@@ -1,5 +1,5 @@
 """Which rows of the playback tables belong to a player, and which belong to somebody else."""
-from enum import StrEnum
+from enum import Enum
 
 from sqlalchemy import Select, and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +13,7 @@ from services.portal.account_state import ACTIVE_ACCOUNT
 PlayerKey = tuple[str, str]
 
 
-class Holding(StrEnum):
+class Holding(Enum):
     """Who answers for an Emby id: the three cases :func:`played_by` tells apart."""
 
     # No profile holds the id, as after the media server was reinstalled: each login
