@@ -1,4 +1,6 @@
 """Which rows of the playback tables belong to a player, and which belong to somebody else."""
+from enum import StrEnum
+
 from sqlalchemy import Select, and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +11,19 @@ from services.portal.account_state import ACTIVE_ACCOUNT
 # What tells two players apart on a row: the Emby id, plus the name wherever the id
 # alone cannot answer, the same two steps ``played_by`` takes.
 PlayerKey = tuple[str, str]
+
+
+class Holding(StrEnum):
+    """Who answers for an Emby id: the three cases :func:`played_by` tells apart."""
+
+    # No profile holds the id, as after the media server was reinstalled: each login
+    # claims the rows bearing its own name.
+    NOBODY = "nobody"
+    # One holder takes every row of the id, whatever name is on it.
+    ONE = "one"
+    # Two live profiles or more: only the name on a row says whose it is, and a name
+    # none of them carries leaves the row to nobody.
+    SEVERAL = "several"
 
 
 def _shared_ids() -> Select:
@@ -27,6 +42,24 @@ def _linked_ids() -> Select:
     return select(UserProfile.emby_user_id).where(UserProfile.emby_user_id.is_not(None))
 
 
+async def _id_sets(db: AsyncSession) -> tuple[set[str], set[str]]:
+    """Every Emby id a profile holds, then those two live profiles share."""
+    linked = set((await db.execute(_linked_ids())).scalars().all())
+    return linked, set((await db.execute(_shared_ids())).scalars().all())
+
+
+async def holding_of(db: AsyncSession, emby_user_id: str) -> Holding:
+    """Which of :class:`Holding`'s three cases this Emby id falls in.
+
+    Read from the same two subqueries :func:`played_by` uses, so resolving one id and
+    reading its rows can never draw the line in different places.
+    """
+    linked, shared = await _id_sets(db)
+    if emby_user_id not in linked:
+        return Holding.NOBODY
+    return Holding.SEVERAL if emby_user_id in shared else Holding.ONE
+
+
 async def single_holder_ids(db: AsyncSession) -> set[str]:
     """The Emby ids whose every row goes to one player, so the name on it settles nothing.
 
@@ -37,8 +70,8 @@ async def single_holder_ids(db: AsyncSession) -> set[str]:
     it are one player renamed. Read from the same two subqueries the clause itself uses, so
     the two can never draw the line in different places.
     """
-    linked = set((await db.execute(_linked_ids())).scalars().all())
-    return linked - set((await db.execute(_shared_ids())).scalars().all())
+    linked, shared = await _id_sets(db)
+    return linked - shared
 
 
 def player_key(user_id: str, lowered_name: str, single_holder: set[str]) -> PlayerKey:

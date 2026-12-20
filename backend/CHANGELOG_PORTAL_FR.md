@@ -88,7 +88,7 @@ utilisateurs.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
 - Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
 - Trophées — le membre qui partage ton compte Emby compte comme quelqu'un d'autre.
-- Points de visionnage — versés au membre qui a regardé, même quand deux membres partagent un compte Emby.
+- Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 

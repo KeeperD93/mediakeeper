@@ -86,7 +86,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.
 - Trophies — the member sharing your Emby account counts as somebody else.
-- Watch XP — credited to the member who watched, even when two members share one Emby account.
+- Watch XP — on a shared Emby account, credited to the member named on the play, and to nobody otherwise.
 - Privacy — an account erased on request is no longer re-created.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
 

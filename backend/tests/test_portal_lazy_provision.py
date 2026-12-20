@@ -93,6 +93,10 @@ async def test_ensure_user_prefers_stable_emby_id_over_session_name(db_session):
     assert user_count == 1
 
 
+async def _logins(db) -> list[str]:
+    return sorted((await db.execute(select(User.username))).scalars().all())
+
+
 async def _add_emby_account(
     db, *, username: str, is_active: bool, account_active: bool, emby_user_id: str,
 ) -> int:
@@ -158,23 +162,68 @@ async def test_the_name_pays_when_two_live_accounts_share_an_emby_id(db_session)
 
 
 @pytest.mark.asyncio
-async def test_a_name_nobody_holds_gets_its_own_account(db_session):
-    """A third name on a shared GUID is a third person, not XP for a neighbour."""
-    held = {
+async def test_a_name_no_holder_carries_is_paid_to_nobody(db_session):
+    """A third name on a shared GUID: the trophies read that play for neither holder,
+    so it pays neither — and no account is invented to hold it. An Emby account carries
+    one name at a time, so a name none of its holders answers to says nothing about who
+    watched."""
+    for username in ("bob-first", "bob-second"):
         await _add_emby_account(
             db_session, username=username, is_active=True,
             account_active=True, emby_user_id="EMBY-TWIN",
         )
-        for username in ("bob-first", "bob-second")
-    }
 
     found = await ensure_user_for_emby_session(
         db_session, emby_username="zoe", emby_user_id="EMBY-TWIN",
     )
 
-    assert found is not None
-    assert found.id not in held
-    assert found.username == "zoe"
+    assert found is None
+    assert await _logins(db_session) == ["bob-first", "bob-second"]
+
+
+@pytest.mark.asyncio
+async def test_a_namesake_holding_another_emby_id_is_not_paid(db_session):
+    """The stray name on a shared GUID belongs to a member with a GUID of their own.
+    Their own plays are read under that GUID, never this one, so this play is not
+    theirs to be paid for."""
+    for username in ("bob-first", "bob-second"):
+        await _add_emby_account(
+            db_session, username=username, is_active=True,
+            account_active=True, emby_user_id="EMBY-TWIN",
+        )
+    await _add_emby_account(
+        db_session, username="zoe", is_active=True,
+        account_active=True, emby_user_id="EMBY-OF-ZOE",
+    )
+
+    found = await ensure_user_for_emby_session(
+        db_session, emby_username="zoe", emby_user_id="EMBY-TWIN",
+    )
+
+    assert found is None
+
+
+@pytest.mark.parametrize("on_the_play", ["EMBY-TWIN", "EMBY-OF-THE-OLD-SERVER"])
+@pytest.mark.asyncio
+async def test_two_logins_apart_by_case_alone_answer_with_the_older(db_session, on_the_play):
+    """Importing selected Emby users accepts a login the manual form refuses: ``Alice``
+    beside ``alice``. Whether they hold the GUID on the play or hold none of it, the
+    lookup answers with the older of the two — counting them instead would raise and
+    abandon the whole pass of plays."""
+    older = await _add_emby_account(
+        db_session, username="Alice", is_active=True,
+        account_active=True, emby_user_id="EMBY-TWIN",
+    )
+    await _add_emby_account(
+        db_session, username="alice", is_active=True,
+        account_active=True, emby_user_id="EMBY-TWIN",
+    )
+
+    found = await ensure_user_for_emby_session(
+        db_session, emby_username="alice", emby_user_id=on_the_play,
+    )
+
+    assert found is not None and found.id == older
 
 
 @pytest.mark.asyncio

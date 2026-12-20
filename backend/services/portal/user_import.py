@@ -25,7 +25,7 @@ from models.user_preferences import UserPreference
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
 from services.portal.gdpr_erased import is_erased, load_erased_identities
-from services.portal.playback_owner import single_holder_ids
+from services.portal.playback_owner import Holding, holding_of
 from services.portal.profiles import resolve_unique_display_name
 from services.portal.xp import EARNING_ACCOUNT
 
@@ -35,38 +35,45 @@ logger = logging.getLogger("mediakeeper.portal.user_import")
 async def find_account_for_emby_user(
     db: AsyncSession, *, emby_username: str, emby_user_id: str | None,
 ) -> User | None:
-    """Resolve the account to pay for a play of this Emby identity, or ``None`` when
-    MediaKeeper holds none yet.
+    """Resolve the account whose own plays include a row of this Emby identity, or
+    ``None`` when the row belongs to no account at all.
 
-    The stable Emby GUID comes before the mutable login name, but only where it answers
-    for one player: :func:`playback_owner.single_holder_ids` is the same line the rows
-    themselves are drawn on, so XP lands on the account the trophies read. Where it does
-    not answer — two live profiles sharing the id, or an id no profile holds after the
-    media server was reinstalled — the name on the play decides, and a name nobody holds
-    yet gets an account of its own rather than handing its XP to a neighbour.
+    Case for case the mirror of :func:`playback_owner.played_by`, so the watch time is
+    credited to the account whose trophies read the play — and to nobody when the play
+    is nobody's:
 
-    Several accounts can still share one GUID without splitting it (an old deactivated
-    one and a newer one, say): the account that may earn comes first, so the watch time
-    is credited to the account the player actually uses."""
-    if emby_user_id and emby_user_id not in await single_holder_ids(db):
-        emby_user_id = None
-    if emby_user_id:
-        by_emby_id = (await db.execute(
+    - one holder for the id: it takes the row, whatever name is on it;
+    - two live profiles sharing the id: only the holder whose own login is the name on
+      the row, and nobody when neither of them carries it — the clause then reads that
+      row for neither, so paying either would credit a play it cannot see;
+    - an id no profile holds, as after the media server was reinstalled, or no id at
+      all: the login decides, each one claiming the rows that bear its name.
+
+    Several accounts can hold one GUID without splitting it (an old deactivated one and
+    a newer one, say): the account that may earn comes first, so the watch time is
+    credited to the account the player actually uses. Logins that differ only by case
+    are ordered too, never counted: this answers with one account or with none, never
+    with an error."""
+    named = func.lower(User.username) == func.lower(emby_username)
+    holding = await holding_of(db, emby_user_id) if emby_user_id else Holding.NOBODY
+    if holding is not Holding.NOBODY:
+        held = (
             select(User)
             .join(UserProfile, UserProfile.user_id == User.id)
             .where(UserProfile.emby_user_id == emby_user_id)
-            .order_by(
+        )
+        if holding is Holding.SEVERAL:
+            held = held.where(named)
+        return (await db.execute(
+            held.order_by(
                 case((EARNING_ACCOUNT, 0), else_=1),
                 UserProfile.account_active.desc(),
                 User.id.asc(),
-            )
-            .limit(1)
-        )).scalar_one_or_none()
-        if by_emby_id:
-            return by_emby_id
+            ).limit(1)
+        )).scalars().first()
     return (await db.execute(
-        select(User).where(func.lower(User.username) == emby_username.lower())
-    )).scalar_one_or_none()
+        select(User).where(named).order_by(User.id.asc()).limit(1)
+    )).scalars().first()
 
 
 async def ensure_user_for_emby_session(
@@ -83,8 +90,9 @@ async def ensure_user_for_emby_session(
     Created users land with ``account_active=False`` (the admin still has
     to flip the switch to allow portal login) and ``must_set=True`` so
     the first-login modal asks them for a real display name. Returns the
-    user row, or ``None`` when the input is malformed or the person was
-    erased at their request.
+    user row, or ``None`` when the input is malformed, when the person was
+    erased at their request, or when the Emby id already has a holder whose
+    plays this one is not — such a play is nobody's and pays nobody.
     """
     if not emby_username:
         return None
@@ -111,6 +119,19 @@ async def ensure_user_for_emby_session(
         logger.info("[USER_IMPORT] no account for an identity erased at its request")
         return None
 
+    # An Emby id a profile already holds never gets a second account. The lookup above
+    # answered for every account ``playback_owner.played_by`` lets read such a play, so a
+    # new one would earn from plays it can never see; and it would hand back an identity
+    # erased under another Emby name, which ``gdpr_erased._remember_identity`` records by
+    # id only while no live profile still holds it.
+    if emby_user_id and await holding_of(db, emby_user_id) is not Holding.NOBODY:
+        logger.info(
+            "[USER_IMPORT] no account for a name no holder of the Emby id carries: "
+            "username=%s emby_id=%s",
+            emby_username, emby_user_id,
+        )
+        return None
+
     # First sighting: create the account. The unique-username INSERT runs
     # inside a SAVEPOINT so a concurrent observation that won the race trips
     # a clean IntegrityError (recovered below) instead of poisoning the session.
@@ -131,8 +152,11 @@ async def ensure_user_for_emby_session(
             emby_username,
         )
         return (await db.execute(
-            select(User).where(func.lower(User.username) == emby_username.lower())
-        )).scalar_one_or_none()
+            select(User)
+            .where(func.lower(User.username) == func.lower(emby_username))
+            .order_by(User.id.asc())
+            .limit(1)
+        )).scalars().first()
 
     avatar_url = f"/api/emby/user-image/{emby_user_id}" if emby_user_id else None
     # Anonymized pseudo as display name — never the Emby login (kept on
