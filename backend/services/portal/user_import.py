@@ -94,6 +94,10 @@ async def ensure_user_for_emby_session(
     erased at their request, or when the Emby id already has a holder whose
     plays this one is not — such a play is nobody's and pays nobody.
     """
+    # The name arrives as the media server spells it. Its surrounding spaces never become
+    # an account's own: such a name cannot be typed at sign-in, and it would read as free
+    # to the import, which would then open a second account for the same person.
+    emby_username = (emby_username or "").strip()
     if not emby_username:
         return None
 

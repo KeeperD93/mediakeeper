@@ -1,4 +1,5 @@
-"""The Emby import never opens a second account for a name one already holds."""
+"""Twin names: the import never opens a second account for a name one already holds,
+and a play never provisions a name only its surrounding spaces tell apart."""
 import unicodedata
 from unittest.mock import AsyncMock, patch
 
@@ -11,6 +12,7 @@ from services.portal.admin_users_emby import (
     import_selected_emby_users,
     list_unimported_emby_users,
 )
+from services.portal.user_import import ensure_user_for_emby_session
 
 pytestmark = pytest.mark.asyncio
 
@@ -126,6 +128,28 @@ async def test_the_import_window_hides_a_name_held_a_space_apart(db_session):
 
     assert result["items"] == []
     assert result["total_emby"] == 1
+
+
+async def test_a_play_provisions_the_name_without_its_surrounding_spaces(db_session):
+    user = await ensure_user_for_emby_session(
+        db_session, emby_username=" alice ", emby_user_id="emby-spaced",
+    )
+
+    assert user is not None
+    assert user.username == "alice"
+    assert await _usernames(db_session) == ["alice"]
+
+
+async def test_a_play_whose_name_is_padded_finds_the_account_already_there(db_session):
+    member = await _member(db_session, "alice")
+
+    seen = await ensure_user_for_emby_session(
+        db_session, emby_username=" alice ", emby_user_id="emby-spaced",
+    )
+
+    assert seen is not None
+    assert seen.id == member.id
+    assert await _usernames(db_session) == ["alice"]
 
 
 async def test_a_free_name_is_still_imported(db_session):
