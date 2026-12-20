@@ -87,6 +87,7 @@ utilisateurs.
 - Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
+- Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

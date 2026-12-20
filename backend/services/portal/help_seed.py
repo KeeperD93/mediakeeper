@@ -11,7 +11,12 @@ from models.portal.help import HelpArticle, HelpArticleTranslation
 from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import sanitize_html, seeded_as_is
 
-_SEED_BY_SLUG = {entry["slug"]: entry for entry in HELP_SEED}
+_SEED_BY_STARTER_TITLE = {
+    (lang, entry[lang]["title"]): entry
+    for entry in HELP_SEED
+    for lang in HELP_LANGS
+    if lang != HELP_SOURCE_LANG and entry.get(lang)
+}
 
 
 def _is_starter(translation: HelpArticleTranslation, entry: dict) -> bool:
@@ -85,11 +90,14 @@ async def ensure_seed(db: AsyncSession) -> int:
 def drop_stale_starter_translations(article: HelpArticle) -> None:
     """The admin changed a starter article's French text: its other languages,
     still on their starter text, no longer say the same. They go, and readers
-    fall back to the admin's French. To call before the slug moves."""
-    entry = _SEED_BY_SLUG.get(article.slug)
+    fall back to the admin's French. The starter entry is read off the
+    translation itself, never off the slug an older editor save could move."""
     french = _french(article)
-    if not entry or french is None or _is_starter(french, entry):
+    if french is None:
         return
     for translation in list(article.translations):
-        if translation.lang != HELP_SOURCE_LANG and _is_starter(translation, entry):
+        if translation.lang == HELP_SOURCE_LANG:
+            continue
+        entry = _SEED_BY_STARTER_TITLE.get((translation.lang, translation.title))
+        if entry and _is_starter(translation, entry) and not _is_starter(french, entry):
             article.translations.remove(translation)

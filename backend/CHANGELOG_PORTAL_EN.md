@@ -85,6 +85,7 @@ This section intentionally has no date so it is not shown to users.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Privacy — an account erased on request is no longer re-created.
+- Help Center — rewriting an article shipped with the app now drops its original English text.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
