@@ -25,6 +25,7 @@ from models.user_preferences import UserPreference
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
 from services.portal.gdpr_erased import is_erased, load_erased_identities
+from services.portal.playback_owner import single_holder_ids
 from services.portal.profiles import resolve_unique_display_name
 from services.portal.xp import EARNING_ACCOUNT
 
@@ -34,13 +35,21 @@ logger = logging.getLogger("mediakeeper.portal.user_import")
 async def find_account_for_emby_user(
     db: AsyncSession, *, emby_username: str, emby_user_id: str | None,
 ) -> User | None:
-    """Resolve an account already provisioned for this Emby identity,
-    preferring the stable Emby GUID over the mutable login name. Returns
-    ``None`` when no MediaKeeper account exists yet.
+    """Resolve the account to pay for a play of this Emby identity, or ``None`` when
+    MediaKeeper holds none yet.
 
-    Several accounts can share one Emby GUID (an old deactivated one and a
-    newer one, say): the account that may earn comes first, so the player's
-    watch time is credited to the account they actually use."""
+    The stable Emby GUID comes before the mutable login name, but only where it answers
+    for one player: :func:`playback_owner.single_holder_ids` is the same line the rows
+    themselves are drawn on, so XP lands on the account the trophies read. Where it does
+    not answer — two live profiles sharing the id, or an id no profile holds after the
+    media server was reinstalled — the name on the play decides, and a name nobody holds
+    yet gets an account of its own rather than handing its XP to a neighbour.
+
+    Several accounts can still share one GUID without splitting it (an old deactivated
+    one and a newer one, say): the account that may earn comes first, so the watch time
+    is credited to the account the player actually uses."""
+    if emby_user_id and emby_user_id not in await single_holder_ids(db):
+        emby_user_id = None
     if emby_user_id:
         by_emby_id = (await db.execute(
             select(User)

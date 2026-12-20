@@ -135,21 +135,85 @@ async def test_ensure_user_picks_the_account_that_earns_on_a_shared_emby_id(db_s
 
 
 @pytest.mark.asyncio
-async def test_ensure_user_breaks_ties_between_earning_accounts_on_portal_access(db_session):
-    await _add_emby_account(
+async def test_the_name_pays_when_two_live_accounts_share_an_emby_id(db_session):
+    """Two live profiles on one Emby GUID: the id no longer says who watched.
+
+    It is the same line the trophies are drawn on, so the name on the play decides and
+    the watch XP lands on the account that earns it.
+    """
+    first_id = await _add_emby_account(
         db_session, username="bob-first", is_active=True,
         account_active=False, emby_user_id="EMBY-TWIN",
     )
-    activated_id = await _add_emby_account(
+    second_id = await _add_emby_account(
         db_session, username="bob-second", is_active=True,
         account_active=True, emby_user_id="EMBY-TWIN",
     )
 
+    for name, expected in (("bob-first", first_id), ("bob-second", second_id)):
+        found = await ensure_user_for_emby_session(
+            db_session, emby_username=name, emby_user_id="EMBY-TWIN",
+        )
+        assert found.id == expected, f"{name} must be paid, not the other holder"
+
+
+@pytest.mark.asyncio
+async def test_a_name_nobody_holds_gets_its_own_account(db_session):
+    """A third name on a shared GUID is a third person, not XP for a neighbour."""
+    held = {
+        await _add_emby_account(
+            db_session, username=username, is_active=True,
+            account_active=True, emby_user_id="EMBY-TWIN",
+        )
+        for username in ("bob-first", "bob-second")
+    }
+
     found = await ensure_user_for_emby_session(
-        db_session, emby_username="bob", emby_user_id="EMBY-TWIN",
+        db_session, emby_username="zoe", emby_user_id="EMBY-TWIN",
     )
 
-    assert found.id == activated_id
+    assert found is not None
+    assert found.id not in held
+    assert found.username == "zoe"
+
+
+@pytest.mark.asyncio
+async def test_an_id_no_profile_holds_pays_the_matching_login(db_session):
+    """The media server was reinstalled: the old GUID is nobody's, the login claims it."""
+    alice_id = await _add_emby_account(
+        db_session, username="alice", is_active=True,
+        account_active=True, emby_user_id="EMBY-NEW",
+    )
+    await _add_emby_account(
+        db_session, username="bob", is_active=True,
+        account_active=True, emby_user_id="EMBY-ALSO-NEW",
+    )
+
+    found = await ensure_user_for_emby_session(
+        db_session, emby_username="alice", emby_user_id="EMBY-OF-THE-OLD-SERVER",
+    )
+
+    assert found.id == alice_id
+
+
+@pytest.mark.asyncio
+async def test_a_dead_holder_still_answers_for_its_id_alone(db_session):
+    """One live holder and one switched off: the id still says who watched."""
+    await _add_emby_account(
+        db_session, username="alice-old", is_active=False,
+        account_active=True, emby_user_id="EMBY-ONE-LIVE",
+    )
+    live_id = await _add_emby_account(
+        db_session, username="alice-new", is_active=True,
+        account_active=False, emby_user_id="EMBY-ONE-LIVE",
+    )
+
+    found = await ensure_user_for_emby_session(
+        db_session, emby_username="a name neither of them carries",
+        emby_user_id="EMBY-ONE-LIVE",
+    )
+
+    assert found.id == live_id
 
 
 @pytest.mark.asyncio
