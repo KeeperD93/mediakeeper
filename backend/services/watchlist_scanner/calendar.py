@@ -4,10 +4,11 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.emby_errors import EMBY_NOT_CONFIGURED
 from constants.watchlist import CALENDAR_KEY_PREFIX
 from services.settings import get_watchlist_data, set_watchlist_data
 
-from ._emby import _get_all_emby_series
+from ._emby import EmbyUnavailable, _get_all_emby_series
 from ._state import _calendar_cache
 from ._tmdb import _get_tmdb_key, _tmdb_season, _tmdb_series
 
@@ -44,6 +45,28 @@ async def refresh_calendar_month(db: AsyncSession, year: int, month: int):
     return items
 
 
+async def _emby_series_in_progress(db: AsyncSession) -> list[dict]:
+    """The unfinished Emby series the month can draw from, raising on an outage.
+
+    A silent failure would quietly drop series from the month, and the caller stores
+    the month it gets; an instance with no media server at all is another thing, and
+    keeps building from the tracked series alone.
+    """
+    try:
+        series = await _get_all_emby_series(db, strict=True)
+    except EmbyUnavailable as exc:
+        if exc.code != EMBY_NOT_CONFIGURED:
+            raise
+        return []
+    out = []
+    for s in series:
+        tid = s.get("ProviderIds", {}).get("Tmdb")
+        if tid and s.get("Status", "") not in ("Ended",):
+            out.append({"tmdb_id": int(tid), "name": s.get("Name", ""),
+                        "series_id": s.get("Id", ""), "source": "emby"})
+    return out
+
+
 async def _build_calendar(db: AsyncSession, year: int, month: int) -> list[dict]:
     if not await _get_tmdb_key(db):
         return []
@@ -51,12 +74,7 @@ async def _build_calendar(db: AsyncSession, year: int, month: int) -> list[dict]
     ms = f"{year:04d}-{month:02d}-01"
     me = f"{year + 1:04d}-01-01" if month == 12 else f"{year:04d}-{month + 1:02d}-01"
 
-    # Emby series in progress
-    tmdb_series = []
-    for s in await _get_all_emby_series(db):
-        tid = s.get("ProviderIds", {}).get("Tmdb")
-        if tid and s.get("Status", "") not in ("Ended",):
-            tmdb_series.append({"tmdb_id": int(tid), "name": s.get("Name", ""), "series_id": s.get("Id", ""), "source": "emby"})
+    tmdb_series = await _emby_series_in_progress(db)
 
     # Tracked series
     from services.watchlist_tracking import get_tracked

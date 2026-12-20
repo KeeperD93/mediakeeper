@@ -2,6 +2,7 @@
 Watchlist API routes v3 — persistent scan, results from DB.
 """
 
+from contextlib import contextmanager
 from datetime import date, timedelta
 import logging
 from typing import Annotated
@@ -35,6 +36,20 @@ from services.watchlist_scanner._tmdb import _tmdb_series, _tmdb_season
 logger = logging.getLogger("mediakeeper.api.watchlist")
 router = APIRouter(prefix="/api/watchlist", tags=["watchlist"])
 
+
+@contextmanager
+def _emby_answers():
+    """Name the outage to the screen instead of letting it read a failure as emptiness.
+
+    Every route that asks Emby in strict mode wraps its call: the client gets the code
+    and words it, where an empty list would have looked like a real answer.
+    """
+    try:
+        yield
+    except EmbyUnavailable as exc:
+        raise HTTPException(status_code=503, detail=exc.code) from exc
+
+
 # Allowed TMDB media types for tracked items — single source for the
 # Pydantic pattern and the runtime check below.
 _MEDIA_TYPES = ("movie", "tv")
@@ -62,7 +77,8 @@ async def _invalidate_calendar_cache(db: AsyncSession):
 
 @router.get("/libraries")
 async def list_libraries(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    return await get_series_libraries(db)
+    with _emby_answers():
+        return await get_series_libraries(db, strict=True)
 
 
 @router.get("/scan")
@@ -84,10 +100,8 @@ async def scan_refresh(
     _: User = Depends(get_current_user),
 ):
     """Start an incremental scan (or a full one if no result exists)."""
-    try:
+    with _emby_answers():
         result = await incremental_scan(db)
-    except EmbyUnavailable as exc:
-        raise HTTPException(status_code=503, detail=exc.code) from exc
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
     return result
@@ -100,10 +114,8 @@ async def scan_full(
     _: User = Depends(get_current_user),
 ):
     """Force a full scan."""
-    try:
+    with _emby_answers():
         result = await full_scan(db)
-    except EmbyUnavailable as exc:
-        raise HTTPException(status_code=503, detail=exc.code) from exc
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
     return result
@@ -121,7 +133,8 @@ async def calendar(
     locale: str = Depends(get_request_locale),
     db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
 ):
-    items = await get_calendar(db, year, month)
+    with _emby_answers():
+        items = await get_calendar(db, year, month)
     return await localize_calendar_items(db, items, locale)
 
 
@@ -133,10 +146,11 @@ async def calendar_refresh(
     _: User = Depends(get_current_user),
 ):
     """Force regeneration of a calendar month."""
-    return await refresh_calendar_month(db, year, month)
+    with _emby_answers():
+        return await refresh_calendar_month(db, year, month)
 
 
-# --- Ignored ---
+# Ignored
 
 class IgnoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -167,7 +181,7 @@ async def ignore_remove(
     return {"success": True}
 
 
-# --- Tracking ---
+# Tracking
 
 class TrackRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -217,14 +231,14 @@ async def track_remove(
     return {"success": True, "count": len(r)}
 
 
-# --- Search ---
+# Search
 
 @router.get("/search")
 async def search(q: str = Query(..., min_length=2), db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
     return await search_tmdb_multi(db, q)
 
 
-# --- TMDB detail ---
+# TMDB detail
 
 @router.get("/tmdb/{media_type}/{tmdb_id}")
 async def tmdb_detail(media_type: str, tmdb_id: int, locale: str = Depends(get_request_locale), db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
@@ -234,7 +248,7 @@ async def tmdb_detail(media_type: str, tmdb_id: int, locale: str = Depends(get_r
     return await get_media_detail(media_type, tmdb_id, db, locale=locale)
 
 
-# --- Upcoming episodes ---
+# Upcoming episodes
 
 @router.get("/upcoming")
 async def upcoming_episodes(

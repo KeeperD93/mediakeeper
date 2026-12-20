@@ -53,18 +53,32 @@ def _extract_audio_languages(media_streams: list | None) -> list[str]:
     return out
 
 
-async def get_series_libraries(db: AsyncSession) -> list[dict]:
+async def get_series_libraries(db: AsyncSession, *, strict: bool = False) -> list[dict]:
+    """Return the series libraries, ``[]`` when Emby cannot be asked.
+
+    ``strict=True`` raises ``EmbyUnavailable`` instead, so a screen offering the list
+    does not present a failure as "you have no library at all".
+    """
     cfg = await _get_emby_config(db)
     if not cfg:
+        if strict:
+            raise EmbyUnavailable(EMBY_NOT_CONFIGURED)
         return []
     url, ak = cfg
     try:
         r = await get_internal_client().get(f"{url}/Library/VirtualFolders", headers={"X-Emby-Token": ak}, timeout=15.0)
-        return [{"id": f.get("ItemId", ""), "name": f.get("Name", ""), "collection_type": f.get("CollectionType", "")}
-                for f in r.json() if f.get("CollectionType", "") in ("tvshows", "")] if r.status_code == 200 else []
+        if r.status_code == 200:
+            return [{"id": f.get("ItemId", ""), "name": f.get("Name", ""), "collection_type": f.get("CollectionType", "")}
+                    for f in r.json() if f.get("CollectionType", "") in ("tvshows", "")]
+        logger.error("get_series_libraries: Emby answered HTTP %s", r.status_code)
     except Exception as e:
         logger.error("get_series_libraries: %s", e)
+        if strict:
+            raise EmbyUnavailable(EMBY_UNREACHABLE) from e
         return []
+    if strict:
+        raise EmbyUnavailable(EMBY_UNREACHABLE)
+    return []
 
 
 async def _get_all_emby_series(

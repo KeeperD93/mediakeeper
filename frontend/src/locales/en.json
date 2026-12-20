@@ -938,6 +938,9 @@
     "addedToTrack": "Added to tracking",
     "removedFromTrack": "Removed from tracking",
     "episodeIgnored": "Ignored",
+    "errors": {
+      "emby_unreachable": "Emby is not answering: the release calendar could not be built."
+    },
     "restored": "Restored",
     "restoreConfirm": "Restore {n} ignored episodes?",
     "noIgnored": "No ignored episodes",
