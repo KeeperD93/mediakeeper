@@ -83,6 +83,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — "The Whole Thing", which nothing could earn, is set aside: 100 % is reachable again.
 - "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
+- Help Center — rewriting an article shipped with the app now drops its original English text.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
