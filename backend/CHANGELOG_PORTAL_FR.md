@@ -85,6 +85,8 @@ utilisateurs.
 - Trophées — « La Totale », que rien ne pouvait gagner, est mise de côté : le 100 % redevient atteignable.
 - Trophées « Le Collectionneur Ultime » et « Maître du Profil » — ne demandent plus un trophée que personne ne peut gagner.
 - Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
+- Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
+- Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

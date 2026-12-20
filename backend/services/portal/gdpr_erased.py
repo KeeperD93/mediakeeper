@@ -21,6 +21,7 @@ from models.portal.profile import UserProfile
 from models.portal.request import RequestBlacklist
 from models.settings import Setting
 from models.user import User
+from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_WATCH_XP_RECALC_PLAYER,
     ACTION_DEBUG_XP_GRANTED,
@@ -73,13 +74,20 @@ def is_erased(erased: frozenset[str], emby_user_id: str | None, username: str | 
 
 
 async def _id_nobody_else_uses(db: AsyncSession, user_id: int, emby_user_id: str | None) -> str | None:
-    """Blocking an id another profile still uses would drop that person's plays. The last
-    profile to leave records it: this query flushes the deletions already made in the run."""
+    """Blocking an id another live profile still uses would drop that person's plays. The
+    last profile to leave records it: this query flushes the deletions already made in the
+    run. A deactivated, expired or deleted profile holds nothing back — it earns from no
+    play, so it must not keep an erased person on record."""
     if not emby_user_id:
         return None
     other = (await db.execute(
         select(UserProfile.id)
-        .where(UserProfile.emby_user_id == emby_user_id, UserProfile.user_id != user_id)
+        .join(User, User.id == UserProfile.user_id)
+        .where(
+            UserProfile.emby_user_id == emby_user_id,
+            UserProfile.user_id != user_id,
+            ACTIVE_ACCOUNT,
+        )
         .limit(1)
     )).first()
     return None if other else emby_user_id

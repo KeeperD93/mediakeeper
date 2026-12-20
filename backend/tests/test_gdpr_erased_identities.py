@@ -154,6 +154,18 @@ async def test_an_id_someone_else_still_uses_is_not_remembered(db_session):
     assert not is_erased(erased, GUID, None) and is_erased(erased, None, "alice-old")
 
 
+async def test_an_id_only_a_switched_off_profile_holds_is_remembered(db_session):
+    # A profile an admin switched off earns from no play, so it cannot keep an erased
+    # person on record: the id goes out of reach even though that profile still holds it.
+    await gdpr_on(db_session)
+    await member(db_session, "alice-old")
+    switched_off = await member(db_session, "alice-new", overdue=False)
+    switched_off.is_active = False
+    await db_session.commit()
+    assert await purge_pending_deletions(db_session) == 1
+    assert is_erased(await load_erased_identities(db_session), GUID, None)
+
+
 async def test_the_last_profile_of_a_shared_id_remembers_it(db_session):
     await gdpr_on(db_session)
     await member(db_session, "alice-old")

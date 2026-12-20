@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
+from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.admin_users_constants import SOURCE_EMBY
 from services.portal.xp_boost import boosted_xp, get_active_multiplier
 
@@ -65,9 +66,8 @@ LINKED_ACCOUNT = and_(
     UserProfile.emby_user_id.is_not(None),
     UserProfile.emby_user_id != "",
 )
-# Who earns XP and trophies, whatever triggers the grant: a linked account still active
-# (deactivating, expiring or deleting an account clears ``is_active``).
-EARNING_ACCOUNT = and_(User.is_active.is_(True), LINKED_ACCOUNT)
+# Who earns XP and trophies, whatever triggers the grant: a linked account still live.
+EARNING_ACCOUNT = and_(ACTIVE_ACCOUNT, LINKED_ACCOUNT)
 
 
 async def account_earns(db: AsyncSession, user_id: int) -> bool:

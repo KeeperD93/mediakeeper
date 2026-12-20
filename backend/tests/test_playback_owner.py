@@ -217,3 +217,40 @@ async def test_without_an_account_no_row_matches(db_session):
     assert await _build_playback_user_filter(db_session, 99999) is None
     assert await _build_pause_user_filter(db_session, 99999) is None
     assert await _keys(db_session, _playback_user_filter(None, None)) == set()
+
+
+@pytest.mark.asyncio
+async def test_a_switched_off_profile_no_longer_splits_a_shared_id(db_session):
+    # Bob was renamed on Emby, then the id sync put his id on an old profile an admin
+    # switched off. That profile earns nothing: every row of the id is Bob's.
+    bob, bob_profile = await make_portal_user(db_session, username="Bob", emby_user_id="emby-bob")
+    gone, gone_profile = await make_portal_user(
+        db_session, username="Robert", display_name="Robert le Vieux", emby_user_id="emby-bob",
+    )
+    gone.is_active = False
+    gone_profile.account_active = False
+    _play(db_session, "emby-bob", "Robert", "before-the-rename")
+    _play(db_session, "emby-bob", "Bob", "after-the-rename", CHRISTMAS + timedelta(days=1))
+    _pause(db_session, "emby-bob", "Robert", "before-the-rename")
+    await db_session.commit()
+
+    assert await _keys(db_session, _playback_user_filter(bob, bob_profile)) == {
+        "before-the-rename", "after-the-rename",
+    }
+    paused = await _build_pause_user_filter(db_session, bob.id)
+    assert await _keys(db_session, paused, PlaybackPauseEvent) == {"before-the-rename"}
+
+
+@pytest.mark.asyncio
+async def test_a_profile_awaiting_activation_still_splits_a_shared_id(db_session):
+    # The collector provisions an account that earns before anyone activates it, so both
+    # profiles earn from the shared id and each reads the rows of its own name only.
+    bob, bob_profile = await make_portal_user(db_session, username="Bob", emby_user_id="emby-bob")
+    carl, carl_profile = await make_portal_user(db_session, username="Carl", emby_user_id="emby-bob")
+    carl_profile.account_active = False
+    _play(db_session, "emby-bob", "Bob", "bob-history")
+    _play(db_session, "emby-bob", "Carl", "after-rename", CHRISTMAS + timedelta(days=1))
+    await db_session.commit()
+
+    assert await _keys(db_session, _playback_user_filter(bob, bob_profile)) == {"bob-history"}
+    assert await _keys(db_session, _playback_user_filter(carl, carl_profile)) == {"after-rename"}
