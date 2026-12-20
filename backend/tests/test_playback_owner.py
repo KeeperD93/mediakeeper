@@ -157,6 +157,10 @@ async def test_a_shared_emby_id_only_gives_each_profile_its_own_name(db_session)
     _play(db_session, "emby-bob", "Bob", "bob-history")
     _play(db_session, "emby-bob", "Carl", "after-rename", CHRISTMAS + timedelta(days=1))
     _play(db_session, "emby-carl-gone", "Carl", "carl-own", CHRISTMAS + timedelta(days=2))
+    # A third name on the shared id answers for neither holder: a linked id leaves no
+    # room for a login's own claim, so this row is read by nobody — which is why
+    # ``user_import.find_account_for_emby_user`` pays nobody for it.
+    _play(db_session, "emby-bob", "Zoe", "nobody-at-all", CHRISTMAS + timedelta(days=3))
     _pause(db_session, "emby-bob", "Bob", "bob-history")
     _pause(db_session, "emby-bob", "Carl", "after-rename")
     await db_session.commit()
