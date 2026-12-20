@@ -26,6 +26,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Tableau de bord — widget du classement aligné sur la page Classement.
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
+- Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 
