@@ -3688,7 +3688,9 @@
         "chatMessageReported": "Message signalé par {from} : \"{excerpt}\"",
         "adminMessage": "Message admin : \"{title}\"",
         "listCopied": "Quelqu'un a copié une de vos listes",
-        "listContributorAdded": "Vous avez été ajouté comme contributeur à une liste"
+        "listContributorAdded": "Vous avez été ajouté comme contributeur à une liste",
+        "achievementUnlocked": "Trophée débloqué : \"{name}\"",
+        "levelUp": "Vous avez atteint le niveau {level} !"
       }
     },
     "mkCalendar": {

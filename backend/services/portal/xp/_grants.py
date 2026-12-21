@@ -197,6 +197,12 @@ async def _credit_locked(
     level = level_from_xp(total)
     leveled_up = level > (profile.level or MIN_LEVEL)
     profile.xp, profile.level = total, level
+    if leveled_up:
+        # Imported here: the bell reaches back into the profile and the push
+        # chain, and this module is read by the ledger alone.
+        from services.portal.progress_notifications import notify_level_up
+
+        await notify_level_up(db, user_id, level)
     await db.commit()
     logger.info("[XP] granted %s XP to user=%s for %s ref=%s", xp, user_id, action, reference)
     return {"action": action, "xp": xp, "total_xp": total, "level": level, "leveled_up": leveled_up}

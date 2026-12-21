@@ -204,6 +204,13 @@ async function onClick(n) {
     router.push({ name: PORTAL_TAB.LISTS })
     return
   }
+  // Progression notifs open the member's own profile, where the trophy wall
+  // and the level bar live; neither has a page of its own to deep-link to.
+  if (n.type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED || n.type === NOTIF_TYPE.LEVEL_UP) {
+    close()
+    router.push({ name: PORTAL_TAB.ME })
+    return
+  }
   const eid = p.event_id
   if (!eid) return
   // Room-open notif jumps directly to the cinema room. Everything

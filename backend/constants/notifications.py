@@ -15,10 +15,12 @@ __all__ = [
     "FAMILY_LISTS",
     "FAMILY_ORDER",
     "FAMILY_PARTIES",
+    "FAMILY_PROGRESS",
     "FAMILY_REQUESTS",
     "FAMILY_SERVER",
     "FAMILY_STAFF",
     "FAMILY_TICKETS",
+    "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
     "NOTIF_CHAT_MESSAGE_REPORTED",
     "NOTIF_EVENT_ACCEPTED",
@@ -27,6 +29,7 @@ __all__ = [
     "NOTIF_EVENT_INVITATION",
     "NOTIF_EVENT_MODIFIED",
     "NOTIF_EVENT_REMOVED",
+    "NOTIF_LEVEL_UP",
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
     "NOTIF_REQUEST_APPROVED",
@@ -55,12 +58,15 @@ NOTIF_CHAT_MESSAGE_REPORTED: Final[str] = "chat_message_reported"
 NOTIF_ADMIN_MESSAGE: Final[str] = "admin_message"
 NOTIF_LIST_COPIED: Final[str] = "list_copied"
 NOTIF_LIST_CONTRIBUTOR_ADDED: Final[str] = "list_contributor_added"
+NOTIF_ACHIEVEMENT_UNLOCKED: Final[str] = "achievement_unlocked"
+NOTIF_LEVEL_UP: Final[str] = "level_up"
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
 FAMILY_REQUESTS: Final[str] = "requests"
 FAMILY_TICKETS: Final[str] = "tickets"
 FAMILY_PARTIES: Final[str] = "parties"
+FAMILY_PROGRESS: Final[str] = "progress"
 FAMILY_LISTS: Final[str] = "lists"
 FAMILY_SERVER: Final[str] = "server"
 FAMILY_STAFF: Final[str] = "staff"
@@ -70,6 +76,7 @@ FAMILY_ORDER: Final[tuple[str, ...]] = (
     FAMILY_TICKETS,
     FAMILY_PARTIES,
     FAMILY_LISTS,
+    FAMILY_PROGRESS,
     FAMILY_SERVER,
     FAMILY_STAFF,
 )
@@ -105,6 +112,8 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
+    NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
+    NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),

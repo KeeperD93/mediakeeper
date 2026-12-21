@@ -67,3 +67,29 @@ describe('NotificationBell — request notifications', () => {
     },
   )
 })
+
+describe('NotificationBell — progression notifications', () => {
+  beforeEach(() => {
+    mocks.push.mockClear()
+    mocks.apiPost.mockResolvedValue({})
+  })
+
+  it.each(['achievement_unlocked', 'level_up'])('%s opens the member own profile', async type => {
+    mocks.apiGet.mockResolvedValue({
+      items: [{ id: 1, type, read: true, created_at: null, payload: { level: 2 } }],
+      unread: 0,
+      has_more: false,
+      next_cursor: null,
+    })
+    const w = buildBell()
+    await flushPromises()
+
+    await w.get('.pt-bell').trigger('click')
+    await flushPromises()
+    document.querySelector('.pt-bell-item').click()
+    await flushPromises()
+
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'portal-me' })
+    w.unmount()
+  })
+})

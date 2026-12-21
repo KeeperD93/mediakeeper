@@ -7,6 +7,8 @@ import {
   MessageSquare,
   Target,
   TicketCheck,
+  TrendingUp,
+  Trophy,
 } from 'lucide-vue-next'
 import { NOTIF_TYPE } from '@/constants/notifications'
 import { localizedDate } from '@/utils/datetime'
@@ -18,6 +20,8 @@ import { localizedDate } from '@/utils/datetime'
  */
 export function iconComponentForNotification(type) {
   if (!type) return Bell
+  if (type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED) return Trophy
+  if (type === NOTIF_TYPE.LEVEL_UP) return TrendingUp
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -83,6 +87,14 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.listCopied')
     case NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED:
       return t('portal.notifications.tpl.listContributorAdded')
+    // The trophy's own name is an i18n key, read in the reader's language
+    // rather than frozen in the payload when it was unlocked.
+    case NOTIF_TYPE.ACHIEVEMENT_UNLOCKED:
+      return t('portal.notifications.tpl.achievementUnlocked', {
+        name: p.name_key ? t(p.name_key) : '?',
+      })
+    case NOTIF_TYPE.LEVEL_UP:
+      return t('portal.notifications.tpl.levelUp', { level: p.level ?? '?' })
     default:
       return n.type
   }

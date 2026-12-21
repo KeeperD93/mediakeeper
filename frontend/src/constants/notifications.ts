@@ -18,6 +18,8 @@ export const NOTIF_TYPE = Object.freeze({
   ADMIN_MESSAGE: 'admin_message',
   LIST_COPIED: 'list_copied',
   LIST_CONTRIBUTOR_ADDED: 'list_contributor_added',
+  ACHIEVEMENT_UNLOCKED: 'achievement_unlocked',
+  LEVEL_UP: 'level_up',
 } as const)
 
 export type NotifType = (typeof NOTIF_TYPE)[keyof typeof NOTIF_TYPE]

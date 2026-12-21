@@ -3,6 +3,8 @@ import pytest
 from sqlalchemy import select
 
 from constants.notifications import (
+    FAMILY_ORDER,
+    FAMILY_STAFF,
     NOTIF_ADMIN_MESSAGE,
     NOTIF_EVENT_INVITATION,
     NOTIF_REQUEST_AVAILABLE,
@@ -49,7 +51,12 @@ async def test_a_member_reads_their_lines_with_the_defaults(client, db_session):
 
     assert r.status_code == 200, r.text
     body = r.json()
-    assert [f["key"] for f in body["families"]] == ["requests", "tickets", "parties", "lists", "server"]
+    # Every family but the team's, in the catalogue's own order: a family added
+    # later belongs here without this test being rewritten, and one that holds
+    # nothing but team lines would show up as a gap.
+    assert [f["key"] for f in body["families"]] == [
+        family for family in FAMILY_ORDER if family != FAMILY_STAFF
+    ]
     assert _line(body, NOTIF_REQUEST_AVAILABLE) == {
         "kind": NOTIF_REQUEST_AVAILABLE,
         "enabled": True,

@@ -83,4 +83,25 @@ describe('labelForNotification', () => {
   it('still falls back to the raw type for a genuinely unknown event', () => {
     expect(labelForNotification({ type: 'totally_unknown' }, t)).toBe('totally_unknown')
   })
+
+  it('reads the trophy name as a key, in the reader of the day language', () => {
+    const spy = vi.fn(key => (key === 'portal.achievements.requester' ? 'Demandeur' : key))
+
+    labelForNotification(
+      { type: 'achievement_unlocked', payload: { name_key: 'portal.achievements.requester' } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.achievementUnlocked', {
+      name: 'Demandeur',
+    })
+  })
+
+  it('names the level it was reached at', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'level_up', payload: { level: 12 } }, spy)
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.levelUp', { level: 12 })
+  })
 })
