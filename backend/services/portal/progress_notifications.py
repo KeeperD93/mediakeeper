@@ -4,15 +4,11 @@ One home for the family, so the systems that know the event — the trophy
 runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
-import logging
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED, NOTIF_LEVEL_UP
 from models.portal.achievement import UserAchievement
 from services.portal import notifications as notifs
-
-logger = logging.getLogger("mediakeeper.portal.progress_notifications")
 
 
 async def notify_unlocks(
@@ -32,11 +28,12 @@ async def notify_unlocks(
     for achievement_id, row in ua_map.items():
         if not row.unlocked or row.notified:
             continue
-        name_key = names.get(achievement_id)
-        if name_key is None:
-            # A row whose trophy left the catalogue: nothing to name it with.
-            continue
-        await notifs.create(db, user_id, NOTIF_ACHIEVEMENT_UNLOCKED, {"name_key": name_key})
+        await notifs.create(
+            db,
+            user_id,
+            NOTIF_ACHIEVEMENT_UNLOCKED,
+            {"name_key": names[achievement_id]},
+        )
         row.notified = True
         told += 1
     return told
