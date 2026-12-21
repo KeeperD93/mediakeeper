@@ -3695,7 +3695,8 @@
         "levelUp": "Vous avez atteint le niveau {level} !",
         "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})",
         "leaderboardTop3": "Vous êtes dans le top 3 du classement du mois, à la place {rank}.",
-        "leaderboardMonth": "Classement du mois terminé : vous finissez à la place {rank} avec {xp} XP."
+        "leaderboardMonth": "Classement du mois terminé : vous finissez à la place {rank} avec {xp} XP.",
+        "streakAtRisk": "Votre série de {days} jours s'arrête ce soir si vous ne regardez rien."
       }
     },
     "mkCalendar": {

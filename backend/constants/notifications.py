@@ -38,6 +38,7 @@ __all__ = [
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
+    "NOTIF_STREAK_AT_RISK",
     "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
     "NOTIF_TICKET_RESOLVED",
@@ -67,6 +68,7 @@ NOTIF_LEVEL_UP: Final[str] = "level_up"
 NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
 NOTIF_LEADERBOARD_TOP3: Final[str] = "leaderboard_top3"
 NOTIF_LEADERBOARD_MONTH: Final[str] = "leaderboard_month"
+NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
@@ -129,6 +131,8 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
     NOTIF_LEADERBOARD_TOP3: Situation(FAMILY_PROGRESS),
     NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
+    # Off by default: a run of days is a game, not everybody's.
+    NOTIF_STREAK_AT_RISK: Situation(FAMILY_PROGRESS, default_on=False),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),

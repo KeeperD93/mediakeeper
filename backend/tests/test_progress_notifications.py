@@ -10,18 +10,23 @@ from constants.notifications import (
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
+    NOTIF_STREAK_AT_RISK,
     NOTIF_XP_BOOST_STARTED,
 )
+from models.playback_stats import PlaybackSession
 from models.portal.achievement import UserAchievement
 from models.portal.event import MKNotification
+from models.portal.notification_settings import UserNotificationSettings
 from models.portal.request import MediaRequest
 from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
+from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.progress_notifications import (
     announce_month_recap,
     announce_started_boosts,
     announce_top3_entries,
+    warn_streaks_about_to_break,
 )
 from services.portal.xp import grant_xp, xp_for_level
 from services.settings import get_setting, set_setting
@@ -346,3 +351,122 @@ async def test_this_month_activity_is_not_last_month_ranking(db_session):
     await announce_month_recap(db_session)
 
     assert await _bell(db_session, player.id, NOTIF_LEADERBOARD_MONTH) == []
+
+
+def _zone_where_local_hour_is(hour: int):
+    """A real zone whose clock reads ``hour`` right now, so the evening window
+    is exercised through the instance's own setting rather than a frozen clock."""
+    from zoneinfo import ZoneInfo
+
+    shift = (hour - datetime.now(timezone.utc).hour) % 24
+    # ``Etc/GMT-5`` is UTC+5: the sign reads the other way round there.
+    name = f"Etc/GMT-{shift}" if shift <= 14 else f"Etc/GMT+{24 - shift}"
+    return name, ZoneInfo(name)
+
+
+async def _player_who_watched(
+    db_session, username: str, zone, days_ago: list[int], *, asked: bool = True
+):
+    """A player with a day of watching behind them for each of ``days_ago``.
+
+    The warning is off until a member asks for it, so ``asked`` writes that
+    choice: a test that leaves it out is testing the default, not the rule.
+    """
+    user, profile = await make_portal_user(
+        db_session, username=username, display_name=username
+    )
+    now_local = datetime.now(zone)
+    for back in days_ago:
+        # Midday of that day, local: far from any midnight the zone could move.
+        day = (now_local - timedelta(days=back)).replace(hour=12, minute=0, second=0, microsecond=0)
+        started = day.astimezone(timezone.utc)
+        db_session.add(
+            PlaybackSession(
+                session_key=f"{username}-{back}",
+                user_id=profile.emby_user_id,
+                user_name=username,
+                item_id=f"item-{back}",
+                item_name="Test Movie",
+                item_type="Movie",
+                library_name="Movies",
+                started_at=started,
+                last_seen_at=started + timedelta(minutes=45),
+                ended_at=started + timedelta(minutes=45),
+                is_active=False,
+                watched_seconds=2700,
+                watched_by_hour={started.strftime("%Y-%m-%dT%H"): 2700},
+            )
+        )
+    if asked:
+        db_session.add(
+            UserNotificationSettings(
+                user_id=user.id, situations={NOTIF_STREAK_AT_RISK: True}
+            )
+        )
+    await db_session.commit()
+    return user
+
+
+@pytest.mark.asyncio
+async def test_nobody_is_warned_who_never_asked_to_be(db_session):
+    name, zone = _zone_where_local_hour_is(21)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, name)
+    player = await _player_who_watched(db_session, "alice", zone, [1, 2, 3], asked=False)
+
+    assert await warn_streaks_about_to_break(db_session) == 0
+    assert await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK) == []
+
+
+@pytest.mark.asyncio
+async def test_a_run_of_days_at_stake_is_told_in_the_evening(db_session):
+    name, zone = _zone_where_local_hour_is(21)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, name)
+    player = await _player_who_watched(db_session, "alice", zone, [1, 2, 3])
+
+    assert await warn_streaks_about_to_break(db_session) == 1
+
+    rows = await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK)
+    assert len(rows) == 1
+    assert rows[0].payload == {"days": 3}
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_said_before_the_evening(db_session):
+    name, zone = _zone_where_local_hour_is(10)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, name)
+    player = await _player_who_watched(db_session, "alice", zone, [1, 2, 3])
+
+    assert await warn_streaks_about_to_break(db_session) == 0
+    assert await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK) == []
+
+
+@pytest.mark.asyncio
+async def test_a_day_already_watched_is_no_run_at_stake(db_session):
+    name, zone = _zone_where_local_hour_is(21)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, name)
+    player = await _player_who_watched(db_session, "alice", zone, [0, 1, 2, 3])
+
+    assert await warn_streaks_about_to_break(db_session) == 0
+    assert await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK) == []
+
+
+@pytest.mark.asyncio
+async def test_a_run_too_short_to_be_worth_saving_says_nothing(db_session):
+    name, zone = _zone_where_local_hour_is(21)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, name)
+    player = await _player_who_watched(db_session, "alice", zone, [1, 2])
+
+    assert await warn_streaks_about_to_break(db_session) == 0
+    assert await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK) == []
+
+
+@pytest.mark.asyncio
+async def test_the_warning_goes_out_once_a_day(db_session):
+    name, zone = _zone_where_local_hour_is(21)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, name)
+    player = await _player_who_watched(db_session, "alice", zone, [1, 2, 3])
+
+    await warn_streaks_about_to_break(db_session)
+    assert await warn_streaks_about_to_break(db_session) == 0
+
+    assert len(await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK)) == 1

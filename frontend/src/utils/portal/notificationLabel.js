@@ -1,5 +1,6 @@
 import {
   Bell,
+  Flame,
   Medal,
   Film,
   Flag,
@@ -26,6 +27,7 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED) return Trophy
   if (type === NOTIF_TYPE.LEVEL_UP) return TrendingUp
   if (type === NOTIF_TYPE.XP_BOOST_STARTED) return Zap
+  if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
@@ -105,6 +107,8 @@ export function labelForNotification(n, t) {
         name: p.name ?? '?',
         multiplier: p.multiplier ?? '?',
       })
+    case NOTIF_TYPE.STREAK_AT_RISK:
+      return t('portal.notifications.tpl.streakAtRisk', { days: p.days ?? '?' })
     case NOTIF_TYPE.LEADERBOARD_TOP3:
       return t('portal.notifications.tpl.leaderboardTop3', { rank: p.rank ?? '?' })
     case NOTIF_TYPE.LEADERBOARD_MONTH:

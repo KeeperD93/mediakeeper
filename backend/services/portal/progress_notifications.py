@@ -4,6 +4,7 @@ One home for the family, so the systems that know the event — the trophy
 runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
+import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -16,6 +17,7 @@ from constants.notifications import (
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
+    NOTIF_STREAK_AT_RISK,
     NOTIF_XP_BOOST_STARTED,
 )
 from models.portal.achievement import UserAchievement
@@ -30,8 +32,15 @@ from services.portal._leaderboard_helpers import (
     excluded_from_leaderboard,
 )
 from services.portal._leaderboard_periods import period_bounds
+from services.portal.achievements_utils import _build_playback_user_filter
+from services.portal.exclusions import get_exclusion_filters
+from services.portal.play_streak import current_streak
+from services.portal.streak_pauses import load_paused_days
+from services.portal.watch_days import load_watch_days
 from services.portal.xp import EARNING_ACCOUNT
 from services.settings import get_setting, set_setting
+
+logger = logging.getLogger("mediakeeper.portal.progress_notifications")
 
 
 async def notify_unlocks(
@@ -105,9 +114,10 @@ async def announce_started_boosts(db: AsyncSession) -> int:
 
     members = await _earning_members(db)
     told = 0
+    reached = 0
     for boost in boosts:
         if members:
-            await notifs.create_many(
+            reached += await notifs.create_many(
                 db,
                 members,
                 NOTIF_XP_BOOST_STARTED,
@@ -118,6 +128,7 @@ async def announce_started_boosts(db: AsyncSession) -> int:
         boost.announced_at = now
         told += 1
     await db.commit()
+    logger.info("[PROGRESS] %d boost(s) announced to %d reader(s)", told, reached)
     return told
 
 
@@ -157,8 +168,8 @@ async def announce_top3_entries(db: AsyncSession) -> int:
     for rank, (user_id, _xp) in enumerate(ranking[:TOP_RANKS], start=1):
         if await _told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
             continue
-        await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank})
-        told += 1
+        if await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank}):
+            told += 1
     if told:
         await db.commit()
     return told
@@ -192,14 +203,58 @@ async def announce_month_recap(db: AsyncSession) -> int:
     )
     told = 0
     for rank, (user_id, total_xp) in enumerate(ranking, start=1):
-        await notifs.create(
+        if await notifs.create(
             db,
             user_id,
             NOTIF_LEADERBOARD_MONTH,
             {"rank": rank, "xp": int(total_xp or 0)},
-        )
-        told += 1
+        ):
+            told += 1
     # Marked whatever the ranking held: an empty month is a month gone by.
     await set_setting(db, LEADERBOARD_RECAP_MONTH_SETTING, tag)
     await db.commit()
+    return told
+
+
+# From what hour of the instance's evening a run of days is worth saving, and
+# how long a run has to be before its owner is told it is at stake.
+STREAK_WARNING_HOUR = 20
+STREAK_WARNING_FLOOR = 3
+
+
+async def warn_streaks_about_to_break(db: AsyncSession) -> int:
+    """Tell whoever has a run of days going and nothing watched today yet.
+
+    Held until the evening of the instance's own clock: a run breaks at
+    midnight, and there is no point saying so at dawn, nor waking anybody at
+    two. Once a day per member, so the pass that runs every hour after that
+    adds nothing. A pass that only gets to run late still warns — late is
+    better than never, the run being lost either way at midnight.
+    """
+    zone = await get_instance_zone(db)
+    now_local = datetime.now(zone)
+    if now_local.hour < STREAK_WARNING_HOUR:
+        return 0
+    today = now_local.date()
+    since = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    excluded = await get_exclusion_filters(db)
+    paused = await load_paused_days(db)
+
+    told = 0
+    for user_id in await _earning_members(db):
+        played = await _build_playback_user_filter(db, user_id)
+        if played is None:
+            continue
+        days = await load_watch_days(db, (played, *excluded), zone)
+        if today in days:
+            continue
+        run = current_streak(days, today, paused)
+        if run < STREAK_WARNING_FLOOR:
+            continue
+        if await _told_since(db, user_id, NOTIF_STREAK_AT_RISK, since):
+            continue
+        if await notifs.create(db, user_id, NOTIF_STREAK_AT_RISK, {"days": run}):
+            told += 1
+    if told:
+        await db.commit()
     return told

@@ -23,6 +23,7 @@ export const NOTIF_TYPE = Object.freeze({
   XP_BOOST_STARTED: 'xp_boost_started',
   LEADERBOARD_TOP3: 'leaderboard_top3',
   LEADERBOARD_MONTH: 'leaderboard_month',
+  STREAK_AT_RISK: 'streak_at_risk',
 } as const)
 
 export type NotifType = (typeof NOTIF_TYPE)[keyof typeof NOTIF_TYPE]

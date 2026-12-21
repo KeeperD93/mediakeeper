@@ -109,6 +109,14 @@ describe('labelForNotification', () => {
     expect(String(params.xp)).toMatch(/1.240/)
   })
 
+  it('names how many days a run at stake has behind it', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'streak_at_risk', payload: { days: 12 } }, spy)
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.streakAtRisk', { days: 12 })
+  })
+
   it('names the rank of a top three standing', () => {
     const spy = vi.fn(key => key)
 

@@ -206,7 +206,11 @@ async function onClick(n) {
   }
   // Progression notifs open the member's own profile, where the trophy wall
   // and the level bar live; neither has a page of its own to deep-link to.
-  if (n.type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED || n.type === NOTIF_TYPE.LEVEL_UP) {
+  if (
+    n.type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED ||
+    n.type === NOTIF_TYPE.LEVEL_UP ||
+    n.type === NOTIF_TYPE.STREAK_AT_RISK
+  ) {
     close()
     router.push({ name: PORTAL_TAB.ME })
     return

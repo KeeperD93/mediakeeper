@@ -101,11 +101,13 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
         announce_month_recap,
         announce_started_boosts,
         announce_top3_entries,
+        warn_streaks_about_to_break,
     )
 
     await announce_started_boosts(db)
     await announce_month_recap(db)
     await announce_top3_entries(db)
+    await warn_streaks_about_to_break(db)
 
 
 async def _handler_expire_users(db: AsyncSession) -> None:
