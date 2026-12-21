@@ -16,6 +16,7 @@ from services.portal import daily_digest_account as account
 from services.portal import daily_digest_sources as sources
 from services.portal._leaderboard_helpers import build_entry
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.xp import FLOOR_ADJUSTMENT_ACTION
 from tests._portal_profile_helpers import make_portal_user
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -116,6 +117,27 @@ async def test_the_xp_of_yesterday_follows_the_days_of_the_instance(db_session):
     assert await account.xp_yesterday(db_session, alice.id, now=now, zone=PARIS) == 15
     assert await account.xp_yesterday(db_session, alice.id, now=now, zone=UTC) == 1005
     assert await account.xp_yesterday(db_session, 99999, now=now, zone=PARIS) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_floor_adjustment_is_not_greeted_as_a_gain(db_session):
+    """It balances a removal the 0 floor cut short; the player earned nothing."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    now = datetime(2026, 11, 4, 10, 0, tzinfo=UTC)
+    yesterday = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
+    db_session.add_all([
+        XpLedger(
+            user_id=alice.id, action="test_action", reference="ref-kept", xp=5,
+            created_at=yesterday,
+        ),
+        XpLedger(
+            user_id=alice.id, action=FLOOR_ADJUSTMENT_ACTION, reference="ref-floor", xp=30,
+            created_at=yesterday,
+        ),
+    ])
+    await db_session.commit()
+
+    assert await account.xp_yesterday(db_session, alice.id, now=now, zone=PARIS) == 5
 
 
 def test_a_ranking_row_carries_the_avatar_frame():
