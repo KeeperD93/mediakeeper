@@ -23,6 +23,9 @@ async def notify_unlocks(
     after an unlock would otherwise leave that trophy announced to nobody, the
     next run no longer seeing it as new. ``notified`` is what the bell has
     already said, so the catch-up happens on its own and nothing is said twice.
+
+    ``names`` holds the i18n key of every trophy in the catalogue: a row cannot
+    point at one that left it, the database deleting those rows along with it.
     """
     told = 0
     for achievement_id, row in ua_map.items():
