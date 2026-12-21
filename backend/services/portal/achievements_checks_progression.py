@@ -10,7 +10,7 @@ from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from models.portal.event import MKEvent
+from models.portal.event import EventStatus, MKEvent, MKEventInvitation
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.social import (
@@ -160,9 +160,26 @@ async def check_progression(
 
     # --- events_created ---
     if "events_created" in by_type:
+        # Only the evenings that happened: a cancelled one never counts, and at least
+        # one member other than the host must have taken a seat in the room. A seat
+        # outlives the heartbeat, so it is the durable trace of someone having come,
+        # where ``last_seen_at`` lapses as soon as the tab closes.
+        a_guest_took_a_seat = (
+            select(MKEventInvitation.id)
+            .where(
+                MKEventInvitation.event_id == MKEvent.id,
+                MKEventInvitation.user_id != user_id,
+                MKEventInvitation.seat_index.isnot(None),
+            )
+            .exists()
+        )
         val = (await db.execute(
             select(func.count(MKEvent.id))
-            .where(MKEvent.creator_user_id == user_id)
+            .where(
+                MKEvent.creator_user_id == user_id,
+                MKEvent.status != EventStatus.CANCELLED.value,
+                a_guest_took_a_seat,
+            )
         )).scalar() or 0
         await _apply("events_created", val)
 

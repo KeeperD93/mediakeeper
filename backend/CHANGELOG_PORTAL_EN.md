@@ -34,6 +34,7 @@ This section intentionally has no date so it is not shown to users.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Organizer trophy — only counts evenings that happened with someone attending.
 
 ### Fixed
 - Home — the banner stays on its title for the whole trailer.
