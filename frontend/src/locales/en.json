@@ -2571,6 +2571,7 @@
           "achievement_unlocked": "Trophy unlocked",
           "surprise_used": "Surprise used",
           "admin_grant": "Admin grant",
+          "xp_floor_adjustment": "Floor adjustment",
           "achievementNamed": "Trophy « {name} » unlocked"
         },
         "notes": {

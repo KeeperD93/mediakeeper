@@ -32,6 +32,7 @@ from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     achievement_xp_reference,
     level_from_xp,
+    record_floor_adjustment,
 )
 
 from ._context import Context, ZoneCorrectionRefused, build_context, load_admin_gifts
@@ -39,6 +40,9 @@ from ._plan import PlayerPlan, plan_all, plan_player
 from ._summary import summarize
 
 logger = logging.getLogger("mediakeeper.portal.zone_correction")
+
+# Names this tool in the reference of the rows it leaves behind.
+ZONE_CORRECTION_ORIGIN = "zone_correction"
 
 BACKUP_LABEL = "zone_correction"
 # Shared with the watch XP recalculation: one of them at a time.
@@ -145,12 +149,18 @@ async def _apply_player(
     profile.level = level_from_xp(profile.xp)
     for column, value in plan.decorations.items():
         setattr(profile, column, value)
+    adjustment = await record_floor_adjustment(
+        db, user_id, xp_before=plan.xp, xp_after=plan.xp_after,
+        ledger_delta=-plan.xp_removed, origin=ZONE_CORRECTION_ORIGIN,
+    )
     await record_audit(
         db, target_user_id=user_id, action=ACTION_DEBUG_ZONE_CORRECTION_PLAYER,
         payload={
             "removed": sorted(plan.direct),
             "cascade": sorted(plan.cascade),
             "xp_removed": plan.xp - plan.xp_after,
+            # Only when the floor played: an ordinary write says nothing of it.
+            **({"floor_adjustment": adjustment} if adjustment else {}),
             "xp": [plan.xp, plan.xp_after],
             "level": [plan.level, profile.level],
             "decorations": sorted(plan.decorations),

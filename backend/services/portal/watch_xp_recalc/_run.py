@@ -37,7 +37,7 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_WATCH_XP_RECALC_PLAYER,
 )
 from services.portal.recalc_lock import RECALC_LOCK
-from services.portal.xp import level_from_xp, locked_profile
+from services.portal.xp import level_from_xp, locked_profile, record_floor_adjustment
 
 from ._context import build_context
 from ._months import month_changes
@@ -47,6 +47,8 @@ from ._summary import fingerprint, summarize
 logger = logging.getLogger("mediakeeper.portal.watch_xp_recalc")
 
 BACKUP_LABEL = "watch_xp_recalc"
+# Names this tool in the reference of the rows it leaves behind.
+RECALC_ORIGIN = "watch_xp_recalc"
 
 
 class WatchXpRecalcRefused(CodedError):
@@ -99,13 +101,20 @@ async def _write_player(db: AsyncSession, plan: PlayerPlan, profile: UserProfile
         for t in plan.inserted
     )
     xp, level = profile.xp or 0, profile.level
-    profile.xp = max(0, xp - sum(row.xp for row in taken) + sum(t.xp for t in plan.inserted))
+    moved = sum(t.xp for t in plan.inserted) - sum(row.xp for row in taken)
+    profile.xp = max(0, xp + moved)
     profile.level = level_from_xp(profile.xp)
+    adjustment = await record_floor_adjustment(
+        db, plan.user_id, xp_before=xp, xp_after=profile.xp,
+        ledger_delta=moved, origin=RECALC_ORIGIN,
+    )
     await record_audit(
         db, target_user_id=plan.user_id, action=ACTION_DEBUG_WATCH_XP_RECALC_PLAYER,
         payload={
             "xp": [xp, profile.xp],
             "level": [level, profile.level],
+            # Only when the floor played: an ordinary write says nothing of it.
+            **({"floor_adjustment": adjustment} if adjustment else {}),
             "undo": {
                 "deleted": [
                     {"action": row.action, "reference": row.reference, "xp": row.xp, "created_at": _iso(row.created_at)}

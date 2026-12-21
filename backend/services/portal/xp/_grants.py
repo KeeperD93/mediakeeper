@@ -54,6 +54,10 @@ ACTIVITY_XP_ACTIONS = ("watch_movie", "watch_episode", "daily_login", "request_c
 # A trophy adds one ledger row, found again under this action and its reference.
 ACHIEVEMENT_XP_ACTION = "achievement_unlocked"
 
+# What carries the XP a clamped removal could not take (``record_floor_adjustment``).
+# Not earnable, so it is absent from XP_TABLE and from the boostable actions.
+FLOOR_ADJUSTMENT_ACTION = "xp_floor_adjustment"
+
 
 def achievement_xp_reference(achievement_id: str) -> str:
     return f"ach:{achievement_id}"
@@ -89,6 +93,36 @@ async def locked_profile(db: AsyncSession, user_id: int) -> UserProfile | None:
         .with_for_update()
         .execution_options(populate_existing=True)
     )).scalar_one_or_none()
+
+
+async def record_floor_adjustment(
+    db: AsyncSession, user_id: int, *, xp_before: int, xp_after: int, ledger_delta: int,
+    origin: str,
+) -> int:
+    """Keep the ledger sum equal to the profile's XP after a clamped write.
+
+    ``ledger_delta`` is what the rows the caller wrote and deleted add up to. A
+    profile cannot fall below 0, so a removal can take less from it than those
+    rows say; the gap then needs a row of its own, or the ledger reads a total
+    the player never had. Returns what it recorded, 0 when the floor stayed out
+    of the way.
+
+    The caller holds the profile, writes it first and commits: this only adds the
+    row, in the profile-then-ledger order every XP writer follows.
+    """
+    adjustment = (xp_after - xp_before) - ledger_delta
+    if not adjustment:
+        return 0
+    db.add(XpLedger(
+        user_id=user_id,
+        action=FLOOR_ADJUSTMENT_ACTION,
+        reference=f"{datetime.now(UTC).timestamp()}:{origin}",
+        xp=adjustment,
+    ))
+    logger.info(
+        "[XP] floor adjustment of %s XP for user=%s, from %s", adjustment, user_id, origin,
+    )
+    return adjustment
 
 
 async def _refused(db: AsyncSession) -> None:

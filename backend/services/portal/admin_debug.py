@@ -33,11 +33,14 @@ from services.portal.xp import (
     level_floor_xp,
     level_from_xp,
     locked_profile,
+    record_floor_adjustment,
 )
 
 logger = logging.getLogger("mediakeeper.portal.admin_debug")
 
 ADMIN_GRANT_ACTION = "admin_grant"
+# Names this tool in the reference of the rows it leaves behind.
+ADMIN_RESET_ALL_ORIGIN = "reset_achievement_for_all"
 
 
 async def admin_grant_xp(
@@ -267,8 +270,13 @@ async def admin_reset_achievement_for_all(
 
     rebuilt = 0
     for profile in filter(None, profiles):
-        profile.xp = max(0, (profile.xp or 0) - int(taken.get(profile.user_id) or 0))
+        before, removed = profile.xp or 0, int(taken.get(profile.user_id) or 0)
+        profile.xp = max(0, before - removed)
         profile.level = level_from_xp(profile.xp)
+        await record_floor_adjustment(
+            db, profile.user_id, xp_before=before, xp_after=profile.xp,
+            ledger_delta=-removed, origin=ADMIN_RESET_ALL_ORIGIN,
+        )
         rebuilt += 1
 
     # Multi-user mutation → no single target_user_id; the counts in the

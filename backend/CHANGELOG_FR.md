@@ -33,6 +33,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 
 ### Fixed
+- Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
