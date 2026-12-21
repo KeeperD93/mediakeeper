@@ -60,13 +60,14 @@ describe('useParamsSecurity', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('loads both lists, failures only by default', async () => {
+  it('loads both lists and the transport state, failures only by default', async () => {
     const s = useParamsSecurity()
     await s.refresh()
 
     expect(getUrls()).toEqual([
       '/api/security/blocks',
       '/api/security/attempts?limit=100&only_failures=true',
+      '/api/security/transport',
     ])
     expect(s.blocks.value).toEqual(BLOCKS.items)
     expect(s.attempts.value).toEqual(ATTEMPTS.items)
@@ -170,6 +171,7 @@ describe('useParamsSecurity', () => {
     expect(getUrls()).toEqual([
       '/api/security/blocks',
       '/api/security/attempts?limit=100&only_failures=true',
+      '/api/security/transport',
     ])
     expect(s.busy.value).toBe(false)
   })
@@ -204,7 +206,7 @@ describe('useParamsSecurity', () => {
 
     expect(await s.unblock({ id: 7 })).toBe(true)
     expect(mocks.showToast).not.toHaveBeenCalled()
-    expect(getUrls()).toHaveLength(2)
+    expect(getUrls()).toHaveLength(3)
   })
 
   it('names a refused block with its own text, else the action that failed', async () => {
@@ -253,17 +255,22 @@ describe('useParamsSecurity', () => {
     s.startAutoRefresh()
     s.startAutoRefresh()
 
+    // Three calls on the first run: the two lists and the transport state, which is
+    // read once and then left alone — the next run reloads the two lists only.
     await vi.advanceTimersByTimeAsync(15000)
-    expect(mocks.apiGet).toHaveBeenCalledTimes(2)
+    expect(mocks.apiGet).toHaveBeenCalledTimes(3)
+
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(mocks.apiGet).toHaveBeenCalledTimes(5)
 
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     await vi.advanceTimersByTimeAsync(15000)
-    expect(mocks.apiGet).toHaveBeenCalledTimes(2)
+    expect(mocks.apiGet).toHaveBeenCalledTimes(5)
     hidden.mockRestore()
 
     s.stopAutoRefresh()
     await vi.advanceTimersByTimeAsync(45000)
-    expect(mocks.apiGet).toHaveBeenCalledTimes(2)
+    expect(mocks.apiGet).toHaveBeenCalledTimes(5)
   })
 
   it('labels scopes and reasons, and keeps a typed reason as is', () => {
