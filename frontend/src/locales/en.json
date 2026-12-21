@@ -1672,6 +1672,10 @@
     "passwordTitle": "Password",
     "passwordDesc": "Change the admin account password.",
     "security": {
+      "transportTitle": "Unencrypted access",
+      "transportBody": "This page answered without encryption: on this network, members' sign-in credentials travel readable, and the session cookie goes without its protection.",
+      "transportMode": "Nothing is blocked: a trusted local network stays a supported mode. The notice goes away as soon as the access runs over HTTPS.",
+      "transportGuide": "Set up encryption",
       "blocksTitle": "Active blocks",
       "attemptsTitle": "Recent attempts",
       "addBlock": "Block IP / user",

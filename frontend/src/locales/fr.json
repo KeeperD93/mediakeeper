@@ -1672,6 +1672,10 @@
     "passwordTitle": "Mot de passe",
     "passwordDesc": "Modifiez le mot de passe du compte admin.",
     "security": {
+      "transportTitle": "Accès non chiffré",
+      "transportBody": "Cette page a répondu sans chiffrement : sur ce réseau, les identifiants de connexion des membres circulent lisibles, et le cookie de session part sans sa protection.",
+      "transportMode": "Rien n'est bloqué : un réseau local de confiance reste un mode prévu. Le message disparaîtra dès que l'accès se fera en HTTPS.",
+      "transportGuide": "Mettre en place le chiffrement",
       "blocksTitle": "Blocages actifs",
       "attemptsTitle": "Tentatives récentes",
       "addBlock": "Bloquer IP / utilisateur",

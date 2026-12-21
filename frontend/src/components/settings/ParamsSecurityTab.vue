@@ -1,5 +1,7 @@
 <template>
   <div class="params-security">
+    <SecurityTransportNotice :transport="transport" />
+
     <SecurityPasswordForm @attempted="refresh()" />
 
     <SecurityBlocksSection
@@ -41,6 +43,7 @@
 <script setup>
 import { onActivated, onDeactivated, onUnmounted, ref } from 'vue'
 import { useParamsSecurity } from '@/composables/useParamsSecurity'
+import SecurityTransportNotice from './security/SecurityTransportNotice.vue'
 import SecurityPasswordForm from './security/SecurityPasswordForm.vue'
 import SecurityBlocksSection from './security/SecurityBlocksSection.vue'
 import SecurityAttemptsSection from './security/SecurityAttemptsSection.vue'
@@ -54,6 +57,7 @@ const {
   attempts,
   attemptsLoaded,
   attemptsFailed,
+  transport,
   onlyFailures,
   busy,
   displayIp,

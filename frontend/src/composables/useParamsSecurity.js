@@ -56,6 +56,13 @@ export function useParamsSecurity() {
     })
     return apiGet(`/api/security/attempts?${query}`)
   })
+  // How this very page reached the server. It cannot change while the tab is open, so
+  // it is read once and then left alone by the auto-refresh.
+  const transport = ref(null)
+  async function loadTransport() {
+    if (transport.value) return
+    transport.value = await apiGet('/api/security/transport')
+  }
   const busy = ref(false)
   let pendingRefreshes = 0
   let latestRefresh = 0
@@ -101,7 +108,11 @@ export function useParamsSecurity() {
   async function refresh({ silent = false } = {}) {
     const run = ++latestRefresh
     pendingRefreshes++
-    const results = await Promise.allSettled([blockList.load(), attemptList.load()])
+    const results = await Promise.allSettled([
+      blockList.load(),
+      attemptList.load(),
+      loadTransport(),
+    ])
     pendingRefreshes--
     const failure = results.find(r => r.status === 'rejected')
     // A newer refresh speaks for the lists: this one's outcome would mislead.
@@ -210,6 +221,7 @@ export function useParamsSecurity() {
     attempts: attemptList.items,
     attemptsLoaded: attemptList.loaded,
     attemptsFailed: attemptList.failed,
+    transport,
     onlyFailures,
     busy,
     displayIp,

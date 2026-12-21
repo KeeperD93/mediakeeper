@@ -46,36 +46,37 @@ describe('ParamsSecurityTab — kept alive by SettingsView', () => {
 
   it('loads both lists on first display, then every 15 s while shown', async () => {
     const { wrapper } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    // Three on the first display: the two lists and the transport state, read once.
+    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
 
     await vi.advanceTimersByTimeAsync(15000)
-    expect(apiGet).toHaveBeenCalledTimes(4)
+    expect(apiGet).toHaveBeenCalledTimes(5)
     wrapper.unmount()
   })
 
   it('stops refreshing while another tab is shown and reloads on return', async () => {
     const { wrapper, showSecurity } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
 
     showSecurity.value = false
     await nextTick()
     await vi.advanceTimersByTimeAsync(45000)
-    expect(apiGet).toHaveBeenCalledTimes(2)
+    expect(apiGet).toHaveBeenCalledTimes(3)
 
     showSecurity.value = true
     await nextTick()
     await flushPromises()
-    expect(apiGet).toHaveBeenCalledTimes(4)
+    expect(apiGet).toHaveBeenCalledTimes(5)
     wrapper.unmount()
   })
 
   it('stops refreshing once unmounted', async () => {
     const { wrapper } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
 
     wrapper.unmount()
     await vi.advanceTimersByTimeAsync(45000)
-    expect(apiGet).toHaveBeenCalledTimes(2)
+    expect(apiGet).toHaveBeenCalledTimes(3)
   })
 
   it('keeps the table on screen during a refresh', async () => {
@@ -95,7 +96,7 @@ describe('ParamsSecurityTab — kept alive by SettingsView', () => {
 
   it('closes the add-block dialog when the tab is left', async () => {
     const { wrapper, showSecurity } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
 
     const add = wrapper.findAll('button').find(b => b.text() === 'settings.security.addBlock')
     await add.trigger('click')
