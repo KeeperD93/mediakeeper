@@ -33,6 +33,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 
 ### Fixed
+- XP bonus — a bonus limited to a library holds after that library is renamed.
 - Player sheet — the XP history can no longer show a negative total.
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.

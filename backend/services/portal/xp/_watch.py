@@ -49,6 +49,9 @@ class WatchedTitle:
     # The Emby library the title was watched in, as the collector kept it; a bonus
     # limited to libraries needs it. None on a title whose library it never found.
     library_name: str | None = None
+    # Its id, kept since a rename of the library leaves the name behind. None on the
+    # titles recorded before it was kept: the name then answers for them.
+    library_id: str | None = None
 
     @classmethod
     def of(cls, done) -> "WatchedTitle":
@@ -57,6 +60,7 @@ class WatchedTitle:
             done.id, done.item_id, done.item_type, done.runtime_seconds, done.exclusive_seconds,
             assume_utc(at),  # SQLite drops the offset
             done.library_name,
+            done.library_id,
         )
 
 
@@ -100,7 +104,9 @@ async def grant_completion_xp(db: AsyncSession, user_id: int, title: WatchedTitl
     if not watch_xp_eligible(title) or not await account_earns(db, user_id):
         return None
     action = watch_action(title.item_type)
-    multiplier = await get_active_multiplier(db, action, title.completed_at, title.library_name)
+    multiplier = await get_active_multiplier(
+        db, action, title.completed_at, title.library_name, title.library_id,
+    )
     xp = boosted_watch_xp(title.runtime_seconds, multiplier)
 
     profile = await locked_profile(db, user_id)
