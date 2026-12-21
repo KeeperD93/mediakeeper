@@ -40,9 +40,20 @@ class Scheduler:
         self._running_tasks: set[str] = set()
         self._running_lock = asyncio.Lock()
         self._retry_step: dict[str, int] = {}  # key → consecutive failures
+        self._launched: set[asyncio.Task] = set()
 
     def is_task_running(self, key: str) -> bool:
         return key in self._running_tasks
+
+    def _launch(self, key: str) -> None:
+        """Start a run and hold its reference until it ends.
+
+        A task referenced by nothing can be collected while it runs, so a
+        scheduled run would vanish without a trace.
+        """
+        task = asyncio.create_task(self._run_task(key))
+        self._launched.add(task)
+        task.add_done_callback(self._launched.discard)
 
     async def _run_task(self, key: str) -> None:
         """Run a handler and update status in the DB.
@@ -224,7 +235,7 @@ class Scheduler:
                     self._cadence_last_date[key] = today
                 # A manual force-run bypasses the daily cadence via
                 # _consume_force_run_requests.
-                asyncio.create_task(self._run_task(key))
+                self._launch(key)
 
     async def _consume_force_run_requests(self) -> None:
         """Poll ``force_run_requested_at`` and launch any flagged tasks.
@@ -271,7 +282,7 @@ class Scheduler:
                 )
                 continue
             logger.info("[scheduler] force-run launching: %s", key)
-            asyncio.create_task(self._run_task(key))
+            self._launch(key)
 
 
 # Global instance — initialized in main.py
