@@ -106,17 +106,20 @@ def boosted_xp(xp: int, multiplier: float) -> int:
 
 
 async def get_active_multiplier(
-    db: AsyncSession, action: str, at: datetime | None = None, library_name: str | None = None,
+    db: AsyncSession, action: str, at: datetime | None = None,
+    library_name: str | None = None, library_id: str | None = None,
 ) -> float:
     """Combined multiplier of the events active at ``at`` (aware, now by default) for ``action``.
 
-    ``library_name``: the library of the title watched, as it was kept on it. The
-    libraries are read only when an event running then is limited to some.
+    ``library_id``: the library of the title watched, kept on it since a rename of
+    that library leaves its name behind. ``library_name`` answers for the titles
+    recorded before the id was kept, and is then matched against the current names —
+    which is exactly what a rename breaks. The libraries are read only when an event
+    running then is limited to some, and never when the id is already known.
     """
     at = at or datetime.now(timezone.utc)
     events = await _running_events(db, at)
-    library_id = None
-    if library_name and any(limited_to_libraries(ev) for ev in events):
+    if library_id is None and library_name and any(limited_to_libraries(ev) for ev in events):
         library_id = library_id_of(await load_library_ids(db), library_name)
     return multiplier_at(events, action, at, library_id)
 

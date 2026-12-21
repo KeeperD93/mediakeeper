@@ -15,6 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
+from models.portal.achievement import UserAchievement
 from models.portal.audit import AdminAuditLog
 from models.portal.feedback_report import FeedbackReport
 from models.portal.profile import UserProfile
@@ -124,6 +125,21 @@ async def _remove_name_from_kept_rows(db: AsyncSession, user_id: int) -> None:
             row.requesters = kept
 
 
+async def _lock_trophies(db: AsyncSession, user_id: int) -> None:
+    """Take the person's trophy rows before anything here locks their profile.
+
+    ``admin_reset_achievement_for_all`` locks trophy rows first and the profiles it
+    found through them second. A purge locking the profile first and reaching the
+    trophies through the account deletion would close the cycle: on PostgreSQL one
+    of the two is then killed as a deadlock victim. Trophies first on both sides.
+    """
+    await db.execute(
+        select(UserAchievement.user_id)
+        .where(UserAchievement.user_id == user_id)
+        .with_for_update()
+    )
+
+
 async def _remove_person_from_audit(db: AsyncSession, user_id: int) -> None:
     """The trail outlives the account, what it copied about the person does not. The
     profile lock makes a correction writing their trace finish first, or find nobody."""
@@ -149,6 +165,7 @@ async def prepare_erasure(db: AsyncSession, user: User) -> None:
     A file cannot be rolled back, so the photos go last and before the commit: a purge
     that fails is retried, whereas a photo left by a crash after the commit could never
     be found again."""
+    await _lock_trophies(db, user.id)
     await _remember_identity(db, user)
     await _remove_name_from_kept_rows(db, user.id)
     await _remove_person_from_audit(db, user.id)

@@ -2571,6 +2571,7 @@
           "achievement_unlocked": "Trophée débloqué",
           "surprise_used": "Surprise utilisée",
           "admin_grant": "Octroi admin",
+          "xp_floor_adjustment": "Ajustement au plancher",
           "achievementNamed": "Trophée « {name} » débloqué"
         },
         "notes": {

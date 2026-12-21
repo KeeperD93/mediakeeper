@@ -15,7 +15,7 @@ from services.portal._display_name import public_display_name, staff_badge
 from services.portal._leaderboard_periods import period_bounds
 from services.portal._rank_tiers import tier_for_level
 from services.portal.profile_serializers import _resolve_avatar_url
-from services.portal.xp import MIN_LEVEL
+from services.portal.xp import FLOOR_ADJUSTMENT_ACTION, MIN_LEVEL
 
 logger = logging.getLogger("mediakeeper.portal.daily_digest")
 
@@ -49,12 +49,17 @@ def expiry(profile: UserProfile, *, now: datetime, zone: tzinfo) -> dict | None:
 
 
 async def xp_yesterday(db: AsyncSession, user_id: int, *, now: datetime, zone: tzinfo) -> int:
-    """XP of every source the viewer earned on the instance's previous calendar day."""
+    """XP of every source the viewer earned on the instance's previous calendar day.
+
+    A floor adjustment is left out: it balances a removal the 0 floor cut short,
+    so showing it would greet the player with a gain they never made.
+    """
     today = period_bounds(LeaderboardPeriod.TODAY, to_local(now, zone))
     try:
         total = (await db.execute(
             select(func.sum(XpLedger.xp)).where(
                 XpLedger.user_id == user_id,
+                XpLedger.action != FLOOR_ADJUSTMENT_ACTION,
                 XpLedger.created_at >= today.previous_start,
                 XpLedger.created_at < today.start,
             )

@@ -78,7 +78,9 @@ def _refused(ctx: Context, title: Title) -> str | None:
 
 def _target(ctx: Context, user_id: int, watched: WatchedTitle) -> Target:
     action = watch_action(watched.item_type)
-    library_id = library_id_of(ctx.libraries, watched.library_name)
+    # The id the title carries, or the current name of its library for the titles
+    # recorded before it was kept.
+    library_id = watched.library_id or library_id_of(ctx.libraries, watched.library_name)
     multiplier = multiplier_at(ctx.events, action, watched.completed_at, library_id)
     return Target(
         user_id, watched.id, action, completion_reference(watched.item_id, watched.id), watched.runtime_seconds,

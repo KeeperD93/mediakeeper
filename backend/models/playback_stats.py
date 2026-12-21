@@ -61,6 +61,11 @@ class PlaybackSession(Base):
     file_name     = Column(String(500), nullable=True)
 
     library_name  = Column(String(200), nullable=True)
+    # The library's own id, kept beside its name: renaming a library in the media
+    # server rewrites the name in place, and the plays recorded before the rename
+    # would otherwise stop belonging to it. Empty on the plays recorded before it
+    # was kept, and on a title the collector could not match to a library.
+    library_id    = Column(String(100), nullable=True)
     client_name   = Column(String(200), nullable=True)
     device_name   = Column(String(200), nullable=True)
     ip_address    = Column(String(100), nullable=True)
@@ -164,6 +169,8 @@ class PlaybackCompletion(Base):
     season_number   = Column(Integer, nullable=True)
     episode_number  = Column(Integer, nullable=True)
     library_name    = Column(String(200), nullable=True)
+    # The library's own id, as on the session this completion comes from.
+    library_id      = Column(String(100), nullable=True)
     runtime_seconds = Column(Integer, nullable=False)
     watched_seconds = Column(Integer, nullable=False)
     # The share of ``watched_seconds`` the user watched alone (no other title

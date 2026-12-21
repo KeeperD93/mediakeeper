@@ -9,8 +9,8 @@ from ._resolver import (
     _emby_admin_user_id,
     _fetch_ancestors,
     _match_library_name,
-    _resolve_library_name,
-    _session_library_name,
+    _resolve_library,
+    _session_library,
 )
 from ._series_genres import _fetch_series_genres
 from ._watch_xp import WATCH_XP_CATCH_UP_SECONDS, catch_up_watch_xp
@@ -25,8 +25,8 @@ __all__ = [
     "_item_lib_cache",
     "_match_library_name",
     "_normalize_library_name",
-    "_resolve_library_name",
-    "_session_library_name",
+    "_resolve_library",
+    "_session_library",
     "catch_up_watch_xp",
     "collect_active_sessions",
     "genres",

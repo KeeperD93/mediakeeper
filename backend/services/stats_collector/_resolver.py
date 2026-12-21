@@ -42,19 +42,21 @@ async def _fetch_ancestors(
 
 def _match_library_name(
     ancestors: list, library_aliases: dict | None = None
-) -> tuple[str | None, bool]:
-    """Pick the library name from an Ancestors list.
+) -> tuple[str | None, str | None, bool]:
+    """Pick the library name and its own id from an Ancestors list.
 
-    Returns ``(name, resolved)``: ``resolved=True`` means a real Emby library (a
-    CollectionFolder, or a folder whose id/name maps to a known library). A name
-    with ``resolved=False`` means we fell back to a raw sub-folder name (the wrong
-    label); ``(None, False)`` means nothing usable was found.
+    Returns ``(name, lib_id, resolved)``: ``resolved=True`` means a real Emby
+    library (a CollectionFolder, or a folder whose id/name maps to a known
+    library). A name with ``resolved=False`` means we fell back to a raw
+    sub-folder name (the wrong label); ``(None, None, False)`` means nothing
+    usable was found. ``lib_id`` is None when only a name could be matched: a
+    rename then moves it, which is why the id is kept wherever it is known.
     """
     for a in ancestors:
         if a.get("Type") == "CollectionFolder":
             lib_name = a.get("Name", "")
             if lib_name:
-                return lib_name, True
+                return lib_name, str(a.get("Id", "")) or None, True
     for a in ancestors:
         if a.get("Type") == "Folder" and a.get("Name") != "root":
             folder_name = a.get("Name", "")
@@ -62,31 +64,42 @@ def _match_library_name(
             if library_aliases and folder_id:
                 match = library_aliases["by_id"].get(folder_id)
                 if match:
-                    return match, True
+                    return match, folder_id, True
             if library_aliases:
                 match = library_aliases["by_name"].get(_normalize_library_name(folder_name))
                 if match:
-                    return match, True
-            return folder_name, False
-    return None, False
+                    return match, _id_of_known_name(library_aliases, match), True
+            return folder_name, None, False
+    return None, None, False
 
 
-async def _resolve_library_name(
+def _id_of_known_name(library_aliases: dict, name: str) -> str | None:
+    """The id the aliases hold for ``name``; None when two libraries share it.
+
+    ``library_cache.name`` carries no unique constraint, so a name can stand for
+    two libraries. Keeping no id at all is then the honest answer — the caller
+    falls back to the name, exactly as before.
+    """
+    found = [lib_id for lib_id, known in library_aliases["by_id"].items() if known == name]
+    return found[0] if len(found) == 1 else None
+
+
+async def _resolve_library(
     item_id: str,
     url: str,
     api_key: str,
     library_aliases: dict | None = None,
     user_id: str | None = None,
-) -> str | None:
-    """Resolve the library_name of an item via the Emby /Items/{id}/Ancestors API."""
+) -> tuple[str | None, str | None]:
+    """The library of an item, ``(name, id)``, via the Emby /Items/{id}/Ancestors API."""
     if not item_id or not url:
-        return None
+        return None, None
     if item_id in _item_lib_cache:
         return _item_lib_cache[item_id]
     ancestors = await _fetch_ancestors(item_id, url, api_key, user_id)
     if ancestors is None:
-        return None
-    name, resolved = _match_library_name(ancestors, library_aliases)
+        return None, None
+    name, lib_id, resolved = _match_library_name(ancestors, library_aliases)
     if name and not resolved:
         # Diagnostic: no CollectionFolder ancestor and no known library among the
         # folders — we fall back to a sub-folder name (the wrong label). Log the
@@ -102,19 +115,19 @@ async def _resolve_library_name(
     # view-dependent (a no-user query returns a physical-folder slug), so caching
     # it by item_id alone would poison a later correct per-user resolution.
     if name and resolved:
-        _cache_lib(item_id, name)
-    return name
+        _cache_lib(item_id, name, lib_id)
+    return name, lib_id
 
 
-async def _session_library_name(
+async def _session_library(
     np: dict,
     item_id: str,
     url: str,
     api_key: str,
     library_aliases: dict | None = None,
     user_id: str | None = None,
-) -> str | None:
-    """Best Emby library (CollectionFolder) name for a playing session item.
+) -> tuple[str | None, str | None]:
+    """Best Emby library (CollectionFolder) of a playing session item, ``(name, id)``.
 
     Order: Emby's own ``LibraryName`` → resolve via the Ancestors API (walks
     up to the CollectionFolder, correct even for items nested in a sub-folder)
@@ -125,12 +138,14 @@ async def _session_library_name(
     ``user_id`` (the session's Emby user) is forwarded so the Ancestors query
     runs as that user and returns the virtual CollectionFolder.
     """
-    return (
-        np.get("LibraryName")
-        or await _resolve_library_name(item_id, url, api_key, library_aliases, user_id)
-        or np.get("ParentName")
-        or None
-    )
+    # Emby's own LibraryName comes without an id, so the id is looked up among the
+    # known libraries by that name — no extra call, and none when two libraries
+    # share the name (the caller then falls back to the name, as before).
+    own = np.get("LibraryName")
+    if own:
+        return own, _id_of_known_name(library_aliases, own) if library_aliases else None
+    name, lib_id = await _resolve_library(item_id, url, api_key, library_aliases, user_id)
+    return name or np.get("ParentName") or None, lib_id
 
 
 async def _emby_admin_user_id(url: str, api_key: str) -> str | None:

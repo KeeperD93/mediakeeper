@@ -1,10 +1,11 @@
 """A bonus limited to libraries: only the titles watched in one of them earn it.
 
-A watched title is matched to a library through the library name kept on it, so a
-title watched after a rename in Emby still earns the bonus while one watched
-before it no longer does. A title whose library the collector never found earns
-nothing extra, and neither does an action outside watching (a sign-in, a request,
-a trophy).
+A watched title is matched to its library by the id kept on it, which a rename in
+Emby leaves alone, so the bonus holds whatever the library is called afterwards.
+A title recorded before the id was kept is matched by name instead, and a rename
+does leave that one behind until the repair task stamps it. A title whose library
+the collector never found earns nothing extra, and neither does an action outside
+watching (a sign-in, a request, a trophy).
 """
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -90,20 +91,34 @@ async def test_a_title_watched_after_a_rename_still_earns_the_bonus(db_session):
     await account(db_session)
     await _rename_christmas(db_session)
 
-    await pay_watch_xp(db_session, [await watched(db_session, library="Winter holidays")])
+    await pay_watch_xp(db_session, [await watched(
+        db_session, library="Winter holidays", library_id=CHRISTMAS_ID,
+    )])
 
     assert [paid for _, _, paid in await watch_rows(db_session)] == [80]
 
 
-async def test_a_title_watched_before_a_rename_loses_the_bonus(db_session):
-    """Known limit, pinned here: a watched title keeps the library name of its day,
-    which the rename leaves behind, so nothing matches it to the library any more.
-    XP already paid is kept as it was; only a title paid after the rename (a
-    catch-up, a recalculation) pays the plain amount."""
+async def test_a_title_watched_before_a_rename_keeps_the_bonus_by_its_id(db_session):
+    """The title carries its library's id, which the rename leaves alone: paid
+    after the rename (a catch-up, a recalculation), it still earns the bonus."""
     await _libraries(db_session)
     await _christmas_boost(db_session)
     await account(db_session)
-    title = await watched(db_session, library=CHRISTMAS)
+    title = await watched(db_session, library=CHRISTMAS, library_id=CHRISTMAS_ID)
+    await _rename_christmas(db_session)
+
+    await pay_watch_xp(db_session, [title])
+
+    assert [paid for _, _, paid in await watch_rows(db_session)] == [80]
+
+
+async def test_a_title_recorded_before_the_id_was_kept_still_follows_the_name(db_session):
+    """Remaining limit, pinned here: with no id, the name of its day is all there
+    is, and the rename leaves it behind until the repair task stamps the row."""
+    await _libraries(db_session)
+    await _christmas_boost(db_session)
+    await account(db_session)
+    title = await watched(db_session, library=CHRISTMAS)  # no id: an older row
     await _rename_christmas(db_session)
 
     await pay_watch_xp(db_session, [title])
@@ -254,6 +269,20 @@ async def test_the_recalculation_pays_the_bonus_to_the_same_titles(db_session):
     assert sorted((row.reference, row.xp) for row in due.targets) == [
         ("MOVIE-1:c1", 80), ("MOVIE-2:c2", 40),
     ]
+
+
+async def test_the_recalculation_follows_the_id_through_a_rename(db_session):
+    """The id on the title is what the recalculation reads first, so a library
+    renamed between the play and the recalculation keeps paying its bonus."""
+    await _libraries(db_session)
+    await _christmas_boost(db_session)
+    await account(db_session)
+    await watched(db_session, library=CHRISTMAS, library_id=CHRISTMAS_ID)
+    await _rename_christmas(db_session)
+
+    due = await plan(db_session, T + timedelta(days=1))
+
+    assert [(row.reference, row.xp) for row in due.targets] == [("MOVIE-1:c1", 80)]
 
 
 async def test_an_edit_that_says_nothing_of_the_libraries_leaves_them(

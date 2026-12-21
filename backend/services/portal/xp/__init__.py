@@ -8,6 +8,7 @@ from ._grants import ACHIEVEMENT_XP_ACTION as ACHIEVEMENT_XP_ACTION
 from ._grants import ACTIVITY_XP_ACTIONS as ACTIVITY_XP_ACTIONS
 from ._grants import DAILY_REQUEST_XP_CAP as DAILY_REQUEST_XP_CAP
 from ._grants import EARNING_ACCOUNT as EARNING_ACCOUNT
+from ._grants import FLOOR_ADJUSTMENT_ACTION as FLOOR_ADJUSTMENT_ACTION
 from ._grants import LINKED_ACCOUNT as LINKED_ACCOUNT
 from ._grants import XP_TABLE as XP_TABLE
 from ._grants import account_earns as account_earns
@@ -15,6 +16,7 @@ from ._grants import achievement_xp_reference as achievement_xp_reference
 from ._grants import grant_daily_login_xp as grant_daily_login_xp
 from ._grants import grant_xp as grant_xp
 from ._grants import locked_profile as locked_profile
+from ._grants import record_floor_adjustment as record_floor_adjustment
 from ._levels import MAX_LEVEL as MAX_LEVEL
 from ._levels import MIN_LEVEL as MIN_LEVEL
 from ._levels import level_bar_percent as level_bar_percent

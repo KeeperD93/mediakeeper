@@ -13,40 +13,38 @@ Public API (re-exported):
   - get_watch_history_paginated(...)
   - get_my_requests_paginated(...)
 """
-import asyncio
-import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.user import User
 from models.portal.profile import UserProfile
+from models.user import User
 from services.instance_time import get_instance_zone
-from services.portal.personal import _playback_user_filter
 from services.portal.exclusions import get_exclusion_filters
+from services.portal.media_title_localize import localize_titles
+from services.portal.personal import _playback_user_filter
+from services.portal.profile_stats_history import (
+    fetch_my_requests,
+    fetch_recent_watches,
+    get_my_requests_paginated,
+    get_watch_history_paginated,
+)
+from services.portal.profile_stats_next import fetch_next_to_finish
 from services.portal.profile_stats_playback import (
-    compute_totals,
-    compute_streak as _compute_streak,
     compute_calendar_stats,
-    compute_most_rewatched,
     compute_genre_stats,
     compute_longest_session,
     compute_media_type_ratio,
+    compute_most_rewatched,
+    compute_totals,
 )
-from services.portal.profile_stats_history import (
-    fetch_recent_watches,
-    fetch_my_requests,
-    get_watch_history_paginated,
-    get_my_requests_paginated,
+from services.portal.profile_stats_playback import (
+    compute_streak as _compute_streak,
 )
 from services.portal.profile_stats_ranking import (
     compute_ranking,
-    title_for_level,
     tier_for_level,
+    title_for_level,
 )
-from services.portal.profile_stats_next import fetch_next_to_finish
-from services.portal.media_title_localize import localize_titles
 from services.portal.streak_pauses import load_paused_days
-
-logger = logging.getLogger("mediakeeper.portal.profile_stats")
 
 
 async def get_profile_full(
@@ -60,38 +58,25 @@ async def get_profile_full(
     # Load exclusion filters once — same blacklist as the Statistics module
     # (theme songs, intros, test content). Applied to all PlaybackSession queries.
     excl_filters = await get_exclusion_filters(db)
-    # Read before the fan-out, which shares one session.
     zone = await get_instance_zone(db)
     paused = await load_paused_days(db)
 
-    # Fan out the independent aggregation queries. Each coroutine only reads ``db``,
-    # the two filter tuples, the zone and the pause days, so running them concurrently
-    # turns ~13 sequential round-trips (≈400 ms) into ~50 ms on warm caches.
-    (
-        totals,
-        streak,
-        calendar_stats,
-        rewatched,
-        genre_stats,
-        longest_session,
-        media_ratio,
-        recent_watches,
-        my_requests,
-        next_to_finish,
-        ranking,
-    ) = await asyncio.gather(
-        compute_totals(db, user_filter, excl_filters),
-        _compute_streak(db, user_filter, excl_filters, zone, paused),
-        compute_calendar_stats(db, user_filter, excl_filters, zone),
-        compute_most_rewatched(db, user_filter, excl_filters),
-        compute_genre_stats(db, user, profile, user_filter, excl_filters),
-        compute_longest_session(db, user_filter, excl_filters),
-        compute_media_type_ratio(db, user_filter, excl_filters),
-        fetch_recent_watches(db, user_filter, excl_filters),
-        fetch_my_requests(db, user),
-        fetch_next_to_finish(db, user_filter, excl_filters),
-        compute_ranking(db, user, zone=zone, lang=lang),
-    )
+    # One query at a time, on purpose: an AsyncSession is not safe for concurrent
+    # tasks, and gathering these would buy nothing anyway — SQLAlchemy's asyncpg
+    # adapter holds a per-connection lock around every statement, so the queries
+    # queue behind each other whatever the caller does.
+    totals = await compute_totals(db, user_filter, excl_filters)
+    streak = await _compute_streak(db, user_filter, excl_filters, zone, paused)
+    calendar_stats = await compute_calendar_stats(db, user_filter, excl_filters, zone)
+    rewatched = await compute_most_rewatched(db, user_filter, excl_filters)
+    genre_stats = await compute_genre_stats(db, user, profile, user_filter, excl_filters)
+    longest_session = await compute_longest_session(db, user_filter, excl_filters)
+    media_ratio = await compute_media_type_ratio(db, user_filter, excl_filters)
+    recent_watches = await fetch_recent_watches(db, user_filter, excl_filters)
+    my_requests = await fetch_my_requests(db, user)
+    next_to_finish = await fetch_next_to_finish(db, user_filter, excl_filters)
+    ranking = await compute_ranking(db, user, zone=zone, lang=lang)
+
     total_plays, total_minutes = totals
     most_rewatched, most_rewatched_movie, most_rewatched_series = rewatched
 
