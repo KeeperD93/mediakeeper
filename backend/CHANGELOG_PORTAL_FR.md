@@ -32,6 +32,7 @@ utilisateurs.
 - Aide — article Notifications remis à jour (activation par appareil, iPhone, refus définitif).
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
+- Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.

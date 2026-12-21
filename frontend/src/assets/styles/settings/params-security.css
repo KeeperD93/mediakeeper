@@ -94,3 +94,23 @@
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
+
+/* Transport notice — on screen while the page itself answers in the clear. Amber
+   over the section surface: a warning the operator must read, not an error. */
+.params-security .sec-transport {
+  border-color: var(--color-warning);
+  background: rgb(var(--color-warning-rgb), 0.12);
+}
+.params-security .sec-transport .sec-hd {
+  margin-bottom: var(--space-2);
+}
+.params-security .sec-transport .sec-hd h3 {
+  color: var(--color-warning);
+}
+.params-security .sec-transport-text {
+  margin: 0 0 var(--space-2);
+  line-height: var(--lh-normal);
+}
+.params-security .sec-transport-link {
+  color: var(--color-warning-light);
+}

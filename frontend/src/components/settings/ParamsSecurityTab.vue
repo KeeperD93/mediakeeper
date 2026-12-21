@@ -1,5 +1,7 @@
 <template>
   <div class="params-security">
+    <SecurityTransportNotice :transport="transport" />
+
     <SecurityPasswordForm @attempted="refresh()" />
 
     <SecurityBlocksSection
@@ -26,6 +28,7 @@
       :format-date="formatDate"
       :scope-label="scopeLabel"
       @block-ip="blockAttemptIp"
+      @purge="purgeAttempts"
     />
 
     <SecurityBlockModal
@@ -41,6 +44,7 @@
 <script setup>
 import { onActivated, onDeactivated, onUnmounted, ref } from 'vue'
 import { useParamsSecurity } from '@/composables/useParamsSecurity'
+import SecurityTransportNotice from './security/SecurityTransportNotice.vue'
 import SecurityPasswordForm from './security/SecurityPasswordForm.vue'
 import SecurityBlocksSection from './security/SecurityBlocksSection.vue'
 import SecurityAttemptsSection from './security/SecurityAttemptsSection.vue'
@@ -54,6 +58,7 @@ const {
   attempts,
   attemptsLoaded,
   attemptsFailed,
+  transport,
   onlyFailures,
   busy,
   displayIp,
@@ -66,6 +71,7 @@ const {
   addBlock,
   unblock,
   blockAttemptIp,
+  purgeAttempts,
 } = useParamsSecurity()
 
 const modalOpen = ref(false)

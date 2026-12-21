@@ -30,6 +30,7 @@ This section intentionally has no date so it is not shown to users.
 - Help — Notifications article brought up to date (per-device permission, iPhone, refusal).
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
+- Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.

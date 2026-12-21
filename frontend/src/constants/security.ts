@@ -42,3 +42,10 @@ export const SECURITY_ERROR = Object.freeze({
 } as const)
 
 export type SecurityError = (typeof SECURITY_ERROR)[keyof typeof SECURITY_ERROR]
+
+/** Where the transport notice sends an operator whose instance answers in the clear. */
+export const TLS_GUIDE_URL =
+  'https://github.com/KeeperD93/mediakeeper/blob/main/docs/operations/tls-deployment.md'
+
+/** The scheme that needs no notice; anything else is served in the clear. */
+export const SECURE_SCHEME = 'https'

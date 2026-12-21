@@ -1,11 +1,14 @@
 """Admin security dashboard API — read login attempts, manage blocks."""
 import logging
+import os
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth import get_current_user
+from constants import env_vars
 from constants.security import (
     BLOCK_REQUIRES_IP_OR_USERNAME,
     INVALID_IP,
@@ -16,16 +19,16 @@ from constants.security import (
 from core.database import get_db
 from core.datetimes import assume_utc
 from core.proxy import get_client_ip, normalize_ip
+from core.security import should_use_secure_cookies
 from models.user import User
 from services.security import (
+    RETENTION_DAYS,
     create_block,
     list_active_blocks,
     list_recent_attempts,
     purge_old_attempts,
     release_block,
 )
-
-from api.auth import get_current_user
 
 logger = logging.getLogger("mediakeeper.api.security")
 router = APIRouter(prefix="/api/security", tags=["security"])
@@ -74,6 +77,8 @@ async def get_attempts(
         "items": await list_recent_attempts(
             db, limit=limit, scope=scope, only_failures=only_failures,
         ),
+        # The tab names this span when it offers the purge: one number, one source.
+        "retention_days": RETENTION_DAYS,
     }
 
 
@@ -147,9 +152,30 @@ async def remove_block(
 @router.post("/attempts/purge")
 async def purge_attempts(
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    admin: User = Depends(get_current_user),
 ):
     """Admin-triggered purge of the attempts older than the retention period;
     nothing schedules it."""
     deleted = await purge_old_attempts(db)
+    # The rows are gone: this line is the only trace of who dropped how many.
+    logger.info("[SECURITY] attempts purged admin_id=%s deleted=%s", admin.id, deleted)
     return {"deleted": deleted}
+
+
+@router.get("/transport")
+async def get_transport_state(
+    request: Request,
+    _: User = Depends(get_current_user),
+):
+    """Report how this very request reached the application, for the Security tab.
+
+    The scheme is the one the middleware settled on, so a trusted proxy that
+    terminated TLS reads as ``https`` here. Booleans and the scheme only: the
+    proxy allowlist and the values of the variables never leave the server.
+    """
+    return {
+        "scheme": request.url.scheme,
+        "secure_cookies": should_use_secure_cookies(request),
+        "cookie_secure_set": os.getenv(env_vars.COOKIE_SECURE, "").strip() != "",
+        "trusted_proxies_set": os.getenv(env_vars.TRUSTED_PROXIES, "").strip() != "",
+    }

@@ -36,8 +36,24 @@ function mountHost() {
   return { wrapper, showSecurity }
 }
 
+/** Mount, then settle the async component and its first load.
+ *
+ * Settling is left to the microtask queue, never to a poll against the clock: the
+ * module is already in the cache (see ``beforeEach``), so nothing here waits on real
+ * time, and a loaded machine cannot make the mount lose a race it used to lose.
+ */
+async function mountHostReady() {
+  const host = mountHost()
+  await flushPromises()
+  await flushPromises()
+  return host
+}
+
 describe('ParamsSecurityTab — kept alive by SettingsView', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Resolving the tab's dynamic import is real I/O the first time: do it before the
+    // clock is faked, so no test ever waits on a transform while time stands still.
+    await import('@/components/settings/ParamsSecurityTab.vue')
     vi.useFakeTimers()
     apiGet.mockReset()
     apiGet.mockResolvedValue({ items: [] })
@@ -45,43 +61,44 @@ describe('ParamsSecurityTab — kept alive by SettingsView', () => {
   afterEach(() => vi.useRealTimers())
 
   it('loads both lists on first display, then every 15 s while shown', async () => {
-    const { wrapper } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    const { wrapper } = await mountHostReady()
+    // Three on the first display: the two lists and the transport state, read once.
+    expect(apiGet).toHaveBeenCalledTimes(3)
 
     await vi.advanceTimersByTimeAsync(15000)
-    expect(apiGet).toHaveBeenCalledTimes(4)
+    expect(apiGet).toHaveBeenCalledTimes(5)
     wrapper.unmount()
   })
 
   it('stops refreshing while another tab is shown and reloads on return', async () => {
-    const { wrapper, showSecurity } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    const { wrapper, showSecurity } = await mountHostReady()
+    expect(apiGet).toHaveBeenCalledTimes(3)
 
     showSecurity.value = false
     await nextTick()
     await vi.advanceTimersByTimeAsync(45000)
-    expect(apiGet).toHaveBeenCalledTimes(2)
+    expect(apiGet).toHaveBeenCalledTimes(3)
 
     showSecurity.value = true
     await nextTick()
     await flushPromises()
-    expect(apiGet).toHaveBeenCalledTimes(4)
+    expect(apiGet).toHaveBeenCalledTimes(5)
     wrapper.unmount()
   })
 
   it('stops refreshing once unmounted', async () => {
-    const { wrapper } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    const { wrapper } = await mountHostReady()
+    expect(apiGet).toHaveBeenCalledTimes(3)
 
     wrapper.unmount()
     await vi.advanceTimersByTimeAsync(45000)
-    expect(apiGet).toHaveBeenCalledTimes(2)
+    expect(apiGet).toHaveBeenCalledTimes(3)
   })
 
   it('keeps the table on screen during a refresh', async () => {
     apiGet.mockResolvedValue({ items: [{ id: 1, ip: '203.0.113.5', scope: 'portal' }] })
-    const { wrapper } = mountHost()
-    await vi.waitFor(() => expect(wrapper.findAll('table')).toHaveLength(2))
+    const { wrapper } = await mountHostReady()
+    expect(wrapper.findAll('table')).toHaveLength(2)
 
     apiGet.mockReturnValue(new Promise(() => {}))
     await wrapper
@@ -94,8 +111,8 @@ describe('ParamsSecurityTab — kept alive by SettingsView', () => {
   })
 
   it('closes the add-block dialog when the tab is left', async () => {
-    const { wrapper, showSecurity } = mountHost()
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    const { wrapper, showSecurity } = await mountHostReady()
+    expect(apiGet).toHaveBeenCalledTimes(3)
 
     const add = wrapper.findAll('button').find(b => b.text() === 'settings.security.addBlock')
     await add.trigger('click')

@@ -20,12 +20,15 @@ This section intentionally has no date so it is not shown to users.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
 - Statistics — Tools: repair the genres of the episodes already recorded.
 - Portal settings — switch: hide titles with no genre at all.
+- Security — a notice warns when the instance answers without encryption.
+- Security — "Purge" button: clear the past sign-in attempts.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
+- Live TV — does not count toward watch time, XP or day streaks.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 

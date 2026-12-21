@@ -2,10 +2,15 @@
   <section class="sec-block">
     <header class="sec-hd">
       <h3>{{ t('settings.security.attemptsTitle') }}</h3>
-      <label class="sec-check">
-        <input v-model="onlyFailures" type="checkbox" />
-        {{ t('settings.security.onlyFailures') }}
-      </label>
+      <div class="sec-hd-actions">
+        <label class="sec-check">
+          <input v-model="onlyFailures" type="checkbox" />
+          {{ t('settings.security.onlyFailures') }}
+        </label>
+        <button type="button" class="sec-btn" :disabled="busy" @click="emit('purge')">
+          {{ t('settings.security.purge') }}
+        </button>
+      </div>
     </header>
     <div v-if="!loaded && !failed" class="sec-loading">{{ t('common.loading') }}</div>
     <div v-else-if="!loaded" class="sec-empty">{{ t('settings.security.listUnavailable') }}</div>
@@ -70,7 +75,7 @@ defineProps({
   formatDate: { type: Function, required: true },
   scopeLabel: { type: Function, required: true },
 })
-const emit = defineEmits(['block-ip'])
+const emit = defineEmits(['block-ip', 'purge'])
 
 const { t } = useI18n()
 </script>

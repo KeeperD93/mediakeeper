@@ -20,12 +20,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
 - Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
+- Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
+- Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Tableau de bord — widget du classement aligné sur la page Classement.
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
+- Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 
