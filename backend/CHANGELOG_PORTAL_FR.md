@@ -17,7 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Added
-- Notifications — la cloche annonce un trophée débloqué et un niveau atteint.
+- Notifications — la cloche annonce un trophée débloqué, un niveau atteint et un bonus d'XP qui démarre.
 - Aide — articles de départ aussi en anglais.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.

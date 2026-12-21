@@ -38,6 +38,7 @@ __all__ = [
     "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
     "NOTIF_TICKET_RESOLVED",
+    "NOTIF_XP_BOOST_STARTED",
     "SITUATIONS",
     "Situation",
 ]
@@ -60,6 +61,7 @@ NOTIF_LIST_COPIED: Final[str] = "list_copied"
 NOTIF_LIST_CONTRIBUTOR_ADDED: Final[str] = "list_contributor_added"
 NOTIF_ACHIEVEMENT_UNLOCKED: Final[str] = "achievement_unlocked"
 NOTIF_LEVEL_UP: Final[str] = "level_up"
+NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
@@ -114,6 +116,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
     NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),
+    NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),

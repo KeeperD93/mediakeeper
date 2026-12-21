@@ -97,6 +97,20 @@ describe('labelForNotification', () => {
     })
   })
 
+  it('names the boost and what it multiplies', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'xp_boost_started', payload: { name: 'Test Boost', multiplier: 2 } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.xpBoostStarted', {
+      name: 'Test Boost',
+      multiplier: 2,
+    })
+  })
+
   it('names the level it was reached at', () => {
     const spy = vi.fn(key => key)
 

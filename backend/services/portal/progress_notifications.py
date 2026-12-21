@@ -4,11 +4,22 @@ One home for the family, so the systems that know the event — the trophy
 runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
+from datetime import datetime, timezone
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED, NOTIF_LEVEL_UP
+from constants.notifications import (
+    NOTIF_ACHIEVEMENT_UNLOCKED,
+    NOTIF_LEVEL_UP,
+    NOTIF_XP_BOOST_STARTED,
+)
 from models.portal.achievement import UserAchievement
+from models.portal.profile import UserProfile
+from models.portal.xp_boost import XpBoostEvent
+from models.user import User
 from services.portal import notifications as notifs
+from services.portal.xp import EARNING_ACCOUNT
 
 
 async def notify_unlocks(
@@ -45,3 +56,54 @@ async def notify_unlocks(
 async def notify_level_up(db: AsyncSession, user_id: int, level: int) -> None:
     """Tell this member they reached a new level."""
     await notifs.create(db, user_id, NOTIF_LEVEL_UP, {"level": level})
+
+
+async def _earning_members(db: AsyncSession) -> list[int]:
+    """Every account a boost is worth telling: the ones that may earn XP."""
+    rows = await db.execute(
+        select(UserProfile.user_id)
+        .join(User, User.id == UserProfile.user_id)
+        .where(EARNING_ACCOUNT)
+        .order_by(UserProfile.user_id)
+    )
+    return [user_id for (user_id,) in rows.all()]
+
+
+async def announce_started_boosts(db: AsyncSession) -> int:
+    """Tell the members about every boost whose window has just opened.
+
+    ``announced_at`` is what keeps the next pass quiet: the window stays open
+    for days, and the boost is news only once. A boost whose window closed
+    before anyone looked is left alone — announcing it would say a bonus is
+    running when it is over.
+    """
+    now = datetime.now(timezone.utc)
+    boosts = (
+        await db.execute(
+            select(XpBoostEvent).where(
+                XpBoostEvent.enabled.is_(True),
+                XpBoostEvent.announced_at.is_(None),
+                XpBoostEvent.starts_at <= now,
+                XpBoostEvent.ends_at >= now,
+            )
+        )
+    ).scalars().all()
+    if not boosts:
+        return 0
+
+    members = await _earning_members(db)
+    told = 0
+    for boost in boosts:
+        if members:
+            await notifs.create_many(
+                db,
+                members,
+                NOTIF_XP_BOOST_STARTED,
+                {"name": boost.name, "multiplier": boost.multiplier},
+            )
+        # Marked even when nobody could be told: the window is open, and the
+        # boost stops being news whether or not anybody was there to hear it.
+        boost.announced_at = now
+        told += 1
+    await db.commit()
+    return told

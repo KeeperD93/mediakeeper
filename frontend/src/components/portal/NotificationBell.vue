@@ -211,6 +211,12 @@ async function onClick(n) {
     router.push({ name: PORTAL_TAB.ME })
     return
   }
+  // A running boost is told in full by today's digest, on the home page.
+  if (n.type === NOTIF_TYPE.XP_BOOST_STARTED) {
+    close()
+    router.push({ name: PORTAL_TAB.HOME })
+    return
+  }
   const eid = p.event_id
   if (!eid) return
   // Room-open notif jumps directly to the cinema room. Everything

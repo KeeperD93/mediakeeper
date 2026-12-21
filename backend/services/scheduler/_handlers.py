@@ -49,7 +49,11 @@ async def _handler_notifications(db: AsyncSession) -> None:
 async def _handler_backup(db: AsyncSession) -> None:
     from pydantic import ValidationError
 
-    from services.backup import COMPONENTS_ADAPTER, apply_configured_retention, create_backup
+    from services.backup import (
+        COMPONENTS_ADAPTER,
+        apply_configured_retention,
+        create_backup,
+    )
     from services.settings import get_setting
 
     components_raw = await get_setting(db, "backup.auto_components") or "{}"
@@ -84,6 +88,16 @@ async def _handler_healthcheck(db: AsyncSession) -> None:
 async def _handler_subtitle_auto(db: AsyncSession) -> None:
     from services.subtitle_auto import check_and_download_new
     await check_and_download_new(db)
+
+
+async def _handler_progress_notifications(db: AsyncSession) -> None:
+    """Tell the members what their own progression owes them on a timer.
+
+    What has no instant of its own to hang on: a boost whose window opens, and
+    the passes to come. Hourly, so a boost that starts at noon is news at noon.
+    """
+    from services.portal.progress_notifications import announce_started_boosts
+    await announce_started_boosts(db)
 
 
 async def _handler_expire_users(db: AsyncSession) -> None:

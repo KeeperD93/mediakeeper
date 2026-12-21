@@ -15,7 +15,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Added
-- Notifications — the bell announces an unlocked trophy and a level reached.
+- Notifications — the bell announces an unlocked trophy, a level reached and an XP boost starting.
 - Help — starter articles also in English.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.

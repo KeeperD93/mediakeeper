@@ -74,6 +74,33 @@ describe('NotificationBell — progression notifications', () => {
     mocks.apiPost.mockResolvedValue({})
   })
 
+  it('a running boost opens the home page, where today digest tells it in full', async () => {
+    mocks.apiGet.mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          type: 'xp_boost_started',
+          read: true,
+          created_at: null,
+          payload: { name: 'Test Boost', multiplier: 2 },
+        },
+      ],
+      unread: 0,
+      has_more: false,
+      next_cursor: null,
+    })
+    const w = buildBell()
+    await flushPromises()
+
+    await w.get('.pt-bell').trigger('click')
+    await flushPromises()
+    document.querySelector('.pt-bell-item').click()
+    await flushPromises()
+
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'portal-home' })
+    w.unmount()
+  })
+
   it.each(['achievement_unlocked', 'level_up'])('%s opens the member own profile', async type => {
     mocks.apiGet.mockResolvedValue({
       items: [{ id: 1, type, read: true, created_at: null, payload: { level: 2 } }],

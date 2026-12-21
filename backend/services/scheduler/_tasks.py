@@ -1,8 +1,8 @@
 """Task definitions — label, default interval, handler."""
 from ._handlers import (
     _handler_backup,
-    _handler_clear_image_cache,
     _handler_cleanup_available_requests,
+    _handler_clear_image_cache,
     _handler_duplicates,
     _handler_emby_full_scan,
     _handler_emby_recent_scan,
@@ -14,6 +14,7 @@ from ._handlers import (
     _handler_healthcheck,
     _handler_log_cleanup,
     _handler_notifications,
+    _handler_progress_notifications,
     _handler_quota_recompute,
     _handler_subtitle_auto,
     _handler_watchlist,
@@ -162,6 +163,15 @@ TASK_DEFINITIONS: dict[str, dict] = {
         # the monotonic timer. A manual "Run Now" force-run bypasses it.
         "daily_cadence": True,
         "description": "scheduler.quota_auto_recompute",
+    },
+    "progress_notifications": {
+        "label":       "Progression notifications",
+        "label_key":   "scheduler.tasks.progress_notifications",
+        "default_sec": 3600,    # Hourly: a boost that opens at noon is news
+                                # at noon, not at the next midnight.
+        "default_on":  True,
+        "handler":     _handler_progress_notifications,
+        "description": "scheduler.progress_notifications",
     },
     "clear_image_cache": {
         "label":       "Clear image cache",

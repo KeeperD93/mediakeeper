@@ -1798,6 +1798,7 @@
       "feedback_purge": "Purge des remontées refusées",
       "gdpr_purge": "Purge RGPD des suppressions en attente",
       "quota_auto_recompute": "Recalcul auto des quotas de demandes",
+      "progress_notifications": "Notifications de progression",
       "clear_image_cache": "Vider le cache d'images"
     },
     "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist.",
@@ -1815,6 +1816,7 @@
     "cleanup_available_requests": "Archive les demandes disponibles après le délai configuré ; elles restent comptées dans les statistiques.",
     "feedback_purge": "Supprime définitivement les remontées refusées depuis plus de 30 jours.",
     "gdpr_purge": "Supprime définitivement les comptes utilisateurs marqués pour purge RGPD.",
+    "progress_notifications": "Vérifie chaque heure ce que la progression doit annoncer : un bonus d'XP dont la période vient de s'ouvrir.",
     "quota_auto_recompute": "Recalcul nocturne des quotas de demandes automatiques selon l'activité récente de chaque utilisateur.",
     "clear_image_cache": "Vide automatiquement le cache d'images sur disque (purge manuelle disponible côté cache).",
     "starting": "Démarrage…",
@@ -3690,7 +3692,8 @@
         "listCopied": "Quelqu'un a copié une de vos listes",
         "listContributorAdded": "Vous avez été ajouté comme contributeur à une liste",
         "achievementUnlocked": "Trophée débloqué : \"{name}\"",
-        "levelUp": "Vous avez atteint le niveau {level} !"
+        "levelUp": "Vous avez atteint le niveau {level} !",
+        "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})"
       }
     },
     "mkCalendar": {

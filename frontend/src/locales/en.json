@@ -1798,6 +1798,7 @@
       "feedback_purge": "Purge rejected feedback",
       "gdpr_purge": "GDPR purge of pending deletions",
       "quota_auto_recompute": "Auto request-quota recompute",
+      "progress_notifications": "Progression notifications",
       "clear_image_cache": "Clear image cache"
     },
     "watchlist_check": "Checks for missing episodes and updates the watchlist.",
@@ -1815,6 +1816,7 @@
     "cleanup_available_requests": "Archives available requests after the configured delay; they still count in statistics.",
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
     "gdpr_purge": "Permanently removes user accounts marked for GDPR purge.",
+    "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
     "starting": "Starting…",
@@ -3690,7 +3692,8 @@
         "listCopied": "Someone copied one of your lists",
         "listContributorAdded": "You were added as a contributor to a list",
         "achievementUnlocked": "Trophy unlocked: \"{name}\"",
-        "levelUp": "You reached level {level}!"
+        "levelUp": "You reached level {level}!",
+        "xpBoostStarted": "XP boost running: \"{name}\" (×{multiplier})"
       }
     },
     "mkCalendar": {
