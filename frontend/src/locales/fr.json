@@ -1759,6 +1759,7 @@
     "neverRun": "Jamais exécutée",
     "runCount": "{n} exécution(s)",
     "lastError": "Dernière erreur",
+    "retryPending": "Nouvelle tentative dans quelques minutes",
     "lastErrorDetail": "La dernière exécution a échoué ({type}). Le détail est dans les journaux du serveur.",
     "moreActions": "Autres actions",
     "description": "Description",

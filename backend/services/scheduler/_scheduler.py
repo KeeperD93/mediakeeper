@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from core.datetimes import assume_utc
-from models.scheduler_task import SchedulerTask
+from models.scheduler_task import SchedulerTask, TaskStatus
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
 from ._progress import clear_progress, update_progress
@@ -27,6 +27,10 @@ class Scheduler:
     # Lightweight tasks excluded from the sequential queue
     _LIGHTWEIGHT_TASKS = {"notifications", "log_cleanup"}
 
+    # Retry delays after a failed run: one step per consecutive failure,
+    # holding on the last. Catches up a short outage without hammering.
+    _RETRY_DELAYS_SEC = (300, 900, 1800)
+
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
         self._config: dict[str, dict] = {}  # key → {enabled, interval_sec}
@@ -35,9 +39,21 @@ class Scheduler:
         self._heavy_lock = asyncio.Lock()    # serializes heavy tasks
         self._running_tasks: set[str] = set()
         self._running_lock = asyncio.Lock()
+        self._retry_step: dict[str, int] = {}  # key → consecutive failures
+        self._launched: set[asyncio.Task] = set()
 
     def is_task_running(self, key: str) -> bool:
         return key in self._running_tasks
+
+    def _launch(self, key: str) -> None:
+        """Start a run and hold its reference until it ends.
+
+        A task referenced by nothing can be collected while it runs, so a
+        scheduled run would vanish without a trace.
+        """
+        task = asyncio.create_task(self._run_task(key))
+        self._launched.add(task)
+        task.add_done_callback(self._launched.discard)
 
     async def _run_task(self, key: str) -> None:
         """Run a handler and update status in the DB.
@@ -89,7 +105,30 @@ class Scheduler:
         clear_progress(key)
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_done(db, key, error)
+        self._apply_run_outcome(key, error)
         logger.info("[scheduler] Task %s done — %s", key, "OK" if not error else "ERROR")
+
+    def _apply_run_outcome(self, key: str, error: str | None) -> None:
+        """Re-arm the timer of a task that just ended, from its result.
+
+        The dispatch loop arms a full interval before launching. A failure
+        replaces it with a short retry delay; a success that ends a failure
+        streak restores the interval. A success with no streak behind it
+        leaves the timer alone, so a manual run never shifts a schedule.
+        """
+        now = asyncio.get_event_loop().time()
+        interval = self._config.get(key, {}).get("interval_sec", 86400)
+        if error:
+            step = min(self._retry_step.get(key, 0), len(self._RETRY_DELAYS_SEC) - 1)
+            self._retry_step[key] = step + 1
+            delay = min(self._RETRY_DELAYS_SEC[step], interval)
+            self._timers[key] = now + delay
+            # The day is not spent: a daily-cadence task that failed runs again today.
+            self._cadence_last_date.pop(key, None)
+            logger.info("[scheduler] %s failed, next attempt in %.0f min", key, delay / 60)
+        elif self._retry_step.pop(key, 0):
+            self._timers[key] = now + interval
+            logger.info("[scheduler] %s recovered, next run in %.1fh", key, interval / 3600)
 
     async def _reload_config(self) -> None:
         """Reload configuration from the DB."""
@@ -106,10 +145,12 @@ class Scheduler:
         now_dt = datetime.now(timezone.utc)
 
         last_runs: dict[str, datetime | None] = {}
+        last_statuses: dict[str, str | None] = {}
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             result = await db.execute(select(SchedulerTask))
             for row in result.scalars().all():
                 last_runs[row.key] = row.last_run
+                last_statuses[row.key] = row.last_status
 
         for key, cfg in self._config.items():
             interval = cfg.get("interval_sec", 86400)
@@ -120,6 +161,12 @@ class Scheduler:
             if not last_run:
                 self._timers[key] = now + 60
                 logger.info("[scheduler] %s: never executed, run in 60s", key)
+                continue
+            if last_statuses.get(key) == TaskStatus.ERROR.value:
+                # last_run is stamped at launch, so a failed attempt would
+                # otherwise count as a run and delay the retry a full interval.
+                self._timers[key] = now + 60
+                logger.info("[scheduler] %s: last attempt failed, retry in 60s", key)
                 continue
             elapsed = (now_dt - assume_utc(last_run)).total_seconds()
             if elapsed >= interval:
@@ -188,7 +235,7 @@ class Scheduler:
                     self._cadence_last_date[key] = today
                 # A manual force-run bypasses the daily cadence via
                 # _consume_force_run_requests.
-                asyncio.create_task(self._run_task(key))
+                self._launch(key)
 
     async def _consume_force_run_requests(self) -> None:
         """Poll ``force_run_requested_at`` and launch any flagged tasks.
@@ -235,7 +282,7 @@ class Scheduler:
                 )
                 continue
             logger.info("[scheduler] force-run launching: %s", key)
-            asyncio.create_task(self._run_task(key))
+            self._launch(key)
 
 
 # Global instance — initialized in main.py

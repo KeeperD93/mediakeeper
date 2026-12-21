@@ -168,9 +168,6 @@
   "backend/api/scheduler.py": {
     "I001": 1
   },
-  "backend/api/security.py": {
-    "I001": 1
-  },
   "backend/api/settings.py": {
     "C901": 2,
     "I001": 1
@@ -656,8 +653,7 @@
     "I001": 1
   },
   "backend/services/portal/mk_events_members.py": {
-    "C901": 2,
-    "I001": 1
+    "C901": 2
   },
   "backend/services/portal/mk_events_room.py": {
     "I001": 1
@@ -684,14 +680,8 @@
     "C901": 1,
     "I001": 1
   },
-  "backend/services/portal/playback_overlap.py": {
-    "C901": 1
-  },
   "backend/services/portal/preferences_based.py": {
     "C901": 1,
-    "I001": 1
-  },
-  "backend/services/portal/profile_stats.py": {
     "I001": 1
   },
   "backend/services/portal/profile_stats_completion.py": {
@@ -766,8 +756,7 @@
     "I001": 1
   },
   "backend/services/scheduler/_scheduler.py": {
-    "DTZ005": 1,
-    "RUF006": 2
+    "DTZ005": 1
   },
   "backend/services/scheduler/_tasks.py": {
     "I001": 1
@@ -782,9 +771,6 @@
     "I001": 1
   },
   "backend/services/settings/_tools.py": {
-    "I001": 1
-  },
-  "backend/services/stats.py": {
     "I001": 1
   },
   "backend/services/stats_aggregator/activity.py": {

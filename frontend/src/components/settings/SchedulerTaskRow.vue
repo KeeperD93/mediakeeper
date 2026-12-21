@@ -35,6 +35,10 @@
           >
             {{ $t('scheduler.lastError') }}
           </span>
+          <template v-if="task.last_error && task.enabled">
+            <span class="str-meta-sep">·</span>
+            <span>{{ $t('scheduler.retryPending') }}</span>
+          </template>
         </div>
       </div>
       <div class="str-controls">

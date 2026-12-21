@@ -1759,6 +1759,7 @@
     "neverRun": "Never run",
     "runCount": "{n} run(s)",
     "lastError": "Last error",
+    "retryPending": "New attempt within a few minutes",
     "lastErrorDetail": "The last run failed ({type}). Details are in the server logs.",
     "moreActions": "More actions",
     "description": "Description",
