@@ -1,9 +1,10 @@
 """Targeted admin → user notification.
 
-Drops a row in ``mk_notifications`` so the user sees a bell update on
-their next ping. Body is stored as ``payload.message`` and the type is
-fixed to ``admin_message`` so the front knows how to render the toast
-header (admin-flagged, no avatar of a sender, etc.).
+Goes through the portal's bell service so it follows the same road as every
+other notification: the reader's choices are honoured, and the row can reach
+their devices the day this type is wired for sending. The type stays
+``admin_message`` so the front knows how to render the toast header
+(admin-flagged, no avatar of a sender, etc.).
 """
 from __future__ import annotations
 
@@ -11,13 +12,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.portal.event import MKNotification
+from constants.notifications import NOTIF_ADMIN_MESSAGE
+from services.portal import notifications as notifs
 
 from .admin_users_audit import record_audit
 from .admin_users_constants import ACTION_USER_NOTIFICATION_SENT
-
-
-NOTIFICATION_TYPE_ADMIN_MESSAGE = "admin_message"
 
 
 async def send_admin_notification(
@@ -35,13 +34,14 @@ async def send_admin_notification(
     if not title or not body:
         return {"error": "empty"}
 
-    notif = MKNotification(
-        user_id=target_user_id,
-        type=NOTIFICATION_TYPE_ADMIN_MESSAGE,
-        payload={"title": title, "body": body, "from_admin": True},
-        read=False,
+    # ``None`` when the member turned messages from the administration off:
+    # the action still happened and is still recorded, it just reached nobody.
+    written = await notifs.create(
+        db,
+        target_user_id,
+        NOTIF_ADMIN_MESSAGE,
+        {"title": title, "body": body, "from_admin": True},
     )
-    db.add(notif)
     await record_audit(
         db,
         admin_user_id=admin_user_id,
@@ -53,4 +53,4 @@ async def send_admin_notification(
         commit=False,
     )
     await db.commit()
-    return {"ok": True}
+    return {"ok": True, "delivered": written is not None}

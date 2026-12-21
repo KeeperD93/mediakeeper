@@ -1,23 +1,42 @@
 """Notification ``type`` slugs written by the portal producers and read by the
-bell + the Discord templates.
+bell + the Discord templates, plus the catalogue of what a member may turn off.
 
 Centralised so producers don't hand-write the strings; the Discord lookup
 tables in :mod:`services.discord` key off these same string values.
+
+A situation joins the catalogue only once something can emit it: a line the
+settings screen offers while nothing triggers it would be a setting that does
+nothing. The situations still to be built have their own ticket.
 """
+from dataclasses import dataclass
 from typing import Final
 
 __all__ = [
-    "NOTIF_EVENT_INVITATION",
+    "FAMILY_LISTS",
+    "FAMILY_ORDER",
+    "FAMILY_PARTIES",
+    "FAMILY_REQUESTS",
+    "FAMILY_SERVER",
+    "FAMILY_STAFF",
+    "FAMILY_TICKETS",
+    "NOTIF_ADMIN_MESSAGE",
+    "NOTIF_CHAT_MESSAGE_REPORTED",
     "NOTIF_EVENT_ACCEPTED",
-    "NOTIF_EVENT_DECLINED",
-    "NOTIF_EVENT_MODIFIED",
     "NOTIF_EVENT_CANCELLED",
+    "NOTIF_EVENT_DECLINED",
+    "NOTIF_EVENT_INVITATION",
+    "NOTIF_EVENT_MODIFIED",
     "NOTIF_EVENT_REMOVED",
+    "NOTIF_LIST_CONTRIBUTOR_ADDED",
+    "NOTIF_LIST_COPIED",
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
+    "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
     "NOTIF_TICKET_RESOLVED",
+    "SITUATIONS",
+    "Situation",
 ]
 
 NOTIF_EVENT_INVITATION: Final[str] = "event_invitation"
@@ -29,5 +48,64 @@ NOTIF_EVENT_REMOVED: Final[str] = "event_removed"
 NOTIF_REQUEST_APPROVED: Final[str] = "request_approved"
 NOTIF_REQUEST_AVAILABLE: Final[str] = "request_available"
 NOTIF_REQUEST_REJECTED: Final[str] = "request_rejected"
+NOTIF_TICKET_CREATED: Final[str] = "ticket_created"
 NOTIF_TICKET_REPLIED: Final[str] = "ticket_replied"
 NOTIF_TICKET_RESOLVED: Final[str] = "ticket_resolved"
+NOTIF_CHAT_MESSAGE_REPORTED: Final[str] = "chat_message_reported"
+NOTIF_ADMIN_MESSAGE: Final[str] = "admin_message"
+NOTIF_LIST_COPIED: Final[str] = "list_copied"
+NOTIF_LIST_CONTRIBUTOR_ADDED: Final[str] = "list_contributor_added"
+
+# How the settings screen groups its lines, in the order it shows them. Each
+# key has its own label and hint in the locales.
+FAMILY_REQUESTS: Final[str] = "requests"
+FAMILY_TICKETS: Final[str] = "tickets"
+FAMILY_PARTIES: Final[str] = "parties"
+FAMILY_LISTS: Final[str] = "lists"
+FAMILY_SERVER: Final[str] = "server"
+FAMILY_STAFF: Final[str] = "staff"
+
+FAMILY_ORDER: Final[tuple[str, ...]] = (
+    FAMILY_REQUESTS,
+    FAMILY_TICKETS,
+    FAMILY_PARTIES,
+    FAMILY_LISTS,
+    FAMILY_SERVER,
+    FAMILY_STAFF,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Situation:
+    """One line of the settings screen: where it sits and how it starts off.
+
+    A ``mandatory`` line is shown locked and the server never lets it off. A
+    ``staff_only`` line is listed for an administrator or a moderator alone,
+    being a notification only they ever receive.
+    """
+
+    family: str
+    default_on: bool = True
+    mandatory: bool = False
+    staff_only: bool = False
+
+
+# Every situation a member can be told about today, in the order they read.
+SITUATIONS: Final[dict[str, Situation]] = {
+    NOTIF_REQUEST_APPROVED: Situation(FAMILY_REQUESTS),
+    NOTIF_REQUEST_AVAILABLE: Situation(FAMILY_REQUESTS),
+    NOTIF_REQUEST_REJECTED: Situation(FAMILY_REQUESTS),
+    NOTIF_TICKET_REPLIED: Situation(FAMILY_TICKETS),
+    NOTIF_TICKET_RESOLVED: Situation(FAMILY_TICKETS),
+    NOTIF_EVENT_INVITATION: Situation(FAMILY_PARTIES),
+    NOTIF_EVENT_ACCEPTED: Situation(FAMILY_PARTIES),
+    NOTIF_EVENT_DECLINED: Situation(FAMILY_PARTIES),
+    NOTIF_EVENT_MODIFIED: Situation(FAMILY_PARTIES),
+    NOTIF_EVENT_CANCELLED: Situation(FAMILY_PARTIES),
+    NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
+    NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
+    NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
+    NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER),
+    NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
+    NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
+}
