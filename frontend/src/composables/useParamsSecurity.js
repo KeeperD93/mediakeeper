@@ -49,12 +49,17 @@ export function useParamsSecurity() {
 
   const onlyFailures = ref(true)
   const blockList = createList(() => apiGet('/api/security/blocks'))
-  const attemptList = createList(() => {
+  // How long attempts are kept, as the server names it: the confirmation says the
+  // span, and no copy of that number lives here.
+  const retentionDays = ref(null)
+  const attemptList = createList(async () => {
     const query = new URLSearchParams({
       limit: '100',
       only_failures: onlyFailures.value ? 'true' : 'false',
     })
-    return apiGet(`/api/security/attempts?${query}`)
+    const res = await apiGet(`/api/security/attempts?${query}`)
+    if (res?.retention_days) retentionDays.value = res.retention_days
+    return res
   })
   // How this very page reached the server. It cannot change while the tab is open, so
   // it is read once and then left alone by the auto-refresh.
@@ -185,6 +190,26 @@ export function useParamsSecurity() {
     )
   }
 
+  async function purgeAttempts() {
+    const ok = await mkConfirm({
+      title: t('settings.security.purgeConfirmTitle'),
+      message: t('settings.security.purgeConfirmMessage', { days: retentionDays.value }),
+      variant: 'danger',
+      confirmLabel: t('settings.security.purge'),
+      cancelLabel: t('common.cancel'),
+    })
+    if (!ok) return false
+    return runAction(
+      'purgeAttempts',
+      async () => {
+        const res = await apiPost('/api/security/attempts/purge')
+        // No answer: the session ended and the sign-in page is taking over.
+        if (res) showToast(t('settings.security.purged', res.deleted), TOAST_TYPE.OK)
+      },
+      'settings.security.purgeFailed',
+    )
+  }
+
   async function blockAttemptIp(attempt) {
     const scope = attempt.scope || SECURITY_SCOPE.ALL
     const ok = await mkConfirm({
@@ -222,6 +247,7 @@ export function useParamsSecurity() {
     attemptsLoaded: attemptList.loaded,
     attemptsFailed: attemptList.failed,
     transport,
+    retentionDays,
     onlyFailures,
     busy,
     displayIp,
@@ -234,5 +260,6 @@ export function useParamsSecurity() {
     addBlock,
     unblock,
     blockAttemptIp,
+    purgeAttempts,
   }
 }

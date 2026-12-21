@@ -21,6 +21,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
 - Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
+- Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

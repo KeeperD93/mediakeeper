@@ -28,6 +28,7 @@
       :format-date="formatDate"
       :scope-label="scopeLabel"
       @block-ip="blockAttemptIp"
+      @purge="purgeAttempts"
     />
 
     <SecurityBlockModal
@@ -70,6 +71,7 @@ const {
   addBlock,
   unblock,
   blockAttemptIp,
+  purgeAttempts,
 } = useParamsSecurity()
 
 const modalOpen = ref(false)

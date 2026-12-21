@@ -22,6 +22,7 @@ from core.proxy import get_client_ip, normalize_ip
 from core.security import should_use_secure_cookies
 from models.user import User
 from services.security import (
+    RETENTION_DAYS,
     create_block,
     list_active_blocks,
     list_recent_attempts,
@@ -76,6 +77,8 @@ async def get_attempts(
         "items": await list_recent_attempts(
             db, limit=limit, scope=scope, only_failures=only_failures,
         ),
+        # The tab names this span when it offers the purge: one number, one source.
+        "retention_days": RETENTION_DAYS,
     }
 
 
@@ -149,11 +152,13 @@ async def remove_block(
 @router.post("/attempts/purge")
 async def purge_attempts(
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    admin: User = Depends(get_current_user),
 ):
     """Admin-triggered purge of the attempts older than the retention period;
     nothing schedules it."""
     deleted = await purge_old_attempts(db)
+    # The rows are gone: this line is the only trace of who dropped how many.
+    logger.info("[SECURITY] attempts purged admin_id=%s deleted=%s", admin.id, deleted)
     return {"deleted": deleted}
 
 
