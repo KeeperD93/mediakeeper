@@ -229,7 +229,7 @@ async function onClick(n) {
   // else opens the detail modal.
   if (n.type === NOTIF_TYPE.EVENT_ROOM_OPEN) {
     close()
-    router.push({ name: 'portal-rooms', params: { id: eid } })
+    router.push({ name: PORTAL_TAB.ROOM, params: { id: eid } })
     return
   }
   detailEventId.value = eid
