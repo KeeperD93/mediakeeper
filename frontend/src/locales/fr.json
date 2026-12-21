@@ -3784,6 +3784,7 @@
         "unsubscribe": "Se désinscrire",
         "cancel": "Annuler l'événement",
         "cancelConfirm": "Annuler cet événement ?",
+        "fullRefused": "La soirée est complète : la dernière place vient d'être prise.",
         "removeMember": "Retirer ce participant",
         "conflictWarning": "Vous avez déjà un autre événement à cette heure",
         "enterRoom": "Entrer dans la salle",

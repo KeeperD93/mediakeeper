@@ -3784,6 +3784,7 @@
         "unsubscribe": "Unsubscribe",
         "cancel": "Cancel event",
         "cancelConfirm": "Cancel this event?",
+        "fullRefused": "The evening is full: the last seat has just been taken.",
         "removeMember": "Remove this participant",
         "conflictWarning": "You already have another event at this time",
         "enterRoom": "Enter the room",

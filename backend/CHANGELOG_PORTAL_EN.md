@@ -92,6 +92,7 @@ This section intentionally has no date so it is not shown to users.
 - Watch XP — on a shared Emby account, credited to the member named on the play, and to nobody otherwise.
 - Privacy — an account erased on request is no longer re-created.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
+- Movie nights — a full evening refuses the extra seat instead of promising it.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

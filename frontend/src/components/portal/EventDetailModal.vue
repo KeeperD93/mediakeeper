@@ -159,8 +159,10 @@ import { useRouter } from 'vue-router'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useNotifications } from '@/composables/portal/useNotifications'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
 import StaffBadge from '@/components/common/StaffBadge.vue'
-import { EVENT_STATUS, INVITATION_STATUS } from '@/constants/events'
+import { EVENT_ERROR, EVENT_STATUS, INVITATION_STATUS } from '@/constants/events'
 import { isTv } from '@/constants/media'
 import { X } from 'lucide-vue-next'
 import { localizedDateTime } from '@/utils/datetime'
@@ -170,6 +172,7 @@ import '@/assets/styles/portal/event-detail-modal.css'
 const router = useRouter()
 const { t } = useI18n()
 const mkConfirm = useConfirm()
+const { showToast } = useToast()
 
 const props = defineProps({
   eventId: { type: Number, required: true },
@@ -242,7 +245,13 @@ async function load() {
 
 async function respond(decision) {
   const res = await respondSvc(props.eventId, decision)
-  if (res?.conflict) conflictWarning.value = true
+  // The seats are held by the server now: an accept can come back refused when the
+  // last one went to someone else while this screen was open.
+  if (res?.error === EVENT_ERROR.FULL) {
+    showToast(t('portal.mkEvents.detail.fullRefused'), TOAST_TYPE.WARN)
+  } else if (res?.conflict) {
+    conflictWarning.value = true
+  }
   await load()
   fetchCount()
 }

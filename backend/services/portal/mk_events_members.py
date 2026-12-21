@@ -1,7 +1,8 @@
 """Event membership — invite, accept/decline, remove a user."""
 import logging
 from datetime import datetime, timezone
-from sqlalchemy import select, update
+
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -162,6 +163,43 @@ async def invite_user(
     return {"ok": True}
 
 
+async def _accept_within_capacity(
+    db: AsyncSession, event: MKEvent, inv: MKEventInvitation,
+) -> bool:
+    """Flip one invitation to accepted, unless the event is already full.
+
+    The count sits inside the UPDATE, the way the re-invite cap does: two peers
+    answering at once, a screen left open on a full event or a direct call would
+    each read the same free seat and take it, and the extra member would then be
+    counted in "X / Y" yet refused at the room door. ``max_participants`` of 0
+    means no cap, exactly as the listing's ``is_full`` reads it.
+    """
+    capacity = int(event.max_participants or 0)
+    stmt = (
+        update(MKEventInvitation)
+        .where(MKEventInvitation.id == inv.id)
+        .values(
+            status=InvitationStatus.ACCEPTED.value,
+            responded_at=datetime.now(timezone.utc),
+        )
+        # "fetch", not False: the row is already loaded here, and the session would
+        # otherwise keep answering "pending" to everything that reads it afterwards.
+        .execution_options(synchronize_session="fetch")
+    )
+    if capacity > 0:
+        taken = (
+            select(func.count(MKEventInvitation.id))
+            .where(
+                MKEventInvitation.event_id == event.id,
+                MKEventInvitation.status == InvitationStatus.ACCEPTED.value,
+                MKEventInvitation.id != inv.id,
+            )
+            .scalar_subquery()
+        )
+        stmt = stmt.where(taken < capacity)
+    return (await db.execute(stmt)).rowcount > 0
+
+
 async def respond(
     db: AsyncSession,
     event_id: int,
@@ -220,19 +258,19 @@ async def respond(
     if inv.status == InvitationStatus.REMOVED.value:
         return {"error": "removed_user"}
 
-    inv.status = (
-        InvitationStatus.ACCEPTED.value if decision == "accept"
-        else InvitationStatus.DECLINED.value
-    )
-    inv.responded_at = datetime.now(timezone.utc)
-    if decision == "decline":
+    if decision == "accept":
+        if not await _accept_within_capacity(db, event, inv):
+            await db.rollback()
+            return {"error": "event_full"}
+    else:
+        inv.status = InvitationStatus.DECLINED.value
+        inv.responded_at = datetime.now(timezone.utc)
         # Free the seat (if any) and compact the layout so the remaining
         # avatars keep their centered grid placement — see option B
         # rebalance contract in ``mk_events_utils._compact_seats``.
         inv.seat_index = None
         inv.last_seen_at = None
-    db.add(inv)
-    if decision == "decline":
+        db.add(inv)
         await _compact_seats(db, event_id)
 
     # Conflict warning when accepting (we don't block, just inform).
