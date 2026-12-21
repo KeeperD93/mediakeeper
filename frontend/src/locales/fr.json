@@ -1799,6 +1799,7 @@
       "gdpr_purge": "Purge RGPD des suppressions en attente",
       "quota_auto_recompute": "Recalcul auto des quotas de demandes",
       "progress_notifications": "Notifications de progression",
+      "library_notifications": "Notifications d'arrivée en bibliothèque",
       "clear_image_cache": "Vider le cache d'images"
     },
     "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist.",
@@ -1817,6 +1818,7 @@
     "feedback_purge": "Supprime définitivement les remontées refusées depuis plus de 30 jours.",
     "gdpr_purge": "Supprime définitivement les comptes utilisateurs marqués pour purge RGPD.",
     "progress_notifications": "Vérifie chaque heure ce que la progression doit annoncer : un bonus d'XP dont la période vient de s'ouvrir.",
+    "library_notifications": "Prévient les membres quand un titre de leurs listes ou de leurs genres préférés arrive dans la bibliothèque.",
     "quota_auto_recompute": "Recalcul nocturne des quotas de demandes automatiques selon l'activité récente de chaque utilisateur.",
     "clear_image_cache": "Vide automatiquement le cache d'images sur disque (purge manuelle disponible côté cache).",
     "starting": "Démarrage…",
@@ -3696,7 +3698,11 @@
         "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})",
         "leaderboardTop3": "Vous êtes dans le top 3 du classement du mois, à la place {rank}.",
         "leaderboardMonth": "Classement du mois terminé : vous finissez à la place {rank} avec {xp} XP.",
-        "streakAtRisk": "Votre série de {days} jours s'arrête ce soir si vous ne regardez rien."
+        "streakAtRisk": "Votre série de {days} jours s'arrête ce soir si vous ne regardez rien.",
+        "requestSeasonAvailable": "La saison {season} de \"{title}\" est disponible",
+        "listItemAvailable": "\"{title}\", de vos listes, est arrivé dans la bibliothèque",
+        "listItemsAvailable": "{n} titres de vos listes sont arrivés dans la bibliothèque",
+        "favoriteGenreAdded": "{n} nouveau titre dans vos genres préférés | {n} nouveaux titres dans vos genres préférés"
       }
     },
     "mkCalendar": {

@@ -78,7 +78,7 @@ import { useFocusTrap } from '@/composables/useFocusTrap'
 import EventDetailModal from './EventDetailModal.vue'
 import PortalLoadMore from './PortalLoadMore.vue'
 import { NOTIF_TYPE } from '@/constants/notifications'
-import { PORTAL_TAB } from '@/constants/portal'
+import { PORTAL_CATEGORY, PORTAL_TAB } from '@/constants/portal'
 import {
   iconComponentForNotification,
   labelForNotification,
@@ -173,12 +173,13 @@ async function onClick(n) {
   if (
     n.type === NOTIF_TYPE.REQUEST_APPROVED ||
     n.type === NOTIF_TYPE.REQUEST_AVAILABLE ||
-    n.type === NOTIF_TYPE.REQUEST_REJECTED
+    n.type === NOTIF_TYPE.REQUEST_REJECTED ||
+    n.type === NOTIF_TYPE.REQUEST_SEASON_AVAILABLE
   ) {
     if (p.tmdb_id && p.media_type) {
       close()
       router.push({
-        name: 'portal-media-detail',
+        name: PORTAL_TAB.MEDIA_DETAIL,
         params: { type: p.media_type, id: p.tmdb_id },
       })
     }
@@ -202,6 +203,26 @@ async function onClick(n) {
   if (n.type === NOTIF_TYPE.LIST_COPIED || n.type === NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED) {
     close()
     router.push({ name: PORTAL_TAB.LISTS })
+    return
+  }
+  // A title of theirs that landed opens its own page; a batch of them, the
+  // lists it came from.
+  if (n.type === NOTIF_TYPE.LIST_ITEM_AVAILABLE) {
+    close()
+    router.push(
+      p.tmdb_id && p.media_type
+        ? { name: PORTAL_TAB.MEDIA_DETAIL, params: { type: p.media_type, id: p.tmdb_id } }
+        : { name: PORTAL_TAB.LISTS },
+    )
+    return
+  }
+  // Genre arrivals open the browse page that lists what the library just got.
+  if (n.type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) {
+    close()
+    router.push({
+      name: PORTAL_TAB.CATEGORY,
+      params: { type: PORTAL_CATEGORY.RECENTLY_ADDED },
+    })
     return
   }
   // Progression notifs open the member's own profile, where the trophy wall

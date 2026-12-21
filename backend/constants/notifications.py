@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Final
 
 __all__ = [
+    "FAMILY_LIBRARY",
     "FAMILY_LISTS",
     "FAMILY_ORDER",
     "FAMILY_PARTIES",
@@ -20,6 +21,8 @@ __all__ = [
     "FAMILY_SERVER",
     "FAMILY_STAFF",
     "FAMILY_TICKETS",
+    "LEADERBOARD_RECAP_MONTH_SETTING",
+    "LIBRARY_SEEN_INDEX_SETTING",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
     "NOTIF_CHAT_MESSAGE_REPORTED",
@@ -29,15 +32,17 @@ __all__ = [
     "NOTIF_EVENT_INVITATION",
     "NOTIF_EVENT_MODIFIED",
     "NOTIF_EVENT_REMOVED",
-    "LEADERBOARD_RECAP_MONTH_SETTING",
+    "NOTIF_FAVORITE_GENRE_ADDED",
     "NOTIF_LEADERBOARD_MONTH",
     "NOTIF_LEADERBOARD_TOP3",
     "NOTIF_LEVEL_UP",
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
+    "NOTIF_LIST_ITEM_AVAILABLE",
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
+    "NOTIF_REQUEST_SEASON_AVAILABLE",
     "NOTIF_STREAK_AT_RISK",
     "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
@@ -69,11 +74,20 @@ NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
 NOTIF_LEADERBOARD_TOP3: Final[str] = "leaderboard_top3"
 NOTIF_LEADERBOARD_MONTH: Final[str] = "leaderboard_month"
 NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
+NOTIF_REQUEST_SEASON_AVAILABLE: Final[str] = "request_season_available"
+NOTIF_LIST_ITEM_AVAILABLE: Final[str] = "list_item_available"
+NOTIF_FAVORITE_GENRE_ADDED: Final[str] = "favorite_genre_added"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
 # nobody is handed a recap of a month they were never ranked in.
 LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
+
+# How far the library sweep has already told the members about, as the index
+# row of the last title it looked at. Empty on an instance that never swept:
+# the first pass sets the mark and says nothing, so a fresh install does not
+# pour its whole library into every bell.
+LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
@@ -82,6 +96,7 @@ FAMILY_TICKETS: Final[str] = "tickets"
 FAMILY_PARTIES: Final[str] = "parties"
 FAMILY_PROGRESS: Final[str] = "progress"
 FAMILY_LISTS: Final[str] = "lists"
+FAMILY_LIBRARY: Final[str] = "library"
 FAMILY_SERVER: Final[str] = "server"
 FAMILY_STAFF: Final[str] = "staff"
 
@@ -90,6 +105,7 @@ FAMILY_ORDER: Final[tuple[str, ...]] = (
     FAMILY_TICKETS,
     FAMILY_PARTIES,
     FAMILY_LISTS,
+    FAMILY_LIBRARY,
     FAMILY_PROGRESS,
     FAMILY_SERVER,
     FAMILY_STAFF,
@@ -133,6 +149,11 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
     # Off by default: a run of days is a game, not everybody's.
     NOTIF_STREAK_AT_RISK: Situation(FAMILY_PROGRESS, default_on=False),
+    NOTIF_REQUEST_SEASON_AVAILABLE: Situation(FAMILY_LIBRARY),
+    NOTIF_LIST_ITEM_AVAILABLE: Situation(FAMILY_LIBRARY),
+    # Off by default: a genre matches far more titles than a list does, so the
+    # member opts in to hearing about the library filling up.
+    NOTIF_FAVORITE_GENRE_ADDED: Situation(FAMILY_LIBRARY, default_on=False),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),

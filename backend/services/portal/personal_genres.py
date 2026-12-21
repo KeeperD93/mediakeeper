@@ -161,3 +161,34 @@ async def _infer_genres_from_history_full(
     if primary:
         return [gid for gid, _ in primary.most_common(5)], all_genres
     return [gid for gid, _ in all_genres.most_common(5)], all_genres
+
+
+async def genre_ids_of(db: AsyncSession, tmdb_id: int, media_type: str) -> list[int]:
+    """The TMDB genre ids of one title, to match against declared favourites.
+
+    Best-effort: an empty list stands for every way of not knowing (no key,
+    TMDB silent), so a caller that tells members about a genre they like says
+    nothing rather than guessing.
+    """
+    api_key = await _get_tmdb_key(db)
+    if not api_key:
+        return []
+    try:
+        res = await get_external_client().get(
+            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
+            headers=_tmdb_headers_sync(api_key),
+            timeout=5.0,
+        )
+        if res.status_code != 200:
+            logger.warning(
+                "[PERSONAL] genres: HTTP %s for %s/%s", res.status_code, media_type, tmdb_id,
+            )
+            return []
+        return [
+            gid
+            for g in (res.json() or {}).get("genres") or []
+            if isinstance(g, dict) and (gid := _coerce_int(g.get("id"))) is not None
+        ]
+    except Exception as exc:
+        logger.debug("[PERSONAL] genres unknown for %s/%s: %s", media_type, tmdb_id, exc)
+        return []

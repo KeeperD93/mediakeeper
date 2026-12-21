@@ -12,6 +12,7 @@ from ._handlers import (
     _handler_fulfill_requests,
     _handler_gdpr_purge,
     _handler_healthcheck,
+    _handler_library_notifications,
     _handler_log_cleanup,
     _handler_notifications,
     _handler_progress_notifications,
@@ -172,6 +173,15 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_on":  True,
         "handler":     _handler_progress_notifications,
         "description": "scheduler.progress_notifications",
+    },
+    "library_notifications": {
+        "label":       "Library arrival notifications",
+        "label_key":   "scheduler.tasks.library_notifications",
+        "default_sec": 300,     # 5 min, the pace of the recent Emby scan that
+                                # indexes new titles: nothing to read faster.
+        "default_on":  True,
+        "handler":     _handler_library_notifications,
+        "description": "scheduler.library_notifications",
     },
     "clear_image_cache": {
         "label":       "Clear image cache",

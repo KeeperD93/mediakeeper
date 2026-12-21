@@ -16,6 +16,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Added
 - Notifications — trophies, levels, XP boosts, the month's ranking and a run of days at stake announced in the bell.
+- Notifications — library arrivals: a season of a requested series, a title from your lists, your favorite genres.
 - Help — starter articles also in English.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.

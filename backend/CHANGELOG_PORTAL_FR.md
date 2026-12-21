@@ -18,6 +18,7 @@ utilisateurs.
 
 ### Added
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
+- Notifications — arrivées en bibliothèque : saison d'une série demandée, titre de tes listes, genres préférés.
 - Aide — articles de départ aussi en anglais.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.

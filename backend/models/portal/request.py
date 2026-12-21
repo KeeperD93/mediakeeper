@@ -31,6 +31,11 @@ class MediaRequest(Base):
                              nullable=True)
     auto_approved   = Column(Boolean, server_default="false", nullable=False)
     requested_seasons = Column(JSON, nullable=True)
+    # Season numbers the bell has already announced as available, while the
+    # request as a whole is still open. Read and written by the fulfilment
+    # sweep, which runs on a timer and would otherwise say the same season
+    # every pass.
+    notified_seasons = Column(JSON, nullable=True)
     requested_by_admin = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"),
                                 nullable=True)
     created_at      = Column(DateTime(timezone=True),

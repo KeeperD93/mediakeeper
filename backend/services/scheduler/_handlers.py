@@ -110,6 +110,16 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
     await warn_streaks_about_to_break(db)
 
 
+async def _handler_library_notifications(db: AsyncSession) -> dict:
+    """Tell the members about the titles that have just landed in the library.
+
+    Reads the Emby <-> TMDB index the recent scan keeps up to date, so it asks
+    the media server nothing of its own and runs at the pace that index moves.
+    """
+    from services.portal.library_notifications import announce_library_arrivals
+    return {"told": await announce_library_arrivals(db)}
+
+
 async def _handler_expire_users(db: AsyncSession) -> None:
     from services.portal.admin_users_expiration import expire_due_users
     await expire_due_users(db)

@@ -1799,6 +1799,7 @@
       "gdpr_purge": "GDPR purge of pending deletions",
       "quota_auto_recompute": "Auto request-quota recompute",
       "progress_notifications": "Progression notifications",
+      "library_notifications": "Library arrival notifications",
       "clear_image_cache": "Clear image cache"
     },
     "watchlist_check": "Checks for missing episodes and updates the watchlist.",
@@ -1817,6 +1818,7 @@
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
     "gdpr_purge": "Permanently removes user accounts marked for GDPR purge.",
     "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
+    "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
     "starting": "Starting…",
@@ -3696,7 +3698,11 @@
         "xpBoostStarted": "XP boost running: \"{name}\" (×{multiplier})",
         "leaderboardTop3": "You are in the month's top 3, at rank {rank}.",
         "leaderboardMonth": "The month's ranking is in: you finished at rank {rank} with {xp} XP.",
-        "streakAtRisk": "Your {days}-day run ends tonight unless you watch something."
+        "streakAtRisk": "Your {days}-day run ends tonight unless you watch something.",
+        "requestSeasonAvailable": "Season {season} of \"{title}\" is now available",
+        "listItemAvailable": "\"{title}\", from your lists, has landed in the library",
+        "listItemsAvailable": "{n} titles from your lists have landed in the library",
+        "favoriteGenreAdded": "{n} new title in your favorite genres | {n} new titles in your favorite genres"
       }
     },
     "mkCalendar": {

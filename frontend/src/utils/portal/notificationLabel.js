@@ -7,6 +7,7 @@ import {
   ListPlus,
   Megaphone,
   MessageSquare,
+  Sparkles,
   Target,
   TicketCheck,
   TrendingUp,
@@ -29,6 +30,7 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.XP_BOOST_STARTED) return Zap
   if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
+  if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -77,6 +79,24 @@ export function labelForNotification(n, t) {
             reason: p.reason,
           })
         : t('portal.notifications.tpl.requestRejected', { title: p.title || '' })
+    case NOTIF_TYPE.REQUEST_SEASON_AVAILABLE:
+      return t('portal.notifications.tpl.requestSeasonAvailable', {
+        season: p.season ?? '?',
+        title: p.title || '',
+      })
+    // One title names it, several only say how many: a batch of arrivals is
+    // told in a single row.
+    case NOTIF_TYPE.LIST_ITEM_AVAILABLE:
+      return p.count > 1
+        ? t('portal.notifications.tpl.listItemsAvailable', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.listItemAvailable', { title: p.title || '' })
+    // The figure reads in the language of the app, and picks the plural form.
+    case NOTIF_TYPE.FAVORITE_GENRE_ADDED:
+      return t(
+        'portal.notifications.tpl.favoriteGenreAdded',
+        { n: localizedNumber(p.count ?? 0) },
+        p.count ?? 0,
+      )
     case NOTIF_TYPE.TICKET_CREATED:
       return t('portal.notifications.tpl.ticketCreated', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_REPLIED:
