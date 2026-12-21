@@ -24,3 +24,10 @@ export const INVITATION_STATUS = Object.freeze({
 } as const)
 
 export type InvitationStatus = (typeof INVITATION_STATUS)[keyof typeof INVITATION_STATUS]
+
+/** Error codes of the events API that a screen acts on, mirrored from the backend. */
+export const EVENT_ERROR = Object.freeze({
+  FULL: 'event_full',
+} as const)
+
+export type EventError = (typeof EVENT_ERROR)[keyof typeof EVENT_ERROR]

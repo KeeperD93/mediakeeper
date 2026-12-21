@@ -24,6 +24,7 @@ utilisateurs.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
 - Notifications — une demande devenue disponible prévient aussi ton téléphone, portail fermé.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
+- Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -36,6 +37,7 @@ utilisateurs.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
+- Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 
 ### Fixed
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
@@ -93,6 +95,7 @@ utilisateurs.
 - Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
+- Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

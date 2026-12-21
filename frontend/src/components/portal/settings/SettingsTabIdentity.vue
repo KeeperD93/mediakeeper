@@ -46,6 +46,7 @@
             {{ $t('portal.settings.identity.avatarRemove') }}
           </button>
         </div>
+        <p class="pt-settings-hint">{{ $t('portal.settings.identity.avatarSavedNow') }}</p>
         <p class="pt-settings-hint">{{ $t('portal.settings.identity.avatarHint') }}</p>
         <input
           ref="fileRef"

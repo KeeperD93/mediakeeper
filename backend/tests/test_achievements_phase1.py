@@ -17,7 +17,7 @@ from core.security import hash_password
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.chat import ChatMessage, ChatRoom
-from models.portal.event import EventStatus, MKEvent
+from models.portal.event import EventStatus, MKEvent, MKEventInvitation
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.social import (
@@ -263,17 +263,26 @@ async def test_avatar_set_unlocks_photogenic(db_session):
 
 
 @pytest.mark.asyncio
-async def test_event_created_unlocks_organizer_bronze(db_session):
+async def test_an_attended_event_unlocks_organizer_bronze(db_session):
     user, _ = await _make_user_and_profile(db_session)
+    guest, _ = await _make_user_and_profile(db_session, "guest")
     await seed_achievements(db_session)
 
-    db_session.add(MKEvent(
+    event = MKEvent(
         creator_user_id=user.id,
         title="Movie Night",
         kind="public",
         tmdb_ids=[{"tmdb_id": 1, "media_type": "movie", "title": "Solo"}],
         scheduled_at=datetime(2026, 6, 1, 20, 0, tzinfo=timezone.utc),
         status=EventStatus.SCHEDULED.value,
+    )
+    db_session.add(event)
+    await db_session.commit()
+    await db_session.refresh(event)
+    # The trophy counts evenings that happened: someone other than the host has to
+    # have taken a seat in the room (see the organizer rule tests).
+    db_session.add(MKEventInvitation(
+        event_id=event.id, user_id=guest.id, status="accepted", seat_index=1,
     ))
     await db_session.commit()
 
