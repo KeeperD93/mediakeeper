@@ -8,7 +8,7 @@ that replaces the interval on failure, the return to the interval on recovery,
 and the catch-up a restart now performs.
 """
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
@@ -75,7 +75,7 @@ async def test_a_retry_is_never_slower_than_the_task_interval():
 async def test_a_failed_daily_task_may_run_again_the_same_day():
     """The calendar day is not spent by an attempt that achieved nothing."""
     sched = _scheduler()
-    today = datetime.now().date()
+    today = date(2026, 6, 18)
     sched._cadence_last_date[KEY] = today
 
     sched._apply_run_outcome(KEY, "ConnectionError")
