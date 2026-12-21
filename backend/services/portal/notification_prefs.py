@@ -24,9 +24,9 @@ logger = logging.getLogger("mediakeeper.portal.notification_prefs")
 def allows(kind: str, choices: dict | None) -> bool:
     """Whether a reader holding ``choices`` asked to be told about ``kind``.
 
-    Reads the choice against the catalogue's default. Whether the situation can
-    be turned off at all is ``readers_of``'s business, which answers for a
-    mandatory one without reading anybody's choices.
+    Reads the choice against the catalogue's default, and nothing else.
+    Whether a situation can be turned off at all is the catalogue's
+    ``mandatory`` flag, which the callers read for themselves.
     """
     situation = SITUATIONS.get(kind)
     # A type the catalogue does not list yet goes through: a situation wired

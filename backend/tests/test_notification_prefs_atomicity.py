@@ -1,6 +1,7 @@
 """Two tabs of one account saving their notification choices at once."""
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.dialects import postgresql
 
 from constants.notifications import NOTIF_EVENT_INVITATION, NOTIF_REQUEST_AVAILABLE
 from models.portal.notification_settings import UserNotificationSettings
@@ -67,3 +68,31 @@ async def test_a_row_another_tab_created_first_is_taken_over_not_fought_over(db_
     db_session.add(UserNotificationSettings(user_id=other.id, situations={}))
     await db_session.commit()
     assert await _rows(db_session, other.id) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_row_is_read_under_a_lock(db_session, monkeypatch):
+    """The lock cannot be observed on the test database, which ignores it, so
+    what is checked is that it is asked for: the statement the save runs is
+    rendered for PostgreSQL and must carry the clause.
+    """
+    user, _ = await make_portal_user(
+        db_session, username="alice", display_name="Alice", role="viewer"
+    )
+    seen: list = []
+    original = db_session.execute
+
+    async def _capture(statement, *args, **kwargs):
+        seen.append(statement)
+        return await original(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "execute", _capture)
+
+    await prefs.save_choices(db_session, user.id, {NOTIF_REQUEST_AVAILABLE: False})
+
+    rendered = [
+        str(statement.compile(dialect=postgresql.dialect()))
+        for statement in seen
+        if hasattr(statement, "compile")
+    ]
+    assert any("FOR UPDATE" in sql for sql in rendered), rendered
