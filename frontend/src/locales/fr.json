@@ -3693,7 +3693,9 @@
         "listContributorAdded": "Vous avez été ajouté comme contributeur à une liste",
         "achievementUnlocked": "Trophée débloqué : \"{name}\"",
         "levelUp": "Vous avez atteint le niveau {level} !",
-        "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})"
+        "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})",
+        "leaderboardTop3": "Vous êtes dans le top 3 du classement du mois, à la place {rank}.",
+        "leaderboardMonth": "Classement du mois terminé : vous finissez à la place {rank} avec {xp} XP."
       }
     },
     "mkCalendar": {

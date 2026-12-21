@@ -29,6 +29,9 @@ __all__ = [
     "NOTIF_EVENT_INVITATION",
     "NOTIF_EVENT_MODIFIED",
     "NOTIF_EVENT_REMOVED",
+    "LEADERBOARD_RECAP_MONTH_SETTING",
+    "NOTIF_LEADERBOARD_MONTH",
+    "NOTIF_LEADERBOARD_TOP3",
     "NOTIF_LEVEL_UP",
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
@@ -62,6 +65,13 @@ NOTIF_LIST_CONTRIBUTOR_ADDED: Final[str] = "list_contributor_added"
 NOTIF_ACHIEVEMENT_UNLOCKED: Final[str] = "achievement_unlocked"
 NOTIF_LEVEL_UP: Final[str] = "level_up"
 NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
+NOTIF_LEADERBOARD_TOP3: Final[str] = "leaderboard_top3"
+NOTIF_LEADERBOARD_MONTH: Final[str] = "leaderboard_month"
+
+# The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
+# that never sent one: the first pass takes the month then closing as done, so
+# nobody is handed a recap of a month they were never ranked in.
+LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
@@ -117,6 +127,8 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
     NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),
     NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
+    NOTIF_LEADERBOARD_TOP3: Situation(FAMILY_PROGRESS),
+    NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),

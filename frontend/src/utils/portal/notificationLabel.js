@@ -1,5 +1,6 @@
 import {
   Bell,
+  Medal,
   Film,
   Flag,
   ListPlus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-vue-next'
 import { NOTIF_TYPE } from '@/constants/notifications'
 import { localizedDate } from '@/utils/datetime'
+import { localizedNumber } from '@/utils/localizedNumber'
 
 /**
  * Lucide component used to prefix a notification row in the bell popup.
@@ -24,6 +26,7 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED) return Trophy
   if (type === NOTIF_TYPE.LEVEL_UP) return TrendingUp
   if (type === NOTIF_TYPE.XP_BOOST_STARTED) return Zap
+  if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -101,6 +104,14 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.xpBoostStarted', {
         name: p.name ?? '?',
         multiplier: p.multiplier ?? '?',
+      })
+    case NOTIF_TYPE.LEADERBOARD_TOP3:
+      return t('portal.notifications.tpl.leaderboardTop3', { rank: p.rank ?? '?' })
+    case NOTIF_TYPE.LEADERBOARD_MONTH:
+      // The XP figure reads in the language of the app, thousands and all.
+      return t('portal.notifications.tpl.leaderboardMonth', {
+        rank: p.rank ?? '?',
+        xp: p.xp == null ? '?' : localizedNumber(p.xp),
       })
     default:
       return n.type

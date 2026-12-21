@@ -14,6 +14,7 @@ export const PORTAL_TAB = Object.freeze({
   TICKET_DETAIL: 'portal-ticket-detail',
   REQUESTS: 'portal-requests',
   LISTS: 'portal-lists',
+  LEADERBOARD: 'portal-leaderboard',
 } as const)
 
 export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]

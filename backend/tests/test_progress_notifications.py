@@ -5,7 +5,10 @@ import pytest
 from sqlalchemy import select
 
 from constants.notifications import (
+    LEADERBOARD_RECAP_MONTH_SETTING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
+    NOTIF_LEADERBOARD_MONTH,
+    NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
     NOTIF_XP_BOOST_STARTED,
 )
@@ -13,9 +16,15 @@ from models.portal.achievement import UserAchievement
 from models.portal.event import MKNotification
 from models.portal.request import MediaRequest
 from models.portal.xp_boost import XpBoostEvent
+from models.portal.xp_ledger import XpLedger
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.progress_notifications import announce_started_boosts
+from services.portal.progress_notifications import (
+    announce_month_recap,
+    announce_started_boosts,
+    announce_top3_entries,
+)
 from services.portal.xp import grant_xp, xp_for_level
+from services.settings import get_setting, set_setting
 from tests._portal_profile_helpers import make_portal_user
 
 # The cheapest real unlock: one request is all "requester_1" asks for.
@@ -224,3 +233,116 @@ async def test_an_account_that_earns_nothing_hears_nothing(db_session):
     await announce_started_boosts(db_session)
 
     assert await _bell(db_session, user.id, NOTIF_XP_BOOST_STARTED) == []
+
+
+async def _player_with_xp(db_session, username: str, xp: int, *, at: datetime | None = None):
+    """A ranked player: an account that earns, and activity XP to its name."""
+    user, _ = await make_portal_user(db_session, username=username, display_name=username)
+    db_session.add(
+        XpLedger(
+            user_id=user.id,
+            action="request_created",
+            reference=f"{username}-{xp}",
+            xp=xp,
+            created_at=at or datetime.now(timezone.utc),
+        )
+    )
+    await db_session.commit()
+    return user
+
+
+@pytest.mark.asyncio
+async def test_the_month_top_three_hear_it_and_the_fourth_does_not(db_session):
+    players = [
+        await _player_with_xp(db_session, name, xp)
+        for name, xp in (("alice", 400), ("bob", 300), ("carol", 200), ("dave", 100))
+    ]
+
+    assert await announce_top3_entries(db_session) == 3
+
+    for rank, player in enumerate(players[:3], start=1):
+        rows = await _bell(db_session, player.id, NOTIF_LEADERBOARD_TOP3)
+        assert len(rows) == 1
+        assert rows[0].payload == {"rank": rank}
+    assert await _bell(db_session, players[3].id, NOTIF_LEADERBOARD_TOP3) == []
+
+
+@pytest.mark.asyncio
+async def test_standing_in_the_top_three_is_told_once_a_month(db_session):
+    player = await _player_with_xp(db_session, "alice", 400)
+
+    await announce_top3_entries(db_session)
+    assert await announce_top3_entries(db_session) == 0
+
+    assert len(await _bell(db_session, player.id, NOTIF_LEADERBOARD_TOP3)) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_very_first_pass_hands_out_no_recap_of_a_month_nobody_was_ranked_in(db_session):
+    last_month = datetime.now(timezone.utc).replace(day=1) - timedelta(days=5)
+    player = await _player_with_xp(db_session, "alice", 400, at=last_month)
+
+    assert await announce_month_recap(db_session) == 0
+
+    assert await _bell(db_session, player.id, NOTIF_LEADERBOARD_MONTH) == []
+    # The month then closing is taken as done, so the next turn is the first.
+    assert await get_setting(db_session, LEADERBOARD_RECAP_MONTH_SETTING) != ""
+
+
+@pytest.mark.asyncio
+async def test_the_recap_of_a_closed_month_names_the_rank_and_the_xp(db_session):
+    last_month = datetime.now(timezone.utc).replace(day=1) - timedelta(days=5)
+    alice = await _player_with_xp(db_session, "alice", 400, at=last_month)
+    bob = await _player_with_xp(db_session, "bob", 300, at=last_month)
+    # An instance that has already sent one, for the month before the closed one.
+    await set_setting(db_session, LEADERBOARD_RECAP_MONTH_SETTING, "1999-01")
+
+    assert await announce_month_recap(db_session) == 2
+
+    assert (await _bell(db_session, alice.id, NOTIF_LEADERBOARD_MONTH))[0].payload == {
+        "rank": 1,
+        "xp": 400,
+    }
+    assert (await _bell(db_session, bob.id, NOTIF_LEADERBOARD_MONTH))[0].payload == {
+        "rank": 2,
+        "xp": 300,
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_recap_goes_out_once_for_a_month(db_session):
+    last_month = datetime.now(timezone.utc).replace(day=1) - timedelta(days=5)
+    player = await _player_with_xp(db_session, "alice", 400, at=last_month)
+    await set_setting(db_session, LEADERBOARD_RECAP_MONTH_SETTING, "1999-01")
+
+    await announce_month_recap(db_session)
+    assert await announce_month_recap(db_session) == 0
+
+    assert len(await _bell(db_session, player.id, NOTIF_LEADERBOARD_MONTH)) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_month_already_done_is_not_ranked_again(db_session, monkeypatch):
+    """The stored month answers before anybody is ranked: an hour with nothing
+    to say must not walk the ledger of a whole month to find that out."""
+    from services.portal import progress_notifications as module
+
+    closed = (datetime.now(timezone.utc).replace(day=1) - timedelta(days=5)).strftime("%Y-%m")
+    await set_setting(db_session, LEADERBOARD_RECAP_MONTH_SETTING, closed)
+
+    async def _refuses_to_rank(*_args, **_kwargs):
+        raise AssertionError("the ranking was computed")
+
+    monkeypatch.setattr(module, "activity_xp_by_user", _refuses_to_rank)
+
+    assert await announce_month_recap(db_session) == 0
+
+
+@pytest.mark.asyncio
+async def test_this_month_activity_is_not_last_month_ranking(db_session):
+    player = await _player_with_xp(db_session, "alice", 400)
+    await set_setting(db_session, LEADERBOARD_RECAP_MONTH_SETTING, "1999-01")
+
+    await announce_month_recap(db_session)
+
+    assert await _bell(db_session, player.id, NOTIF_LEADERBOARD_MONTH) == []

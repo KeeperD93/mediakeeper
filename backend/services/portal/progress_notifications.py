@@ -9,17 +9,29 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.leaderboard import LeaderboardPeriod
 from constants.notifications import (
+    LEADERBOARD_RECAP_MONTH_SETTING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
+    NOTIF_LEADERBOARD_MONTH,
+    NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
     NOTIF_XP_BOOST_STARTED,
 )
 from models.portal.achievement import UserAchievement
+from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.user import User
+from services.instance_time import get_instance_zone
 from services.portal import notifications as notifs
+from services.portal._leaderboard_helpers import (
+    activity_xp_by_user,
+    excluded_from_leaderboard,
+)
+from services.portal._leaderboard_periods import period_bounds
 from services.portal.xp import EARNING_ACCOUNT
+from services.settings import get_setting, set_setting
 
 
 async def notify_unlocks(
@@ -105,5 +117,89 @@ async def announce_started_boosts(db: AsyncSession) -> int:
         # boost stops being news whether or not anybody was there to hear it.
         boost.announced_at = now
         told += 1
+    await db.commit()
+    return told
+
+
+# How many of the month's ranking hear about it as they climb in.
+TOP_RANKS = 3
+
+
+async def _told_since(db: AsyncSession, user_id: int, kind: str, since: datetime) -> bool:
+    """Whether this member already heard about ``kind`` since ``since``."""
+    return (
+        await db.scalar(
+            select(MKNotification.id)
+            .where(
+                MKNotification.user_id == user_id,
+                MKNotification.type == kind,
+                MKNotification.created_at >= since,
+            )
+            .limit(1)
+        )
+    ) is not None
+
+
+async def _month_bounds(db: AsyncSession):
+    """Where this month starts and where the one before it did, in the instance's own clock."""
+    return period_bounds(LeaderboardPeriod.MONTH, datetime.now(await get_instance_zone(db)))
+
+
+async def announce_top3_entries(db: AsyncSession) -> int:
+    """Tell whoever stands in the month's top three and has not heard it yet.
+
+    Once a month and no more: a member who climbs in, drops out and climbs
+    back is not told again, the news being that they made it at all.
+    """
+    bounds = await _month_bounds(db)
+    ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
+    told = 0
+    for rank, (user_id, _xp) in enumerate(ranking[:TOP_RANKS], start=1):
+        if await _told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
+            continue
+        await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank})
+        told += 1
+    if told:
+        await db.commit()
+    return told
+
+
+async def announce_month_recap(db: AsyncSession) -> int:
+    """At the turn of the month, tell every ranked member where they finished.
+
+    The month a recap last went out for is kept, so an instance that was down
+    on the first of the month still sends it when it comes back, and sends it
+    once. An instance that never sent one takes the month then closing as done:
+    nobody is handed a recap of a month they were never ranked in.
+
+    That one stored month is the whole guard: the sweep reads it before it
+    ranks anybody, so an hour that has nothing to say costs a single query, and
+    the writes ride on one transaction with it — a sweep that breaks halfway
+    leaves neither the notifications nor the month behind.
+    """
+    bounds = await _month_bounds(db)
+    closed = bounds.previous_start
+    tag = closed.strftime("%Y-%m")
+    stored = await get_setting(db, LEADERBOARD_RECAP_MONTH_SETTING)
+    if not stored:
+        await set_setting(db, LEADERBOARD_RECAP_MONTH_SETTING, tag)
+        return 0
+    if stored == tag:
+        return 0
+
+    ranking = await activity_xp_by_user(
+        db, await excluded_from_leaderboard(db), closed, bounds.start
+    )
+    told = 0
+    for rank, (user_id, total_xp) in enumerate(ranking, start=1):
+        await notifs.create(
+            db,
+            user_id,
+            NOTIF_LEADERBOARD_MONTH,
+            {"rank": rank, "xp": int(total_xp or 0)},
+        )
+        told += 1
+    # Marked whatever the ranking held: an empty month is a month gone by.
+    await set_setting(db, LEADERBOARD_RECAP_MONTH_SETTING, tag)
     await db.commit()
     return told

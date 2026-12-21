@@ -3693,7 +3693,9 @@
         "listContributorAdded": "You were added as a contributor to a list",
         "achievementUnlocked": "Trophy unlocked: \"{name}\"",
         "levelUp": "You reached level {level}!",
-        "xpBoostStarted": "XP boost running: \"{name}\" (×{multiplier})"
+        "xpBoostStarted": "XP boost running: \"{name}\" (×{multiplier})",
+        "leaderboardTop3": "You are in the month's top 3, at rank {rank}.",
+        "leaderboardMonth": "The month's ranking is in: you finished at rank {rank} with {xp} XP."
       }
     },
     "mkCalendar": {

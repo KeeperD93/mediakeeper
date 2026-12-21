@@ -211,6 +211,12 @@ async function onClick(n) {
     router.push({ name: PORTAL_TAB.ME })
     return
   }
+  // Ranking notifs open the leaderboard, where the standing they speak of is.
+  if (n.type === NOTIF_TYPE.LEADERBOARD_TOP3 || n.type === NOTIF_TYPE.LEADERBOARD_MONTH) {
+    close()
+    router.push({ name: PORTAL_TAB.LEADERBOARD })
+    return
+  }
   // A running boost is told in full by today's digest, on the home page.
   if (n.type === NOTIF_TYPE.XP_BOOST_STARTED) {
     close()

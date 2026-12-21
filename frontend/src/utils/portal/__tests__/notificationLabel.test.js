@@ -97,6 +97,26 @@ describe('labelForNotification', () => {
     })
   })
 
+  it('reads the XP of a month recap in the language of the app', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'leaderboard_month', payload: { rank: 7, xp: 1240 } }, spy)
+
+    const [, params] = spy.mock.calls[0]
+    expect(params.rank).toBe(7)
+    // Grouped, not a bare 1240: the figure follows the reader's language.
+    expect(String(params.xp)).not.toBe('1240')
+    expect(String(params.xp)).toMatch(/1.240/)
+  })
+
+  it('names the rank of a top three standing', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'leaderboard_top3', payload: { rank: 2 } }, spy)
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.leaderboardTop3', { rank: 2 })
+  })
+
   it('names the boost and what it multiplies', () => {
     const spy = vi.fn(key => key)
 
