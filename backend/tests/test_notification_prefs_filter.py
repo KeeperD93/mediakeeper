@@ -7,14 +7,13 @@ import pytest
 from sqlalchemy import func, select
 
 from constants.notifications import (
-    FAMILY_SERVER,
+    NOTIF_ADMIN_MESSAGE,
     NOTIF_EVENT_INVITATION,
     NOTIF_REQUEST_AVAILABLE,
-    SITUATIONS,
-    Situation,
 )
 from models.portal.event import MKNotification
 from models.portal.notification_settings import UserNotificationSettings
+from services.portal import notification_prefs
 from services.portal import notifications as notifs
 from services.portal.notification_prefs import allows
 
@@ -26,6 +25,10 @@ async def _bell_count(db, user_id: int) -> int:
         select(func.count(MKNotification.id)).where(MKNotification.user_id == user_id)
     )
     return int(rows.scalar() or 0)
+
+
+async def _refuses_to_be_read(_db, _user_ids):
+    raise AssertionError("the stored choices were read")
 
 
 async def _choose(db, user_id: int, choices: dict) -> None:
@@ -75,14 +78,18 @@ async def test_another_situation_of_the_same_reader_still_arrives(db_session, ma
 
 
 @pytest.mark.asyncio
-async def test_a_mandatory_situation_ignores_the_choice(db_session, make_user, monkeypatch):
+async def test_a_message_from_the_administration_cannot_be_refused(
+    db_session, make_user, monkeypatch
+):
     alice = await make_user("alice")
-    await _choose(db_session, alice.id, {NOTIF_REQUEST_AVAILABLE: False})
-    monkeypatch.setitem(
-        SITUATIONS, NOTIF_REQUEST_AVAILABLE, Situation(FAMILY_SERVER, mandatory=True)
-    )
+    await _choose(db_session, alice.id, {NOTIF_ADMIN_MESSAGE: False})
+    # Nobody's choices are read for a situation nobody can turn off: a reader
+    # added before this short-circuit would cost a query per notification.
+    monkeypatch.setattr(notification_prefs, "_choices_of", _refuses_to_be_read)
 
-    written = await notifs.create(db_session, alice.id, NOTIF_REQUEST_AVAILABLE, {"title": "Test Movie"})
+    written = await notifs.create(
+        db_session, alice.id, NOTIF_ADMIN_MESSAGE, {"title": "Test", "body": "Test"}
+    )
     await db_session.commit()
 
     assert written is not None

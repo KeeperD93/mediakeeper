@@ -34,9 +34,9 @@ async def send_admin_notification(
     if not title or not body:
         return {"error": "empty"}
 
-    # ``None`` when the member turned messages from the administration off:
-    # the action still happened and is still recorded, it just reached nobody.
-    written = await notifs.create(
+    # Mandatory in the catalogue: a member cannot turn off what the
+    # administration writes to them in person, so this always lands.
+    await notifs.create(
         db,
         target_user_id,
         NOTIF_ADMIN_MESSAGE,
@@ -53,4 +53,4 @@ async def send_admin_notification(
         commit=False,
     )
     await db.commit()
-    return {"ok": True, "delivered": written is not None}
+    return {"ok": True}

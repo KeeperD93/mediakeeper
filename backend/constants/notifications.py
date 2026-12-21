@@ -105,7 +105,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
-    NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER),
+    NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
 }
