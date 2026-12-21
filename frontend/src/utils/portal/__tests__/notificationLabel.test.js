@@ -146,4 +146,42 @@ describe('labelForNotification', () => {
 
     expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.levelUp', { level: 12 })
   })
+
+  it('a season of a requested series names the season and the title', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'request_season_available', payload: { season: 2, title: 'Test Show' } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.requestSeasonAvailable', {
+      season: 2,
+      title: 'Test Show',
+    })
+  })
+
+  it('one title of a list names it, several only say how many', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'list_item_available', payload: { title: 'Test Movie' } }, spy)
+    labelForNotification({ type: 'list_item_available', payload: { count: 4 } }, spy)
+
+    expect(spy.mock.calls).toEqual([
+      ['portal.notifications.tpl.listItemAvailable', { title: 'Test Movie' }],
+      ['portal.notifications.tpl.listItemsAvailable', { n: '4' }],
+    ])
+  })
+
+  it('a genre arrival hands the count both to read and to pick the plural', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'favorite_genre_added', payload: { count: 3 } }, spy)
+    labelForNotification({ type: 'favorite_genre_added', payload: {} }, spy)
+
+    expect(spy.mock.calls).toEqual([
+      ['portal.notifications.tpl.favoriteGenreAdded', { n: '3' }, 3],
+      ['portal.notifications.tpl.favoriteGenreAdded', { n: '0' }, 0],
+    ])
+  })
 })
