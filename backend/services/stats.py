@@ -10,35 +10,34 @@ This file re-exports everything for backwards compatibility of existing imports.
 """
 
 # --- Collector ---
-from services.stats_collector import (  # noqa: F401
-    _item_lib_cache,
-    _resolve_library_name,
-    collect_active_sessions,
-)
-
 # --- Aggregator ---
 from services.stats_aggregator import (  # noqa: F401
-    get_exclusions,
     add_exclusion,
-    remove_exclusion,
-    get_detailed_sessions,
-    refresh_library_cache,
-    get_libraries_stats,
-    get_global_totals,
-    get_playback_stats,
-    get_users_stats,
+    delete_user_stats,
     get_activity_grouped,
     get_activity_history,
     get_activity_minimap,
     get_activity_users,
     get_daily_chart_data,
-    get_weekly_heatmap,
+    get_detailed_sessions,
+    get_exclusions,
+    get_global_totals,
+    get_libraries_stats,
+    get_playback_stats,
     get_records,
     get_user_profile,
+    get_users_stats,
+    get_weekly_heatmap,
     hide_user,
-    unhide_user,
-    delete_user_stats,
     merge_user_stats,
+    refresh_library_cache,
+    remove_exclusion,
+    unhide_user,
+)
+from services.stats_collector import (  # noqa: F401
+    _item_lib_cache,
+    _resolve_library,
+    collect_active_sessions,
 )
 
 # --- Import ---

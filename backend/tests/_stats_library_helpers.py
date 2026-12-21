@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 
 from models.playback_stats import PlaybackSession
 
-RESOLVER = "services.stats_collector._resolver._resolve_library_name"
+RESOLVER = "services.stats_collector._resolver._resolve_library"
 GET_CLIENT = "services.stats_collector._resolver.get_internal_client"
 
 

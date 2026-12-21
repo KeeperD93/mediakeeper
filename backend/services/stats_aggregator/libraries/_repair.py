@@ -9,7 +9,7 @@ import logging
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.playback_stats import LibraryCache, PlaybackSession
+from models.playback_stats import LibraryCache, PlaybackCompletion, PlaybackSession
 from services.settings import get_active_media_source
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
@@ -28,6 +28,10 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
     written (it would persist a wrong slug and never converge). ``collect_details``
     additionally returns a per-row ``details`` list — migrated rows, and unresolved
     rows with the raw ancestry so the admin can see why no library was found.
+
+    Each play also carries its library's own id, and the titles counted as watched
+    are realigned on the play they come from, so a renamed library keeps its
+    history on both tables.
     """
     from services.stats_collector import (
         _emby_admin_user_id,
@@ -73,9 +77,10 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
             # sub-folder fallback is counted "unresolved", never written (it would
             # persist a wrong slug and never converge).
             ancestors = await _fetch_ancestors(row.item_id, url, api_key, view_user_id)
-            name, resolved = _match_library_name(ancestors or [], library_aliases)
+            name, lib_id, resolved = _match_library_name(ancestors or [], library_aliases)
             if resolved and name:
                 row.library_name = name
+                row.library_id = lib_id
                 migrated += 1
                 if collect_details:
                     details.append({
@@ -106,15 +111,40 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
                     "item_name": row.item_name,
                     "status": "error",
                 })
+    aligned = await _align_completions(db)
     await db.commit()
-    if migrated:
-        logger.info("Library-name repair: %s re-resolved, %s unresolved", migrated, unresolved)
+    if migrated or aligned:
+        logger.info(
+            "Library-name repair: %s re-resolved, %s unresolved, %s completions aligned",
+            migrated, unresolved, aligned,
+        )
     result = {
         "candidates": len(rows),
         "migrated": migrated,
         "unresolved": unresolved,
         "errors": errors,
+        "completions_aligned": aligned,
     }
     if collect_details:
         result["details"] = details
     return result
+
+
+async def _align_completions(db: AsyncSession) -> int:
+    """Put on each title counted as watched the library its own play now carries.
+
+    A completion is a copy of its play, so it heals from there instead of asking
+    the media server again: the rows left on a name a rename moved, and those
+    recorded before the id was kept, both converge. The caller commits.
+    """
+    rows = (await db.execute(
+        select(PlaybackCompletion, PlaybackSession.library_name, PlaybackSession.library_id)
+        .join(PlaybackSession, PlaybackSession.id == PlaybackCompletion.session_id)
+        .where(or_(
+            PlaybackCompletion.library_name.is_distinct_from(PlaybackSession.library_name),
+            PlaybackCompletion.library_id.is_distinct_from(PlaybackSession.library_id),
+        ))
+    )).all()
+    for done, name, lib_id in rows:
+        done.library_name, done.library_id = name, lib_id
+    return len(rows)

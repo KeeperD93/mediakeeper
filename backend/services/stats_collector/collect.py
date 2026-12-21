@@ -35,7 +35,7 @@ from ._player_reports import (
     judge_player,
     title_key,
 )
-from ._resolver import _session_library_name
+from ._resolver import _session_library
 from ._resume_zones import refresh_resume_zones
 from ._series_genres import episode_genres
 from ._watch_xp import pay_watch_xp
@@ -66,7 +66,9 @@ async def _open_row(
     """Start a new row: one per playback, even when the Emby session is reused."""
     item_id = session["NowPlayingItem"].get("Id", "")
     user_id = session.get("UserId", "")
-    library = await _session_library_name(session["NowPlayingItem"], item_id, url, api_key, aliases, user_id)
+    library, library_id = await _session_library(
+        session["NowPlayingItem"], item_id, url, api_key, aliases, user_id,
+    )
     credit = fresh_start_seconds(position)
     meta = session_metadata(session)
     if not meta["genres"]:
@@ -78,6 +80,7 @@ async def _open_row(
         item_id=item_id,
         file_name=await session_file_name(session["NowPlayingItem"], item_id, url, api_key),
         library_name=library,
+        library_id=library_id,
         position_ticks=position,
         started_at=now - timedelta(seconds=credit),
         last_seen_at=now,
@@ -101,7 +104,10 @@ async def _refresh_metadata(
         if row.genres:
             logger.info("Session %s: genres resolved → %s", row.session_key, row.genres)
     if not row.library_name:
-        row.library_name = await _session_library_name(
+        # Only when the name is still missing: a play already labelled must not cost
+        # a call at every poll. A row left without an id is stamped by the repair task,
+        # which asks the media server once for all of them.
+        row.library_name, row.library_id = await _session_library(
             now_playing, row.item_id, url, api_key, aliases, row.user_id,
         )
         if row.library_name:

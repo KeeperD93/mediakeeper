@@ -129,7 +129,7 @@ async def _collect(db, at, *sessions, client) -> None:
     with patch("services.stats_collector.collect.get_active_media_source", new=AsyncMock(return_value=source)), \
          patch("services.stats_collector.collect.get_raw_sessions", new=AsyncMock(return_value=list(sessions))), \
          patch("services.stats_collector.collect.fetch_stored_positions", new=AsyncMock(return_value={})), \
-         patch("services.stats_collector.collect._session_library_name", new=AsyncMock(return_value="Films")), \
+         patch("services.stats_collector.collect._session_library", new=AsyncMock(return_value=("Films", "lib-films"))), \
          patch("services.stats_collector.collect.pay_watch_xp", new=AsyncMock()), \
          patch("services.stats_collector.collect._after_rows_closed", new=AsyncMock()), \
          patch(GET_CLIENT, return_value=client):

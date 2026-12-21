@@ -75,7 +75,7 @@ async def poll(
             ("get_active_media_source", source),
             ("get_raw_sessions", list(sessions)),
             ("fetch_stored_positions", stored or {}),
-            ("_session_library_name", "Films"),
+            ("_session_library", ("Films", "lib-films")),
             ("session_file_name", file_name),
         ):
             stack.enter_context(patch(f"services.stats_collector.collect.{target}", new=AsyncMock(return_value=value)))

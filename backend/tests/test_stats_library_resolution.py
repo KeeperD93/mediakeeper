@@ -17,8 +17,8 @@ from models.playback_stats import PlaybackSession
 from services.stats_collector._cache import _item_lib_cache
 from services.stats_collector._resolver import (
     _match_library_name,
-    _resolve_library_name,
-    _session_library_name,
+    _resolve_library,
+    _session_library,
 )
 from services.stats_collector.collect import collect_active_sessions
 from tests._stats_library_helpers import GET_CLIENT, RESOLVER, _fake_client
@@ -35,50 +35,51 @@ def _clear_lib_cache():
 @pytest.mark.asyncio
 async def test_session_library_prefers_embys_own_library_name():
     """Emby's LibraryName wins outright — the Ancestors API is not even called."""
-    resolver = AsyncMock(return_value="Resolved Library")
+    resolver = AsyncMock(return_value=("Resolved Library", "9"))
     with patch(RESOLVER, resolver):
-        out = await _session_library_name(
-            {"LibraryName": "Movies", "ParentName": "Sub-folder"}, "i1", "http://emby", "k"
+        out = await _session_library(
+            {"LibraryName": "Movies", "ParentName": "Sub-folder"}, "i1", "http://emby", "k",
+            {"by_id": {"1": "Movies"}, "by_name": {}},
         )
-    assert out == "Movies"
+    assert out == ("Movies", "1")  # the id comes from the known libraries, not a call
     resolver.assert_not_awaited()
 
 
 @pytest.mark.asyncio
 async def test_session_library_resolves_collectionfolder_before_parent():
     """No LibraryName → resolve the CollectionFolder, never the parent folder."""
-    with patch(RESOLVER, AsyncMock(return_value="Real Library")):
-        out = await _session_library_name(
+    with patch(RESOLVER, AsyncMock(return_value=("Real Library", "7"))):
+        out = await _session_library(
             {"ParentName": "Sub-folder"}, "i1", "http://emby", "k"
         )
-    assert out == "Real Library"
+    assert out == ("Real Library", "7")
 
 
 @pytest.mark.asyncio
 async def test_session_library_uses_parent_only_as_last_resort():
     """ParentName is kept only when Emby gives nothing and resolution fails."""
-    with patch(RESOLVER, AsyncMock(return_value=None)):
-        out = await _session_library_name(
+    with patch(RESOLVER, AsyncMock(return_value=(None, None))):
+        out = await _session_library(
             {"ParentName": "Sub-folder"}, "i1", "http://emby", "k"
         )
-    assert out == "Sub-folder"
+    assert out == ("Sub-folder", None)
 
 
 @pytest.mark.asyncio
 async def test_session_library_none_when_nothing_available():
-    with patch(RESOLVER, AsyncMock(return_value=None)):
-        out = await _session_library_name({}, "i1", "http://emby", "k")
-    assert out is None
+    with patch(RESOLVER, AsyncMock(return_value=(None, None))):
+        out = await _session_library({}, "i1", "http://emby", "k")
+    assert out == (None, None)
 
 
 @pytest.mark.asyncio
 async def test_resolve_uses_cache_by_default():
     """A cached item_id short-circuits — no Emby client is even built."""
-    _item_lib_cache["i1"] = "Cached Library"
+    _item_lib_cache["i1"] = ("Cached Library", "3")
     client_factory = MagicMock()
     with patch(GET_CLIENT, client_factory):
-        out = await _resolve_library_name("i1", "http://emby", "k")
-    assert out == "Cached Library"
+        out = await _resolve_library("i1", "http://emby", "k")
+    assert out == ("Cached Library", "3")
     client_factory.assert_not_called()
 
 
@@ -94,8 +95,8 @@ async def test_resolve_logs_diagnostic_on_folder_fallback(caplog):
     client = _fake_client(ancestors)
     with patch(GET_CLIENT, return_value=client), \
             caplog.at_level("WARNING", logger="mediakeeper.stats.collector"):
-        out = await _resolve_library_name("i1", "http://emby", "k", aliases)
-    assert out == "Mystery Folder"
+        out = await _resolve_library("i1", "http://emby", "k", aliases)
+    assert out == ("Mystery Folder", None)
     assert "i1" not in _item_lib_cache  # fallback slug is not cached
     assert any("no CollectionFolder" in r.getMessage() for r in caplog.records)
 
@@ -109,15 +110,17 @@ async def test_resolve_does_not_cache_folder_fallback():
         {"Type": "AggregateFolder", "Name": "root"},
     ])
     with patch(GET_CLIENT, return_value=slug_client):
-        out1 = await _resolve_library_name("i1", "http://emby", "k")
-    assert out1 == "filmsdanimation"        # returns the fallback
-    assert "i1" not in _item_lib_cache       # but does NOT cache it
+        out1 = await _resolve_library("i1", "http://emby", "k")
+    assert out1 == ("filmsdanimation", None)  # returns the fallback
+    assert "i1" not in _item_lib_cache        # but does NOT cache it
 
-    real_client = _fake_client([{"Type": "CollectionFolder", "Name": "Films d'Animation"}])
+    real_client = _fake_client([
+        {"Type": "CollectionFolder", "Name": "Films d'Animation", "Id": "5"},
+    ])
     with patch(GET_CLIENT, return_value=real_client):
-        out2 = await _resolve_library_name("i1", "http://emby", "k", user_id="u1")
-    assert out2 == "Films d'Animation"       # re-queried, not served the stale slug
-    assert _item_lib_cache["i1"] == "Films d'Animation"  # a real library IS cached
+        out2 = await _resolve_library("i1", "http://emby", "k", user_id="u1")
+    assert out2 == ("Films d'Animation", "5")  # re-queried, not served the stale slug
+    assert _item_lib_cache["i1"] == ("Films d'Animation", "5")  # a real library IS cached
 
 
 def test_match_prefers_collectionfolder():
@@ -125,19 +128,19 @@ def test_match_prefers_collectionfolder():
         {"Type": "Folder", "Name": "Sub", "Id": "9"},
         {"Type": "CollectionFolder", "Name": "Movies", "Id": "1"},
     ]
-    assert _match_library_name(ancestors) == ("Movies", True)
+    assert _match_library_name(ancestors) == ("Movies", "1", True)
 
 
 def test_match_folder_by_id_is_resolved():
     ancestors = [{"Type": "Folder", "Name": "Renamed On Disk", "Id": "42"}]
     aliases = {"by_id": {"42": "Movies"}, "by_name": {}}
-    assert _match_library_name(ancestors, aliases) == ("Movies", True)
+    assert _match_library_name(ancestors, aliases) == ("Movies", "42", True)
 
 
 def test_match_folder_by_name_is_resolved():
     ancestors = [{"Type": "Folder", "Name": "Films", "Id": "8"}]
-    aliases = {"by_id": {}, "by_name": {"films": "Films"}}
-    assert _match_library_name(ancestors, aliases) == ("Films", True)
+    aliases = {"by_id": {"8": "Films"}, "by_name": {"films": "Films"}}
+    assert _match_library_name(ancestors, aliases) == ("Films", "8", True)
 
 
 def test_match_raw_fallback_is_not_resolved():
@@ -145,11 +148,11 @@ def test_match_raw_fallback_is_not_resolved():
         {"Type": "Folder", "Name": "Mystery", "Id": "9"},
         {"Type": "Folder", "Name": "root"},
     ]
-    assert _match_library_name(ancestors, {"by_id": {}, "by_name": {}}) == ("Mystery", False)
+    assert _match_library_name(ancestors, {"by_id": {}, "by_name": {}}) == ("Mystery", None, False)
 
 
 def test_match_nothing_usable():
-    assert _match_library_name([{"Type": "Folder", "Name": "root"}]) == (None, False)
+    assert _match_library_name([{"Type": "Folder", "Name": "root"}]) == (None, None, False)
 
 
 @pytest.mark.asyncio
@@ -171,7 +174,7 @@ async def test_collect_skips_intro_and_trailer_types(db_session):
 
     def _lib(np, item_id, url, api_key, aliases=None, user_id=None):
         seen.append((item_id, user_id))
-        return "Films"
+        return "Films", "lib-films"
 
     with patch(
         "services.stats_collector.collect.get_active_media_source",
@@ -183,7 +186,7 @@ async def test_collect_skips_intro_and_trailer_types(db_session):
         "services.stats_collector.collect.fetch_stored_positions",
         new=AsyncMock(return_value={}),
     ), patch(
-        "services.stats_collector.collect._session_library_name",
+        "services.stats_collector.collect._session_library",
         new=AsyncMock(side_effect=_lib),
     ), patch(
         "services.stats_collector.collect.session_file_name", new=AsyncMock(return_value=None),

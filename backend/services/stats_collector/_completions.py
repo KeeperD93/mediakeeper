@@ -75,6 +75,7 @@ async def record_completions(
             season_number=row.season_number,
             episode_number=row.episode_number,
             library_name=row.library_name,
+            library_id=row.library_id,
             runtime_seconds=int(runtime),
             watched_seconds=int(total),
             exclusive_seconds=int((row.exclusive_seconds or 0) + exclusive_before),
