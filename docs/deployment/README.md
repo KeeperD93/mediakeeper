@@ -74,6 +74,8 @@ so its pages stay up to date.
 - A banner names the role at the top of the administration, and **Settings →
   Scheduler** shows which tasks do not start on their own. **Run now** still
   works on them, after a confirmation, and then acts for real.
+- A request made there stays approved once its title has arrived: marking it
+  available notifies the member, so that task waits for you too.
 - What somebody does on the copy is real too: disabling an account, deleting a
   file, or a message that notifies a member's phone. Mount the media read-only
   and give the copy a backup folder of its own.
