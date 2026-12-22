@@ -3,11 +3,28 @@
 The server writes these texts instead of the browser, so nothing in the frontend
 parity check covers them. This test is what holds the pair together.
 """
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
-from constants.notifications import NOTIF_EVENT_ROOM_OPEN, NOTIF_REQUEST_AVAILABLE
+from constants import notifications as kinds_of
+from constants.notifications import (
+    NOTIF_ACCESS_ENDING,
+    NOTIF_ACCOUNT_EXPIRED,
+    NOTIF_DUPLICATE_FOUND,
+    NOTIF_EVENT_ROOM_OPEN,
+    NOTIF_FAVORITE_GENRE_ADDED,
+    NOTIF_HEALTH_PROBLEM,
+    NOTIF_LIST_ITEM_AVAILABLE,
+    NOTIF_NEW_DEVICE,
+    NOTIF_REPORT_HANDLED,
+    NOTIF_REQUEST_AVAILABLE,
+    NOTIF_STREAK_AT_RISK,
+    NOTIF_XP_BOOST_STARTED,
+    SITUATIONS,
+)
 from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 from services.portal.push import TEST, message_for
 from services.portal.push._messages import (
@@ -19,8 +36,10 @@ from services.portal.push._messages import (
     payload_for,
     seconds_left,
 )
+from services.portal.push._wordings import DESTINATIONS, EXPIRES_AT, OTHERWISE
 
 EXPECTED_LANGUAGES = {"fr", "en"}
+FRONT = Path(__file__).resolve().parents[2] / "frontend/src"
 
 # A bell payload as the requests flow writes it, with what a wording needs.
 BELL_PAYLOAD = {
@@ -35,11 +54,55 @@ ROOM_PAYLOAD = {
     "title": "Test Movie night",
     "scheduled_at": "2026-01-01T21:00:00+00:00",
 }
-PAYLOADS = {NOTIF_REQUEST_AVAILABLE: BELL_PAYLOAD, NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD}
+ENDING = {"ends_at": "2026-01-31T12:00:00+00:00"}
+# Every pushed type, with its bell payload as whoever writes it hands it over;
+# under its second name, a payload that calls for the second wording.
+PAYLOADS = {
+    NOTIF_REQUEST_AVAILABLE: BELL_PAYLOAD,
+    NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD,
+    kinds_of.NOTIF_REQUEST_SEASON_AVAILABLE: BELL_PAYLOAD | {"media_type": "tv", "season": 2},
+    NOTIF_LIST_ITEM_AVAILABLE: BELL_PAYLOAD,
+    NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: {"count": 4},
+    NOTIF_FAVORITE_GENRE_ADDED: {"count": 1},
+    NOTIF_FAVORITE_GENRE_ADDED + OTHERWISE: {"count": 4},
+    kinds_of.NOTIF_ACHIEVEMENT_UNLOCKED: {"name_key": "portal.achievements.requester"},
+    kinds_of.NOTIF_LEVEL_UP: {"level": 12},
+    NOTIF_XP_BOOST_STARTED: {"name": "Test Boost", "multiplier": 2.0, **ENDING},
+    kinds_of.NOTIF_LEADERBOARD_TOP3: {"rank": 2},
+    kinds_of.NOTIF_LEADERBOARD_MONTH: {"rank": 7, "xp": 1240},
+    NOTIF_STREAK_AT_RISK: {"days": 12, "until": "2026-01-02T00:00:00+01:00"},
+    NOTIF_NEW_DEVICE: {"device": "Firefox · Linux"},
+    kinds_of.NOTIF_SIGN_IN_REFUSED: {},
+    kinds_of.NOTIF_PASSWORD_CHANGED: {},
+    kinds_of.NOTIF_DISPLAY_NAME_RESET: {},
+    NOTIF_ACCESS_ENDING: {"days_left": 7, "milestone": 7, **ENDING},
+    NOTIF_ACCESS_ENDING + OTHERWISE: {"days_left": 0, "milestone": 1, **ENDING},
+    kinds_of.NOTIF_MAINTENANCE_STARTED: {},
+    kinds_of.NOTIF_NEWS_PUBLISHED: {"news_id": 4, "title": "Test news"},
+    kinds_of.NOTIF_NEWS_PUBLISHED + OTHERWISE: {"count": 4},
+    kinds_of.NOTIF_PORTAL_VERSION: {"version": "1.2.3"},
+    kinds_of.NOTIF_CHAT_MENTION: {"from": "Alice"},
+    NOTIF_REPORT_HANDLED: {"title": "Test report"},
+    kinds_of.NOTIF_NEW_REQUEST: BELL_PAYLOAD,
+    NOTIF_HEALTH_PROBLEM: {"count": 1, "title": "Test Show"},
+    NOTIF_HEALTH_PROBLEM + OTHERWISE: {"count": 4, "title": ""},
+}
+
+
+def _sent(way: str, language: str) -> dict[str, str]:
+    message = payload_for(way.removesuffix(OTHERWISE), language, PAYLOADS[way])
+    assert message is not None, way
+    return message
+
+
+def test_every_wording_is_covered_here_and_belongs_to_a_situation():
+    assert kinds() - {TEST} == set(PAYLOADS)
+    assert {way.removesuffix(OTHERWISE) for way in PAYLOADS} <= set(SITUATIONS)
+    assert set(DESTINATIONS) <= set(PAYLOADS)
+    assert set(EXPIRES_AT) <= set(PAYLOADS)
 
 
 def test_every_pushed_type_is_written_in_both_languages():
-    assert kinds()
     for kind in kinds():
         assert languages_of(kind) == EXPECTED_LANGUAGES, kind
 
@@ -64,17 +127,63 @@ def test_a_reader_of_another_language_gets_the_fallback():
     assert message_for(TEST, "de", url="/x") == message_for(TEST, FALLBACK_LANGUAGE, url="/x")
 
 
-def test_a_pushed_type_never_leaves_a_placeholder_in_what_it_sends():
-    """Whatever a wording needs, the final message holds no ``{field}`` left."""
-    for kind in kinds():
-        for language in EXPECTED_LANGUAGES:
-            message = (
-                payload_for(kind, language, PAYLOADS[kind])
-                if is_pushed(kind)
-                else message_for(kind, language, url="/x")
-            )
-            assert message is not None, (kind, language)
-            assert "{" not in message["title"] + message["body"], (kind, language)
+@pytest.mark.parametrize("way", sorted(PAYLOADS))
+def test_what_the_bell_holds_is_enough_to_write_the_message(way):
+    for language in EXPECTED_LANGUAGES:
+        message = _sent(way, language)
+        # Its own wording, not the other way of saying it.
+        assert message["title"] == message_for(way, language, url="/x")["title"]
+        assert "{" not in message["title"] + message["body"] + message["url"]
+
+
+@pytest.mark.parametrize(
+    ("way", "body"),
+    [
+        (NOTIF_LIST_ITEM_AVAILABLE, "Test Movie est dans la bibliothèque."),
+        (NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE, "4 titres sont dans la bibliothèque."),
+        (NOTIF_XP_BOOST_STARTED, "Test Boost : votre XP est multipliée par 2."),
+        (NOTIF_ACCESS_ENDING, "Il vous reste 7 jours d'accès au portail."),
+        (NOTIF_ACCESS_ENDING + OTHERWISE, "Il prend fin dans moins de deux jours."),
+        (NOTIF_HEALTH_PROBLEM, "Un fichier de la bibliothèque a un nouveau problème."),
+    ],
+)
+def test_the_figures_pick_the_wording_and_read_as_figures(way, body):
+    assert _sent(way, "fr")["body"] == body
+
+
+@pytest.mark.parametrize("language", sorted(EXPECTED_LANGUAGES))
+def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(language):
+    assert "Firefox" not in str(_sent(NOTIF_NEW_DEVICE, language))
+    # What a member asks for is theirs, not for whoever sees an administrator's phone.
+    assert "Test Movie" not in str(_sent(kinds_of.NOTIF_NEW_REQUEST, language))
+    assert "Test report" not in str(_sent(NOTIF_REPORT_HANDLED, language))
+    assert "Test Show" not in str(_sent(NOTIF_HEALTH_PROBLEM, language))
+
+
+def test_every_message_opens_a_page_the_front_has():
+    """An address the router does not know would open on the « not found » page."""
+    routes = [
+        prefix + path
+        for prefix, name in (("/portal/", "portal"), ("/", "admin"))
+        for path in re.findall(
+            r"^    path: '([^']*)'",
+            (FRONT / f"router/routes/{name}.js").read_text(encoding="utf-8"),
+            re.M,
+        )
+    ]
+    pages = [re.compile(re.sub(r":[^/]+", "[^/]+", route.rstrip("/"))) for route in routes]
+    overlays = re.search(
+        r"PORTAL_OVERLAY = Object\.freeze\(\{(.+?)\}",
+        (FRONT / "constants/portal.ts").read_text(encoding="utf-8"),
+        re.S,
+    ).group(1)
+
+    for way in PAYLOADS:
+        address = _sent(way, "fr")["url"]
+        path, _, query = address.partition("#")[0].partition("?")
+        assert any(page.fullmatch(path) for page in pages), address
+        if query:
+            assert f"'{query.removeprefix('open=')}'" in overlays, address
 
 
 def test_the_available_request_points_at_the_media_page_and_names_it():
@@ -119,8 +228,16 @@ def test_a_reminder_lasts_until_the_start_and_no_longer(zone):
     start = (datetime.now(UTC) + timedelta(minutes=10)).replace(tzinfo=zone)
     left = seconds_left(NOTIF_EVENT_ROOM_OPEN, ROOM_PAYLOAD | {"scheduled_at": start.isoformat()})
     assert 590 <= left <= 600
-    assert seconds_left(NOTIF_EVENT_ROOM_OPEN, ROOM_PAYLOAD) < 0
     assert seconds_left(NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD) is None
+
+
+@pytest.mark.parametrize("kind", sorted(EXPIRES_AT))
+def test_what_expires_carries_the_moment_it_does(kind):
+    assert seconds_left(kind, PAYLOADS[kind]) < 0
+
+
+def test_a_maintenance_is_not_told_the_next_morning():
+    assert seconds_left(kinds_of.NOTIF_MAINTENANCE_STARTED, {}) == 2 * 3600
 
 
 def test_a_very_long_title_is_cut_before_it_is_sent():
@@ -132,6 +249,7 @@ def test_a_very_long_title_is_cut_before_it_is_sent():
 
 def test_a_type_the_bell_knows_but_no_device_does_is_not_pushed():
     assert is_pushed(NOTIF_REQUEST_AVAILABLE)
-    assert not is_pushed("ticket_replied")
+    for kind in ("ticket_replied", NOTIF_DUPLICATE_FOUND, NOTIF_ACCOUNT_EXPIRED):
+        assert not is_pushed(kind)
     # The test wording is sent by the button, never followed from the bell.
     assert not is_pushed(TEST)

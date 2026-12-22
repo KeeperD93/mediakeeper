@@ -6,13 +6,17 @@ stays as the browser reports it.
 """
 from typing import Final
 
-# Order matters: a Chromium browser announces "Chrome" too, so its own marker
-# has to be found first.
+# Order matters: a Chromium browser announces "Chrome" too, and every browser of
+# an iPhone "Safari", so its own marker has to be found first.
 _BROWSERS: Final[tuple[tuple[str, str], ...]] = (
     ("Edg/", "Edge"),
+    ("EdgA/", "Edge"),
+    ("EdgiOS/", "Edge"),
     ("OPR/", "Opera"),
     ("SamsungBrowser", "Samsung Internet"),
     ("Firefox/", "Firefox"),
+    ("FxiOS/", "Firefox"),
+    ("CriOS/", "Chrome"),
     ("Chrome/", "Chrome"),
     ("Safari/", "Safari"),
 )

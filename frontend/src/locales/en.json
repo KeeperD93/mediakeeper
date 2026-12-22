@@ -1841,6 +1841,7 @@
       "progress_notifications": "Progression notifications",
       "library_notifications": "Library arrival notifications",
       "event_room_opening": "Movie night reminders",
+      "portal_announcements": "Portal announcements",
       "clear_image_cache": "Clear image cache"
     },
     "watchlist_check": "Checks for missing episodes and updates the watchlist.",
@@ -1861,6 +1862,7 @@
     "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
     "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library.",
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
+    "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
     "starting": "Starting…",
@@ -3745,7 +3747,26 @@
         "requestSeasonAvailable": "Season {season} of \"{title}\" is now available",
         "listItemAvailable": "\"{title}\", from your lists, has landed in the library",
         "listItemsAvailable": "{n} titles from your lists have landed in the library",
-        "favoriteGenreAdded": "{n} new title in your favorite genres | {n} new titles in your favorite genres"
+        "favoriteGenreAdded": "{n} new title in your favorite genres | {n} new titles in your favorite genres",
+        "newDevice": "Sign-in to your account from a new device: {device}. If this was not you, tell the administrator.",
+        "newDeviceUnknown": "Sign-in to your account from an unrecognised device. If this was not you, tell the administrator.",
+        "signInRefused": "Several attempts to sign in to your account were refused.",
+        "passwordChanged": "The password of your account was changed. If this was not you, tell the administrator.",
+        "displayNameReset": "An administrator reset your username.",
+        "accessEnding": "Your access to the portal ends on {date}.",
+        "maintenanceStarted": "The portal went into maintenance.",
+        "newsPublished": "Latest news: \"{title}\"",
+        "newsPiledUp": "{n} news items to read",
+        "portalVersion": "The portal moved to version {version}: see what's new.",
+        "chatMention": "{from} wrote your name in the chat",
+        "reportHandled": "Your report \"{title}\" has been handled",
+        "chatReportHandled": "The chat message you reported has been handled",
+        "newRequest": "New request to review: \"{title}\"",
+        "duplicateFound": "Duplicate found: \"{title}\"",
+        "duplicatesFound": "{n} new duplicates found",
+        "healthProblem": "Health page: a problem found with \"{title}\"",
+        "healthProblems": "Health page: {n} files have a new problem",
+        "accountExpired": "{name}'s access has expired, their account is disabled"
       }
     },
     "mkCalendar": {

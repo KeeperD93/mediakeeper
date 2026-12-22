@@ -1,3 +1,4 @@
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.audit import AdminAuditLog
@@ -38,7 +39,7 @@ from models.portal.xp_ledger import XpLedger
 
 __all__ = [
     "UserProfile", "FeedbackReport", "AdultMark", "AdultMarkReport", "AdminAuditLog",
-    "UserLoginHistory", "EmbyTmdbIndex",
+    "UserLoginHistory", "EmbyTmdbIndex", "AccountSignIn",
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",
     "News", "NewsRead",

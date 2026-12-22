@@ -16,6 +16,7 @@ from ._handlers import (
     _handler_library_notifications,
     _handler_log_cleanup,
     _handler_notifications,
+    _handler_portal_announcements,
     _handler_progress_notifications,
     _handler_quota_recompute,
     _handler_subtitle_auto,
@@ -192,6 +193,15 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_on":  True,
         "handler":     _handler_event_room_opening,
         "description": "scheduler.event_room_opening",
+    },
+    "portal_announcements": {
+        "label":       "Portal announcements",
+        "label_key":   "scheduler.tasks.portal_announcements",
+        "default_sec": 300,     # 5 min: what falls due at a set time is told
+                                # within minutes, and an idle pass costs little.
+        "default_on":  True,
+        "handler":     _handler_portal_announcements,
+        "description": "scheduler.portal_announcements",
     },
     "clear_image_cache": {
         "label":       "Clear image cache",

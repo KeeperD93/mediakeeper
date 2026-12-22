@@ -19,6 +19,8 @@ from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby.users import set_emby_user_enabled
+from services.portal import notifications as notifs
+from services.portal.staff_notifications import tell_account_expired
 
 from .admin_users_audit import record_audit
 from .admin_users_constants import ACTION_USER_ACCESS_EXPIRED
@@ -75,6 +77,11 @@ async def _deactivate_one(
         if emby_result.get("ok"):
             profile.emby_is_disabled = True
 
+    # Locked and read again: a sign-in and the timer can meet here, and a pass
+    # comes back for an account the media server would not disable. Whoever
+    # closes it tells.
+    await db.refresh(profile, attribute_names=["account_active"], with_for_update=True)
+    just_closed = profile.account_active
     profile.account_active = False
     user.is_active = False
     # Both pivots, stamped once the Emby calls are done: re-activation must not
@@ -100,6 +107,9 @@ async def _deactivate_one(
         payload=payload,
         commit=False,
     )
+    if just_closed:
+        async with notifs.best_effort(db, "an expired account"):
+            await tell_account_expired(db, profile, user)
     await db.commit()
 
     return {

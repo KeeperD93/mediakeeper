@@ -13,15 +13,15 @@ when their account leaves (SET NULL): the decision stays in force.
 the cap on waiting reports, what the member is shown and what they can export
 all count from it. It leaves with their account (CASCADE).
 
-Revision ID: 088_a_title_can_be_marked_adult_by_hand
-Revises: 086_an_event_remembers_the_start_it_announced
+Revision ID: 090_a_title_can_be_marked_adult_by_hand
+Revises: 089_an_account_remembers_how_it_signs_in
 Create Date: 2026-12-22
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "088_a_title_can_be_marked_adult_by_hand"
-down_revision = "086_an_event_remembers_the_start_it_announced"
+revision = "090_a_title_can_be_marked_adult_by_hand"
+down_revision = "089_an_account_remembers_how_it_signs_in"
 branch_labels = None
 depends_on = None
 

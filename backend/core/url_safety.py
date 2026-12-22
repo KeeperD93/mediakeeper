@@ -28,6 +28,8 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import re
+import socket
+from concurrent.futures import ThreadPoolExecutor
 from typing import Iterable, Optional
 from urllib.parse import urlparse
 
@@ -54,6 +56,14 @@ _ALLOWED_OUTBOUND_SCHEMES = frozenset({"https"})
 # whitespace, but we strip first so we can also reject bare control
 # characters defensively.
 _WHITESPACE_RE = re.compile(r"\s+")
+
+
+# A name whose server never answers keeps its thread long after the caller gave up:
+# thirty seconds at worst, three servers asked twice for five. Hence threads apart
+# from those the rest of the application runs on, and enough of them for the twenty
+# messages sent at once, ten seconds each, to leave some free.
+_LOOKUP_THREADS = 64
+_lookups = ThreadPoolExecutor(_LOOKUP_THREADS, thread_name_prefix="name-lookup")
 
 
 class UnsafeOutboundURL(ValueError):
@@ -199,15 +209,15 @@ def is_private_address(host: str) -> bool:
 
 
 async def resolve_host(host: str) -> list[str]:
-    """Resolve ``host`` to its IP literals via the running event loop.
+    """Resolve ``host`` to its IP literals, off the event loop.
 
     Returns the de-duplicated list of resolved addresses. An empty
     list signals resolution failure — callers treat that as unsafe.
     """
     loop = asyncio.get_running_loop()
     try:
-        infos = await loop.getaddrinfo(host, None)
-    except OSError:
+        infos = await loop.run_in_executor(_lookups, socket.getaddrinfo, host, None)
+    except (OSError, UnicodeError):  # no such name, or none that can be
         return []
     seen: list[str] = []
     for info in infos:

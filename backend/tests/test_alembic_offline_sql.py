@@ -90,9 +90,9 @@ def test_offline_sql_renders_080():
     assert "ALTER TABLE playback_sessions ADD COLUMN file_name VARCHAR(500)" in sql
 
 
-def test_offline_sql_renders_088():
+def test_offline_sql_renders_090():
     sql = _render(
-        "086_an_event_remembers_the_start_it_announced:088_a_title_can_be_marked_adult_by_hand"
+        "089_an_account_remembers_how_it_signs_in:090_a_title_can_be_marked_adult_by_hand"
     )
     assert "CREATE TABLE adult_marks" in sql
     assert "status VARCHAR(20) DEFAULT 'pending' NOT NULL" in sql

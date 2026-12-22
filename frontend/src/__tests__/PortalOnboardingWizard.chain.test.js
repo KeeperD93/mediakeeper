@@ -22,7 +22,7 @@ import {
 
 const { authMe, route } = vi.hoisted(() => ({
   authMe: vi.fn(),
-  route: { name: 'portal-home' },
+  route: { name: 'portal-home', query: {} },
 }))
 
 vi.mock('vue-router', () => ({

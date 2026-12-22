@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from models.base import Base
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.security import SecurityAttempt
 from services.portal.admin_users_lifecycle import soft_delete_user
@@ -31,6 +32,7 @@ PROFILE_LEFT_OUT = {
 TABLES_EXPORTED = {
     "user_profiles", "user_preferences", "user_lists", "user_list_items", "user_ratings",
     "user_achievements", "release_reminders", "chat_messages", "media_requests", "watch_party_participants",
+    "account_sign_ins",
     "adult_mark_reports",
 }
 TABLES_NOT_EXPORTED_YET = {
@@ -125,6 +127,24 @@ async def test_a_past_holder_of_the_name_stays_out(db_session):
     await _log(db_session, "member-a", ip="198.51.100.1")
 
     assert [row["ip"] for row in await _exported_sign_ins(db_session, user)] == ["198.51.100.1"]
+
+
+@pytest.mark.asyncio
+async def test_the_devices_an_account_signed_in_with_are_exported(db_session):
+    """Not the mark a password reset leaves, which has no device."""
+    user = await add_member(db_session)
+    seen = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    db_session.add_all(
+        AccountSignIn(user_id=user.id, name="member-a", device=device, first_seen_at=seen)
+        for device in ("TestBrowser on TestOS", None)
+    )
+    await db_session.commit()
+
+    out = await _collect_full_user_data(db_session, user, await _profile(db_session, user))
+
+    [row] = out["account_sign_ins"]
+    assert (row["name"], row["device"]) == ("member-a", "TestBrowser on TestOS")
+    assert datetime.fromisoformat(row["first_seen_at"]).date() == seen.date()
 
 
 async def _export_of(client, db_session, name) -> zipfile.ZipFile:

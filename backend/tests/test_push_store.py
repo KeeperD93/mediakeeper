@@ -1,14 +1,27 @@
 """The rows of the push boxes, where a browser's address is the identity."""
-import pytest
-from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
 
+import pytest
+from sqlalchemy import select, update
+
+from constants.push import (
+    ASIDE_SECONDS,
+    DEVICES_PER_ACCOUNT,
+    FAILED,
+    GONE,
+    RETRY,
+    SENT,
+    TIMED_OUT,
+    TIMEOUTS_BEFORE_ASIDE,
+)
 from models.portal.push_subscription import PushSubscription
 from services.portal.push import (
     devices_of,
-    drop_gone_device,
     forget_device,
+    record_outcomes,
     save_device,
 )
+from services.portal.push._store import ready_devices
 
 ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
 OTHER_ENDPOINT = "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"
@@ -84,7 +97,97 @@ async def test_forgetting_touches_only_the_account_that_asks(db_session, admin_u
 async def test_a_device_reported_gone_leaves_whoever_held_it(db_session, admin_user):
     await _save(db_session, admin_user.id)
 
-    await drop_gone_device(db_session, endpoint=ENDPOINT)
-    await db_session.commit()
+    await _record(db_session, GONE)
 
     assert await _rows(db_session) == []
+
+
+async def _record(db_session, *outcomes: str, endpoint: str = ENDPOINT) -> None:
+    for outcome in outcomes:
+        await record_outcomes(db_session, [(endpoint, outcome)])
+        await db_session.commit()
+
+
+async def _is_ready(db_session, user_id: int) -> bool:
+    return bool(await ready_devices(db_session, [user_id]))
+
+
+@pytest.mark.asyncio
+async def test_a_device_that_keeps_timing_out_is_set_aside_for_a_while(db_session, admin_user):
+    await _save(db_session, admin_user.id)
+
+    await _record(db_session, *[TIMED_OUT] * (TIMEOUTS_BEFORE_ASIDE - 1))
+    assert await _is_ready(db_session, admin_user.id)
+    await _record(db_session, TIMED_OUT)
+    assert not await _is_ready(db_session, admin_user.id)
+
+    # Still in the person's own list, and tried again once the time is up...
+    assert len(await devices_of(db_session, admin_user.id)) == 1
+    await db_session.execute(update(PushSubscription).values(
+        aside_until=datetime.now(timezone.utc) - timedelta(seconds=1),
+    ))
+    await db_session.commit()
+    assert await _is_ready(db_session, admin_user.id)
+    # ... where one more is enough to send it back for as long.
+    await _record(db_session, TIMED_OUT)
+    assert not await _is_ready(db_session, admin_user.id)
+    until = (await _rows(db_session))[0].aside_until.replace(tzinfo=timezone.utc)
+    assert until - datetime.now(timezone.utc) > timedelta(seconds=ASIDE_SECONDS - 60)
+
+
+@pytest.mark.asyncio
+async def test_a_message_taken_starts_the_count_over(db_session, admin_user):
+    await _save(db_session, admin_user.id)
+
+    await _record(db_session, *[TIMED_OUT] * TIMEOUTS_BEFORE_ASIDE, SENT)
+    assert await _is_ready(db_session, admin_user.id)
+    await _record(db_session, *[TIMED_OUT] * (TIMEOUTS_BEFORE_ASIDE - 1))
+    assert await _is_ready(db_session, admin_user.id)
+
+
+@pytest.mark.asyncio
+async def test_what_a_device_did_counts_for_one_account_only(db_session, admin_user, make_user):
+    """The next one signed in on a shared computer starts afresh; signing in again does not."""
+    alice = await make_user("alice", role="viewer")
+    await _save(db_session, admin_user.id)
+    await _record(db_session, *[TIMED_OUT] * TIMEOUTS_BEFORE_ASIDE)
+
+    await _save(db_session, admin_user.id)
+    assert not await _is_ready(db_session, admin_user.id)
+
+    await _save(db_session, alice.id)
+    assert await _is_ready(db_session, alice.id)
+    await _record(db_session, TIMED_OUT)
+    assert await _is_ready(db_session, alice.id)
+
+
+@pytest.mark.asyncio
+async def test_a_plain_refusal_sets_nothing_aside(db_session, admin_user):
+    await _save(db_session, admin_user.id)
+
+    await _record(db_session, *[FAILED, RETRY] * TIMEOUTS_BEFORE_ASIDE)
+
+    assert await _is_ready(db_session, admin_user.id)
+    assert (await _rows(db_session))[0].last_error_at is not None
+
+
+@pytest.mark.asyncio
+async def test_an_account_holds_so_many_devices_and_keeps_the_latest(
+    db_session, admin_user, make_user
+):
+    alice = await make_user("alice", role="viewer")
+    await _save(db_session, alice.id, "https://push.example.net/push/alice")
+    for number in range(DEVICES_PER_ACCOUNT):
+        await _save(db_session, admin_user.id, f"https://push.example.net/push/{number}")
+    # The first one took a message since: the second is the one long gone.
+    await db_session.execute(
+        update(PushSubscription)
+        .where(PushSubscription.endpoint.like("%/push/0"))
+        .values(last_seen_at=datetime.now(timezone.utc) + timedelta(minutes=1))
+    )
+
+    await _save(db_session, admin_user.id, ENDPOINT)
+
+    held = [d.endpoint.rsplit("/", 1)[1] for d in await devices_of(db_session, admin_user.id)]
+    assert held == ["0", *(str(n) for n in range(2, DEVICES_PER_ACCOUNT)), ENDPOINT.rsplit("/", 1)[1]]
+    assert len(await devices_of(db_session, alice.id)) == 1

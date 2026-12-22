@@ -1,4 +1,4 @@
-"""Migration 088: the titles marked as adult by hand, and who reported them.
+"""Migration 090: the titles marked as adult by hand, and who reported them.
 
 Bootstraps a fresh SQLite DB from the current metadata — which already holds both
 tables — drops them to get back to the state before the migration, then runs the
@@ -13,8 +13,8 @@ from alembic import command
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from tests._migration_helpers import alembic_db_at
 
-REVISION = "088_a_title_can_be_marked_adult_by_hand"
-PREVIOUS = "086_an_event_remembers_the_start_it_announced"
+REVISION = "090_a_title_can_be_marked_adult_by_hand"
+PREVIOUS = "089_an_account_remembers_how_it_signs_in"
 TITLES = "adult_marks"
 REPORTS = "adult_mark_reports"
 TABLES = {TITLES, REPORTS}

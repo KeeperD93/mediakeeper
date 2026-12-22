@@ -22,6 +22,7 @@ from core.database import release_connection
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
+from services.portal import notifications as notifs
 from services.portal.adult_filter import has_adult_keyword, is_adult_item
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.requests_blacklist import (
@@ -32,6 +33,7 @@ from services.portal.requests_quota import (
     current_month as _current_month,
     get_or_create_quota as _get_or_create_quota,
 )
+from services.portal.staff_notifications import tell_new_request
 
 logger = logging.getLogger("mediakeeper.portal.requests")
 
@@ -222,6 +224,9 @@ async def create_request(
     db.add(quota)
 
     await db.flush()
+    if not auto:
+        async with notifs.best_effort(db, "a new request"):
+            await tell_new_request(db, req)
 
     await db.commit()
     await db.refresh(req)

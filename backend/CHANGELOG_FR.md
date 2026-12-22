@@ -22,6 +22,11 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
+- Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
+- Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
+- Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
+- Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
+- Téléphone — administrateurs prévenus d'une demande à valider et d'un problème de Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 
 ### Changed

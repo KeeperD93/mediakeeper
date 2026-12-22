@@ -22,6 +22,11 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — switch: hide titles with no genre at all.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
+- Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
+- Maintenance — turning it on tells the members; editing its text tells nobody.
+- Moderation — handling a member's report (feedback, chat message) tells them.
+- Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
+- Phone — administrators are told of a request to settle and of a Health problem.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 
 ### Changed
