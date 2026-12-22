@@ -137,8 +137,6 @@ async def _import_playback_activity(
                 item_name=item_name,
                 item_type=item_type,
                 series_name=series_name,
-                # The entry of an episode names its series where a movie names itself.
-                series_id=item_id_str if series_name and episode_id_str else None,
                 season_number=season_number,
                 episode_number=episode_number,
                 library_name=library_name,

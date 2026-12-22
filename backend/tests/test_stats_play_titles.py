@@ -219,13 +219,19 @@ async def test_a_play_keeps_the_series_the_collector_sees(db_session):
 
 
 @pytest.mark.asyncio
-async def test_an_import_keeps_the_series_an_episode_names(db_session):
-    played = {
-        "UserId": "u1", "UserName": "Alice", "PlaybackDuration": 600, "ActivityDateInserted": "2026-01-01T20:00:00Z",
-    }
-    await import_jellystats_backup(db_session, {"jf_playback_activity": [
-        {**played, "Id": "1", "NowPlayingItemId": "SERIES-1", "EpisodeId": "EP-1",
-         "SeriesName": "Test Series", "NowPlayingItemName": "Test Series - S01E02 - An episode"},
-        {**played, "Id": "2", "NowPlayingItemId": "MOVIE-1", "EpisodeId": None, "NowPlayingItemName": "Test Movie"},
-    ]})
-    assert await _by_key(db_session, PlaybackSession.series_id) == {"js_1": "SERIES-1", "js_2": None}
+@pytest.mark.parametrize("named", [
+    {"Id": "SERIES-1", "Type": "Series"}, {"Id": "EP-2", "Type": "Episode", "SeriesId": "SERIES-1", "RunTimeTicks": HOUR},
+])
+async def test_an_imported_episode_is_described_whatever_its_entry_names(db_session, named):
+    """The series in place of the episode, or the episode itself: the media server settles it."""
+    await import_jellystats_backup(db_session, {"jf_playback_activity": [{
+        "Id": "1", "UserId": "u1", "UserName": "Alice", "PlaybackDuration": 600,
+        "ActivityDateInserted": "2026-01-01T20:00:00Z", "NowPlayingItemId": named["Id"], "EpisodeId": "EP-2",
+        "SeriesName": "Test Series", "NowPlayingItemName": "Test Series - S01E02 - An episode",
+    }]})
+    listing = {"SERIES-1": [{"ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR}]}
+
+    await _repair(db_session, _server([named], episodes=listing))
+
+    assert await _by_key(db_session, PlaybackSession.series_id) == {"js_1": "SERIES-1"}
+    assert await _by_key(db_session, PlaybackSession.runtime_ticks) == {"js_1": HOUR}
