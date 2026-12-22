@@ -8,6 +8,8 @@ from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from services.portal import chat as chat_svc
+from services.portal import chat_mentions
+from services.portal import notifications as notifs
 from services.portal._pseudo_words import generate_pseudo
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
@@ -62,7 +64,8 @@ async def test_a_name_counts_when_it_is_whole(db_session, lounge, name, text, me
 
     assert result["success"] is True
     rows = await told(db_session, NOTIF_CHAT_MENTION)
-    assert [(n.user_id, n.payload) for n in rows] == ([(reader, {"from": "Writer"})] if mentioned else [])
+    payload = {"from": "Writer", "author_id": author, "room_id": lounge.id}
+    assert [(n.user_id, n.payload) for n in rows] == ([(reader, payload)] if mentioned else [])
 
 
 @pytest.mark.asyncio
@@ -73,9 +76,38 @@ async def test_a_longer_name_is_not_a_mention_of_the_shorter_one_inside_it(db_se
 
     await chat_svc.send_message(db_session, lounge.id, author, "Alice-Rose est là")
     assert await _named(db_session) == [alice_rose]
+    # Nor when nobody is to be told of the longer one: its own author signing,
+    # or somebody who left the chat.
+    await chat_svc.send_message(db_session, lounge.id, alice_rose, "signé Alice-Rose")
+    await db_session.execute(
+        update(UserProfile).where(UserProfile.user_id == alice_rose).values(chat_enabled=False)
+    )
+    await chat_svc.send_message(db_session, lounge.id, author, "Alice-Rose est partie")
+    assert await _named(db_session) == [alice_rose]
 
     await chat_svc.send_message(db_session, lounge.id, author, "Alice-Rose et Alice")
-    assert await _named(db_session) == [alice_rose, alice, alice_rose]
+    assert await _named(db_session) == [alice_rose, alice]
+
+
+@pytest.mark.asyncio
+async def test_one_author_rings_once_until_the_bell_is_read(db_session, lounge):
+    author = await _member(db_session, "author", "Writer")
+    other = await _member(db_session, "other", "Someone")
+    alice = await _member(db_session, "alice", "Alice")
+
+    for _ in range(3):
+        await chat_svc.send_message(db_session, lounge.id, author, "Alice ?")
+    assert await _named(db_session) == [alice]
+    # Somebody else calling is news...
+    await chat_svc.send_message(db_session, lounge.id, other, "Alice !")
+    assert len(await _named(db_session)) == 2
+    # ... and so is the first one, once she has read.
+    await notifs.mark_all_read(db_session, alice)
+    await db_session.commit()
+    await chat_svc.send_message(db_session, lounge.id, author, "Alice ?")
+    assert [n.payload["author_id"] for n in await told(db_session, NOTIF_CHAT_MENTION)] == [
+        author, other, author,
+    ]
 
 
 @pytest.mark.asyncio
@@ -122,6 +154,7 @@ async def test_a_member_without_a_name_yet_answers_to_the_one_shown(db_session, 
 
     for lang in ("fr", "en"):
         await chat_svc.send_message(db_session, lounge.id, author, generate_pseudo(silent, lang))
+        await notifs.mark_all_read(db_session, silent)
     assert await _named(db_session) == [silent, silent]
 
 
@@ -147,7 +180,7 @@ async def test_the_message_goes_out_even_when_the_mention_breaks(
     async def refuses(*_args, **_kwargs):
         raise RuntimeError("synthetic failure")
 
-    monkeypatch.setattr(chat_svc, "members_named_in", refuses)
+    monkeypatch.setattr(chat_mentions, "members_named_in", refuses)
 
     result = await chat_svc.send_message(db_session, lounge.id, author, "Alice ?")
     await db_session.rollback()

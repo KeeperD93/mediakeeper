@@ -1,12 +1,17 @@
-"""Whose name comes up in a chat message."""
+"""Whose name comes up in a chat message, and telling them."""
 import re
 import unicodedata
+from collections.abc import Awaitable, Callable
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_CHAT_MENTION
+from models.portal.chat import ChatMessage
+from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal import notifications as notifs
 from services.portal._display_name import public_display_name
 from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.admin_users_constants import ROLE_ADMIN
@@ -33,26 +38,29 @@ def _whole(name: str) -> re.Pattern[str]:
     return re.compile(f"{before}{re.escape(name)}{after}")
 
 
-async def _names_in_the_chat(db: AsyncSession, author_id: int) -> dict[str, set[int]]:
-    """Every folded name a message can hold, with the accounts showing it: those
-    let into the chat, all but the author."""
+async def _names_shown(db: AsyncSession, author_id: int) -> dict[str, set[int]]:
+    """Every folded name a message can hold, each with who is to be told of it:
+    those let into the chat, all but the author. The names of the others stand
+    there with nobody, so that a shorter one is not read inside them."""
+    in_the_chat = and_(
+        ACTIVE_ACCOUNT,
+        UserProfile.account_active.is_(True),
+        UserProfile.chat_enabled.is_(True),
+        or_(UserProfile.can_chat.is_(True), UserProfile.role == ROLE_ADMIN),
+        UserProfile.user_id != author_id,
+    )
     rows = await db.execute(
-        select(UserProfile.user_id, UserProfile.display_name, UserProfile.display_name_must_set)
-        .join(User, User.id == UserProfile.user_id)
-        .where(
-            ACTIVE_ACCOUNT,
-            UserProfile.account_active.is_(True),
-            UserProfile.chat_enabled.is_(True),
-            or_(UserProfile.can_chat.is_(True), UserProfile.role == ROLE_ADMIN),
-            UserProfile.user_id != author_id,
-        )
+        select(
+            UserProfile.user_id, UserProfile.display_name,
+            UserProfile.display_name_must_set, in_the_chat,
+        ).join(User, User.id == UserProfile.user_id)
     )
     names: dict[str, set[int]] = {}
-    for user_id, display_name, must_set in rows:
+    for user_id, display_name, must_set, told in rows:
         for lang in _NAME_LANGUAGES:
             name = _fold(public_display_name(display_name, must_set, user_id, lang))
             if name:
-                names.setdefault(name, set()).add(user_id)
+                names.setdefault(name, set()).update({user_id} if told else ())
     return names
 
 
@@ -64,7 +72,7 @@ async def members_named_in(db: AsyncSession, text: str, *, author_id: int) -> li
     """
     left = _fold(text)
     named: set[int] = set()
-    names = await _names_in_the_chat(db, author_id)
+    names = await _names_shown(db, author_id)
     for name in sorted(names, key=len, reverse=True):
         if name not in left:
             continue
@@ -72,3 +80,34 @@ async def members_named_in(db: AsyncSession, text: str, *, author_id: int) -> li
         if found:
             named |= names[name]
     return sorted(named)
+
+
+async def tell_the_named(
+    db: AsyncSession, msg: ChatMessage, *, author_name: str,
+    may_read: Callable[[AsyncSession, int, int], Awaitable[bool]],
+) -> None:
+    """Tell whoever the message names, if the room is theirs to read.
+
+    Who wrote, never what: the message can be deleted a moment later. And once
+    until they read it: the chat holds the rest, and nobody can bury the bell of
+    somebody else under their messages.
+    """
+    named = await members_named_in(db, msg.content, author_id=msg.user_id)
+    readers = [user_id for user_id in named if await may_read(db, msg.room_id, user_id)]
+    if not readers:
+        return
+    # Two messages of one author at once: the second waits, then reads the first.
+    await db.execute(select(User.id).where(User.id == msg.user_id).with_for_update())
+    unread = await db.execute(
+        select(MKNotification.user_id, MKNotification.payload).where(
+            MKNotification.user_id.in_(readers),
+            MKNotification.type == NOTIF_CHAT_MENTION,
+            MKNotification.read.is_(False),
+        )
+    )
+    source = {"author_id": msg.user_id, "room_id": msg.room_id}
+    waiting = {user_id for user_id, told in unread if source.items() <= told.items()}
+    await notifs.create_many(
+        db, [user_id for user_id in readers if user_id not in waiting],
+        NOTIF_CHAT_MENTION, {"from": author_name, **source},
+    )

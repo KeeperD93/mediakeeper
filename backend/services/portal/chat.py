@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.notifications import NOTIF_CHAT_MENTION, NOTIF_CHAT_MESSAGE_REPORTED
+from constants.notifications import NOTIF_CHAT_MESSAGE_REPORTED
 from core.datetimes import assume_utc
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.chat import ChatMessage, ChatRoom
@@ -13,7 +13,7 @@ from models.portal.profile import UserProfile
 from services.portal import notifications as notifs
 from services.portal import strip_tags_and_trim
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
-from services.portal.chat_mentions import members_named_in
+from services.portal.chat_mentions import tell_the_named
 from services.portal.chat_mutes import is_muted
 from services.portal.chat_presenters import chat_authors, serialize_message
 
@@ -196,22 +196,13 @@ async def send_message(
     # lookup per message.
     name, badge = (await chat_authors(db, [user_id], lang))[user_id]
     async with notifs.best_effort(db, "a chat mention"):
-        await _tell_the_named(db, msg, author_name=name)
+        await tell_the_named(db, msg, author_name=name, may_read=user_can_access_room)
     await db.commit()
     await db.refresh(msg)
     return {
         "success": True,
         "message": serialize_message(msg, user_name=name, badge=badge),
     }
-
-
-async def _tell_the_named(db: AsyncSession, msg: ChatMessage, *, author_name: str) -> None:
-    """Tell whoever the message names, if the room is theirs to read.
-
-    Who wrote, never what: the message can be deleted a moment later."""
-    named = await members_named_in(db, msg.content, author_id=msg.user_id)
-    readers = [uid for uid in named if await user_can_access_room(db, msg.room_id, uid)]
-    await notifs.create_many(db, readers, NOTIF_CHAT_MENTION, {"from": author_name})
 
 
 async def get_messages(
