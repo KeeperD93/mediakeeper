@@ -21,17 +21,10 @@ from services.portal import notifications as bell
 from services.portal.push import _windows, close_windows
 from services.settings._kv import set_settings_map
 from tests._postgres_database import needs_postgres
-from tests._push_bench import PushBench
+from tests._push_bench import bench  # noqa: F401
 
 BY_BOB = {"from": "Bob"}
 NAMED = "Bob a écrit votre pseudo."
-
-
-@pytest.fixture
-async def bench(db_session, monkeypatch) -> PushBench:
-    bench = PushBench(db_session, monkeypatch)
-    await bench.open()
-    return bench
 
 
 @pytest.fixture

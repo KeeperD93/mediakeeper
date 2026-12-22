@@ -3,6 +3,7 @@ line of the bell and the push service is the real code."""
 from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from constants.push import SENT, VAPID_SUBJECT_SETTING
@@ -88,6 +89,17 @@ class PushBench:
         while self._waiting:
             self._waiting.pop().close()
 
+    async def pick(self, user_id: int, **wanted) -> None:
+        """This member moves their hours."""
+        assert await notification_timing.save_timing(self.db, user_id, wanted)
+
+    async def summaries(self) -> int:
+        """How many messages one turn of the scheduled task sends."""
+        before = len(self.got)
+        async with AsyncSession(self.db.bind, expire_on_commit=False) as db:
+            await notification_summary.send_due_summaries(db)
+        return len(self.got) - before
+
     @property
     def waits(self) -> int:
         return len(self._waiting)
@@ -95,3 +107,25 @@ class PushBench:
     @property
     def bodies(self) -> list[str]:
         return [payload["body"] for _, payload in self.got]
+
+
+@pytest.fixture
+async def bench(db_session, monkeypatch) -> PushBench:
+    bench = PushBench(db_session, monkeypatch)
+    await bench.open()
+    return bench
+
+
+def january(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 1, day, hour, minute, tzinfo=UTC)
+
+
+async def summary_reader(bench: PushBench, make_user) -> int:
+    """Alice, who turned the summary on days ago, an hour before the one of the 15th."""
+    bench.now = january(15, 8)
+    alice = (await make_user("alice", role="user")).id
+    await bench.give_phone(
+        alice, "alice-phone", summary_enabled=True, summary_from=january(10, 0).date(),
+        summary_settled_at=january(14, 9),
+    )
+    return alice
