@@ -147,11 +147,7 @@ async def resolve_unique_display_name(
 
 
 async def update_profile(
-    db: AsyncSession,
-    profile: UserProfile,
-    data: dict,
-    *,
-    admin_override: bool = False,
+    db: AsyncSession, profile: UserProfile, data: dict,
 ) -> UserProfile:
     """Update profile fields from validated data dict.
 
@@ -176,13 +172,10 @@ async def update_profile(
             continue
 
         if key == "display_name":
-            # A name is replaced, never removed: null is ignored like an empty name.
-            cleaned = clean_display_name(value) if isinstance(value, str) else ""
-            if not cleaned:
+            if value is None:  # no name sent: a name is replaced, never removed
                 continue
-            verdict = await judge_display_name(
-                db, profile, cleaned, admin_override=admin_override,
-            )
+            cleaned = clean_display_name(value)
+            verdict = await judge_display_name(db, profile, cleaned)
             if verdict == dn.CURRENT:
                 continue
             if verdict != dn.FREE:

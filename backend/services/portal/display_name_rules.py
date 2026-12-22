@@ -230,13 +230,7 @@ def _refused_even_if_stored(profile: UserProfile, name: str, *, must_set: bool, 
     return None
 
 
-async def judge_display_name(
-    db: AsyncSession,
-    profile: UserProfile,
-    name: str,
-    *,
-    admin_override: bool = False,
-) -> str:
+async def judge_display_name(db: AsyncSession, profile: UserProfile, name: str) -> str:
     """Verdict on ``name`` (as ``clean_display_name`` returns it) for ``profile``:
     ``current`` or ``free`` when it may be kept or taken, else the refusal.
     The refusals of ``_refused_even_if_stored`` run before « same as now »."""
@@ -256,10 +250,7 @@ async def judge_display_name(
         return dn.MIXED_SCRIPTS
     if visible_length(name) < min_length(name):
         return dn.TOO_SHORT
-    if (
-        not admin_override and not must_set
-        and is_display_name_locked(profile) and not stored_name_refused(profile)
-    ):
+    if not must_set and is_display_name_locked(profile) and not stored_name_refused(profile):
         return dn.LOCKED
     if await is_display_name_taken(db, name, exclude_user_id=profile.user_id):
         return dn.TAKEN

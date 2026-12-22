@@ -82,6 +82,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
 - Usernames — "taken" spots accents, capitals and look-alikes; an existing duplicate or refused username is chosen again.
 - Usernames — trying a username no longer reveals an administrator's sign-in name.
+- Usernames — an emptied username is refused with a message, no longer ignored.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
