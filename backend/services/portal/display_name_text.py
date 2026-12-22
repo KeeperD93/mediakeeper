@@ -3,6 +3,7 @@ that hide text, and the characters a reader counts. Pure text, no database."""
 import unicodedata
 
 from constants import display_name as dn
+from services.portal._display_name_lookalikes import LOOKALIKES
 
 # Letters of other scripts drawn like a Latin one, by code point. NFKD then folds
 # accents, full-width and ligature forms; case and the rest are dropped after.
@@ -27,6 +28,8 @@ _LOOKALIKES = str.maketrans({
     0x0131: "i", 0x0251: "a", 0x0261: "g",
 })
 _SAME_SHAPE = str.maketrans({"l": "i", "1": "i", "0": "o"})
+# Every letter Unicode knows to look like a Latin one.
+_LATIN_SHAPES = {int(cp, 16): latin for latin, cps in LOOKALIKES.items() for cp in cps.split()}
 
 # Blank fillers with no ink of their own (the null notehead is drawn empty): a name
 # could hide behind them.
@@ -84,6 +87,15 @@ def display_name_skeleton(name: str) -> str:
     return kept.replace("rn", "m").translate(_SAME_SHAPE)
 
 
+def latin_reading(name: str) -> str:
+    """``name`` as a reader of Latin letters sees it: a letter drawn like a Latin one
+    becomes it, any other becomes « x », so it still parts what surrounds it. Wider
+    than ``display_name_skeleton``, whose own table cannot grow alone: its results
+    are stored."""
+    folded = unicodedata.normalize("NFKD", name.translate(_LATIN_SHAPES)).translate(_LATIN_SHAPES)
+    return "".join("x" if ch.isalpha() and not ch.isascii() else ch for ch in folded)
+
+
 def _visible(ch: str) -> bool:
     return unicodedata.category(ch) not in ("Mn", "Me", "Cf") and ord(ch) not in _BLANKS
 
@@ -105,7 +117,7 @@ def _named(ch: str, prefix: str) -> bool:
     return bool(ch) and unicodedata.name(ch, "").startswith(prefix)
 
 
-def _is_emoji(ch: str) -> bool:
+def is_emoji(ch: str) -> bool:
     return unicodedata.category(ch) in ("So", "Sk") or ord(ch) in _EMOJI_NOT_SYMBOLS
 
 
@@ -113,7 +125,7 @@ def _emoji_ends_at(name: str, i: int) -> bool:
     """An emoji ends at ``i``, past its style selector and skin tone."""
     while i >= 0 and (ord(name[i]) == _EMOJI_STYLE or ord(name[i]) in _SKIN_TONES):
         i -= 1
-    return i >= 0 and _is_emoji(name[i])
+    return i >= 0 and is_emoji(name[i])
 
 
 def _picks_a_drawing(name: str, i: int) -> bool:
@@ -148,7 +160,7 @@ def _shapes_text(name: str, i: int) -> bool:
         return False
     if cp == _ZWNJ:
         return unicodedata.bidirectional(before) == unicodedata.bidirectional(after) == "AL"
-    return _emoji_ends_at(name, i - 1) and _is_emoji(after)
+    return _emoji_ends_at(name, i - 1) and is_emoji(after)
 
 
 def _flag_tags(name: str) -> set[int]:

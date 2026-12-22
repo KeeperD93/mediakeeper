@@ -3485,6 +3485,7 @@
         "lockedAccount": "You changed your username less than 6 months ago: you can change it from {date}.",
         "reason": {
           "too_short": "3 characters minimum",
+          "mixed_scripts": "A single word can't mix several alphabets: keep only one.",
           "previous": "This is your former username: an administrator reset it, choose a new one.",
           "generated": "This is the temporary name drawn at random: choose your own.",
           "current": "This is your current username: you can keep it.",
@@ -4584,6 +4585,7 @@
         "usernameLockedShort": "Locked for {days} more day(s)",
         "usernameReserved": "Reserved username",
         "usernameTooShort": "3 characters minimum",
+        "usernameMixedScripts": "One alphabet per word",
         "usernameGenerated": "Temporary username: choose your own",
         "usernamePrevious": "Reset username: choose another one",
         "usernameTakenSuggestion": "Already taken. Suggestions:",

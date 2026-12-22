@@ -19,6 +19,8 @@ from services.portal.display_name_text import (
     display_name_skeleton,
     has_ink,
     hides_text,
+    is_emoji,
+    latin_reading,
     min_length,
     visible_length,
 )
@@ -36,6 +38,13 @@ _RESERVED_SKELETONS = frozenset(display_name_skeleton(n) for n in RESERVED_DISPL
 # so « Groot » and « Rootkit » stay free.
 _ADMIN = display_name_skeleton("admin")
 _DIGITS = "0123456789"
+# Scripts one word may hold together: Latin letters beside Chinese, Japanese or Korean
+# (UTS 39, « highly restrictive »). The last two names are signs of Japanese writing.
+_WRITTEN_TOGETHER = (
+    frozenset({"LATIN", "CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC", "MASU"}),
+    frozenset({"LATIN", "CJK", "BOPOMOFO"}),
+    frozenset({"LATIN", "CJK", "HANGUL"}),
+)
 _PROVISIONAL_PAIRS = frozenset(display_name_skeleton(pair) for pair in pseudo_word_pairs())
 
 
@@ -86,11 +95,7 @@ def _reads_reserved(text: str) -> bool:
     )
 
 
-def is_reserved_display_name(name: str) -> bool:
-    """A reserved name or a look-alike of one, alone or inside the name: any run of
-    neighbouring pieces between two spaces, as a sign or an emoji does not part
-    words (« Admin MediaKeeper », « ITAdmin », « Root1 », « AdMinistratrice »,
-    « SUPERADMIN », « Bob Ad-min »)."""
+def _holds_reserved(name: str) -> bool:
     if display_name_skeleton(name.strip(_DIGITS)) in _RESERVED_SKELETONS:
         return True
     for chunk in name.split():
@@ -99,6 +104,34 @@ def is_reserved_display_name(name: str) -> bool:
             for end in range(start + 1, len(pieces) + 1):
                 if _reads_reserved("".join(pieces[start:end])):
                     return True
+    return False
+
+
+def is_reserved_display_name(name: str) -> bool:
+    """A reserved name or a look-alike of one, alone or inside the name: any run of
+    neighbouring pieces between two spaces, as a sign or an emoji does not part
+    words (« Admin MediaKeeper », « ITAdmin », « Root1 », « AdMinistratrice »,
+    « SUPERADMIN », « Bob Ad-min »), in Latin letters or in any drawn like them."""
+    return _holds_reserved(name) or _holds_reserved(latin_reading(name))
+
+
+def _script(letter: str) -> str:
+    """First word of the letter's Unicode name, a full-width or styled one read as the
+    plain letter."""
+    return unicodedata.name(unicodedata.normalize("NFKC", letter)[0], "").split(" ")[0]
+
+
+def mixes_scripts(name: str) -> bool:
+    """One word holds letters of scripts nobody writes together, as a Latin word with a
+    Cyrillic letter in it. Two words may each have their own script, and digits, signs
+    and emoji go with any."""
+    for word in _words(name):
+        scripts = {
+            _script(ch) for ch in word
+            if unicodedata.category(ch) in ("Lu", "Ll", "Lt", "Lo") and not is_emoji(ch)
+        }
+        if len(scripts) > 1 and not any(scripts <= together for together in _WRITTEN_TOGETHER):
+            return True
     return False
 
 
@@ -219,6 +252,8 @@ async def judge_display_name(
         return refusal
     if display_name_key(name) == display_name_key(profile.display_name or ""):
         return dn.CURRENT
+    if mixes_scripts(name):
+        return dn.MIXED_SCRIPTS
     if visible_length(name) < min_length(name):
         return dn.TOO_SHORT
     if (

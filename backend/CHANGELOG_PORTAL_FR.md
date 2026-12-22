@@ -43,7 +43,7 @@ utilisateurs.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
-- Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
+- Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 

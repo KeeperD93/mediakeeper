@@ -106,6 +106,12 @@ These are not Python or npm packages, but MediaKeeper relies on them at runtime 
 | **FFmpeg** | LGPL v2.1-or-later, or GPL v2-or-later, depending on the build | Invoked as an external binary for media probing and processing. The Docker image used in deployment installs FFmpeg from the distribution package; whether that build is LGPL or GPL depends on the package and configure flags chosen by the distribution maintainer. **Verify the licence of the specific FFmpeg build you ship before redistribution.** This repository does not vendor FFmpeg sources or binaries. |
 | **Docker** images / `entrypoint.sh` / `Dockerfile` | Project-specific (GPL-3.0-or-later, see `LICENSE`) | The Dockerfile and helper scripts are part of MediaKeeper. The base images they `FROM` carry their own licences (see the corresponding upstream Docker Hub pages). |
 
+## Data copied into the source
+
+| Data | Licence | Notes |
+|---|---|---|
+| **Unicode** `confusables.txt` (UTS 39) | Unicode-3.0 | Letters drawn alike, reduced to those that read as Latin ones: `backend/services/portal/_display_name_lookalikes.py`. Copyright Unicode, Inc. |
+
 ## External services / APIs (data, not code)
 
 MediaKeeper queries external APIs at runtime. These services are **not** distributed with the repository, but the data they return is governed by their respective terms.

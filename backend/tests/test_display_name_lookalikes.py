@@ -1,0 +1,158 @@
+"""Look-alikes of the reserved names in every alphabet, words that mix alphabets, and
+the names of real people that must stay free.
+
+Look-alike letters are written with chr(), so the source shows each code point."""
+from __future__ import annotations
+
+import pytest
+
+from scripts.build_lookalike_table import render
+from services.portal._display_name_lookalikes import LOOKALIKES
+from services.portal.display_name_rules import (
+    RESERVED_DISPLAY_NAMES,
+    is_reserved_display_name,
+    mixes_scripts,
+)
+from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+
+CHECK_URL = "/api/portal/profiles/me/check-username"
+STATE_URL = "/api/portal/profiles/me/username-state"
+ME_URL = "/api/portal/profiles/me"
+
+LISU_ADMIN = "".join(map(chr, (0xA4EE, 0xA4D3, 0xA4DF, 0xA4F2, 0xA4E0)))
+IVAN_PRO = "\u0418\u0432\u0430\u043dPRO"
+
+
+async def _login(client, db_session, **kwargs):
+    user, profile = await make_portal_user(db_session, **kwargs)
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+    return user, profile
+
+
+async def _verdict(client, name: str) -> str:
+    return (await client.get(CHECK_URL, params={"name": name})).json()["reason"]
+
+
+@pytest.mark.parametrize("name", [
+    LISU_ADMIN,
+    "Bob" + LISU_ADMIN,
+    "".join(map(chr, (0xA4E3, 0xA4F3, 0xA4F3, 0xA4D4))),  # ROOT in Lisu
+    "".join(map(chr, (0x1D00, 0x1D05, 0x1D0D, 0x026A, 0x0274))),  # small capitals
+    chr(0x13AA) + chr(0x13A0) + chr(0x13B7) + "IN",  # Cherokee
+    "Adm" + chr(0x13A5) + "n",  # Cherokee small i
+    "Admi" + chr(0x0578),  # Armenian
+    "r" + chr(0x0585) * 2 + "t",
+    "A" + chr(0x0111) + "min",  # d with a stroke
+    "Adm|n",  # vertical bar
+    "r" + chr(0x221E) + "t",  # infinity sign
+    "".join(map(chr, (0x1F170, 0x1F173, 0x1F17C, 0x1F178, 0x1F17D))),  # negative squares
+    "Bob " + "".join(map(chr, (0x24D0, 0x24D3, 0x24DC, 0x24D8, 0x24DD))),  # circled letters
+])
+def test_look_alikes_of_any_alphabet_are_reserved(name):
+    assert is_reserved_display_name(name)
+
+
+def test_no_letter_of_the_table_disguises_a_reserved_name():
+    missed = [
+        (word, code)
+        for latin, codes in LOOKALIKES.items() if len(latin) == 1
+        for word in RESERVED_DISPLAY_NAMES if latin.lower() in word
+        for code in codes.split()
+        if not is_reserved_display_name(word.replace(latin.lower(), chr(int(code, 16)), 1))
+    ]
+    assert missed == []
+
+
+@pytest.mark.parametrize("name", [
+    "\u3055\u304f\u30892004",  # Sakura, in hiragana
+    "\u5c71\u7530\u305f\u308d\u3046",  # Yamada Taro: ideographs and hiragana
+    "\u30a2\u30ea\u30b9Alice",  # katakana and Latin letters
+    "\uff7b\uff78\uff97\uff10\uff11",  # half-width katakana, full-width digits
+    "\u3042\u308a\u303c",  # hiragana and the masu sign
+    "\u3006\u6728",  # a surname that opens with the closing mark
+    "\u738b\u4f1f88",  # Wang Wei and Latin digits
+    "\u674e\u5a1cLina",
+    "\u674e\u00b7\u5a1c",
+    "\ubbfc\uc218TV",  # Minsu, in Korean
+    "BTS\ud32c",
+    "\u91d1\ubbfc\uc218",  # an ideograph and Korean syllables
+    "\u0414\u0438\u043c\u0430777",  # Dima and digits
+    "\u0418\u0432\u0430\u043d-007",
+    "\u0410\u0434\u043c\u0438\u0440\u0430\u043b",  # Admiral, in Russian
+    "\u0414\u0438\u043c\u0430\u2122",  # a sign made of Latin letters
+    "\u0414\u0438\u043c\u0430\u2116" + "1",
+    "\u0414\u0438\u043c\u0430" + chr(0x2139) + chr(0xFE0F),
+    "DJ \u0421\u043b\u0430\u0432\u0430",  # two words, each in its own alphabet
+    "DJ_\u0421\u043b\u0430\u0432\u0430",
+    "\u0391\u03b4\u03ac\u03bc",  # Adam, in Greek
+    "\u0534\u0561\u057e\u056b\u0569",  # Davit, in Armenian
+    "\u0639\u0645\u0631123",  # Omar and digits
+    "\u0930\u093e\u0939\u0941\u0932",  # Rahul, in Hindi
+    "\u13e3\u13b3\u13a9",  # Tsalagi, in Cherokee
+    "\u0141ukasz", "\u0110\u1ee9cAnh", "\u00d8yvind", "Bob\u30c4",
+])
+def test_names_of_real_people_stay_free(name):
+    assert not is_reserved_display_name(name)
+    assert not mixes_scripts(name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [
+    chr(0x0410) + "lice",  # Cyrillic A, then Latin letters
+    "Al" + chr(0x03B9) + "ce",  # Greek iota
+    IVAN_PRO,
+    "Bob " + chr(0x054D) + "arah",  # the second word alone
+    chr(0xFF21) + chr(0x043B) + chr(0x0438),  # a full-width Latin A before Cyrillic
+])
+async def test_a_word_in_two_alphabets_is_refused_by_the_check_and_the_save(client, db_session, name):
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, name) == "mixed_scripts"
+    resp = await client.put(ME_URL, json={"display_name": name})
+    assert (resp.status_code, resp.json()["detail"]) == (422, "display_name_mixed_scripts")
+
+
+@pytest.mark.asyncio
+async def test_a_member_keeps_the_mixed_name_they_already_have(client, db_session):
+    await _login(client, db_session, username="ivan", display_name=IVAN_PRO, changed_days_ago=30)
+    assert await _verdict(client, IVAN_PRO) == "current"
+    assert (await client.get(STATE_URL)).json()["locked"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_stored_look_alike_must_go_but_lifts_the_lock(client, db_session):
+    await _login(client, db_session, username="mallory", display_name=LISU_ADMIN, changed_days_ago=30)
+    assert await _verdict(client, LISU_ADMIN) == "reserved"
+    assert (await client.get(STATE_URL)).json()["locked"] is False
+    assert (await client.put(ME_URL, json={"display_name": "Mallory"})).status_code == 200
+
+
+SAMPLE = """# confusables.txt
+# Date: 2026-01-02, 00:00:00 GMT
+# Version: 1.2.3
+0430 ;\t0061 ;\tMA\t# Cyrillic small a
+0432 ;\t0299 ;\tMA\t# Cyrillic small ve, a small capital B
+0111 ;\t0064 0335 ;\tMA\t# d with a stroke
+0416 ;\t0416 0301 ;\tMA\t# no Latin reading
+FF41 ;\t0061 ;\tMA\t# full-width a, already folded by NFKD
+007C ;\t006C ;\tMA\t# vertical bar
+0031 ;\t006C ;\tMA\t# digit one, left alone
+"""
+
+
+def test_the_table_builder_keeps_what_reads_as_latin_letters():
+    source = render(SAMPLE)
+    built: dict = {}
+    exec(source, built)  # noqa: S102 -- the module this script has just written
+    codes = {code: latin for latin, row in built["LOOKALIKES"].items() for code in row.split()}
+
+    assert "version 1.2.3, 2026-01-02" in source
+    assert {k: codes.get(k) for k in ("0430", "0432", "0111", "007C")} == {
+        "0430": "a", "0432": "b", "0111": "d", "007C": "l",
+    }
+    assert codes["1D00"] == "a"  # a small capital, by its name alone
+    assert not {"0416", "FF41", "0031"} & codes.keys()
+
+
+def test_the_table_builder_refuses_another_file():
+    with pytest.raises(SystemExit):
+        render("0430 ; 0061 ; MA")

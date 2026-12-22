@@ -54,7 +54,7 @@ async def test_columns_follow_the_name_and_the_flag(db_session):
 @pytest.mark.parametrize(("stored", "candidate"), [
     (chr(0xC9) + "lodie", chr(0xE9) + "LODIE"),  # non-ASCII capital
     ("Zo" + chr(0xE9), "Zoe" + chr(0x0301)),  # decomposed form
-    ("Alice", chr(0x0410) + "lice"),  # Cyrillic capital A
+    ("Copa", chr(0x0421) + chr(0x043E) + chr(0x0440) + chr(0x0430)),  # all Cyrillic, drawn the same
     ("Zoe", "Zo" + chr(0xE9)),  # same skeleton
     ("Nico", "N1co"),
 ])

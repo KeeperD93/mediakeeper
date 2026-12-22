@@ -41,7 +41,7 @@ This section intentionally has no date so it is not shown to users.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
-- Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 

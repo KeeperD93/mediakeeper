@@ -150,14 +150,14 @@ async def test_staff_who_owes_a_name_cannot_take_the_pseudo_shown_for_them(clien
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("attempt", [
-    "Olivia",
-    "olivia",
-    "Оlivia",  # cyrillic O
-    "Olıvia",  # dotless i
+@pytest.mark.parametrize("attempt, reason, status", [
+    ("Olivia", "taken", 409),
+    ("olivia", "taken", 409),
+    ("Olıvia", "taken", 409),  # dotless i
+    (chr(0x041E) + "livia", "mixed_scripts", 422),  # Cyrillic O
 ])
 async def test_a_member_cannot_take_the_name_a_staff_account_picked(
-    client, db_session, attempt,
+    client, db_session, attempt, reason, status,
 ):
     """A staff account holds its name like anyone else: nobody may read the same."""
     await make_portal_user(
@@ -172,7 +172,6 @@ async def test_a_member_cannot_take_the_name_a_staff_account_picked(
     check = await client.get(
         "/api/portal/profiles/me/check-username", params={"name": attempt},
     )
-    assert (check.json()["available"], check.json()["reason"]) == (False, "taken")
+    assert (check.json()["available"], check.json()["reason"]) == (False, reason)
     put = await client.put("/api/portal/profiles/me", json={"display_name": attempt})
-    assert put.status_code == 409
-    assert put.json()["detail"] == "display_name_taken"
+    assert (put.status_code, put.json()["detail"]) == (status, f"display_name_{reason}")

@@ -20,6 +20,8 @@ REVISION = "072_display_name_keys"
 PREVIOUS = "071_help_seed_rewrite"
 KEY_INDEX = "uq_user_profiles_display_name_key"
 SKELETON_INDEX = "ix_user_profiles_display_name_skeleton"
+LISU_ADMIN = "\ua4ee\ua4d3\ua4df\ua4f2\ua4e0"
+IVAN_PRO = "\u0418\u0432\u0430\u043dPRO"
 
 
 @pytest.fixture
@@ -67,6 +69,8 @@ def test_upgrade_sorts_out_the_names_with_the_app_rules(alembic_db):
         _add(conn, 9, "admin", role="admin", changed_at=None)
         _add(conn, 10, "login10", must_set=True, changed_at=None)  # never chose: sign-in name
         _add(conn, 11, "Reset", must_set=True)  # reset by an admin: name kept
+        _add(conn, 12, LISU_ADMIN)  # reads as ADMIN in another alphabet
+        _add(conn, 13, IVAN_PRO)  # two alphabets in one word: refused to a new name only
 
     command.upgrade(cfg, REVISION)
 
@@ -80,6 +84,8 @@ def test_upgrade_sorts_out_the_names_with_the_app_rules(alembic_db):
     assert rows[9] == ("admin", False, None, None)
     assert rows[10] == (generate_pseudo(10, "fr"), True, None, None)
     assert rows[11] == ("Reset", True, None, None)
+    assert rows[12][1:3] == (True, None)
+    assert rows[13][0:3] == (IVAN_PRO, False, IVAN_PRO.casefold())
 
 
 def test_the_unique_key_refuses_a_second_member_with_the_same_key(alembic_db):
