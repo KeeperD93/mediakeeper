@@ -28,14 +28,16 @@ def two_volumes(monkeypatch, root) -> None:
     """``Downloads`` is on a volume of its own. The device number still says otherwise,
     as with two folders of one volume mounted apart."""
     downloads = root / "Downloads"
-    rename = os.replace
 
-    def replace(src, dst):
-        if (downloads in Path(src).parents) != (downloads in Path(dst).parents):
-            raise OSError(errno.EXDEV, "Invalid cross-device link", str(src))
-        rename(src, dst)
+    def on_one_volume(call):
+        def checked(src, dst):
+            if (downloads in Path(src).parents) != (downloads in Path(dst).parents):
+                raise OSError(errno.EXDEV, "Invalid cross-device link", str(src))
+            call(src, dst)
+        return checked
 
-    monkeypatch.setattr(os, "replace", replace)
+    for name in ("replace", "link"):
+        monkeypatch.setattr(os, name, on_one_volume(getattr(os, name)))
 
 
 @pytest.fixture

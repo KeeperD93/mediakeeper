@@ -54,12 +54,37 @@ def _is_link(path: Path) -> bool:
 
 def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
     """Rename at once: ``target`` is the old one or the new one, never half of either."""
-    # A link holds nothing: the file it replaced would be nowhere.
-    if replace and _is_link(src) and _name_taken(target) and not _is_link(target):
-        raise MoveStopped("link_over_file")
-    if not replace and _name_taken(target):
+    if replace:
+        # A link holds nothing: the file it replaced would be nowhere.
+        if _is_link(src) and _name_taken(target) and not _is_link(target):
+            raise MoveStopped("link_over_file")
+        os.replace(src, target)
+        return
+    if _name_taken(target):
         raise MoveStopped("destination_exists")
-    os.replace(src, target)
+    # Landed since that look, a file would be replaced by another one; a folder
+    # takes at most the place of an empty one.
+    if (src.is_dir() and not _is_link(src)) or not _take_free_name(src, target):
+        os.replace(src, target)
+
+
+def _take_free_name(src: Path, target: Path) -> bool:
+    """Rename a file or a link in the one way that refuses a taken name; ``False`` where there is none."""
+    try:
+        if _is_link(src):
+            os.symlink(os.readlink(src), target)
+        else:
+            os.link(src, target)
+    except FileExistsError as exc:
+        raise MoveStopped("destination_exists") from exc
+    except OSError:  # a volume without hard links, or a file of another account
+        return False
+    try:
+        os.unlink(src)
+    except OSError:
+        os.unlink(target)
+        raise
+    return True
 
 
 def _delete_read_only(path: Path, delete: Callable[[], object]) -> None:

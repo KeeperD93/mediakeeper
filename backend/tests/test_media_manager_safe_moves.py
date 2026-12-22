@@ -22,6 +22,11 @@ from tests._media_volumes import MOVES, during_the_copy, root, two_volumes  # no
 pytestmark = pytest.mark.asyncio
 
 
+def _no_hard_link(_src, _dst):
+    """What a volume without hard links answers."""
+    raise PermissionError(errno.EPERM, "Operation not permitted")
+
+
 async def test_the_old_file_survives_a_replacement_that_cannot_happen(root, monkeypatch):
     new = write_file(root / "Downloads" / "Test Movie.mkv", "new")
     write_file(root / "Movies" / "Test Movie.mkv", "old")
@@ -204,6 +209,53 @@ async def test_a_source_that_cannot_be_removed_is_said(root, two_volumes, monkey
     }
 
 
+async def test_a_file_landing_as_the_name_is_taken_is_not_replaced(root, monkeypatch):
+    """After the last look at the name: another program, at the worst moment."""
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "moved")
+    target = root / "Movies" / "Test Movie.mkv"
+
+    def after_a_landing(rename):
+        def land_then_rename(src, dst):
+            if Path(dst) == target:
+                target.write_text("just landed")
+            rename(src, dst)
+        return land_then_rename
+
+    for name in ("replace", "link"):
+        monkeypatch.setattr(os, name, after_a_landing(getattr(os, name)))
+
+    assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "destination_exists"}
+    assert files_left(root) == {"Downloads/Test Movie.mkv": "moved", "Movies/Test Movie.mkv": "just landed"}
+
+
+async def test_a_volume_without_hard_links_still_moves(root, monkeypatch):
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "only copy")
+
+    monkeypatch.setattr(os, "link", _no_hard_link)
+
+    assert (await media_manager.move_file(str(movie), str(root / "Movies")))["success"] is True
+    assert files_left(root) == {"Movies/Test Movie.mkv": "only copy"}
+
+
+@pytest.mark.parametrize("move", MOVES)
+async def test_a_file_that_cannot_leave_its_folder_keeps_one_name(root, monkeypatch, move):
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "only copy")
+    unlink, replace = os.unlink, os.replace
+
+    def refused_there(call):
+        def checked(path, *args, **options):
+            if Path(path) == movie:
+                raise PermissionError(errno.EACCES, "Permission denied")
+            call(path, *args, **options)
+        return checked
+
+    monkeypatch.setattr(os, "unlink", refused_there(unlink))
+    monkeypatch.setattr(os, "replace", refused_there(replace))
+
+    assert (await move(str(movie), str(root / "Movies")))["error"] in {"move_failed", "move_overwrite_failed"}
+    assert files_left(root) == {"Downloads/Test Movie.mkv": "only copy"}
+
+
 @pytest.mark.parametrize("there_at_first", [True, False])
 async def test_only_the_file_agreed_upon_is_replaced(root, two_volumes, during_the_copy, there_at_first):
     movie = write_file(root / "Downloads" / "Test Movie.mkv", "moved")
@@ -220,7 +272,10 @@ async def test_only_the_file_agreed_upon_is_replaced(root, two_volumes, during_t
     }
 
 
-async def test_a_name_taken_during_the_copy_is_not_replaced(root, two_volumes, during_the_copy):
+@pytest.mark.parametrize("hard_links", [True, False])
+async def test_a_name_taken_during_the_copy_is_not_replaced(root, two_volumes, during_the_copy, monkeypatch, hard_links):
+    if not hard_links:
+        monkeypatch.setattr(os, "link", _no_hard_link)
     movie = write_file(root / "Downloads" / "Test Movie.mkv", "moved")
     during_the_copy(lambda: write_file(root / "Movies" / "Test Movie.mkv", "landed meanwhile"))
 
