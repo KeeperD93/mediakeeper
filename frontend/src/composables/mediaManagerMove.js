@@ -179,17 +179,19 @@ export async function _execMoveFiles(filesToMove, dest, replacing = new Set()) {
 }
 
 /**
- * A move as the history keeps it. The size and date of a file tell it, when the
- * move is undone, from one that took its place since; a folder has none to go by.
+ * A move as the history keeps it. ``state`` is the size and date the server read
+ * once the file was there: they tell it, when the move is undone, from one that
+ * took its place since. A folder has none.
  */
-export function moveRecord(f, dest) {
-  const state = f.type === FILE_TYPE.FILE ? { size: f.size, mtime: f.mtime } : undefined
+export function moveRecord(f, dest, state) {
   return { name: f.name, oldPath: f.path, newPath: `${dest}/${f.name}`, state }
 }
 
 function _recordMoveHistory(files, dest, results) {
-  const done = (_, i) => results[i].status === 'fulfilled' && !results[i].value?.error
-  const items = files.filter(done).map(f => moveRecord(f, dest))
+  const items = files.flatMap((f, i) => {
+    const { status, value } = results[i]
+    return status === 'fulfilled' && !value?.error ? [moveRecord(f, dest, value?.state)] : []
+  })
   if (!items.length) return
   moveHistory.value.unshift({ timestamp: Date.now(), items, dest })
   _saveMoveHistory()

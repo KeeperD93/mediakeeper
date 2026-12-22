@@ -1,6 +1,7 @@
 """Shared helpers for the media router (navigation roots + validation)."""
 import asyncio
 import os
+import stat
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,23 +18,33 @@ _SAME_DATE_SECONDS = 2
 
 
 class FileState(BaseModel):
-    """A file as the list showed it, to tell it from one that took its place since."""
+    """A file as ``state_of`` gave it, to tell it from one that took its place since."""
     model_config = ConfigDict(extra="forbid")
     size: int = Field(..., ge=0)
     mtime: float
 
 
+async def _stat(path: str) -> os.stat_result | None:
+    target = _ensure_within_media_roots(path)
+    try:
+        return await asyncio.to_thread(target.stat) if target else None
+    except OSError:
+        return None
+
+
+async def state_of(path: str) -> dict | None:
+    """What an undo will know the file at ``path`` by. A folder has nothing of the kind."""
+    found = await _stat(path)
+    if found is None or not stat.S_ISREG(found.st_mode):
+        return None
+    return {"size": found.st_size, "mtime": found.st_mtime}
+
+
 async def is_replaced(path: str, expected: FileState | None) -> bool:
     """Whether another file is now at ``path``. One that is missing is not replaced:
     the operation itself says that better."""
-    target = _ensure_within_media_roots(path) if expected else None
-    if target is None:
-        return False
-    try:
-        found = await asyncio.to_thread(target.stat)
-    except OSError:
-        return False
-    return (
+    found = await _stat(path) if expected else None
+    return found is not None and (
         found.st_size != expected.size
         or abs(found.st_mtime - expected.mtime) > _SAME_DATE_SECONDS
     )

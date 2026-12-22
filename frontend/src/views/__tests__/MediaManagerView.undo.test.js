@@ -1,6 +1,7 @@
 /**
- * An action undone later tells the server which file it was about, and one that
- * another file replaced since is said to have stayed.
+ * An action undone later tells the server which file it was about, by what the
+ * server said of it then, and one that another file replaced since is said to
+ * have stayed.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -19,7 +20,9 @@ import {
   row,
 } from './mediaManagerPage'
 
-const LISTED = { size: 700, mtime: 1700000000.25 }
+// As the list shows them while they are being downloaded, then as they end up.
+const LISTED = { size: 300, mtime: 1700000000 }
+const DONE = { size: 700, mtime: 1700009000.25 }
 const EPISODE = { ...file('E01.mkv', '/media/dl/Pack/S01'), ...LISTED }
 
 let answers
@@ -33,8 +36,9 @@ beforeEach(async () => {
     'files/dl': [folder('Pack', '/media/dl'), { ...file('A.mkv', '/media/dl'), ...LISTED }],
     'files/dl?subpath=Pack': [folder('S01', '/media/dl/Pack')],
     'files/dl?subpath=Pack/S01': [EPISODE],
-    move: { success: true },
-    'rename-batch': ({ items }) => items.map(i => ({ success: true, new_path: `/${i.new_name}` })),
+    move: ({ src_path }) => ({ success: true, state: src_path.endsWith('.mkv') ? DONE : null }),
+    'rename-batch': ({ items }) =>
+      items.map(i => ({ success: true, new_path: `/${i.new_name}`, state: DONE })),
   }
   page = await mountMediaManager(answers)
 })
@@ -61,7 +65,7 @@ describe('MediaManagerView — undoing', () => {
     await undo(undoMove)
 
     expect(page.asked).toEqual([
-      ['move', { src_path: '/media/movies/A.mkv', dest_folder: '/media/dl', expected: LISTED }],
+      ['move', { src_path: '/media/movies/A.mkv', dest_folder: '/media/dl', expected: DONE }],
     ])
   })
 
@@ -73,7 +77,7 @@ describe('MediaManagerView — undoing', () => {
 
     await undo(undoMove)
 
-    expect(page.asked[0][1].expected).toEqual(LISTED)
+    expect(page.asked[0][1].expected).toEqual(DONE)
   })
 
   it('a rename does too', async () => {
@@ -89,7 +93,7 @@ describe('MediaManagerView — undoing', () => {
     expect(page.asked).toEqual([
       [
         'rename-batch',
-        { items: [{ old_path: '/B.mkv', new_name: 'A.mkv', expected: LISTED }], cat: 'dl' },
+        { items: [{ old_path: '/B.mkv', new_name: 'A.mkv', expected: DONE }], cat: 'dl' },
       ],
     ])
   })
@@ -100,7 +104,7 @@ describe('MediaManagerView — undoing', () => {
     await undo(undoMove)
 
     expect(page.asked).toEqual([
-      ['move', { src_path: '/media/movies/Pack', dest_folder: '/media/dl' }],
+      ['move', { src_path: '/media/movies/Pack', dest_folder: '/media/dl', expected: null }],
     ])
   })
 

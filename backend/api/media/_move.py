@@ -1,5 +1,6 @@
 """Endpoints for move, delete and folder creation."""
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,7 +18,7 @@ from services.media_manager import (
     move_file_overwrite,
 )
 
-from ._helpers import FileState, is_replaced
+from ._helpers import FileState, is_replaced, state_of
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -129,6 +130,13 @@ class MoveRequest(BaseModel):
     expected:    FileState | None = None
 
 
+async def _with_state(result: dict, src_path: str, dest_folder: str) -> dict:
+    """A move that was done, with the file as it now is: the page's list may be older than it."""
+    if result.get("error"):
+        return result
+    return result | {"state": await state_of(str(Path(dest_folder) / Path(src_path).name))}
+
+
 @router.post("/move")
 async def move(req: MoveRequest, _: User = Depends(get_current_user)):
     logger.info("[MOVE] %s → %s", req.src_path, req.dest_folder)
@@ -141,7 +149,7 @@ async def move(req: MoveRequest, _: User = Depends(get_current_user)):
         logger.error("[MOVE] Failed: %s", result["error"])
     else:
         logger.info("[MOVE] OK")
-    return result
+    return await _with_state(result, req.src_path, req.dest_folder)
 
 
 class CheckConflictsRequest(BaseModel):
@@ -175,4 +183,4 @@ async def move_overwrite(req: MoveOverwriteRequest, _: User = Depends(get_curren
         logger.error("[MOVE-OVERWRITE] Failed: %s", result["error"])
     else:
         logger.info("[MOVE-OVERWRITE] OK")
-    return result
+    return await _with_state(result, req.src_path, req.dest_folder)

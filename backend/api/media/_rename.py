@@ -18,7 +18,7 @@ from services.media_manager import (
     preview_rename,
 )
 
-from ._helpers import FileState, is_replaced
+from ._helpers import FileState, is_replaced, state_of
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -90,6 +90,9 @@ async def rename_batch(req: RenameBatchRequest, _: User = Depends(get_current_us
             {"old_path": r.old_path, "error": "file_replaced"} if gone else next(renamed)
             for r, gone in zip(req.items, replaced, strict=True)
         ]
+        for r in result:
+            if "new_path" in r:
+                r["state"] = await state_of(r["new_path"])
         errors = [r for r in result if r.get("error")]
         if errors:
             logger.warning(

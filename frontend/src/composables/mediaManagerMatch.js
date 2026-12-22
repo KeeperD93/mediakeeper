@@ -119,7 +119,7 @@ export async function extractFromSubfolders() {
         reasons.add(mediaManagerErrorMessage(data.error))
       } else {
         ok++
-        movedItems.push(moveRecord(filesToMove[i], destPath))
+        movedItems.push(moveRecord(filesToMove[i], destPath, data.state))
       }
     } catch (e) {
       errCount++

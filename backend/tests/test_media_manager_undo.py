@@ -1,5 +1,6 @@
 """Undoing a move or a rename touches the file it was about, never the one that
-took its place since: size and date tell them apart.
+took its place since. The size and date tell them apart, as the server read them
+when it was done: the page's list may be older than the file.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ def root(monkeypatch, tmp_path) -> Path:
 
 
 def _write(path: Path, content: str, mtime: float) -> dict:
-    """Writes a file and gives it as the list would show it."""
+    """Writes a file and gives what tells it from another."""
     path.write_text(content)
     os.utime(path, (mtime, mtime))
     return {"size": len(content), "mtime": mtime}
@@ -50,6 +51,46 @@ def _undo_one_rename(root: Path, expected: dict | None) -> tuple[str, dict]:
 async def _post(client, request: tuple[str, dict]) -> dict:
     answer = (await client.post(f"/api/media/{request[0]}", json=request[1])).json()
     return answer[0] if isinstance(answer, list) else answer
+
+
+def _move(root: Path, name: str) -> tuple[str, dict]:
+    return "move", {"src_path": str(root / "A" / name), "dest_folder": str(root / "B")}
+
+
+def _move_over(root: Path, name: str) -> tuple[str, dict]:
+    return "move-overwrite", _move(root, name)[1]
+
+
+def _rename(root: Path, name: str) -> tuple[str, dict]:
+    return "rename-batch", {"items": [{"old_path": str(root / "A" / name), "new_name": "New"}]}
+
+
+@pytest.mark.parametrize("act", [_move, _move_over, _rename])
+async def test_the_answer_tells_the_file_as_it_is_by_then(authed_client, root, act):
+    written = _write(root / "A" / "Film.mkv", "film", 1000.0)
+
+    answer = await _post(authed_client, act(root, "Film.mkv"))
+
+    assert answer["success"] is True
+    assert answer["state"] == written
+
+
+@pytest.mark.parametrize("act", [_move, _move_over, _rename])
+async def test_a_folder_has_nothing_to_tell_it_by(authed_client, root, act):
+    (root / "A" / "Show").mkdir()
+
+    answer = await _post(authed_client, act(root, "Show"))
+
+    assert answer["success"] is True
+    assert answer["state"] is None
+
+
+@pytest.mark.parametrize("act", [_move, _move_over, _rename])
+async def test_what_was_not_done_gives_nothing_to_undo(authed_client, root, act):
+    answer = await _post(authed_client, act(root, "Gone.mkv"))
+
+    assert "error" in answer
+    assert "state" not in answer
 
 
 @pytest.mark.parametrize("undo", [_undo_move, _undo_rename, _undo_one_rename])
