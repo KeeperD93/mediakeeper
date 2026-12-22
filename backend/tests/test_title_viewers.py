@@ -20,7 +20,7 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.mark.parametrize("role", ["viewer", "moderator"])
 @pytest.mark.parametrize("url", [FILM_URL, FILM_URL.replace("movie", "tv"), FILM_URL.replace("movie", "music")])
-async def test_a_member_is_told_nothing_not_even_that_the_page_exists(client, db_session, role, url):
+async def test_a_member_gets_the_answer_of_an_unknown_title(client, db_session, role, url):
     await index(db_session, "film-1")
     await make_portal_user(db_session, username="alice", role=role)
     await play(db_session, "alice")
@@ -110,19 +110,6 @@ async def test_started_is_not_watched_and_the_latest_comes_first(db_session):
     assert [(v["completions"], v["launches"], v["progress"]) for v in found.values()] == [
         (0, 2, 62), (0, 1, 99), (1, 1, 100),
     ]
-
-
-async def test_a_play_imported_without_a_runtime_is_measured_against_the_others(db_session):
-    await index(db_session, "film-1")
-    await make_portal_user(db_session, username="alice")
-    await play(db_session, "alice", share=0.5, runtime=0)
-    assert (await film_viewers(db_session))["alice"]["progress"] is None
-
-    await make_portal_user(db_session, username="bob")
-    await play(db_session, "bob", share=0.1)
-
-    found = await film_viewers(db_session)
-    assert (found["alice"]["progress"], found["bob"]["progress"]) == (50, 10)
 
 
 async def test_what_statistics_leaves_out_is_left_out(db_session):

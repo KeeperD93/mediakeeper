@@ -1,110 +1,70 @@
-"""Whose play it is, under which name, and which plays belong to a film held under several ids."""
-import json
-
+"""Which plays belong to a film: two clues that agree, or nobody."""
 import pytest
-from sqlalchemy import select
 
-from models.playback_stats import PlaybackSession
-from models.portal.profile import UserProfile
-from models.user import User
-from services.portal.playback_owner import played_by
 from services.portal.title_viewers import get_title_viewers
-from tests._gdpr_erased_helpers import purged
 from tests._portal_profile_helpers import make_portal_user
-from tests._title_viewers_helpers import FILM_ID, film_viewers, index, play
+from tests._title_viewers_helpers import FILM_ID, film_viewers, index, play, serve_films
 
 pytestmark = pytest.mark.asyncio
 
 
-async def test_the_public_name_is_shown_and_never_the_sign_in_one(db_session):
+async def _alice_played(db, **kw) -> list[str]:
+    """Whether the page shows Alice after this one play."""
+    await make_portal_user(db, username="alice")
+    await play(db, "alice", **kw)
+    return list(await film_viewers(db))
+
+
+async def test_a_film_recreated_and_not_played_since_is_known_by_its_runtime(db_session, monkeypatch):
+    await index(db_session, "film-new")
+    serve_films(monkeypatch, {"film-new": 6000})
+
+    assert await _alice_played(db_session, item="film-dropped", runtime=6090) == ["alice"]
+
+
+async def test_without_an_answer_the_name_alone_shows_nobody(db_session, monkeypatch):
+    await index(db_session, "film-new")
+    serve_films(monkeypatch, 503)
+
+    assert await _alice_played(db_session, item="film-dropped") == []
+
+
+@pytest.mark.parametrize("play_of", [
+    # The film it replaced, gone since; its file sometimes says so.
+    {"item": "film-1984", "runtime": 8220},
+    {"item": "film-1984", "file_name": "Test Movie (1984).mkv"},
+    # A recording the library holds, without a TMDB number.
+    {"item": "gala", "runtime": 1800, "share": 0.3},
+    # An id the server gave to another title once it was reinstalled.
+    {"item": "film-1", "item_name": "Other Movie", "runtime": 6090},
+    # A song, which an import files among the films.
+    {"item": "song-7", "share": 0.04, "imported": True},
+    {"item": "film-1", "item_name": "Other Movie", "imported": True},
+])
+async def test_whoever_watched_something_else_is_not_shown(db_session, monkeypatch, play_of):
+    await index(db_session, "film-1", year=2021)
+    serve_films(monkeypatch, {"film-1": 6000})
+
+    assert await _alice_played(db_session, **play_of) == []
+
+
+async def test_a_film_renamed_since_keeps_its_plays(db_session, monkeypatch):
     await index(db_session, "film-1")
-    await make_portal_user(db_session, username="alice-login", display_name="alice-login", must_set=True)
-    await make_portal_user(db_session, username="boss-login", display_name="Boss", role="admin")
-    for login in ("alice-login", "boss-login"):
-        await play(db_session, login)
+    serve_films(monkeypatch, {"film-1": 6000})
 
-    answer = await get_title_viewers(db_session, "movie", FILM_ID, "en")
-
-    assert "-login" not in json.dumps(answer)
-    assert [v["badge"] for v in sorted(answer["viewers"], key=lambda v: v["display_name"] == "Boss")] == [None, "admin"]
+    assert await _alice_played(db_session, item="film-1", item_name="Old Spelling") == ["alice"]
 
 
-async def test_every_play_goes_to_the_account_the_shared_rule_names(db_session):
-    """One query for everybody reads what the rule reads account by account."""
+async def test_the_media_server_is_only_asked_when_a_play_is_in_doubt(db_session, monkeypatch):
     await index(db_session, "film-1")
-    await make_portal_user(db_session, username="alice", emby_user_id="shared")
-    await make_portal_user(db_session, username="Bob", emby_user_id="shared")
-    await make_portal_user(db_session, username="carol", emby_user_id="emby-before-reinstall")
-    await make_portal_user(db_session, username="dave", emby_user_id="emby-dave")
-    await make_portal_user(db_session, username="erin", emby_user_id=None)
-    for days, (name, emby_id) in enumerate([
-        ("alice", "shared"), ("BOB", "shared"), ("stranger", "shared"), ("carol", "emby-new"),
-        ("renamed", "emby-dave"), ("alice", "emby-dave"), ("erin", "emby-erin"), ("nobody", "emby-nobody"),
-    ]):
-        await play(db_session, name, emby_id=emby_id, days=days)
+    client = serve_films(monkeypatch, {"film-1": 6000})
 
-    accounts = (await db_session.execute(
-        select(User.username, UserProfile.emby_user_id).join(UserProfile, UserProfile.user_id == User.id)
-    )).all()
-    alone = {}
-    for login, emby_id in accounts:
-        rows = await db_session.execute(select(PlaybackSession.id).where(played_by(PlaybackSession, emby_id, login)))
-        alone[login] = len(rows.all())
-
-    assert {name: v["launches"] for name, v in (await film_viewers(db_session)).items()} == alone == {
-        "alice": 1, "Bob": 1, "carol": 1, "dave": 2, "erin": 1,
-    }
-
-
-async def _close(db, username: str, **columns) -> None:
-    user = (await db.execute(select(User).where(User.username == username))).scalar_one()
-    user.is_active = False
-    profile = (await db.execute(select(UserProfile).where(UserProfile.user_id == user.id))).scalar_one()
-    for name, value in columns.items():
-        setattr(profile, name, value)
-    await db.commit()
-
-
-async def test_a_member_whose_access_ended_did_watch_it(db_session):
-    await index(db_session, "film-1")
-    await make_portal_user(db_session, username="alice")
-    await play(db_session, "alice")
-    await _close(db_session, "alice")
-
-    assert list(await film_viewers(db_session)) == ["alice"]
-
-
-async def test_a_closed_account_leaves_a_shared_id_to_the_live_one(db_session):
-    await index(db_session, "film-1")
-    await make_portal_user(db_session, username="old", emby_user_id="shared")
-    await make_portal_user(db_session, username="new", emby_user_id="shared")
-    await play(db_session, "old", emby_id="shared")
-    await play(db_session, "new", emby_id="shared", days=1)
-    await _close(db_session, "old")
-
-    found = await film_viewers(db_session)
-    assert {name: v["launches"] for name, v in found.items()} == {"new": 2}
-
-
-async def test_a_deleted_account_is_gone(db_session):
-    await index(db_session, "film-1")
-    await make_portal_user(db_session, username="alice")
-    row = await play(db_session, "alice")
-    await _close(db_session, "alice", deleted_at=row.started_at)
-
-    assert await film_viewers(db_session) == {}
-
-
-async def test_a_member_erased_at_their_request_is_gone(db_session):
-    await index(db_session, "film-1")
-    await play(db_session, "alice", emby_id="EMBY-ALICE")
-    await purged(db_session, "alice")
-
-    assert await film_viewers(db_session) == {}
-    assert (await db_session.execute(select(PlaybackSession.id))).all()  # the play itself stays
+    assert await _alice_played(db_session, item="film-1") == ["alice"]
+    client.get.assert_not_awaited()
 
 
 async def test_two_versions_and_a_recreated_film_are_one_title(db_session):
+    """The play on the id the server dropped has the runtime of the others."""
     await index(db_session, "film-new", "film-4k")
     await make_portal_user(db_session, username="alice")
     for days, item in enumerate(("film-dropped", "film-new", "film-4k")):

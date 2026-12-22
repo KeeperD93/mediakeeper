@@ -62,7 +62,9 @@ async def test_the_figures_are_those_of_statistics(db_session, monkeypatch, alic
 async def test_versions_and_recreated_episodes_count_once(db_session, monkeypatch, alice):
     """Two copies of the series, and plays left on the ids of a third, dropped since."""
     await index(db_session, "show-2", tmdb_id=SERIES_ID, media_type="tv", title="Test Series 4K")
-    serve_episodes(monkeypatch, {"show-1": FOUR, "show-2": [episode(1, 1, item="uhd-11"), episode(3, 1, item="uhd-31")]})
+    serve_episodes(monkeypatch, {
+        "show-1": FOUR, "show-2": [episode(1, 1, item="uhd-11"), episode(3, 1, item="uhd-31", runtime=6000)],
+    })
     await watch_episode(db_session, "alice", 1, 1)
     await watch_episode(db_session, "alice", 1, 1, item="uhd-11", series_name="Test Series 4K", days=1)
     await watch_episode(db_session, "alice", 1, 1, item="dropped", days=2)
@@ -92,13 +94,16 @@ async def test_episodes_without_a_number_are_told_apart_by_their_id(db_session, 
     assert (viewer["episodes_seen"], available) == (1, 2)
 
 
-@pytest.mark.parametrize("failure", [503, OSError("unreachable")])
-async def test_a_silent_media_server_only_costs_the_total(db_session, monkeypatch, alice, failure):
-    serve_episodes(monkeypatch, {"show-1": failure})
+@pytest.mark.parametrize("answer", [503, OSError("unreachable"), []])
+async def test_nobody_is_named_while_the_media_server_is_silent(client, db_session, monkeypatch, alice, answer):
+    """The history keeps no id of the series: its name alone could be that of another."""
+    await make_portal_user(db_session, username="boss", role="admin")
+    client.cookies.set(PORTAL_COOKIE, portal_token("boss"))
+    serve_episodes(monkeypatch, {"show-1": answer})
     await watch_episode(db_session, "alice", 1, 1)
 
-    viewer, available = await _alice(db_session)
-    assert (viewer["episodes_seen"], available, viewer["progress"]) == (1, None, None)
+    refused = await client.get(SERIES_URL)
+    assert (refused.status_code, refused.json()) == (503, {"detail": "emby_unreachable"})
 
 
 async def test_one_version_that_answers_is_enough(db_session, monkeypatch, alice):
@@ -109,20 +114,76 @@ async def test_one_version_that_answers_is_enough(db_session, monkeypatch, alice
     assert (await _alice(db_session))[1] == 4
 
 
-async def test_two_series_of_the_same_name_are_not_mixed(client, db_session, monkeypatch, alice):
+async def test_two_series_of_the_same_name_are_not_mixed(db_session, monkeypatch, alice):
     await index(db_session, "show-remake", tmdb_id=1, media_type="tv", title="Test Series")
-    await make_portal_user(db_session, username="boss", role="admin")
-    client.cookies.set(PORTAL_COOKIE, portal_token("boss"))
     serve_episodes(monkeypatch, {"show-1": FOUR})
     await watch_episode(db_session, "alice", 1, 1)
     await watch_episode(db_session, "alice", 1, 1, item="remake-11", days=1)
 
-    assert (await client.get(SERIES_URL)).json()["viewers"][0]["launches"] == 1
+    assert (await _alice(db_session))[0]["launches"] == 1
 
-    # Without the episodes nothing tells them apart: say so rather than mix them.
-    serve_episodes(monkeypatch, {"show-1": 503})
-    answer = await client.get(SERIES_URL)
-    assert (answer.status_code, answer.json()) == (503, {"detail": "emby_unreachable"})
+
+async def test_an_import_kept_under_the_id_of_the_series_is_not_lost_to_a_namesake(db_session, monkeypatch, alice):
+    await index(db_session, "show-remake", tmdb_id=1, media_type="tv", title="Test Series")
+    serve_episodes(monkeypatch, {"show-1": FOUR})
+    await watch_episode(db_session, "alice", 1, 1, item="show-1", imported=True)
+
+    viewer, available = await _alice(db_session)
+    assert (viewer["launches"], available) == (1, 4)
+
+
+async def test_a_renumbered_episode_counts_under_its_new_number(db_session, monkeypatch, alice):
+    serve_episodes(monkeypatch, {"show-1": [episode(2, 1, item="ep-1"), episode(2, 2, item="ep-2")]})
+    for days, (number, item) in enumerate([(25, "ep-1"), (26, "ep-2")]):
+        await watch_episode(db_session, "alice", 1, number, item=item, days=days)
+
+    viewer, available = await _alice(db_session)
+    assert (viewer["episodes_seen"], available, viewer["progress"]) == (2, 2, 100)
+
+
+async def _viewers(db) -> list[tuple[str, int]]:
+    answer = await get_title_viewers(db, "tv", SERIES_ID, "fr")
+    return [(viewer["display_name"], viewer["launches"]) for viewer in answer["viewers"]]
+
+
+async def test_an_episode_id_given_to_another_series_shows_nobody(db_session, monkeypatch, alice):
+    """Same number on top of it; only the runtime tells, or else nothing does."""
+    await watch_episode(db_session, "alice", 1, 1, item="777", series_name="Other Series")
+    for runtime in (5000, 6090, None):
+        serve_episodes(monkeypatch, {"show-1": [episode(1, 1, item="777", runtime=runtime)]})
+        assert await _viewers(db_session) == []
+
+
+async def test_a_series_gone_from_the_library_does_not_name_its_viewers_on_a_remake(db_session, monkeypatch, alice):
+    for number in range(1, 9):
+        await watch_episode(db_session, "alice", 1, number, item=f"old-{number}", days=number)
+    for runtimes in (
+        [None] * 8,  # nothing to compare
+        [5000] * 8,
+        [5000] * 7 + [6000],  # one runtime in common proves nothing against the others
+    ):
+        serve_episodes(monkeypatch, {
+            "show-1": [episode(1, number, runtime=runtime) for number, runtime in enumerate(runtimes, 1)],
+        })
+        assert await _viewers(db_session) == []
+
+
+async def test_the_year_of_a_file_speaks_against_the_name(db_session, monkeypatch):
+    await index(db_session, "show-1", tmdb_id=SERIES_ID, media_type="tv", title="Test Series", year=2023)
+    await make_portal_user(db_session, username="alice")
+    serve_episodes(monkeypatch, {"show-1": [episode(1, 1, runtime=6000)]})
+    await watch_episode(db_session, "alice", 1, 1, item="old-1", file_name="Test Series (1999) - S01E01.mkv")
+
+    assert await _viewers(db_session) == []
+
+
+async def test_a_season_removed_since_counts_for_whoever_is_known_otherwise(db_session, monkeypatch, alice):
+    serve_episodes(monkeypatch, {"show-1": [episode(4, 1)]})
+    await watch_episode(db_session, "alice", 1, 1, item="gone-1")
+    assert await _viewers(db_session) == []
+
+    await watch_episode(db_session, "alice", 4, 1, days=1)
+    assert await _viewers(db_session) == [("alice", 2)]
 
 
 async def test_only_episodes_count(db_session, monkeypatch, alice):

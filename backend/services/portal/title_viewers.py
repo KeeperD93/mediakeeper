@@ -1,8 +1,8 @@
 """Who watched a title, and how far: what an administrator reads on its page.
 
-Same figures as Statistics: a launch is one play of the history, the time is the measured
-one, never the clock. Watched means finished, as ``PlaybackCompletion`` records it: a title
-ticked by hand in the media server was not played.
+Same figures as Statistics for the plays it counts: a launch is one play of the history, the
+time is the measured one, never the clock. Watched means finished, as ``PlaybackCompletion``
+records it: a title ticked by hand in the media server was not played.
 """
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -20,7 +20,16 @@ from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import resolve_avatar_url
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.playback_owner import played_by
-from services.portal.title_plays import EpisodeKey, episode_key, find_title_plays
+from services.portal.title_plays import (
+    EpisodeKey,
+    film_candidates,
+    film_plays,
+    find_title,
+    held_episodes,
+    series_candidates,
+    series_plays,
+    watched_episode,
+)
 from services.stats_aggregator.users_admin import _get_hidden_users
 
 
@@ -32,8 +41,6 @@ class _Viewer:
     watched_seconds: int = 0
     # Furthest point of a play, as a share of its runtime.
     reached: float | None = None
-    # Longest play imported without a runtime.
-    untimed_ticks: int = 0
     episodes: set[EpisodeKey] = field(default_factory=set)
 
     def add(self, row) -> None:
@@ -41,33 +48,27 @@ class _Viewer:
         self.launches += row.launches
         self.completions += row.completions
         self.watched_seconds += row.watched_seconds
-        self.untimed_ticks = max(self.untimed_ticks, row.untimed_ticks)
         if row.reached is not None:
             self.reached = max(self.reached or 0, row.reached)
-        key = episode_key(row.season_number, row.episode_number, row.item_id)
-        if row.completions and key is not None:
-            self.episodes.add(key)
 
-    def film_progress(self, runtime_ticks: int) -> int | None:
+    def film_progress(self) -> int | None:
         """100 only for a film finished: the end can be reached by skipping to it."""
         if self.completions:
             return 100
-        reached = self.reached
-        if self.untimed_ticks and runtime_ticks:
-            reached = max(reached or 0, self.untimed_ticks / runtime_ticks)
-        return None if reached is None else min(int(reached * 100), 99)
+        return None if self.reached is None else min(int(self.reached * 100), 99)
 
 
 async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> list:
-    """The plays ``clause`` selects, added up per account and per file, in one query."""
-    timed = PlaybackSession.duration_ticks > 0
-    position = func.coalesce(PlaybackSession.position_ticks, 0)
+    """The plays ``clause`` selects, added up per account, file and runtime, in one query."""
+    lowered_name = func.lower(PlaybackSession.user_name)
     keys = (
-        User.id.label("account_id"),
-        PlaybackSession.user_id.label("emby_user_id"),
-        func.lower(PlaybackSession.user_name).label("emby_name"),
-        PlaybackSession.item_id, PlaybackSession.season_number, PlaybackSession.episode_number,
+        User.id.label("account_id"), User.is_active,
+        PlaybackSession.user_id.label("emby_user_id"), lowered_name.label("emby_name"),
+        PlaybackSession.item_id, PlaybackSession.item_name, PlaybackSession.series_name,
+        PlaybackSession.season_number, PlaybackSession.episode_number,
+        PlaybackSession.file_name, PlaybackSession.duration_ticks.label("runtime_ticks"),
     )
+    reached = cast(func.coalesce(PlaybackSession.position_ticks, 0), Float) / PlaybackSession.duration_ticks
     return (await db.execute(
         select(
             *keys,
@@ -75,9 +76,7 @@ async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> li
             func.count(PlaybackCompletion.id).label("completions"),
             func.sum(PlaybackSession.watched_seconds).label("watched_seconds"),
             func.max(PlaybackSession.started_at).label("last_started_at"),
-            func.max(PlaybackSession.duration_ticks).label("runtime_ticks"),
-            func.max(case((timed, cast(position, Float) / PlaybackSession.duration_ticks))).label("reached"),
-            func.max(case((timed, 0), else_=position)).label("untimed_ticks"),
+            func.max(case((PlaybackSession.duration_ticks > 0, reached))).label("reached"),
         )
         .join(UserProfile, UserProfile.user_id == User.id)
         .join(PlaybackSession, played_by(PlaybackSession, UserProfile.emby_user_id, User.username))
@@ -89,32 +88,41 @@ async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> li
             PlaybackSession.user_id.not_in(await _get_hidden_users(db)),
             *await get_exclusion_filters(db),
         )
-        .group_by(User.is_active, *keys)
-        .order_by(User.is_active.desc(), User.id)
+        .group_by(*keys)
     )).all()
 
 
-def _by_owner(rows: list) -> dict[int, _Viewer]:
+def _owned(rows: list) -> list:
     """One owner per play: a closed account leaves its media server id to the live one."""
     owners: dict[tuple[str, str], int] = {}
-    viewers: dict[int, _Viewer] = {}
-    for row in rows:  # live accounts first
-        if owners.setdefault((row.emby_user_id, row.emby_name), row.account_id) != row.account_id:
-            continue
-        viewers.setdefault(row.account_id, _Viewer(to_utc(row.last_started_at))).add(row)
-    return viewers
+    for row in sorted(rows, key=lambda row: (not row.is_active, row.account_id)):
+        owners.setdefault((row.emby_user_id, row.emby_name), row.account_id)
+    return [row for row in rows if owners[row.emby_user_id, row.emby_name] == row.account_id]
 
 
 async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lang: str) -> dict:
     """Everyone who started the title, the latest first; ``completions`` tells who finished
     it, or finished an episode of it. ``CodedError`` when its plays cannot be told apart."""
-    plays = await find_title_plays(db, media_type, tmdb_id)
-    if plays is None:
+    title = await find_title(db, media_type, tmdb_id)
+    if not title.ids:
         return {"viewers": [], "episodes_available": None}
 
-    rows = await _plays_by_account(db, plays.clause)
-    runtime_ticks = max((row.runtime_ticks or 0 for row in rows), default=0)
-    viewers = _by_owner(rows)
+    is_series = media_type == TMDB_MEDIA_TV
+    if is_series:
+        held = await held_episodes(db, title)
+        rows = series_plays(title, held, _owned(await _plays_by_account(db, series_candidates(title, held))))
+        available = {episode.key for episode in held.values()} - {None}
+    else:
+        rows = await film_plays(db, title, _owned(await _plays_by_account(db, film_candidates(title))))
+        available = None
+
+    viewers: dict[int, _Viewer] = {}
+    for row in rows:
+        viewer = viewers.setdefault(row.account_id, _Viewer(to_utc(row.last_started_at)))
+        viewer.add(row)
+        if is_series and row.completions:
+            viewer.episodes.add(watched_episode(held, row))
+
     profiles = (await db.execute(
         select(UserProfile).where(UserProfile.user_id.in_(viewers))
     )).scalars()
@@ -122,16 +130,13 @@ async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lan
         profiles, key=lambda profile: viewers[profile.user_id].last_watched_at, reverse=True,
     )
 
-    is_series = media_type == TMDB_MEDIA_TV
-    available = plays.episodes
-
     def entry(profile: UserProfile) -> dict:
         viewer = viewers[profile.user_id]
-        seen = viewer.episodes if available is None else viewer.episodes & available
         if is_series:
-            progress = len(seen) * 100 // len(available) if available else None
+            seen = len(viewer.episodes & available)
+            progress = seen * 100 // len(available) if available else None
         else:
-            progress = viewer.film_progress(runtime_ticks)
+            seen, progress = None, viewer.film_progress()
         return {
             "user_id": profile.user_id,
             "display_name": public_display_name(
@@ -141,7 +146,7 @@ async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lan
             "avatar_url": resolve_avatar_url(profile.avatar_url, profile.avatar_custom_path),
             "tier": tier_for_level(profile.level or 1),
             "progress": progress,
-            "episodes_seen": len(seen) if is_series else None,
+            "episodes_seen": seen,
             "completions": viewer.completions,
             "launches": viewer.launches,
             "watched_seconds": viewer.watched_seconds,
