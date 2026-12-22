@@ -76,8 +76,11 @@ function onRightScroll(scrollTop) {
   }
 }
 
+// The "New names" column has its own keys: pressed there, none may reach the files.
+const inNamesColumn = e => renamePanelComp.value?.$el.contains(e.target)
+
 function onKeyDown(e) {
-  if (isKeyboardTrapped()) return
+  if (isKeyboardTrapped() || inNamesColumn(e)) return
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
   if (e.key === 'Delete') {
     const sel = [...checked.value]

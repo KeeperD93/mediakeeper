@@ -1,0 +1,89 @@
+/** The real media manager page, every child mounted, over a server that answers by route. */
+import { vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import i18n from '@/i18n'
+import * as state from '@/composables/mediaManagerState'
+import MediaManagerView from '@/views/MediaManagerView.vue'
+import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
+import { useToast } from '@/composables/useToast'
+
+const TABS = [
+  { key: 'dl', label: 'Downloads', path: '/media/dl' },
+  { key: 'movies', label: 'Movies', path: '/media/movies' },
+  { key: 'series', label: 'Series', path: '/media/series' },
+]
+// Asked on the way, without a file at stake: left out of ``page.asked``.
+const READS = /^(tags|check-move-conflicts|build)/
+
+const { toasts, removeToast } = useToast()
+
+export const file = (name, dir) => ({ name, path: `${dir}/${name}`, type: 'file', size: 1 })
+export const folder = (name, dir) => ({ name, path: `${dir}/${name}`, type: 'folder', size: 0 })
+
+/**
+ * ``answers`` maps a route to its answer, or to a function giving it; ``asked``
+ * lists what the page asked the server to do, in order, as ``[route, body]``.
+ */
+export async function mountMediaManager(answers) {
+  const asked = []
+  const defaults = {
+    categories: TABS,
+    'check-move-conflicts': { conflicts: [] },
+    'delete-batch': body => ({ deleted: body.paths.length, errors: 0 }),
+  }
+  TABS.forEach(tab => {
+    defaults[`rootpath/${tab.key}`] = { path: tab.path }
+    defaults[`files/${tab.key}`] = []
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, options) => {
+      const route = decodeURIComponent(String(url).replace('/api/media/', ''))
+      const body = options?.body ? JSON.parse(options.body) : null
+      if (options?.method === 'POST' && !READS.test(route)) asked.push([route, body])
+      const answer = answers[route] ?? defaults[route] ?? {}
+      return new Response(
+        JSON.stringify(typeof answer === 'function' ? await answer(body) : answer),
+      )
+    }),
+  )
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  i18n.global.locale.value = 'fr'
+  localStorage.clear()
+  toasts.value.forEach(toast => removeToast(toast.id))
+  state.subPath.value = ''
+  state.checked.value = new Set()
+  state.newNames.value = []
+  state.selectedTmdb.value = null
+  state.multiCatMode.value = false
+  const global = { plugins: [i18n] }
+  const mounted = [
+    mount(MkConfirmDialog, { global, attachTo: document.body }),
+    mount(MediaManagerView, { global, attachTo: document.body }),
+  ]
+  await flushPromises()
+
+  return {
+    asked,
+    question: () => document.querySelector('.mk-confirm-message')?.textContent.trim() ?? null,
+    // From the focused element, as a browser does.
+    async press(key) {
+      const target = document.activeElement ?? document.body
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      await flushPromises()
+    },
+    unmount() {
+      // The prompt outlives the page: left open, it would hold the next one's keys.
+      document.querySelector('.mk-confirm-btn-cancel')?.click()
+      mounted.forEach(wrapper => wrapper.unmount())
+      vi.unstubAllGlobals()
+    },
+  }
+}

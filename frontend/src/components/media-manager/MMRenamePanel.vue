@@ -32,7 +32,6 @@
       tabindex="0"
       @scroll="onScroll"
       @keydown.delete.prevent="deleteSelected"
-      @keydown.backspace.prevent="deleteSelected"
       @keydown.esc.prevent="clearSelection"
     >
       <div v-if="lassoDragging" class="mm-lasso" :style="lassoStyle" />
@@ -209,6 +208,8 @@ const {
 
 function deleteSelected() {
   _deleteSelected(removeRight)
+  // The button that asked goes away with the selection: the keyboard stays on the names.
+  rightListRef.value.focus()
 }
 
 // ── Menu contextuel ──
