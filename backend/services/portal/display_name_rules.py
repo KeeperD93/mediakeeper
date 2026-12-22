@@ -34,6 +34,10 @@ RESERVED_DISPLAY_NAMES = frozenset({
     "admin", "administrator", "administrateur", "root",
 })
 
+# Names that pass for the team: no member may pick one, alone. Who has one already keeps it.
+TEAM_DISPLAY_NAMES = frozenset({"MediaKeeper", "Mod\u00e9rateur", "Moderator", "Support", "Staff"})
+
+_TEAM_SKELETONS = frozenset(display_name_skeleton(n) for n in TEAM_DISPLAY_NAMES)
 _RESERVED_SKELETONS = frozenset(display_name_skeleton(n) for n in RESERVED_DISPLAY_NAMES)
 _DIGITS = "0123456789"
 
@@ -130,6 +134,12 @@ def is_reserved_display_name(name: str) -> bool:
         _holds_reserved(text) or _holds_reserved(latin_reading(text))
         for text in {name, name.translate(_THIN_SPACES)}
     )
+
+
+def is_team_display_name(name: str) -> bool:
+    """A team name or a look-alike of one, as the whole name: « Staffy » and « Support
+    Lyon » stay free."""
+    return not _TEAM_SKELETONS.isdisjoint(map(display_name_skeleton, (name, latin_reading(name))))
 
 
 def _alphabet(ch: str) -> str | None:
@@ -259,6 +269,8 @@ async def judge_display_name(db: AsyncSession, profile: UserProfile, name: str) 
         return refusal
     if display_name_key(name) == display_name_key(profile.display_name or ""):
         return dn.CURRENT
+    if not is_admin and is_team_display_name(name):
+        return dn.RESERVED
     if mixes_scripts(name):
         return dn.MIXED_SCRIPTS
     if visible_length(name) < min_length(name):

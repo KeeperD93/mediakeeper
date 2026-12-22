@@ -90,6 +90,7 @@ utilisateurs.
 - Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).
 - Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
 - Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
+- Pseudos — « MediaKeeper », « Modérateur », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
