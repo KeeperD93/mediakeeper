@@ -242,11 +242,13 @@ async def _decide(
     )
     try:
         await db.commit()
-        await refresh_confirmed_marks(db)
-    except BaseException:
-        # Cut short, the decision may be saved all the same: the database will say.
+    finally:
+        # Saved, or cut short and maybe saved all the same: the memory is out of date.
         forget_confirmed_marks()
-        raise
+    try:
+        await refresh_confirmed_marks(db)
+    except Exception:
+        logger.exception("[ADULT_MARKS] Decision saved, titles left for the next reader")
     logger.info(
         "[ADULT_MARKS] %s:%s %s -> %s by user_id=%s",
         mark.media_type, mark.tmdb_id, previous, status, admin_user_id,

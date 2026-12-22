@@ -8,6 +8,7 @@ from constants.adult_marks import MARK_CONFIRMED, MARK_PENDING, MARK_REJECTED
 from models.portal.audit import AdminAuditLog
 from models.portal.request import MediaRequest
 from models.user import User
+from services.portal import adult_marks_queue
 from services.portal.adult_marks_cache import confirmed_marks
 from tests._adult_marks_helpers import add_mark, marks, sign_in
 
@@ -74,6 +75,22 @@ async def test_a_reporter_who_left_has_no_name_left(authed_client, db_session, m
     assert (row["tmdb_id"], row["reporters"]) == (1, [])
 
 
+async def test_an_account_erased_while_the_queue_is_read_does_not_break_it(
+    authed_client, db_session, make_user, monkeypatch,
+):
+    alice, bob = await make_user("alice", role="viewer"), await make_user("bob", role="viewer")
+    await add_mark(db_session, 1, status=MARK_PENDING, reporters=(alice.id, bob.id))
+    real_names = adult_marks_queue._names
+
+    async def alice_leaves_first(db, user_ids):
+        return await real_names(db, user_ids - {alice.id})
+
+    monkeypatch.setattr(adult_marks_queue, "_names", alice_leaves_first)
+
+    (row,) = await _tab(authed_client, "pending")
+    assert row["reporters"] == ["bob"]
+
+
 @pytest.mark.parametrize("before, after", [
     (MARK_PENDING, MARK_CONFIRMED),
     (MARK_PENDING, MARK_REJECTED),
@@ -84,12 +101,12 @@ async def test_every_decision_applies_at_once_and_leaves_a_trace(
     authed_client, db_session, admin_user, before, after,
 ):
     mark = await add_mark(db_session, 1, status=before)
-    assert await confirmed_marks() == ({(1, "movie")} if before == MARK_CONFIRMED else set())
+    assert await confirmed_marks(db_session) == ({(1, "movie")} if before == MARK_CONFIRMED else set())
 
     answer = await authed_client.patch(f"{URL}/{mark.id}", json=_decision(after, before))
 
     assert (answer.status_code, answer.json()) == (200, {"status": after})
-    assert await confirmed_marks() == ({(1, "movie")} if after == MARK_CONFIRMED else set())
+    assert await confirmed_marks(db_session) == ({(1, "movie")} if after == MARK_CONFIRMED else set())
     (row,) = await marks(db_session)
     assert (row.status, row.reviewer_user_id) == (after, admin_user.id)
     assert row.reviewed_at is not None

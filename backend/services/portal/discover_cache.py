@@ -23,7 +23,7 @@ def kept_tmdb_list(ttl_seconds: float) -> Callable[[_ListOf], _ListOf]:
         @wraps(cached)
         async def wrapper(db: AsyncSession, *args, include_adult: bool = False, **kwargs):
             items = await cached(db, *args, include_adult=include_adult, **kwargs)
-            return items if include_adult else drop_marked(items, await confirmed_marks())
+            return items if include_adult else drop_marked(items, await confirmed_marks(db))
 
         return wrapper
 

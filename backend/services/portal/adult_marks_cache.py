@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.adult_marks import MARK_CONFIRMED
-from core.database import AsyncSessionLocal
+from core.database import AsyncSessionLocal, release_connection
 from models.portal.adult_mark import AdultMark
 from services.portal.adult_filter import MarkedTitles
 
@@ -35,15 +35,18 @@ async def refresh_confirmed_marks(db: AsyncSession) -> MarkedTitles:
     return marks
 
 
-async def confirmed_marks() -> MarkedTitles:
+async def confirmed_marks(db: AsyncSession) -> MarkedTitles:
+    """``db``, the caller's session, is only told to give its connection back when the
+    titles must be read: held while waiting for another one, a few would block them all."""
     if _known is not None:
         return _known
+    await release_connection(db)
     async with _first_read:
         if _known is not None:
             return _known
         # Never the caller's session: some lists fetch their two halves at once on it.
-        async with AsyncSessionLocal() as db:
-            return await refresh_confirmed_marks(db)
+        async with AsyncSessionLocal() as own:
+            return await refresh_confirmed_marks(own)
 
 
 def forget_confirmed_marks() -> None:

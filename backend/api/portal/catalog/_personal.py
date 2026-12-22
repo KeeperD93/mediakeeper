@@ -188,7 +188,7 @@ async def because_you_watched(
         result = await get_because_you_watched(db, user, profile, media_type_filter=media_type)
         result["items"] = drop_adult(
             result.get("items"), bool(profile.hide_adult),
-            marked=await confirmed_marks(),
+            marked=await confirmed_marks(db),
             hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
         )
         return result

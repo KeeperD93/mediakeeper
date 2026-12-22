@@ -65,7 +65,8 @@ async def list_marks(db: AsyncSession, status: str) -> list[dict]:
             "year": m.year,
             "poster_url": m.poster_url,
             "status": m.status,
-            "reporters": [names[uid] for uid in reporters[m.id]],
+            # An account may be erased between the two reads: it has no name left.
+            "reporters": [names[uid] for uid in reporters[m.id] if uid in names],
             "reviewer": names.get(m.reviewer_user_id),
             "created_at": m.created_at.isoformat(),
             "reviewed_at": m.reviewed_at.isoformat() if m.reviewed_at else None,

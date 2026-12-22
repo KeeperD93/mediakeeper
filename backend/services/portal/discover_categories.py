@@ -98,7 +98,7 @@ async def discover_paginated(
     base_params["include_adult"] = "true" if include_adult else "false"
     if not include_adult:
         base_params["without_keywords"] = ADULT_KEYWORDS_CSV
-    marked = frozenset() if include_adult else await confirmed_marks()
+    marked = frozenset() if include_adult else await confirmed_marks(db)
     api_key = await _get_tmdb_key(db)
     await release_connection(db)
 

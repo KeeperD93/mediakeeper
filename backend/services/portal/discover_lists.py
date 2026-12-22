@@ -249,7 +249,7 @@ async def _fetch_list_params(
         )
     except SourceUnavailable:
         return []
-    return items if include_adult else drop_marked(items, await confirmed_marks())
+    return items if include_adult else drop_marked(items, await confirmed_marks(db))
 
 
 async def _key_and_blocked_ids() -> tuple[str, set[int]]:

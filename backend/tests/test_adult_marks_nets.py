@@ -57,7 +57,7 @@ async def test_only_confirmed_titles_are_read(db_session):
     await add_mark(db_session, 1, "tv", status=MARK_PENDING)
     await add_mark(db_session, 2, status=MARK_REJECTED)
 
-    assert await confirmed_marks() == {(1, "movie")}
+    assert await confirmed_marks(db_session) == {(1, "movie")}
 
 
 @pytest.mark.asyncio

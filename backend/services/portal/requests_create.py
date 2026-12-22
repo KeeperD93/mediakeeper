@@ -18,6 +18,7 @@ from constants.requests import (
     REQUEST_REJECTED,
 )
 from constants.tmdb_media import TMDB_MEDIA_TV
+from core.database import release_connection
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
@@ -83,9 +84,10 @@ async def _adult_refusal(
             return None
         refusal = "adult_content_hidden"
 
-    marked = await confirmed_marks()
+    marked = await confirmed_marks(db)
     if (tmdb_id, media_type) in marked:
         return refusal
+    await release_connection(db)
     try:
         signals = await get_adult_signals(media_type, tmdb_id, db, strict=True)
     except TmdbUnavailable:

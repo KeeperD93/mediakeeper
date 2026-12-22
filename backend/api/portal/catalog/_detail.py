@@ -56,7 +56,7 @@ async def media_detail(
         raise HTTPException(status_code=404, detail="not_found")
     result["recommendations"] = drop_adult(
         result.get("recommendations"), bool(profile.hide_adult),
-        marked=await confirmed_marks(), hide_genreless=hide_genreless,
+        marked=await confirmed_marks(db), hide_genreless=hide_genreless,
     )
     result["adult_reported"] = await has_pending_report(db, user.id, tmdb_id, media_type)
     return result
@@ -77,7 +77,7 @@ async def search(
     )
     return {"items": drop_adult(
         items, bool(profile.hide_adult),
-        marked=await confirmed_marks(),
+        marked=await confirmed_marks(db),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )}
 
@@ -98,7 +98,7 @@ async def person_filmography(
     )
     result["items"] = drop_adult(
         result.get("items"), bool(profile.hide_adult),
-        marked=await confirmed_marks(),
+        marked=await confirmed_marks(db),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )
     return result
@@ -116,7 +116,7 @@ async def collection_detail(
     result = await get_collection(db, collection_id, language=locale)
     result["items"] = drop_adult(
         result.get("items"), bool(profile.hide_adult),
-        marked=await confirmed_marks(),
+        marked=await confirmed_marks(db),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )
     return result

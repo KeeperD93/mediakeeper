@@ -89,9 +89,9 @@ async def test_no_reader_asks_the_database_once_the_titles_are_known(db_session)
     mark = await add_mark(db_session, 1, status=MARK_PENDING)
     await adult_marks_cache.refresh_confirmed_marks(db_session)  # as at startup
     with patch.object(adult_marks_cache, "AsyncSessionLocal", side_effect=AssertionError("asked")):
-        assert await confirmed_marks() == frozenset()
+        assert await confirmed_marks(db_session) == frozenset()
         await _decide(db_session, mark, MARK_CONFIRMED)
-        assert await confirmed_marks() == {(1, "movie")}
+        assert await confirmed_marks(db_session) == {(1, "movie")}
 
 
 @pytest.mark.asyncio
@@ -113,7 +113,7 @@ async def test_the_titles_are_known_before_the_first_visitor(db_session, monkeyp
 
     async with app_startup.lifespan(None):
         with patch.object(adult_marks_cache, "AsyncSessionLocal", side_effect=AssertionError("asked")):
-            assert await confirmed_marks() == {(1, "movie")}
+            assert await confirmed_marks(db_session) == {(1, "movie")}
 
 
 @pytest.mark.asyncio
@@ -136,4 +136,18 @@ async def test_of_two_reads_at_once_the_last_begun_is_kept(db_session):
     release.set()
 
     assert await early == frozenset()
-    assert await confirmed_marks() == {(1, "movie")}
+    assert await confirmed_marks(db_session) == {(1, "movie")}
+
+
+@pytest.mark.asyncio
+async def test_a_decision_saved_is_not_told_as_failed(db_session, caplog):
+    """Reading the titles again is the next reader's business, and it sees the decision."""
+    mark = await add_mark(db_session, 1, status=MARK_PENDING)
+    assert await confirmed_marks(db_session) == frozenset()
+
+    broken = AsyncMock(side_effect=RuntimeError("database down"))
+    with patch("services.portal.adult_marks.refresh_confirmed_marks", broken):
+        await _decide(db_session, mark, MARK_CONFIRMED)
+
+    assert "Decision saved" in caplog.text
+    assert await confirmed_marks(db_session) == {(1, "movie")}

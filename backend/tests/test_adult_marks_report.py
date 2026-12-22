@@ -48,7 +48,7 @@ async def test_a_member_s_report_waits_and_hides_nothing(client, db_session, ali
     )
     assert (mark.reviewer_user_id, mark.reviewed_at) == (None, None)
     assert await reports(db_session) == [(1, "movie", alice.id)]
-    assert await confirmed_marks() == frozenset()
+    assert await confirmed_marks(db_session) == frozenset()
 
 
 async def test_reporting_twice_changes_nothing(client, db_session, alice):
@@ -129,7 +129,7 @@ async def test_a_report_landing_just_after_a_rejection_does_not_reopen_it(db_ses
 async def test_an_admin_s_own_report_hides_the_title_at_once(client, db_session, make_user):
     admin = await make_user("root", role="admin")
     sign_in(client, "root")
-    assert await confirmed_marks() == frozenset()
+    assert await confirmed_marks(db_session) == frozenset()
 
     answer = await client.post(REPORT_URL, json=FILM)
 
@@ -138,7 +138,7 @@ async def test_an_admin_s_own_report_hides_the_title_at_once(client, db_session,
     assert (mark.status, mark.reviewer_user_id) == (MARK_CONFIRMED, admin.id)
     assert await reports(db_session) == [(1, "movie", admin.id)]
     assert mark.reviewed_at is not None
-    assert await confirmed_marks() == {(1, "movie")}
+    assert await confirmed_marks(db_session) == {(1, "movie")}
 
 
 @pytest.mark.parametrize("name, status", [
@@ -169,7 +169,7 @@ async def test_an_admin_of_the_portal_only_does_not_overrule_a_rejection(client,
     assert [m.status for m in await marks(db_session)] == [MARK_REJECTED]
     assert await reports(db_session) == []
     assert (await db_session.execute(select(AdminAuditLog))).first() is None
-    assert await confirmed_marks() == frozenset()
+    assert await confirmed_marks(db_session) == frozenset()
 
 
 async def test_an_admin_can_hide_again_a_title_they_brought_back(client, db_session, make_user):
@@ -190,7 +190,7 @@ async def test_nobody_but_an_admin_hides_a_title_by_reporting_it(client, db_sess
 
     assert (await client.post(REPORT_URL, json=FILM)).json() == {"status": "received"}
     assert (await marks(db_session))[0].status == MARK_PENDING
-    assert await confirmed_marks() == frozenset()
+    assert await confirmed_marks(db_session) == frozenset()
 
 
 async def test_a_decision_is_written_to_the_admin_log_once(client, db_session, make_user):

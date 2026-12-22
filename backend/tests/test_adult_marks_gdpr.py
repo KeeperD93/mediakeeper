@@ -45,4 +45,4 @@ async def test_a_purge_keeps_the_decisions_and_forgets_who_reported(db_session):
         (1, MARK_CONFIRMED, None), (2, MARK_PENDING, None),
     ]
     assert await reports(db_session) == [(2, "movie", bob.id)]
-    assert await confirmed_marks() == {(1, "movie")}
+    assert await confirmed_marks(db_session) == {(1, "movie")}

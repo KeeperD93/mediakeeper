@@ -63,6 +63,7 @@ async def search_tmdb_multi(
         ]
         if available_only:
             items = await _filter_available(db, items)
+            await release_connection(db)
         items = items[:20]
         await resolve_runtimes(items)
         return items

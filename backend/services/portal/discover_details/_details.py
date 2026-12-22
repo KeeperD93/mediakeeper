@@ -119,7 +119,7 @@ async def get_full_details(
                 g["id"] for g in d.get("genres") or []
                 if isinstance(g, dict) and isinstance(g.get("id"), int)
             ],
-        }, marked=await confirmed_marks(), hide_genreless=hide_genreless)
+        }, marked=await confirmed_marks(db), hide_genreless=hide_genreless)
 
         reviews = extract_reviews(d.get("reviews", {}))
         studios = extract_studios(d.get("production_companies", []))
