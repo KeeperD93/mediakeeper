@@ -107,6 +107,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Requests — the window also opens for a portal administrator without dashboard access.
 - Installed app — offline, it keeps the version last opened.
+- Sign-in — also works when the browser's storage is full.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

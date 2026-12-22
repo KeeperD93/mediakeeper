@@ -109,6 +109,7 @@ utilisateurs.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
 - Application installée — hors connexion, elle garde la dernière version ouverte.
+- Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

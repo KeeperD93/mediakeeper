@@ -86,6 +86,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
+- Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 
 ## [1.0.0-rc.10] - 2026-11-11
 
