@@ -71,7 +71,7 @@ describe('media manager — failures', () => {
       .mockRejectedValueOnce(new Error('rate_limited_notified'))
       .mockRejectedValueOnce(new Error('http_500'))
 
-    await _execMoveFiles([file('a.mkv'), file('b.mkv'), file('c.mkv')], '/media/dest', false)
+    await _execMoveFiles([file('a.mkv'), file('b.mkv'), file('c.mkv')], '/media/dest')
 
     expect(toasts('err')).toEqual(['c.mkv : message:http_500'])
     expect(toasts('warn')).toEqual(['mediaManager.partialResult:{"ok":1,"errors":2}'])

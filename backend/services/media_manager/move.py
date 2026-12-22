@@ -1,11 +1,16 @@
 """Move, delete and create folders."""
 import logging
+from pathlib import Path
 
-from ._io import _fast_move, _force_delete, _same_device
+from ._io import _fast_move, _force_delete, _name_taken, _same_device
 from ._paths import _ensure_within_media_roots, _validate_name
 from .naming import format_size
 
 logger = logging.getLogger("mediakeeper.media_manager")
+
+# The places a move is writing to right now. The files of one selection move
+# side by side, and two of the same name must not both find the place free.
+_places_taken: set[Path] = set()
 
 
 async def delete_file(path: str) -> dict:
@@ -81,18 +86,43 @@ async def create_folders_batch(folders: list) -> dict:
 
 
 async def move_file(src_path: str, dest_folder: str) -> dict:
-    logger.info("[MOVE] %r → %r", src_path, dest_folder)
+    """Move a file or a folder, never over something already there."""
+    return await _move(src_path, dest_folder, overwrite=False)
+
+
+async def move_file_overwrite(src_path: str, dest_folder: str) -> dict:
+    """Move a file or a folder in place of the file that carries its name."""
+    return await _move(src_path, dest_folder, overwrite=True)
+
+
+def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) -> str | None:
+    """The error code that keeps ``src`` where it is, ``None`` when it may move."""
+    # Compared on the disk, not by path: replacing a file with itself deletes it.
+    if src.parent.samefile(dest):
+        return "already_in_folder"
+    if target in _places_taken or (not overwrite and _name_taken(dest / src.name)):
+        return "destination_exists"
+    # A folder holds far more than the name the user agreed to replace, down to
+    # the very file being moved when that one comes from inside it.
+    if target.is_dir():
+        return "folder_not_replaced"
+    return None
+
+
+async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
+    tag = "MOVE-OW" if overwrite else "MOVE"
+    logger.info("[%s] %r → %r", tag, src_path, dest_folder)
     src = _ensure_within_media_roots(src_path)
     dest = _ensure_within_media_roots(dest_folder)
     if src is None or dest is None:
-        logger.warning("[MOVE] Containment rejected: src=%r dest=%r", src_path, dest_folder)
+        logger.warning("[%s] Containment rejected: src=%r dest=%r", tag, src_path, dest_folder)
         return {"error": "path_not_allowed"}
 
     if not src.exists():
-        logger.warning("[MOVE] Source not found: %r", src_path)
+        logger.warning("[%s] Source not found: %r", tag, src_path)
         return {"error": "source_not_found"}
     if not dest.is_dir():
-        logger.warning("[MOVE] Invalid destination: %r", dest_folder)
+        logger.warning("[%s] Invalid destination: %r", tag, dest_folder)
         return {"error": "destination_not_a_directory"}
 
     try:
@@ -101,16 +131,31 @@ async def move_file(src_path: str, dest_folder: str) -> dict:
         try:
             target.relative_to(dest)
         except ValueError:
-            logger.warning("[MOVE] Target escape: %r", target_candidate)
+            logger.warning("[%s] Target escape: %r", tag, target_candidate)
             return {"error": "path_not_allowed"}
-        same_dev = _same_device(src, dest)
-        logger.info("[MOVE] same_device=%s | target=%r", same_dev, target)
-        await _fast_move(str(src), str(target))
-        logger.info("[MOVE] OK : %r → %r", src_path, target)
-        return {"success": True, "src": src_path, "dest": dest_folder}
+
+        # No await between this check and the place being taken: a second move
+        # to the same place would otherwise slip in between.
+        refusal = _why_it_cannot_move(src, dest, target, overwrite)
+        if refusal:
+            logger.warning("[%s] Refused (%s): %r → %r", tag, refusal, src_path, target)
+            return {"error": refusal}
+        _places_taken.add(target)
+        try:
+            if target.exists():
+                logger.info("[%s] Deleting existing target: %r", tag, target)
+                await _force_delete(target)
+                logger.info("[%s] Target deleted OK", tag)
+            logger.info("[%s] same_device=%s | target=%r", tag, _same_device(src, dest), target)
+            await _fast_move(str(src), str(target))
+        finally:
+            _places_taken.discard(target)
+        logger.info("[%s] OK : %r → %r", tag, src_path, target)
+        result = {"success": True, "src": src_path, "dest": dest_folder}
+        return result | {"overwritten": True} if overwrite else result
     except Exception:
-        logger.exception("[MOVE] failed")
-        return {"error": "move_failed"}
+        logger.exception("[%s] failed", tag)
+        return {"error": "move_overwrite_failed" if overwrite else "move_failed"}
 
 
 async def check_move_conflicts(file_names: list[str], dest_folder: str) -> dict:
@@ -146,41 +191,3 @@ async def check_move_conflicts(file_names: list[str], dest_folder: str) -> dict:
     except Exception:
         logger.exception("[CHECK_CONFLICTS] failed")
         return {"error": "check_conflicts_failed"}
-
-
-async def move_file_overwrite(src_path: str, dest_folder: str) -> dict:
-    """Move a file, overwriting the destination if required."""
-    logger.info("[MOVE-OW] %r → %r", src_path, dest_folder)
-    src = _ensure_within_media_roots(src_path)
-    dest = _ensure_within_media_roots(dest_folder)
-    if src is None or dest is None:
-        logger.warning("[MOVE-OW] Containment rejected: src=%r dest=%r", src_path, dest_folder)
-        return {"error": "path_not_allowed"}
-
-    if not src.exists():
-        logger.warning("[MOVE-OW] Source not found: %r", src_path)
-        return {"error": "source_not_found"}
-    if not dest.is_dir():
-        logger.warning("[MOVE-OW] Invalid destination: %r", dest_folder)
-        return {"error": "destination_not_a_directory"}
-
-    try:
-        target_candidate = dest / src.name
-        target = target_candidate.resolve(strict=False)
-        try:
-            target.relative_to(dest)
-        except ValueError:
-            logger.warning("[MOVE-OW] Target escape: %r", target_candidate)
-            return {"error": "path_not_allowed"}
-        if target.exists():
-            logger.info("[MOVE-OW] Deleting existing target: %r (is_dir=%s)", target, target.is_dir())
-            await _force_delete(target)
-            logger.info("[MOVE-OW] Target deleted OK")
-        same_dev = _same_device(src, dest)
-        logger.info("[MOVE-OW] same_device=%s | target=%r", same_dev, target)
-        await _fast_move(str(src), str(target))
-        logger.info("[MOVE-OW] OK : %r → %r", src_path, target)
-        return {"success": True, "src": src_path, "dest": dest_folder, "overwritten": True}
-    except Exception:
-        logger.exception("[MOVE-OW] failed")
-        return {"error": "move_overwrite_failed"}

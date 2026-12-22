@@ -33,6 +33,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 
 ### Fixed
+- Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.

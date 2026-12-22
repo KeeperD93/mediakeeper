@@ -343,15 +343,25 @@ export async function undoMove(histIdx) {
       }).then(r => r.json())
     }),
   )
-  results.forEach(r => {
-    if (r.status === 'fulfilled' && !r.value?.error) ok++
-    else err++
+  const left = []
+  const reasons = new Set()
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled' && !r.value?.error) {
+      ok++
+      return
+    }
+    err++
+    left.push(entry.items[i])
+    reasons.add(mediaManagerErrorMessage(r.value?.error || r.reason?.message))
   })
   endProgress()
   if (ok > 0) {
-    moveHistory.value.splice(histIdx, 1)
+    // What could not go back stays in the history, to be undone later.
+    if (left.length) entry.items = left
+    else moveHistory.value.splice(histIdx, 1)
     _saveMoveHistory()
   }
+  reasons.forEach(reason => reason && showToast(reason, TOAST_TYPE.ERR, 8000))
   showToast(
     err === 0
       ? _t('mediaManager.filesRestored', { count: ok })

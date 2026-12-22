@@ -27,6 +27,7 @@ import {
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { pickTMDB } from './mediaManagerTmdb'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
@@ -131,6 +132,7 @@ export async function extractFromSubfolders() {
   }
   let ok = 0,
     errCount = 0
+  const reasons = new Set()
   const movedItems = []
   for (let i = 0; i < filesToMove.length; i++) {
     if (mmState.extractionCancelled) break
@@ -141,8 +143,10 @@ export async function extractFromSubfolders() {
         body: JSON.stringify({ src_path: filesToMove[i].path, dest_folder: destPath }),
       })
       const data = await res.json()
-      if (data.error) errCount++
-      else {
+      if (data.error) {
+        errCount++
+        reasons.add(mediaManagerErrorMessage(data.error))
+      } else {
         ok++
         movedItems.push({
           name: filesToMove[i].name,
@@ -150,8 +154,9 @@ export async function extractFromSubfolders() {
           newPath: destPath + '/' + filesToMove[i].name,
         })
       }
-    } catch {
+    } catch (e) {
       errCount++
+      reasons.add(mediaManagerErrorMessage(e?.message))
     }
   }
   if (movedItems.length) {
@@ -160,6 +165,8 @@ export async function extractFromSubfolders() {
   }
   endProgress()
   extractionRunning.value = false
+  // Said once each, however many files share it; a rate limit's own toast is enough.
+  reasons.forEach(reason => reason && showToast(reason, TOAST_TYPE.ERR, 8000))
   if (mmState.extractionCancelled)
     showToast(_t('mediaManager.extractionCancelledPartial', { count: ok }), TOAST_TYPE.WARN)
   else if (errCount === 0)

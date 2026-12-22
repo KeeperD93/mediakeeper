@@ -98,7 +98,7 @@ describe('media manager — a failure the server explains', () => {
       'a move over an existing file',
       'move-overwrite',
       { detail: 'move_overwrite_failed' },
-      () => _execMoveFiles([FILE], '/media/b', true),
+      () => _execMoveFiles([FILE], '/media/b', new Set([FILE.name])),
       500,
     ],
   ])('%s', async (_name, route, body, act, status) => {

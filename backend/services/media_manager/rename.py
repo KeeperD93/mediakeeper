@@ -3,7 +3,7 @@ import asyncio
 import logging
 from pathlib import Path
 
-from ._io import _fast_move, _force_delete
+from ._io import _fast_move, _force_delete, _name_taken
 from ._paths import (
     _ensure_within_media_roots,
     _sanitize_name,
@@ -21,9 +21,16 @@ logger = logging.getLogger("mediakeeper.media_manager")
 # so a single global lock is simpler and safer than a per-directory registry.
 _rename_lock = asyncio.Lock()
 
+# What a NAS or a desktop writes in every folder and writes again on its own:
+# never worth keeping a merged folder for.
+_REBUILT_BY_THE_SYSTEM = frozenset({"@eaDir", ".DS_Store", "Thumbs.db", "desktop.ini"})
+
 
 async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
     """Merge src into dest, then delete src — only if every move succeeded.
+
+    Nothing in ``dest`` is ever replaced: what carries a name already taken
+    there stays in ``src``, and the answer says so (``merge_kept_same_names``).
 
     Defense-in-depth: ``_ensure_within_media_roots`` validates and returns
     the resolved ``Path`` for both src and dest. All downstream filesystem
@@ -75,14 +82,15 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
             target = dest / item.name
             if target.exists() and item.is_dir() and target.is_dir():
                 sub = await _merge_folder_into(str(item), str(target))
-                if sub.get("error"):
+                moved += sub.get("moved", 0)
+                if sub.get("error") not in (None, "merge_kept_same_names"):
                     failed += 1
                     logger.error(
                         "[MERGE] sub-merge failed %s → %s: %s",
                         item, target, sub.get("error"),
                     )
-                else:
-                    moved += sub.get("moved", 0)
+            elif _name_taken(target):
+                logger.warning("[MERGE] Name already taken, left in place: %s", item)
             else:
                 try:
                     await _fast_move(str(item), str(target))
@@ -97,9 +105,12 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
                 "[MERGE] %s failure(s) — source kept: %s", failed, src_path,
             )
             return {"error": "partial_merge_failed", "moved": moved, "failed": failed}
+        # Read again rather than counted: a file that landed here while the
+        # others were moving must not go away with the folder either.
+        if any(item.name not in _REBUILT_BY_THE_SYSTEM for item in src.iterdir()):
+            return {"error": "merge_kept_same_names", "moved": moved}
 
-        if src.exists():
-            await _force_delete(src)
+        await _force_delete(src)
 
         logger.info(
             "[MERGE] %s items merged from %s → %s", moved, src_path, dest_path,
@@ -178,12 +189,13 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
                     if merge_result.get("success"):
                         logger.info("[RENAME] Merge succeeded: %s → %s", old_path, dest)
                         return {"success": True, "new_path": str(dest), "merged": True}
-                    else:
-                        logger.error(
-                            "[RENAME] Destination exists, merge failed: old=%s new=%s sub_error=%s",
-                            old_path, new_name, merge_result.get("error"),
-                        )
-                        return {"error": "destination_exists_merge_failed", "merge_error": merge_result.get("error")}
+                    if merge_result.get("error") == "merge_kept_same_names":
+                        return {"error": "merge_kept_same_names"}
+                    logger.error(
+                        "[RENAME] Destination exists, merge failed: old=%s new=%s sub_error=%s",
+                        old_path, new_name, merge_result.get("error"),
+                    )
+                    return {"error": "destination_exists_merge_failed", "merge_error": merge_result.get("error")}
                 else:
                     logger.warning("[RENAME] Destination exists: old=%s new=%s", old_path, new_name)
                     return {"error": "destination_exists"}

@@ -144,6 +144,8 @@ export async function execFolderOrganize() {
           console.error('[mediaManagerFolderModal] backend rename-folder error', rfData.error)
           showToast(mediaManagerErrorMessage(rfData.error), TOAST_TYPE.ERR)
           endProgress()
+          // A merge may have moved part of the folder before stopping.
+          loadFiles()
           return
         }
         if (rfData.new_path) actualSeriesPath = rfData.new_path
