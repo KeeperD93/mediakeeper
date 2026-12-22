@@ -391,8 +391,9 @@ async def post_mk_message(
     data: RoomMessage,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
+    lang: str = Depends(get_request_lang),
 ):
     user, _ = up
-    result = await mk_svc.post_message(db, event_id, user.id, data.content)
+    result = await mk_svc.post_message(db, event_id, user.id, data.content, lang=lang)
     _err(result)
     return result
