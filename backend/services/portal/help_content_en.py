@@ -14,6 +14,13 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>The lines marked <strong>“Always on”</strong> cannot be unchecked: the security of your account and the end of your access, maintenance, the news and the messages from the administration.</li>
   <li>Two lines start unchecked: new titles in your favorite genres, and your run of days ending tonight.</li>
 </ul>
+<p><strong>Choosing when:</strong> right below, the <strong>“When to notify you”</strong> part settles what reaches your devices. The bell always keeps everything.</p>
+<ul>
+  <li><strong>“Do not disturb”</strong>: nothing arrives between the two hours you pick, 23:00 and 07:00 at first. You find it all in the bell.</li>
+  <li><strong>“One summary a day”</strong>: a single notification, at the hour of your choice, in place of all the others. When there is nothing new, nothing is sent.</li>
+  <li>A maintenance, the security of your account and the reminder of a movie night you are going to <strong>always arrive at once</strong>.</li>
+  <li>When several notifications of the same kind follow each other, the first one arrives right away and the others are <strong>brought together as one</strong>, five minutes later.</li>
+</ul>
 <p><strong>On your phone or your browser:</strong> still under <strong>Settings → Notifications</strong>, the <strong>“Turn notifications on”</strong> button asks the device you are using for permission, then adds it to your list of devices. The <strong>“Send a test”</strong> button checks that they really arrive, portal closed.</p>
 <ul>
   <li>To do again on <strong>every device</strong>: permission only covers the one you are using.</li>

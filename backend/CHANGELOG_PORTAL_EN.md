@@ -39,7 +39,7 @@ This section intentionally has no date so it is not shown to users.
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
-- Help — Notifications (choices, devices, iPhone) and Events (reminder) articles brought up to date.
+- Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
