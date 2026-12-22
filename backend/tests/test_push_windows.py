@@ -181,7 +181,8 @@ async def test_only_the_lines_let_out_are_counted_not_what_else_the_bell_holds(b
     await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
     await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
     bench.db.add_all(
-        MKNotification(user_id=alice, type=NOTIF_CHAT_MENTION, payload=BY_BOB) for _ in range(4)
+        MKNotification(user_id=alice, type=NOTIF_CHAT_MENTION, payload=BY_BOB, read=False)
+        for _ in range(4)
     )
     await bench.db.commit()
 

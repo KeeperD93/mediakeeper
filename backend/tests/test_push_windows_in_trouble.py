@@ -58,7 +58,9 @@ async def test_a_damaged_line_costs_its_own_group_and_no_other(bench, members, c
 async def test_a_number_given_to_another_line_meanwhile_tells_nothing(bench, members, reader, kind):
     """To somebody else's above all: it is their correspondence."""
     await bench.tell(members[0], NOTIF_CHAT_MENTION, BY_BOB)
-    line = MKNotification(user_id=members[reader], type=kind, payload={"from": "Dave", "level": 3})
+    line = MKNotification(
+        user_id=members[reader], type=kind, payload={"from": "Dave", "level": 3}, read=False,
+    )
     bench.db.add(line)
     await bench.db.flush()
     await bench.db.execute(update(PushWindow).values(waiting=[line.id]))
