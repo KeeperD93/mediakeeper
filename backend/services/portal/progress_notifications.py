@@ -21,6 +21,7 @@ from constants.notifications import (
     NOTIF_XP_BOOST_STARTED,
 )
 from core.datetimes import assume_utc
+from core.instance_role import unattended_work
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
@@ -58,25 +59,31 @@ async def notify_unlocks(
 
     ``names`` holds the i18n key of every trophy in the catalogue: a row cannot
     point at one that left it, the database deleting those rows along with it.
+
+    Nobody asks for a trophy, and opening a page is enough to win one: a test
+    instance keeps it on the bell.
     """
     told = 0
     for achievement_id, row in ua_map.items():
         if not row.unlocked or row.notified:
             continue
-        await notifs.create(
-            db,
-            user_id,
-            NOTIF_ACHIEVEMENT_UNLOCKED,
-            {"name_key": names[achievement_id]},
-        )
+        with unattended_work():
+            await notifs.create(
+                db,
+                user_id,
+                NOTIF_ACHIEVEMENT_UNLOCKED,
+                {"name_key": names[achievement_id]},
+            )
         row.notified = True
         told += 1
     return told
 
 
 async def notify_level_up(db: AsyncSession, user_id: int, level: int) -> None:
-    """Tell this member they reached a new level."""
-    await notifs.create(db, user_id, NOTIF_LEVEL_UP, {"level": level})
+    """Tell this member they reached a new level: like a trophy, nobody asks for
+    one, and the first sign-in of the day can bring it."""
+    with unattended_work():
+        await notifs.create(db, user_id, NOTIF_LEVEL_UP, {"level": level})
 
 
 async def _earning_members(db: AsyncSession) -> list[int]:

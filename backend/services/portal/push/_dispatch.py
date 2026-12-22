@@ -20,6 +20,7 @@ from constants.notifications import TICKET_NEWS_WINDOW_SECONDS
 from constants.push import PUSH_ENABLED_SETTING
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
+from core.instance_role import may_reach_outside
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from services.portal.admin_settings import get_portal_flag
@@ -58,9 +59,10 @@ class _Queued:
 def queue_for_devices(db: AsyncSession, line: MKNotification) -> None:
     """Send this line of the bell to its reader's devices once ``db`` commits.
 
-    Does nothing for a type no device is told about.
+    Does nothing for a type no device is told about, nor for what a test instance
+    writes on its own: the devices it holds were copied from the real one.
     """
-    if not is_pushed(line.type):
+    if not is_pushed(line.type) or not may_reach_outside():
         return
     pending: list[_Queued] | None = db.info.get(_PENDING_KEY)
     if pending is None:

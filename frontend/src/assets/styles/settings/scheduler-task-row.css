@@ -65,6 +65,12 @@
   outline-offset: 2px;
 }
 
+.str-toggle:has(input:disabled),
+.str-interval-amount:disabled,
+.str-interval-unit:disabled {
+  cursor: not-allowed;
+}
+
 /* ── Status dot ───────────────────────────────────────────────────── */
 .str-dot {
   width: 9px;
@@ -106,6 +112,11 @@
   font-size: var(--text-sm);
   font-weight: var(--font-bold);
   color: var(--text-primary);
+}
+.str-held {
+  margin-top: 2px;
+  font-size: var(--text-2xs);
+  color: var(--color-warning);
 }
 .str-meta {
   display: flex;

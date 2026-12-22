@@ -18,6 +18,7 @@
     >
       <!-- Persistent deployment-misconfiguration banner -->
       <DeploymentBanner />
+      <InstanceBanner />
 
       <!-- Topbar -->
       <AppTopbar @toggle-mobile="mobileMenuOpen = !mobileMenuOpen" />
@@ -58,6 +59,7 @@ import { ref, onMounted, onUnmounted, watch } from 'vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import DeploymentBanner from './DeploymentBanner.vue'
+import InstanceBanner from './InstanceBanner.vue'
 import SearchModal from '@/components/SearchModal.vue'
 import ForcePasswordModal from '@/components/ForcePasswordModal.vue'
 import OnboardingWizard from '@/components/OnboardingWizard.vue'

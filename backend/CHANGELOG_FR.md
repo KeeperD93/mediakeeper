@@ -29,6 +29,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
+- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -55,6 +56,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Apparence — l'enregistrer n'efface plus vos choix du portail (vue compacte, résumé déjà vu) ni votre langue.
+- Planificateur — une tâche coupée par un arrêt ne reste plus « en cours » : elle peut être relancée.
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
 - Doublons — épisodes, parties ou durées différents : signalés, les règles n'y touchent pas.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.

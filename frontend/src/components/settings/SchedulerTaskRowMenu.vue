@@ -1,5 +1,5 @@
 <template>
-  <div ref="menuEl" class="strm-menu" role="dialog" :aria-labelledby="descTitleId">
+  <div ref="menuEl" class="strm-menu" role="dialog" :aria-labelledby="descTitleId" tabindex="-1">
     <div class="strm-section">
       <div :id="descTitleId" class="strm-section-title">{{ $t('scheduler.description') }}</div>
       <div class="strm-description">
@@ -17,7 +17,12 @@
         ref="resetBtnEl"
         type="button"
         class="strm-action-btn"
-        :title="$t('scheduler.resetDefault', { v: formatSeconds(task.default_sec) })"
+        :disabled="task.held_back"
+        :title="
+          task.held_back
+            ? $t('scheduler.heldBack')
+            : $t('scheduler.resetDefault', { v: formatSeconds(task.default_sec) })
+        "
         @click="$emit('reset')"
       >
         <RotateCcw :size="13" />
@@ -31,7 +36,7 @@
 import { ref, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
 import { RotateCcw } from 'lucide-vue-next'
 
-defineProps({
+const props = defineProps({
   task: { type: Object, required: true },
   formatSeconds: { type: Function, required: true },
 })
@@ -54,8 +59,8 @@ onMounted(() => {
   // the menu does not immediately close it.
   setTimeout(() => document.addEventListener('click', onDocumentClick), 0)
   document.addEventListener('keydown', onKeydown)
-  // Move focus into the popover for keyboard users.
-  nextTick(() => resetBtnEl.value?.focus())
+  // Move focus into the popover for keyboard users: a disabled button takes none.
+  nextTick(() => (props.task.held_back ? menuEl : resetBtnEl).value?.focus())
 })
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
@@ -149,8 +154,15 @@ onBeforeUnmount(() => {
   outline: 2px solid var(--accent-500);
   outline-offset: 1px;
 }
+.strm-menu:focus {
+  outline: none;
+}
+.strm-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 @media (hover: hover) {
-  .strm-action-btn:hover {
+  .strm-action-btn:hover:not(:disabled) {
     border-color: var(--border-hover);
     color: var(--text-primary);
   }

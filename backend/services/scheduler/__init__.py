@@ -11,16 +11,19 @@ Tasks NOT handled here (hardcoded in main.py as critical):
 
 Package split into modules (Rule 9, <= 300 lines).
 """
+from ._db import forget_interrupted_runs
 from ._progress import clear_progress, get_progress, update_progress
 from ._scheduler import Scheduler, get_scheduler, init_scheduler
-from ._tasks import TASK_DEFINITIONS
+from ._tasks import TASK_DEFINITIONS, held_back
 
 __all__ = [
     "Scheduler",
     "TASK_DEFINITIONS",
     "clear_progress",
+    "forget_interrupted_runs",
     "get_progress",
     "get_scheduler",
+    "held_back",
     "init_scheduler",
     "update_progress",
 ]
