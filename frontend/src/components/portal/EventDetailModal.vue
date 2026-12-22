@@ -1,7 +1,15 @@
 <template>
   <Teleport to="body">
     <div class="pt-evd-overlay" @click.self="$emit('close')">
-      <div v-if="event" class="pt-evd">
+      <div
+        v-if="event"
+        ref="panelRef"
+        class="pt-evd"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        tabindex="-1"
+      >
         <header class="pt-evd-head">
           <div>
             <span class="pt-evd-kind" :class="`pt-evd-kind--${event.kind}`">
@@ -10,9 +18,14 @@
             <span v-if="event.is_terminated" class="pt-evd-kind pt-evd-kind--ended">
               {{ $t('portal.mkEvents.detail.terminated') }}
             </span>
-            <h2 class="pt-evd-title">{{ event.title }}</h2>
+            <h2 :id="titleId" class="pt-evd-title">{{ event.title }}</h2>
           </div>
-          <button class="pt-evd-x" :aria-label="$t('common.close')" @click="$emit('close')">
+          <button
+            type="button"
+            class="pt-evd-x"
+            :aria-label="$t('common.close')"
+            @click="$emit('close')"
+          >
             <X :size="20" :stroke-width="2.5" />
           </button>
         </header>
@@ -59,34 +72,7 @@
           <p v-if="event.comment" class="pt-evd-comment">{{ event.comment }}</p>
 
           <h3 class="pt-evd-section-title">{{ $t('portal.mkEvents.detail.invitees') }}</h3>
-          <div class="pt-evd-invitees">
-            <div
-              v-for="inv in event.invitations"
-              :key="inv.id"
-              class="pt-evd-invitee"
-              :class="`pt-evd-invitee--${inv.status}`"
-            >
-              <span class="pt-evd-invitee-name">
-                {{ inv.username }}
-                <StaffBadge :badge="inv.badge || null" />
-              </span>
-              <span class="pt-evd-invitee-status">
-                {{ $t(`portal.mkEvents.detail.status.${inv.status}`) }}
-              </span>
-              <button
-                v-if="
-                  canManage &&
-                  inv.user_id !== event.creator_user_id &&
-                  inv.status === INVITATION_STATUS.ACCEPTED
-                "
-                class="pt-evd-invitee-x"
-                :title="$t('portal.mkEvents.detail.removeMember')"
-                @click="removeMember(inv.user_id)"
-              >
-                ×
-              </button>
-            </div>
-          </div>
+          <EventGuestList :event="event" :can-manage="canManage" @remove="removeMember" />
 
           <div v-if="conflictWarning" class="pt-evd-warn">
             ⚠️ {{ $t('portal.mkEvents.detail.conflictWarning') }}
@@ -146,13 +132,23 @@
         </footer>
       </div>
 
-      <div v-else class="pt-evd-loading">{{ $t('common.loading') }}</div>
+      <div
+        v-else
+        ref="panelRef"
+        class="pt-evd-loading"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="$t('common.loading')"
+        tabindex="-1"
+      >
+        {{ $t('common.loading') }}
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfirm } from '@/composables/useConfirm'
 import { useRouter } from 'vue-router'
@@ -160,8 +156,9 @@ import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useNotifications } from '@/composables/portal/useNotifications'
 import { useToast } from '@/composables/useToast'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { TOAST_TYPE } from '@/constants/toast'
-import StaffBadge from '@/components/common/StaffBadge.vue'
+import EventGuestList from './EventGuestList.vue'
 import { EVENT_ERROR, EVENT_STATUS, INVITATION_STATUS } from '@/constants/events'
 import { isTv } from '@/constants/media'
 import { X } from 'lucide-vue-next'
@@ -185,6 +182,9 @@ const { fetchCount } = useNotifications()
 
 const event = ref(null)
 const conflictWarning = ref(false)
+const panelRef = ref(null)
+const titleId = useId()
+useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: () => emit('close') })
 
 const myUserId = computed(() => profile.value?.user_id || profile.value?.id || 0)
 const canManage = computed(() => event.value?.creator_user_id === myUserId.value)
@@ -241,6 +241,9 @@ function enterRoom() {
 
 async function load() {
   event.value = await getOne(props.eventId)
+  await nextTick()
+  // What held the keyboard may be gone (loading, a button answered): it stays in the window.
+  if (document.activeElement === document.body) panelRef.value?.focus()
 }
 
 async function respond(decision) {

@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay" @click.self="close">
+    <div class="pt-popup-overlay pt-admin-popup" @click.self="close">
       <div
         ref="panelRef"
         class="pt-popup"
@@ -18,7 +18,7 @@
             }}
           </h2>
           <button
-            class="pt-popup-close mk-touch-mobile"
+            class="pt-popup-close"
             type="button"
             :aria-label="$t('common.close')"
             :disabled="busy"
@@ -28,7 +28,9 @@
           </button>
         </div>
         <div class="pt-popup-body">
-          <label :for="`${uid}-name`">{{ $t('portal.admin.xpEvents.name') }}</label>
+          <label class="pt-field-label" :for="`${uid}-name`">
+            {{ $t('portal.admin.xpEvents.name') }}
+          </label>
           <input
             :id="`${uid}-name`"
             v-model="form.name"
@@ -37,7 +39,9 @@
             :placeholder="$t('portal.admin.xpEvents.namePlaceholder')"
           />
 
-          <label :for="`${uid}-description`">{{ $t('portal.admin.xpEvents.description') }}</label>
+          <label class="pt-field-label" :for="`${uid}-description`">
+            {{ $t('portal.admin.xpEvents.description') }}
+          </label>
           <textarea
             :id="`${uid}-description`"
             v-model="form.description"
@@ -48,7 +52,9 @@
 
           <div class="pt-row-2">
             <div>
-              <label :for="`${uid}-multiplier`">{{ $t('portal.admin.xpEvents.multiplier') }}</label>
+              <label class="pt-field-label" :for="`${uid}-multiplier`">
+                {{ $t('portal.admin.xpEvents.multiplier') }}
+              </label>
               <input
                 :id="`${uid}-multiplier`"
                 v-model.number="form.multiplier"
@@ -94,7 +100,9 @@
 
           <div class="pt-row-2">
             <div>
-              <label :for="`${uid}-starts`">{{ $t('portal.admin.xpEvents.startsAt') }}</label>
+              <label class="pt-field-label" :for="`${uid}-starts`">
+                {{ $t('portal.admin.xpEvents.startsAt') }}
+              </label>
               <input
                 :id="`${uid}-starts`"
                 v-model="form.starts_at"
@@ -103,7 +111,9 @@
               />
             </div>
             <div>
-              <label :for="`${uid}-ends`">{{ $t('portal.admin.xpEvents.endsAt') }}</label>
+              <label class="pt-field-label" :for="`${uid}-ends`">
+                {{ $t('portal.admin.xpEvents.endsAt') }}
+              </label>
               <input
                 :id="`${uid}-ends`"
                 v-model="form.ends_at"
@@ -113,7 +123,7 @@
             </div>
           </div>
 
-          <label class="pt-checkbox">
+          <label class="pt-check-row">
             <input v-model="form.enabled" type="checkbox" />
             {{ $t('portal.admin.xpEvents.enabled') }}
           </label>
@@ -145,6 +155,7 @@ import { X } from 'lucide-vue-next'
 import XpEventChecklist from './XpEventChecklist.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { WATCH_XP_ACTIONS, XP_ACTIONS } from '@/constants/xpActions'
+import '@/assets/styles/portal/admin-popup.css'
 
 const form = defineModel('form', { type: Object, required: true })
 const selectedActions = defineModel('selectedActions', { type: Array, required: true })
@@ -194,94 +205,10 @@ useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
 </script>
 
 <style scoped>
-.pt-btn {
-  padding: 0.45rem 1rem;
-  border-radius: var(--radius-btn);
-  border: 1px solid var(--border);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  font-weight: var(--font-medium);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.pt-btn--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-primary);
-}
-.pt-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .pt-field-hint {
   font-size: var(--text-2xs);
   color: var(--text-muted);
   margin: 0 0 0.35rem;
-}
-.pt-popup-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9000;
-  background: var(--overlay-backdrop);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-}
-.pt-popup {
-  background: var(--bg-secondary);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-  width: 100%;
-  max-width: 560px;
-  display: flex;
-  flex-direction: column;
-}
-.pt-popup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-.pt-popup-header h2 {
-  font-size: var(--text-md);
-  font-weight: var(--font-bold);
-  color: var(--text-primary);
-}
-.pt-popup-close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--text-md);
-  cursor: pointer;
-}
-.pt-popup-close:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
-}
-.pt-popup-body {
-  padding: 1rem 1.5rem;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-.pt-popup-body label,
-.pt-field-label {
-  display: block;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  margin: 0.75rem 0 0.25rem;
-}
-.pt-input {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  color: var(--text-primary);
-  padding: 0.5rem 0.75rem;
-  font-size: var(--text-sm);
 }
 .pt-row-2 {
   display: grid;
@@ -292,27 +219,5 @@ useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
   .pt-row-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-/* Beats ``.pt-popup-body label`` (block, muted) without !important. */
-.pt-popup-body .pt-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: var(--touch-target);
-  margin: 0.75rem 0 0;
-  cursor: pointer;
-  color: var(--text-primary);
-}
-@media (min-width: 768px) {
-  .pt-popup-body .pt-checkbox {
-    min-height: auto;
-  }
-}
-.pt-popup-footer {
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }
 </style>

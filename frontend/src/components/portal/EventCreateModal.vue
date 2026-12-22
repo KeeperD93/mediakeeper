@@ -1,10 +1,17 @@
 <template>
   <Teleport to="body">
     <div class="pt-evc-overlay">
-      <div class="pt-evc">
+      <div
+        ref="panelRef"
+        class="pt-evc"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="`${uid}-heading`"
+        tabindex="-1"
+      >
         <header class="pt-evc-head">
-          <h2>{{ $t('portal.mkEvents.create.title') }}</h2>
-          <button class="pt-evc-x" :aria-label="$t('common.close')" @click="$emit('close')">
+          <h2 :id="`${uid}-heading`">{{ $t('portal.mkEvents.create.title') }}</h2>
+          <button type="button" class="pt-evc-x" :aria-label="$t('common.close')" @click="close">
             <X :size="20" :stroke-width="2.5" />
           </button>
         </header>
@@ -12,14 +19,17 @@
         <div class="pt-evc-body">
           <!-- Kind -->
           <div class="pt-evc-field">
-            <label class="pt-evc-label">{{ $t('portal.mkEvents.create.kind') }}</label>
-            <div class="pt-evc-toggle">
+            <span :id="`${uid}-kind`" class="pt-evc-label">
+              {{ $t('portal.mkEvents.create.kind') }}
+            </span>
+            <div class="pt-evc-toggle" role="group" :aria-labelledby="`${uid}-kind`">
               <button
                 type="button"
                 :class="[
                   'pt-evc-toggle-btn',
                   { 'pt-evc-toggle-btn--active': kind === EVENT_KIND.PRIVATE },
                 ]"
+                :aria-pressed="kind === EVENT_KIND.PRIVATE"
                 @click="kind = EVENT_KIND.PRIVATE"
               >
                 🔒 {{ $t('portal.mkEvents.create.private') }}
@@ -30,6 +40,7 @@
                   'pt-evc-toggle-btn',
                   { 'pt-evc-toggle-btn--active': kind === EVENT_KIND.PUBLIC },
                 ]"
+                :aria-pressed="kind === EVENT_KIND.PUBLIC"
                 @click="kind = EVENT_KIND.PUBLIC"
               >
                 🌍 {{ $t('portal.mkEvents.create.public') }}
@@ -38,8 +49,11 @@
           </div>
 
           <div class="pt-evc-field">
-            <label class="pt-evc-label">{{ $t('portal.mkEvents.create.titleField') }}</label>
+            <label class="pt-evc-label" :for="`${uid}-title`">
+              {{ $t('portal.mkEvents.create.titleField') }}
+            </label>
             <input
+              :id="`${uid}-title`"
               v-model="title"
               type="text"
               maxlength="200"
@@ -50,7 +64,7 @@
 
           <!-- Media search + selected list -->
           <div class="pt-evc-field">
-            <label class="pt-evc-label">
+            <label class="pt-evc-label" :for="`${uid}-media`">
               {{ $t('portal.mkEvents.create.media') }}
               <span v-if="selectedMedia.length > 1" class="pt-evc-marathon">
                 {{ $t('portal.mkEvents.create.marathonHint', { n: selectedMedia.length }) }}
@@ -58,6 +72,8 @@
             </label>
             <div class="pt-evc-search">
               <input
+                :id="`${uid}-media`"
+                ref="mediaInputRef"
                 v-model="mediaQuery"
                 type="text"
                 :placeholder="$t('portal.mkEvents.create.mediaPlaceholder')"
@@ -70,7 +86,7 @@
                   :key="`${r.media_type}-${r.tmdb_id || r.id}`"
                   type="button"
                   class="pt-evc-result"
-                  @click="addMedia(r)"
+                  @click="(addMedia(r), mediaInputRef.focus())"
                 >
                   <img
                     v-if="r.poster_url"
@@ -101,7 +117,14 @@
                 <span class="pt-evc-chip-num">{{ i + 1 }}</span>
                 <img v-if="m.poster_url" :src="m.poster_url" class="pt-evc-chip-poster" />
                 <span class="pt-evc-chip-title">{{ m.title }}</span>
-                <button type="button" class="pt-evc-chip-x" @click="removeMedia(i)">×</button>
+                <button
+                  type="button"
+                  class="pt-evc-chip-x"
+                  :aria-label="`${$t('common.remove')} ${m.title}`"
+                  @click="(removeMedia(i), panelRef.focus())"
+                >
+                  ×
+                </button>
               </div>
             </div>
           </div>
@@ -109,64 +132,42 @@
           <!-- Datetime -->
           <div class="pt-evc-row">
             <div class="pt-evc-field">
-              <label class="pt-evc-label">{{ $t('portal.mkEvents.create.date') }}</label>
-              <input v-model="date" type="date" class="pt-evc-input" :min="todayISO" />
+              <label class="pt-evc-label" :for="`${uid}-date`">
+                {{ $t('portal.mkEvents.create.date') }}
+              </label>
+              <input
+                :id="`${uid}-date`"
+                v-model="date"
+                type="date"
+                class="pt-evc-input"
+                :min="todayISO"
+              />
             </div>
             <div class="pt-evc-field">
-              <label class="pt-evc-label">{{ $t('portal.mkEvents.create.time') }}</label>
-              <input v-model="time" type="time" class="pt-evc-input" />
+              <label class="pt-evc-label" :for="`${uid}-time`">
+                {{ $t('portal.mkEvents.create.time') }}
+              </label>
+              <input :id="`${uid}-time`" v-model="time" type="time" class="pt-evc-input" />
             </div>
           </div>
 
           <!-- Invitees (private only) -->
-          <div v-if="kind === EVENT_KIND.PRIVATE" class="pt-evc-field">
-            <label class="pt-evc-label">{{ $t('portal.mkEvents.create.invitees') }}</label>
-            <div class="pt-evc-search">
-              <input
-                v-model="userQuery"
-                type="text"
-                :placeholder="$t('portal.mkEvents.create.inviteesPlaceholder')"
-                class="pt-evc-input"
-                @input="onUserInput"
-              />
-              <div v-if="userResults.length" class="pt-evc-search-results">
-                <button
-                  v-for="u in userResults"
-                  :key="u.id"
-                  type="button"
-                  class="pt-evc-result"
-                  @click="addUser(u)"
-                >
-                  <MkAvatar
-                    :src="u.avatar_url"
-                    :name="u.display_name || ''"
-                    :size="24"
-                    :tier="u.tier || 'bronze'"
-                  />
-                  <span>{{ u.display_name }}</span>
-                </button>
-              </div>
-            </div>
-            <div v-if="selectedUsers.length" class="pt-evc-users">
-              <div v-for="u in selectedUsers" :key="u.id" class="pt-evc-user-chip">
-                <MkAvatar
-                  :src="u.avatar_url"
-                  :name="u.display_name || ''"
-                  :size="18"
-                  :tier="u.tier || 'bronze'"
-                />
-                {{ u.display_name }}
-                <button type="button" class="pt-evc-chip-x" @click="removeUser(u.id)">×</button>
-              </div>
-            </div>
-          </div>
+          <EventGuestPicker
+            v-if="kind === EVENT_KIND.PRIVATE"
+            v-model:query="userQuery"
+            :results="userResults"
+            :selected="selectedUsers"
+            @search="onUserInput"
+            @add="addUser"
+            @remove="(removeUser($event), panelRef.focus())"
+          />
 
           <!-- Capacity (public only — private rooms size themselves to the invitees) -->
           <div v-if="kind === EVENT_KIND.PUBLIC" class="pt-evc-field">
-            <label class="pt-evc-label">
+            <span :id="`${uid}-capacity`" class="pt-evc-label">
               {{ $t('portal.mkEvents.create.capacity') }}
-            </label>
-            <div class="pt-evc-capacity-row">
+            </span>
+            <div class="pt-evc-capacity-row" role="group" :aria-labelledby="`${uid}-capacity`">
               <button
                 v-for="opt in capacityOptions"
                 :key="`cap-${opt}`"
@@ -175,6 +176,7 @@
                   'pt-evc-capacity-chip',
                   { 'pt-evc-capacity-chip--active': maxParticipants === opt },
                 ]"
+                :aria-pressed="maxParticipants === opt"
                 @click="maxParticipants = opt"
               >
                 {{ opt }}
@@ -187,8 +189,11 @@
 
           <!-- Comment -->
           <div class="pt-evc-field">
-            <label class="pt-evc-label">{{ $t('portal.mkEvents.create.comment') }}</label>
+            <label class="pt-evc-label" :for="`${uid}-comment`">
+              {{ $t('portal.mkEvents.create.comment') }}
+            </label>
             <textarea
+              :id="`${uid}-comment`"
               v-model="comment"
               rows="3"
               maxlength="2000"
@@ -197,14 +202,15 @@
             ></textarea>
           </div>
 
-          <div v-if="error" class="pt-evc-error">{{ error }}</div>
+          <div v-if="error" class="pt-evc-error" role="alert">{{ error }}</div>
         </div>
 
         <footer class="pt-evc-footer">
-          <button class="pt-evc-btn pt-evc-btn--ghost" @click="$emit('close')">
+          <button type="button" class="pt-evc-btn pt-evc-btn--ghost" @click="close">
             {{ $t('common.cancel') }}
           </button>
           <button
+            type="button"
             class="pt-evc-btn pt-evc-btn--primary"
             :disabled="!canSubmit || submitting"
             @click="submit"
@@ -218,10 +224,12 @@
 </template>
 
 <script setup>
+import { ref, useId } from 'vue'
 import { useEventCreateModal } from './useEventCreateModal.js'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { EVENT_KIND } from '@/constants/events'
 import { isTv } from '@/constants/media'
-import MkAvatar from '@/components/common/MkAvatar.vue'
+import EventGuestPicker from './EventGuestPicker.vue'
 import { X } from 'lucide-vue-next'
 
 import '@/assets/styles/portal/event-create-modal.css'
@@ -256,4 +264,26 @@ const {
   maxParticipants,
   capacityOptions,
 } = useEventCreateModal(emit)
+
+const uid = useId()
+const panelRef = ref(null)
+// A title picked leaves with the list, a chip removed too: the keyboard goes back to the
+// search, or to the window.
+const mediaInputRef = ref(null)
+
+function close() {
+  if (!submitting.value) emit('close')
+}
+
+// Escape first closes the suggestions shown, then the window.
+function onEscape() {
+  if (mediaResults.value.length || userResults.value.length) {
+    mediaResults.value = []
+    userResults.value = []
+    return
+  }
+  close()
+}
+
+useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape })
 </script>

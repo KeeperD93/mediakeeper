@@ -64,7 +64,7 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered, a failed save is announced.
-- XP bonus — the window works entirely from the keyboard.
+- News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.

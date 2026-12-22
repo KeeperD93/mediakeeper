@@ -106,6 +106,7 @@ utilisateurs.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
+- Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
