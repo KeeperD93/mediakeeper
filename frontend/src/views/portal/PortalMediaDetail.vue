@@ -9,7 +9,6 @@
         :show-request-btn="showRequestBtn"
         :request-blocked-reason="requestBlockedReason"
         :trailer-key="trailerKey"
-        :is-admin="isAdmin"
         @request="onRequestClick"
         @open-trailer="openTrailer"
         @add-to-list="addToList"

@@ -5058,6 +5058,7 @@
           "title": "Report this title as adult?",
           "member": "The administrator will review \"{title}\". If they confirm, it will be hidden from everyone who hides adult content.",
           "admin": "\"{title}\" will be hidden at once from everyone who hides adult content. You can undo this from the admin area.",
+          "adminNoUndo": "\"{title}\" will be hidden at once from everyone who hides adult content. Only an administrator with access to the admin area can undo this.",
           "send": "Report",
           "hide": "Hide the title"
         },

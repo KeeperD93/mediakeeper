@@ -172,18 +172,23 @@ async def report_title(
 
 async def confirm_title(
     db: AsyncSession, *, admin_user_id: int, tmdb_id: int, media_type: str,
-    ip: str | None = None, user_agent: str | None = None,
+    may_overrule: bool, ip: str | None = None, user_agent: str | None = None,
 ) -> dict:
-    """An admin's own report is a decision: the title is hidden at once, whether it was
-    waiting, rejected earlier or never reported."""
+    """An admin's own report is a decision: the title is hidden at once, waiting or never
+    reported. One already rejected takes ``may_overrule``, for an admin who reaches the
+    review screen: the others could not see that decision, nor undo theirs."""
     mark = await _find(db, tmdb_id, media_type, lock=True)
     if mark is None:
         title = await _title_from_tmdb(db, tmdb_id, media_type)
         if title is None:
             return {"error": ERR_TITLE_UNAVAILABLE}
         mark = await _insert_or_find(db, tmdb_id, media_type, title)
+    # Nothing to save in these two cases: the rollback only releases the row.
+    if mark.status == MARK_REJECTED and not may_overrule:
+        await db.rollback()
+        return {"status": REPORT_ALREADY_REVIEWED}
     if mark.status == MARK_CONFIRMED:
-        await db.rollback()  # nothing to save: only releases the row
+        await db.rollback()
     else:
         await _sign(db, mark, admin_user_id)
         await _decide(

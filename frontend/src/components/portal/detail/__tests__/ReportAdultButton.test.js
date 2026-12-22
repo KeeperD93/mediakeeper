@@ -9,11 +9,19 @@ import en from '@/locales/en.json'
 import fr from '@/locales/fr.json'
 import { TOAST_TYPE } from '@/constants/toast'
 
-const h = vi.hoisted(() => ({ apiPost: vi.fn(), confirm: vi.fn(), showToast: vi.fn() }))
+const h = vi.hoisted(() => ({
+  apiPost: vi.fn(),
+  confirm: vi.fn(),
+  showToast: vi.fn(),
+  profile: { value: null },
+}))
 
 vi.mock('@/i18n', () => ({ getLocale: () => 'fr' }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: h.showToast }) }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
+vi.mock('@/composables/portal/usePortalAuth', () => ({
+  usePortalAuth: () => ({ profile: h.profile }),
+}))
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiPost: h.apiPost }),
   resolveScopedError: (scope, code, fallbackKey) => `error:${scope}.${code}|${fallbackKey}`,
@@ -41,6 +49,7 @@ async function click() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  h.profile.value = { role: 'user', has_backoffice_access: false }
   h.confirm.mockResolvedValue(true)
   h.apiPost.mockResolvedValue({ status: 'received' })
 })
@@ -122,14 +131,29 @@ describe('ReportAdultButton — a member', () => {
 })
 
 describe('ReportAdultButton — an admin', () => {
-  it('is told the title is hidden at once, and the page is told too', async () => {
+  it.each([
+    [true, 'Vous pourrez revenir en arrière'],
+    [false, "Seul un administrateur qui a accès à l'espace d'administration"],
+  ])('is told it applies at once and who can undo it (admin area: %s)', async (access, undo) => {
+    h.profile.value = { role: 'admin', has_backoffice_access: access }
     h.apiPost.mockResolvedValue({ status: 'confirmed' })
-    mountButton({ isAdmin: true })
+    mountButton()
     await click()
 
     const asked = h.confirm.mock.calls[0][0]
     expect(asked.message).toContain('tout de suite')
+    expect(asked.message).toContain(undo)
     expect(asked.confirmLabel).toBe('Cacher le titre')
     expect(wrapper.emitted('confirmed')).toHaveLength(1)
+  })
+
+  it('without the admin area, is told a title was already reviewed', async () => {
+    h.profile.value = { role: 'admin', has_backoffice_access: false }
+    h.apiPost.mockResolvedValue({ status: 'already_reviewed' })
+    mountButton()
+    await click()
+
+    expect(wrapper.text()).toBe("Déjà vérifié par l'administrateur")
+    expect(wrapper.emitted('confirmed')).toBeUndefined()
   })
 })

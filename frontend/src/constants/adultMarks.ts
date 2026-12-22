@@ -10,7 +10,7 @@ export const ADULT_MARK_STATUS = Object.freeze({
 
 export type AdultMarkStatus = (typeof ADULT_MARK_STATUS)[keyof typeof ADULT_MARK_STATUS]
 
-/** What the server answers to a report. A member never gets `confirmed`. */
+/** What the server answers to a report. Only an admin gets `confirmed`. */
 export const ADULT_REPORT = Object.freeze({
   RECEIVED: 'received',
   ALREADY_REVIEWED: 'already_reviewed',

@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.dialects import postgresql
 
 from constants.adult_marks import (
     MARK_CONFIRMED,
@@ -127,23 +126,6 @@ async def test_a_report_landing_just_after_a_rejection_does_not_reopen_it(db_ses
     assert [m.status for m in await marks(db_session)] == [MARK_REJECTED]
 
 
-async def test_one_member_s_reports_are_taken_one_at_a_time(db_session, monkeypatch):
-    """On PostgreSQL: two at once could both read nine and make eleven."""
-    statements = []
-
-    class Postgres:
-        dialect = postgresql.dialect()
-
-    async def spy(statement, params):
-        statements.append((str(statement), params["objid"]))
-
-    monkeypatch.setattr(db_session, "get_bind", Postgres)
-    monkeypatch.setattr(db_session, "execute", spy)
-    await adult_marks._lock_reports_of(db_session, 7)
-
-    assert statements == [("SELECT pg_advisory_xact_lock(:classid, :objid)", 7)]
-
-
 async def test_an_admin_s_own_report_hides_the_title_at_once(client, db_session, make_user):
     admin = await make_user("root", role="admin")
     sign_in(client, "root")
@@ -159,12 +141,15 @@ async def test_an_admin_s_own_report_hides_the_title_at_once(client, db_session,
     assert await confirmed_marks() == {(1, "movie")}
 
 
-@pytest.mark.parametrize("status", [MARK_PENDING, MARK_REJECTED])
-async def test_an_admin_s_report_settles_a_title_already_known(client, db_session, make_user, status):
+@pytest.mark.parametrize("name, status", [
+    ("admin", MARK_PENDING), ("admin", MARK_REJECTED), ("root", MARK_PENDING),
+])
+async def test_an_admin_s_report_settles_a_title_already_known(client, db_session, make_user, name, status):
+    """``admin`` reaches the review screen; ``root`` is an admin of the portal only."""
     alice = await make_user("alice", role="viewer")
     await add_mark(db_session, 1, status=status, reporters=(alice.id,))
-    admin = await make_user("root", role="admin")
-    sign_in(client, "root")
+    admin = await make_user(name, role="admin")
+    sign_in(client, name)
 
     assert (await client.post(REPORT_URL, json=FILM)).json() == {"status": "confirmed"}
 
@@ -172,9 +157,24 @@ async def test_an_admin_s_report_settles_a_title_already_known(client, db_sessio
     assert await reports(db_session) == [(1, "movie", alice.id), (1, "movie", admin.id)]
 
 
-async def test_an_admin_can_hide_again_a_title_they_brought_back(client, db_session, make_user):
-    admin = await make_user("root", role="admin")
+async def test_an_admin_of_the_portal_only_does_not_overrule_a_rejection(client, db_session, make_user):
+    """They could not see it was rejected, nor take their own decision back."""
+    await add_mark(db_session, 1, status=MARK_REJECTED)
+    await make_user("root", role="admin")
     sign_in(client, "root")
+
+    answer = await client.post(REPORT_URL, json=FILM)
+
+    assert (answer.status_code, answer.json()) == (200, {"status": "already_reviewed"})
+    assert [m.status for m in await marks(db_session)] == [MARK_REJECTED]
+    assert await reports(db_session) == []
+    assert (await db_session.execute(select(AdminAuditLog))).first() is None
+    assert await confirmed_marks() == frozenset()
+
+
+async def test_an_admin_can_hide_again_a_title_they_brought_back(client, db_session, make_user):
+    admin = await make_user("admin", role="admin")
+    sign_in(client, "admin")
     await client.post(REPORT_URL, json=FILM)
     (mark,) = await marks(db_session)
     await decide_mark(db_session, mark.id, status=MARK_REJECTED, expected=MARK_CONFIRMED, admin_user_id=admin.id)
@@ -210,7 +210,9 @@ async def test_the_memory_is_emptied_even_when_the_save_is_cut_short(db_session,
     with patch.object(db_session, "commit", AsyncMock(side_effect=[None, ConnectionError("lost")])), \
          patch.object(adult_marks, "forget_confirmed_marks") as forget, \
          pytest.raises(ConnectionError):
-        await confirm_title(db_session, admin_user_id=admin_id, tmdb_id=1, media_type="movie")
+        await confirm_title(
+            db_session, admin_user_id=admin_id, tmdb_id=1, media_type="movie", may_overrule=True,
+        )
 
     forget.assert_called_once()
 

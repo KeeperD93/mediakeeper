@@ -17,11 +17,13 @@ export function useAdultReport() {
   const sending = ref(false)
 
   /** What the server answered (`ADULT_REPORT`), or null: given up, or refused. */
-  async function report(media, isAdmin) {
+  async function report(media, { isAdmin, canUndo }) {
+    // An admin's report skips the queue: the dialog says it applies at once, and
+    // whether they can take it back (that takes the admin area).
+    const adminKey = canUndo ? 'admin' : 'adminNoUndo'
     const agreed = await confirm({
       title: t(`${SCOPE}.confirm.title`),
-      // An admin's report skips the queue: the dialog says it applies at once.
-      message: t(`${SCOPE}.confirm.${isAdmin ? 'admin' : 'member'}`, { title: media.title }),
+      message: t(`${SCOPE}.confirm.${isAdmin ? adminKey : 'member'}`, { title: media.title }),
       confirmLabel: t(`${SCOPE}.confirm.${isAdmin ? 'hide' : 'send'}`),
       variant: 'warn',
     })

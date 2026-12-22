@@ -5058,6 +5058,7 @@
           "title": "Signaler ce titre comme adulte ?",
           "member": "L'administrateur vérifiera « {title} ». S'il confirme, le titre sera caché à tous ceux qui masquent les contenus adultes.",
           "admin": "« {title} » sera caché tout de suite à tous ceux qui masquent les contenus adultes. Vous pourrez revenir en arrière depuis l'espace d'administration.",
+          "adminNoUndo": "« {title} » sera caché tout de suite à tous ceux qui masquent les contenus adultes. Seul un administrateur qui a accès à l'espace d'administration pourra revenir en arrière.",
           "send": "Signaler",
           "hide": "Cacher le titre"
         },

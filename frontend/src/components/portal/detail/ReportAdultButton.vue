@@ -14,16 +14,18 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Flag } from 'lucide-vue-next'
 import { useAdultReport } from '@/composables/portal/useAdultReport'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { ADULT_REPORT } from '@/constants/adultMarks'
+import { USER_ROLE } from '@/constants/auth'
 
 const props = defineProps({
   media: { type: Object, required: true },
-  isAdmin: { type: Boolean, default: false },
 })
 // The title is now hidden from whoever hides adult content (an admin's report only).
 const emit = defineEmits(['confirmed'])
 
 const { t } = useI18n()
+const { profile } = usePortalAuth()
 const { sending, report } = useAdultReport()
 
 const DONE_KEYS = {
@@ -33,7 +35,10 @@ const DONE_KEYS = {
 const outcome = ref(props.media.adult_reported ? ADULT_REPORT.RECEIVED : null)
 
 async function onReport() {
-  const status = await report(props.media, props.isAdmin)
+  const status = await report(props.media, {
+    isAdmin: profile.value?.role === USER_ROLE.ADMIN,
+    canUndo: !!profile.value?.has_backoffice_access,
+  })
   if (status === ADULT_REPORT.CONFIRMED) emit('confirmed')
   else outcome.value = status
 }

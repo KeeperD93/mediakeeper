@@ -121,7 +121,6 @@
         <ReportAdultButton
           v-if="!media.is_adult"
           :media="media"
-          :is-admin="isAdmin"
           @confirmed="$emit('adult-confirmed')"
         />
       </div>
@@ -155,7 +154,6 @@ const props = defineProps({
   // while the admin disallows adult requests): disables the button + shows why.
   requestBlockedReason: { type: String, default: '' },
   trailerKey: { type: String, default: null },
-  isAdmin: { type: Boolean, default: false },
 })
 
 defineEmits(['request', 'open-trailer', 'add-to-list', 'adult-confirmed'])
