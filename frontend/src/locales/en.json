@@ -807,6 +807,7 @@
         "series_not_found": "series not found, or several series carry that name",
         "episode_not_found": "episode missing from the new listing, or listed twice",
         "movie_not_found": "film not found, or several films carry that name",
+        "title_uncertain": "same name, but nothing proves it is the same title",
         "nothing_to_match_on": "neither a series name nor a title on record",
         "lookup_failed": "the media server did not answer for this title"
       }
