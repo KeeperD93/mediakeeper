@@ -22,6 +22,11 @@ const FOCUSABLE_SELECTOR = [
 // in a window opened above another must not act on both.
 const openTraps: Array<(event: KeyboardEvent) => void> = []
 
+/** Whether a window holds the keyboard: a page's own shortcuts wait until it closes. */
+export function isKeyboardTrapped(): boolean {
+  return openTraps.length > 0
+}
+
 function isVisible(el: HTMLElement): boolean {
   if (el.hidden) return false
   const win = el.ownerDocument.defaultView

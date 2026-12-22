@@ -375,15 +375,16 @@ export async function deleteFile(idx) {
 export async function deleteSelected() {
   const sel = [...checked.value]
   if (!sel.length) return
-  const names = sel.map(i => filtered.value[i]?.name).filter(Boolean)
+  // Read before asking: the list may change while the question is on screen, and
+  // the same positions would then name other files.
+  const paths = sel.map(i => filtered.value[i]?.path).filter(Boolean)
   const ok = await mkConfirm({
     title: _t('common.confirmTitle.delete'),
-    message: _t('mediaManager.confirmDeleteBatch', { count: names.length }),
+    message: _t('mediaManager.confirmDeleteBatch', { count: paths.length }),
     variant: 'danger',
     confirmLabel: _t('common.delete'),
   })
   if (!ok) return
-  const paths = sel.map(i => filtered.value[i]?.path).filter(Boolean)
   try {
     const res = await apiFetch('/api/media/delete-batch', {
       method: 'POST',
