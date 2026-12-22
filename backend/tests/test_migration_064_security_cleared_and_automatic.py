@@ -6,18 +6,16 @@ blocks already stored, as in production.
 """
 from __future__ import annotations
 
-import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from alembic.config import Config
 
 from models.base import Base
+from tests._migration_helpers import alembic_db_at
 
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REVISION = "064_security_cleared_and_automatic"
 PREVIOUS = "063_request_archiving"
 UNTIL = datetime(2026, 3, 1, 12, 0) + timedelta(minutes=10)
@@ -25,24 +23,8 @@ UNTIL = datetime(2026, 3, 1, 12, 0) + timedelta(minutes=10)
 
 @pytest.fixture
 def alembic_db(workspace_tmp_path, monkeypatch):
-    backend_str = str(BACKEND_ROOT)
-    added = backend_str not in sys.path
-    if added:
-        sys.path.insert(0, backend_str)
-    db_path = Path(workspace_tmp_path) / "alembic_064.sqlite"
-    sync_url = f"sqlite:///{db_path.as_posix()}"
-    engine = sa.create_engine(sync_url, future=True)
-    Base.metadata.create_all(engine)
-    monkeypatch.setenv("DATABASE_URL", sync_url)
-    cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
-    command.stamp(cfg, PREVIOUS)
-    try:
-        yield cfg, engine
-    finally:
-        engine.dispose()
-        if added:
-            sys.path.remove(backend_str)
+    with alembic_db_at(PREVIOUS, Path(workspace_tmp_path), monkeypatch) as db:
+        yield db
 
 
 def test_upgrade_marks_only_the_automatic_blocks(alembic_db):

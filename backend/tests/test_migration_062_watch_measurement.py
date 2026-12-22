@@ -4,46 +4,25 @@ Bootstraps a fresh SQLite DB from the current metadata, stamps it at 061,
 seeds sessions recorded before the continuous measurement and runs the 062
 upgrade.
 """
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from alembic.config import Config
 from sqlalchemy.orm import Session
 
-from models.base import Base
 from models.playback_stats import PlaybackCompletion, PlaybackSession
+from tests._migration_helpers import alembic_db_at
 
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
 TICKS_PER_MINUTE = 60 * 10_000_000
 START = datetime(2026, 2, 1, 20, 30, tzinfo=timezone.utc)
 
 
 @pytest.fixture
 def alembic_db(workspace_tmp_path, monkeypatch):
-    backend_str = str(BACKEND_ROOT)
-    added = backend_str not in sys.path
-    if added:
-        sys.path.insert(0, backend_str)
-    db_path = Path(workspace_tmp_path) / "alembic_062.sqlite"
-    if db_path.exists():
-        db_path.unlink()
-    sync_url = f"sqlite:///{db_path.as_posix()}"
-    engine = sa.create_engine(sync_url, future=True)
-    Base.metadata.create_all(engine)
-    monkeypatch.setenv("DATABASE_URL", sync_url)
-    cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
-    command.stamp(cfg, "061_feedback_reports")
-    try:
-        yield cfg, engine
-    finally:
-        engine.dispose()
-        if added:
-            sys.path.remove(backend_str)
+    with alembic_db_at("061_feedback_reports", Path(workspace_tmp_path), monkeypatch) as db:
+        yield db
 
 
 def _row(key: str, *, item: str, item_type: str = "Movie", start: datetime = START,
