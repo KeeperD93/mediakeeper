@@ -157,17 +157,19 @@ async def _deliver(queued: list[_Queued]) -> None:
         keys = await ready_keys(db)
         letters, to_close = await _letters(db, queued) if keys else ([], {})
         await db.commit()
-    for window_id, closes_at in to_close.items():
+    # One wait for all that end together, as those of an announcement do: one for each
+    # member would take every connection of the instance at that moment.
+    for closes_at, window_ids in to_close.items():
         safe_create_task(
-            _close_later(window_id, closes_at), name="portal.push.close_later", logger=logger,
+            _close_later(closes_at, window_ids), name="portal.push.close_later", logger=logger,
         )
     await _post(letters, keys)
 
 
-async def _close_later(window_id: int, closes_at: datetime) -> None:
+async def _close_later(closes_at: datetime, window_ids: list[int]) -> None:
     await asyncio.sleep((closes_at - datetime.now(UTC)).total_seconds())
-    # Its end as well: closed by somebody else, it may be open again by now.
-    await close_windows(PushWindow.id == window_id, PushWindow.closes_at == closes_at)
+    # Their end as well: closed by somebody else, one may be open again by now.
+    await close_windows(PushWindow.id.in_(window_ids), PushWindow.closes_at == closes_at)
 
 
 async def close_windows(*which: ColumnElement[bool]) -> int:
@@ -233,8 +235,8 @@ async def _written(db: AsyncSession, audience: Audience, items: list[_Queued]) -
 
 async def _letters(
     db: AsyncSession, queued: list[_Queued],
-) -> tuple[list[_Letter], dict[int, datetime]]:
-    """What there is to send now, and the windows to come back to for the rest."""
+) -> tuple[list[_Letter], dict[datetime, list[int]]]:
+    """What there is to send now, and the windows to come back to for the rest, by their end."""
     now = datetime.now(UTC)
     audience = await audience_of(db, {item.user_id for item in queued})
     crossing: list[_Queued] = []
@@ -253,7 +255,7 @@ async def _letters(
 
 async def _admitted(
     db: AsyncSession, grouped: list[_Queued], now: datetime,
-) -> tuple[list[_Queued], dict[int, datetime]]:
+) -> tuple[list[_Queued], dict[datetime, list[int]]]:
     """What the windows let leave now. All of it when they fail, an account deleted right
     then being enough: a few messages too many are better than none."""
     try:

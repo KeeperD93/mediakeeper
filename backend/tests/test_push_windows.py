@@ -13,6 +13,7 @@ from constants.notifications import (
     NOTIF_EVENT_INVITATION,
     NOTIF_LEVEL_UP,
     NOTIF_MAINTENANCE_STARTED,
+    NOTIF_NEWS_PUBLISHED,
     NOTIF_REQUEST_AVAILABLE,
 )
 from core.instance_role import unattended_work
@@ -99,6 +100,26 @@ async def test_each_member_and_each_situation_has_its_own_window(bench, alice, m
     await bench.tell(alice, NOTIF_LEVEL_UP, {"level": 3})
 
     assert len(bench.got) == 3
+
+
+async def test_the_windows_of_an_announcement_are_closed_together(bench, alice, make_user):
+    """One wait and one reading for everybody, whatever the number of members."""
+    others = [(await make_user(name, role="user")).id for name in ("bob", "carol", "dave")]
+    for member in others:
+        await bench.give_phone(member, f"phone{member}")
+    for title in ("One", "Two", "Three"):
+        await bell.create_many(
+            bench.db, [alice, *others], NOTIF_NEWS_PUBLISHED, {"title": title, "count": 1},
+        )
+        await bench.db.commit()
+        await bench.let_go()
+    assert len(bench.got) == 4
+    assert bench.waits == 1
+
+    await bench.time_goes_by()
+
+    assert bench.bodies[4:] == ["Et 2 autres, à retrouver dans la cloche."] * 4
+    assert len({endpoint for endpoint, _ in bench.got[4:]}) == 4
 
 
 async def test_what_was_read_or_taken_off_the_bell_meanwhile_no_longer_counts(bench, alice):

@@ -6,6 +6,7 @@ both send, and a restart in the middle of one must not lose what it holds. It ke
 number of each line that waits, and not only its hours: what may leave this instance is
 settled as a line is written, which the bell does not tell afterwards.
 """
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -62,15 +63,15 @@ async def _hold(
 
 async def admit[L: Line](
     db: AsyncSession, lines: Iterable[L], now: datetime,
-) -> tuple[list[L], dict[int, datetime]]:
+) -> tuple[list[L], dict[datetime, list[int]]]:
     """Of these lines, those that leave now; and the windows somebody must come back to,
-    each with its end, the others being awaited already. The caller commits."""
+    by their end, the others being awaited already. The caller commits."""
     lines = list(lines)
     if not lines:
         return [], {}
     windows = await _hold(db, {(line.user_id, line.kind) for line in lines}, now)
     leaving: list[L] = []
-    to_close: dict[int, datetime] = {}
+    to_close: defaultdict[datetime, list[int]] = defaultdict(list)
     for line in lines:
         window = windows[line.user_id, line.kind]
         closes_at = assume_utc(window.closes_at)
@@ -81,7 +82,7 @@ async def admit[L: Line](
             continue
         # Over with lines still in it, it lost whoever was to close it.
         if over or not window.waiting:
-            to_close[window.id] = closes_at
+            to_close[closes_at].append(window.id)
         window.waiting = [*(window.waiting or []), line.row_id]
     return leaving, to_close
 
