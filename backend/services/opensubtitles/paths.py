@@ -171,12 +171,13 @@ def suggest_subtitle_path(media_path: str, language: str) -> str:
 
 
 def delete_external_subtitle(filepath: str, allow_any_path: bool = False) -> dict:
-    """Delete an external subtitle file from disk."""
+    """Delete an external subtitle file from disk, or the link that leads to one."""
     try:
+        named = Path(filepath).expanduser()
         if allow_any_path:
-            p = Path(filepath).expanduser().resolve(strict=False)
+            folder = named.parent.resolve(strict=False)
         else:
-            p, path_error = validate_path_in_roots(
+            _, path_error = validate_path_in_roots(
                 filepath,
                 allow_missing=False,
                 must_be_dir=False,
@@ -185,6 +186,13 @@ def delete_external_subtitle(filepath: str, allow_any_path: bool = False) -> dic
             )
             if path_error:
                 return {"error": _normalize_path_validation_error(path_error)}
+            # What was checked is where a link leads: the link itself has to be
+            # in a media folder too.
+            folder, path_error = validate_path_in_roots(named.parent, must_be_dir=True, label="Subtitle folder")
+            if path_error:
+                return {"error": path_error}
+        # Its folder is resolved, not its name: a link goes, its original stays.
+        p = folder / named.name
         p.unlink()
         logger.info("[opensubtitles] Deleted subtitle: %s", p)
         return {"success": True, "path": str(p)}
