@@ -35,7 +35,14 @@ from services.portal.achievements_utils import (
     update_progress,
 )
 from services.portal.progress_notifications import notify_unlocks
-from services.portal.trophy_rules import RULES, Player, Progress, load_player, rule_key
+from services.portal.trophy_rules import (
+    RULES,
+    Need,
+    Player,
+    Progress,
+    load_player,
+    rule_key,
+)
 from services.portal.xp import account_earns
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
@@ -117,8 +124,11 @@ async def check_all_achievements(
 
     for key, tiers in to_earn.items():
         if RULES[key].at_its_turn:
-            level = await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id))
-            progress = _answer(key, replace(player, held=_held(ua_map), level=level))
+            player_now = replace(player, held=_held(ua_map))
+            if Need.PROFILE in RULES[key].needs:
+                level = await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id))
+                player_now = replace(player_now, level=level)
+            progress = _answer(key, player_now)
         else:
             progress = _answer(key, player)
         if progress is None:
