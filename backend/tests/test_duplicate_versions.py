@@ -1,8 +1,11 @@
 """Duplicates screen: files that are not copies of each other, or not whole."""
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -211,3 +214,34 @@ async def test_an_ignored_title_stays_ignored_when_a_copy_is_out_of_sight(authed
     media_server_items(monkeypatch, [movie(1, *paths, copy(media, "D"))])
     await titles(authed_client, "?force=true")
     assert (await authed_client.get("/api/duplicates/count")).json()["count"] == 1
+
+
+async def test_a_silent_volume_does_not_freeze_the_server(authed_client, media, monkeypatch):
+    """Every poll of the menu reads the disk: a dead volume must not take all the threads."""
+    first, second = copy(media, "A"), copy(media, "B")
+    media_server_items(monkeypatch, [movie(1, first, second)])
+    volume_back = threading.Event()
+    real_stat = Path.stat
+
+    def stat(self, **kwargs):
+        if self.name == first.name:
+            volume_back.wait(20)
+        return real_stat(self, **kwargs)
+
+    monkeypatch.setattr(duplicates, "DISK_TIMEOUT_S", 0.2)
+    # As many threads as a small server gives to everything else.
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=4))
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "stat", stat)
+            async with asyncio.timeout(10):
+                polls = await asyncio.gather(*(listed(authed_client, "?force=true") for _ in range(8)))
+                refused = await delete(authed_client, first, second)
+                await asyncio.to_thread(lambda: None)
+    finally:
+        volume_back.set()
+
+    # The titles are still named, and nothing goes without a look at the disk.
+    assert polls == [[[str(first), str(second)]]] * 8
+    assert refused == {"error": "copy_not_verified"}
+    assert first.exists()

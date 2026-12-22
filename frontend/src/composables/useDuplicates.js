@@ -158,6 +158,8 @@ export function useDuplicates() {
       ignoredRead,
       rules,
       historyStats,
+      readDuplicates,
+      loadHistoryStats,
     },
   )
   function refresh() {

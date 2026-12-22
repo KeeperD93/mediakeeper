@@ -142,22 +142,25 @@ describe('duplicates page — deletions', () => {
     ])
   })
 
-  it('an answer that never came stops the deletions there', async () => {
+  it('without an answer, the list read again says what is left', async () => {
     library = Array.from({ length: 25 }, (_, n) =>
       title(n, source(`big${n}.mkv`, 9 * GB), source(`small${n}.mkv`, GB)),
     )
     answer = () => {
+      library = library.slice(0, 5) // the server went on deleting
       throw new TypeError('Failed to fetch')
     }
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await openPage()
 
     await click(find('.doub-btn-accent'))
-    await click(button('Delete', find('.mk-confirm-panel')))
+    await accept()
 
     expect(deletions).toHaveLength(1)
-    expect(listed()).toHaveLength(50)
-    expect(toasts()).toEqual(['25 files not deleted. Try again in a moment.'])
+    expect(listed()).toHaveLength(10)
+    expect(toasts()).toEqual([
+      'The server did not answer in time, the deletion may go on. The list was read again: check what is left.',
+    ])
   })
 
   it('the rules button waits when no file matches', async () => {

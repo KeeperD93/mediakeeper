@@ -913,6 +913,7 @@
     "shared": "Also in another title",
     "sharedWarning": "Careful: this file is also listed under another title, which may be keeping it.",
     "ignoredUnread": "The list of ignored titles could not be read: the rules wait, so as not to touch them.",
+    "noAnswer": "The server did not answer in time, the deletion may go on. The list was read again: check what is left.",
     "differs": {
       "episodes": "Careful: these files do not hold the same episodes.",
       "duration": "Careful: these files do not have the same length.",

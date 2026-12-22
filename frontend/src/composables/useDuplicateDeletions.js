@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { resolveScopedError, useApi } from '@/composables/useApi'
+import { resolveApiError, resolveScopedError, useApi } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -16,6 +16,8 @@ export function useDuplicateDeletions({
   ignoredRead,
   rules,
   historyStats,
+  readDuplicates,
+  loadHistoryStats,
 }) {
   const { t } = useI18n()
   const { apiPost } = useApi()
@@ -77,8 +79,7 @@ export function useDuplicateDeletions({
         deleted += done.length
         await forgetCopies(done)
       } catch (e) {
-        console.error('[useDuplicateDeletions.deleteCopies]', e)
-        failures.set(e.message, targets.length - i)
+        await afterNoAnswer(e)
         break
       }
     }
@@ -88,6 +89,17 @@ export function useDuplicateDeletions({
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
     }
     return deleted
+  }
+  // The server may have deleted some, and go on: only the list can tell.
+  async function afterNoAnswer(error) {
+    console.error('[useDuplicateDeletions.deleteCopies]', error)
+    showToast(resolveApiError(error.message, 'duplicates.noAnswer'), TOAST_TYPE.WARN)
+    try {
+      await readDuplicates(true)
+      await loadHistoryStats()
+    } catch (e) {
+      console.error('[useDuplicateDeletions.afterNoAnswer]', e)
+    }
   }
   async function forgetCopies(copies) {
     if (!copies.length) return

@@ -13,7 +13,7 @@ __all__ = [
 ]
 
 NO_OTHER_COPY: Final[str] = "no_other_copy"
-#: The version that stays cannot be read.
+#: The version that stays cannot be read, or its volume does not answer.
 COPY_NOT_VERIFIED: Final[str] = "copy_not_verified"
 #: The version that stays no longer has the size shown.
 COPY_CHANGED: Final[str] = "copy_changed"

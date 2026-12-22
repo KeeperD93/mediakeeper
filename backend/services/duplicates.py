@@ -4,6 +4,8 @@ import logging
 import os
 import stat
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
@@ -21,6 +23,11 @@ _cache: dict = {"items": None, "at": 0.0}
 # Counts the deletions: a list asked before one must not be kept after it.
 _deletions = 0
 _deletion_lock = asyncio.Lock()
+
+# A volume that no longer answers blocks the thread reading it for good: these
+# have their own, so that the rest of the server keeps its threads.
+_disk_threads = ThreadPoolExecutor(max_workers=2, thread_name_prefix="duplicates-disk")
+DISK_TIMEOUT_S = 15
 
 # Being copied, or just remuxed: a file is left this long to become whole.
 RECENT_WRITE_S = 300
@@ -41,12 +48,23 @@ class _Copy(NamedTuple):
     gone: bool = False
 
 
+async def _on_disk[T](read: Callable[..., T], *args) -> T:
+    """Read the disk without ever waiting long for it: raises ``TimeoutError``."""
+    reading = asyncio.get_running_loop().run_in_executor(_disk_threads, read, *args)
+    return await asyncio.wait_for(reading, DISK_TIMEOUT_S)
+
+
 async def list_duplicates(db: AsyncSession, force: bool = False) -> list:
     """The titles with several copies, as the media server last named them."""
     if not force and _cache["items"] is not None and time.monotonic() - _cache["at"] < LIST_TTL_S:
         return _cache["items"]
     deletions = _deletions
-    items = await asyncio.to_thread(_with_real_copies, await get_duplicates(db))
+    named = await get_duplicates(db)
+    try:
+        items = await _on_disk(_with_real_copies, named)
+    except TimeoutError:
+        logger.warning("[DUPLICATES] The disk does not answer, list given without looking at the files")
+        items = _with_real_copies(named, look_up=lambda _path: _Copy(None))
     if deletions == _deletions:
         _cache.update(items=items, at=time.monotonic())
     return items
@@ -67,7 +85,10 @@ async def delete_copy(target: dict, kept: list[dict], despite_difference: bool =
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
-            refusal = await asyncio.to_thread(_why_it_stays, target, kept, despite_difference)
+            refusal = await _on_disk(_why_it_stays, target, kept, despite_difference)
+        except TimeoutError:
+            refusal = errs.COPY_NOT_VERIFIED
+        try:
             if refusal:
                 logger.warning("[DUPLICATES] Kept (%s): %r", refusal, path)
                 return {"error": refusal}
@@ -202,8 +223,8 @@ def _as_listed(item: dict, sources: list[dict]) -> dict:
     return {**item, "sources": numbered, "copies": len(item["sources"]), "differs_by": differs_by}
 
 
-def _with_real_copies(items: list[dict]) -> list[dict]:
-    copies = {source["path"]: _look_up(source["path"]) for item in items for source in item["sources"]}
+def _with_real_copies(items: list[dict], look_up: Callable[[str], _Copy] = _look_up) -> list[dict]:
+    copies = {source["path"]: look_up(source["path"]) for item in items for source in item["sources"]}
     listed = [_as_listed(item, _real_copies(item["sources"], copies)) for item in items]
     listed = [item for item in listed if len(item["sources"]) > 1]
 

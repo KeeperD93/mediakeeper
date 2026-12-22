@@ -913,6 +913,7 @@
     "shared": "Aussi dans un autre titre",
     "sharedWarning": "Attention : ce fichier est aussi listé sous un autre titre, qui le garde peut-être.",
     "ignoredUnread": "La liste des titres ignorés n'a pas pu être lue : les règles attendent, pour ne pas y toucher.",
+    "noAnswer": "Le serveur n'a pas répondu à temps, la suppression peut continuer. La liste a été relue : vérifiez ce qu'il reste.",
     "differs": {
       "episodes": "Attention : ces fichiers ne contiennent pas les mêmes épisodes.",
       "duration": "Attention : ces fichiers n'ont pas la même durée.",
