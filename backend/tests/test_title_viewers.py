@@ -2,7 +2,13 @@
 import pytest
 from sqlalchemy import event
 
-from services.stats import add_exclusion, get_activity_grouped, get_playback_stats, get_user_profile, hide_user
+from services.stats import (
+    add_exclusion,
+    get_activity_grouped,
+    get_playback_stats,
+    get_user_profile,
+    hide_user,
+)
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 from tests._title_viewers_helpers import FILM_URL, TICK, film_viewers, index, play
 

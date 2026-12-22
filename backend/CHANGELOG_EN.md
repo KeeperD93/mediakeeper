@@ -28,7 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Phone — administrators are told of a request to settle and of a Health problem.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
-- Portal, title page — see who watched it, how far and how often (administrators).
+- Portal — title page: see who watched it, how far and how often (administrators).
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
