@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.rate_limit import limiter, portal_user_or_ip_key
 from core.security import decode_access_token
 from api.auth import PORTAL_COOKIE_NAME
 from api.auth._csrf import ensure_csrf_cookie
@@ -86,6 +87,9 @@ async def _safe_get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
 
 
 @router.get("/me")
+# Per member: refused because of a neighbour behind the same address, a signed-in
+# member would be sent to the sign-in page.
+@limiter.limit("120/minute", key_func=portal_user_or_ip_key)
 async def portal_me(
     request: Request,
     response: Response,

@@ -54,6 +54,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
+- Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
 - Badges épinglés — deux épinglages rapprochés ne s'écrasent plus.
