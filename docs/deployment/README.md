@@ -78,6 +78,8 @@ so its pages stay up to date.
   screen never lists them.
 - A request made there stays approved once its title has arrived: marking it
   available notifies the member, so that task waits for you too.
+- A trophy, a new level and the warnings about a sign-in stay on the bell there,
+  whoever they are for: try those three on the main instance.
 - What somebody does on the copy is real too: disabling an account, deleting a
   file, or a message that notifies a member's phone. Mount the media read-only
   and give the copy a backup folder of its own.
