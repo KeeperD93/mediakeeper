@@ -2,13 +2,16 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from constants.notifications import (
     NOTIF_CHAT_MENTION,
+    NOTIF_LEVEL_UP,
     NOTIF_MAINTENANCE_STARTED,
+    NOTIF_TICKET_REPLIED,
     NOTIF_XP_BOOST_STARTED,
 )
+from models.portal.event import MKNotification
 from models.portal.push_window import PushWindow
 from models.user import User
 from services.portal import notifications as bell
@@ -49,6 +52,33 @@ async def test_a_damaged_line_costs_its_own_group_and_no_other(bench, members, c
     # Emptied all the same: it does not come back every minute.
     assert (await bench.db.scalars(select(PushWindow.waiting))).all() == [None, None]
     assert await close_windows() == 0
+
+
+@pytest.mark.parametrize("reader, kind", [(2, NOTIF_CHAT_MENTION), (0, NOTIF_LEVEL_UP)])
+async def test_a_number_given_to_another_line_meanwhile_tells_nothing(bench, members, reader, kind):
+    """To somebody else's above all: it is their correspondence."""
+    await bench.tell(members[0], NOTIF_CHAT_MENTION, BY_BOB)
+    line = MKNotification(user_id=members[reader], type=kind, payload={"from": "Dave", "level": 3})
+    bench.db.add(line)
+    await bench.db.flush()
+    await bench.db.execute(update(PushWindow).values(waiting=[line.id]))
+    await bench.db.commit()
+    bench.now += timedelta(minutes=6)
+
+    await close_windows()
+
+    assert bench.bodies == [NAMED]
+
+
+async def test_nor_does_one_a_message_was_held_back_for(bench, members):
+    alice, _, carol = members
+    await bench.tell(alice, NOTIF_TICKET_REPLIED, {"ticket_id": 1, "title": "Test Movie"})
+    await bench.db.execute(update(MKNotification).values(user_id=carol))
+    await bench.db.commit()
+
+    await bench.time_goes_by()
+
+    assert bench.got == []
 
 
 async def test_an_account_deleted_as_a_batch_leaves_costs_the_others_nothing(

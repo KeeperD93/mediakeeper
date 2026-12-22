@@ -43,6 +43,10 @@ from services.portal.push._wordings import WITHOUT_TITLE
 
 logger = logging.getLogger("mediakeeper.portal.push")
 
+# Lines of the bell, by reader and kind besides their number: a database put back from a
+# backup gives the same numbers again, to anybody.
+type _Unread = dict[tuple[int, str, int], dict]
+
 # Where a session keeps what it owes the devices until it commits.
 _PENDING_KEY = "portal_push_pending"
 
@@ -137,18 +141,18 @@ async def _deliver_later(queued: list[_Queued]) -> None:
     await asyncio.sleep(TICKET_NEWS_WINDOW_SECONDS)
     async with AsyncSessionLocal() as db:
         unread = await _unread(db, [q.row_id for q in queued])
-    if still := [q for q in queued if q.row_id in unread]:
+    if still := [q for q in queued if (q.user_id, q.kind, q.row_id) in unread]:
         await _deliver(still)
 
 
-async def _unread(db: AsyncSession, row_ids: list[int]) -> dict[int, dict]:
+async def _unread(db: AsyncSession, row_ids: list[int]) -> _Unread:
     """Of these lines, those still on the bell and not read there, each with what it says."""
     rows = await db.execute(
-        select(MKNotification.id, MKNotification.payload).where(
-            MKNotification.id.in_(row_ids), MKNotification.read.is_(False),
-        )
+        select(
+            MKNotification.user_id, MKNotification.type, MKNotification.id, MKNotification.payload,
+        ).where(MKNotification.id.in_(row_ids), MKNotification.read.is_(False))
     )
-    return {row_id: payload or {} for row_id, payload in rows.all()}
+    return {(user_id, kind, row_id): payload or {} for user_id, kind, row_id, payload in rows.all()}
 
 
 async def _deliver(queued: list[_Queued]) -> None:
@@ -289,7 +293,7 @@ async def _group_letters(db: AsyncSession, groups: list[Group], now: datetime) -
 
 
 def _left_of(
-    group: Group, audience: Audience, unread: dict[int, dict], now: datetime,
+    group: Group, audience: Audience, unread: _Unread, now: datetime,
 ) -> tuple[_Queued | None, dict[str, str] | None]:
     """The line this group goes by, and the message that counts them: no message for a line
     left alone, which says what it is, and no line when there is nobody or nothing to tell."""
@@ -298,9 +302,8 @@ def _left_of(
         for at in (group.closes_at, now)
     ):
         return None, None
-    lines = worth_sending(
-        group.kind, [unread[row_id] for row_id in group.waiting if row_id in unread],
-    )
+    theirs = [(group.user_id, group.kind, row_id) for row_id in group.waiting]
+    lines = worth_sending(group.kind, [unread[line] for line in theirs if line in unread])
     if not lines:
         return None, None
     # The group means something for as long as the line that lasts the longest.
