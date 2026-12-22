@@ -106,6 +106,15 @@ async def _imported_account(
         emby_user_id, emby_name,
     ):
         return user, profile
+    # Read again before refusing: another of their devices, or a play, may have made this very
+    # link since the first read, and the trail then tells of theirs.
+    linked = await db.scalar(
+        select(UserProfile)
+        .where(UserProfile.user_id == user.id, UserProfile.emby_user_id == emby_user_id)
+        .execution_options(populate_existing=True)
+    )
+    if linked and opens_by_link(linked, user.username):
+        return user, linked
     logger.warning("[EMBY_AUTH] Login refused: %r is not linked to this media-server user", emby_name)
     # Told apart from a wrong password, an account never let in would confirm the
     # password of anyone on the media server.
