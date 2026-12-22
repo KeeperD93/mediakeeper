@@ -1,15 +1,22 @@
 import {
   Bell,
+  Flame,
+  Medal,
   Film,
   Flag,
   ListPlus,
   Megaphone,
   MessageSquare,
+  Sparkles,
   Target,
   TicketCheck,
+  TrendingUp,
+  Trophy,
+  Zap,
 } from 'lucide-vue-next'
 import { NOTIF_TYPE } from '@/constants/notifications'
 import { localizedDate } from '@/utils/datetime'
+import { localizedNumber } from '@/utils/localizedNumber'
 
 /**
  * Lucide component used to prefix a notification row in the bell popup.
@@ -18,6 +25,12 @@ import { localizedDate } from '@/utils/datetime'
  */
 export function iconComponentForNotification(type) {
   if (!type) return Bell
+  if (type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED) return Trophy
+  if (type === NOTIF_TYPE.LEVEL_UP) return TrendingUp
+  if (type === NOTIF_TYPE.XP_BOOST_STARTED) return Zap
+  if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
+  if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
+  if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -51,10 +64,13 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.cancelled', { title: p.title || '' })
     case 'event_removed':
       return t('portal.notifications.tpl.removed', { title: p.title || '' })
-    case NOTIF_TYPE.EVENT_ROOM_OPEN:
-      return t('portal.notifications.tpl.roomOpen', { title: p.title || '' })
-    case 'event_reminder':
-      return t('portal.notifications.tpl.reminder', { title: p.title || '' })
+    case NOTIF_TYPE.EVENT_ROOM_OPEN: {
+      // Counted as it is read: the row stays in the bell long after the start.
+      const minutes = Math.ceil((new Date(p.scheduled_at) - Date.now()) / 60000)
+      return minutes > 0
+        ? t('portal.notifications.tpl.roomOpen', { title: p.title || '', minutes })
+        : t('portal.notifications.tpl.roomOpened', { title: p.title || '' })
+    }
     case NOTIF_TYPE.REQUEST_APPROVED:
       return t('portal.notifications.tpl.requestApproved', { title: p.title || '' })
     case NOTIF_TYPE.REQUEST_AVAILABLE:
@@ -66,6 +82,24 @@ export function labelForNotification(n, t) {
             reason: p.reason,
           })
         : t('portal.notifications.tpl.requestRejected', { title: p.title || '' })
+    case NOTIF_TYPE.REQUEST_SEASON_AVAILABLE:
+      return t('portal.notifications.tpl.requestSeasonAvailable', {
+        season: p.season ?? '?',
+        title: p.title || '',
+      })
+    // One title names it, several only say how many: a batch of arrivals is
+    // told in a single row.
+    case NOTIF_TYPE.LIST_ITEM_AVAILABLE:
+      return p.count > 1
+        ? t('portal.notifications.tpl.listItemsAvailable', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.listItemAvailable', { title: p.title || '' })
+    // The figure reads in the language of the app, and picks the plural form.
+    case NOTIF_TYPE.FAVORITE_GENRE_ADDED:
+      return t(
+        'portal.notifications.tpl.favoriteGenreAdded',
+        { n: localizedNumber(p.count ?? 0) },
+        p.count ?? 0,
+      )
     case NOTIF_TYPE.TICKET_CREATED:
       return t('portal.notifications.tpl.ticketCreated', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_REPLIED:
@@ -83,6 +117,29 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.listCopied')
     case NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED:
       return t('portal.notifications.tpl.listContributorAdded')
+    // The trophy's own name is an i18n key, read in the reader's language
+    // rather than frozen in the payload when it was unlocked.
+    case NOTIF_TYPE.ACHIEVEMENT_UNLOCKED:
+      return t('portal.notifications.tpl.achievementUnlocked', {
+        name: p.name_key ? t(p.name_key) : '?',
+      })
+    case NOTIF_TYPE.LEVEL_UP:
+      return t('portal.notifications.tpl.levelUp', { level: p.level ?? '?' })
+    case NOTIF_TYPE.XP_BOOST_STARTED:
+      return t('portal.notifications.tpl.xpBoostStarted', {
+        name: p.name ?? '?',
+        multiplier: p.multiplier ?? '?',
+      })
+    case NOTIF_TYPE.STREAK_AT_RISK:
+      return t('portal.notifications.tpl.streakAtRisk', { days: p.days ?? '?' })
+    case NOTIF_TYPE.LEADERBOARD_TOP3:
+      return t('portal.notifications.tpl.leaderboardTop3', { rank: p.rank ?? '?' })
+    case NOTIF_TYPE.LEADERBOARD_MONTH:
+      // The XP figure reads in the language of the app, thousands and all.
+      return t('portal.notifications.tpl.leaderboardMonth', {
+        rank: p.rank ?? '?',
+        xp: p.xp == null ? '?' : localizedNumber(p.xp),
+      })
     default:
       return n.type
   }

@@ -83,4 +83,127 @@ describe('labelForNotification', () => {
   it('still falls back to the raw type for a genuinely unknown event', () => {
     expect(labelForNotification({ type: 'totally_unknown' }, t)).toBe('totally_unknown')
   })
+
+  it('reads the trophy name as a key, in the reader of the day language', () => {
+    const spy = vi.fn(key => (key === 'portal.achievements.requester' ? 'Demandeur' : key))
+
+    labelForNotification(
+      { type: 'achievement_unlocked', payload: { name_key: 'portal.achievements.requester' } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.achievementUnlocked', {
+      name: 'Demandeur',
+    })
+  })
+
+  it('reads the XP of a month recap in the language of the app', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'leaderboard_month', payload: { rank: 7, xp: 1240 } }, spy)
+
+    const [, params] = spy.mock.calls[0]
+    expect(params.rank).toBe(7)
+    // Grouped, not a bare 1240: the figure follows the reader's language.
+    expect(String(params.xp)).not.toBe('1240')
+    expect(String(params.xp)).toMatch(/1.240/)
+  })
+
+  it('names how many days a run at stake has behind it', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'streak_at_risk', payload: { days: 12 } }, spy)
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.streakAtRisk', { days: 12 })
+  })
+
+  it('names the rank of a top three standing', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'leaderboard_top3', payload: { rank: 2 } }, spy)
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.leaderboardTop3', { rank: 2 })
+  })
+
+  it('names the boost and what it multiplies', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'xp_boost_started', payload: { name: 'Test Boost', multiplier: 2 } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.xpBoostStarted', {
+      name: 'Test Boost',
+      multiplier: 2,
+    })
+  })
+
+  it('names the level it was reached at', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'level_up', payload: { level: 12 } }, spy)
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.levelUp', { level: 12 })
+  })
+
+  it('an open room counts the minutes left as it is read, then only says it opened', () => {
+    const start = new Date('2026-01-01T21:00:00Z')
+    const row = {
+      type: 'event_room_open',
+      payload: { event_id: 3, title: 'Test Movie night', scheduled_at: start.toISOString() },
+    }
+    const readAt = minutesBefore => {
+      vi.setSystemTime(start.getTime() - minutesBefore * 60000)
+      const spy = vi.fn(key => key)
+      labelForNotification(row, spy)
+      return spy.mock.calls[0]
+    }
+    vi.useFakeTimers()
+
+    const title = 'Test Movie night'
+    expect(readAt(14.5)).toEqual(['portal.notifications.tpl.roomOpen', { title, minutes: 15 }])
+    expect(readAt(3)).toEqual(['portal.notifications.tpl.roomOpen', { title, minutes: 3 }])
+    expect(readAt(0)).toEqual(['portal.notifications.tpl.roomOpened', { title }])
+    expect(readAt(-600)).toEqual(['portal.notifications.tpl.roomOpened', { title }])
+    vi.useRealTimers()
+  })
+
+  it('a season of a requested series names the season and the title', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'request_season_available', payload: { season: 2, title: 'Test Show' } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.requestSeasonAvailable', {
+      season: 2,
+      title: 'Test Show',
+    })
+  })
+
+  it('one title of a list names it, several only say how many', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'list_item_available', payload: { title: 'Test Movie' } }, spy)
+    labelForNotification({ type: 'list_item_available', payload: { count: 4 } }, spy)
+
+    expect(spy.mock.calls).toEqual([
+      ['portal.notifications.tpl.listItemAvailable', { title: 'Test Movie' }],
+      ['portal.notifications.tpl.listItemsAvailable', { n: '4' }],
+    ])
+  })
+
+  it('a genre arrival hands the count both to read and to pick the plural', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'favorite_genre_added', payload: { count: 3 } }, spy)
+    labelForNotification({ type: 'favorite_genre_added', payload: {} }, spy)
+
+    expect(spy.mock.calls).toEqual([
+      ['portal.notifications.tpl.favoriteGenreAdded', { n: '3' }, 3],
+      ['portal.notifications.tpl.favoriteGenreAdded', { n: '0' }, 0],
+    ])
+  })
 })

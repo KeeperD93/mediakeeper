@@ -79,7 +79,7 @@ def _library(monkeypatch, *, seasons: dict[int, list[tuple[int, str | None]]],
             return None
         return {"episodes": [{"episode_number": n, "air_date": d} for n, d in episodes]}
 
-    async def emby_episodes(_db, series_id, *, present_only=False):
+    async def emby_episodes(_db, series_id, *, present_only=False, strict=False):
         assert present_only
         held = present.get(series_id, set()) if isinstance(present, dict) else present
         return {key: [] for key in held}
@@ -314,7 +314,7 @@ async def test_request_moved_meanwhile_is_left_alone(db_session, checked, monkey
     user_id = user.id
     req_id = (await _request(db_session, user_id, 7700, "tv")).id
     _library(monkeypatch, seasons={1: _aired(1)}, present={(1, 1)})
-    served = fulfill._series_request_served
+    coverage = fulfill._season_coverage
 
     async def rejected_meanwhile(db, row, series_ids, ignored):
         await db.execute(
@@ -322,9 +322,9 @@ async def test_request_moved_meanwhile_is_left_alone(db_session, checked, monkey
             .execution_options(synchronize_session="fetch")
         )
         await db.commit()
-        return await served(db, row, series_ids, ignored)
+        return await coverage(db, row, series_ids, ignored)
 
-    monkeypatch.setattr(fulfill, "_series_request_served", rejected_meanwhile)
+    monkeypatch.setattr(fulfill, "_season_coverage", rejected_meanwhile)
 
     assert await fulfill.fulfill_open_requests(db_session) == 0
     assert await _status(db_session, req_id) == "rejected"

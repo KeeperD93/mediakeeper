@@ -67,6 +67,10 @@ class MKEvent(Base):
     status          = Column(String(20), nullable=False,
                              server_default="scheduled", index=True)
     room_opened_at  = Column(DateTime(timezone=True), nullable=True)
+    # The start time the guests were last told the room was open for, empty
+    # until then. Kept as a time and not a flag: an event moved to another
+    # hour no longer matches it, and is announced again (migration 086).
+    announced_for   = Column(DateTime(timezone=True), nullable=True)
     # Server-authoritative marathon index. Bumped via the /advance
     # endpoint once every accepted participant in the room has crossed
     # the 85% threshold for ``tmdb_ids[current_step]``.

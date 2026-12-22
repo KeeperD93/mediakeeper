@@ -4,6 +4,7 @@ A notification written on the bell must reach the phones only once its
 transaction lands, exactly once per device, and never for a type no device is
 told about.
 """
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -11,7 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from constants.notifications import NOTIF_REQUEST_AVAILABLE, NOTIF_TICKET_REPLIED
+from constants.notifications import (
+    NOTIF_EVENT_ROOM_OPEN,
+    NOTIF_REQUEST_AVAILABLE,
+    NOTIF_TICKET_REPLIED,
+)
 from constants.push import FAILED, GONE, SENT, VAPID_SUBJECT_SETTING
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
@@ -110,6 +115,31 @@ async def test_every_device_of_the_reader_gets_the_message(db_session, reader, m
     payload = send.await_args.kwargs["payload"]
     assert payload["url"] == "/portal/media/movie/12345"
     assert "Test Movie" in payload["body"]
+    assert send.await_args.kwargs["expires_in"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_reminder_is_handed_over_with_the_time_it_has_left(
+    db_session, reader, monkeypatch
+):
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    send = AsyncMock(return_value=SENT)
+    monkeypatch.setattr(_dispatch, "send_to_device", send)
+
+    def reminder(minutes: float) -> _dispatch._Queued:
+        start = datetime.now(UTC) + timedelta(minutes=minutes)
+        return _dispatch._Queued(
+            user_id=reader.id,
+            kind=NOTIF_EVENT_ROOM_OPEN,
+            payload={"event_id": 3, "title": "Test Movie night", "scheduled_at": start.isoformat()},
+        )
+
+    await _dispatch._deliver([reminder(-1)])
+    send.assert_not_awaited()
+
+    await _dispatch._deliver([reminder(4)])
+    assert send.await_args.kwargs["payload"]["url"] == "/portal/rooms/3"
+    assert 230 <= send.await_args.kwargs["expires_in"] <= 240
 
 
 @pytest.mark.asyncio

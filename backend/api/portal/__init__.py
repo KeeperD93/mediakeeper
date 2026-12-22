@@ -27,6 +27,9 @@ from api.portal.lists import router as lists_router
 from api.portal.lists_admin import router as lists_admin_router
 from api.portal.maintenance import router as maintenance_router
 from api.portal.news import router as news_router
+from api.portal.notification_settings import (
+    router as notification_settings_router,
+)
 from api.portal.notifications import router as notifications_router
 from api.portal.onboarding import router as onboarding_router
 from api.portal.profile_settings import (
@@ -74,6 +77,7 @@ router.include_router(featured_router)
 router.include_router(availability_router)
 router.include_router(trailers_router)
 router.include_router(notifications_router)
+router.include_router(notification_settings_router)
 router.include_router(push_router)
 router.include_router(xp_events_router)
 router.include_router(daily_digest_router)

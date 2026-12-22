@@ -49,7 +49,11 @@ async def _handler_notifications(db: AsyncSession) -> None:
 async def _handler_backup(db: AsyncSession) -> None:
     from pydantic import ValidationError
 
-    from services.backup import COMPONENTS_ADAPTER, apply_configured_retention, create_backup
+    from services.backup import (
+        COMPONENTS_ADAPTER,
+        apply_configured_retention,
+        create_backup,
+    )
     from services.settings import get_setting
 
     components_raw = await get_setting(db, "backup.auto_components") or "{}"
@@ -84,6 +88,42 @@ async def _handler_healthcheck(db: AsyncSession) -> None:
 async def _handler_subtitle_auto(db: AsyncSession) -> None:
     from services.subtitle_auto import check_and_download_new
     await check_and_download_new(db)
+
+
+async def _handler_progress_notifications(db: AsyncSession) -> None:
+    """Tell the members what their own progression owes them on a timer.
+
+    What has no instant of its own to hang on: a boost whose window opens, a
+    standing in the month's top three, the ranking of a month just closed.
+    Hourly, so a boost that starts at noon is news at noon.
+    """
+    from services.portal.progress_notifications import (
+        announce_month_recap,
+        announce_started_boosts,
+        announce_top3_entries,
+        warn_streaks_about_to_break,
+    )
+
+    await announce_started_boosts(db)
+    await announce_month_recap(db)
+    await announce_top3_entries(db)
+    await warn_streaks_about_to_break(db)
+
+
+async def _handler_library_notifications(db: AsyncSession) -> dict:
+    """Tell the members about the titles that have just landed in the library.
+
+    Reads the Emby <-> TMDB index the recent scan keeps up to date, so it asks
+    the media server nothing of its own and runs at the pace that index moves.
+    """
+    from services.portal.library_notifications import announce_library_arrivals
+    return {"told": await announce_library_arrivals(db)}
+
+
+async def _handler_event_room_opening(db: AsyncSession) -> dict:
+    """Tell the guests of an event that its cinema room has just opened."""
+    from services.portal.mk_events import announce_open_rooms
+    return {"told": await announce_open_rooms(db)}
 
 
 async def _handler_expire_users(db: AsyncSession) -> None:

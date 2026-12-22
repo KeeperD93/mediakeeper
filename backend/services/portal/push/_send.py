@@ -46,7 +46,7 @@ def _serialize(payload: dict) -> bytes:
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def _headers(endpoint: str, keys: VapidKeys) -> dict[str, str]:
+def _headers(endpoint: str, keys: VapidKeys, expires_in: int | None) -> dict[str, str]:
     return {
         "Authorization": vapid_authorization(
             endpoint,
@@ -56,18 +56,27 @@ def _headers(endpoint: str, keys: VapidKeys) -> dict[str, str]:
         ),
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        "TTL": str(PUSH_TTL_SECONDS),
-        # Normal urgency: a notification is worth waking a sleeping phone for,
-        # but not worth draining it when the screen stays off.
-        "Urgency": "normal",
+        "TTL": str(expires_in or PUSH_TTL_SECONDS),
+        # Normal urgency lets a sleeping phone take the message when it next
+        # wakes up. One that expires cannot wait for that.
+        "Urgency": "high" if expires_in else "normal",
     }
 
 
 async def send_to_device(
-    endpoint: str, *, p256dh: str, auth: str, payload: dict, keys: VapidKeys
+    endpoint: str,
+    *,
+    p256dh: str,
+    auth: str,
+    payload: dict,
+    keys: VapidKeys,
+    expires_in: int | None = None,
 ) -> str:
     """Deliver ``payload`` to one device, as one of the outcomes of
     :mod:`constants.push`.
+
+    ``expires_in`` is for a message that means nothing past that many seconds:
+    the push service drops it then, and hurries until then.
 
     No answer of a push service, and no key a browser handed over, raises here:
     the caller gets an outcome to act on. A broken instance key does raise, that
@@ -102,7 +111,7 @@ async def send_to_device(
         logger.warning("[PUSH] Unusable keys on %s: %s", log_id, exc)
         return GONE
 
-    return await _post(endpoint, sealed, _headers(endpoint, keys), log_id)
+    return await _post(endpoint, sealed, _headers(endpoint, keys, expires_in), log_id)
 
 
 async def _post(endpoint: str, sealed: bytes, headers: dict[str, str], log_id: str) -> str:
