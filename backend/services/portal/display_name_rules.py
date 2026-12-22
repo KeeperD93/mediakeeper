@@ -44,13 +44,18 @@ def _spelled(word: str) -> str:
     return r"\|?".join(shapes.get(letter, letter) for letter in word)
 
 
-# « admin » opens every admin title (administrator, administratrice…) and closes their
-# compounds (sysadmin, SUPERADMIN): it is reserved where a piece starts or ends, not
-# inside one (« Badminton »). « root » only between two cuts, so « Groot » and
-# « Rootkit » stay free. One pattern, one scan: a name can read much longer than it is.
-_RESERVED_RUN = re.compile(
-    rf"\|{_spelled('admin')}|{_spelled('admin')}\||\|{_spelled('root')}\|"
-)
+# « admin » opens every admin title and closes their compounds (sysadmin, SUPERADMIN):
+# it is reserved where a piece starts or ends, not inside one (« Badminton »), where only
+# « administr » is (« Superadministratrice »). « root » only between two cuts, so
+# « Groot » and « Rootkit » stay free. One pattern, one scan: a name can read much longer
+# than it is.
+_RESERVED_RUN = re.compile("|".join((
+    rf"\|{_spelled('admin')}", rf"{_spelled('admin')}\|",
+    _spelled("administr"), rf"\|{_spelled('root')}\|",
+)))
+# Spaces narrower than the one between two words: six-per-em, punctuation, thin, hair,
+# narrow no-break and mathematical.
+_THIN_SPACES = str.maketrans("", "", "\u2006\u2008\u2009\u200a\u202f\u205f")
 # Scripts one word may hold together: Latin letters beside Chinese, Japanese or Korean
 # (UTS 39, « highly restrictive »). The last two names are signs of Japanese writing.
 _WRITTEN_TOGETHER = (
@@ -115,8 +120,12 @@ def is_reserved_display_name(name: str) -> bool:
     """A reserved name or a look-alike of one, alone or inside the name: any run of
     neighbouring pieces between two spaces, as a sign or an emoji does not part
     words (« Admin MediaKeeper », « ITAdmin », « Root1 », « AdMinistratrice »,
-    « SUPERADMIN », « Bob Ad-min »), in Latin letters or in any drawn like them."""
-    return _holds_reserved(name) or _holds_reserved(latin_reading(name))
+    « SUPERADMIN », « Bob Ad-min »), in Latin letters or in any drawn like them. A space
+    too thin to be seen parts nothing either."""
+    return any(
+        _holds_reserved(text) or _holds_reserved(latin_reading(text))
+        for text in {name, name.translate(_THIN_SPACES)}
+    )
 
 
 def _script(letter: str) -> str:

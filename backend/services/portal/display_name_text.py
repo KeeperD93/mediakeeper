@@ -30,6 +30,22 @@ _LOOKALIKES = str.maketrans({
 _SAME_SHAPE = str.maketrans({"l": "i", "1": "i", "0": "o"})
 # Every letter Unicode knows to look like a Latin one.
 _LATIN_SHAPES = {int(cp, 16): latin for latin, cps in LOOKALIKES.items() for cp in cps.split()}
+# Other characters drawn like a letter of the reserved names, which Unicode does not list
+# as such: turned and foreign letters, currencies, geometric shapes, the signs of leet.
+_DRAWN_ALIKE = {
+    int(cp, 16): latin
+    for latin, cps in {
+        "a": "0040 0245 0250 0252 028C 15E9 20B3 2206 2227 22C0 2C6F",
+        "d": "00F0 1D06 1E9F 2202 A779 A77A",
+        "i": "0021 00A6 01C3 1D09 2336 23D0 258F 2758 30A8 30CE 3163 4E28 5DE5 FF74 FF89",
+        "n": "014A 13C1 144E 1D0E 20A6 2229 5182 51E0 AB91",
+        "o": "0277 0298 14CD 2299 25CB 25CF 25EF 2B55 3141 30ED 53E3 FF9B",
+        "r": "00AE 1D19 211E A782 A783",
+        "t": "2020 20B8 22BA 252C 315C 4E01 A786 A787",
+    }.items()
+    for cp in cps.split()
+}
+_RESERVED_SHAPES = {**_LATIN_SHAPES, **_DRAWN_ALIKE}
 
 # Blank fillers with no ink of their own (the null notehead is drawn empty): a name
 # could hide behind them.
@@ -91,11 +107,11 @@ def display_name_skeleton(name: str) -> str:
 
 
 def latin_reading(name: str) -> str:
-    """``name`` as a reader of Latin letters sees it: a letter drawn like a Latin one
-    becomes it, any other becomes « x », so it still parts what surrounds it. Wider
-    than ``display_name_skeleton``, whose own table cannot grow alone: its results
-    are stored."""
-    folded = unicodedata.normalize("NFKD", name.translate(_LATIN_SHAPES)).translate(_LATIN_SHAPES)
+    """``name`` as a reader looking for a reserved name sees it: what is drawn like a
+    Latin letter becomes it, any other letter becomes « x », so it still parts what
+    surrounds it. Wider than ``display_name_skeleton``, whose own table cannot grow
+    alone: its results are stored."""
+    folded = unicodedata.normalize("NFKD", name.translate(_RESERVED_SHAPES)).translate(_RESERVED_SHAPES)
     return "".join("x" if ch.isalpha() and not ch.isascii() else ch for ch in folded)
 
 

@@ -61,6 +61,46 @@ def test_a_name_that_reads_much_longer_is_judged_as_fast():
     assert min(timeit.repeat(lambda: is_reserved_display_name(name), number=1, repeat=5)) < 0.015
 
 
+@pytest.mark.parametrize("word, letters", [
+    ("admin", {"a": (0x20B3, 0x0245, 0x028C, 0x0252, 0x2C6F, 0x2206, 0x2227, 0x15E9, 0x40)}),
+    ("admin", {"d": (0x00F0, 0x2202, 0x1D06)}),
+    ("admin", {"i": (0x21, 0xA6, 0x01C3, 0x2758, 0x258F, 0x2336, 0x3163, 0x4E28, 0x30A8, 0xFF74, 0x30CE, 0x5DE5)}),
+    ("admin", {"n": (0x014A, 0x20A6, 0x1D0E, 0x2229, 0x51E0, 0x144E, 0x13C1)}),
+    ("root", {"r": (0xAE, 0x1D19, 0x211E)}),
+    ("root", {"o": (0x25CB, 0x25EF, 0x2B55, 0x25CF, 0x2299, 0x53E3, 0x30ED, 0x3141)}),
+    ("root", {"t": (0x2020, 0x252C, 0x20B8, 0x4E01, 0x315C)}),
+])
+def test_shapes_unicode_does_not_list_are_reserved_too(word, letters):
+    [(latin, codes)] = letters.items()
+    free = [
+        f"{code:04X}" for code in codes for form in (word, word.upper())
+        if not is_reserved_display_name(form.replace(latin, chr(code)).replace(latin.upper(), chr(code)))
+    ]
+    assert free == []
+
+
+@pytest.mark.parametrize("space", [0x2006, 0x2008, 0x2009, 0x200A, 0x202F, 0x205F])
+def test_a_space_too_thin_to_see_does_not_part_a_reserved_word(space):
+    assert is_reserved_display_name("Super Ad" + chr(space) + "min")
+    assert is_reserved_display_name("Ad" + chr(space) + "ministratrice")
+
+
+@pytest.mark.parametrize("name", [
+    "Superadministrateur", "leadministrateur", "theadministrator", "Superadministratrice",
+    "webadministration",
+])
+def test_an_admin_title_inside_a_word_is_reserved(name):
+    assert is_reserved_display_name(name)
+
+
+@pytest.mark.parametrize("name", [
+    "Bob!", "Alice@Lyon", "Zo\u00e9\u2020", "\u25cbZo\u00e9\u25cb", "\u00d3\u00f0inn", "Gu\u00f0mundur",
+    "\u014ag\u0169g\u0129", "\u5de5\u85e4", "\u4e01\u4e00", "\u30ed\u30df\u30aa", "Ad\u200amiral", "Ad Astra", "Ministre",
+])
+def test_the_same_signs_and_letters_in_other_names_stay_free(name):
+    assert not is_reserved_display_name(name)
+
+
 def test_no_letter_of_the_table_disguises_a_reserved_name():
     missed = [
         (word, code)
