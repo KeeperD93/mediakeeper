@@ -29,17 +29,17 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 # Importing ``main`` at conftest load time guarantees that every top-level
 # model file (security, healthcheck, scheduler…) is imported before
-# ``setup_db`` runs ``Base.metadata.create_all``. Without this, isolated
+# ``empty_schema`` creates the tables. Without this, isolated
 # test runs (``pytest -k single_test``) hit ``no such table`` errors
 # because ``models/__init__.py`` only re-exports the portal submodule.
 import main  # noqa: E402
 from core.security import hash_password  # noqa: E402
-from models.base import Base  # noqa: E402
 from models.portal.profile import UserProfile  # noqa: E402
 from models.user import User  # noqa: E402
 
 # Collected from here: the cheap-hash fixtures of the suite.
 from tests._bcrypt_fixtures import _cheap_bcrypt, real_gensalt  # noqa: E402,F401
+from tests._empty_schema import ConnectionWithTables  # noqa: E402
 
 
 def _without_lone_surrogates(value):
@@ -65,7 +65,7 @@ def pytest_report_to_serializable():
 _test_engine = create_async_engine(
     "sqlite+aiosqlite:///:memory:",
     echo=False,
-    connect_args={"check_same_thread": False},
+    connect_args={"check_same_thread": False, "factory": ConnectionWithTables},
 )
 
 
@@ -103,18 +103,14 @@ def workspace_tmp_path():
 
 @pytest_asyncio.fixture(autouse=True)
 async def setup_db():
-    """Create the tables before each test and drop them after."""
-    async with _test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    """Leave each test a database of its own, gone with its connection.
+
+    A new connection is needed anyway: SQLAlchemy's async adapter lock binds to
+    the first event loop that waits on it, which breaks any later test with
+    concurrent queries.
+    """
     yield
-    try:
-        async with _test_engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
-    finally:
-        # A fresh connection for the next test: SQLAlchemy's async adapter lock binds
-        # to the first event loop that waits on it, which breaks any later test with
-        # concurrent queries.
-        await _test_engine.dispose()
+    await _test_engine.dispose()
 
 
 @pytest.fixture(autouse=True)

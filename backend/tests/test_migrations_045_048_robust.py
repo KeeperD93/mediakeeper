@@ -22,54 +22,23 @@ This file asserts:
   with ``available_at IS NULL`` get ``available_at = updated_at`` after
   the upgrade.
 """
-import sys
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from alembic.config import Config
 
-from models.base import Base
-
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
+from tests._migration_helpers import alembic_db_at
 
 _PRE_045_REV = "044_playback_pause_events"
 _TARGET_REV = "048_mk_event_current_step"
 
 
-def _make_alembic_config() -> Config:
-    cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
-    return cfg
-
-
 @pytest.fixture
 def alembic_db(workspace_tmp_path, monkeypatch):
     """Bootstrap a SQLite DB at post-048 metadata, stamped at 044."""
-    backend_str = str(BACKEND_ROOT)
-    added_path = backend_str not in sys.path
-    if added_path:
-        sys.path.insert(0, backend_str)
-
-    db_path = Path(workspace_tmp_path) / "alembic_045_048.sqlite"
-    if db_path.exists():
-        db_path.unlink()
-
-    sync_url = f"sqlite:///{db_path.as_posix()}"
-    engine = sa.create_engine(sync_url, future=True)
-    Base.metadata.create_all(engine)
-
-    monkeypatch.setenv("DATABASE_URL", sync_url)
-    cfg = _make_alembic_config()
-    command.stamp(cfg, _PRE_045_REV)
-
-    try:
-        yield cfg, engine
-    finally:
-        engine.dispose()
-        if added_path:
-            sys.path.remove(backend_str)
+    with alembic_db_at(_PRE_045_REV, Path(workspace_tmp_path), monkeypatch) as db:
+        yield db
 
 
 def _columns(engine, table: str) -> set[str]:

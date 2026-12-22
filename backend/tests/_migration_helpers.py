@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
-from models.base import Base
+from tests._empty_schema import empty_schema
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,9 +16,10 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 @contextmanager
 def alembic_db_at(previous: str, tmp_dir: Path, monkeypatch) -> Iterator[tuple[Config, sa.Engine]]:
     """Yield the Alembic config and engine of a fresh database stamped at ``previous``."""
-    sync_url = f"sqlite:///{(tmp_dir / 'alembic.sqlite').as_posix()}"
+    db_path = tmp_dir / "alembic.sqlite"
+    db_path.write_bytes(empty_schema())
+    sync_url = f"sqlite:///{db_path.as_posix()}"
     engine = sa.create_engine(sync_url, future=True)
-    Base.metadata.create_all(engine)
     monkeypatch.setenv("DATABASE_URL", sync_url)
     cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))

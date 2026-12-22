@@ -7,18 +7,15 @@ the member who gives it back.
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from alembic.config import Config
 
-from models.base import Base
 from services.portal.display_name_text import display_name_key, display_name_skeleton
+from tests._migration_helpers import alembic_db_at
 
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REVISION = "077_staff_hold_their_name"
 PREVIOUS = "076_staff_owe_a_public_name"
 
@@ -34,24 +31,8 @@ CASES = [
 
 @pytest.fixture
 def alembic_db(workspace_tmp_path, monkeypatch):
-    backend_str = str(BACKEND_ROOT)
-    added = backend_str not in sys.path
-    if added:
-        sys.path.insert(0, backend_str)
-    db_path = Path(workspace_tmp_path) / "alembic_077.sqlite"
-    sync_url = f"sqlite:///{db_path.as_posix()}"
-    engine = sa.create_engine(sync_url, future=True)
-    Base.metadata.create_all(engine)
-    monkeypatch.setenv("DATABASE_URL", sync_url)
-    cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
-    command.stamp(cfg, PREVIOUS)
-    try:
-        yield cfg, engine
-    finally:
-        engine.dispose()
-        if added:
-            sys.path.remove(backend_str)
+    with alembic_db_at(PREVIOUS, Path(workspace_tmp_path), monkeypatch) as db:
+        yield db
 
 
 def _seed(engine) -> None:

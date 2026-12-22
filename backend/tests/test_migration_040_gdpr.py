@@ -11,67 +11,24 @@ shape, so 040's idempotent upgrade is a near no-op for the FK alters
 themselves but must still INSERT the five ``gdpr.*`` settings rows.
 The downgrade then reverts to the pre-040 state and is verified.
 """
-import sys
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from alembic.config import Config
 
-from models.base import Base
-
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _make_alembic_config() -> Config:
-    cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
-    return cfg
+from tests._migration_helpers import alembic_db_at
 
 
 @pytest.fixture
 def alembic_db(workspace_tmp_path, monkeypatch):
-    """Bootstrap a SQLite DB at post-040 schema, stamp it at 039.
-
-    Yields ``(cfg, engine)`` so the test can run upgrade / downgrade
-    and inspect the resulting schema. ``DATABASE_URL`` is set on the
-    monkeypatched env so ``alembic/env.py`` resolves it back to this
-    same SQLite file.
-    """
-    backend_str = str(BACKEND_ROOT)
-    added_path = backend_str not in sys.path
-    if added_path:
-        sys.path.insert(0, backend_str)
-
-    db_path = Path(workspace_tmp_path) / "alembic_040.sqlite"
-    if db_path.exists():
-        db_path.unlink()
-
-    sync_url = f"sqlite:///{db_path.as_posix()}"
-    engine = sa.create_engine(sync_url, future=True)
-    Base.metadata.create_all(engine)
-    # create_all reflects the current metadata, but this fixture stamps at 039
-    # and exercises only 040's transitions. SQLite refuses to DROP COLUMN while
-    # an index references it, so strip the index a later migration (059) puts on
-    # users.pending_deletion_at — in the real chain 059's downgrade removes it
-    # before 040's downgrade drops the column.
-    with engine.begin() as conn:
-        conn.execute(sa.text("DROP INDEX IF EXISTS ix_users_pending_deletion_at"))
-
-    monkeypatch.setenv("DATABASE_URL", sync_url)
-    cfg = _make_alembic_config()
-
-    # Pretend the chain finished at 039 — only the 040 transitions
-    # exercised here actually run alembic code.
-    command.stamp(cfg, "039_users_tokens_invalidated_at")
-
-    try:
+    with alembic_db_at("039_users_tokens_invalidated_at", Path(workspace_tmp_path), monkeypatch) as (cfg, engine):
+        # SQLite refuses to DROP COLUMN while an index references it, so strip the
+        # one a later migration (059) puts on users.pending_deletion_at: in the real
+        # chain 059's downgrade removes it before 040's drops the column.
+        with engine.begin() as conn:
+            conn.execute(sa.text("DROP INDEX IF EXISTS ix_users_pending_deletion_at"))
         yield cfg, engine
-    finally:
-        engine.dispose()
-        if added_path:
-            sys.path.remove(backend_str)
 
 
 def _gdpr_setting_keys(engine) -> list[str]:
