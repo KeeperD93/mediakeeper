@@ -18,7 +18,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password
+from core.security import external_auth_password_hash
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
@@ -135,6 +135,8 @@ async def ensure_user_for_emby_session(
         logger.info("[USER_IMPORT] no account for an identity erased at its request")
         return None
 
+    hashed_password = external_auth_password_hash()  # slow: before the lock every sign-in waits for
+
     # An Emby id a profile already holds never gets a second account. The lookup above
     # answered for every account ``playback_owner.played_by`` lets read such a play, so a
     # new one would earn from plays it can never see; and it would hand back an identity
@@ -159,7 +161,7 @@ async def ensure_user_for_emby_session(
         async with db.begin_nested():
             user = User(
                 username=emby_username,
-                hashed_password=hash_password(EXTERNAL_AUTH_PASSWORD_SENTINEL),
+                hashed_password=hashed_password,
                 is_active=True,
                 must_change_password=False,
             )

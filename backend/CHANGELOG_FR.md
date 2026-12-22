@@ -120,6 +120,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.
+- Utilisateurs — import : bien plus rapide, et plus personne n'attend pour se connecter pendant ce temps.
 - Utilisateurs — un membre créé à la main devient un compte Emby à sa connexion : XP et trophées comptent.
 - Utilisateurs — « Synchroniser les ID Emby » montre les liens à changer ou partagés et attend votre accord.
 - Utilisateurs — fenêtres sur téléphone : croix plus grande, ligne touchée qui ne reste plus éclairée.

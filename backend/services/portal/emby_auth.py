@@ -190,6 +190,7 @@ async def authenticate_emby_user(
 
     if not await hold_link(db, profile, user, emby_user_id, emby_name):
         logger.warning("[EMBY_AUTH] Login refused: %r changed hands meanwhile", username)
+        await db.commit()  # nothing to write: gives the lock back before the refusal goes out
         raise AccountNotLinked
     # A member's account made by hand in an older version says "local".
     profile.source = SOURCE_EMBY

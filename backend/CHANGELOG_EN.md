@@ -120,6 +120,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.
+- Users — import: much faster, and nobody waits to sign in meanwhile.
 - Users — a member created by hand becomes an Emby account when they sign in: XP and trophies count.
 - Users — "Sync Emby IDs" shows the links to change or shared and waits for your go-ahead.
 - Users — windows on a phone: larger close button, a tapped row no longer stays lit.

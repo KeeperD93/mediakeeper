@@ -29,7 +29,8 @@ from services.portal.gdpr_erased import is_erased
 
 async def lock_emby_links(db: AsyncSession) -> None:
     """Links change one at a time, until the commit: two at once would each find the same Emby
-    user free, and two members would share it."""
+    user free, and two members would share it. Every sign-in waits for it: nothing slow, a
+    password to hash or a call to Emby, is done while it is held."""
     await lock_until_commit(db, LOCK_EMBY_LINKS)
 
 

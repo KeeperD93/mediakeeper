@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.account_names import fold_account_name
 from core.security import (
-    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    external_auth_password_hash,
     hash_password,
     is_backoffice_admin,
 )
@@ -49,7 +49,7 @@ from .admin_users_constants import (
 from .emby_link_holders import Account, free_emby_user, load_accounts
 
 
-async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
+async def _insert_user_or_fetch(db: AsyncSession, username: str, hashed_password: str) -> User | None:
     """Idempotent ``users`` insert that survives a parallel import.
 
     Returns the row owning the username after the call, whether it
@@ -60,7 +60,7 @@ async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
     dialect_name = db.bind.dialect.name if db.bind is not None else ""
     values = {
         "username": username,
-        "hashed_password": hash_password(EXTERNAL_AUTH_PASSWORD_SENTINEL),
+        "hashed_password": hashed_password,
         "is_active": True,
         "must_change_password": False,
     }
@@ -191,6 +191,7 @@ async def import_selected_emby_users(
     created = 0
     skipped = 0
     skipped_name_taken = 0
+    hashed_password = external_auth_password_hash()  # slow: before the lock every sign-in waits for
     await lock_emby_links(db)
     erased = await load_erased_identities(db)
     held = await _names_already_held(db)
@@ -219,7 +220,7 @@ async def import_selected_emby_users(
         await free_emby_user(db, accounts, emby_id, None, trace)
 
         # Idempotent insert — survives a parallel import on the same name.
-        user = await _insert_user_or_fetch(db, emby_name)
+        user = await _insert_user_or_fetch(db, emby_name, hashed_password)
         if user is None:
             skipped += 1
             continue
