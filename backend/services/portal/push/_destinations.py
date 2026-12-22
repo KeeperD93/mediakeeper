@@ -111,6 +111,6 @@ EXPIRES_AT: Final[dict[str, str]] = {
     NOTIF_ACCESS_ENDING: "ends_at",
 }
 
-# The types another one may take the place of within moments, hence sent once that
+# The types taken back, or replaced by another, within moments, hence sent once that
 # time is over: a phone cannot be asked for a message back.
-HELD_BACK: Final[frozenset[str]] = frozenset({NOTIF_TICKET_REPLIED})
+HELD_BACK: Final[frozenset[str]] = frozenset({NOTIF_TICKET_REPLIED, NOTIF_TICKET_RESOLVED})

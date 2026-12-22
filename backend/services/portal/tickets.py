@@ -22,11 +22,15 @@ from services.portal.media_title_localize import localize_titles
 from services.portal.ticket_notifications import (
     tell_new_ticket,
     tell_ticket_answer,
+    tell_ticket_reopened,
     tell_ticket_reply,
     tell_ticket_settled,
 )
 
 logger = logging.getLogger("mediakeeper.portal.tickets")
+
+# The statuses its author hears about: the ticket is over.
+_SETTLED = frozenset({"resolved", "closed"})
 
 
 async def create_ticket(
@@ -200,12 +204,11 @@ async def update_ticket_status(
     # been GDPR-purged (FK ``SET NULL`` since migration 041); inserting
     # into ``mk_notifications`` with ``user_id=None`` would violate the
     # NOT NULL constraint there.
-    if (
-        new_status in ("resolved", "closed")
-        and previous_status != new_status
-        and ticket.user_id is not None
-    ):
-        await tell_ticket_settled(db, ticket)
+    if ticket.user_id is not None and previous_status != new_status:
+        if new_status in _SETTLED:
+            await tell_ticket_settled(db, ticket)
+        elif previous_status in _SETTLED:
+            await tell_ticket_reopened(db, ticket)
 
     await db.commit()
     return {"success": True}
