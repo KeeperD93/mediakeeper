@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
@@ -20,7 +20,7 @@ from api.portal_changelog import (
 from api.portal_changelog import (
     _parse_changelog as _parse_portal_changelog,
 )
-from constants.changelog import PORTAL_SEEN_VERSION_KEY
+from constants.changelog import PORTAL_SEEN_VERSION_KEY, SEEN_VERSION_MAX_CHARS
 from core.database import get_db
 from models.user import User
 from services.portal import daily_digest as dd_svc
@@ -155,7 +155,7 @@ async def check_new_version(
 class MarkSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    version: str = ""
+    version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
 
 
 @router.post("/seen")
@@ -269,8 +269,8 @@ async def check_combined_new_versions(
 class MarkCombinedSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    app_version: str = ""
-    portal_version: str = ""
+    app_version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
+    portal_version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
 
 
 @router.post("/combined/seen")
