@@ -6,7 +6,9 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.env_vars import MK_INSTANCE_ROLE
 from constants.notifications import NOTIF_CHAT_MENTION, NOTIF_NEWS_PUBLISHED
+from core.instance_role import unattended_work
 from services.portal import notification_timing
 from services.settings import set_setting
 from services.settings._kv import set_settings_map
@@ -168,6 +170,17 @@ async def test_an_instance_switched_off_keeps_it_for_when_it_is_back(bench, alic
     await set_settings_map(bench.db, {"portal.push.enabled": "true"})
     await bench.db.commit()
     bench.now = january(15, 10)
+    assert await bench.summaries() == 1
+
+
+async def test_a_test_instance_sends_none_on_its_own(bench, alice, monkeypatch):
+    """The phones it holds were copied from the real one. Asked for, it does."""
+    monkeypatch.setenv(MK_INSTANCE_ROLE, "preprod")
+    await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
+    bench.now = january(15, 9)
+
+    with unattended_work():
+        assert await bench.summaries() == 0
     assert await bench.summaries() == 1
 
 

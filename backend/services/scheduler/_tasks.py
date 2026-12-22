@@ -1,4 +1,6 @@
 """Task definitions — label, default interval, handler."""
+from core.instance_role import is_production_instance
+
 from ._handlers import (
     _handler_backup,
     _handler_cleanup_available_requests,
@@ -26,12 +28,16 @@ from ._handlers import (
 
 # default_sec = same duration as the former task hardcoded in main.py
 # For tasks without an equivalent (duplicates, emby_refresh): off by default
+# acts_outside = the run changes the media server, writes outside the instance's own
+# data, or tells members or Discord something. A task that only reads the library is
+# not one: the administrators it tells get the bell, never a phone (may_reach_outside).
 TASK_DEFINITIONS: dict[str, dict] = {
     "watchlist_scan": {
         "label":       "Scan Watchlist",
         "label_key":   "scheduler.tasks.watchlist_scan",
         "default_sec": 86400,   # 24h
         "default_on":  True,
+        "acts_outside": False,
         "handler":     _handler_watchlist,
         "description": "scheduler.watchlist_check",
     },
@@ -40,6 +46,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.log_cleanup",
         "default_sec": 3600,    # 1h
         "default_on":  True,
+        "acts_outside": False,
         "handler":     _handler_log_cleanup,
         "description": "scheduler.log_rotation",
     },
@@ -48,6 +55,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.notifications",
         "default_sec": 60,      # 1 min
         "default_on":  True,
+        "acts_outside": True,
         "handler":     _handler_notifications,
         "description": "scheduler.notifications",
     },
@@ -56,6 +64,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.duplicates_scan",
         "default_sec": 86400,
         "default_on":  False,
+        "acts_outside": False,
         "handler":     _handler_duplicates,
         "description": "scheduler.duplicates",
     },
@@ -64,6 +73,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.emby_refresh",
         "default_sec": 3600,
         "default_on":  False,
+        "acts_outside": True,
         "handler":     _handler_emby_refresh,
         "description": "scheduler.library_scan",
     },
@@ -72,6 +82,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.backup_auto",
         "default_sec": 86400,
         "default_on":  False,
+        "acts_outside": True,
         "handler":     _handler_backup,
         "description": "scheduler.backup",
     },
@@ -81,6 +92,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 300,     # 5 min, the pace of the recent Emby scan
                                 # that indexes new titles.
         "default_on":  True,
+        "acts_outside": True,
         "handler":     _handler_fulfill_requests,
         "description": "scheduler.fulfill_requests",
     },
@@ -91,6 +103,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 86400,   # 24h
         "default_on":  True,    # Gated by ``requests.auto_cleanup_days``:
                                 # harmless when 0 (early return, no query).
+        "acts_outside": False,
         "handler":     _handler_cleanup_available_requests,
         "description": "scheduler.cleanup_available_requests",
     },
@@ -99,6 +112,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.emby_recent_scan",
         "default_sec": 300,     # 5 min
         "default_on":  True,
+        "acts_outside": False,
         "handler":     _handler_emby_recent_scan,
         "description": "scheduler.emby_recent_scan",
     },
@@ -107,6 +121,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.emby_full_scan",
         "default_sec": 7200,    # 2h
         "default_on":  True,
+        "acts_outside": False,
         "handler":     _handler_emby_full_scan,
         "description": "scheduler.emby_full_scan",
     },
@@ -115,6 +130,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.healthcheck_scan",
         "default_sec": 86400,
         "default_on":  False,
+        "acts_outside": False,
         "handler":     _handler_healthcheck,
         "description": "scheduler.healthcheck",
     },
@@ -123,6 +139,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "label_key":   "scheduler.tasks.subtitle_auto",
         "default_sec": 300,     # 5 min
         "default_on":  False,
+        "acts_outside": True,
         "handler":     _handler_subtitle_auto,
         "description": "scheduler.subtitle_auto",
     },
@@ -132,6 +149,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 900,     # 15 min — short enough to feel automatic
                                 # without flooding Emby with policy PATCHs.
         "default_on":  True,    # Security-critical: ON by default.
+        "acts_outside": True,
         "handler":     _handler_expire_users,
         "description": "scheduler.expire_users",
     },
@@ -141,6 +159,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 86400,   # 24h
         "default_on":  True,    # No-op when the rejected bin is empty — a report
                                 # only lands there after an admin rejects it.
+        "acts_outside": False,
         "handler":     _handler_feedback_purge,
         "description": "scheduler.feedback_purge",
     },
@@ -150,6 +169,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 86400,   # 24h
         "default_on":  True,    # Gated by ``gdpr.enabled``: harmless
                                 # when off (early return, no query).
+        "acts_outside": False,
         "handler":     _handler_gdpr_purge,
         "description": "scheduler.gdpr_purge",
     },
@@ -161,6 +181,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_on":  True,    # Gated: scheduled run fires once a day, no-op
                                 # when disabled via quota.auto.enabled or with
                                 # no auto rows.
+        "acts_outside": False,
         "handler":     _handler_quota_recompute,
         # Daily cadence: the hourly interval tick fires the engine at most once
         # per local calendar day (first tick after midnight) — drift-proof vs
@@ -174,6 +195,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 3600,    # Hourly: a boost that opens at noon is news
                                 # at noon, not at the next midnight.
         "default_on":  True,
+        "acts_outside": True,
         "handler":     _handler_progress_notifications,
         "description": "scheduler.progress_notifications",
     },
@@ -183,6 +205,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 300,     # 5 min, the pace of the recent Emby scan that
                                 # indexes new titles: nothing to read faster.
         "default_on":  True,
+        "acts_outside": True,
         "handler":     _handler_library_notifications,
         "description": "scheduler.library_notifications",
     },
@@ -192,6 +215,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 60,      # Every minute: the reminder is due at a set
                                 # time, a quarter of an hour before the start.
         "default_on":  True,
+        "acts_outside": True,
         "handler":     _handler_event_room_opening,
         "description": "scheduler.event_room_opening",
     },
@@ -212,6 +236,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_sec": 300,     # 5 min: what falls due at a set time is told
                                 # within minutes, and an idle pass costs little.
         "default_on":  True,
+        "acts_outside": True,
         "handler":     _handler_portal_announcements,
         "description": "scheduler.portal_announcements",
     },
@@ -222,7 +247,16 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_on":  False,   # Opt-in: no automatic purge until the
                                 # admin sets a schedule, the disk has
                                 # no size cap by design.
+        "acts_outside": False,
         "handler":     _handler_clear_image_cache,
         "description": "scheduler.clear_image_cache",
     },
 }
+
+
+def held_back(key: str) -> bool:
+    """Whether this task only runs here once an administrator confirms it.
+
+    Never on a production instance. A task that does not say what it does is held.
+    """
+    return not is_production_instance() and TASK_DEFINITIONS.get(key, {}).get("acts_outside", True)

@@ -23,6 +23,7 @@ from constants.notifications import (
     SITUATIONS,
 )
 from core.datetimes import assume_utc
+from core.instance_role import may_reach_outside
 from models.portal.event import MKNotification
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
@@ -97,7 +98,9 @@ async def _write(
 
 async def send_due_summaries(db: AsyncSession) -> int:
     """Send theirs to the members whose hour has come: once a day at most, and nothing to
-    whom nothing happened."""
+    whom nothing happened. A test instance writes none on its own."""
+    if not may_reach_outside():
+        return 0
     now = datetime.now(UTC)
     zone = await get_instance_zone(db)
     due = await due_for_summary(db, now, zone)

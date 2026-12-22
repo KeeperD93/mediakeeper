@@ -1,12 +1,10 @@
 """The one message several notifications of a situation leave as, their window over."""
-from dataclasses import dataclass
 from typing import Final
 
 from services.portal.push._destinations import BELL_PAGE
 from services.portal.push._messages import (
     FALLBACK_LANGUAGE,
     message_for,
-    payload_for,
     seconds_left,
 )
 
@@ -17,29 +15,17 @@ AND_MORE: Final[dict[str, str]] = {
 }
 
 
-@dataclass(frozen=True, slots=True)
-class Grouped:
-    """The message, and the one of the lines behind it that means something the longest."""
-
-    message: dict[str, str]
-    lasting: dict
-
-
-def as_one(kind: str, language: str, bell_payloads: list[dict]) -> Grouped | None:
-    """How many of these still mean something, over the bell that lists them: one alone
-    says what it is, and none says nothing."""
+def worth_sending(kind: str, bell_payloads: list[dict]) -> list[dict]:
+    """Of these, those that still mean something, the one that will the longest last."""
 
     def left(payload: dict) -> float:
         seconds = seconds_left(kind, payload)
         return float("inf") if seconds is None else seconds
 
-    lines = [payload for payload in bell_payloads if left(payload) > 0]
-    if not lines:
-        return None
-    lasting = max(lines, key=left)
-    if len(lines) == 1:
-        message = payload_for(kind, language, lasting)
-        return Grouped(message, lasting) if message else None
+    return sorted((payload for payload in bell_payloads if left(payload) > 0), key=left)
+
+
+def and_more(kind: str, language: str, count: int) -> dict[str, str]:
+    """How many there are, over the bell that lists them."""
     more = AND_MORE.get(language) or AND_MORE[FALLBACK_LANGUAGE]
-    message = message_for(kind, language, url=BELL_PAGE)
-    return Grouped(message | {"body": more.format(count=len(lines))}, lasting)
+    return message_for(kind, language, url=BELL_PAGE) | {"body": more.format(count=count)}

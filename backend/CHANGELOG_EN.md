@@ -30,6 +30,7 @@ This section intentionally has no date so it is not shown to users.
 - Issues — a member's reply on their ticket lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
+- Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -56,6 +57,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
 - Appearance — saving it no longer clears your portal choices (compact view, digest already seen) or your language.
+- Scheduler — a task cut short by a stop no longer stays "running": it can be launched again.
 - Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.

@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.env_vars import MK_INSTANCE_ROLE
 from constants.notifications import (
     NOTIF_CHAT_MENTION,
     NOTIF_EVENT_INVITATION,
@@ -14,6 +15,7 @@ from constants.notifications import (
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_REQUEST_AVAILABLE,
 )
+from core.instance_role import unattended_work
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.portal.push_window import PushWindow
@@ -112,15 +114,16 @@ async def test_what_was_read_or_taken_off_the_bell_meanwhile_no_longer_counts(be
 
 
 async def test_an_event_begun_meanwhile_is_not_counted_either(bench, alice):
+    """And one left alone keeps off a locked screen what a message on its own would."""
     def invitation(minutes: int) -> dict:
         start = bench.now + timedelta(minutes=minutes)
-        return {"event_id": minutes, "title": f"Test {minutes}", "from": "Bob",
+        return {"event_id": minutes, "title": "Test Movie night", "from": f"Bob {minutes}",
                 "scheduled_at": start.isoformat()}
 
     for minutes in (60, 2, 90):
         await bench.tell(alice, NOTIF_EVENT_INVITATION, invitation(minutes))
     await bench.time_goes_by()
-    assert bench.bodies == ["Bob vous invite : Test 60", "Bob vous invite : Test 90"]
+    assert bench.bodies == ["Bob 60 vous invite.", "Bob 90 vous invite."]
 
     for minutes in (60, 2, 90, 80):
         await bench.tell(alice, NOTIF_EVENT_INVITATION, invitation(minutes))
@@ -159,6 +162,24 @@ async def test_only_the_lines_let_out_are_counted_not_what_else_the_bell_holds(b
     await bench.time_goes_by()
 
     assert bench.bodies == [NAMED, NAMED]
+
+
+async def test_what_a_test_instance_writes_on_its_own_never_joins_a_group(
+    bench, alice, monkeypatch,
+):
+    """Settled as each line is written: the group only leaves minutes later."""
+    monkeypatch.setenv(MK_INSTANCE_ROLE, "dev")
+    with unattended_work():
+        await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
+    assert (await bench.db.scalars(select(PushWindow))).all() == []
+
+    for unattended in (False, False, True, False, True):
+        with unattended_work(unattended):
+            await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
+    with unattended_work():
+        await bench.time_goes_by()
+
+    assert bench.bodies == [NAMED, "Et 2 autres, à retrouver dans la cloche."]
 
 
 async def test_a_restart_loses_nothing_of_what_was_waiting(bench, alice):

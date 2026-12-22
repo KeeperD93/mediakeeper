@@ -15,10 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import env_vars
 from constants.push import (
+    PUSH_ENABLED_SETTING,
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
     VAPID_SUBJECT_SETTING,
 )
+from services.portal.admin_settings import get_portal_flag
 from services.portal.push._crypto import b64url_encode, generate_key_pair
 from services.settings._kv import get_setting, get_settings_map, set_settings_map
 
@@ -68,6 +70,24 @@ async def read_keys(db: AsyncSession) -> VapidKeys | None:
         public_raw=public,
         subject=_subject(stored.get(VAPID_SUBJECT_SETTING, "")),
     )
+
+
+async def ready_keys(db: AsyncSession) -> VapidKeys | None:
+    """This instance's keys, or ``None`` when it cannot or must not send.
+
+    The one answer to "can a message leave this instance": the administrator's
+    switch, a key pair, and a contact to sign with. Never generates a pair: an
+    instance no browser asked yet has no device to send to either.
+    """
+    if not await get_portal_flag(db, PUSH_ENABLED_SETTING):
+        return None
+    keys = await read_keys(db)
+    if keys is None:
+        return None
+    if not keys.subject:
+        logger.warning("[PUSH] No contact set and no portal origin: nothing sent")
+        return None
+    return keys
 
 
 async def ensure_keys(db: AsyncSession) -> VapidKeys:

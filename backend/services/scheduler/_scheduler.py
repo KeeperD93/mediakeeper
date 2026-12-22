@@ -7,11 +7,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from core.datetimes import assume_utc
+from core.instance_role import (
+    TEST_ROLES,
+    instance_role,
+    is_production_instance,
+    unattended_work,
+)
 from models.scheduler_task import SchedulerTask, TaskStatus
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
 from ._progress import clear_progress, update_progress
-from ._tasks import TASK_DEFINITIONS
+from ._tasks import TASK_DEFINITIONS, held_back
 
 logger = logging.getLogger("mediakeeper.scheduler")
 
@@ -49,13 +55,15 @@ class Scheduler:
     def is_task_running(self, key: str) -> bool:
         return key in self._running_tasks
 
-    def _launch(self, key: str) -> None:
+    def _launch(self, key: str, *, confirmed: bool = False) -> None:
         """Start a run and hold its reference until it ends.
 
         A task referenced by nothing can be collected while it runs, so a
-        scheduled run would vanish without a trace.
+        scheduled run would vanish without a trace. ``confirmed`` when an
+        administrator accepted what this run does outside the instance.
         """
-        task = asyncio.create_task(self._run_task(key))
+        with unattended_work(not confirmed):
+            task = asyncio.create_task(self._run_task(key))
         self._launched.add(task)
         task.add_done_callback(self._launched.discard)
 
@@ -119,7 +127,10 @@ class Scheduler:
         replaces it with a short retry delay; a success that ends a failure
         streak restores the interval. A success with no streak behind it
         leaves the timer alone, so a manual run never shifts a schedule.
+        A held back task has no schedule: it never runs again on its own.
         """
+        if held_back(key):
+            return
         now = asyncio.get_event_loop().time()
         interval = self._config.get(key, {}).get("interval_sec", 86400)
         if error:
@@ -135,10 +146,12 @@ class Scheduler:
             logger.info("[scheduler] %s recovered, next run in %.1fh", key, interval / 3600)
 
     async def _reload_config(self) -> None:
-        """Reload configuration from the DB."""
+        """Reload configuration from the DB, without the tasks held back here:
+        nothing but the configuration schedules a run."""
         try:
             async with AsyncSession(self._engine, expire_on_commit=False) as db:
-                self._config = await _load_tasks(db)
+                tasks = await _load_tasks(db)
+            self._config = {key: cfg for key, cfg in tasks.items() if not held_back(key)}
         except Exception as e:
             logger.error("[scheduler] Error reloading config: %s", e)
 
@@ -195,8 +208,25 @@ class Scheduler:
             return True
         return self._cadence_last_date.get(key) != today
 
+    @staticmethod
+    def _log_instance_role() -> None:
+        """Say in the log which tasks this instance leaves to its administrators."""
+        if is_production_instance():
+            return
+        role = instance_role()
+        if role not in TEST_ROLES:
+            logger.warning(
+                "[scheduler] MK_INSTANCE_ROLE=%s is not a known role (production, %s): "
+                "taken for a test instance", role, ", ".join(TEST_ROLES),
+            )
+        logger.info(
+            "[scheduler] Test instance (%s): these tasks only run when an administrator "
+            "launches them: %s", role, ", ".join(filter(held_back, TASK_DEFINITIONS)),
+        )
+
     async def run(self) -> None:
         """Main scheduler loop."""
+        self._log_instance_role()
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _ensure_tasks_exist(db)
         await self._reload_config()
@@ -286,7 +316,9 @@ class Scheduler:
                 )
                 continue
             logger.info("[scheduler] force-run launching: %s", key)
-            self._launch(key)
+            # The API only takes the click on a held back task once confirmed. A click
+            # on another task accepted nothing: what it does outside stays blocked.
+            self._launch(key, confirmed=held_back(key))
 
 
 # Global instance — initialized in main.py

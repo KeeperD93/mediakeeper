@@ -40,7 +40,7 @@ from services.portal.push._messages import (
     payload_for,
     seconds_left,
 )
-from services.portal.push._wordings import OTHERWISE
+from services.portal.push._wordings import OTHERWISE, TEXTS, WITHOUT_TITLE
 
 EXPECTED_LANGUAGES = {"fr", "en"}
 FRONT = Path(__file__).resolve().parents[2] / "frontend/src"
@@ -187,6 +187,32 @@ def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(la
     assert "Test reason" not in str(_sent(kinds_of.NOTIF_REQUEST_REJECTED, language))
     assert "Test text" not in str(_sent(kinds_of.NOTIF_ADMIN_MESSAGE, language))
     assert "Test Show" not in str(_sent(NOTIF_HEALTH_PROBLEM, language))
+
+
+def test_every_title_but_the_administration_s_own_can_be_left_out():
+    from_the_administration = {kinds_of.NOTIF_NEWS_PUBLISHED, kinds_of.NOTIF_ADMIN_MESSAGE}
+    naming = {way for way, words in TEXTS.items() if "{title}" in words["fr"][1]}
+
+    assert set(WITHOUT_TITLE) == naming - from_the_administration
+    for words in WITHOUT_TITLE.values():
+        assert set(words) == EXPECTED_LANGUAGES
+        assert words["fr"] != words["en"]
+
+
+@pytest.mark.parametrize("language", sorted(EXPECTED_LANGUAGES))
+@pytest.mark.parametrize("kind", sorted(WITHOUT_TITLE))
+def test_a_secret_title_is_left_out_and_the_rest_stays(kind, language):
+    said = payload_for(kind, language, PAYLOADS[kind])
+    unsaid = payload_for(kind, language, PAYLOADS[kind], secret_title=True)
+
+    assert "Test Movie" in said["body"]
+    assert "Test Movie" not in str(unsaid) and "{" not in unsaid["body"]
+    assert (unsaid["title"], unsaid["url"]) == (said["title"], said["url"])
+
+
+def test_a_secret_title_still_says_who_invites():
+    message = payload_for(NOTIF_EVENT_INVITATION, "fr", INVITATION, secret_title=True)
+    assert message["body"] == "Bob vous invite."
 
 
 def test_every_message_opens_a_page_the_front_has():

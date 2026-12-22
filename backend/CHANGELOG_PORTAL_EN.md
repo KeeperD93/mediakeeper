@@ -30,6 +30,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — signing out stops them on that device; they resume there when you sign back in.
 - Notifications — another account signs in on the device: those of the one before stop there.
 - Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
+- Notifications — locked screen: never the title of a public movie night nor an adult title.
 - Notifications — coming one after the other, they reach your phone as one.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
 - Personal data — the export includes your notification choices.

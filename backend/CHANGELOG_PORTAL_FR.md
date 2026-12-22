@@ -32,6 +32,7 @@ utilisateurs.
 - Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
 - Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
+- Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
 - Données personnelles — l'export inclut tes choix de notifications.

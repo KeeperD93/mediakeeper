@@ -51,6 +51,43 @@ minutes after 3 failures in 5 minutes. Emby also locks an account by
 itself after a few failures, for about a minute: during that time even
 the right password is refused. No setting needs changing.
 
+## A second instance to try things on
+
+A dev or preprod instance usually starts from a copy of the main one's
+database, so it inherits its schedule, its access end dates and the phones
+registered on it. Tell it that it is a copy, in the `environment:` section of
+its own compose file:
+
+```yaml
+environment:
+  - MK_INSTANCE_ROLE=preprod # or dev, or test
+```
+
+Then run `docker compose up -d` again. On its own, that instance no longer
+disables an account on Emby, refreshes the library, downloads subtitles,
+writes a backup, posts to Discord or notifies the members. It still reads Emby,
+so its pages stay up to date.
+
+- The main instance needs nothing: without the variable, or with an empty one,
+  an instance is `production`.
+- Any other word, a typo included, counts as a test instance.
+- A banner names the role at the top of the administration, and **Settings →
+  Scheduler** shows the tasks that do not start on their own, with their
+  settings locked. **Run now** still works on them, after a confirmation, and
+  then acts for real. The Discord announcements are held back too, but that
+  screen never lists them.
+- A request made there stays approved once its title has arrived: marking it
+  available notifies the member, so that task waits for you too.
+- The daily summary a member picked for their phone does not leave that instance on
+  its own either, nor do the grouped notifications a restart left waiting.
+- A trophy, a new level and the warnings about a sign-in stay on the bell there,
+  whoever they are for: try those three on the main instance.
+- What somebody does on the copy is real too: disabling an account, deleting a
+  file, or a message that notifies a member's phone. Mount the media read-only
+  and give the copy a backup folder of its own.
+- The alerts of [`MK_DISCORD_ALERT_WEBHOOK`](../operations/monitoring.md) keep
+  going out: leave it empty on the copy if you do not want them.
+
 The TLS deployment guide at [../operations/tls-deployment.md](../operations/tls-deployment.md)
 covers cross-cutting concerns (HSTS, Secure cookies, CSP mode) that
 apply across every stack.
