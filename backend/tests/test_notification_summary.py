@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.notifications import (
     FAMILY_ORDER,
     NOTIF_CHAT_MENTION,
+    NOTIF_EVENT_MODIFIED,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_PORTAL_VERSION,
     NOTIF_REQUEST_AVAILABLE,
@@ -131,6 +132,18 @@ async def test_nothing_new_sends_nothing_and_is_not_asked_again_that_day(bench, 
     assert await bench.summaries() == 1
     # What waits unread is the whole of it, as the bell shows it.
     assert bench.bodies == ["Non lues dans la cloche : le chat (2)"]
+
+
+async def test_a_kind_the_settings_do_not_list_makes_no_summary_and_no_empty_one(bench, alice):
+    await bench.tell(alice, NOTIF_EVENT_MODIFIED, {"event_id": 3, "title": "Test Movie night"})
+    bench.now = january(15, 9)
+    assert await bench.summaries() == 0
+
+    await bench.tell(alice, NOTIF_EVENT_MODIFIED, {"event_id": 3, "title": "Test Movie night"})
+    await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
+    bench.now = january(16, 9)
+    assert await bench.summaries() == 1
+    assert bench.bodies == ["Non lues dans la cloche : le chat (1)"]
 
 
 async def test_what_was_read_is_not_told_again(bench, alice):

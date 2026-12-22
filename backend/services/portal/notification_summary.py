@@ -59,10 +59,11 @@ async def _unread(
         .where(MKNotification.user_id == user_id, MKNotification.read.is_(False))
         .group_by(MKNotification.type)
     )).all()
+    # A kind the settings do not list has no family to go by: the bell alone tells it.
+    rows = [row for row in rows if row.type in SITUATIONS]
     counted: Counter[str] = Counter()
     for kind, count, _ in rows:
-        if kind in SITUATIONS:
-            counted[SITUATIONS[kind].family] += count
+        counted[SITUATIONS[kind].family] += count
     fresh = {kind for kind, _, last in rows if assume_utc(last) >= since}
     return {family: counted[family] for family in FAMILY_ORDER if family in counted}, fresh
 
