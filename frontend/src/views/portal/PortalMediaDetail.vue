@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
 import { useTrailer } from '@/composables/portal/useTrailer'
@@ -113,18 +113,12 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { apiGet, apiPost } = useApi()
-const { trailer, resolve: resolveTrailer, clear: clearTrailer } = useTrailer()
+const { trailer, resolve: resolveTrailer } = useTrailer()
 const { checkAvailability, getAvailability } = useAvailability()
 const { checkStatus: checkRequestStatus, getStatus, markRequested } = useRequestStatus()
 const { presentRequestResult } = usePortalRequestFeedback()
 const { profile, ui } = usePortalAuth()
-const {
-  directorFilmo,
-  actorFilmo,
-  collection,
-  load: loadExtras,
-  reset: resetExtras,
-} = useDetailExtras()
+const { directorFilmo, actorFilmo, collection, load: loadExtras } = useDetailExtras()
 
 const media = ref(null)
 const trailerOpen = ref(false)
@@ -272,12 +266,6 @@ function goToDetail(item) {
 }
 
 async function loadMedia() {
-  media.value = null
-  trailerOpen.value = false
-  activeTab.value = 'overview'
-  resetExtras()
-  clearTrailer()
-
   const { type, id } = route.params
   const res = await apiGet(`/api/portal/catalog/detail/${type}/${id}`).catch(() => null)
   if (!res) return
@@ -305,8 +293,6 @@ async function loadMedia() {
     await Promise.all([checkAvailability(extraItems), checkRequestStatus(extraItems)])
   }
 }
-
-watch(() => route.params.id, loadMedia)
 
 onMounted(loadMedia)
 </script>

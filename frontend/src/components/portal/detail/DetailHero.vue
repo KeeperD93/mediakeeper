@@ -120,7 +120,8 @@
 
         <div class="dh-foot">
           <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
-          <TitleViewers :media="media" />
+          <!-- Keyed: the faces of one title never stay on another. -->
+          <TitleViewers :key="`${media.media_type}-${media.tmdb_id}`" :media="media" />
         </div>
       </div>
     </div>

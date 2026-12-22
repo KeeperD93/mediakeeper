@@ -94,3 +94,26 @@ describe('DetailHero runtime', () => {
     expect(w.find('.vmd2-facts').text()).toBe(label)
   })
 })
+
+describe('DetailHero viewers', () => {
+  it('starts over for each title, a film and a series of the same number included', async () => {
+    const opened = []
+    const TitleViewers = {
+      props: ['media'],
+      setup: ({ media }) => void opened.push(`${media.media_type} ${media.tmdb_id}`),
+      template: '<i />',
+    }
+    const film = { title: 'Film', media_type: 'movie', tmdb_id: 100 }
+    const w = mount(DetailHero, {
+      props: { media: film },
+      global: { stubs: { PremiumRibbon: true, TitleViewers } },
+    })
+    // The same title, reported as adult meanwhile: the faces stay.
+    await w.setProps({ media: { ...film, is_adult: true } })
+    expect(opened).toEqual(['movie 100'])
+
+    await w.setProps({ media: { ...film, media_type: 'tv' } })
+    await w.setProps({ media: { ...film, tmdb_id: 200 } })
+    expect(opened).toEqual(['movie 100', 'tv 100', 'movie 200'])
+  })
+})

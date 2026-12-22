@@ -136,3 +136,60 @@ for (const [width, height] of [
     })
   })
 }
+
+test('a title that answers late never lands on another one, nor its faces', async ({ page }) => {
+  const ALICE = { ...VIEWERS[1], display_name: 'Alice' }
+  const BOB = { ...VIEWERS[2], display_name: 'Bob' }
+  const NEXT = { ...FILM, id: 54321, tmdb_id: 54321, title: 'Other Movie' }
+  let answerNext
+  const nextAsked = new Promise(resolve => (answerNext = resolve))
+  const at = (name, pathname, handler) => ({
+    name,
+    match: url => url.pathname === pathname,
+    handler,
+  })
+  await mockAuthenticatedPortal(page, {
+    profile: { ...ADMIN_VIEWER_PROFILE, language: 'en' },
+    extraOverrides: [
+      at(
+        'detail',
+        '/api/portal/catalog/detail/movie/12345',
+        jsonResponse({ ...FILM, recommendations: [NEXT] }),
+      ),
+      at('next', '/api/portal/catalog/detail/movie/54321', async route => {
+        await nextAsked
+        return jsonResponse(NEXT)(route)
+      }),
+      at('viewers', VIEWERS_ROUTE, jsonResponse({ viewers: [ALICE], episodes_available: null })),
+      at(
+        'next-viewers',
+        '/api/portal/catalog/viewers/movie/54321',
+        jsonResponse({ viewers: [BOB], episodes_available: null }),
+      ),
+      at('trailer', '/api/portal/trailers/resolve', jsonResponse(null)),
+      at('availability', '/api/portal/availability', jsonResponse({ results: {} })),
+      at('request-status', '/api/portal/requests/batch-status', jsonResponse({ results: {} })),
+    ],
+  })
+  await page.goto('/portal/media/movie/12345')
+  await page.getByText('See also').first().click()
+  await page
+    .locator('.vmd2-similar-wrap .mk-mediacard')
+    .first()
+    .click({ position: { x: 20, y: 20 } })
+  await page.waitForURL('**/movie/54321')
+  await page.goBack()
+  await page.waitForURL('**/movie/12345')
+
+  const late = page.waitForResponse('**/detail/movie/54321')
+  answerNext()
+  await late
+
+  const film = page.locator('.vmd2-title')
+  await expect(film).toHaveText('Test Movie')
+  await page.locator('.tvp').click()
+  const dialog = page.getByRole('dialog', { name: 'Who watched this title?' })
+  await expect(dialog.getByText('Test Movie')).toBeVisible()
+  await expect(dialog.getByText('Alice')).toBeVisible()
+  await expect(film).toHaveText('Test Movie')
+})

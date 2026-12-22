@@ -13,17 +13,7 @@ export function useDetailExtras() {
   const actorFilmo = ref({ items: [] })
   const collection = ref(null)
 
-  function reset() {
-    directorFilmo.value = { items: [] }
-    actorFilmo.value = { items: [] }
-    collection.value = null
-  }
-
   async function load(media) {
-    if (!media) {
-      reset()
-      return
-    }
     const directorId = media.directors?.[0]?.id
     const actorId = media.cast?.[0]?.id
     const collectionId = media.collection?.id
@@ -46,5 +36,5 @@ export function useDetailExtras() {
       collection.value = { ...col, items: (col.items || []).filter(i => !isSameAsCurrent(i)) }
   }
 
-  return { directorFilmo, actorFilmo, collection, load, reset }
+  return { directorFilmo, actorFilmo, collection, load }
 }
