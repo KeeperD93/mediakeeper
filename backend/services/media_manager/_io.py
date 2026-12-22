@@ -1,20 +1,17 @@
-"""Asynchronous filesystem operations — portable move / delete."""
-import os
-import stat
+"""Asynchronous filesystem operations — portable delete."""
 import asyncio
-import shutil
+import errno
 import logging
+import os
+import shutil
+import stat
 from pathlib import Path
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
-
-def _same_device(p1: Path, p2: Path) -> bool:
-    """Check whether two paths share the same filesystem device."""
-    try:
-        return os.stat(p1).st_dev == os.stat(p2).st_dev
-    except OSError:
-        return False
+# What a NAS or a desktop writes in every folder and writes again on its own:
+# never worth keeping an emptied folder for.
+_REBUILT_BY_THE_SYSTEM = frozenset({"@eaDir", ".DS_Store", "Thumbs.db", "desktop.ini"})
 
 
 def _name_taken(path: Path) -> bool:
@@ -22,28 +19,9 @@ def _name_taken(path: Path) -> bool:
     return os.path.lexists(path)
 
 
-def _sync_move(src: str, target: str) -> None:
-    """Portable move.
-
-    - Same device -> ``os.replace()``: atomic, instant (kernel-level rename).
-    - Different devices -> ``shutil.move()`` (physical copy unavoidable).
-
-    ``os.replace()`` works on Linux, macOS and Windows.
-    """
-    src_p = Path(src)
-    target_p = Path(target)
-    dest_ref = target_p.parent if not target_p.exists() else target_p
-    if _same_device(src_p, dest_ref):
-        logger.debug("[MOVE] os.replace : %r → %r", src, target)
-        os.replace(src, target)
-    else:
-        logger.debug("[MOVE] shutil.move (cross-device) : %r → %r", src, target)
-        shutil.move(src, target)
-
-
-async def _fast_move(src: str, target: str) -> None:
-    """Async move — non-blocking for uvicorn."""
-    await asyncio.to_thread(_sync_move, src, target)
+def _is_link(path: Path) -> bool:
+    """Whether a path is only a way to another place (a Windows junction included)."""
+    return path.is_symlink() or path.is_junction()
 
 
 def _sync_delete(path: Path) -> None:
@@ -75,3 +53,26 @@ def _sync_delete(path: Path) -> None:
 async def _force_delete(path: Path) -> None:
     """Async deletion — non-blocking for uvicorn."""
     await asyncio.to_thread(_sync_delete, path)
+
+
+def _sync_remove_emptied(folder: Path) -> bool:
+    """Remove a folder everything left; ``False`` when it holds something after all."""
+    if any(p.name not in _REBUILT_BY_THE_SYSTEM for p in folder.iterdir()):
+        return False
+    for name in _REBUILT_BY_THE_SYSTEM:
+        leftover = folder / name
+        if _name_taken(leftover):
+            _sync_delete(leftover)
+    try:
+        # Never ``rmtree``: ``rmdir`` refuses when something landed there since.
+        folder.rmdir()
+    except OSError as exc:
+        if exc.errno != errno.ENOTEMPTY:
+            raise
+        return False
+    return True
+
+
+async def _remove_emptied(folder: Path) -> bool:
+    """Async removal of an emptied folder — non-blocking for uvicorn."""
+    return await asyncio.to_thread(_sync_remove_emptied, folder)

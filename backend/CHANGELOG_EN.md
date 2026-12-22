@@ -34,6 +34,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
+- Media Manager — a failed replacement or move leaves the old file and the original intact.
 - Media Manager — confirming a deletion only deletes the chosen files.
 - Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.

@@ -3,13 +3,14 @@ import asyncio
 import logging
 from pathlib import Path
 
-from ._io import _fast_move, _force_delete, _name_taken
+from ._io import _name_taken, _remove_emptied
 from ._paths import (
     _ensure_within_media_roots,
     _sanitize_name,
     _validate_name,
     _validate_path,
 )
+from ._transfer import MoveStopped, _fast_move
 from .categories import MEDIA_FOLDERS
 
 logger = logging.getLogger("mediakeeper.media_manager")
@@ -21,10 +22,6 @@ logger = logging.getLogger("mediakeeper.media_manager")
 # so a single global lock is simpler and safer than a per-directory registry.
 _rename_lock = asyncio.Lock()
 
-# What a NAS or a desktop writes in every folder and writes again on its own:
-# never worth keeping a merged folder for.
-_REBUILT_BY_THE_SYSTEM = frozenset({"@eaDir", ".DS_Store", "Thumbs.db", "desktop.ini"})
-
 
 async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
     """Merge src into dest, then delete src — only if every move succeeded.
@@ -34,7 +31,7 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
 
     Defense-in-depth: ``_ensure_within_media_roots`` validates and returns
     the resolved ``Path`` for both src and dest. All downstream filesystem
-    sinks (``is_dir``, ``samefile``, ``iterdir``, ``_force_delete``, etc.)
+    sinks (``is_dir``, ``samefile``, ``iterdir``, ``_remove_emptied``, etc.)
     operate on the *returned* ``Path`` rather than on a freshly-built
     ``Path(input_string)``. The taint flow from the user-controlled string
     is therefore broken at the function boundary via ``os.path.realpath`` +
@@ -95,6 +92,10 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
                 try:
                     await _fast_move(str(item), str(target))
                     moved += 1
+                except MoveStopped as stopped:
+                    # A name taken meanwhile is no failure: the file stays in the source.
+                    failed += stopped.code != "destination_exists"
+                    logger.warning("[MERGE] Stopped (%s): %s → %s", stopped.code, item, target)
                 except Exception as e:
                     failed += 1
                     logger.error("[MERGE] mv failed %s → %s: %s", item, target, e)
@@ -107,10 +108,8 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
             return {"error": "partial_merge_failed", "moved": moved, "failed": failed}
         # Read again rather than counted: a file that landed here while the
         # others were moving must not go away with the folder either.
-        if any(item.name not in _REBUILT_BY_THE_SYSTEM for item in src.iterdir()):
+        if not await _remove_emptied(src):
             return {"error": "merge_kept_same_names", "moved": moved}
-
-        await _force_delete(src)
 
         logger.info(
             "[MERGE] %s items merged from %s → %s", moved, src_path, dest_path,
@@ -158,8 +157,8 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
 
     # SAFETY: never merge/delete when src and dest resolve to the SAME
     # path. Renaming a folder to its own name used to trigger
-    # _merge_folder_into(src=dest) which no-op'd then _force_delete()'d
-    # the only copy on disk.
+    # _merge_folder_into(src=dest) which no-op'd then deleted the only
+    # copy on disk.
     try:
         dest_resolved = dest.resolve() if dest.exists() else dest
     except Exception:  # noqa: S110 -- best-effort resolve, fall back to non-resolved dest for the no-op check
@@ -200,9 +199,12 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
                     logger.warning("[RENAME] Destination exists: old=%s new=%s", old_path, new_name)
                     return {"error": "destination_exists"}
 
-            await asyncio.to_thread(src.rename, dest)
+            await _fast_move(str(src), str(dest))
             return {"success": True, "new_path": str(dest)}
 
+    except MoveStopped as stopped:
+        logger.warning("[RENAME] Stopped (%s): old=%s new=%s", stopped.code, old_path, new_name)
+        return {"error": stopped.code}
     except Exception:
         logger.exception("[RENAME] Failed: old=%s new=%s", old_path, new_name)
         return {"error": "rename_failed"}

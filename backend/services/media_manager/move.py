@@ -2,8 +2,9 @@
 import logging
 from pathlib import Path
 
-from ._io import _fast_move, _force_delete, _name_taken, _same_device
+from ._io import _force_delete, _name_taken
 from ._paths import _ensure_within_media_roots, _validate_name
+from ._transfer import MoveStopped, _fast_move
 from .naming import format_size
 
 logger = logging.getLogger("mediakeeper.media_manager")
@@ -100,12 +101,19 @@ def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) ->
     # Compared on the disk, not by path: replacing a file with itself deletes it.
     if src.parent.samefile(dest):
         return "already_in_folder"
-    if target in _places_taken or (not overwrite and _name_taken(dest / src.name)):
+    name_taken = _name_taken(target)
+    if target in _places_taken or (name_taken and not overwrite):
         return "destination_exists"
     # A folder holds far more than the name the user agreed to replace, down to
     # the very file being moved when that one comes from inside it.
     if target.is_dir():
         return "folder_not_replaced"
+    # Nor does a folder take the place of a file: no single step does both.
+    if name_taken and src.is_dir():
+        return "destination_exists"
+    # A link to the file being moved: replaced by it, both would be gone.
+    if target.exists() and target.samefile(src):
+        return "already_in_folder"
     return None
 
 
@@ -126,12 +134,11 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
         return {"error": "destination_not_a_directory"}
 
     try:
-        target_candidate = dest / src.name
-        target = target_candidate.resolve(strict=False)
-        try:
-            target.relative_to(dest)
-        except ValueError:
-            logger.warning("[%s] Target escape: %r", tag, target_candidate)
+        # Never resolved: a link of that name is what gets replaced, not the
+        # file it leads to. One that leads out of the roots is refused.
+        target = dest / src.name
+        if _ensure_within_media_roots(str(target)) is None:
+            logger.warning("[%s] Target escape: %r", tag, target)
             return {"error": "path_not_allowed"}
 
         # No await between this check and the place being taken: a second move
@@ -142,17 +149,15 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
             return {"error": refusal}
         _places_taken.add(target)
         try:
-            if target.exists():
-                logger.info("[%s] Deleting existing target: %r", tag, target)
-                await _force_delete(target)
-                logger.info("[%s] Target deleted OK", tag)
-            logger.info("[%s] same_device=%s | target=%r", tag, _same_device(src, dest), target)
-            await _fast_move(str(src), str(target))
+            await _fast_move(str(src), str(target), replace=overwrite)
         finally:
             _places_taken.discard(target)
         logger.info("[%s] OK : %r → %r", tag, src_path, target)
         result = {"success": True, "src": src_path, "dest": dest_folder}
         return result | {"overwritten": True} if overwrite else result
+    except MoveStopped as stopped:
+        logger.warning("[%s] Stopped (%s): %r → %r", tag, stopped.code, src_path, dest_folder)
+        return {"error": stopped.code}
     except Exception:
         logger.exception("[%s] failed", tag)
         return {"error": "move_overwrite_failed" if overwrite else "move_failed"}

@@ -6,6 +6,7 @@ disk afterwards, whatever the answer says.
 from __future__ import annotations
 
 import asyncio
+import shutil
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ import pytest
 from services import media_manager
 from services.media_manager import move as move_mod
 from services.media_manager import rename as rename_mod
-from tests._media_helpers import single_media_root
+from tests._media_helpers import files_left as _files, single_media_root, write_file as _write
 
 pytestmark = pytest.mark.asyncio
 
@@ -21,19 +22,6 @@ pytestmark = pytest.mark.asyncio
 @pytest.fixture
 def root(monkeypatch, tmp_path) -> Path:
     return single_media_root(monkeypatch, tmp_path)
-
-
-def _write(path: Path, content: str) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
-    return path
-
-
-def _files(folder: Path) -> dict[str, str]:
-    return {
-        p.relative_to(folder).as_posix(): p.read_text()
-        for p in folder.rglob("*") if p.is_file()
-    }
 
 
 @pytest.mark.parametrize("move", [media_manager.move_file, media_manager.move_file_overwrite])
@@ -92,10 +80,10 @@ async def test_two_files_of_one_name_moved_together_both_survive(root, monkeypat
     (root / "All").mkdir()
     real_move = move_mod._fast_move
 
-    async def slow_move(src: str, target: str) -> None:
+    async def slow_move(src: str, target: str, **how: bool) -> None:
         # The place is still empty when the second move looks at it.
         await asyncio.sleep(0.05)
-        await real_move(src, target)
+        await real_move(src, target, **how)
 
     monkeypatch.setattr(move_mod, "_fast_move", slow_move)
 
@@ -111,7 +99,7 @@ async def test_a_move_that_fails_gives_its_place_back(root, monkeypatch):
     movie = _write(root / "A" / "Test Movie.mkv", "only copy")
     (root / "B").mkdir()
 
-    async def refused(_src: str, _target: str) -> None:
+    async def refused(_src: str, _target: str, **_how: bool) -> None:
         raise OSError("disk full")
 
     with monkeypatch.context() as broken:
@@ -158,6 +146,26 @@ async def test_a_file_landing_during_a_merge_is_not_deleted_with_the_folder(root
         await real_move(src, target)
 
     monkeypatch.setattr(rename_mod, "_fast_move", move_while_another_lands)
+
+    result = await media_manager.apply_rename(str(root / "Old"), "New")
+
+    assert result == {"error": "merge_kept_same_names"}
+    assert _files(root) == {"New/E01.mkv": "episode 1", "Old/E02.mkv": "just landed"}
+
+
+async def test_a_file_landing_as_the_merged_folder_goes_stays(root, monkeypatch):
+    """After the last look at the folder, and before it is gone."""
+    _write(root / "Old" / "E01.mkv", "episode 1")
+    (root / "New").mkdir()
+
+    def after_a_landing(remove):
+        def land_then_remove(folder, *args, **options):
+            _write(root / "Old" / "E02.mkv", "just landed")
+            remove(folder, *args, **options)
+        return land_then_remove
+
+    monkeypatch.setattr(Path, "rmdir", after_a_landing(Path.rmdir))
+    monkeypatch.setattr(shutil, "rmtree", after_a_landing(shutil.rmtree))
 
     result = await media_manager.apply_rename(str(root / "Old"), "New")
 
