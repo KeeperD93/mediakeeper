@@ -157,6 +157,7 @@ Pour le backend, depuis la racine du dépôt :
 ```sh
 pip install -r backend/requirements-dev.txt
 python backend/scripts/ruff_baseline.py   # ruff, comparé aux remarques figées
+bandit -r backend -ll -ii --exclude backend/tests   # sécurité, rien n'est toléré
 ```
 
 Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et tolérées ; le hook de commit et la CI échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.

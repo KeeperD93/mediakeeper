@@ -157,6 +157,7 @@ For the backend, from the repository root:
 ```sh
 pip install -r backend/requirements-dev.txt
 python backend/scripts/ruff_baseline.py   # ruff, against the frozen issues
+bandit -r backend -ll -ii --exclude backend/tests   # security, nothing tolerated
 ```
 
 Issues that predate these checks are counted in `ruff-baseline.json` and tolerated; the commit hook and CI fail as soon as a file's count for a rule goes up. After fixing old issues, or moving or splitting a file, run the script with `--update` and commit the updated baseline. To sort the imports of a file: `python -m ruff check --fix --select I <file>`.

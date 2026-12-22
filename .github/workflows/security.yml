@@ -6,12 +6,14 @@ on:
     paths:
       - 'backend/**/*.py'
       - 'backend/requirements.txt'
+      - 'backend/requirements-dev.txt'
       - 'frontend/package-lock.json'
       - '.github/workflows/security.yml'
   pull_request:
     paths:
       - 'backend/**/*.py'
       - 'backend/requirements.txt'
+      - 'backend/requirements-dev.txt'
       - 'frontend/package-lock.json'
       - '.github/workflows/security.yml'
   schedule:
@@ -74,14 +76,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   bandit:
-    name: bandit (medium+, advisory)
+    name: bandit (medium+)
     runs-on: ubuntu-latest
-    # SAST findings are advisory: surfaced for review but do not block
-    # the merge. Only HIGH/CRITICAL CVEs (pip-audit + npm audit) gate
-    # the workflow. continue-on-error is set both at the job level
-    # (workflow keeps going) and at the step level (the check itself
-    # ends green in the PR UI even when findings exist).
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -90,10 +86,10 @@ jobs:
           python-version: '3.14'
 
       - name: Install bandit
-        run: python -m pip install --upgrade pip bandit
+        # The version pinned for development, so both move together.
+        run: python -m pip install --upgrade pip "$(grep '^bandit==' backend/requirements-dev.txt)"
 
       - name: Run bandit
-        continue-on-error: true
         run: bandit -r backend -ll -ii --exclude backend/tests
 
   ruff-security:
@@ -115,10 +111,8 @@ jobs:
         run: ruff check backend --isolated --select S --exclude backend/tests --output-format=github
 
   semgrep:
-    name: semgrep (p/security-audit, advisory)
+    name: semgrep (p/security-audit)
     runs-on: ubuntu-latest
-    # SAST findings are advisory: surfaced for review but do not block.
-    continue-on-error: true
     container:
       # Pinned by digest (not the implicit mutable :latest) for a reproducible,
       # tamper-evident scan container. Digest of semgrep/semgrep:latest as of
@@ -126,7 +120,18 @@ jobs:
       image: semgrep/semgrep@sha256:06938c1f365d3f67b8cedd8bc117607ae64253f88a0e768e9da9408548927dd6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit GitHub builds for a pull request, and its parents.
+          fetch-depth: 2
 
       - name: Run semgrep p/security-audit
-        continue-on-error: true
-        run: semgrep scan --config=p/security-audit --error --metrics=off backend
+        # The rules come from the registry and can change any day: a pull request only
+        # answers for what it adds, compared with the branch it targets. The other runs
+        # scan everything, and so does a pull request whose merge commit is out of reach.
+        run: |
+          # Git refuses the folder otherwise: it belongs to the runner, not to the container's user.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git rev-parse --verify --quiet HEAD^2; then
+            set -- --baseline-commit=HEAD^1
+          fi
+          semgrep scan --config=p/security-audit --error --metrics=off "$@" backend

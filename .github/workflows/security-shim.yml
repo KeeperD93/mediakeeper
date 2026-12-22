@@ -8,6 +8,7 @@ on:
     paths-ignore:
       - 'backend/**/*.py'
       - 'backend/requirements.txt'
+      - 'backend/requirements-dev.txt'
       - 'frontend/package-lock.json'
       - '.github/workflows/security.yml'
 

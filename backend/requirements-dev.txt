@@ -9,5 +9,6 @@ pytest-randomly==5.1.0
 pytest-xdist==3.9.0
 aiosqlite==0.22.1
 ruff==0.17.6
+bandit==1.9.4
 # Time zone data for the tests on Windows; the image has the system package.
 tzdata==2026.6
