@@ -8,9 +8,9 @@ against a real PostgreSQL (``DATABASE_URL``) and compares the result against the
 models, exiting non-zero on any table/column the migrations do not produce.
 
 Run by the CI ``migration-drift`` job, which provides a throwaway PostgreSQL
-service. It is deliberately NOT a pytest test: ``tests/conftest.py`` forces
-``DATABASE_URL`` to in-memory SQLite at import, and SQLite cannot replay the
-pre-040 chain anyway.
+service. It is deliberately NOT a pytest test: the suite builds its tables from
+the models, on PostgreSQL as on SQLite, which cannot replay the pre-040 chain
+anyway.
 """
 import asyncio
 import os

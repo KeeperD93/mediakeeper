@@ -54,6 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
+- Appearance — saving it no longer clears your portal choices (compact view, digest already seen) or your language.
 - Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
