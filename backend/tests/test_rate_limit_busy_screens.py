@@ -16,6 +16,13 @@ from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, porta
 
 
 @pytest.mark.asyncio
+async def test_twenty_open_pages_behind_one_address_still_reach_the_server(client):
+    """Each page polls the health route every 5 s, and shows it lost after 3 refusals."""
+    codes = {(await client.get("/api/health")).status_code for _ in range(20 * 12)}
+    assert codes == {200}
+
+
+@pytest.mark.asyncio
 async def test_a_season_of_130_episodes_is_renamed_to_the_last(authed_client, monkeypatch, tmp_path):
     """The media manager sends one call for each file."""
     folder = single_media_root(monkeypatch, tmp_path)
