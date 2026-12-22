@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.scheduler_task import SchedulerTask, TaskStatus
 
-from ._tasks import TASK_DEFINITIONS
+from ._tasks import TASK_DEFINITIONS, held_back
 
 logger = logging.getLogger("mediakeeper.scheduler")
 
@@ -16,7 +16,11 @@ async def _ensure_tasks_exist(db: AsyncSession) -> None:
     """Insert missing tasks and purge rows whose key was removed from
     ``TASK_DEFINITIONS`` (e.g. renamed without an Alembic migration).
     Without the purge the orphan row keeps surfacing in the admin UI
-    and any ``/run`` call returns 404 because the handler is gone."""
+    and any ``/run`` call returns 404 because the handler is gone.
+
+    A held back task also forgets the click and the run in progress its row may
+    have been copied with: nobody asked this instance for them, and with no
+    schedule to run it again the row would read as running for good."""
     existing = (await db.execute(select(SchedulerTask))).scalars().all()
     existing_by_key = {row.key: row for row in existing}
 
@@ -27,6 +31,11 @@ async def _ensure_tasks_exist(db: AsyncSession) -> None:
                 key,
             )
             await db.delete(existing_by_key[key])
+        elif held_back(key):
+            row = existing_by_key[key]
+            row.force_run_requested_at = None
+            if row.last_status == TaskStatus.RUNNING.value:
+                row.last_status = None
 
     for key, defn in TASK_DEFINITIONS.items():
         if key not in existing_by_key:

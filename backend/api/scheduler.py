@@ -13,7 +13,7 @@ from api.auth import get_current_user, require_csrf
 from core.database import get_db
 from models.user import User
 from models.scheduler_task import SchedulerTask, TaskStatus
-from services.scheduler import TASK_DEFINITIONS, get_progress
+from services.scheduler import TASK_DEFINITIONS, get_progress, held_back
 
 logger = logging.getLogger("mediakeeper.scheduler_api")
 router = APIRouter(prefix="/api/scheduler", tags=["scheduler"])
@@ -23,6 +23,11 @@ class TaskUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled:      bool | None = None
     interval_sec: int  | None = None
+
+
+class TaskRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: bool = False
 
 
 # ── List all tasks ─────────────────────────────────────────────────
@@ -52,6 +57,7 @@ async def list_tasks(
             "last_error":   row.last_error,
             "run_count":    row.run_count or 0,
             "progress":     prog,
+            "held_back":    held_back(row.key),
         })
     return tasks
 
@@ -109,11 +115,15 @@ async def reset_task(
 @router.post("/tasks/{key}/run")
 async def run_task_now(
     key: str,
+    req: TaskRunRequest | None = None,
     db:  AsyncSession = Depends(get_db),
     csrf_protected: None = Depends(require_csrf),
     _:   User         = Depends(get_current_user),
 ):
     """Request a manual run via inter-process flag.
+
+    On a test instance, a task that acts outside it is only accepted with
+    ``confirmed``: it would do so for real.
 
     In production deployments the API and the scheduler tick in
     different processes (``MK_SEPARATE_BACKGROUND_WORKER=true``), so
@@ -131,6 +141,8 @@ async def run_task_now(
 
     if key not in TASK_DEFINITIONS:
         raise HTTPException(status_code=404, detail="task_unknown")
+    if held_back(key) and not (req and req.confirmed):
+        raise HTTPException(status_code=409, detail="task_run_unconfirmed")
 
     row = (
         await db.execute(select(SchedulerTask).where(SchedulerTask.key == key))
