@@ -1,4 +1,5 @@
 """The contract of the trophy rules: a value and its dates that agree, and nothing written."""
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
 
@@ -113,20 +114,35 @@ async def test_dates_change_no_value(db_session, history):
             assert known == sorted(known) and len(known) == len(counted.counters[key]), key
 
 
-@pytest.mark.asyncio
-async def test_a_player_is_read_once_and_nothing_is_written(db_session, history):
-    statements: list[str] = []
+@contextmanager
+def _statements(db):
+    """What is sent to the database meanwhile."""
+    sent: list[str] = []
 
     def note(_conn, _cursor, statement, *_rest):
-        statements.append(statement)
+        sent.append(statement)
 
-    event.listen(db_session.get_bind(), "before_cursor_execute", note)
+    event.listen(db.get_bind(), "before_cursor_execute", note)
     try:
+        yield sent
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", note)
+
+
+@pytest.mark.asyncio
+async def test_a_check_reads_the_plays_once_and_the_level_at_the_turn_of_veteran(db_session, history):
+    with _statements(db_session) as sent:
+        await check_all_achievements(db_session, history["alice"])
+    assert sum("FROM playback_sessions" in statement for statement in sent) == 4
+    assert sum(statement.split()[:4] == ["SELECT", "user_profiles.level", "FROM", "user_profiles"] for statement in sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_player_is_read_once_and_nothing_is_written(db_session, history):
+    with _statements(db_session) as statements:
         player = await load_player(db_session, history["alice"], RULES, dated=True)
         for rule in RULES.values():
             rule.read(player)
-    finally:
-        event.remove(db_session.get_bind(), "before_cursor_execute", note)
 
     assert {statement.split()[0] for statement in statements} == {"SELECT"}
     # The player's plays and those of the others; the titles, in the library and removed, look
