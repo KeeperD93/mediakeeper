@@ -114,6 +114,24 @@ async def _imported_account(
     raise AccountNotLinked
 
 
+async def _complete_account(db: AsyncSession, user: User, profile: UserProfile, emby_user: dict) -> None:
+    """Fill in what the account still lacks, from the media-server user who signs in."""
+    # A member's account made by hand in an older version says "local".
+    profile.source = SOURCE_EMBY
+    if not profile.avatar_url:
+        profile.avatar_url = emby_avatar_url(emby_user["Id"])
+    # Never clobber an address an admin typed in manually.
+    if not profile.email and (emby_email := email_from_emby_user(emby_user)):
+        profile.email = emby_email
+
+    # Rows created before every account came with its preferences.
+    pref_exists = (await db.execute(
+        select(UserPreference.id).where(UserPreference.user_id == user.id)
+    )).scalar_one_or_none()
+    if not pref_exists:
+        db.add(UserPreference(user_id=user.id))
+
+
 async def authenticate_emby_user(
     db: AsyncSession, username: str, password: str
 ) -> dict | None:
@@ -192,25 +210,7 @@ async def authenticate_emby_user(
         logger.warning("[EMBY_AUTH] Login refused: %r changed hands meanwhile", username)
         await db.commit()  # nothing to write: gives the lock back before the refusal goes out
         raise AccountNotLinked
-    # A member's account made by hand in an older version says "local".
-    profile.source = SOURCE_EMBY
-    # Keep the avatar in sync with Emby on every successful login so
-    # admins see the right picture when browsing the user list.
-    if not profile.avatar_url:
-        profile.avatar_url = emby_avatar_url(emby_user_id)
-    # Fill the email from Emby Connect on first sight; never clobber an
-    # address an admin typed in manually.
-    if not profile.email and (emby_email := email_from_emby_user(emby_user)):
-        profile.email = emby_email
-
-    # Backfill a UserPreference row on first login if none exists yet
-    # (covers pre-import users or rows created before this safeguard).
-    pref_exists = (await db.execute(
-        select(UserPreference.id).where(UserPreference.user_id == user.id)
-    )).scalar_one_or_none()
-    if not pref_exists:
-        db.add(UserPreference(user_id=user.id))
-
+    await _complete_account(db, user, profile, emby_user)
     # Dated before the link can change again: whoever changes it next closes this session too.
     token = create_access_token({"sub": user.username, "scope": "portal"})
     await db.commit()

@@ -346,6 +346,8 @@ async def test_ensure_user_savepoint_swallows_concurrent_provision(db_session, m
     )
     assert result is not None
     assert result.id == winner.id
+    # The caller goes on with trophies: the lock every sign-in waits for is back by then.
+    assert not db_session.in_transaction()
 
     # Sentinel write proves the outer transaction survived the savepoint
     # rollback — without the SAVEPOINT this commit would explode.

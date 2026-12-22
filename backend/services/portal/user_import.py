@@ -173,12 +173,14 @@ async def ensure_user_for_emby_session(
             "[USER_IMPORT] concurrent lazy-provision blocked: username=%s",
             emby_username,
         )
-        return (await db.execute(
+        existing = (await db.execute(
             select(User)
             .where(func.lower(User.username) == func.lower(emby_username))
             .order_by(User.id.asc())
             .limit(1)
         )).scalars().first()
+        await db.commit()  # gives the lock back
+        return existing
 
     # Anonymized pseudo as display name — never the Emby login (kept on
     # ``User.username``). Public surfaces must not derive the identifier.
