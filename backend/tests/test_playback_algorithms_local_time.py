@@ -4,13 +4,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from models.playback_stats import PlaybackSession
-from services.portal.playback_algorithms import _chain_covers_all_night
-from services.portal.playback_king import has_12_consecutive_top1_months
-from services.portal.playback_owner import played_by
+from services.portal.playback_algorithms import all_night_end
+from services.portal.trophy_rules import Others, Play
+from services.portal.trophy_rules._player import OtherPlay
+from tests._trophy_rule_helpers import a_play, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
-ALICE = played_by(PlaybackSession, "emby-alice", None)
 
 
 def _at(*parts: int) -> datetime:
@@ -44,7 +43,11 @@ def _at(*parts: int) -> datetime:
     ],
 )
 def test_the_all_nighter_follows_the_clock(zone, start, end, covers):
-    assert _chain_covers_all_night(start, end, zone) is covers
+    night_end = all_night_end([(start, end)], zone)
+    assert (night_end is not None) is covers
+    if covers:
+        assert start < night_end <= end
+        assert night_end.astimezone(zone).hour == 6
 
 
 @pytest.mark.parametrize(
@@ -56,45 +59,36 @@ def test_the_all_nighter_follows_the_clock(zone, start, end, covers):
     ],
 )
 def test_a_chain_at_the_edge_of_the_calendar_covers_no_night(zone, start):
-    assert _chain_covers_all_night(start, start + timedelta(hours=4), zone) is False
+    assert all_night_end([(start, start + timedelta(hours=4))], zone) is None
 
 
-def _session(db, user: str, start: datetime, hours: float) -> None:
-    db.add(PlaybackSession(
-        session_key=f"{user}-{start.timestamp()}",
-        user_id=f"emby-{user}",
-        user_name=user,
-        item_id="item-1",
-        item_name="Test Movie",
-        item_type="Movie",
-        started_at=start,
-        last_seen_at=start,
-        ended_at=start + timedelta(hours=hours),
-    ))
+def _plays(user: str, *starts_and_hours: tuple[datetime, float]) -> list[Play]:
+    return [
+        a_play(start, user_id=f"emby-{user}", player_name=user, ended_at=start + timedelta(hours=hours))
+        for start, hours in starts_and_hours
+    ]
 
 
-@pytest.mark.asyncio
-async def test_the_king_counts_the_months_of_the_local_calendar(db_session):
+def _is_king(alice: list[Play], bob: list[Play], zone) -> bool:
+    rival = Others([
+        OtherPlay(play.user_id, play.player_name, play.item_id, play.started_at, play.ended_at) for play in bob
+    ])
+    return value_of("secret_king", alice, zone, others=rival) == 12
+
+
+def test_the_king_counts_the_months_of_the_local_calendar():
     """Bob's long session of December 31 at 23:30 UTC falls in January in Paris."""
-    for month in range(1, 13):
-        _session(db_session, "alice", _at(2025, month, 15, 12), 2)
-        _session(db_session, "bob", _at(2025, month, 15, 12), 1)
-    _session(db_session, "bob", _at(2025, 12, 31, 23, 30), 10)
-    await db_session.commit()
+    alice = _plays("alice", *((_at(2025, month, 15, 12), 2) for month in range(1, 13)))
+    bob = _plays("bob", *((_at(2025, month, 15, 12), 1) for month in range(1, 13)), (_at(2025, 12, 31, 23, 30), 10))
 
-    assert not await has_12_consecutive_top1_months(db_session, ALICE, UTC)
-    assert await has_12_consecutive_top1_months(db_session, ALICE, PARIS)
+    assert not _is_king(alice, bob, UTC)
+    assert _is_king(alice, bob, PARIS)
 
 
-@pytest.mark.asyncio
-async def test_the_seconds_of_a_month_stay_real_seconds(db_session):
+def test_the_seconds_of_a_month_stay_real_seconds():
     """3 real hours across the night the clocks go forward read 4 on the clock of Paris."""
-    for month in range(1, 13):
-        if month != 3:
-            _session(db_session, "alice", _at(2025, month, 15, 12), 2)
-            _session(db_session, "bob", _at(2025, month, 15, 12), 1)
-    _session(db_session, "alice", _at(2025, 3, 30, 0), 3)
-    _session(db_session, "bob", _at(2025, 3, 15, 12), 3.5)
-    await db_session.commit()
+    others = [month for month in range(1, 13) if month != 3]
+    alice = _plays("alice", *((_at(2025, month, 15, 12), 2) for month in others), (_at(2025, 3, 30, 0), 3))
+    bob = _plays("bob", *((_at(2025, month, 15, 12), 1) for month in others), (_at(2025, 3, 15, 12), 3.5))
 
-    assert not await has_12_consecutive_top1_months(db_session, ALICE, PARIS)
+    assert not _is_king(alice, bob, PARIS)

@@ -1,0 +1,166 @@
+"""Everything a trophy rule may read of one player, free of the database.
+
+A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited, nothing
+written. The same rule serves the check that follows a play and a whole recalculation.
+"""
+from collections import defaultdict
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime, tzinfo
+from enum import Enum, auto
+from functools import cached_property
+from typing import NamedTuple
+
+from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
+
+from ._progress import Moments, Progress
+
+type Month = tuple[int, int]
+
+
+def month_end(month: Month, zone: tzinfo) -> datetime:
+    """The first moment after ``month`` on the clock of ``zone``."""
+    year, number = month
+    return datetime(year + number // 12, number % 12 + 1, 1, tzinfo=zone)
+
+
+class Play(NamedTuple):
+    """One play, under the names of its table. Moments are in UTC, ``local_start`` aside."""
+
+    session_key: str
+    user_id: str
+    # Lowered by the database, as ``playback_owner.player_key`` requires.
+    player_name: str
+    item_id: str
+    item_type: str
+    item_name: str
+    series_name: str | None
+    season_number: int | None
+    episode_number: int | None
+    library_name: str | None
+    genres: str | None
+    audio_language: str | None
+    subtitle_language: str | None
+    resolution: str | None
+    # ``None`` on a play never dated, or never closed.
+    started_at: datetime | None
+    ended_at: datetime | None
+    # Set on the play that brought its title to the end: a title counted as watched.
+    completed_at: datetime | None
+    watched_seconds: int
+    watched_by_hour: Mapping[str, int] | None
+    # The seconds that count as this player's watching, measured or estimated.
+    counted_seconds: int
+    measured: bool
+    # The start on the clock of the instance.
+    local_start: datetime | None
+
+    @property
+    def imported(self) -> bool:
+        """From another statistics tool: only its played time is known."""
+        return self.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
+
+
+class Title(NamedTuple):
+    """What the library index knows of a title."""
+
+    production_year: int | None
+    original_language: str | None
+    date_created: datetime | None
+
+
+class OtherPlay(NamedTuple):
+    """A play of anybody else, as far as a rule may look at it."""
+
+    user_id: str
+    player_name: str
+    item_id: str
+    started_at: datetime | None
+    ended_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Others:
+    """Everybody else on the instance, the titles left out of the statistics included."""
+
+    plays: Sequence[OtherPlay] = ()
+    # From ``playback_owner.single_holder_ids``, to tell two players apart.
+    single_holder: Collection[str] = frozenset()
+
+
+class Break(NamedTuple):
+    """A pause that ended."""
+
+    resumed_at: datetime
+    seconds: int | None
+
+
+@dataclass(frozen=True)
+class Player:
+    """One player at one moment. Only what the rules asked for need is filled in."""
+
+    now: datetime
+    zone: tzinfo
+    # Oldest first, the undated ones last. ``plays`` leaves out the titles the admin excluded;
+    # ``every_play`` keeps them, for the rules that never applied that list.
+    plays: Sequence[Play] = ()
+    every_play: Sequence[Play] = ()
+    titles: Mapping[str, Title] = field(default_factory=dict)
+    paused_days: Collection[date] = frozenset()
+    breaks: Sequence[Break] = ()
+    others: Others = Others()
+    # Every library of the media server, by normalised name.
+    libraries: Collection[str] = frozenset()
+    # Rule key -> one moment per thing done outside of watching.
+    counters: Mapping[str, Moments] = field(default_factory=dict)
+    # The rank in each finished month at least two players took part in, oldest first.
+    podiums: Sequence[tuple[Month, int]] = ()
+    joined_at: datetime | None = None
+    has_picture: bool = False
+    wears_title: bool = False
+    level: int = 0
+    # ``(moment, xp)`` of every gain, oldest first: only what dates a level.
+    xp_gains: Sequence[tuple[datetime, int]] = ()
+    # Trophies held, with the date of each, and every trophy that can be earned.
+    held: Mapping[str, datetime | None] = field(default_factory=dict)
+    catalogue: Collection[str] = frozenset()
+
+    @cached_property
+    def dated(self) -> list[Play]:
+        """The plays that have a start."""
+        return [play for play in self.plays if play.local_start is not None]
+
+    @cached_property
+    def days(self) -> dict[date, list[Play]]:
+        """The dated plays by the local day they started on."""
+        days: dict[date, list[Play]] = defaultdict(list)
+        for play in self.dated:
+            days[play.local_start.date()].append(play)
+        return days
+
+    @cached_property
+    def finished(self) -> list[Play]:
+        """The titles counted as watched, by the play that reached the end of each, oldest first."""
+        return sorted((play for play in self.plays if play.completed_at), key=lambda play: play.completed_at)
+
+
+class Need(Enum):
+    """What the loader must fill in for a rule to answer."""
+
+    PLAYS = auto()
+    TITLES = auto()
+    OTHERS = auto()
+    PAUSED_DAYS = auto()
+    BREAKS = auto()
+    LIBRARIES = auto()
+    COUNTERS = auto()
+    PODIUMS = auto()
+    PROFILE = auto()
+
+
+@dataclass(frozen=True)
+class Rule:
+    read: Callable[[Player], Progress]
+    needs: frozenset[Need] = frozenset({Need.PLAYS})
+    # Reads what the player holds at its turn, with what the same check has just given.
+    at_its_turn: bool = False

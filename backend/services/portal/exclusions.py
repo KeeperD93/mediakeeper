@@ -7,18 +7,20 @@ from XP grants, profile stats, leaderboards, and achievements.
 """
 import json as _json
 
+from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
-from models.playback_stats import PlaybackPauseEvent, PlaybackSession
+from models.playback_stats import PlaybackSession
 from services.settings import get_setting
 
 
 async def load_exclusion_entries(db: AsyncSession) -> list[dict]:
     """Read and parse the ``stats.exclusions`` setting.
 
-    Centralized so the ``PlaybackSession`` and ``PlaybackPauseEvent``
-    filter helpers and ``is_excluded`` stay aligned with the same source
-    of truth (item-name blacklist edited by admins on the Stats page).
+    Centralized so ``title_filters`` and ``is_excluded`` stay aligned with
+    the same source of truth (item-name blacklist edited by admins on the
+    Stats page).
     """
     raw = await get_setting(db, "stats.exclusions")
     if not raw:
@@ -45,6 +47,23 @@ def is_excluded(name: str | None, entries: list[dict]) -> bool:
     return False
 
 
+def title_filters(
+    item_name: InstrumentedAttribute[str], entries: list[dict],
+) -> list[ColumnElement[bool]]:
+    """WHERE filters leaving ``entries`` out of any table that names the item it is about."""
+    conditions = []
+    for exc in entries:
+        mode = exc.get("mode", "exact")
+        value = exc.get("value", "")
+        if not value:
+            continue
+        if mode == "exact":
+            conditions.append(item_name != value)
+        elif mode == "contains":
+            conditions.append(~item_name.icontains(value, autoescape=True))
+    return conditions
+
+
 async def get_exclusion_filters(db: AsyncSession) -> list:
     """
     Build SQLAlchemy WHERE filters from the stats.exclusions setting.
@@ -57,35 +76,4 @@ async def get_exclusion_filters(db: AsyncSession) -> list:
         filters = await get_exclusion_filters(db)
         query = select(PlaybackSession).where(*filters, ...)
     """
-    conditions = []
-    for exc in await load_exclusion_entries(db):
-        mode = exc.get("mode", "exact")
-        value = exc.get("value", "")
-        if not value:
-            continue
-        if mode == "exact":
-            conditions.append(PlaybackSession.item_name != value)
-        elif mode == "contains":
-            conditions.append(~PlaybackSession.item_name.icontains(value, autoescape=True))
-    return conditions
-
-
-async def get_pause_event_exclusion_filters(db: AsyncSession) -> list:
-    """SQLAlchemy WHERE filters for ``PlaybackPauseEvent`` mirroring the
-    stats blacklist applied to ``PlaybackSession``.
-
-    Same setting, same modes (``exact`` / ``contains``); ensures a pause
-    on excluded content (e.g. an intro clip) cannot count toward the
-    bathroom-break trophy.
-    """
-    conditions = []
-    for exc in await load_exclusion_entries(db):
-        mode = exc.get("mode", "exact")
-        value = exc.get("value", "")
-        if not value:
-            continue
-        if mode == "exact":
-            conditions.append(PlaybackPauseEvent.item_name != value)
-        elif mode == "contains":
-            conditions.append(~PlaybackPauseEvent.item_name.icontains(value, autoescape=True))
-    return conditions
+    return title_filters(PlaybackSession.item_name, await load_exclusion_entries(db))

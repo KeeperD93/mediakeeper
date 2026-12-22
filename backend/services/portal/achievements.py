@@ -1,56 +1,41 @@
 """
-Achievement system facade — public API + main `check_all_achievements` dispatcher.
+Achievement system facade — public API + the check that follows whatever a player does.
 
-The implementation is split across specialized modules to keep each file under 300 lines:
+What each trophy asks is in ``trophy_rules``, as calculations that write nothing. Here, and
+nowhere else, a trophy is unlocked, paid and announced.
 
-  - achievements_utils.py               — shared helpers (update_progress, user filter, aggregators)
-  - achievements_seed.py                — seed definitions into DB on startup
-  - achievements_profile.py             — build profile trophy payload
-  - achievements_seasonal.py            — compute unlock years for seasonal secrets
-  - achievements_badges.py              — pin/unpin + leaderboard
-  - achievements_checks_standard.py     — tiered family checks
-  - achievements_checks_progression.py  — leaderboard, level, tickets, events, etc.
-  - achievements_checks_secrets_a.py    — first half of secret checks
-  - achievements_checks_secrets_b.py    — second half + ultimate collector + placeholders
-  - achievements_checks_local_time.py   — rules that read the local clock of the instance
-  - achievements_local_time.py          — those rules, as pure functions
+  - trophy_rules/                — the rule of every trophy, and what it reads of a player
+  - achievements_utils/          — shared helpers (update_progress, user filter, watch time)
+  - achievements_seed.py         — seed definitions into DB on startup
+  - achievements_profile.py      — build profile trophy payload
+  - achievements_seasonal.py     — compute unlock years for seasonal secrets
+  - achievements_badges.py       — pin/unpin + leaderboard
 
 Consumers import from this file, not the split files, to keep the public API stable.
 """
 import logging
 import time
+from collections.abc import Collection, Mapping
+from dataclasses import replace
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.playback_stats import PlaybackSession
-from models.portal.achievement import Achievement
-from services.instance_time import get_instance_zone
+from core.datetimes import to_utc
+from models.portal.achievement import Achievement, UserAchievement
+from models.portal.profile import UserProfile
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_badges import get_leaderboard, pin_badge, unpin_badge
-from services.portal.achievements_checks_local_time import (
-    LOCAL_TIME_CONDITIONS,
-    check_local_time,
-)
-from services.portal.achievements_checks_meta import check_meta
-from services.portal.achievements_checks_progression import check_progression
-from services.portal.achievements_checks_secrets_a import check_secrets_a
-from services.portal.achievements_checks_secrets_b import check_secrets_b
-from services.portal.achievements_checks_standard import check_standard
 from services.portal.achievements_profile import get_achievements_for_profile
 from services.portal.achievements_seed import seed_achievements
 from services.portal.achievements_utils import (
     MAX_PINNED_BADGES,
-    _build_pause_user_filter,
-    _build_playback_user_filter,
     _load_user_achievement_map,
     update_progress,
 )
-from services.portal.exclusions import (
-    get_exclusion_filters,
-    get_pause_event_exclusion_filters,
-)
 from services.portal.progress_notifications import notify_unlocks
+from services.portal.trophy_rules import RULES, Player, Progress, load_player, rule_key
 from services.portal.xp import account_earns
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
@@ -68,24 +53,35 @@ __all__ = [
     "update_progress",
 ]
 
-# condition_types that scan all PlaybackSession rows; load them once.
-_BULK_PLAYBACK_CONDITIONS = (
-    "season_binge", "library_explorer", "total_watch_hours",
-    "secret_bgNoise", "secret_ultramarathon",
-    *LOCAL_TIME_CONDITIONS,
-)
+
+def _held(ua_map: Mapping[str, UserAchievement]) -> dict[str, datetime | None]:
+    """The trophies unlocked so far, with the date of each."""
+    return {trophy_id: to_utc(ua.unlocked_at) for trophy_id, ua in ua_map.items() if ua.unlocked}
 
 
-async def _safe_pass(label: str, coro) -> None:
-    """Run one check pass and swallow exceptions so the others keep running.
+def _still_to_earn(
+    trophies: Collection[Achievement], held: Collection[str],
+) -> dict[str, list[Achievement]]:
+    """The trophies a rule can still give, by rule, in the order the rules are asked in.
 
-    A pass appends each unlock as it grants it, so what it granted before
-    failing stays in the caller's list.
+    Placeholders are skipped: they stay in the database so older rows survive and the
+    catalogue stays stable, but nothing is read for them.
     """
+    by_rule: dict[str, list[Achievement]] = {}
+    for trophy in trophies:
+        key = rule_key(trophy.id, trophy.condition_type)
+        if key and trophy.id not in held and trophy.id not in PLACEHOLDER_IDS:
+            by_rule.setdefault(key, []).append(trophy)
+    return {key: by_rule[key] for key in RULES if key in by_rule}
+
+
+def _answer(key: str, player: Player) -> Progress | None:
+    """What a rule answers, ``None`` when it breaks: the others are still asked."""
     try:
-        await coro
+        return RULES[key].read(player)
     except Exception:
-        logger.exception("achievements check pass failed", extra={"pass": label})
+        logger.exception("achievements rule failed", extra={"rule": key})
+        return None
 
 
 async def check_all_achievements(
@@ -95,7 +91,7 @@ async def check_all_achievements(
     unlocks: list[dict] | None = None,
 ) -> list[dict]:
     """
-    Compute current stats from PlaybackSession and update all achievements.
+    Ask every rule a trophy still depends on, and store what it answers.
     Returns list of newly unlocked achievements (for notification).
     Called after a watch session closes, on request creation, etc.; never on login.
 
@@ -108,88 +104,36 @@ async def check_all_achievements(
     if not await account_earns(db, user_id):
         return unlocks
 
-    excl_filters = await get_exclusion_filters(db)
-    pause_excl_filters = await get_pause_event_exclusion_filters(db)
-
-    user_filter = await _build_playback_user_filter(db, user_id)
-    if user_filter is None:
-        return unlocks
-    pause_user_filter = await _build_pause_user_filter(db, user_id)
-    zone = await get_instance_zone(db)
-
-    all_achs = (await db.execute(select(Achievement))).scalars().all()
-    by_type: dict[str, list[Achievement]] = {}
-    for a in all_achs:
-        # Skip placeholders: the DB still holds them (so legacy rows survive
-        # and the catalogue stays stable) but the runner does not waste
-        # a query on a check that always returns 0.
-        if a.id in PLACEHOLDER_IDS:
-            continue
-        by_type.setdefault(a.condition_type, []).append(a)
-
+    trophies = (await db.execute(select(Achievement))).scalars().all()
     ua_map = await _load_user_achievement_map(db, user_id)
-    unlocked_ids = {
-        achievement_id
-        for achievement_id, ua in ua_map.items()
-        if ua.unlocked
-    }
-
-    playback_rows: list[PlaybackSession] | None = None
-    if any(key in by_type for key in _BULK_PLAYBACK_CONDITIONS):
-        playback_rows = (await db.execute(
-            select(PlaybackSession).where(user_filter, *excl_filters)
-        )).scalars().all()
-
-    common_kwargs = {
-        "by_type": by_type,
-        "user_id": user_id,
-        "ua_map": ua_map,
-        "unlocked_ids": unlocked_ids,
-        "user_filter": user_filter,
-        "excl_filters": excl_filters,
-        "playback_rows": playback_rows,
-        "unlocks": unlocks,
-    }
-
-    await _safe_pass("standard", check_standard(db, **common_kwargs))
-    await _safe_pass(
-        "local_time",
-        check_local_time(
-            db,
-            by_type=by_type,
-            user_id=user_id,
-            ua_map=ua_map,
-            unlocked_ids=unlocked_ids,
-            rows=playback_rows or [],
-            zone=zone,
-            unlocks=unlocks,
-            user_filter=user_filter,
-        ),
-    )
-    await _safe_pass("progression", check_progression(db, **common_kwargs))
-    await _safe_pass("secrets_a", check_secrets_a(db, **common_kwargs))
-    await _safe_pass(
-        "secrets_b",
-        check_secrets_b(
-            db,
-            all_achs=all_achs,
-            pause_user_filter=pause_user_filter,
-            pause_excl_filters=pause_excl_filters,
-            zone=zone,
-            **common_kwargs,
-        ),
+    held = _held(ua_map)
+    to_earn = _still_to_earn(trophies, held)
+    player = await load_player(db, user_id, to_earn)
+    if player is None:
+        return unlocks
+    player = replace(
+        player, held=held, catalogue=frozenset(trophy.id for trophy in trophies) - PLACEHOLDER_IDS,
     )
 
-    # Refresh unlocked_ids so meta-achievements see freshly unlocked tiers
-    # from the standard/secret passes above.
-    unlocked_ids = {ach_id for ach_id, ua in ua_map.items() if ua.unlocked}
-    common_kwargs["unlocked_ids"] = unlocked_ids
-    await _safe_pass("meta", check_meta(db, **common_kwargs))
+    for key, tiers in to_earn.items():
+        if RULES[key].at_its_turn:
+            level = await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id))
+            progress = _answer(key, replace(player, held=_held(ua_map), level=level))
+        else:
+            progress = _answer(key, player)
+        if progress is None:
+            continue
+        for trophy in tiers:
+            unlock = await update_progress(
+                db, user_id, trophy.id, new_value=progress.toward(trophy.threshold), ua_map=ua_map,
+            )
+            if unlock:
+                unlocks.append(unlock)
 
-    # Told about once the passes are over: a trophy unlocked by one pass can
-    # be the threshold of a meta trophy in the next, and both belong on the
-    # bell. Read from the rows, so a run that broke earlier catches up here.
-    await notify_unlocks(db, user_id, ua_map, {a.id: a.name_key for a in all_achs})
+    # Told about once every rule has answered: a trophy given by one can be the threshold
+    # of a trophy of the next, and both belong on the bell. Read from the rows, so a run
+    # that broke earlier catches up here.
+    await notify_unlocks(db, user_id, ua_map, {trophy.id: trophy.name_key for trophy in trophies})
 
     await db.commit()
     return unlocks
@@ -207,7 +151,7 @@ async def safe_check_all_achievements(
     Logs a structured ``achievements run`` event with the call ``source``
     and the duration in milliseconds, regardless of outcome. Failures are
     swallowed when ``silent=True`` (the default for background triggers
-    fired from request handlers) so a regression in one check pass cannot
+    fired from request handlers) so a regression in the check cannot
     break the originating endpoint.
 
     A failure rolls the session back so the caller can go on with it: nothing

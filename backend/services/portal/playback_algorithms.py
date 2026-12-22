@@ -1,15 +1,10 @@
-"""Pure-Python algorithms over ``playback_sessions`` for the
+"""Pure-Python algorithms over the plays of one player, for the
 ``secret_allnight`` and ``secret_no_life`` trophies.
 
-Both checks share the same data dependency as the cross-user overlap
-helpers in :mod:`playback_overlap`: a single read of the viewer's own
-``PlaybackSession`` rows. All date arithmetic is performed in Python so
-the helpers behave identically on SQLite (tests) and PostgreSQL (prod),
-and ``OPEN_SESSION_FALLBACK`` is reused so an unclosed session is
-treated the same way the rest of the pipeline already does (4h cap from
-the collector). The monthly leaderboard of ``secret_king`` lives in
-:mod:`playback_king`, the only algorithmic trophy that ranks players
-against each other.
+All date arithmetic is performed in Python so the helpers behave
+identically on SQLite (tests) and PostgreSQL (prod). The monthly
+leaderboard of ``secret_king`` lives in :mod:`playback_king`, the only
+algorithmic trophy that ranks players against each other.
 
 Conventions:
 
@@ -17,9 +12,9 @@ Conventions:
   comparison; naive datetimes are assumed UTC.
 * The night of ``secret_allnight`` starts on the clock of the instance
   zone; durations stay real seconds.
-* A player is named by the WHERE clause :func:`playback_owner.played_by`
-  builds, passed down as ``played``: two live profiles can share one Emby
-  id, and only the clause knows the name that splits their rows.
+* A play whose end is unknown (still active or never closed by the
+  collector) is treated as if it ran for ``OPEN_SESSION_FALLBACK`` — the
+  same 4h cap the collector itself uses to reap orphaned rows.
 * ``secret_allnight`` allows up to 5-minute gaps between consecutive
   sessions (and a 40-minute cumulative budget across the night) to
   absorb very short pauses (toilet breaks, device handoff) without
@@ -30,25 +25,18 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.datetimes import to_utc
-from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
-from services.portal.playback_overlap import (
-    OPEN_SESSION_FALLBACK,
-    _effective_end,
-)
 
 __all__ = [
     "OPEN_SESSION_FALLBACK",
-    "all_night_chain_in",
-    "has_all_night_chain",
-    "has_24h_in_48h_window",
+    "all_night_end",
+    "day_in_two_days_end",
+    "effective_end",
     "session_spans",
 ]
 
+OPEN_SESSION_FALLBACK = timedelta(hours=4)
 
 # Tunables for ``secret_allnight``. Kept module-level so the values are
 # discoverable from tests and the docstrings above stay authoritative.
@@ -61,14 +49,9 @@ NO_LIFE_WINDOW = timedelta(hours=48)
 NO_LIFE_TARGET_SECONDS = 24 * 3600
 
 
-async def _load_player_sessions(
-    db: AsyncSession, played
-) -> list[tuple[datetime, datetime]]:
-    """Return ``[(start_utc, end_utc), ...]`` sorted by start, NULL ends bounded."""
-    rows = (await db.execute(
-        select(PlaybackSession.started_at, PlaybackSession.ended_at).where(played)
-    )).all()
-    return session_spans(rows)
+def effective_end(started_at: datetime, ended_at: datetime | None) -> datetime:
+    """Closed sessions use ``ended_at``; open ones get a bounded fallback."""
+    return ended_at if ended_at is not None else started_at + OPEN_SESSION_FALLBACK
 
 
 def session_spans(
@@ -80,35 +63,23 @@ def session_spans(
         start = to_utc(started_at)
         if start is None:
             continue
-        end = _effective_end(start, to_utc(ended_at))
+        end = effective_end(start, to_utc(ended_at))
         sessions.append((start, end))
     sessions.sort(key=lambda pair: pair[0])
     return sessions
 
 
-# secret_allnight
-
-
-async def has_all_night_chain(db: AsyncSession, played, zone: tzinfo) -> bool:
-    """``True`` iff a continuous chain of sessions covers 22:00 → 06:00 in ``zone``.
+def all_night_end(sessions: list[tuple[datetime, datetime]], zone: tzinfo) -> datetime | None:
+    """The end of the first night a chain of sessions covers, 22:00 → 06:00 in ``zone``.
 
     Definition of "chain": consecutive sessions are part of the same chain
     when ``next.start - prev.end <= ALL_NIGHT_MAX_GAP`` AND the cumulative
     gap budget of the chain stays under ``ALL_NIGHT_TOTAL_GAP_BUDGET``.
-    The window spans ``[22:00 day J, 06:00 day J+1]`` on the clock of ``zone``
-    and a chain is considered to "cover" it iff ``chain_start <= 22:00`` and
-    ``chain_end >= 06:00`` for some anchor day ``J`` derived from the chain's
-    own time range.
+    ``sessions`` come from :func:`session_spans`.
     """
-    return all_night_chain_in(await _load_player_sessions(db, played), zone)
-
-
-def all_night_chain_in(sessions: list[tuple[datetime, datetime]], zone: tzinfo) -> bool:
-    """The test of :func:`has_all_night_chain` on spans from :func:`session_spans`."""
     if not sessions:
-        return False
+        return None
 
-    chains: list[tuple[datetime, datetime]] = []
     chain_start, chain_end = sessions[0]
     cumulative_gap = timedelta(0)
 
@@ -125,15 +96,11 @@ def all_night_chain_in(sessions: list[tuple[datetime, datetime]], zone: tzinfo) 
             cumulative_gap += gap
             chain_end = max(chain_end, next_end)
             continue
-        chains.append((chain_start, chain_end))
+        if night := _night_covered(chain_start, chain_end, zone):
+            return night
         chain_start, chain_end = next_start, next_end
         cumulative_gap = timedelta(0)
-    chains.append((chain_start, chain_end))
-
-    for cs, ce in chains:
-        if _chain_covers_all_night(cs, ce, zone):
-            return True
-    return False
+    return _night_covered(chain_start, chain_end, zone)
 
 
 def _clock_moment(day: date, hour: int, zone: tzinfo) -> datetime:
@@ -141,11 +108,11 @@ def _clock_moment(day: date, hour: int, zone: tzinfo) -> datetime:
     return datetime.combine(day, time(hour), tzinfo=zone).astimezone(UTC)
 
 
-def _chain_covers_all_night(
+def _night_covered(
     chain_start: datetime, chain_end: datetime, zone: tzinfo
-) -> bool:
-    """A chain covers an all-nighter iff some anchor day ``J`` exists with
-    ``chain_start <= 22:00 of J`` and ``chain_end >= 06:00 of J+1`` in ``zone``.
+) -> datetime | None:
+    """06:00 of the first day ``J+1`` such that ``chain_start <= 22:00 of J`` and
+    ``chain_end >= 06:00 of J+1`` in ``zone``; ``None`` when no night fits in the chain.
 
     The night follows the clock: it is shorter when the clocks go forward and
     longer when they go back. A chain at the edge of the calendar (year 1, from
@@ -160,44 +127,31 @@ def _chain_covers_all_night(
             anchor_22 = _clock_moment(day, ALL_NIGHT_WINDOW_START_HOUR, zone)
             anchor_06 = _clock_moment(day + timedelta(days=1), ALL_NIGHT_WINDOW_END_HOUR, zone)
             if chain_start <= anchor_22 and chain_end >= anchor_06:
-                return True
+                return anchor_06
             day += timedelta(days=1)
     except OverflowError:
-        return False
-    return False
+        return None
+    return None
 
 
-# secret_no_life
-
-
-async def has_24h_in_48h_window(db: AsyncSession, played) -> bool:
-    """``True`` iff some 48h-wide sliding window contains 24h of viewing.
+def day_in_two_days_end(sessions: list[tuple[datetime, datetime]]) -> datetime | None:
+    """The end of the session that first brings a 48h window to 24h of viewing.
 
     The window is anchored on each session start and extends forward by
     ``NO_LIFE_WINDOW``; durations of all sessions starting within that
-    window are summed. Two-pointer sweep over the time-sorted session
-    list keeps the algorithm O(n).
+    window are summed. Two-pointer sweep over the time-sorted ``sessions``
+    of :func:`session_spans`, so the algorithm stays O(n).
     """
-    sessions = await _load_player_sessions(db, played)
-    if not sessions:
-        return False
-
-    durations = [(start, (end - start).total_seconds()) for start, end in sessions]
-
     right = 0
     running_total = 0.0
-    n = len(durations)
-    for left in range(n):
-        anchor = durations[left][0]
-        if right < left:
-            right = left
-            running_total = 0.0
-        # Advance right pointer as long as right-session start is within window.
-        while right < n and durations[right][0] - anchor <= NO_LIFE_WINDOW:
-            running_total += durations[right][1]
+    for anchor, anchor_end in sessions:
+        # Advance right pointer as long as its session starts within the window.
+        while right < len(sessions) and sessions[right][0] - anchor <= NO_LIFE_WINDOW:
+            start, end = sessions[right]
+            running_total += (end - start).total_seconds()
             right += 1
             if running_total >= NO_LIFE_TARGET_SECONDS:
-                return True
-        # Slide left pointer: shrink running total by the dropped session.
-        running_total -= durations[left][1]
-    return False
+                return end
+        # Slide the anchor: shrink running total by the dropped session.
+        running_total -= (anchor_end - anchor).total_seconds()
+    return None

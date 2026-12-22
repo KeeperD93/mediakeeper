@@ -1,0 +1,205 @@
+"""The contract of the trophy rules: a value and its dates that agree, and nothing written."""
+from dataclasses import replace
+from datetime import UTC, datetime, time, timedelta
+
+import pytest
+from sqlalchemy import event, update
+
+from models.playback_stats import PlaybackSession
+from services.instance_time import INSTANCE_TIMEZONE_KEY
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
+from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.trophy_rules import (
+    RULES,
+    Need,
+    Player,
+    Progress,
+    load_player,
+    rule_key,
+)
+from services.portal.trophy_rules._counters import COUNTERS
+from services.portal.xp import xp_for_level
+from services.settings import set_setting
+from tests._trophy_account_helpers import make_accounts
+from tests._trophy_history_helpers import EXCLUDED, make_history
+from tests._trophy_rule_helpers import a_play, player_of
+
+NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
+# A date to the day: the day is held once enough was watched, or once a play started on it.
+DAY_RULES = {"streak_days", "secret_dedication"}
+# Taken when the play that completes them ends, or when somebody else joins, or with the month.
+LATER_THAN_A_START = {
+    "marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon",
+    "secret_allnight", "secret_no_life", "secret_sync", "secret_king",
+}
+THRESHOLDS = {
+    key: sorted({
+        definition["threshold"] for definition in ACHIEVEMENT_DEFS
+        if rule_key(definition["id"], definition["condition_type"]) == key
+    })
+    for key in RULES
+}
+
+
+@pytest.fixture
+async def history(db_session):
+    """Four players in Paris with a year of plays, and everything else an account can do."""
+    await seed_achievements(db_session)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
+    await set_setting(db_session, "stats.exclusions", EXCLUDED)
+    ids = await make_history(db_session, seed=5, plays=300)
+    await make_accounts(db_session, 5, ids)
+    return ids
+
+
+def _played_until(player: Player, limit: datetime, *, included: bool) -> Player:
+    """The same player before ``limit``, the plays started at that very moment kept or not."""
+    def kept(plays):
+        return [
+            play for play in plays
+            if play.started_at and (play.started_at < limit or included and play.started_at == limit)
+        ]
+    return replace(player, plays=kept(player.plays), every_play=kept(player.every_play))
+
+
+def test_a_value_is_its_number_of_steps():
+    progress = Progress([NOON, NOON + timedelta(days=1), None])
+    assert (progress.value, progress.toward(3), progress.met(3), progress.met(4)) == (3, 3, True, False)
+    assert progress.reached(1) == NOON
+    assert progress.reached(2) == NOON + timedelta(days=1)
+    assert progress.reached(3) is None  # taken, on a day nothing kept
+    assert progress.reached(4) is None
+
+
+def test_a_tier_a_past_run_reached_stays_earned():
+    run = [NOON + timedelta(days=day) for day in range(5)]
+    progress = Progress(steps=[NOON + timedelta(days=90)], record=run)
+    assert (progress.value, progress.toward(5), progress.toward(6)) == (1, 5, 1)
+    assert progress.reached(3) == run[2]
+    assert progress.reached(6) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["alice", "bob"])
+async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, history, name):
+    """Cut the history at that date: the rule is met with the last play, and not without it."""
+    player = await load_player(db_session, history[name], RULES, dated=True)
+    dates = 0
+    for key, rule in RULES.items():
+        if not {Need.PLAYS} <= rule.needs:
+            continue
+        progress = rule.read(player)
+        for threshold in THRESHOLDS[key]:
+            at = progress.reached(threshold)
+            if at is None:
+                continue
+            dates += 1
+            limit = datetime.combine(at.astimezone(player.zone), time.max, player.zone) if key in DAY_RULES else at
+            assert rule.read(_played_until(player, limit, included=True)).met(threshold), (key, threshold, at)
+            if key not in DAY_RULES | LATER_THAN_A_START:
+                assert not rule.read(_played_until(player, at, included=False)).met(threshold), (key, threshold, at)
+    assert dates > 30
+
+
+@pytest.mark.asyncio
+async def test_dates_change_no_value(db_session, history):
+    for user_id in history.values():
+        counted = await load_player(db_session, user_id, RULES)
+        dated = await load_player(db_session, user_id, RULES, dated=True)
+        for key, rule in RULES.items():
+            assert rule.read(counted).value == rule.read(dated).value, key
+        for key in COUNTERS:
+            known = [moment for moment in dated.counters[key] if moment]
+            assert known == sorted(known) and len(known) == len(counted.counters[key]), key
+
+
+@pytest.mark.asyncio
+async def test_a_player_is_read_once_and_nothing_is_written(db_session, history):
+    statements: list[str] = []
+
+    def note(_conn, _cursor, statement, *_rest):
+        statements.append(statement)
+
+    event.listen(db_session.get_bind(), "before_cursor_execute", note)
+    try:
+        player = await load_player(db_session, history["alice"], RULES, dated=True)
+        for rule in RULES.values():
+            rule.read(player)
+    finally:
+        event.remove(db_session.get_bind(), "before_cursor_execute", note)
+
+    assert {statement.split()[0] for statement in statements} == {"SELECT"}
+    # The player's plays, the titles they are about, the plays of the others.
+    assert sum("FROM playback_sessions" in statement for statement in statements) == 3
+
+
+@pytest.mark.asyncio
+async def test_what_is_held_costs_no_reading(db_session, history):
+    """Only the rules a trophy still depends on have their data loaded."""
+    player = await load_player(db_session, history["alice"], {"watch_movies": None})
+    assert player.plays and not player.others.plays and not player.titles and not player.counters
+
+
+@pytest.mark.asyncio
+async def test_a_title_left_out_of_the_statistics_is_kept_apart(db_session, history):
+    player = await load_player(db_session, history["alice"], RULES)
+    left_out = {play.item_name for play in player.every_play} - {play.item_name for play in player.plays}
+    assert left_out and all(name == "Test Intro" or "jingle" in name.lower() for name in left_out)
+
+
+@pytest.mark.asyncio
+async def test_an_undated_play_comes_last_and_still_counts(db_session, history):
+    await db_session.execute(
+        update(PlaybackSession).where(PlaybackSession.session_key == "play-7").values(started_at=None)
+    )
+    await db_session.commit()
+    plays = (await load_player(db_session, history["alice"], RULES)).every_play
+    moments = [play.started_at for play in plays]
+    dated = [moment for moment in moments if moment]
+    assert len(dated) < len(plays)
+    assert moments == sorted(dated) + [None] * (len(plays) - len(dated))
+
+
+def test_the_titles_watched_to_the_end_come_in_the_order_they_ended():
+    late, early = NOON + timedelta(days=2), NOON
+    player = player_of([
+        a_play(NOON - timedelta(days=5), item_id="item-1", completed_at=late),
+        a_play(NOON - timedelta(days=4), item_id="item-2"),
+        a_play(NOON - timedelta(days=3), item_id="item-3", completed_at=early),
+    ])
+    assert [play.item_id for play in player.finished] == ["item-3", "item-1"]
+
+
+def test_a_level_is_dated_by_the_gain_that_reached_it():
+    gains = [(NOON, 10), (NOON + timedelta(days=1), xp_for_level(3)), (NOON + timedelta(days=2), xp_for_level(5))]
+    veteran = RULES["profile_level"].read(player_of([], level=5, xp_gains=gains))
+    assert veteran.value == 5
+    assert [veteran.reached(level) for level in (2, 3, 5)] == [
+        NOON + timedelta(days=1), NOON + timedelta(days=1), NOON + timedelta(days=2),
+    ]
+    # Without the gains, or when they do not add up to it, the level counts all the same.
+    assert RULES["profile_level"].read(player_of([], level=5)).toward(5) == 5
+
+
+def test_the_trophies_earned_by_holding_others():
+    held = {"movie_buff_1": NOON, "secret_4k": NOON + timedelta(days=1), "secret_total": None}
+    player = player_of([], held=held, catalogue={"movie_buff_1", "secret_4k", "secret_ultimate_collector"})
+    assert RULES["achievements_unlocked"].read(player).steps == [NOON, NOON + timedelta(days=1), None]
+    assert RULES["meta_master_watching"].read(player).steps == [NOON, NOON + timedelta(days=1)]
+    assert RULES["secret_ultimate_collector"].read(player).value == 1
+    missing_two = replace(player, catalogue={"a", "b", "c", "d", "secret_ultimate_collector"})
+    assert RULES["secret_ultimate_collector"].read(missing_two).value == 0
+
+
+@pytest.mark.asyncio
+async def test_the_check_stores_what_the_rules_answer(db_session, history):
+    """The simulation a recalculation needs and the check give the same trophies."""
+    player = await load_player(db_session, history["bob"], RULES)
+    direct = {
+        definition["id"] for definition in ACHIEVEMENT_DEFS
+        if (key := rule_key(definition["id"], definition["condition_type"]))
+        and not RULES[key].at_its_turn and RULES[key].needs
+        and RULES[key].read(player).met(definition["threshold"])
+    }
+    unlocked = {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, history["bob"])}
+    assert direct and direct == {trophy for trophy in unlocked if not trophy.startswith(("veteran", "meta", "collector"))}

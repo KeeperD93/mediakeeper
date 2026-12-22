@@ -1,6 +1,7 @@
 """The saved time zone reaches the trophies, through the real check pass."""
 import json
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -12,11 +13,9 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
-from services.portal import achievements_checks_local_time
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.achievements_checks_local_time import LOCAL_TIME_CONDITIONS
-from services.portal.achievements_validation import KNOWN_CONDITION_TYPES
+from services.portal.trophy_rules import RULES
 from services.settings import set_setting
 from services.watch_hours import spread_over_hours
 
@@ -83,12 +82,6 @@ def _first_tier(condition: str) -> str:
     )
 
 
-def test_every_local_rule_has_a_place_in_the_catalogue():
-    assert set(LOCAL_TIME_CONDITIONS) <= KNOWN_CONDITION_TYPES
-    declared = {d["condition_type"] for d in ACHIEVEMENT_DEFS}
-    assert set(LOCAL_TIME_CONDITIONS) <= declared
-
-
 @pytest.mark.asyncio
 async def test_a_local_rule_alone_in_the_catalogue_still_gets_its_rows(db_session):
     alice = await _viewer(db_session)
@@ -128,33 +121,31 @@ async def test_a_date_at_the_edge_of_the_calendar_loses_no_pass(db_session, capl
     with caplog.at_level(logging.ERROR, logger="mediakeeper.portal.achievements"):
         await check_all_achievements(db_session, alice.id)
 
-    assert "check pass failed" not in caplog.text
+    assert "rule failed" not in caplog.text
     assert await _unlocked(db_session, alice, _first_tier("night_watch"))
 
 
 @pytest.mark.asyncio
-async def test_a_pass_that_fails_still_reports_what_it_unlocked(db_session, monkeypatch, caplog):
-    """The lonely new year read fails once the triple is granted: the triple is still returned."""
+async def test_a_rule_that_breaks_costs_the_others_nothing(db_session, monkeypatch, caplog):
+    """The lonely new year breaks: every rule before and after it still gives its trophies."""
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     for item in ("item-1", "item-2", "item-3"):
         _session(db_session, _at(2026, 1, 15, 12), item=item)
     await db_session.commit()
 
-    async def read_fails(*_args):
+    def read_fails(_player):
         raise RuntimeError("Test read failure")
 
-    monkeypatch.setattr(achievements_checks_local_time, "_is_lonely", read_fails)
+    monkeypatch.setitem(RULES, "secret_lonely", replace(RULES["secret_lonely"], read=read_fails))
     with caplog.at_level(logging.ERROR, logger="mediakeeper.portal.achievements"):
         unlocks = await check_all_achievements(db_session, alice.id)
 
-    assert "secret_triple" in {u["achievement_id"] for u in unlocks}
+    assert {"secret_triple", "secret_first_play"} <= {u["achievement_id"] for u in unlocks}
     assert await _unlocked(db_session, alice, "secret_triple")
-    failed = [
-        getattr(r, "pass", None) for r in caplog.records
-        if r.getMessage() == "achievements check pass failed"
-    ]
-    assert failed == ["local_time"]
+    assert await _unlocked(db_session, alice, "secret_first_play")
+    failed = [r.rule for r in caplog.records if r.getMessage() == "achievements rule failed"]
+    assert failed == ["secret_lonely"]
 
 
 @pytest.mark.asyncio

@@ -20,7 +20,7 @@ from services.portal.zone_correction._plan import _player_plays
 from tests._portal_profile_helpers import make_portal_user
 
 CHRISTMAS = datetime(2025, 12, 25, 20, tzinfo=UTC)
-NO_EXCLUSION = SimpleNamespace(excl_filters=[])
+NO_EXCLUSION = SimpleNamespace(excluded=[], zone=UTC)
 
 
 def _play(db, emby_id: str, name: str, key: str, started: datetime = CHRISTMAS) -> None:
@@ -83,7 +83,7 @@ async def test_every_reader_ignores_the_pseudo(db_session):
 
     assert await _keys(db_session, played) == {"alice-1"}
     assert await _keys(db_session, paused, PlaybackPauseEvent) == {"alice-1"}
-    assert [row.session_key for row in plays.rows] == ["alice-1"]
+    assert [row.session_key for row in plays.plays] == ["alice-1"]
     assert plays.keys == {("emby-alice", "")}
     assert (await _compute_seasonal_years(db_session, alice.id))["secret_christmas"] == []
 
@@ -131,7 +131,7 @@ async def test_the_correction_tool_reads_the_same_plays_as_the_pass(db_session):
 
     plays = await _player_plays(db_session, NO_EXCLUSION, bob.id)
     pass_keys = await _keys(db_session, await _build_playback_user_filter(db_session, bob.id))
-    assert {row.session_key for row in plays.rows} == pass_keys == {"own", "renamed"}
+    assert {row.session_key for row in plays.plays} == pass_keys == {"own", "renamed"}
 
 
 @pytest.mark.asyncio
@@ -170,7 +170,7 @@ async def test_a_shared_emby_id_only_gives_each_profile_its_own_name(db_session)
     paused = await _build_pause_user_filter(db_session, carl.id)
     assert await _keys(db_session, paused, PlaybackPauseEvent) == {"after-rename"}
     plays = await _player_plays(db_session, NO_EXCLUSION, carl.id)
-    assert {row.session_key for row in plays.rows} == {"after-rename", "carl-own"}
+    assert {row.session_key for row in plays.plays} == {"after-rename", "carl-own"}
 
 
 @pytest.mark.asyncio

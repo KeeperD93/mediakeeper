@@ -6,7 +6,6 @@ badge could therefore name a year the trophy was never earned on, and miss the
 year it was. These tests pin both ends on the hours where the two readings
 disagree: around local midnight, where a Paris day and a UTC day part ways.
 """
-from collections import namedtuple
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -14,12 +13,13 @@ import pytest
 from models.playback_stats import PlaybackSession
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.achievements_local_time import LOCAL_TIME_RULES, LocalPlay
 from services.portal.achievements_seasonal import (
     SEASONAL_COLUMNS,
     SEASONAL_IDS,
+    SeasonalPlay,
     _compute_seasonal_years,
 )
+from services.portal.trophy_rules import RULES, Player
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user
 
@@ -152,6 +152,12 @@ TRIGGERING_DAY = {
 }
 
 
+GENRES = {
+    "secret_christmas": None, "secret_newyear": None, "secret_halloween": "Horror", "secret_friday13": "Horror",
+    "secret_valentine": "Romance", "secret_easter": "Family", "secret_summer": "Adventure",
+}
+
+
 @pytest.mark.parametrize("achievement_id", SEASONAL_IDS)
 def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id):
     """The badges load four columns, not whole rows, to keep the profile quick.
@@ -160,13 +166,13 @@ def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id):
     these four are there. Here it raises in CI instead, naming the attribute.
     Each rule is asked on a day it answers to, so it reaches the columns.
     """
-    loaded = sorted({column.key for column in SEASONAL_COLUMNS} - {"started_at"})
-    play = namedtuple("Play", loaded)(
-        genres="Horror", item_name="A Test Christmas", item_type="Movie",
+    assert {column.key for column in SEASONAL_COLUMNS} | {"local_start"} == set(SeasonalPlay._fields)
+    day = TRIGGERING_DAY[achievement_id]
+    play = SeasonalPlay(
+        started_at=day, local_start=day, genres=GENRES[achievement_id], item_name="A Test Christmas", item_type="Movie",
     )
-    plays = [LocalPlay(play, TRIGGERING_DAY[achievement_id])]
 
-    LOCAL_TIME_RULES[achievement_id](plays)
+    assert RULES[achievement_id].read(Player(now=day, zone=UTC, plays=[play])).value == 1
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,61 @@
+"""Trophies earned by holding others: Collector, Veteran, the Masters, the Ultimate Collector."""
+from collections.abc import Callable
+
+from services.portal.achievement_defs import (
+    META_TARGET_CATEGORY,
+    achievements_for_category,
+)
+from services.portal.xp import MIN_LEVEL, level_from_xp
+
+from ._player import Need, Player, Rule
+from ._progress import Progress, in_order, once
+
+COLLECTOR = "achievements_unlocked"
+VETERAN = "profile_level"
+ULTIMATE = "secret_ultimate_collector"
+
+
+def collector(player: Player) -> Progress:
+    return Progress(in_order(player.held.values()))
+
+
+def veteran(player: Player) -> Progress:
+    """The level, each one dated from the gains when they are there."""
+    reached = [None] * player.level
+    total, level = 0, MIN_LEVEL
+    for moment, xp in player.xp_gains:
+        total += xp
+        while level < min(player.level, level_from_xp(total)):
+            reached[level] = moment
+            level += 1
+    return Progress(reached)
+
+
+def ultimate(player: Player) -> Progress:
+    """As many other trophies held as there are to earn.
+
+    What nothing can unlock is out of the catalogue, or it would seal this one for good.
+    """
+    others = [moment for trophy, moment in player.held.items() if trophy != ULTIMATE]
+    wanted = len(set(player.catalogue) - {ULTIMATE})
+    return once(in_order(others)[-1:] if 0 < wanted <= len(others) else [])
+
+
+def _mastery(category: str) -> Callable[[Player], Progress]:
+    """Trophies held among those the mastery of ``category`` asks for: its threshold is their number."""
+    return lambda player: Progress(in_order(
+        player.held[trophy] for trophy in achievements_for_category(category) if trophy in player.held
+    ))
+
+
+STANDING_RULES = {
+    COLLECTOR: Rule(collector, frozenset()),
+    VETERAN: Rule(veteran, frozenset({Need.PROFILE}), at_its_turn=True),
+}
+LAST_RULES = {
+    ULTIMATE: Rule(ultimate, frozenset()),
+    **{
+        trophy: Rule(_mastery(category), frozenset(), at_its_turn=True)
+        for trophy, category in META_TARGET_CATEGORY.items()
+    },
+}

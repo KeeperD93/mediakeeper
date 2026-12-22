@@ -6,7 +6,7 @@ Both checks consume the new ``date_created`` column on
 
 Tests cover:
 * ``secret_pilot`` unlock when the observed user is the first viewer
-  inside the freshness window (``PILOT_FRESHNESS_DAYS``),
+  inside the freshness window (``PILOT_FRESHNESS``),
 * ``secret_pilot`` blocked by an earlier other-user session, by an
   out-of-window timestamp, by missing ``date_created`` metadata, and
   by the single-user-instance anti-trivial guard,
@@ -38,7 +38,7 @@ from services.portal.achievements import (
     check_all_achievements,
     seed_achievements,
 )
-from services.portal.playback_pilot import PILOT_FRESHNESS_DAYS
+from services.portal.trophy_rules._company import PILOT_FRESHNESS
 
 
 # ── Shared helpers ──────────────────────────────────────────────────────
@@ -196,8 +196,8 @@ async def test_pilot_blocked_when_content_not_fresh(db_session):
     await seed_achievements(db_session)
 
     now = datetime(2026, 4, 10, 18, 0, tzinfo=timezone.utc)
-    # Item was added 60 days ago — well outside PILOT_FRESHNESS_DAYS.
-    created = now - timedelta(days=PILOT_FRESHNESS_DAYS + 30)
+    # Item was added 60 days ago — well outside PILOT_FRESHNESS.
+    created = now - PILOT_FRESHNESS - timedelta(days=30)
     _index_row(db_session, item_id="movie-old", date_created=created)
     _make_session(
         db_session,
