@@ -3446,7 +3446,7 @@
         "avatar": {
           "eyebrow": "Optional",
           "title": "A picture for your profile?",
-          "sub": "It goes with your username on the leaderboard, in the chat and your profile."
+          "sub": "It goes with your username on the leaderboard, at movie nights and on your profile."
         },
         "done": {
           "eyebrow": "All set",
@@ -3461,6 +3461,7 @@
           "language": "The portal's language",
           "visibility": "Public or private profile",
           "features": "What you can do here",
+          "progress": "Your progress",
           "help": "Help, with pictures",
           "expiry": "The end date of your access",
           "notifications": "Notifications (optional)",
@@ -3471,7 +3472,7 @@
       },
       "name": {
         "resetInfo": "Meanwhile, other members see a temporary name drawn at random.",
-        "warning": "Choose it carefully: this username is shown to every member (overall leaderboard, cinema room, comments). Once confirmed, you can't change it for 6 months.",
+        "warning": "Choose it carefully: this username is shown to every member (leaderboard, chat, movie nights). Once confirmed, you can't change it for 6 months.",
         "label": "Username",
         "placeholderNew": "Your username",
         "placeholderReset": "Your new username",
@@ -3608,8 +3609,8 @@
         "level": "Current level",
         "noLimit": "No limit",
         "levelValue": "{level} · {xp} XP",
-        "reminder": "A month before the end, this reminder also shows at the top of \"Today's digest\".",
-        "none": "Your access has no end date for now. If the administrator sets one, it will show here, and a reminder will appear a month before in \"Today's digest\"."
+        "reminder": "A month before the end, the bell lets you know, and this reminder shows at the top of \"Today's digest\".",
+        "none": "Your access has no end date for now. If the administrator sets one, it will show here. A month before, the bell will let you know, and a reminder will appear in \"Today's digest\"."
       },
       "notifications": {
         "enable": "Turn on notifications",
