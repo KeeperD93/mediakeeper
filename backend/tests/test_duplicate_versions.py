@@ -139,8 +139,10 @@ async def test_the_version_that_stays_has_the_size_shown(authed_client, media):
 
     assert await delete(authed_client, whole, cut_short, kept_size=5000) == {"error": "copy_changed"}
     assert whole.exists()
-    # A size the media server does not know forbids nothing by itself.
-    assert await delete(authed_client, cut_short, whole, kept_size=0) == {"success": True}
+    # A size the media server does not know forbids nothing by itself, but the
+    # disk still tells a stub from a film.
+    assert await delete(authed_client, whole, cut_short) == {"error": "copy_not_verified"}
+    assert await delete(authed_client, whole, copy(media, "C", "x" * 50)) == {"success": True}
 
 
 async def test_a_version_being_written_does_not_count_yet(authed_client, media):

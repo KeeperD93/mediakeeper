@@ -31,6 +31,9 @@ DISK_TIMEOUT_S = 15
 
 # Being copied, or just remuxed: a file is left this long to become whole.
 RECENT_WRITE_S = 300
+# Without a size to compare with, a version this many times smaller than the one
+# that leaves is taken for a copy cut short (80 GB still leaves room for 400 MB).
+STUB_RATIO = 200
 # Two mounts of one share may round the same date differently.
 _SAME_DATE_NS = 2 * 10**9
 
@@ -123,7 +126,7 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     )
 
 
-def _why_not_whole(copy: _Copy, shown_size: int) -> str | None:
+def _why_not_whole(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
     """What keeps a file from standing for the title, ``None`` for a whole video.
 
     ``shown_size`` is 0 when the media server gives none."""
@@ -141,9 +144,11 @@ def _why_not_whole(copy: _Copy, shown_size: int) -> str | None:
     if any(abs(time.time() - info.st_mtime) < RECENT_WRITE_S for _, info in files):
         return errs.COPY_RECENT
     size = sum(info.st_size for _, info in files)
+    if not shown_size:
+        return errs.COPY_NOT_VERIFIED if size * STUB_RATIO < target.stat.st_size else None
     # What the media server counts of a folder is unknown, but never more than it holds.
     changed = size < shown_size if len(files) > 1 else size != shown_size
-    return errs.COPY_CHANGED if shown_size and changed else None
+    return errs.COPY_CHANGED if changed else None
 
 
 def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
@@ -159,7 +164,7 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
     ):
         return errs.NO_OTHER_COPY
     try:
-        return _why_not_whole(copy, shown_size)
+        return _why_not_whole(copy, shown_size, target)
     except OSError as exc:
         logger.warning("[DUPLICATES] Unreadable %r: %s", str(copy.path), exc)
         return errs.COPY_NOT_VERIFIED
