@@ -27,6 +27,12 @@ const fetch = vi.fn(async url => {
   return new Response(JSON.stringify(body), { status })
 })
 
+let visibility
+function show(state) {
+  visibility = state
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
 let entry
 let turnedAway
 let page
@@ -49,6 +55,8 @@ async function arrive() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
+  visibility = 'visible'
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
   vi.stubGlobal('fetch', fetch)
   vi.spyOn(console, 'error').mockImplementation(() => {})
   fetch.mockClear()
@@ -101,27 +109,75 @@ describe('the door of the cinema room', () => {
   })
 
   it('shows the room before the doors open, and seats as soon as they do', async () => {
-    answers['/rooms/3/enter'] = [refusal(400, 'room_not_open'), OK({ event: room(20) })]
+    answers['/rooms/3/enter'] = [refusal(400, 'room_not_open')]
     answers['/rooms/3'] = [OK(room(20))]
     await arrive()
     expect(entry.event.value.id).toBe(3)
     expect(entry.seated.value).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(4 * 60_000)
+    await vi.advanceTimersByTimeAsync(4 * 60_000 + 30_000)
     expect(entry.seated.value).toBe(false)
     expect(calls('/heartbeat')).toBe(0)
 
-    await vi.advanceTimersByTimeAsync(61_000) // 15 minutes before the start
+    answers['/rooms/3/enter'] = [OK({ event: room(20) })]
+    await vi.advanceTimersByTimeAsync(30_000) // 15 minutes before the start
+    expect(entry.seated.value).toBe(true)
+  })
+
+  // The device's clock says nothing sure: weeks early, an hour late or a day ahead of the
+  // server, it asks once a minute, no more and no less.
+  it.each([
+    ['weeks before the doors', 60 * 24 * 40],
+    ['an hour late', 15 + 60 + 5],
+    ['a day ahead', -60 * 24],
+  ])('asks once a minute with a clock %s', async (_, startsIn) => {
+    answers['/rooms/3/enter'] = [refusal(400, 'room_not_open')]
+    answers['/rooms/3'] = [OK(room(startsIn))]
+    await arrive()
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1_000)
+    expect(calls('/enter')).toBe(6)
+
+    answers['/rooms/3/enter'] = [OK({ event: room(startsIn) })]
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(entry.seated.value).toBe(true)
+  })
+
+  it('leaves a page nobody looks at outside, until they are back', async () => {
+    answers['/rooms/3/enter'] = [refusal(400, 'room_not_open'), OK({ event: room(16) })]
+    answers['/rooms/3'] = [OK(room(16))]
+    await arrive()
+    show('hidden')
+    await vi.advanceTimersByTimeAsync(10 * 60_000) // the doors have opened meanwhile
+    expect(calls('/enter')).toBe(1)
+    expect(calls('/heartbeat')).toBe(0)
+
+    show('visible')
+    await flushPromises()
     expect(entry.seated.value).toBe(true)
     expect(calls('/enter')).toBe(2)
   })
 
-  it('waits calmly for an event weeks away', async () => {
-    answers['/rooms/3/enter'] = [refusal(400, 'room_not_open')]
-    answers['/rooms/3'] = [OK(room(60 * 24 * 40))]
+  it('tries as soon as the device wakes up, whatever its timer had left', async () => {
+    answers['/rooms/3/enter'] = [refusal(400, 'room_not_open'), OK({ event: room(120) })]
+    answers['/rooms/3'] = [OK(room(120))]
     await arrive()
-    await vi.advanceTimersByTimeAsync(30 * 60_000)
-    expect(calls('/enter')).toBe(1)
+    show('hidden')
+    vi.setSystemTime(NOW.getTime() + 110 * 60_000) // asleep: the timers did not move
+    show('visible')
+    await flushPromises()
+    expect(entry.seated.value).toBe(true)
+  })
+
+  it('waits for its reader too when it opens in a tab behind', async () => {
+    show('hidden')
+    const arriving = arrive()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(calls('/enter')).toBe(0)
+    expect(entry.loading.value).toBe(true)
+
+    show('visible')
+    await arriving
+    expect(entry.seated.value).toBe(true)
   })
 
   it('shows a full room without a seat, and does not insist', async () => {
@@ -166,6 +222,7 @@ describe('the door of the cinema room', () => {
       setup: () => ((entry = useCinemaRoomEntry(3, turnedAway)), {}),
     })
     const entering = entry.enter()
+    await flushPromises()
     page.unmount()
     answer(new Response(JSON.stringify({ event: room(5) }), { status: 200 }))
     await entering
