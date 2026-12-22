@@ -800,6 +800,7 @@
         "series_not_found": "série introuvable, ou plusieurs séries portent ce nom",
         "episode_not_found": "épisode absent de la nouvelle liste, ou en double",
         "movie_not_found": "film introuvable, ou plusieurs films portent ce nom",
+        "title_uncertain": "même nom, mais rien ne prouve que c'est le même titre",
         "nothing_to_match_on": "ni nom de série ni titre enregistré",
         "lookup_failed": "le serveur média n'a pas répondu pour ce titre"
       }

@@ -1,5 +1,5 @@
 """What the media server answers about a title: which ids are still live, which
-title now carries a given name, and which episodes a series now holds."""
+titles now carry a given name, and which episodes a series now holds."""
 import re
 from dataclasses import dataclass, field
 
@@ -40,11 +40,28 @@ async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> set[str]
     return alive
 
 
-async def _search_one(client, url: str, api_key: str, name: str, item_type: str) -> str | None:
-    """The id of the single title whose name matches ``name``, else None.
+@dataclass(frozen=True)
+class Found:
+    """A title the server holds now, with what tells it from another of the same name."""
 
-    Several matches on the same normalised name, or none, leave the caller
-    with nothing to pair against — which is reported, never guessed.
+    id: str
+    file_name: str
+    # 0 when the server does not say.
+    runtime_ticks: int
+    year: int | None
+
+    @classmethod
+    def of(cls, item: dict) -> "Found":
+        return cls(
+            str(item.get("Id")), item_file_name(item), item.get("RunTimeTicks") or 0, item.get("ProductionYear"),
+        )
+
+
+async def _search(client, url: str, api_key: str, name: str, item_type: str) -> list[Found]:
+    """The titles whose name matches ``name``, punctuation aside.
+
+    Several is no failure, but a doubt the caller has to settle: none of them is
+    better placed than the others by its name alone.
     """
     res = await client.get(
         f"{url}/Items",
@@ -53,18 +70,18 @@ async def _search_one(client, url: str, api_key: str, name: str, item_type: str)
             "IncludeItemTypes": item_type,
             "Recursive": "true",
             "Limit": str(SEARCH_LIMIT),
+            "Fields": "ProductionYear,RunTimeTicks,Path,MediaSources",
         },
         headers={"X-Emby-Token": api_key},
     )
     if res.status_code != 200:
         raise RuntimeError(f"search_http_{res.status_code}")
     wanted = _normalised(name)
-    hits = [
-        str(item.get("Id"))
+    return [
+        Found.of(item)
         for item in (res.json() or {}).get("Items", [])
         if _normalised(item.get("Name")) == wanted
     ]
-    return hits[0] if len(hits) == 1 else None
 
 
 @dataclass
@@ -75,8 +92,8 @@ class Episodes:
     renumber the specials: ``by_file`` pairs what ``by_number`` would misplace.
     """
 
-    by_number: dict[tuple[int | None, int | None], str] = field(default_factory=dict)
-    by_file: dict[str, str] = field(default_factory=dict)
+    by_number: dict[tuple[int | None, int | None], Found] = field(default_factory=dict)
+    by_file: dict[str, Found] = field(default_factory=dict)
 
 
 def _drop_duplicates(found: dict, duplicates: set) -> None:
@@ -86,13 +103,10 @@ def _drop_duplicates(found: dict, duplicates: set) -> None:
 
 
 async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episodes:
-    """The ids of the series' episodes, by number and by file name."""
+    """The series' episodes, by number and by file name."""
     res = await client.get(
         f"{url}/Shows/{series_id}/Episodes",
-        params={
-            "Limit": "500",
-            "Fields": "ParentIndexNumber,IndexNumber,Path,MediaSources",
-        },
+        params={"Limit": "500", "Fields": "ParentIndexNumber,IndexNumber,RunTimeTicks,Path,MediaSources"},
         headers={"X-Emby-Token": api_key},
     )
     if res.status_code != 200:
@@ -101,19 +115,18 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
     twice_numbered: set[tuple[int | None, int | None]] = set()
     twice_named: set[str] = set()
     for item in (res.json() or {}).get("Items", []):
-        item_id = str(item.get("Id"))
+        found = Found.of(item)
         number = (item.get("ParentIndexNumber"), item.get("IndexNumber"))
         if number in episodes.by_number:
             twice_numbered.add(number)
         else:
-            episodes.by_number[number] = item_id
-        name = item_file_name(item)
-        if not name:
+            episodes.by_number[number] = found
+        if not found.file_name:
             continue
-        if name in episodes.by_file:
-            twice_named.add(name)
+        if found.file_name in episodes.by_file:
+            twice_named.add(found.file_name)
         else:
-            episodes.by_file[name] = item_id
+            episodes.by_file[found.file_name] = found
     _drop_duplicates(episodes.by_number, twice_numbered)
     _drop_duplicates(episodes.by_file, twice_named)
     return episodes

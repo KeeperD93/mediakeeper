@@ -6,10 +6,9 @@ too. The history keeps the old id and the old name, so its rows fall out of
 reach: the same series shows up twice in the charts and the watched counters
 start over for it.
 
-The pairing leans on what a rename never changes: the name of the played file
-for the plays that kept one, the season and episode numbers for the others, and
-the title once stripped to its letters and digits. A title whose pairing is not
-certain is reported and never rewritten.
+The pairing leans on what a rename never changes, ``_pairing`` says how: the title
+once stripped to its letters and digits, then the name of the played file, or the
+runtime. A title whose pairing is not certain is reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
@@ -23,13 +22,6 @@ import logging
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.stats_repair import (
-    EPISODE_NOT_FOUND,
-    LOOKUP_FAILED,
-    MOVIE_NOT_FOUND,
-    NOTHING_TO_MATCH_ON,
-    SERIES_NOT_FOUND,
-)
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
@@ -37,12 +29,8 @@ from models.playback_stats import (
     PlaybackSession,
 )
 from services.settings import get_active_media_source
-from services.stats_aggregator.recreated._lookup import (
-    Episodes,
-    _episode_ids,
-    _known_ids,
-    _search_one,
-)
+from services.stats_aggregator.recreated._lookup import _known_ids
+from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._stores import (
     forget_watchlist_caches,
     rewrite_stores,
@@ -64,6 +52,8 @@ async def _history_rows(db: AsyncSession) -> list:
             # Aggregated, not grouped on: the plays of one title recorded before
             # the file name was kept have none, and must not split the group.
             func.max(PlaybackSession.file_name).label("file_name"),
+            # Same for the runtime, which imported plays come without.
+            func.max(PlaybackSession.duration_ticks).label("runtime_ticks"),
         ).group_by(
             PlaybackSession.item_id,
             PlaybackSession.item_type,
@@ -106,77 +96,13 @@ async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str
     return counts
 
 
-class _Caches:
-    """Per-run memory: a title is looked up once however many rows it has."""
-
-    def __init__(self) -> None:
-        self.series: dict[str, str | None] = {}
-        self.episodes: dict[str, Episodes] = {}
-        self.movies: dict[str, str | None] = {}
-
-
-async def _pair_one(client, url: str, api_key: str, row, caches: _Caches) -> tuple[str | None, str]:
-    """The new id for this row, or the reason it is left aside."""
-    if row.item_type == "Episode" and row.series_name:
-        if row.series_name not in caches.series:
-            caches.series[row.series_name] = await _search_one(
-                client, url, api_key, row.series_name, "Series",
-            )
-        series_id = caches.series[row.series_name]
-        if not series_id:
-            return None, SERIES_NOT_FOUND
-        if series_id not in caches.episodes:
-            caches.episodes[series_id] = await _episode_ids(client, url, api_key, series_id)
-        episodes = caches.episodes[series_id]
-        # The file name is certain; the numbers answer for the plays recorded
-        # before it was kept, and for a file the series no longer lists.
-        new_id = episodes.by_file.get(row.file_name) if row.file_name else None
-        new_id = new_id or episodes.by_number.get((row.season_number, row.episode_number))
-        return (new_id, "") if new_id else (None, EPISODE_NOT_FOUND)
-
-    if row.item_type == "Movie" and row.item_name:
-        if row.item_name not in caches.movies:
-            caches.movies[row.item_name] = await _search_one(
-                client, url, api_key, row.item_name, "Movie",
-            )
-        new_id = caches.movies[row.item_name]
-        return (new_id, "") if new_id else (None, MOVIE_NOT_FOUND)
-
-    return None, NOTHING_TO_MATCH_ON
-
-
-async def _pair_orphans(client, url: str, api_key: str, orphans: list) -> tuple[dict, list, list, _Caches]:
-    """Walk the rows the server no longer knows and pair what is certain."""
-    pairs: dict[str, str] = {}
-    skipped: list[dict] = []
-    details: list[dict] = []
-    caches = _Caches()
-
-    for row in orphans:
-        title = row.series_name or row.item_name
-        try:
-            new_id, reason = await _pair_one(client, url, api_key, row, caches)
-        except Exception as exc:  # noqa: BLE001 -- best-effort per row, keep pairing the rest
-            logger.warning("[RECREATED] lookup failed for %s: %s", row.item_id, exc)
-            new_id, reason = None, LOOKUP_FAILED
-        if not new_id:
-            skipped.append({"item_id": row.item_id, "title": title, "reason": reason})
-            continue
-        pairs[row.item_id] = new_id
-        details.append({"item_id": row.item_id, "new_item_id": new_id, "title": title})
-
-    return pairs, skipped, details, caches
-
-
-async def _renamed_series(client, url: str, api_key: str, caches: _Caches) -> dict[str, str]:
+async def _renamed_series(client, url: str, api_key: str, series: dict[str, str]) -> dict[str, str]:
     """The server's own spelling of each recreated series, when it differs.
 
     Without this the charts keep splitting one series over two titles.
     """
     names: dict[str, str] = {}
-    for old_name, series_id in caches.series.items():
-        if not series_id:
-            continue
+    for old_name, series_id in series.items():
         try:
             res = await client.get(
                 f"{url}/Items",
@@ -225,8 +151,9 @@ async def repair_recreated_items(
         return {"error": "lookup_failed"}
 
     orphans = [r for r in rows if r.item_id not in alive]
-    pairs, skipped, details, caches = await _pair_orphans(client, url, api_key, orphans)
-    names = await _renamed_series(client, url, api_key, caches)
+    pairing = await pair_orphans(client, url, api_key, orphans)
+    pairs, skipped = pairing.pairs, pairing.skipped
+    names = await _renamed_series(client, url, api_key, pairing.series)
 
     result = {
         "candidates": len(orphans),
@@ -237,11 +164,11 @@ async def repair_recreated_items(
         "applied": False,
     }
     if collect_details:
-        result["details"] = details
+        result["details"] = pairing.details
 
     if apply and pairs:
         rewritten = await _rewrite(db, pairs, names)
-        stores, problem = await rewrite_stores(db, pairs, caches.series)
+        stores, problem = await rewrite_stores(db, pairs, pairing.series)
         if problem:
             # The history and the stores move in one transaction: a store that
             # came out of shape takes the whole relink down with it.
