@@ -5,6 +5,8 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { usePortalAdminUsers } from './usePortalAdminUsers'
 
+const LINKS_PER_CALL = 100
+
 /**
  * "Sync Emby IDs": fills the empty links, and keeps in ``changes`` the ones it leaves to the
  * administrator, until they have chosen. ``onChanged`` runs after each successful call.
@@ -57,15 +59,31 @@ export function useEmbyLinkSync(onChanged) {
     })
   }
 
+  /**
+   * In batches: after a reinstall of Emby every link may change, and one call has a limit. One
+   * that fails stops there; sent again, the links already made change nothing.
+   */
+  async function linkAll(links) {
+    let refused = 0
+    for (let from = 0; from < links.length; from += LINKS_PER_CALL) {
+      const res = await api.linkEmbyAccounts(links.slice(from, from + LINKS_PER_CALL))
+      if (res.error) return res
+      refused += res.refused.length
+    }
+    return { linked: links.length - refused, refused }
+  }
+
   function apply(links) {
     return run(
-      () => api.linkEmbyAccounts(links),
+      () => linkAll(links),
       ({ linked, refused }) => {
         changes.value = []
-        const key = refused.length ? 'embyChangesPartly' : 'embyChangesDone'
         showToast(
-          t(`requestsAdmin.users.toasts.${key}`, { linked, refused: refused.length }),
-          refused.length ? TOAST_TYPE.WARN : TOAST_TYPE.OK,
+          t(`requestsAdmin.users.toasts.${refused ? 'embyChangesPartly' : 'embyChangesDone'}`, {
+            linked,
+            refused,
+          }),
+          refused ? TOAST_TYPE.WARN : TOAST_TYPE.OK,
         )
       },
     )

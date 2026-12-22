@@ -154,6 +154,30 @@ describe('the links that wait', () => {
     expect(api.fetchUsers).toHaveBeenCalledOnce()
   })
 
+  it('are sent in batches, and counted together', async () => {
+    const all = Array.from({ length: 501 }, (_, n) => ({
+      profile_id: n,
+      emby_user_id: `emby-${n}`,
+    }))
+    api.linkEmbyAccounts.mockImplementation(async links => ({
+      ok: true,
+      linked: links.length,
+      refused: [],
+    }))
+    const w = await synced()
+    showToast.mockClear()
+    changesWindow(w).vm.$emit('apply', all)
+    await flushPromises()
+
+    const sent = api.linkEmbyAccounts.mock.calls.map(([links]) => links)
+    expect(sent.map(links => links.length)).toEqual([100, 100, 100, 100, 100, 1])
+    expect(sent.flat()).toEqual(all)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      `${TOASTS}.embyChangesDone:{"linked":501,"refused":0}`,
+      'ok',
+    )
+  })
+
   it('are counted apart when one was refused meanwhile', async () => {
     api.linkEmbyAccounts.mockResolvedValue({ ok: true, linked: 0, refused: [{ profile_id: 1 }] })
     await choose(await synced())
