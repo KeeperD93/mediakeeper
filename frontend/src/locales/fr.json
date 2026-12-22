@@ -4083,6 +4083,7 @@
         "showEpisodes": "Afficher les épisodes de {season}"
       },
       "detail": {
+        "loadFailed": "Ce problème ne peut pas être ouvert.",
         "openedAt": "Ouvert le :",
         "updatedAt": "Mise à jour :",
         "changeStatus": "Changer le statut",

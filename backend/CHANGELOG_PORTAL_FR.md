@@ -60,6 +60,8 @@ utilisateurs.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
+- Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
+- Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.

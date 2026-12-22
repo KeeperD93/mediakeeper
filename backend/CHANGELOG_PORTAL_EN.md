@@ -58,6 +58,8 @@ This section intentionally has no date so it is not shown to users.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
+- Issues — one that was deleted no longer stays stuck on "Loading".
+- Bell — from an open issue, it does lead to another one.
 - Issues — ticket dates: colons placed right in English and French.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.

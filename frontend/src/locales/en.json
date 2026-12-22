@@ -4083,6 +4083,7 @@
         "showEpisodes": "Show the episodes of {season}"
       },
       "detail": {
+        "loadFailed": "This issue cannot be opened.",
         "openedAt": "Opened on:",
         "updatedAt": "Updated:",
         "changeStatus": "Change status",
