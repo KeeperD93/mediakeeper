@@ -63,6 +63,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
+- Bonus d'XP — seules les actions qui rapportent sont proposées, un enregistrement raté est annoncé.
+- Bonus d'XP — la fenêtre s'utilise entièrement au clavier.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.

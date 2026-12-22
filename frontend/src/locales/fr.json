@@ -5133,6 +5133,10 @@
         "scheduled": "Planifié",
         "disabled": "Désactivé",
         "empty": "Aucun event XP. Crée-en un pour booster l'XP des joueurs.",
+        "paysNothing": "ne rapporte rien",
+        "errors": {
+          "ends_before_start": "La fin doit venir après le début."
+        },
         "confirmDelete": "Supprimer cet event XP ?",
         "actions": {
           "achievement_unlocked": "Trophée débloqué",

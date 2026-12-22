@@ -5133,6 +5133,10 @@
         "scheduled": "Scheduled",
         "disabled": "Disabled",
         "empty": "No XP events. Create one to boost player XP.",
+        "paysNothing": "pays nothing",
+        "errors": {
+          "ends_before_start": "The end must come after the start."
+        },
         "confirmDelete": "Delete this XP event?",
         "actions": {
           "achievement_unlocked": "Trophy unlocked",

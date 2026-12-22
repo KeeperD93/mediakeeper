@@ -104,3 +104,19 @@ async def test_update_route_404_for_missing_event(
     await _login_xp_admin(db_session, admin_user, client, portal_login)
     r = await client.put("/api/portal/admin/xp-events/999999", json={"name": "x"})
     assert r.status_code == 404, r.text
+
+
+@pytest.mark.asyncio
+async def test_the_admin_screen_can_word_dates_put_backwards(
+    client, admin_user, db_session, portal_login,
+):
+    await _login_xp_admin(db_session, admin_user, client, portal_login)
+    ev = await _create(db_session)
+    now = datetime.now(timezone.utc)
+    backwards = {"starts_at": now.isoformat(), "ends_at": now.isoformat()}
+
+    created = await client.post("/api/portal/admin/xp-events", json={"name": "Boost", **backwards})
+    edited = await client.put(f"/api/portal/admin/xp-events/{ev['id']}", json=backwards)
+
+    for refusal in (created, edited):
+        assert (refusal.status_code, refusal.json()["detail"]) == (400, "ends_before_start")
