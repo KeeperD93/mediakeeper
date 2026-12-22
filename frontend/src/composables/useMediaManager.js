@@ -14,6 +14,8 @@ import {
   filtered,
   checked,
   loading,
+  hiddenCount,
+  listError,
   filterQuery,
   sortMode,
   expandedMode,
@@ -109,11 +111,10 @@ import {
   toggleCheck,
   toggleAll,
   toggleMultiCat,
-  deleteFile,
-  deleteSelected,
   getFileCat,
   refreshEmby,
 } from './mediaManagerNavigation'
+import { deleteFile, deleteSelected } from './mediaManagerDelete'
 import {
   fileDragStart,
   fileDragEnd,
@@ -225,6 +226,8 @@ export function useMediaManager() {
     filtered,
     checked,
     loading,
+    hiddenCount,
+    listError,
     loadCategories,
     addCategory,
     removeCategory,

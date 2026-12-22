@@ -39,10 +39,9 @@ async def test_load_categories_falls_back_to_path_roots(monkeypatch, db_session)
         assert categories[0]["label"] == "medias"
         assert Path(categories[0]["path"]) == media_root.resolve()
 
-        files = await media_manager.list_files(categories[0]["key"])
+        listing = await media_manager.list_files(categories[0]["key"])
 
-        assert isinstance(files, list)
-        names = {item["name"] for item in files}
+        names = {item["name"] for item in listing["items"]}
         assert "Films" in names
         assert "demo.mkv" in names
     finally:
@@ -252,9 +251,8 @@ async def test_list_files_hides_backup_zone_when_nested_in_media_root(monkeypatc
     folder must not appear in ``list_files`` of that media root."""
     workspace, media_root, backup_dir, key = _setup_nested_backup_layout(monkeypatch)
     try:
-        items = await media_manager.list_files(key)
+        items = (await media_manager.list_files(key))["items"]
 
-        assert isinstance(items, list)
         names = {it["name"] for it in items}
         # Genuine media subfolder is still listable (regression anchor).
         assert "Films" in names
@@ -281,8 +279,7 @@ async def test_list_files_into_backup_zone_returns_path_not_allowed(monkeypatch)
         assert result_deep == {"error": "path_not_allowed"}
         # And the regression anchor (real media subfolder) still works.
         result_real = await media_manager.list_files(key, "Films")
-        assert isinstance(result_real, list)
-        assert {it["name"] for it in result_real} == {"movie.mkv"}
+        assert {it["name"] for it in result_real["items"]} == {"movie.mkv"}
     finally:
         monkeypatch.setattr(media_manager.categories, "_categories_cache", [])
         shutil.rmtree(workspace, ignore_errors=True)

@@ -39,6 +39,10 @@ export const files = shallowRef([])
 export const filtered = shallowRef([])
 export const checked = ref(new Set())
 export const loading = ref(false)
+// Entries the server leaves out of the list, and why the list could not be read
+// (``null`` when it was): without them, a full folder passes for an empty one.
+export const hiddenCount = ref(0)
+export const listError = ref(null)
 export const filterQuery = ref('')
 export const sortMode = ref('name-asc')
 export const expandedMode = ref(false)

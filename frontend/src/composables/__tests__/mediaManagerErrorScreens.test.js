@@ -12,10 +12,10 @@ import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import * as state from '@/composables/mediaManagerState'
 import {
   addCategory,
-  deleteFile,
   removeCategory,
   reorderCategories,
 } from '@/composables/mediaManagerNavigation'
+import { deleteFile } from '@/composables/mediaManagerDelete'
 import { _execMoveFiles, dropOnCat } from '@/composables/mediaManagerMove'
 import { createMoveFolder, execRenameFolder } from '@/composables/mediaManagerMoveModal'
 import { execFolderOrganize } from '@/composables/mediaManagerFolderModal'

@@ -1,59 +1,78 @@
-"""List files in a media category."""
+"""List the files of a media category, and count what a folder holds."""
 import asyncio
 import logging
+import os
 from pathlib import Path
+
+from services.path_config import is_path_within_backup_dir
 
 from ._paths import VIDEO_EXTENSIONS, _ensure_within_media_roots
 from .categories import MEDIA_FOLDERS
 from .naming import format_size
-from services.path_config import is_path_within_backup_dir
+from .rename import _REBUILT_BY_THE_SYSTEM
 
 logger = logging.getLogger("mediakeeper.media_manager.files")
 
 
-def _scan_dir(target: Path) -> list[dict]:
-    """Synchronous directory scan, offloaded via ``asyncio.to_thread``:
-    ``iterdir`` + per-entry ``stat``/``resolve`` block the event loop on large
-    NAS directories."""
-    items = []
-    for entry in sorted(target.iterdir(), key=lambda e: e.name.lower()):
-        name = entry.name
-        if name.startswith('.') or name == '@eaDir' or name.startswith('@'):
-            continue
+def _has_listable_name(name: str) -> bool:
+    """Whether a list may carry this name: neither a hidden one, nor one that is
+    not valid UTF-8 on the disk, which no JSON answer can hold."""
+    if name.startswith((".", "@")):
+        return False
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        logger.warning("[files] name not in UTF-8, left out of the list: %r", name)
+        return False
+    return True
 
+
+def _describe(entry: Path) -> dict | None:
+    """The entry as the list shows it, ``None`` when the list leaves it out."""
+    if not _has_listable_name(entry.name):
+        return None
+    try:
         # Hide entries that fall into the backup zone, even when the
         # backup directory legitimately lives inside a media root: the
         # backup ZIPs must never be browsable through media-manager.
-        try:
-            entry_resolved = entry.resolve(strict=False)
-        except (OSError, RuntimeError):
-            continue
-        if is_path_within_backup_dir(entry_resolved):
-            continue
+        if is_path_within_backup_dir(entry.resolve(strict=False)):
+            return None
+        st = entry.stat()
+    except (OSError, RuntimeError) as exc:
+        logger.warning("[files] entry not readable, left out of the list: %s", exc)
+        return None
 
-        if entry.is_dir():
-            items.append({
-                "name":       name,
-                "path":       str(entry),
-                "type":       "folder",
-                "size":       0,
-                "size_label": "-",
-                "mtime":      entry.stat().st_mtime,
-            })
-        elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS:
-            st = entry.stat()
-            items.append({
-                "name":       name,
-                "path":       str(entry),
-                "type":       "file",
-                "size":       st.st_size,
-                "size_label": format_size(st.st_size),
-                "mtime":      st.st_mtime,
-            })
-    return items
+    if entry.is_dir():
+        kind, size, size_label = "folder", 0, "-"
+    elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS:
+        kind, size, size_label = "file", st.st_size, format_size(st.st_size)
+    else:
+        return None
+    return {
+        "name":       entry.name,
+        "path":       str(entry),
+        "type":       kind,
+        "size":       size,
+        "size_label": size_label,
+        "mtime":      st.st_mtime,
+    }
 
 
-async def list_files(folder_key: str, subpath: str = "") -> dict | list[dict]:
+def _scan_dir(target: Path) -> dict:
+    """Synchronous directory scan, offloaded via ``asyncio.to_thread``:
+    ``iterdir`` + per-entry ``stat``/``resolve`` block the event loop on large
+    NAS directories.
+
+    ``hidden`` counts what the list leaves out: without it, a folder of
+    subtitles or disc images reads as an empty one.
+    """
+    entries = sorted(target.iterdir(), key=lambda e: e.name.lower())
+    described = [_describe(e) for e in entries if e.name not in _REBUILT_BY_THE_SYSTEM]
+    items = [item for item in described if item]
+    return {"items": items, "hidden": len(described) - len(items)}
+
+
+async def list_files(folder_key: str, subpath: str = "") -> dict:
     folder_base = MEDIA_FOLDERS.get(folder_key)
     if not folder_base:
         return {"error": "unknown_folder"}
@@ -85,3 +104,37 @@ async def list_files(folder_key: str, subpath: str = "") -> dict | list[dict]:
     except Exception:
         logger.exception("[files] list_files failed for %r", target_str)
         return {"error": "list_failed"}
+
+
+def _count_files(paths: list[str]) -> dict:
+    files = hidden = 0
+    unreadable: list[object] = []
+    for path in paths:
+        folder = _ensure_within_media_roots(path)
+        if folder is None:
+            unreadable.append(path)
+            continue
+        for root, dirs, names in os.walk(folder, onerror=unreadable.append):
+            dirs[:] = [d for d in dirs if d not in _REBUILT_BY_THE_SYSTEM]
+            out_of_sight = is_path_within_backup_dir(root) or not all(
+                _has_listable_name(part) for part in Path(root).relative_to(folder).parts
+            )
+            for name in names:
+                if name in _REBUILT_BY_THE_SYSTEM:
+                    continue
+                files += 1
+                if (
+                    out_of_sight
+                    or Path(name).suffix.lower() not in VIDEO_EXTENSIONS
+                    or not _has_listable_name(name)
+                ):
+                    hidden += 1
+    if unreadable:
+        logger.warning("[files] contents not fully counted: %r", unreadable)
+    return {"files": files, "hidden": hidden, "complete": not unreadable}
+
+
+async def count_files(paths: list[str]) -> dict:
+    """What deleting these folders takes away: how many files, and how many of them
+    (``hidden``) no list shows. ``complete`` is false when a part was not readable."""
+    return await asyncio.to_thread(_count_files, paths)

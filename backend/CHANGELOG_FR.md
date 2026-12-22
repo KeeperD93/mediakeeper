@@ -36,6 +36,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — supprimer, déplacer ou extraire ne touche que les fichiers choisis, même si la liste change.
 - Gestionnaire — Suppr dans « Nouveaux noms » ne retire que les noms proposés.
+- Gestionnaire — un dossier plein ou illisible n'est plus dit vide ; le supprimer annonce son contenu.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.

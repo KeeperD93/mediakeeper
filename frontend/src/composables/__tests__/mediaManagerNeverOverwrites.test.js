@@ -90,7 +90,8 @@ describe('media manager — what stayed in place', () => {
     state.filtered.value = [{ name: 'S01', path: '/media/films/S01', type: 'folder' }]
     state.checked.value = new Set([0])
     server(route => {
-      if (route.endsWith('subpath=S01')) return [file('A.mkv', 'S01'), file('B.mkv', 'S01')]
+      if (route.endsWith('subpath=S01'))
+        return { items: [file('A.mkv', 'S01'), file('B.mkv', 'S01')], hidden: 0 }
       return route === 'move' ? { error: 'destination_exists' } : []
     })
 

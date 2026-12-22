@@ -1,23 +1,34 @@
 import { apiGet } from './mediaManagerState'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
-/** One folder of a tab, as the server lists it. */
-export function fetchListing(cat, sub = '') {
-  return apiGet(`/api/media/files/${cat}` + (sub ? `?subpath=${encodeURIComponent(sub)}` : ''))
+/**
+ * One folder of a tab, as the server lists it: its ``items``, and in ``hidden``
+ * how many it leaves out. Fails with the server's code when it could not be read.
+ */
+export async function fetchListing(cat, sub = '') {
+  const data = await apiGet(
+    `/api/media/files/${cat}` + (sub ? `?subpath=${encodeURIComponent(sub)}` : ''),
+  )
+  if (!Array.isArray(data?.items)) throw new Error(data?.error)
+  return data
 }
 
-/** Every file under a folder and its sub-folders; ``stopped`` cuts the walk short. */
-export async function listFilesUnder(cat, sub, stopped = () => false) {
-  const found = []
-  if (stopped()) return found
+/**
+ * Adds to ``found`` every file under a folder and its sub-folders, what the
+ * lists leave out and the folders that could not be read. ``stopped`` cuts the
+ * walk short.
+ */
+export async function collectFiles(found, cat, sub, stopped = () => false) {
+  if (stopped()) return
   try {
-    const data = await fetchListing(cat, sub)
-    for (const item of Array.isArray(data) ? data : []) {
-      if (item.type === FILE_TYPE.FILE) found.push(item)
-      else found.push(...(await listFilesUnder(cat, `${sub}/${item.name}`, stopped)))
+    const { items, hidden } = await fetchListing(cat, sub)
+    found.hidden += hidden
+    for (const item of items) {
+      if (item.type === FILE_TYPE.FILE) found.files.push(item)
+      else await collectFiles(found, cat, `${sub}/${item.name}`, stopped)
     }
   } catch (e) {
-    console.error('[mediaManagerListing.listFilesUnder] failed to read a folder', e)
+    console.error('[mediaManagerListing.collectFiles] failed to read a folder', e)
+    found.unreadable++
   }
-  return found
 }

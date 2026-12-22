@@ -30,7 +30,7 @@ import {
   checkedDirs,
   shownPlace,
 } from './mediaManagerNavigation'
-import { listFilesUnder } from './mediaManagerListing'
+import { collectFiles } from './mediaManagerListing'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -40,17 +40,32 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 // Read once, at the start: the user may open another tab while the folders are listed.
 async function _listCheckedFolders(stopped) {
   const inFolder = subPath.value ? `${subPath.value}/` : ''
-  // From "Tout", each folder is that of its own tab.
+  // From "All", each folder is that of its own tab.
   const folders = checkedDirs.value.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
-  const found = []
-  for (const [cat, sub] of folders) found.push(...(await listFilesUnder(cat, sub, stopped)))
+  const found = { files: [], hidden: 0, unreadable: 0 }
+  for (const [cat, sub] of folders) await collectFiles(found, cat, sub, stopped)
   return found
+}
+
+const _foldersUnreadable = n => _t('mediaManager.foldersUnreadable', { count: n }, n)
+
+// "No file" is only said of folders that were read and hold nothing.
+function _whyNoFile({ hidden, unreadable }, emptyKey) {
+  if (unreadable) return _foldersUnreadable(unreadable)
+  if (hidden) return _t('mediaManager.onlyHiddenInFolders', { count: hidden }, hidden)
+  return _t(emptyKey)
 }
 
 export async function expandCheckedFolders() {
   const place = shownPlace.value
-  const allFiles = await _listCheckedFolders()
-  if (!allFiles.length || shownPlace.value !== place) return null
+  const found = await _listCheckedFolders()
+  const allFiles = found.files
+  if (shownPlace.value !== place) return null
+  if (!allFiles.length) {
+    showToast(_whyNoFile(found, 'mediaManager.noFilesInSelectedFolders'), TOAST_TYPE.ERR)
+    return null
+  }
+  if (found.unreadable) showToast(_foldersUnreadable(found.unreadable), TOAST_TYPE.WARN, 8000)
   expandedMode.value = true
   filtered.value = allFiles
   checked.value = new Set(allFiles.map((_, i) => i))
@@ -73,7 +88,8 @@ export async function extractFromSubfolders() {
   extractionRunning.value = true
   setExtractionCancelled(false)
   setProgress(5)
-  const filesToMove = await _listCheckedFolders(() => mmState.extractionCancelled)
+  const found = await _listCheckedFolders(() => mmState.extractionCancelled)
+  const filesToMove = found.files
   if (mmState.extractionCancelled) {
     endProgress()
     extractionRunning.value = false
@@ -85,7 +101,7 @@ export async function extractFromSubfolders() {
   if (!filesToMove.length) {
     endProgress()
     extractionRunning.value = false
-    showToast(_t('mediaManager.noFilesInSubfolders'), TOAST_TYPE.ERR)
+    showToast(_whyNoFile(found, 'mediaManager.noFilesInSubfolders'), TOAST_TYPE.ERR)
     return
   }
   let ok = 0,
@@ -134,6 +150,13 @@ export async function extractFromSubfolders() {
       _t('mediaManager.partialResult', { ok, errors: errCount }),
       errCount > 0 && ok === 0 ? TOAST_TYPE.ERR : TOAST_TYPE.WARN,
     )
+  if (found.unreadable) showToast(_foldersUnreadable(found.unreadable), TOAST_TYPE.WARN, 8000)
+  if (found.hidden)
+    showToast(
+      _t('mediaManager.leftInFolders', { count: found.hidden }, found.hidden),
+      TOAST_TYPE.WARN,
+      8000,
+    )
   checked.value = new Set()
   loadFiles()
 }
@@ -149,13 +172,8 @@ export async function doMatch(addMode = false) {
   } else {
     let matchFiles
     if (checkedDirs.value.length > 0) {
-      const place = shownPlace.value
       matchFiles = await expandCheckedFolders()
-      if (shownPlace.value !== place) return
-      if (!matchFiles?.length) {
-        showToast(_t('mediaManager.noFilesInSelectedFolders'), TOAST_TYPE.ERR)
-        return
-      }
+      if (!matchFiles) return
     } else if (checkedFiles.value.length > 0) {
       matchFiles = checkedFiles.value
     } else {

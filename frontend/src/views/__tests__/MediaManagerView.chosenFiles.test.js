@@ -98,7 +98,7 @@ describe('MediaManagerView — the list shown is that of the open tab', () => {
     expect(page.question()).toBeNull()
   })
 
-  it('reads every tab again when "Tout" is refreshed', async () => {
+  it('reads every tab again when "All" is refreshed', async () => {
     toggleMultiCat()
     await loadFiles()
     await flushPromises()
@@ -281,7 +281,7 @@ describe('MediaManagerView — another tab opened meanwhile', () => {
     expect(state.newNames.value).toEqual([])
   })
 
-  it('names, from "Tout", the files of the folder that was ticked', async () => {
+  it('names, from "All", the files of the folder that was ticked', async () => {
     toggleMultiCat()
     await flushPromises()
     state.searchType.value = 'movie'

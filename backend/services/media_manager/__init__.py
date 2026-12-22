@@ -15,8 +15,14 @@ from ._paths import (  # noqa: F401 -- cross-module re-exports consumed by api/m
     _validate_path,
 )
 from .categories import MEDIA_FOLDERS, get_categories, load_categories, save_categories
-from .files import list_files
-from .move import check_move_conflicts, create_folders_batch, delete_file, move_file, move_file_overwrite
+from .files import count_files, list_files
+from .move import (
+    check_move_conflicts,
+    create_folders_batch,
+    delete_file,
+    move_file,
+    move_file_overwrite,
+)
 from .naming import (
     build_episode_name,
     build_movie_name,
@@ -25,7 +31,10 @@ from .naming import (
     format_size,
     sanitize_filename,
 )
-from .release_tags import DEFAULT_TAGS as DEFAULT_RELEASE_TAGS, get_tags as get_release_tags, reset_tags as reset_release_tags, set_tags as set_release_tags
+from .release_tags import DEFAULT_TAGS as DEFAULT_RELEASE_TAGS
+from .release_tags import get_tags as get_release_tags
+from .release_tags import reset_tags as reset_release_tags
+from .release_tags import set_tags as set_release_tags
 from .rename import apply_rename, apply_rename_batch, preview_rename
 
 __all__ = [
@@ -38,6 +47,7 @@ __all__ = [
     "build_season_folder_name",
     "build_series_folder_name",
     "check_move_conflicts",
+    "count_files",
     "create_folders_batch",
     "delete_file",
     "DEFAULT_RELEASE_TAGS",

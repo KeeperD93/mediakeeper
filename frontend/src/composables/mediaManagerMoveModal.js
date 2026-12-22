@@ -165,10 +165,11 @@ async function _loadMoveFolders() {
   moveLoading.value = true
   let folders = []
   try {
-    const data = await fetchListing(moveCat.value, movePath.value)
-    if (Array.isArray(data)) folders = data.filter(f => f.type === FILE_TYPE.FOLDER)
-  } catch {
-    /* silent: shown as a folder without sub-folders */
+    const { items } = await fetchListing(moveCat.value, movePath.value)
+    folders = items.filter(f => f.type === FILE_TYPE.FOLDER)
+  } catch (e) {
+    console.error('[mediaManagerMoveModal.loadMoveFolders] folder not listed', e)
+    if (request === _lastRequest) showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
   }
   if (request !== _lastRequest) return
   moveFolders.value = folders

@@ -12,6 +12,8 @@ import {
   filtered,
   checked,
   loading,
+  hiddenCount,
+  listError,
   filterQuery,
   sortMode,
   expandedMode,
@@ -30,9 +32,6 @@ import { fetchListing } from './mediaManagerListing'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
-import { useConfirm } from '@/composables/useConfirm'
-
-const mkConfirm = useConfirm()
 
 // ─── CATEGORIES ───
 export async function loadCategories() {
@@ -41,9 +40,11 @@ export async function loadCategories() {
     if (Array.isArray(data) && data.length) {
       CATS.value = data
       catsLoaded.value = true
-      // Always open on the leftmost tab: activeCat is module-scoped and would
-      // otherwise persist the previous tab across remounts.
+      // Always open on the leftmost tab, at its root: this state is module-scoped
+      // and would otherwise keep the previous place across remounts.
       activeCat.value = data[0].key
+      subPath.value = ''
+      multiCatMode.value = false
     }
   } catch {
     /* silent: categories fallback to existing state */
@@ -144,6 +145,7 @@ function _open(sub) {
   // Gone before the next place answers: nothing there can be ticked or deleted meanwhile.
   files.value = []
   filtered.value = []
+  hiddenCount.value = 0
   checked.value = new Set()
   expandedMode.value = false
   selectedTmdb.value = null
@@ -160,8 +162,11 @@ export function setCat(key) {
   analysisActive.value = false
   _open('')
 }
-export function enterDir(name) {
-  _open(subPath.value ? `${subPath.value}/${name}` : name)
+export function enterDir(dir) {
+  // From "All", the folder opens in the tab it belongs to.
+  if (multiCatMode.value) activeCat.value = dir._cat
+  multiCatMode.value = false
+  _open(subPath.value ? `${subPath.value}/${dir.name}` : dir.name)
 }
 export function navRoot() {
   newNames.value = []
@@ -186,17 +191,21 @@ export function _registerAutoSearch(fn) {
 }
 
 async function _listEveryTab() {
-  const all = []
+  const every = { items: [], hidden: 0, unreadable: [] }
+  let failure
   for (const cat of CATS.value) {
     try {
-      const data = await fetchListing(cat.key)
-      if (Array.isArray(data))
-        data.forEach(f => all.push({ ...f, _cat: cat.key, _catLabel: cat.label }))
-    } catch {
-      /* silent: per-category fetch error skipped, others still load */
+      const { items, hidden } = await fetchListing(cat.key)
+      items.forEach(f => every.items.push({ ...f, _cat: cat.key, _catLabel: cat.label }))
+      every.hidden += hidden
+    } catch (e) {
+      console.error('[mediaManagerNavigation.listEveryTab] failed to read a tab', e)
+      every.unreadable.push(cat.label)
+      failure = e
     }
   }
-  return all
+  if (failure && !every.items.length) throw failure
+  return every
 }
 
 // Only the last list asked for is shown: an earlier one, answering late, is
@@ -207,24 +216,31 @@ let _lastRequest = 0
 export async function loadFiles() {
   const request = ++_lastRequest
   loading.value = true
-  let listed = null
+  let listed = { items: [], hidden: 0 }
+  let failure = null
   try {
-    const data = await (multiCatMode.value
+    listed = await (multiCatMode.value
       ? _listEveryTab()
       : fetchListing(activeCat.value, subPath.value))
-    if (Array.isArray(data)) {
-      await loadTags()
-      listed = data
-    }
-  } catch {
-    /* silent: shown as an empty folder */
+    await loadTags()
+  } catch (e) {
+    console.error('[mediaManagerNavigation.loadFiles] folder not listed', e)
+    failure = mediaManagerErrorMessage(e?.message)
   }
   if (request !== _lastRequest) return
-  files.value = listed ?? []
+  files.value = listed.items
+  hiddenCount.value = listed.hidden
+  listError.value = failure
+  if (listed.unreadable?.length)
+    showToast(
+      _t('mediaManager.tabsUnreadable', { names: listed.unreadable.join(', ') }),
+      TOAST_TYPE.ERR,
+      8000,
+    )
   filterQuery.value = ''
   applyFilter()
   _autoSearchState.dirChangePending = false
-  if (listed) _autoSearchFn?.()
+  if (failure === null) _autoSearchFn?.()
   loading.value = false
 }
 
@@ -314,66 +330,6 @@ export function toggleCheck(idx) {
 export function toggleAll(val) {
   checked.value = val ? new Set(filtered.value.map((_, i) => i)) : new Set()
   _autoSearchFn?.()
-}
-
-// ─── DELETE ───
-export async function deleteFile(f) {
-  const ok = await mkConfirm({
-    title: _t('common.confirmTitle.delete'),
-    message: _t('mediaManager.confirmDelete', { name: f.name }),
-    variant: 'danger',
-    confirmLabel: _t('common.delete'),
-  })
-  if (!ok) return
-  try {
-    const res = await apiFetch('/api/media/delete', {
-      method: 'POST',
-      body: JSON.stringify({ path: f.path }),
-    })
-    const data = await res.json()
-    if (data.error) {
-      console.error('[mediaManagerNavigation.deleteFile] backend error', data.error)
-      showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
-    } else {
-      showToast(_t('mediaManager.deleted'), TOAST_TYPE.OK)
-      loadFiles()
-    }
-  } catch (e) {
-    console.error('[mediaManagerNavigation.deleteFile] request failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
-  }
-}
-export async function deleteSelected() {
-  // Read before asking: the list may change while the question is on screen, and
-  // the same positions would then name other files.
-  const selected = [...checked.value].map(i => filtered.value[i]).filter(Boolean)
-  if (!selected.length) return
-  if (selected.length === 1) return deleteFile(selected[0])
-  const paths = selected.map(f => f.path)
-  const ok = await mkConfirm({
-    title: _t('common.confirmTitle.delete'),
-    message: _t('mediaManager.confirmDeleteBatch', { count: paths.length }),
-    variant: 'danger',
-    confirmLabel: _t('common.delete'),
-  })
-  if (!ok) return
-  try {
-    const res = await apiFetch('/api/media/delete-batch', {
-      method: 'POST',
-      body: JSON.stringify({ paths }),
-    })
-    const data = await res.json()
-    if (data.errors > 0)
-      showToast(
-        _t('mediaManager.deletedPartial', { ok: data.deleted, errors: data.errors }),
-        TOAST_TYPE.WARN,
-      )
-    else showToast(_t('mediaManager.deleted'), TOAST_TYPE.OK)
-    checked.value = new Set()
-    loadFiles()
-  } catch {
-    showToast(_t('common.networkError'), TOAST_TYPE.ERR)
-  }
 }
 
 export function getFileCat(f) {

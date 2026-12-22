@@ -37,9 +37,6 @@
   "backend/api/media/__init__.py": {
     "I001": 1
   },
-  "backend/api/media/_browse.py": {
-    "I001": 1
-  },
   "backend/api/media/_move.py": {
     "I001": 1
   },
@@ -384,9 +381,6 @@
   "backend/services/logs/_rotation.py": {
     "C901": 1
   },
-  "backend/services/media_manager/__init__.py": {
-    "I001": 1
-  },
   "backend/services/media_manager/_io.py": {
     "I001": 1
   },
@@ -394,9 +388,6 @@
     "I001": 1
   },
   "backend/services/media_manager/categories.py": {
-    "I001": 1
-  },
-  "backend/services/media_manager/files.py": {
     "I001": 1
   },
   "backend/services/media_manager/rename.py": {

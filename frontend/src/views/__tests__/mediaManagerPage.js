@@ -13,23 +13,28 @@ const TABS = [
   { key: 'series', label: 'Series', path: '/media/series' },
 ]
 // Asked on the way, without a file at stake: left out of ``page.asked``.
-const READS = /^(tags|check-move-conflicts|build)/
+const READS = /^(tags|check-move-conflicts|folder-contents|build)/
 
 const { toasts, removeToast } = useToast()
 
 export const file = (name, dir) => ({ name, path: `${dir}/${name}`, type: 'file', size: 1 })
 export const folder = (name, dir) => ({ name, path: `${dir}/${name}`, type: 'folder', size: 0 })
 
+const listing = answer => (Array.isArray(answer) ? { items: answer, hidden: 0 } : answer)
+
 /**
- * ``answers`` maps a route to its answer, or to a function giving it; ``asked``
- * lists what the page asked the server to do, in order, as ``[route, body]``.
+ * ``answers`` maps a route to its answer, or to a function giving it (a folder's
+ * may be its bare items); ``asked`` lists what the page asked the server to do,
+ * in order, as ``[route, body]``. ``keepPlace`` leaves the page where the last
+ * one was, as when the user comes back to it.
  */
-export async function mountMediaManager(answers) {
+export async function mountMediaManager(answers, { keepPlace = false } = {}) {
   const asked = []
   const defaults = {
     categories: TABS,
     'check-move-conflicts': { conflicts: [] },
     'build/movie': body => ({ name: `${body.title} (${body.year})${body.ext}` }),
+    'folder-contents': { files: 0, hidden: 0, complete: true },
     'delete-batch': body => ({ deleted: body.paths.length, errors: 0 }),
   }
   TABS.forEach(tab => {
@@ -42,10 +47,9 @@ export async function mountMediaManager(answers) {
       const route = decodeURIComponent(String(url).replace('/api/media/', ''))
       const body = options?.body ? JSON.parse(options.body) : null
       if (options?.method === 'POST' && !READS.test(route)) asked.push([route, body])
-      const answer = answers[route] ?? defaults[route] ?? {}
-      return new Response(
-        JSON.stringify(typeof answer === 'function' ? await answer(body) : answer),
-      )
+      let answer = answers[route] ?? defaults[route] ?? {}
+      if (typeof answer === 'function') answer = await answer(body)
+      return new Response(JSON.stringify(route.startsWith('files/') ? listing(answer) : answer))
     }),
   )
   vi.stubGlobal(
@@ -59,13 +63,16 @@ export async function mountMediaManager(answers) {
   i18n.global.locale.value = 'fr'
   localStorage.clear()
   toasts.value.forEach(toast => removeToast(toast.id))
-  state.subPath.value = ''
+  if (!keepPlace) {
+    state.subPath.value = ''
+    state.multiCatMode.value = false
+  }
   state.checked.value = new Set()
   state.newNames.value = []
   state.selectedTmdb.value = null
-  state.multiCatMode.value = false
   state.modalMoveShow.value = false
-  const global = { plugins: [i18n] }
+  // The page's own texts, where the test setup gives every template its keys.
+  const global = { plugins: [i18n], mocks: { $t: i18n.global.t } }
   const mounted = [
     mount(MkConfirmDialog, { global, attachTo: document.body }),
     mount(MediaManagerView, { global, attachTo: document.body }),

@@ -50,6 +50,7 @@
         <span class="mm-count">
           {{ $t('mediaManager.files_n', { dirs: fileCount.dirs || 0, vids: fileCount.vids }) }}
         </span>
+        <MMHiddenCount v-if="hiddenCount" :count="hiddenCount" />
       </div>
     </div>
 
@@ -82,13 +83,14 @@
 
     <div ref="fileListRef" class="mm-file-list" @scroll="onScroll">
       <div v-if="lassoDragging" class="mm-lasso" :style="lassoStyle" />
-      <div v-if="loading" class="mm-state">
-        <MkSpinner size="sm" />
-        <span>{{ $t('mediaManager.loading') }}</span>
-      </div>
-      <div v-else-if="!filtered.length" class="mm-state">
-        <span>{{ $t('mediaManager.noFiles') }}</span>
-      </div>
+      <MMListState
+        v-if="loading || !filtered.length"
+        :loading="loading"
+        :error="listError"
+        :hidden="hiddenCount"
+        :no-match="files.length > 0"
+        @retry="loadFiles"
+      />
       <template v-else>
         <div v-if="!newNames.length" :style="{ height: vsTop + 'px' }" />
         <MMFileRow
@@ -146,7 +148,8 @@ import { useMMFileListUI } from '@/composables/useMMFileListUI'
 import { useBreadcrumbCollapse } from '@/composables/useBreadcrumbCollapse'
 import { Folder, Pencil } from 'lucide-vue-next'
 import { FILE_TYPE } from '@/constants/mediaManager'
-import MkSpinner from '@/components/common/MkSpinner.vue'
+import MMHiddenCount from './MMFileList/MMHiddenCount.vue'
+import MMListState from './MMFileList/MMListState.vue'
 import MMToolbar from './MMFileList/MMToolbar.vue'
 import MMFileRow from './MMFileList/MMFileRow.vue'
 import MMQualityPopup from './MMFileList/MMQualityPopup.vue'
@@ -155,9 +158,12 @@ import MMCtxMenu from './MMFileList/MMCtxMenu.vue'
 const {
   activeCat,
   subPath,
+  files,
   filtered,
   checked,
   loading,
+  hiddenCount,
+  listError,
   filterQuery,
   sortMode,
   expandedMode,
@@ -264,7 +270,7 @@ function cycleSortSize() {
 function rowClick(e, i, f) {
   if (e.target.closest('.mm-row-btn')) return
   if (f.type === FILE_TYPE.FOLDER && e.detail === 2) {
-    enterDir(f.name)
+    enterDir(f)
     return
   }
   if (e.shiftKey && lastCheckedIdx.value !== null) {
