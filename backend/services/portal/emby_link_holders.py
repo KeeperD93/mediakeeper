@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
@@ -16,6 +16,7 @@ from services.portal.account_state import (
     never_let_in,
     opens_by_link,
 )
+from services.portal.emby_links import lock_emby_links
 
 from .admin_users_audit import record_audit
 from .admin_users_constants import (
@@ -59,6 +60,21 @@ class Account:
             "state": self.state,
             "administrator": administers(self.profile, self.user.username),
         }
+
+
+async def lock_links_of(db: AsyncSession, *which: ColumnElement[bool]) -> None:
+    """Hold the links, and these profiles or all of them, until the commit: before the links of
+    several change at once.
+
+    In the order of the accounts, like everything that writes several profiles: met in another
+    one, two writers would each wait for the other, and PostgreSQL would cancel one."""
+    profiles = select(UserProfile.id).where(*which).order_by(UserProfile.user_id)
+    # A recalculation may hold them for long: waited for before the lock every sign-in waits
+    # for, by a shared lock, which lets whoever signs in meanwhile write their own.
+    await db.execute(profiles.with_for_update(read=True, key_share=True))
+    await db.commit()
+    await lock_emby_links(db)
+    await db.execute(profiles.with_for_update())
 
 
 async def load_accounts(db: AsyncSession) -> list[Account]:

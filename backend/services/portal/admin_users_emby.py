@@ -32,7 +32,6 @@ from models.user_preferences import UserPreference
 from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.account_state import opens_by_link
-from services.portal.emby_links import lock_emby_links
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.portal.profiles import resolve_unique_display_name
 
@@ -46,7 +45,12 @@ from .admin_users_constants import (
     SOURCE_EMBY,
     SOURCE_LOCAL,
 )
-from .emby_link_holders import Account, free_emby_user, load_accounts
+from .emby_link_holders import (
+    Account,
+    free_emby_user,
+    load_accounts,
+    lock_links_of,
+)
 
 
 async def _insert_user_or_fetch(db: AsyncSession, username: str, hashed_password: str) -> User | None:
@@ -192,7 +196,7 @@ async def import_selected_emby_users(
     skipped = 0
     skipped_name_taken = 0
     hashed_password = external_auth_password_hash()  # slow: before the lock every sign-in waits for
-    await lock_emby_links(db)
+    await lock_links_of(db, UserProfile.emby_user_id.in_(wanted))
     erased = await load_erased_identities(db)
     held = await _names_already_held(db)
     accounts = await load_accounts(db)

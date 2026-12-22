@@ -418,4 +418,4 @@ async def test_who_holds_what_is_read_once_nobody_else_can_change_it(db_session,
     finally:
         event.remove(engine, "before_cursor_execute", note)
 
-    assert asked.index("lock") < next(i for i, said in enumerate(asked) if "user_profiles" in said)
+    assert asked.index("lock") < next(i for i, said in enumerate(asked) if "emby_user_id" in said.partition("FROM")[0])

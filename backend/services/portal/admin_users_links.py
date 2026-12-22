@@ -6,9 +6,11 @@ share one, and a link leaves an account only on an administrator's say.
 from collections import Counter
 from typing import Any
 
+from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.account_names import fold_account_name
+from models.portal.profile import UserProfile
 from services.emby.users import emby_avatar_url, list_emby_users
 from services.portal.account_state import (
     has_its_own_password,
@@ -18,7 +20,6 @@ from services.portal.account_state import (
 from services.portal.emby_links import (
     link_refusal,
     links_seen_changing,
-    lock_emby_links,
     name_is_enough,
 )
 from services.portal.gdpr_erased import is_erased, load_erased_identities
@@ -36,6 +37,7 @@ from .emby_link_holders import (
     give_link,
     is_disabled,
     load_accounts,
+    lock_links_of,
     mirror,
     others_on,
 )
@@ -121,7 +123,10 @@ async def link_emby_accounts(
     emby_users = await _emby_users(db)
     if not emby_users:
         return {"error": ERR_NO_EMBY_USERS}
-    await lock_emby_links(db)
+    await lock_links_of(db, or_(
+        UserProfile.id.in_({profile_id for profile_id, _ in links}),
+        UserProfile.emby_user_id.in_({emby_user_id for _, emby_user_id in links}),
+    ))
     erased = await load_erased_identities(db)
     accounts = await load_accounts(db)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
@@ -183,7 +188,7 @@ async def sync_emby_links(
     emby_users = await _emby_users(db)
     if not emby_users:
         return {"error": ERR_NO_EMBY_USERS}
-    await lock_emby_links(db)
+    await lock_links_of(db)
     erased = await load_erased_identities(db)
     offered = {
         emby_id: emby_user for emby_id, emby_user in emby_users.items()
