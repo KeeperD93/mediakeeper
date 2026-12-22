@@ -1,10 +1,10 @@
 """Race / atomicity hardening for the MediaKeeper Events membership paths.
 
-These tests run against the in-memory SQLite engine wired in ``conftest.py``.
-SQLite serialises writes within the test event loop, so we cannot reproduce
-real cross-process contention — the goal is to lock down the single-process
-invariants the savepoint / row-lock / atomic-update changes were introduced
-to preserve:
+The in-memory SQLite engine wired in ``conftest.py`` serialises writes within
+the test event loop, so these tests do not reproduce real contention
+(``test_postgres_concurrency.py`` does) — the goal is to lock down the
+single-process invariants the savepoint / row-lock / atomic-update changes
+were introduced to preserve:
 
   * ``enter_room``  — the ``MKEvent`` row is locked via
                       ``SELECT ... FOR UPDATE`` so the open-window check →
@@ -53,11 +53,13 @@ from services.portal.mk_events_utils import (
 # to ``datetime.now(timezone.utc)`` raises TypeError under the test engine.
 # This fixture rewrites the module-level ``datetime`` reference inside
 # ``mk_events_room`` so ``datetime.now(timezone.utc)`` returns a naive UTC
-# value matching what SQLite hands back. Production code (PostgreSQL) is
-# untouched — the patch is scoped to the tests that actually exercise the
-# clock-sensitive ``enter_room`` path.
+# value matching what SQLite hands back. PostgreSQL hands back aware values,
+# so nothing is patched there — nor outside the tests that actually exercise
+# the clock-sensitive ``enter_room`` path.
 @pytest.fixture
-def patch_naive_now(monkeypatch):
+def patch_naive_now(db_session, monkeypatch):
+    if db_session.bind.dialect.name != "sqlite":
+        return
     real_datetime = _dt.datetime
 
     class _NaiveUTCDateTime(real_datetime):
@@ -66,7 +68,6 @@ def patch_naive_now(monkeypatch):
             return real_datetime.now(timezone.utc).replace(tzinfo=None)
 
     monkeypatch.setattr(room_mod, "datetime", _NaiveUTCDateTime)
-    yield
 
 
 # ─── helpers ─────────────────────────────────────────────────────────────
@@ -858,7 +859,8 @@ async def test_advance_self_refuses_past_last_step(
     """A viewer who has already reached the last film gets a clean 400
     instead of overflowing ``user_step``."""
     from services.portal.mk_events_presence import (
-        PresenceError, advance_self_step,
+        PresenceError,
+        advance_self_step,
     )
 
     creator = await _make_user(db_session, username="last-creator")
