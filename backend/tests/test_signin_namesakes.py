@@ -329,25 +329,53 @@ async def test_a_namesake_of_the_administrator_cannot_try_their_password_for_fre
     assert (await db_session.execute(select(SecurityBlock.scope).distinct())).scalars().all() == ["admin"]
 
 
-async def test_a_member_named_like_the_administrator_never_blocks_their_whole_address(
-    client, admin_user, db_session,
+@pytest.mark.parametrize(("right_tries", "wrong_name", "blocks"), [
+    (2, "admin", [(None, "admin")]),
+    (2, "other-admin", []),
+    (3, "other-admin", [(None, "admin")]),
+], ids=["then a typo under that name", "then another administrator's typo", "enough to block the name"])
+@pytest.mark.parametrize(("own_id", "answer"), [(THEIR_ID, 200), (None, 403)], ids=["a namesake", "theirs"])
+async def test_a_right_password_under_the_administrator_s_name_never_counts_for_the_address(
+    client, admin_user, db_session, monkeypatch, own_id, answer, right_tries, wrong_name, blocks,
 ):
-    """Their own password is right every time: it may block the name, not the household."""
-    await add_member(db_session, "member-a", emby_id=THEIR_ID)
+    """The media-server password of a member who bears that name there, or of the administrator:
+    it may block the name, never the household, not even with the first typo that follows."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,other-admin")
+    db_session.add(UserProfile(
+        user_id=admin_user.id, display_name="Admin", role="admin", account_active=True, source="local",
+    ))
+    await add_member(db_session, "member-a", emby_id=own_id)
     await add_member(db_session, "member-b", emby_id="emby-id-b")
 
-    with media_server(ACCEPTED):
-        theirs = [(await sign_in(client, "admin", "Their-Own-1!")).status_code for _ in range(3)]
+    with media_server(accepted("admin")):
+        theirs = [(await sign_in(client, "admin", "Their-Own-1!")).status_code for _ in range(right_tries)]
     limiter.reset()
+    with media_server(httpx.Response(401)):
+        typo = await sign_in(client, wrong_name)
     with media_server(accepted("member-b", "emby-id-b")):
         neighbour = await sign_in(client, "member-b", "any")
-    named = await sign_in(client, "admin", ADMIN_PASSWORD)
 
-    assert theirs == [200] * 3
+    assert theirs == [answer] * right_tries
+    assert typo.status_code == 401
     assert neighbour.status_code == 200
-    assert (named.status_code, named.json()["detail"]) == (429, "login_blocked")
-    blocks = (await db_session.execute(select(SecurityBlock.ip, SecurityBlock.username))).all()
-    assert [tuple(block) for block in blocks] == [(None, "admin")]
+    found = (await db_session.execute(select(SecurityBlock.ip, SecurityBlock.username))).all()
+    assert [tuple(block) for block in found] == blocks
+
+
+async def test_wrong_passwords_still_block_the_address_between_right_ones(
+    client, admin_user, db_session, monkeypatch,
+):
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,admin-b,admin-c")
+    await add_member(db_session, "member-a", emby_id=THEIR_ID)
+    wrong = httpx.Response(401)
+
+    for name, answer in (("admin", wrong), ("admin", ACCEPTED), ("admin-b", wrong), ("admin-c", wrong)):
+        assert not (await db_session.scalars(select(SecurityBlock))).all()
+        with media_server(answer):
+            await sign_in(client, name)
+
+    found = (await db_session.execute(select(SecurityBlock.ip, SecurityBlock.username))).all()
+    assert [tuple(block) for block in found] == [("127.0.0.1", None)]
 
 
 @pytest.mark.parametrize(("own_account", "answer"), [

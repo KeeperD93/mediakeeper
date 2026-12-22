@@ -21,6 +21,9 @@ class SecurityAttempt(Base):
       (``purge_old_attempts``).
     - ``cleared_at`` is set when an unblock or a later successful sign-in
       stops a failure from counting: it stays listed, no counter counts it.
+    - ``on_address`` is 0 for a failure the media server accepted the password of,
+      under an administrator's name: it counts against that name, never against the
+      address, where nobody guessed wrong.
     """
     __tablename__ = "security_attempts"
 
@@ -37,6 +40,14 @@ class SecurityAttempt(Base):
         index=True,
     )
     cleared_at = Column(DateTime(timezone=True), nullable=True)
+    # A column-level check: SQLite cannot drop a column named in a table-level one.
+    on_address = Column(
+        Integer,
+        CheckConstraint("on_address IN (0, 1)", name="ck_security_attempts_on_address_bool"),
+        nullable=False,
+        default=1,
+        server_default="1",
+    )
 
     __table_args__ = (
         Index("ix_security_attempts_ip_created", "ip", "created_at"),

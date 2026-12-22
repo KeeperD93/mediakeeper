@@ -56,7 +56,7 @@ def _counted_failures(scope: str) -> tuple:
 
 async def _count_recent_ip_failures(db: AsyncSession, ip: str, scope: str) -> int:
     stmt = select(func.count()).select_from(SecurityAttempt).where(
-        *_counted_failures(scope), SecurityAttempt.ip == ip,
+        *_counted_failures(scope), SecurityAttempt.ip == ip, SecurityAttempt.on_address == 1,
     )
     return (await db.execute(stmt)).scalar() or 0
 
@@ -120,6 +120,8 @@ async def _record_failed_attempt(
     username: str | None,
     scope: str,
     user_agent: str | None = None,
+    *,
+    on_address: bool = True,
 ) -> None:
     """Persist a failed attempt row; ``record_failure`` then counts it."""
     db.add(SecurityAttempt(
@@ -128,6 +130,7 @@ async def _record_failed_attempt(
         scope=scope,
         success=0,
         user_agent=(user_agent or "")[:300] or None,
+        on_address=int(on_address),
     ))
     await db.commit()
 
@@ -253,11 +256,12 @@ async def record_failure(
     on_address: bool = True,
 ) -> bool:
     """Log a failed attempt, then decide whether to alert or auto-block. ``on_address``
-    False: it may block the name, not everyone who signs in from there.
+    False: it may block the name, now or with the next ones, never everyone who signs in
+    from there.
 
     Returns whether it got the name blocked, somebody's or not.
     """
-    await _record_failed_attempt(db, ip, username, scope, user_agent)
+    await _record_failed_attempt(db, ip, username, scope, user_agent, on_address=on_address)
     ip_failures = await _count_recent_ip_failures(db, ip, scope) if on_address else 0
     username_failures = await _count_recent_username_failures(db, username, scope)
     if ip_failures >= FAIL_BLOCK_THRESHOLD:
