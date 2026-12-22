@@ -43,6 +43,30 @@ export function useNotificationChoices() {
     }
   }
 
+  async function send(sent) {
+    try {
+      await apiPatch(SETTINGS_URL, { situations: sent })
+      Object.assign(held, sent)
+    } catch (err) {
+      const changes = Object.entries(sent)
+      // One line that is no longer theirs has the whole request refused: each on its own,
+      // the others are saved.
+      if (err.message === 'invalid_situation' && changes.length > 1) {
+        for (const [kind, enabled] of changes) await send({ [kind]: enabled })
+        return
+      }
+      console.error('[useNotificationChoices.send]', err)
+      for (const line of lines()) {
+        // Changed again meanwhile, it has another try coming.
+        if (line.kind in sent && !(line.kind in waiting)) line.enabled = held[line.kind]
+      }
+      showToast(
+        resolveApiError(err.message, 'portal.notificationChoices.saveFailed'),
+        TOAST_TYPE.ERR,
+      )
+    }
+  }
+
   // One request at a time, with whatever changed during the one before: two at once could
   // land in the wrong order, and a quick hand would soon meet the rate limit.
   async function save() {
@@ -50,20 +74,7 @@ export function useNotificationChoices() {
     while (Object.keys(waiting).length) {
       const sent = waiting
       waiting = {}
-      try {
-        await apiPatch(SETTINGS_URL, { situations: sent })
-        Object.assign(held, sent)
-      } catch (err) {
-        console.error('[useNotificationChoices.save]', err)
-        for (const line of lines()) {
-          // Changed again meanwhile, it has another try coming.
-          if (line.kind in sent && !(line.kind in waiting)) line.enabled = held[line.kind]
-        }
-        showToast(
-          resolveApiError(err.message, 'portal.notificationChoices.saveFailed'),
-          TOAST_TYPE.ERR,
-        )
-      }
+      await send(sent)
     }
     saving = false
   }
