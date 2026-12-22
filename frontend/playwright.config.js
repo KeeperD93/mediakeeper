@@ -17,7 +17,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
-  workers: isCI ? 1 : undefined,
+  // One per CPU of the runner GitHub gives public repositories.
+  workers: isCI ? 4 : undefined,
   timeout: 30_000,
   expect: { timeout: 7_000 },
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',

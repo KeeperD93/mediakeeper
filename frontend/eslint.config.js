@@ -117,9 +117,9 @@ export default [
     },
   },
 
-  // Loosen rules for the scripts/ helpers (Node scripts, not browser code).
+  // Loosen rules for the helpers and the tool settings (Node, not browser code).
   {
-    files: ['scripts/**/*.{js,mjs}'],
+    files: ['scripts/**/*.{js,mjs}', '*.config.js'],
     languageOptions: {
       globals: { ...globals.node },
     },
