@@ -165,6 +165,17 @@ def _reset_top20_caches():
 
 
 @pytest.fixture(autouse=True)
+def _isolate_confirmed_marks(monkeypatch):
+    """The titles confirmed as adult are read on a session of their own: point it at the
+    test database, and forget what an earlier test confirmed or listed."""
+    from services.portal import adult_marks_cache as _marks
+    monkeypatch.setattr(_marks, "AsyncSessionLocal", _TestSession)
+    _marks.forget_confirmed_marks()
+    yield
+    _marks.forget_confirmed_marks()
+
+
+@pytest.fixture(autouse=True)
 def _reset_update_check_cache():
     """Drop the module-level GitHub release cache between tests so one
     test's mocked release list never answers another test's lookup."""

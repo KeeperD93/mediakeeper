@@ -123,7 +123,7 @@ import { REQUEST_STATUS } from '@/constants/requests'
 import { TRAILER_SOURCE } from '@/constants/trailers'
 import { USER_ROLE } from '@/constants/auth'
 import { formatDate } from '@/utils/format'
-import { canRequest } from '@/utils/portal/requestEligibility'
+import { adultRefusal, canRequest } from '@/utils/portal/requestEligibility'
 
 import '@/assets/styles/portal/media-detail-premium.css'
 
@@ -218,13 +218,16 @@ const showRequestBtn = computed(() => {
   return canRequest(reqStatus.value, info?.availability)
 })
 
-// Adult titles stay requestable only if the admin allows it (the API enforces
-// it too). Otherwise the button is disabled with a visible reason.
-const requestBlockedReason = computed(() =>
-  media.value?.is_adult && !ui.value?.allow_adult_requests
-    ? t('portal.request.errors.adult_requests_disabled')
-    : '',
-)
+// The API enforces the same rule; here the button is disabled with a visible reason.
+const requestBlockedReason = computed(() => {
+  const code = adultRefusal({
+    isAdult: media.value?.is_adult,
+    isAdmin: isAdmin.value,
+    allowAdultRequests: ui.value?.allow_adult_requests,
+    hideAdult: profile.value?.hide_adult !== false,
+  })
+  return code ? t(`portal.request.errors.${code}`) : ''
+})
 
 function onRequestClick() {
   if (requestBlockedReason.value || !showRequestBtn.value) return

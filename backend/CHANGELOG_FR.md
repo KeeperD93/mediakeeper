@@ -31,6 +31,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
+- Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 
 ### Fixed
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.

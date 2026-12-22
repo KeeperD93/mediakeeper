@@ -14,6 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import Achievement, UserAchievement
+from models.portal.adult_mark import AdultMark
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
 from models.portal.login_history import UserLoginHistory
@@ -29,66 +30,7 @@ from models.security import SecurityAttempt
 from models.user import User
 from models.user_preferences import UserPreference
 
-
-def _iso(dt: datetime | None) -> str | None:
-    return dt.isoformat() if dt else None
-
-
-def _profile_to_dict(profile: UserProfile) -> dict[str, Any]:
-    """Serialise a profile for the export.
-
-    ``admin_notes`` and ``tags`` are stripped on purpose: they are admin
-    curation artefacts, not user-generated content, and the user has no
-    expectation to see them in their own GDPR export. ``deleted_at`` and
-    ``deleted_by_user_id`` are left out too: a deleted account cannot sign
-    in to ask for an export, so they would always be empty.
-    """
-    return {
-        "id": profile.id,
-        "user_id": profile.user_id,
-        "display_name": profile.display_name,
-        "display_name_must_set": profile.display_name_must_set,
-        "display_name_changed_at": _iso(profile.display_name_changed_at),
-        "onboarding_completed_at": _iso(profile.onboarding_completed_at),
-        "avatar_url": profile.avatar_url,
-        "avatar_custom_path": profile.avatar_custom_path,
-        "bio": profile.bio,
-        "favorite_genres": profile.favorite_genres,
-        "level": profile.level,
-        "xp": profile.xp,
-        "selected_badges": profile.selected_badges,
-        "selected_title": profile.selected_title,
-        "avatar_effect": profile.avatar_effect,
-        "is_public": profile.is_public,
-        "role": profile.role,
-        "language": profile.language,
-        "chat_enabled": profile.chat_enabled,
-        "chat_muted_until": _iso(profile.chat_muted_until),
-        "chat_last_read_message_id": profile.chat_last_read_message_id,
-        "hide_adult": profile.hide_adult,
-        "account_active": profile.account_active,
-        "forced_public": profile.forced_public,
-        "source": profile.source,
-        "emby_user_id": profile.emby_user_id,
-        "emby_is_disabled": profile.emby_is_disabled,
-        "first_name": profile.first_name,
-        "last_name": profile.last_name,
-        "email": profile.email,
-        "access_start_date": _iso(profile.access_start_date),
-        "access_end_date": _iso(profile.access_end_date),
-        "last_seen_at": _iso(profile.last_seen_at),
-        "last_login_at": _iso(profile.last_login_at),
-        "last_login_ip": profile.last_login_ip,
-        "last_login_user_agent": profile.last_login_user_agent,
-        "can_chat": profile.can_chat,
-        "can_portal": profile.can_portal,
-        "can_problems": profile.can_problems,
-        "can_lists": profile.can_lists,
-        "can_report_feedback": profile.can_report_feedback,
-        "tokens_invalidated_at": _iso(profile.tokens_invalidated_at),
-        "created_at": _iso(profile.created_at),
-        "updated_at": _iso(profile.updated_at),
-    }
+from ._gdpr_profile import iso, profile_to_dict
 
 
 async def collect_full_user_data(
@@ -104,7 +46,7 @@ async def collect_full_user_data(
             "username": user.username,
             "exported_at": datetime.now(timezone.utc).isoformat(),
         },
-        "user_profile": _profile_to_dict(profile),
+        "user_profile": profile_to_dict(profile),
     }
 
     pref = (await db.execute(
@@ -114,7 +56,7 @@ async def collect_full_user_data(
         {
             "preferences": pref.preferences,
             "dashboard_layout": pref.dashboard_layout,
-            "updated_at": _iso(pref.updated_at),
+            "updated_at": iso(pref.updated_at),
         }
         if pref else None
     )
@@ -134,8 +76,8 @@ async def collect_full_user_data(
             "sort_order": lst.sort_order,
             "copy_count": lst.copy_count,
             "is_deleted": bool(lst.is_deleted),
-            "created_at": _iso(lst.created_at),
-            "updated_at": _iso(lst.updated_at),
+            "created_at": iso(lst.created_at),
+            "updated_at": iso(lst.updated_at),
         }
         for lst in lists
     ]
@@ -161,7 +103,7 @@ async def collect_full_user_data(
             "title": item.title,
             "year": item.year,
             "added_by_user_id": item.added_by_user_id,
-            "added_at": _iso(item.added_at),
+            "added_at": iso(item.added_at),
         }
         for item in items
     ]
@@ -176,7 +118,7 @@ async def collect_full_user_data(
             "media_type": r.media_type,
             "rating": r.rating,
             "review": r.review,
-            "created_at": _iso(r.created_at),
+            "created_at": iso(r.created_at),
         }
         for r in ratings
     ]
@@ -193,7 +135,7 @@ async def collect_full_user_data(
             "tier": ach.tier,
             "progress": ua.progress,
             "unlocked": bool(ua.unlocked),
-            "unlocked_at": _iso(ua.unlocked_at),
+            "unlocked_at": iso(ua.unlocked_at),
         }
         for ua, ach in rows
     ]
@@ -206,7 +148,7 @@ async def collect_full_user_data(
             "id": r.id,
             "tmdb_id": r.tmdb_id,
             "media_type": r.media_type,
-            "release_date": _iso(r.release_date),
+            "release_date": iso(r.release_date),
             "notified": bool(r.notified),
         }
         for r in reminders
@@ -221,7 +163,7 @@ async def collect_full_user_data(
             "room_id": m.room_id,
             "content": m.content,
             "deleted": bool(m.deleted),
-            "created_at": _iso(m.created_at),
+            "created_at": iso(m.created_at),
         }
         for m in msgs
     ]
@@ -240,10 +182,26 @@ async def collect_full_user_data(
             "reject_reason": r.reject_reason,
             "auto_approved": bool(r.auto_approved),
             "requested_seasons": r.requested_seasons,
-            "created_at": _iso(r.created_at),
-            "updated_at": _iso(r.updated_at),
+            "created_at": iso(r.created_at),
+            "updated_at": iso(r.updated_at),
         }
         for r in requests
+    ]
+
+    # What the admin decided about these titles is theirs, not the reporter's.
+    marks = (await db.execute(
+        select(AdultMark).where(AdultMark.reporter_user_id == uid).order_by(AdultMark.id)
+    )).scalars().all()
+    out["adult_marks"] = [
+        {
+            "id": m.id,
+            "tmdb_id": m.tmdb_id,
+            "media_type": m.media_type,
+            "title": m.title,
+            "year": m.year,
+            "created_at": iso(m.created_at),
+        }
+        for m in marks
     ]
 
     participations = (await db.execute(
@@ -253,7 +211,7 @@ async def collect_full_user_data(
         {
             "id": p.id,
             "party_id": p.party_id,
-            "joined_at": _iso(p.joined_at),
+            "joined_at": iso(p.joined_at),
         }
         for p in participations
     ]
@@ -268,7 +226,7 @@ async def collect_full_user_data(
             "success": bool(h.success),
             "ip": h.ip,
             "user_agent": h.user_agent,
-            "created_at": _iso(h.created_at),
+            "created_at": iso(h.created_at),
         }
         for h in history
     ]
@@ -292,7 +250,7 @@ async def collect_full_user_data(
             "scope": a.scope,
             "ip": a.ip,
             "user_agent": a.user_agent,
-            "created_at": _iso(a.created_at),
+            "created_at": iso(a.created_at),
         }
         for a in sign_ins
     ]

@@ -3057,6 +3057,7 @@
         "already_available": "Ce titre est déjà disponible sur Emby, vous pouvez le regarder directement.",
         "media_blacklisted": "Ce titre a été bloqué par un administrateur et ne peut pas être redemandé.",
         "adult_requests_disabled": "Les demandes de contenu adulte sont désactivées par l'administrateur.",
+        "adult_content_hidden": "Vous masquez les contenus adultes : décochez ce réglage dans vos préférences pour demander ce titre.",
         "adult_check_unavailable": "Vérification du contenu temporairement indisponible — réessayez dans un instant.",
         "quota_exceeded": "Vous avez atteint votre quota de demandes pour ce mois.",
         "not_found": "Demande introuvable."
@@ -4820,7 +4821,7 @@
         },
         "allowAdultRequests": {
           "title": "Autoriser les demandes de contenu adulte",
-          "desc": "Désactivé, les utilisateurs ne peuvent pas demander de contenu pornographique, même après avoir décoché « masquer le contenu adulte » dans leurs préférences. Activez pour leur permettre de demander du contenu adulte."
+          "desc": "Désactivé, aucun membre ne peut demander de contenu pornographique. Activé, seuls ceux qui ont décoché « Masquer les contenus adultes » dans leurs préférences le peuvent."
         },
         "hideGenrelessTitles": {
           "title": "Cacher les titres sans aucun genre",

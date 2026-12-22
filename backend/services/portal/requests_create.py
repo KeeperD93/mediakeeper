@@ -19,7 +19,10 @@ from constants.requests import (
 )
 from constants.tmdb_media import TMDB_MEDIA_TV
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING
+from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
+from services.portal.adult_filter import has_adult_keyword, is_adult_item
+from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.requests_blacklist import (
     is_media_available,
     is_media_blacklisted,
@@ -60,12 +63,54 @@ async def _acquire_request_creation_locks(
     )
 
 
+async def _adult_refusal(
+    db: AsyncSession, user_id: int, tmdb_id: int, media_type: str,
+) -> str | None:
+    """Why this member may not request this title as adult content, or None.
+
+    The admin setting is the main switch: off, no member may. On, a member may
+    unless they hide adult content themselves. Whoever may skips the TMDB lookup.
+    """
+    from services.portal.admin import get_portal_flag
+    from services.tmdb import TmdbUnavailable, get_adult_signals
+
+    refusal = "adult_requests_disabled"
+    if await get_portal_flag(db, "portal.allow_adult_requests"):
+        hides_adult = (await db.execute(
+            select(UserProfile.hide_adult).where(UserProfile.user_id == user_id)
+        )).scalar_one_or_none()
+        if hides_adult is False:
+            return None
+        refusal = "adult_content_hidden"
+
+    marked = await confirmed_marks()
+    if (tmdb_id, media_type) in marked:
+        return refusal
+    try:
+        signals = await get_adult_signals(media_type, tmdb_id, db, strict=True)
+    except TmdbUnavailable:
+        # Fail closed: we cannot confirm the item is non-adult, so refuse
+        # rather than risk letting restricted content through.
+        return "adult_check_unavailable"
+    # Same nets as the catalog surfaces, so a title the lists hide cannot be
+    # requested either. A genreless title is refused too: an admin stays able
+    # to request it, a member does not — unless the admin turned that net off.
+    # The flag is only read when the keyword check did not already settle it,
+    # so a tagged title costs no extra query.
+    if has_adult_keyword(signals["keyword_ids"]) or is_adult_item(
+        signals, marked=marked,
+        hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
+    ):
+        return refusal
+    return None
+
+
 async def create_request(
     db: AsyncSession, user_id: int, data: dict, *, is_admin: bool = False
 ) -> dict:
     """Create a media request after checking:
       - adult content policy for non-admins (→ `adult_requests_disabled`,
-        `adult_check_unavailable`)
+        `adult_content_hidden`, `adult_check_unavailable`)
       - media already in Emby (→ `already_available`)
       - media blacklisted (3 rejects, admin-only unblock) (→ `media_blacklisted`)
       - request still open (→ `already_requested`)
@@ -75,32 +120,10 @@ async def create_request(
     media_type = data["media_type"]
     season_request = media_type == TMDB_MEDIA_TV and bool(data.get("requested_seasons"))
 
-    # Block pornographic requests for non-admins unless the instance allows
-    # them. The TMDB lookup only runs when the policy is restrictive
-    # (default), so enabling adult requests adds zero per-request cost.
     if not is_admin:
-        from services.portal.admin import get_portal_flag
-        if not await get_portal_flag(db, "portal.allow_adult_requests"):
-            from services.portal.adult_filter import has_adult_keyword, is_adult_item
-            from services.tmdb import TmdbUnavailable, get_adult_signals
-            try:
-                signals = await get_adult_signals(media_type, tmdb_id, db, strict=True)
-            except TmdbUnavailable:
-                # Fail closed: we cannot confirm the item is non-adult, so
-                # refuse rather than risk letting restricted content through
-                # while the policy is off.
-                return {"error": "adult_check_unavailable"}
-            # Same nets as the catalog surfaces, so a title the lists hide
-            # cannot be requested either. A genreless title is refused too:
-            # an admin stays able to request it, a member does not — unless
-            # the admin turned that net off.
-            # The flag is only read when the keyword check did not already
-            # settle it, so a tagged title costs no extra query.
-            if has_adult_keyword(signals["keyword_ids"]) or is_adult_item(
-                signals,
-                hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
-            ):
-                return {"error": "adult_requests_disabled"}
+        refusal = await _adult_refusal(db, user_id, tmdb_id, media_type)
+        if refusal:
+            return {"error": refusal}
 
     # The "already_available" guard is binary for movies but wrong for
     # partially-available TV series: the user is asking specifically for

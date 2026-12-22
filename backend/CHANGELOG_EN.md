@@ -31,6 +31,7 @@ This section intentionally has no date so it is not shown to users.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
+- Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.

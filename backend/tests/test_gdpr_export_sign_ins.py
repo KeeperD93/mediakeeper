@@ -31,6 +31,7 @@ PROFILE_LEFT_OUT = {
 TABLES_EXPORTED = {
     "user_profiles", "user_preferences", "user_lists", "user_list_items", "user_ratings",
     "user_achievements", "release_reminders", "chat_messages", "media_requests", "watch_party_participants",
+    "adult_marks",
 }
 TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",

@@ -3057,6 +3057,7 @@
         "already_available": "This title is already on Emby — play it directly.",
         "media_blacklisted": "This title has been blocked by an admin and can't be re-requested.",
         "adult_requests_disabled": "Adult content requests are disabled by the administrator.",
+        "adult_content_hidden": "You hide adult content: untick that setting in your preferences to request this title.",
         "adult_check_unavailable": "Content check is temporarily unavailable — please try again shortly.",
         "quota_exceeded": "You've reached your monthly request quota.",
         "not_found": "Request not found."
@@ -4820,7 +4821,7 @@
         },
         "allowAdultRequests": {
           "title": "Allow adult content requests",
-          "desc": "When off, users cannot request pornographic titles even after disabling \"hide adult content\" in their preferences. Turn on to let them request adult content."
+          "desc": "When off, no member can request pornographic titles. When on, only those who unticked \"Hide adult content\" in their preferences can."
         },
         "hideGenrelessTitles": {
           "title": "Hide titles with no genre at all",

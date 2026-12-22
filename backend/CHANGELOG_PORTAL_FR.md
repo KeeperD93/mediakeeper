@@ -41,6 +41,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
+- Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 
 ### Fixed
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.

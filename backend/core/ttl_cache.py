@@ -7,6 +7,8 @@ Intended for short-lived caching of expensive, server-global read paths
 Key design points:
   - Per-instance TTL, one instance per logical dataset.
   - Lock is only taken on miss, so hot reads stay lock-free.
+  - A value computed while ``invalidate`` runs is returned but not kept: it
+    may have been read before the change the caller is invalidating for.
   - The decorator variant ignores the first positional argument (assumed
     to be the DB session) when building the cache key, so sessions from
     different requests don't fragment the cache.
@@ -22,6 +24,7 @@ class TTLCache:
         self.ttl = float(ttl_seconds)
         self._data: dict[str, tuple[float, Any]] = {}
         self._lock = asyncio.Lock()
+        self._generation = 0
 
     async def get_or_set(
         self, key: str, factory: Callable[[], Awaitable[Any]],
@@ -34,15 +37,28 @@ class TTLCache:
             entry = self._data.get(key)
             if entry is not None and (time.monotonic() - entry[0]) < self.ttl:
                 return entry[1]
+            generation = self._generation
             value = await factory()
-            self._data[key] = (time.monotonic(), value)
+            if generation == self._generation:
+                self._data[key] = (time.monotonic(), value)
             return value
 
     def invalidate(self, key: str | None = None) -> None:
+        self._generation += 1
         if key is None:
             self._data.clear()
         else:
             self._data.pop(key, None)
+
+
+_list_caches: list[TTLCache] = []
+
+
+def clear_tmdb_lists() -> None:
+    """Empty the cache of every ``cached_tmdb_list`` function: what they filtered
+    out before storing has changed."""
+    for cache in _list_caches:
+        cache.invalidate()
 
 
 def cached_tmdb_list(ttl_seconds: float = 900):
@@ -58,6 +74,7 @@ def cached_tmdb_list(ttl_seconds: float = 900):
     """
     def deco(fn: Callable[..., Awaitable[Any]]):
         cache = TTLCache(ttl_seconds)
+        _list_caches.append(cache)
         name = getattr(fn, "__qualname__", fn.__name__)
 
         @wraps(fn)

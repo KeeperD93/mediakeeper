@@ -42,6 +42,7 @@ Excluded on purpose:
   - admin_notes / tags         (admin curation, not your data)
   - third-party Emby data      (lives on the Emby server, not here)
   - request blacklist          (admin moderation tool)
+  - what an administrator decided about the titles you reported as adult
   - failed sign-ins            (the address is that of whoever typed your
                                 name, not necessarily yours)
 

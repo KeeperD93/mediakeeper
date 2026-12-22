@@ -13,21 +13,24 @@ from services.portal.adult_filter import (
 )
 from services.portal.discover_lists import _normalize
 
+# Nothing confirmed by hand: only the automatic nets speak.
+NO_MARKS = frozenset()
+
 
 def test_drop_adult_removes_flagged_when_hiding():
     items = [{"tmdb_id": 1, "adult": False}, {"tmdb_id": 2, "adult": True}]
-    assert drop_adult(items, hide_adult=True) == [{"tmdb_id": 1, "adult": False}]
+    assert drop_adult(items, hide_adult=True, marked=NO_MARKS) == [{"tmdb_id": 1, "adult": False}]
 
 
 def test_drop_adult_keeps_everything_when_not_hiding():
     items = [{"tmdb_id": 1, "adult": False}, {"tmdb_id": 2, "adult": True}]
-    assert drop_adult(items, hide_adult=True) != items
-    assert drop_adult(items, hide_adult=False) == items
+    assert drop_adult(items, hide_adult=True, marked=NO_MARKS) != items
+    assert drop_adult(items, hide_adult=False, marked=NO_MARKS) == items
 
 
 def test_drop_adult_handles_empty_and_none():
-    assert drop_adult([], hide_adult=True) == []
-    assert drop_adult(None, hide_adult=True) == []
+    assert drop_adult([], hide_adult=True, marked=NO_MARKS) == []
+    assert drop_adult(None, hide_adult=True, marked=NO_MARKS) == []
 
 
 def test_normalize_carries_adult_flag():
@@ -231,35 +234,35 @@ def test_wording_handles_blank_inputs():
 
 
 def test_is_adult_item_flags_the_tmdb_boolean():
-    assert is_adult_item({"adult": True, "title": "Test Movie", "genres": [18]}) is True
+    assert is_adult_item({"adult": True, "title": "Test Movie", "genres": [18]}, marked=NO_MARKS) is True
 
 
 def test_is_adult_item_flags_explicit_wording_in_title_or_overview():
-    assert is_adult_item({"title": "Test Porn", "genres": [18]}) is True
+    assert is_adult_item({"title": "Test Porn", "genres": [18]}, marked=NO_MARKS) is True
     assert is_adult_item(
-        {"title": "Test Movie", "overview": "A porno shoot.", "genres": [18]},
+        {"title": "Test Movie", "overview": "A porno shoot.", "genres": [18]}, marked=NO_MARKS,
     ) is True
 
 
 def test_is_adult_item_flags_a_title_with_no_genre_at_all():
-    assert is_adult_item({"title": "Test Movie", "genres": []}) is True
+    assert is_adult_item({"title": "Test Movie", "genres": []}, marked=NO_MARKS) is True
 
 
 def test_is_adult_item_keeps_a_genreless_title_when_the_net_is_off():
     assert is_adult_item(
-        {"title": "Test Movie", "genres": []}, hide_genreless=False,
+        {"title": "Test Movie", "genres": []}, hide_genreless=False, marked=NO_MARKS,
     ) is False
 
 
 def test_is_adult_item_stays_silent_when_the_source_carries_no_genres():
     # "genres" absent (another source) must not be read as "TMDB knows none":
     # that would empty a whole list.
-    assert is_adult_item({"title": "Test Movie"}) is False
+    assert is_adult_item({"title": "Test Movie"}, marked=NO_MARKS) is False
 
 
 def test_is_adult_item_keeps_a_normal_title():
     assert is_adult_item(
-        {"adult": False, "title": "Test Movie", "overview": "A drama.", "genres": [18]},
+        {"adult": False, "title": "Test Movie", "overview": "A drama.", "genres": [18]}, marked=NO_MARKS,
     ) is False
 
 
@@ -273,7 +276,7 @@ def test_drop_adult_removes_untagged_pornographic_titles():
         {"tmdb_id": 3, "title": "Test Movie 3", "overview": "Porno.", "genres": [18]},
         {"tmdb_id": 4, "title": "Test Movie 4", "genres": []},
     ]
-    kept = drop_adult(items, hide_adult=True)
+    kept = drop_adult(items, hide_adult=True, marked=NO_MARKS)
     assert [i["tmdb_id"] for i in kept] == [1]
 
 
@@ -282,13 +285,13 @@ def test_drop_adult_keeps_genreless_titles_when_the_net_is_off():
         {"tmdb_id": 1, "title": "Test Movie", "genres": []},
         {"tmdb_id": 2, "title": "Test Porn", "genres": [18]},
     ]
-    kept = drop_adult(items, hide_adult=True, hide_genreless=False)
+    kept = drop_adult(items, hide_adult=True, marked=NO_MARKS, hide_genreless=False)
     assert [i["tmdb_id"] for i in kept] == [1]
 
 
 def test_drop_adult_still_keeps_everything_when_not_hiding():
     items = [{"tmdb_id": 1, "title": "Test Porn", "genres": []}]
-    assert drop_adult(items, hide_adult=False) == items
+    assert drop_adult(items, hide_adult=False, marked=NO_MARKS) == items
 
 
 def test_normalized_item_feeds_the_nets():
@@ -297,17 +300,17 @@ def test_normalized_item_feeds_the_nets():
         "id": 7, "title": "Test Porn", "overview": "", "genre_ids": [18],
         "poster_path": "/p.jpg",
     })
-    assert is_adult_item(item) is True
+    assert is_adult_item(item, marked=NO_MARKS) is True
     genreless = _normalize({"id": 8, "title": "Test Movie", "poster_path": "/p.jpg"})
     assert genreless["genres"] == []
-    assert is_adult_item(genreless) is True
+    assert is_adult_item(genreless, marked=NO_MARKS) is True
 
 
 def test_is_adult_item_reads_the_original_title():
     """TMDB localises title and overview; the original title does not move."""
     assert is_adult_item({
         "title": "Test Movie", "original_title": "Test Porno", "genres": [18],
-    }) is True
+    }, marked=NO_MARKS) is True
 
 
 def test_adult_signals_shape_feeds_the_predicate():
@@ -317,7 +320,7 @@ def test_adult_signals_shape_feeds_the_predicate():
     assert set(empty) == {"adult", "title", "original_title", "overview", "keyword_ids"}
     # No genres key: a TMDB outage must not make the no-genre net fire.
     assert "genres" not in empty
-    assert is_adult_item(dict(empty)) is False
+    assert is_adult_item(dict(empty), marked=NO_MARKS) is False
 
 
 
@@ -352,7 +355,7 @@ async def test_turning_the_net_off_brings_genreless_titles_back(db_session):
     genreless = {"title": "Test Movie", "genres": []}
     assert is_adult_item(
         genreless,
-        hide_genreless=await get_portal_flag(db_session, HIDE_GENRELESS_SETTING),
+        hide_genreless=await get_portal_flag(db_session, HIDE_GENRELESS_SETTING), marked=NO_MARKS,
     ) is True
 
     await update_portal_settings(db_session, {HIDE_GENRELESS_SETTING: False})
@@ -360,5 +363,5 @@ async def test_turning_the_net_off_brings_genreless_titles_back(db_session):
     assert await get_portal_flag(db_session, HIDE_GENRELESS_SETTING) is False
     assert is_adult_item(
         genreless,
-        hide_genreless=await get_portal_flag(db_session, HIDE_GENRELESS_SETTING),
+        hide_genreless=await get_portal_flag(db_session, HIDE_GENRELESS_SETTING), marked=NO_MARKS,
     ) is False

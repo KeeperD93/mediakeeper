@@ -88,3 +88,16 @@ def test_offline_sql_renders_074_without_reading_the_articles():
 def test_offline_sql_renders_080():
     sql = _render("079_help_notifications_rewrite:080_a_play_remembers_its_file")
     assert "ALTER TABLE playback_sessions ADD COLUMN file_name VARCHAR(500)" in sql
+
+
+def test_offline_sql_renders_088():
+    sql = _render(
+        "086_an_event_remembers_the_start_it_announced:088_a_title_can_be_marked_adult_by_hand"
+    )
+    assert "CREATE TABLE adult_marks" in sql
+    assert "status VARCHAR(20) DEFAULT 'pending' NOT NULL" in sql
+    assert "CONSTRAINT uq_adult_marks_media UNIQUE (tmdb_id, media_type)" in sql
+    assert "FOREIGN KEY(reporter_user_id) REFERENCES users (id) ON DELETE SET NULL" in sql
+    assert "FOREIGN KEY(reviewer_user_id) REFERENCES users (id) ON DELETE SET NULL" in sql
+    assert "CREATE INDEX ix_adult_marks_status ON adult_marks (status)" in sql
+    assert "CREATE INDEX ix_adult_marks_reporter_user_id ON adult_marks (reporter_user_id)" in sql

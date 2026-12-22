@@ -14,6 +14,7 @@ from core.http_client import get_external_client
 from core.ttl_cache import cached_tmdb_list
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
 from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
+from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.runtime_cache import resolve_runtimes
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -251,7 +252,8 @@ async def _fetch_list_params(
 
     ``include_adult`` controls BOTH the TMDB query params (``include_adult``,
     ``without_keywords``) AND the post-filter that drops whatever those
-    params miss: the ``adult`` flag, explicit wording and, unless
+    params miss: the ``adult`` flag, explicit wording, the titles confirmed
+    by hand and, unless
     ``hide_genreless`` is off, titles with no genre at all (see
     ``adult_filter.is_adult_item``). When False (default,
     safe), adult content is excluded on both sides. When True, adult items
@@ -259,6 +261,8 @@ async def _fetch_list_params(
     in their Portal profile).
     """
     api_key = await _get_tmdb_key(db)
+    # Outside the ``try``: a failed read must not leave an empty list in the cache.
+    marked = frozenset() if include_adult else await confirmed_marks()
     try:
         client = get_external_client()
         params = {
@@ -296,7 +300,9 @@ async def _fetch_list_params(
             # cannot express (explicit wording, no genre at all). Applied
             # here rather than per-route so every list, category and
             # personalised row inherits it — see adult_filter.
-            out = drop_adult(out, hide_adult=True, hide_genreless=hide_genreless)
+            out = drop_adult(
+                out, hide_adult=True, marked=marked, hide_genreless=hide_genreless,
+            )
         await resolve_runtimes(out)
         return out
     except Exception as e:

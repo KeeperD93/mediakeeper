@@ -91,6 +91,7 @@ async def test_export_returns_zip_with_readme_and_json_tables(client, db_session
             "release_reminders",
             "chat_messages",
             "media_requests",
+            "adult_marks",
             "watch_party_participants",
             "user_login_history",
             "security_attempts",

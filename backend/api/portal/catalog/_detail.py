@@ -10,6 +10,7 @@ from models.user import User
 from services.portal import discover as disc_svc
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 from services.portal.adult_filter import drop_adult
+from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_details import get_person_filmography, get_collection
 from services.portal.tmdb_search import search_with_cache
 from services.tmdb import get_season_episodes, get_tv_seasons
@@ -53,7 +54,7 @@ async def media_detail(
         raise HTTPException(status_code=404, detail="not_found")
     result["recommendations"] = drop_adult(
         result.get("recommendations"), bool(profile.hide_adult),
-        hide_genreless=hide_genreless,
+        marked=await confirmed_marks(), hide_genreless=hide_genreless,
     )
     return result
 
@@ -73,6 +74,7 @@ async def search(
     )
     return {"items": drop_adult(
         items, bool(profile.hide_adult),
+        marked=await confirmed_marks(),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )}
 
@@ -93,6 +95,7 @@ async def person_filmography(
     )
     result["items"] = drop_adult(
         result.get("items"), bool(profile.hide_adult),
+        marked=await confirmed_marks(),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )
     return result
@@ -110,6 +113,7 @@ async def collection_detail(
     result = await get_collection(db, collection_id, language=locale)
     result["items"] = drop_adult(
         result.get("items"), bool(profile.hide_adult),
+        marked=await confirmed_marks(),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )
     return result
