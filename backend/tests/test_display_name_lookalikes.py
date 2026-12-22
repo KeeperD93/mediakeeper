@@ -118,6 +118,7 @@ def test_an_admin_title_inside_a_word_is_reserved(name):
 @pytest.mark.parametrize("name", [
     "Bob!", "Alice@Lyon", "Zo\u00e9\u2020", "\u25cbZo\u00e9\u25cb", "\u00d3\u00f0inn", "Gu\u00f0mundur",
     "\u014ag\u0169g\u0129", "\u5de5\u85e4", "\u4e01\u4e00", "\u30ed\u30df\u30aa", "Ad\u200amiral", "Ad Astra", "Ministre",
+    "VladMinistre", "Vlad-Ministre", "MadMinistry", "Conrad_Ministro",
 ])
 def test_the_same_signs_and_letters_in_other_names_stay_free(name):
     assert not is_reserved_display_name(name)

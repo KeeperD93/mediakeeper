@@ -30,12 +30,12 @@ def _spelled(word: str, *, disguised: bool = False) -> str:
 
 # « admin » opens every admin title and closes their compounds (sysadmin, SUPERADMIN):
 # it is reserved where a piece starts or ends, not inside one (« Badminton »), where only
-# « administr » is (« Superadministratrice »). « root » only between two cuts, so
-# « Groot » and « Rootkit » stay free. One pattern, one scan: a name can read much longer
-# than it is.
+# « administrat » is (« Superadministratrice », not « VladMinistre »). « root » only
+# between two cuts, so « Groot » and « Rootkit » stay free. One pattern, one scan: a name
+# can read much longer than it is.
 _RESERVED_RUN = re.compile("|".join((
     rf"\|{_spelled('admin')}", rf"{_spelled('admin')}\|",
-    _spelled("administr"), rf"\|{_spelled('root')}\|",
+    _spelled("administrat"), rf"\|{_spelled('root')}\|",
 )))
 # The same runs with letters nobody reads in them (a Greek Delta for a D), how many must be
 # read for the word to show through, and whether two unread ones may stand side by side.
