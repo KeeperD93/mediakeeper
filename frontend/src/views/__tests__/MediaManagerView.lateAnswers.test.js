@@ -127,6 +127,23 @@ describe('MediaManagerView — names still being generated', () => {
     expect(state.newNames.value).toEqual([])
   })
 
+  it('do not show either when they are those of a series', async () => {
+    const releaseEpisodes = hold(answers, 'tmdb/tv/3/season/1?language=fr-FR', [
+      { number: 1, name: 'Pilot' },
+    ])
+    state.searchType.value = 'tv'
+    state.selectedTmdb.value = { id: 3, title: 'Show A', type: 'tv' }
+    state.currentSeason.value = 1
+    await flushPromises()
+    await click('.mm-center-actions .mm-btn-full')
+    setCat('series')
+    await flushPromises()
+
+    await releaseEpisodes()
+
+    expect(state.newNames.value).toEqual([])
+  })
+
   it('show when nothing changed', async () => {
     await release()
 

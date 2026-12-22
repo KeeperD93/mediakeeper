@@ -12,6 +12,7 @@ import {
   enter,
   file,
   folder,
+  hold,
   messages,
   mountMediaManager,
   row,
@@ -175,6 +176,35 @@ describe('MediaManagerView — files taken out of ticked folders', () => {
     expect(messages()).toContain(text('leftInFolders', 1, { count: 3 }))
   })
 
+  it('says that one of several folders could not be read, the others extracted', async () => {
+    answers['files/dl?subpath=Pack'] = ['S01', 'S02'].map(n => folder(n, '/media/dl/Pack'))
+    answers['files/dl?subpath=Pack/S01'] = [file('S01E01.mkv', '/media/dl/Pack/S01')]
+    answers['files/dl?subpath=Pack/S02'] = { error: 'permission_denied' }
+    await loadFiles()
+    state.checked.value = new Set([0, 1])
+    await flushPromises()
+
+    await extract()
+
+    expect(page.asked).toHaveLength(1)
+    expect(messages()).toContain(text('foldersUnreadable', 0, { count: 1 }))
+  })
+
+  it('says so too when it only names the files', async () => {
+    answers['files/dl?subpath=Pack/S01'] = {
+      items: [file('E01.mkv', '/media/dl/Pack/S01'), folder('Extras', '/media/dl/Pack/S01')],
+      hidden: 0,
+    }
+    answers['files/dl?subpath=Pack/S01/Extras'] = { error: 'permission_denied' }
+    state.selectedTmdb.value = { id: 1, title: 'Test Movie', type: 'movie', year: '2020' }
+    await flushPromises()
+
+    await click(document.querySelector('.mm-center-actions .mm-btn-full'))
+
+    expect(state.newNames.value).toHaveLength(1)
+    expect(messages()).toEqual([text('foldersUnreadable', 0, { count: 1 })])
+  })
+
   it('gives the same reasons when it only names the files', async () => {
     answers['files/dl?subpath=Pack/S01'] = { items: [], hidden: 2 }
     state.selectedTmdb.value = { id: 1, title: 'Test Movie', type: 'movie', year: '2020' }
@@ -194,5 +224,18 @@ describe('MediaManagerView — the move window', () => {
     await click(document.querySelectorAll('.mv-cat-row')[1])
 
     expect(messages()).toEqual([fr.common.apiError.permission_denied])
+  })
+
+  it('says nothing of a tab left before it failed', async () => {
+    const release = hold(answers, 'files/movies', { error: 'permission_denied' })
+    await click(row('Pack').querySelector('.mm-row-move'))
+    const tabs = document.querySelectorAll('.mv-cat-row')
+    await click(tabs[1])
+    await click(tabs[2])
+
+    await release()
+
+    expect(messages()).toEqual([])
+    expect(state.moveFolders.value.map(f => f.name)).toEqual(['Test Show'])
   })
 })

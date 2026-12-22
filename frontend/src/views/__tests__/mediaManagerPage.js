@@ -108,6 +108,7 @@ export async function mountMediaManager(answers) {
   state.newNames.value = []
   state.selectedTmdb.value = null
   state.modalMoveShow.value = false
+  state.showMoveConflictModal.value = false
   state.modalConfirm.value = { show: false, lines: [] }
   state.sortMode.value = 'name-asc'
   state.searchType.value = 'movie'

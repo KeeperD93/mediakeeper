@@ -185,6 +185,9 @@ describe('MediaManagerView — one name taken out', () => {
 })
 
 describe('MediaManagerView — Delete while the menu of a file is open', () => {
+  // Out of the names column, whose keys the page ignores anyway.
+  beforeEach(() => document.activeElement.blur())
+
   it('means that file, not the ticked ones', async () => {
     state.newNames.value = []
     state.checked.value = new Set()
@@ -194,6 +197,8 @@ describe('MediaManagerView — Delete while the menu of a file is open', () => {
     await page.press('Delete')
 
     expect(page.question().items).toEqual(['S01E03.mkv'])
+    await click('.mk-confirm-btn-cancel')
+    expect(page.question()).toBeNull()
   })
 
   it.each(['Escape', 'Backspace', 'ArrowRight'])('%s only closes that menu', async key => {

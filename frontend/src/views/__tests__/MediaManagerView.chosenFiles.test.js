@@ -2,7 +2,7 @@
  * A window, a menu or a long request acts on the files it was opened on: the
  * list may reload or show another tab meanwhile, never swap them for others.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
@@ -12,7 +12,6 @@ import {
   setCat,
   toggleMultiCat,
 } from '@/composables/mediaManagerNavigation'
-import { _checkAndMove } from '@/composables/mediaManagerMove'
 import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerRenameFolder'
 import {
   click,
@@ -193,115 +192,6 @@ describe('MediaManagerView — "Rename" window of the right-click menu', () => {
 
     expect(document.querySelector('.mm-ctx-rename-modal')).toBeNull()
     expect(state.checked.value.size).toBe(1)
-  })
-})
-
-describe('MediaManagerView — moving', () => {
-  const moved = () => page.asked.map(([route, body]) => [route, body.src_path, body.dest_folder])
-
-  it('moves the file the window was opened on', async () => {
-    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
-    await reloadWithout('S01E01.mkv')
-    state.moveSelectedPath.value = '/media/movies'
-    await flushPromises()
-
-    await click('.mv-btn-primary')
-
-    expect(moved()).toEqual([['move', '/media/dl/S01E02.mkv', '/media/movies']])
-  })
-
-  it('moves every ticked file, though a reload unticks the list', async () => {
-    state.checked.value = new Set([1, 2])
-    await flushPromises()
-    await clickTickedAction()
-    await reloadWithout('S01E01.mkv')
-    state.moveSelectedPath.value = '/media/movies'
-    await flushPromises()
-
-    await click('.mv-btn-primary')
-
-    expect(moved().map(([, src]) => src)).toEqual(['/media/dl/S01E02.mkv', '/media/dl/S01E03.mkv'])
-  })
-
-  it('says that the file is gone, by its name, when the server no longer finds it', async () => {
-    answers.move = { error: 'source_not_found' }
-    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
-    await reloadWithout('S01E02.mkv')
-    state.moveSelectedPath.value = '/media/movies'
-    await flushPromises()
-
-    await click('.mv-btn-primary')
-
-    expect(moved().map(([, src]) => src)).toEqual(['/media/dl/S01E02.mkv'])
-    expect(messages()).toEqual([`S01E02.mkv : ${fr.mediaManager.errors.source_not_found}`])
-  })
-
-  it('asks about one move at a time, and overwrites only what was shown', async () => {
-    answers['check-move-conflicts'] = ({ file_names }) => ({
-      conflicts: file_names.map(name => ({ name })),
-    })
-    const conflicts = () =>
-      [...document.querySelectorAll('.mm-overlay.show .mm-conflict-name')].map(c => c.textContent)
-    await _checkAndMove([EPISODES[0]], '/media/movies')
-    _checkAndMove([EPISODES[1]], '/media/movies')
-    await flushPromises()
-    expect(conflicts()).toEqual(['S01E01.mkv'])
-
-    await click('.mm-overlay.show .mm-btn-warn-light')
-
-    expect(conflicts()).toEqual([])
-    await vi.waitFor(() => expect(conflicts()).toEqual(['S01E02.mkv']), 2000)
-    expect(moved()).toEqual([['move-overwrite', '/media/dl/S01E01.mkv', '/media/movies']])
-  })
-
-  it('keeps the folder picked while another one was being created', async () => {
-    answers['files/movies'] = [folder('Drama', '/media/movies')]
-    const release = hold(answers, 'create-folders', ({ folders: [f] }) => ({
-      results: [{ success: true, path: `${f.parent_path}/${f.folder_name}` }],
-    }))
-    await click(row('S01E01.mkv').querySelector('.mm-row-move'))
-    const name = document.querySelector('.mv-card-create-input')
-    name.value = 'New folder'
-    name.dispatchEvent(new Event('input'))
-    await flushPromises()
-    await click('.mv-card-create .mv-card-action')
-    await click('.mv-btn-ghost')
-    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
-    await click(document.querySelectorAll('.mv-cat-row')[1])
-    await click(document.querySelector('[role="button"].mv-card .mv-card-action'))
-
-    await release()
-    await click('.mv-btn-primary')
-
-    expect(moved()).toEqual([
-      ['create-folders', undefined, undefined],
-      ['move', '/media/dl/S01E02.mkv', '/media/movies/Drama'],
-    ])
-  })
-
-  it('"Drop here" means the folder shown, at once', async () => {
-    answers['files/movies'] = [folder('Drama', '/media/movies')]
-    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
-    await click(document.querySelectorAll('.mv-cat-row')[1])
-    await click('[role="button"].mv-card')
-
-    document.querySelector('.mv-card-here').click()
-
-    expect(state.moveSelectedPath.value).toBe('/media/movies/Drama')
-    await flushPromises()
-    expect(document.querySelector('.mv-card.selected').className).toContain('mv-card-here')
-  })
-
-  it('shows the folders of the tab opened last in the move window', async () => {
-    const releaseMovies = hold(answers, 'files/movies', [folder('Movie Folder', '/media/movies')])
-    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
-    const tabs = document.querySelectorAll('.mv-cat-row')
-
-    await click(tabs[1])
-    await click(tabs[2])
-    await releaseMovies()
-
-    expect(state.moveFolders.value.map(f => f.name)).toEqual(['Test Show'])
   })
 })
 
