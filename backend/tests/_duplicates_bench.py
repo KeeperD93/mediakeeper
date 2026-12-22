@@ -69,7 +69,7 @@ async def delete(client, path, *kept, **shown) -> dict:
     """``shown``: what the screen adds to the path of the copy or of the kept ones."""
     body = {
         "path": str(path),
-        "kept": [{"path": str(other)} for other in kept],
+        "kept": [{"path": str(other), "size_bytes": shown.get("kept_size", 0)} for other in kept],
         "despite_difference": shown.get("despite_difference", False),
     }
     response = await client.post("/api/duplicates/delete", json={"copies": [body]})

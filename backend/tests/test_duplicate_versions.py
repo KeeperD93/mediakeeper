@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import pytest
 from _duplicates_bench import (
+    LONG_AGO,
     copy,
     delete,
     link_folder,
@@ -16,6 +18,7 @@ from _duplicates_bench import (
 )
 from _media_helpers import single_media_root
 
+from services import duplicates
 from services.duplicate_versions import read_episodes
 
 
@@ -125,6 +128,56 @@ async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, mon
     ]})
     assert response.json() == {"results": [{"success": True}, {"error": "kept_elsewhere"}]}
     assert both.exists()
+
+
+async def test_the_version_that_stays_has_the_size_shown(authed_client, media):
+    """A copy cut short keeps its name, not its size."""
+    whole, cut_short = copy(media, "A", "x" * 5000), copy(media, "B", "x")
+
+    assert await delete(authed_client, whole, cut_short, kept_size=5000) == {"error": "copy_changed"}
+    assert whole.exists()
+    # A size the media server does not know forbids nothing by itself.
+    assert await delete(authed_client, cut_short, whole, kept_size=0) == {"success": True}
+
+
+async def test_a_version_being_written_does_not_count_yet(authed_client, media):
+    movie_file, arriving = copy(media, "A"), copy(media, "B")
+    os.utime(arriving, None)
+
+    assert await delete(authed_client, movie_file, arriving) == {"error": "copy_recent"}
+    assert movie_file.exists()
+
+    earlier = time.time() - duplicates.RECENT_WRITE_S - 5
+    os.utime(arriving, (earlier, earlier))
+    assert await delete(authed_client, movie_file, arriving) == {"success": True}
+
+
+@pytest.mark.parametrize("name", ["poster.jpg", "Test Movie.nfo", ".Test Movie.rollback-0123456789ab.mkv", "Test Movie.strm"])
+async def test_only_a_video_can_be_the_version_that_stays(authed_client, media, name):
+    """The hidden copy a track removal keeps is deleted after a month."""
+    movie_file, other = copy(media, "A"), copy(media, "B", name=name)
+
+    assert await delete(authed_client, movie_file, other) == {"error": "no_other_copy"}
+    assert movie_file.exists()
+
+
+async def test_one_file_through_two_mounts_dated_differently(authed_client, media, monkeypatch):
+    """Two mounts of one share: the same number and size, a date rounded to the second."""
+    first, second = copy(media, "A", "x" * 9), copy(media, "B", "x" * 9)
+    real_stat = Path.stat
+
+    def stat(self, **kwargs):
+        info = real_stat(self, **kwargs)
+        if self.name != first.name:
+            return info
+        values = list(info)
+        values[1] = 42  # st_ino
+        return os.stat_result(values, {"st_mtime_ns": LONG_AGO * 10**9 + (self.parent.name == "B") * 456_789_000})
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "stat", stat)
+        assert await delete(authed_client, first, second) == {"error": "no_other_copy"}
+    assert first.exists()
 
 
 async def test_two_volumes_may_give_the_same_number(authed_client, media, monkeypatch):

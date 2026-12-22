@@ -22,6 +22,16 @@ _cache: dict = {"items": None, "at": 0.0}
 _deletions = 0
 _deletion_lock = asyncio.Lock()
 
+# Being copied, or just remuxed: a file is left this long to become whole.
+RECENT_WRITE_S = 300
+# Two mounts of one share may round the same date differently.
+_SAME_DATE_NS = 2 * 10**9
+
+_VIDEO_SUFFIXES = {
+    ".3gp", ".asf", ".avi", ".divx", ".flv", ".img", ".iso", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4",
+    ".mpeg", ".mpg", ".mts", ".ogm", ".ogv", ".rmvb", ".ts", ".vob", ".webm", ".wmv",
+}
+
 
 class _Copy(NamedTuple):
     """What the disk says of a path named by the media server."""
@@ -49,9 +59,9 @@ def _forget_list() -> None:
 
 
 async def delete_copy(target: dict, kept: list[dict], despite_difference: bool = False) -> dict:
-    """Delete one copy, once one of the ``kept`` ones was seen on the disk.
+    """Delete one copy, once one of the ``kept`` ones was seen whole on the disk.
 
-    Both are as the screen showed them: ``path``, ``duration_s``.
+    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``.
     ``despite_difference``: the user was told that they are not the same programme."""
     path = target["path"]
     # One at a time: two requests must not each rely on the copy the other deletes.
@@ -86,16 +96,36 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
 
     ``os.path.samefile`` also wants the same device number, which a second
     mount of the same share may not have."""
-    return (a.st_ino, a.st_size, a.st_mtime_ns) == (b.st_ino, b.st_size, b.st_mtime_ns)
+    return (
+        (a.st_ino, a.st_size) == (b.st_ino, b.st_size)
+        and abs(a.st_mtime_ns - b.st_mtime_ns) <= _SAME_DATE_NS
+    )
 
 
-def _is_empty(copy: _Copy) -> bool:
+def _why_not_whole(copy: _Copy, shown_size: int) -> str | None:
+    """What keeps a file from standing for the title, ``None`` for a whole video.
+
+    ``shown_size`` is 0 when the media server gives none."""
     if stat.S_ISDIR(copy.stat.st_mode):  # a disc kept as a folder
-        return not any(copy.path.iterdir())
-    return copy.stat.st_size == 0
+        files = [(file, file.stat()) for file in copy.path.rglob("*") if file.is_file()]
+    else:
+        files = [(copy.path, copy.stat)]
+    videos = [
+        info for file, info in files
+        # Hidden files are temporary: the copies the track removal keeps, unfinished ones.
+        if info.st_size > 0 and file.suffix.lower() in _VIDEO_SUFFIXES and not file.name.startswith(".")
+    ]
+    if not videos:
+        return errs.NO_OTHER_COPY
+    if any(abs(time.time() - info.st_mtime) < RECENT_WRITE_S for _, info in files):
+        return errs.COPY_RECENT
+    size = sum(info.st_size for _, info in files)
+    # What the media server counts of a folder is unknown, but never more than it holds.
+    changed = size < shown_size if len(files) > 1 else size != shown_size
+    return errs.COPY_CHANGED if shown_size and changed else None
 
 
-def _why_it_does_not_vouch(copy: _Copy, target: _Copy) -> str | None:
+def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
     """What keeps ``copy`` from being a version left once ``target`` is deleted."""
     if copy.gone:
         return errs.NO_OTHER_COPY
@@ -108,7 +138,7 @@ def _why_it_does_not_vouch(copy: _Copy, target: _Copy) -> str | None:
     ):
         return errs.NO_OTHER_COPY
     try:
-        return errs.NO_OTHER_COPY if _is_empty(copy) else None
+        return _why_not_whole(copy, shown_size)
     except OSError as exc:
         logger.warning("[DUPLICATES] Unreadable %r: %s", str(copy.path), exc)
         return errs.COPY_NOT_VERIFIED
@@ -127,10 +157,16 @@ def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool) -> s
         return errs.NOT_FOUND
     if copy.stat is None:
         return errs.COPY_NOT_VERIFIED
-    refusals = {_why_it_does_not_vouch(_look_up(other["path"]), copy) for other in kept}
+    refusals = {
+        _why_it_does_not_vouch(_look_up(other["path"]), other["size_bytes"], copy) for other in kept
+    }
     if None in refusals:
         return None
-    return errs.COPY_NOT_VERIFIED if errs.COPY_NOT_VERIFIED in refusals else errs.NO_OTHER_COPY
+    # The one that leaves most hope first: waiting, detecting again.
+    return next(
+        code for code in (errs.COPY_RECENT, errs.COPY_CHANGED, errs.COPY_NOT_VERIFIED, errs.NO_OTHER_COPY)
+        if code in refusals
+    )
 
 
 def _named(source: dict) -> dict:

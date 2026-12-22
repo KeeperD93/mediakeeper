@@ -36,7 +36,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — confirming a deletion only deletes the chosen files.
 - Media Manager — a failed move, rename or deletion now says why.
-- Duplicates — the rules list the files before deleting them.
+- Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes or lengths are pointed out, the rules leave them alone.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
 - Subtitles — replacing or deleting a subtitle file asks first.

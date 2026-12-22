@@ -101,12 +101,14 @@ async def test_a_disc_folder_is_no_other_copy_of_what_it_holds(authed_client, me
 
 async def test_a_disc_folder_may_be_the_version_that_stays(authed_client, media):
     movie = copy(media, "A")
+    copy(media, "Disc", name="movie.nfo")
     disc = media / "Disc"
-    disc.mkdir()
 
+    # Nothing to watch in there yet.
     assert await delete(authed_client, movie, disc) == {"error": "no_other_copy"}
     copy(media, "Disc/VIDEO_TS", "x" * 50, name="VTS_01_1.VOB")
-    assert await delete(authed_client, movie, disc) == {"success": True}
+    assert await delete(authed_client, movie, disc, kept_size=500) == {"error": "copy_changed"}
+    assert await delete(authed_client, movie, disc, kept_size=50) == {"success": True}
 
 
 async def test_an_empty_file_is_no_copy_but_may_be_deleted(authed_client, media):

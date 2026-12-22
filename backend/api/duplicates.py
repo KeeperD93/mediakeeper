@@ -28,6 +28,7 @@ class ShownCopy(BaseModel):
     """A copy as the screen showed it, 0 for what the media server does not say."""
     model_config = ConfigDict(extra="forbid")
     path: str = Field(min_length=1, max_length=4096)
+    size_bytes: int = Field(default=0, ge=0)
     duration_s: int = Field(default=0, ge=0)
 
 

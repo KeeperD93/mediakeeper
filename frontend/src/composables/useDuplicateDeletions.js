@@ -50,6 +50,7 @@ export function useDuplicateDeletions({
 
   const shown = src => ({
     path: src.path,
+    size_bytes: src.size_bytes || 0,
     duration_s: src.duration_s || 0,
   })
   /**

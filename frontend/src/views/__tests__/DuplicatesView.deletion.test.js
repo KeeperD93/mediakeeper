@@ -116,8 +116,9 @@ describe('duplicates page — deletions', () => {
     // The server compares the files with what was on screen.
     expect(deletions[0][0]).toEqual({
       path: '/media/small1.mkv',
+      size_bytes: GB,
       duration_s: 0,
-      kept: [{ path: '/media/big1.mkv', duration_s: 0 }],
+      kept: [{ path: '/media/big1.mkv', size_bytes: 9 * GB, duration_s: 0 }],
       despite_difference: false,
     })
     expect(history.map(entry => entry.filename)).toEqual(['small1.mkv', 'small2.mkv'])
