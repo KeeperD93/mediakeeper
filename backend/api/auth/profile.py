@@ -103,7 +103,7 @@ async def change_password(
         .execution_options(synchronize_session="fetch")
     )
     db.add(user)
-    async with notifs.best_effort(db, NOTIF_PASSWORD_CHANGED):
+    async with notifs.best_effort(db, "an account change"):
         await notifs.create(db, user.id, NOTIF_PASSWORD_CHANGED)
     await db.commit()
     await db.refresh(user)

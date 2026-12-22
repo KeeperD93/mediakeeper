@@ -195,7 +195,7 @@ async def send_message(
     # broadcast already carries them — clients don't have to do a second
     # lookup per message.
     name, badge = (await chat_authors(db, [user_id], lang))[user_id]
-    async with notifs.best_effort(db, NOTIF_CHAT_MENTION):
+    async with notifs.best_effort(db, "a chat mention"):
         await _tell_the_named(db, msg, author_name=name)
     await db.commit()
     await db.refresh(msg)

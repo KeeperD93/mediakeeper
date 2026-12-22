@@ -59,7 +59,9 @@ async def test_the_password_changes_even_when_the_bell_breaks(
     assert response.status_code == 200, response.text
     user = await db_session.get(User, admin_user.id, populate_existing=True)
     assert verify_password(NEW_PASSWORD, user.hashed_password)
-    assert "synthetic failure" in caplog.text
+    # Logged in plain words: which secret changed is nobody's business there.
+    assert "The news of an account change could not be written: synthetic failure" in caplog.text
+    assert NOTIF_PASSWORD_CHANGED not in caplog.text
 
 
 @pytest.mark.asyncio

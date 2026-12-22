@@ -15,7 +15,6 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.notifications import NOTIF_ACCOUNT_EXPIRED
 from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
@@ -109,7 +108,7 @@ async def _deactivate_one(
         commit=False,
     )
     if just_closed:
-        async with notifs.best_effort(db, NOTIF_ACCOUNT_EXPIRED):
+        async with notifs.best_effort(db, "an expired account"):
             await tell_account_expired(db, profile, user)
     await db.commit()
 

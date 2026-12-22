@@ -40,7 +40,7 @@ async def test_a_notification_that_breaks_undoes_itself_and_nothing_else(
     alice = await make_user("alice")
     alice.is_active = False
 
-    async with notifs.best_effort(db_session, NOTIF_EVENT_INVITATION):
+    async with notifs.best_effort(db_session, "an invitation"):
         await notifs.create(db_session, alice.id, NOTIF_EVENT_INVITATION, {"title": "Test Movie night"})
         raise RuntimeError("synthetic failure")
     await db_session.commit()
@@ -57,7 +57,7 @@ async def test_a_refusal_of_the_caller_own_writes_is_not_swallowed(db_session, m
     db_session.add(User(username="alice", hashed_password="x"))
 
     with pytest.raises(IntegrityError):
-        async with notifs.best_effort(db_session, NOTIF_EVENT_INVITATION):
+        async with notifs.best_effort(db_session, "an invitation"):
             pass
 
 

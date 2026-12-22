@@ -17,7 +17,7 @@ async def tell_feedback_handled(db: AsyncSession, reporter_id: int | None, title
     """Approved or turned down, their report was read. The author may be gone since."""
     if reporter_id is None:
         return
-    async with notifs.best_effort(db, NOTIF_REPORT_HANDLED):
+    async with notifs.best_effort(db, "a handled report"):
         await notifs.create(db, reporter_id, NOTIF_REPORT_HANDLED, {"title": title})
 
 
@@ -26,5 +26,5 @@ async def tell_chat_reports_handled(
 ) -> None:
     """The message they pointed at was dealt with, whatever was decided about it."""
     readers = sorted({user_id for user_id in reporter_ids if user_id not in (None, handled_by)})
-    async with notifs.best_effort(db, NOTIF_REPORT_HANDLED):
+    async with notifs.best_effort(db, "a handled report"):
         await notifs.create_many(db, readers, NOTIF_REPORT_HANDLED)

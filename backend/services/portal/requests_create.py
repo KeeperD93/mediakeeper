@@ -11,7 +11,6 @@ import zlib
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.notifications import NOTIF_NEW_REQUEST
 from constants.requests import (
     OPEN_REQUEST_STATUSES,
     REQUEST_APPROVED,
@@ -201,7 +200,7 @@ async def create_request(
 
     await db.flush()
     if not auto:
-        async with notifs.best_effort(db, NOTIF_NEW_REQUEST):
+        async with notifs.best_effort(db, "a new request"):
             await tell_new_request(db, req)
 
     await db.commit()

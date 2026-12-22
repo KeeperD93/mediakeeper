@@ -130,7 +130,7 @@ async def update_maintenance_settings(
         else:
             db.add(Setting(key=key, value=val))
     if turned_on:
-        async with notifs.best_effort(db, NOTIF_MAINTENANCE_STARTED):
+        async with notifs.best_effort(db, "a maintenance"):
             await notifs.create_many(
                 db, await portal_members(db, but=admin_user_id), NOTIF_MAINTENANCE_STARTED,
             )

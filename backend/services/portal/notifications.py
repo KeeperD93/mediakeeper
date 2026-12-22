@@ -98,8 +98,10 @@ async def create_many(
 
 
 @asynccontextmanager
-async def best_effort(db: AsyncSession, notif_type: str) -> AsyncIterator[None]:
+async def best_effort(db: AsyncSession, news_of: str) -> AsyncIterator[None]:
     """Write a notification alongside an action that matters more than it does.
+
+    ``news_of`` says in plain words what the notification is about, for the log.
 
     The notification rides on the transaction of the action, so it goes out
     with it and never without it. Whatever breaks inside is logged and undone
@@ -111,7 +113,7 @@ async def best_effort(db: AsyncSession, notif_type: str) -> AsyncIterator[None]:
         async with db.begin_nested():
             yield
     except Exception as exc:
-        logger.error("[NOTIF] %s could not be written: %s", notif_type, exc)
+        logger.error("[NOTIF] The news of %s could not be written: %s", news_of, exc)
 
 
 async def told_since(db: AsyncSession, user_id: int, notif_type: str, since: datetime) -> bool:
