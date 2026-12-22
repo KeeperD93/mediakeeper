@@ -110,6 +110,8 @@ export async function mountMediaManager(answers) {
   state.modalMoveShow.value = false
   state.modalConfirm.value = { show: false, lines: [] }
   state.sortMode.value = 'name-asc'
+  state.searchType.value = 'movie'
+  state.dragSources.value = []
   // The page's own texts and its menus on <body>, where the test setup stubs both.
   const global = {
     plugins: [i18n],

@@ -7,6 +7,7 @@ import {
   checked,
   newNames,
   dragSrc,
+  dragSources,
   modalConfirm,
   expandedMode,
   renameHistory,
@@ -216,6 +217,7 @@ export function clearRenameHistory() {
 
 // Drag-to-reorder (colonne right uniquement)
 export function dStart(i) {
+  dragSources.value = [] // a name is held, no file
   dragSrc.value = i
 }
 // The names move, the files stay: each one is shown, and renamed, as the file on its row.

@@ -5,6 +5,7 @@ import {
   showToast,
   _t,
   activeCat,
+  multiCatMode,
   filtered,
   checked,
   dragSources,
@@ -18,7 +19,7 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { loadFiles, checkedFiles } from './mediaManagerNavigation'
+import { loadFiles } from './mediaManagerNavigation'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { QUEUED_PROMPT_GUARD_MS } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -26,7 +27,10 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 
 export function fileDragStart(idx) {
   const grouped = checked.value.has(idx) && checked.value.size > 1
-  dragSources.value = grouped ? checkedFiles.value : [filtered.value[idx]]
+  dragSources.value = (grouped ? [...checked.value] : [idx]).map(i => filtered.value[i])
+  // The browser says nothing of a drag whose row was drawn again meanwhile: the
+  // next press tells that it is over, and nothing is held any more.
+  document.addEventListener('mousedown', fileDragEnd, { once: true, capture: true })
 }
 export function fileDragEnd() {
   dragSources.value = []
@@ -36,7 +40,7 @@ export function fileDragEnd() {
 export async function dropOnCat(destCat) {
   const filesToMove = dragSources.value
   fileDragEnd()
-  if (!filesToMove.length || destCat === activeCat.value) return
+  if (!filesToMove.length || (destCat === activeCat.value && !multiCatMode.value)) return
   try {
     const rootData = await apiGet(`/api/media/rootpath/${destCat}`)
     if (rootData?.error) {
@@ -51,10 +55,9 @@ export async function dropOnCat(destCat) {
 }
 
 export async function dropOnFolder(dest) {
-  const filesToMove = dragSources.value
-  if (dest.type !== FILE_TYPE.FOLDER || filesToMove.some(f => f.path === dest.path)) return
+  const filesToMove = dragSources.value.filter(f => f.path !== dest.path)
   fileDragEnd()
-  if (!filesToMove.length) return
+  if (dest.type !== FILE_TYPE.FOLDER || !filesToMove.length) return
   await _checkAndMove(filesToMove, dest.path)
 }
 

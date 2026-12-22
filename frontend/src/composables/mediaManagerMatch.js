@@ -17,6 +17,7 @@ import {
   expandedMode,
   moveHistory,
   _saveMoveHistory,
+  dragSources,
   extractionRunning,
   setExtractionCancelled,
   setProgress,
@@ -25,7 +26,7 @@ import {
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
-import { moveRecord } from './mediaManagerMove'
+import { fileDragEnd, moveRecord } from './mediaManagerMove'
 import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
@@ -358,10 +359,14 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   })
 }
 
+// The files let go on a result are the ones to name, whatever was ticked before.
 export async function dropOnTmdb(tmdbIdx) {
   const item = tmdbResults.value[tmdbIdx]
-  if (!item) return
-  pickTMDB(tmdbIdx)
-  if (item.type === 'tv') await new Promise(r => setTimeout(r, 500))
-  doMatch(false)
+  const dropped = new Set(dragSources.value.map(f => f.path))
+  fileDragEnd()
+  const rows = filtered.value.flatMap((f, i) => (dropped.has(f.path) ? [i] : []))
+  if (!item || !rows.length) return
+  checked.value = new Set(rows)
+  await pickTMDB(tmdbIdx)
+  if (selectedTmdb.value?.id === item.id) doMatch(false)
 }

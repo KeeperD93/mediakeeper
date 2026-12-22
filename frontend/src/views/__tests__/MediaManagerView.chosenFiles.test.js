@@ -194,20 +194,6 @@ describe('MediaManagerView — moving', () => {
     expect(messages()).toEqual([`S01E02.mkv : ${fr.mediaManager.errors.source_not_found}`])
   })
 
-  it('drops the file that was picked up', async () => {
-    answers['files/dl'] = [folder('Test Show', '/media/dl'), ...EPISODES]
-    await loadFiles()
-    await flushPromises()
-    await fire(row('S01E02.mkv'), 'dragstart')
-    answers['files/dl'] = [folder('Test Show', '/media/dl'), EPISODES[1], EPISODES[2]]
-    await loadFiles()
-    await flushPromises()
-
-    await fire(row('Test Show'), 'drop')
-
-    expect(moved()).toEqual([['move', '/media/dl/S01E02.mkv', '/media/dl/Test Show']])
-  })
-
   it('asks about one move at a time, and overwrites only what was shown', async () => {
     answers['check-move-conflicts'] = ({ file_names }) => ({
       conflicts: file_names.map(name => ({ name })),

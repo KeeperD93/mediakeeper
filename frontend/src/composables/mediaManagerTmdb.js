@@ -72,11 +72,9 @@ export function pickTMDB(idx) {
   takeTurn('search')
   selectedTmdb.value = item
   hideTooltip()
-  if (item.type === 'tv') loadSeasons(item.id)
-  else {
-    showSeasonPanel.value = false
-    currentSeason.value = null
-  }
+  if (item.type === 'tv') return loadSeasons(item.id)
+  showSeasonPanel.value = false
+  currentSeason.value = null
 }
 
 export async function loadSeasons(tmdbId) {
