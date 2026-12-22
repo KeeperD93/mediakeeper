@@ -1,9 +1,12 @@
 """A trophy row another check committed meanwhile is taken over, not inserted twice,
 and an unlock is saved even when its XP was granted before."""
+from datetime import UTC, datetime
+
 import pytest
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
+from core.datetimes import to_utc
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.xp_ledger import XpLedger
 from services.portal.achievements_utils import (
@@ -65,6 +68,27 @@ async def test_a_trophy_unlocked_meanwhile_is_not_unlocked_again(db_session):
 
     assert await update_progress(db_session, user_id, TROPHY, new_value=1, ua_map=ua_map) is None
     assert await _rows(db_session, user_id) == 1
+    assert await _xp_grants(db_session, user_id) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("counted", [-1, 1])
+async def test_a_row_unlocked_since_the_map_was_read_is_left_as_it_was_given(db_session, counted):
+    user_id, _ = await _player_with_stale_map(db_session, committed_meanwhile={"progress": 0, "unlocked": False})
+    ua_map = await _load_user_achievement_map(db_session, user_id)
+    given_at = datetime(2026, 1, 1, tzinfo=UTC)
+    # Another check counted further and gave it.
+    await db_session.execute(
+        update(UserAchievement).values(progress=5, unlocked=True, unlocked_at=given_at)
+        .execution_options(synchronize_session=False)
+    )
+    await db_session.commit()
+
+    assert await update_progress(db_session, user_id, TROPHY, new_value=counted, ua_map=ua_map) is None
+
+    await db_session.commit()
+    row = (await db_session.execute(select(UserAchievement.progress, UserAchievement.unlocked_at))).one()
+    assert (row.progress, to_utc(row.unlocked_at)) == (5, given_at)
     assert await _xp_grants(db_session, user_id) == 0
 
 
