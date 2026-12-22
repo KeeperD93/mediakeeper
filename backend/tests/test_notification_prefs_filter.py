@@ -85,7 +85,7 @@ async def test_a_situation_turned_off_writes_no_row_and_sends_nothing(
     await _choose(db_session, alice.id, {NOTIF_REQUEST_AVAILABLE: False})
     queued: list[str] = []
     monkeypatch.setattr(
-        notifs, "queue_for_devices", lambda db, user_id, kind, payload: queued.append(kind)
+        notifs, "queue_for_devices", lambda db, line: queued.append(line.type)
     )
 
     written = await notifs.create(db_session, alice.id, NOTIF_REQUEST_AVAILABLE, {"title": "Test Movie"})

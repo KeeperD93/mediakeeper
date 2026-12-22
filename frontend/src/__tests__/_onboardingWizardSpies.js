@@ -7,6 +7,7 @@ export const api = {
   apiGet: vi.fn(),
   apiPost: vi.fn(),
   apiPut: vi.fn(),
+  apiPatch: vi.fn(),
   apiFetch: vi.fn(),
 }
 export const auth = {

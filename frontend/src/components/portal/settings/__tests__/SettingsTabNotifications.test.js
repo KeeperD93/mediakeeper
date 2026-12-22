@@ -31,6 +31,10 @@ const push = {
   sendTest: vi.fn(async () => ({ reached: 1, gone: 0 })),
 }
 vi.mock('@/composables/portal/usePushDevice', () => ({ usePushDevice: () => push }))
+// The list has its own tests: here, that the tab shows it.
+vi.mock('@/components/portal/NotificationChoices.vue', () => ({
+  default: { name: 'NotificationChoices', props: ['level'], template: '<ul />' },
+}))
 
 async function tab({
   state = 'default',
@@ -100,6 +104,19 @@ describe('what the tab offers', () => {
   )
 })
 
+describe('what notifies the member', () => {
+  it.each([
+    ['', {}],
+    [', even where no device can be reached', { instanceReady: false }],
+    [', even where the browser has none', { state: 'unsupported' }],
+  ])('is chosen here%s: the bell rings by it too', async (_label, where) => {
+    const wrapper = await tab(where)
+
+    expect(wrapper.text()).toContain('portal.notificationChoices.hint')
+    expect(wrapper.findComponent({ name: 'NotificationChoices' }).props('level')).toBe(4)
+  })
+})
+
 describe('the device list', () => {
   it('says when no device is held', async () => {
     const wrapper = await tab()
@@ -155,6 +172,26 @@ describe('the actions', () => {
 
     expect(push.loadDevices).toHaveBeenCalledTimes(1)
     expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['refuses the device', async () => false],
+    ['cannot be reached', () => Promise.reject(new Error('http_502'))],
+  ])('says so when the browser agreed and the portal %s', async (_label, outcome) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = await tab()
+    push.enable.mockImplementationOnce(() => {
+      push.state.value = 'granted'
+      return outcome()
+    })
+
+    await wrapper.get('.pt-settings-btn--primary').trigger('click')
+    await flushPromises()
+
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      'portal.settings.notifications.enableFailed',
+      'err',
+    )
   })
 
   it('tells how many devices the test reached', async () => {

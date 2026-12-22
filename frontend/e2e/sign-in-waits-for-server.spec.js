@@ -5,20 +5,13 @@
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import {
+  ADMIN_SIGN_IN_ANSWER,
   ADMIN_VIEWER_PROFILE,
   mockAuthenticatedPortal,
   portalLayoutHandlers,
   portalListsHandlers,
 } from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
-
-const ADMIN = {
-  scope: 'admin',
-  id: 1,
-  username: 'alice',
-  role: 'admin',
-  must_change_password: false,
-}
 
 const on = (pathname, handler) => ({
   name: pathname,
@@ -35,10 +28,12 @@ test('waits for a restarting server, then opens the page asked for', async ({ pa
   await mockApi(page, {
     overrides: [
       { name: 'restarting', match: () => down, handler: badGateway },
-      on('/api/auth/me', route => (signedIn ? jsonResponse(ADMIN)(route) : REFUSED(route))),
+      on('/api/auth/me', route =>
+        signedIn ? jsonResponse(ADMIN_SIGN_IN_ANSWER)(route) : REFUSED(route),
+      ),
       on('/api/auth/portal-login', route => {
         signedIn = true
-        return jsonResponse(ADMIN)(route)
+        return jsonResponse(ADMIN_SIGN_IN_ANSWER)(route)
       }),
       on('/api/portal/admin/requests/enter', route => {
         portalOpen = true

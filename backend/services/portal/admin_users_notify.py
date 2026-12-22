@@ -1,8 +1,8 @@
 """Targeted admin → user notification.
 
 Goes through the portal's bell service so it follows the same road as every
-other notification: the reader's choices are honoured, and the row can reach
-their devices the day this type is wired for sending. The type stays
+other notification, their devices included. Those only show its title: the text
+is read on the bell. The type stays
 ``admin_message`` so the front knows how to render the toast header
 (admin-flagged, no avatar of a sender, etc.).
 """
