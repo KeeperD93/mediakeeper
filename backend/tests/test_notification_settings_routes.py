@@ -7,6 +7,7 @@ from constants.notifications import (
     FAMILY_STAFF,
     NOTIF_ADMIN_MESSAGE,
     NOTIF_CHAT_MESSAGE_REPORTED,
+    NOTIF_DUPLICATE_FOUND,
     NOTIF_EVENT_INVITATION,
     NOTIF_EVENT_ROOM_OPEN,
     NOTIF_REQUEST_AVAILABLE,
@@ -93,6 +94,19 @@ async def test_the_team_reads_its_own_lines_too(client, db_session):
 
     assert _line(body, NOTIF_TICKET_CREATED)["enabled"] is True
     assert _line(body, NOTIF_CHAT_MESSAGE_REPORTED)["enabled"] is True
+
+
+@pytest.mark.asyncio
+async def test_the_backoffice_lines_are_for_those_let_into_it(client, db_session, monkeypatch):
+    await _sign_in(client, db_session, role="admin")
+    choice = {"situations": {NOTIF_DUPLICATE_FOUND: False}}
+
+    assert _line((await client.get(URL)).json(), NOTIF_DUPLICATE_FOUND) is None
+    assert (await client.patch(URL, json=choice)).status_code == 400
+
+    monkeypatch.setenv("MK_ADMIN_USERS", "alice")
+    assert _line((await client.get(URL)).json(), NOTIF_DUPLICATE_FOUND)["enabled"] is True
+    assert (await client.patch(URL, json=choice)).status_code == 200
 
 
 @pytest.mark.asyncio

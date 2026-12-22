@@ -29,6 +29,7 @@ from models.portal.profile import UserProfile
 from models.portal.login_history import UserLoginHistory
 from services.portal import daily_digest as dd_svc
 from services.portal import notifications as notifs
+from services.portal.notification_audience import still_open
 
 from .admin_users_audit import record_audit
 from .admin_users_constants import (
@@ -81,7 +82,7 @@ async def reset_local_password(
         commit=False,
     )
     async with notifs.best_effort(db, "an account change"):
-        await notifs.create(db, user.id, NOTIF_PASSWORD_CHANGED)
+        await notifs.create_many(db, await still_open(db, [user.id]), NOTIF_PASSWORD_CHANGED)
     await db.commit()
     return {"ok": True, "password": new_password, "must_change_password": True}
 
@@ -144,7 +145,8 @@ async def reset_display_name(
     )
     if not already_owed and profile.user_id != admin_user_id:
         async with notifs.best_effort(db, "a name reset"):
-            await notifs.create(db, profile.user_id, NOTIF_DISPLAY_NAME_RESET)
+            readers = await still_open(db, [profile.user_id])
+            await notifs.create_many(db, readers, NOTIF_DISPLAY_NAME_RESET)
     await db.commit()
     dd_svc.clear_cache()  # the digest podiums show a reset member under their provisional pseudo
     return {"ok": True}

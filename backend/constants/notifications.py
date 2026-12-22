@@ -181,7 +181,8 @@ class Situation:
 
     A ``mandatory`` line is shown locked and the server never lets it off. A
     ``staff_only`` line is listed for an administrator or a moderator alone,
-    an ``admin_only`` one for an administrator: nobody else ever receives it.
+    an ``admin_only`` one for an administrator, a ``backoffice_only`` one for an
+    administrator let into the backoffice: nobody else ever receives it.
     """
 
     family: str
@@ -189,6 +190,7 @@ class Situation:
     mandatory: bool = False
     staff_only: bool = False
     admin_only: bool = False
+    backoffice_only: bool = False
 
 
 # Every situation a member can be told about today, in the order they read.
@@ -235,7 +237,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_NEW_REQUEST: Situation(FAMILY_STAFF, admin_only=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, admin_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
-    NOTIF_DUPLICATE_FOUND: Situation(FAMILY_STAFF, admin_only=True),
-    NOTIF_HEALTH_PROBLEM: Situation(FAMILY_STAFF, admin_only=True),
-    NOTIF_ACCOUNT_EXPIRED: Situation(FAMILY_STAFF, admin_only=True),
+    NOTIF_DUPLICATE_FOUND: Situation(FAMILY_STAFF, backoffice_only=True),
+    NOTIF_HEALTH_PROBLEM: Situation(FAMILY_STAFF, backoffice_only=True),
+    NOTIF_ACCOUNT_EXPIRED: Situation(FAMILY_STAFF, backoffice_only=True),
 }

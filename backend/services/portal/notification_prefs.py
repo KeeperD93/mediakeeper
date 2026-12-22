@@ -65,41 +65,45 @@ async def readers_of(db: AsyncSession, user_ids: list[int], kind: str) -> list[i
     return [user_id for user_id in user_ids if allows(kind, stored.get(user_id))]
 
 
-def _reaches(situation: Situation, role: str | None) -> bool:
-    if role == ROLE_ADMIN:
-        return True
+def _reaches(situation: Situation, role: str | None, backoffice: bool) -> bool:
+    if situation.backoffice_only:
+        return role == ROLE_ADMIN and backoffice
     if situation.admin_only:
-        return False
-    return role == ROLE_MODERATOR or not situation.staff_only
+        return role == ROLE_ADMIN
+    return role in (ROLE_ADMIN, ROLE_MODERATOR) or not situation.staff_only
 
 
-def visible_situations(role: str | None) -> list[tuple[str, Situation]]:
+def visible_situations(role: str | None, *, backoffice: bool) -> list[tuple[str, Situation]]:
     """The lines a reader of this role is shown, in the catalogue's order.
 
-    The team's lines are the notifications only an administrator, or only the
-    two staff roles, ever receive: nobody else is offered a choice about them.
+    The team's lines are the notifications only an administrator, only one let
+    into the ``backoffice``, or only the two staff roles ever receive: nobody else
+    is offered a choice about them.
     """
     return [
-        (kind, situation) for kind, situation in SITUATIONS.items() if _reaches(situation, role)
+        (kind, situation) for kind, situation in SITUATIONS.items()
+        if _reaches(situation, role, backoffice)
     ]
 
 
-def unsettable(wanted: dict[str, bool], role: str | None) -> set[str]:
+def unsettable(wanted: dict[str, bool], role: str | None, *, backoffice: bool) -> set[str]:
     """Of the lines named, those this reader may not set at all: unknown to the
     catalogue, hidden from their role, or locked on for everyone."""
     settable = {
         kind
-        for kind, situation in visible_situations(role)
+        for kind, situation in visible_situations(role, backoffice=backoffice)
         if not situation.mandatory
     }
     return set(wanted) - settable
 
 
-async def state_of(db: AsyncSession, user_id: int, role: str | None) -> list[dict]:
+async def state_of(
+    db: AsyncSession, user_id: int, role: str | None, *, backoffice: bool,
+) -> list[dict]:
     """Every line this reader is shown, by family, with the state it reads in."""
     stored = (await _choices_of(db, [user_id])).get(user_id)
     grouped: dict[str, list[dict]] = {}
-    for kind, situation in visible_situations(role):
+    for kind, situation in visible_situations(role, backoffice=backoffice):
         grouped.setdefault(situation.family, []).append(
             {
                 "kind": kind,

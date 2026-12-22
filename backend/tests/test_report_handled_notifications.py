@@ -39,7 +39,7 @@ async def _readers(db) -> list[tuple[int, dict]]:
 
 @pytest.mark.asyncio
 async def test_an_approved_report_is_told_once_to_its_author(db_session, make_user):
-    alice = (await make_user("alice")).id
+    alice = (await make_user("alice", role="viewer")).id
     report_id = await _report(db_session, alice)
 
     assert await _validate(db_session, report_id, sent=False) == ERR_SEND_FAILED
@@ -52,7 +52,7 @@ async def test_an_approved_report_is_told_once_to_its_author(db_session, make_us
 
 @pytest.mark.asyncio
 async def test_a_report_turned_down_is_told_once_too(db_session, make_user):
-    alice = await make_user("alice")
+    alice = await make_user("alice", role="viewer")
     report_id = await _report(db_session, alice.id)
 
     assert await feedback.reject_feedback_report(db_session, report_id) is True
@@ -71,7 +71,7 @@ async def test_a_report_whose_author_is_gone_is_handled_all_the_same(db_session)
 
 @pytest.mark.asyncio
 async def test_a_report_is_handled_even_when_the_bell_breaks(db_session, make_user, monkeypatch):
-    alice = await make_user("alice")
+    alice = await make_user("alice", role="viewer")
     report_id = await _report(db_session, alice.id)
 
     async def refuses(*_args, **_kwargs):

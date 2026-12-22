@@ -22,6 +22,8 @@ from constants.push import (
     TIMEOUTS_BEFORE_ASIDE,
 )
 from models.portal.push_subscription import PushSubscription
+from models.user import User
+from services.portal.account_state import ACTIVE_ACCOUNT
 
 logger = logging.getLogger("mediakeeper.portal.push")
 
@@ -102,12 +104,14 @@ async def devices_of(db: AsyncSession, user_id: int) -> list[PushSubscription]:
 async def ready_devices(
     db: AsyncSession, user_ids: Iterable[int],
 ) -> dict[int, list[PushSubscription]]:
-    """The devices of these accounts a message can go to now, by account: all but
-    the ones set aside."""
+    """The devices of these accounts a message can go to now, by account: none for
+    an account closed since, and none of those set aside."""
     rows = await db.scalars(
         select(PushSubscription)
+        .join(User, User.id == PushSubscription.user_id)
         .where(
             PushSubscription.user_id.in_(set(user_ids)),
+            ACTIVE_ACCOUNT,
             or_(
                 PushSubscription.aside_until.is_(None),
                 PushSubscription.aside_until <= datetime.now(timezone.utc),

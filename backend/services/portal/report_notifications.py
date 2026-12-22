@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_REPORT_HANDLED
 from services.portal import notifications as notifs
+from services.portal.notification_audience import still_open
 
 
 async def tell_feedback_handled(db: AsyncSession, reporter_id: int | None, title: str) -> None:
@@ -18,13 +19,14 @@ async def tell_feedback_handled(db: AsyncSession, reporter_id: int | None, title
     if reporter_id is None:
         return
     async with notifs.best_effort(db, "a handled report"):
-        await notifs.create(db, reporter_id, NOTIF_REPORT_HANDLED, {"title": title})
+        readers = await still_open(db, [reporter_id])
+        await notifs.create_many(db, readers, NOTIF_REPORT_HANDLED, {"title": title})
 
 
 async def tell_chat_reports_handled(
     db: AsyncSession, reporter_ids: Iterable[int | None], *, handled_by: int,
 ) -> None:
     """The message they pointed at was dealt with, whatever was decided about it."""
-    readers = sorted({user_id for user_id in reporter_ids if user_id not in (None, handled_by)})
+    reporters = {user_id for user_id in reporter_ids if user_id not in (None, handled_by)}
     async with notifs.best_effort(db, "a handled report"):
-        await notifs.create_many(db, readers, NOTIF_REPORT_HANDLED)
+        await notifs.create_many(db, await still_open(db, reporters), NOTIF_REPORT_HANDLED)
