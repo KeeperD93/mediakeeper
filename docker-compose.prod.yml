@@ -42,6 +42,11 @@ services:
       # validate   : refuses to start if the expected schema is not present.
       # create_all : only for one-off bootstrap/dev, never for a stable release.
       - MK_DB_SCHEMA_MODE=validate
+      # ── Second instance on a copy of the data (dev, preprod, test) ──
+      # Uncomment on the copy only, never on your main instance: it then
+      # changes nothing on Emby, writes no backup and announces nothing to
+      # the members on its own. See docs/deployment/README.md.
+      # - MK_INSTANCE_ROLE=preprod
       # ── Sensitive / network variables (uncomment to set) ──
       # - JWT_SECRET_KEY=change-me-with-at-least-32-random-bytes
       # MK_ADMIN_USERS: accounts allowed to sign in to the administration,

@@ -5,7 +5,12 @@
         class="str-toggle"
         :aria-label="task.enabled ? $t('scheduler.disable') : $t('scheduler.enable')"
       >
-        <input type="checkbox" :checked="task.enabled" @change="schedToggle(task)" />
+        <input
+          type="checkbox"
+          :checked="task.enabled"
+          :disabled="task.held_back"
+          @change="schedToggle(task)"
+        />
         <span class="str-toggle-track" />
       </label>
       <span
@@ -18,6 +23,7 @@
         <div class="str-label">
           {{ task.label_key ? $t(task.label_key, task.label) : task.label }}
         </div>
+        <div v-if="task.held_back" class="str-held">{{ $t('scheduler.heldBack') }}</div>
         <div class="str-meta">
           <span>
             {{
@@ -47,6 +53,7 @@
           type="number"
           min="1"
           class="str-interval-amount"
+          :disabled="task.held_back"
           :aria-label="$t('scheduler.intervalAmountAria')"
           :value="
             schedEditValues[task.key]?.amount ??
@@ -56,6 +63,7 @@
         />
         <select
           class="str-interval-unit"
+          :disabled="task.held_back"
           :aria-label="$t('scheduler.intervalUnitAria')"
           :value="schedEditValues[task.key]?.unit ?? 'h'"
           @change="schedOnUnitChange(task.key, $event.target.value)"
