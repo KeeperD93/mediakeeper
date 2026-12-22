@@ -116,8 +116,8 @@ async def test_a_track_lost_on_the_way_cancels_the_removal(bench, monkeypatch):
     """ffmpeg reports a success but its file misses one more track than asked."""
     copy_without = remux_mod.copy_without
 
-    async def lossy_copy(source, dropped, output):
-        await copy_without(source, [*dropped, 3], output)
+    async def lossy_copy(source, dropped, output, flags):
+        await copy_without(source, [*dropped, 3], output, flags)
 
     monkeypatch.setattr(remux_mod, "copy_without", lossy_copy)
 

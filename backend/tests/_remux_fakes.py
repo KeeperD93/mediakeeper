@@ -42,6 +42,8 @@ class RemuxState:
         self.ffmpeg_stderr: bytes = b""
         # What happens to the disk while ffmpeg works.
         self.during_ffmpeg = lambda: None
+        # What ffprobe adds to its answer: called with it, and whether ffmpeg wrote the file.
+        self.also_probed = lambda answer, remuxed: None
         self.ffprobe_rc: int = 0
         self.ffprobe_stderr: bytes = b""
         # The program whose next call times out ("ffmpeg" / "ffprobe").
@@ -55,7 +57,7 @@ class RemuxState:
 
 
 def read_tracks(path: Path) -> list[str]:
-    return path.read_text().split("\n")
+    return path.read_text(errors="replace").split("\n")
 
 
 def _write_tracks(path: Path, tracks: list[str]) -> None:
@@ -67,13 +69,13 @@ def _remux(source: str, dropped: set[int], output: str) -> None:
     _write_tracks(Path(output), [t for i, t in enumerate(read_tracks(Path(source))) if i not in dropped])
 
 
-def _probe(path: str) -> bytes:
+def _probe(path: str) -> dict:
     streams = []
     for index, track in enumerate(read_tracks(Path(path))):
         codec_type, language, title = (*track.split(" ", 2), "", "")[:3]
         tags = {key: value for key, value in (("language", language), ("title", title)) if value}
         streams.append({"index": index, "codec_type": codec_type, "tags": tags})
-    return json.dumps({"streams": streams}).encode()
+    return {"streams": streams, "chapters": []}
 
 
 def install_subprocess_fakes(monkeypatch, state: RemuxState) -> None:
@@ -86,8 +88,10 @@ def install_subprocess_fakes(monkeypatch, state: RemuxState) -> None:
             state.during_ffmpeg()
             proc = _TrackingFakeProc(stderr=state.ffmpeg_stderr, returncode=state.ffmpeg_rc)
         else:
+            answer = _probe(cmd[-1])
+            state.also_probed(answer, ".remux-" in cmd[-1])
             proc = _TrackingFakeProc(
-                stdout=_probe(cmd[-1]), stderr=state.ffprobe_stderr, returncode=state.ffprobe_rc,
+                stdout=json.dumps(answer).encode(), stderr=state.ffprobe_stderr, returncode=state.ffprobe_rc,
             )
         state.procs[binary] = proc
         return proc

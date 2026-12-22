@@ -65,23 +65,32 @@ async def _run_tool(cmd: list[str], timeout: int) -> bytes:
     return stdout
 
 
-async def copy_without(source: Path, dropped: list[int], output: Path) -> None:
+async def copy_without(source: Path, dropped: list[int], output: Path, first_flags: set[str]) -> None:
     """Copy *source* to *output* without the streams numbered *dropped*.
 
     One command whatever their number: ``-map -0:N`` counts the streams of the
     source, whereas a second command would count those of the file already cut.
+    *first_flags* are those of the first stream kept, given back as they are.
     """
     left_out = [arg for index in dropped for arg in ("-map", f"-0:{index}")]
     await _run_tool(
-        ["ffmpeg", "-i", str(source), "-map", "0", *left_out, "-c", "copy", "-y", str(output)],
+        [
+            "ffmpeg", "-i", str(source), "-map", "0", *left_out, "-c", "copy",
+            # Without any -disposition, ffmpeg marks a track of each type as the
+            # default one: subtitles nobody chose would then show up.
+            "-disposition:0", "+".join(sorted(first_flags)) or "0",
+            # An MP4 only keeps its Dolby Vision description with this.
+            "-strict", "unofficial",
+            "-y", str(output),
+        ],
         _FFMPEG_TIMEOUT_S,
     )
 
 
 async def probe_streams(path: Path) -> dict:
-    """What ffprobe reads of the streams of *path*, a file it can open."""
+    """What ffprobe reads of the streams and chapters of *path*, a file it can open."""
     stdout = await _run_tool(
-        ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", str(path)],
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-show_chapters", str(path)],
         _FFPROBE_TIMEOUT_S,
     )
     try:

@@ -12,7 +12,8 @@ from pathlib import Path
 
 from ._constants import logger
 from ._ffmpeg import RemuxError, copy_without, probe_streams
-from ._tracks import find_moved_track, lost_a_track
+from ._matroska import lost_by_ffmpeg
+from ._tracks import find_moved_track, flags_of, what_else_changed
 from .rollback_retention import purge_rollback_artifacts
 
 # Free space margin requested on top of "source size * 2" before starting
@@ -161,6 +162,11 @@ async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:
         logger.warning("[opensubtitles] Track %s is not the one shown in %s", moved["index"], source)
         raise RemuxError("stream_changed")
     dropped = sorted({track["index"] for track in streams})
+    lost = await asyncio.to_thread(lost_by_ffmpeg, source, before, dropped)
+    if lost is not None:
+        logger.warning("[opensubtitles] ffmpeg would lose %s, nothing removed from %s", lost, source)
+        raise RemuxError("remux_incomplete")
+    first_kept = next((s for s in before.get("streams", []) if s.get("index") not in dropped), {})
 
     # Same directory → same filesystem, so that the replacement is atomic.
     nonce = uuid.uuid4().hex[:12]
@@ -169,9 +175,10 @@ async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:
     replaced = False
     try:
         await _copy_aside(source, rollback_path)
-        await copy_without(source, dropped, tmp_path)
-        if lost_a_track(before, await probe_streams(tmp_path), dropped):
-            logger.error("[opensubtitles] More tracks lost than asked, %s left as it was", source)
+        await copy_without(source, dropped, tmp_path, flags_of(first_kept))
+        changed = what_else_changed(before, await probe_streams(tmp_path), dropped)
+        if changed is not None:
+            logger.error("[opensubtitles] The remux also changed %s, left as it was: %s", changed, source)
             raise RemuxError("remux_incomplete")
         # No await from here to the replacement: a file that took this place
         # meanwhile (new version, move) must not be overwritten.
