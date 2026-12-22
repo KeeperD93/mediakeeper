@@ -47,6 +47,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements-dev.txt
 
+      - name: Install ffmpeg
+        # The track removal tests run the real one; on GitHub they fail without it.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+
       - name: Check for new ruff issues
         run: python backend/scripts/ruff_baseline.py
 
@@ -101,7 +108,8 @@ jobs:
           pip install -r backend/requirements-dev.txt
 
       - name: Run pytest on PostgreSQL
-        run: pytest -n logical --durations=15
+        # The ffmpeg tests use no database, and run in the job above.
+        run: pytest -n logical --durations=15 --ignore=backend/tests/test_subtitle_real_ffmpeg.py
         env:
           PYTHONPATH: ${{ github.workspace }}
           MK_TEST_POSTGRES_URL: postgresql://postgres:tests@localhost:5432/postgres
