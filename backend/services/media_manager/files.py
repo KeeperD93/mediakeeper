@@ -111,17 +111,18 @@ async def list_files(folder_key: str, subpath: str = "") -> dict:
 
 
 def _count_files(paths: list[str]) -> dict:
-    files = hidden = 0
+    files = hidden = links = 0
     unreadable: list[object] = []
     for path in paths:
         folder = _entry_within_media_roots(path)
         if folder is None:
             unreadable.append(path)
             continue
-        if _is_link(folder):  # deleted alone: what it leads to stays
+        if _is_link(folder):
+            links += 1
             continue
         for root, dirs, names in os.walk(folder, onerror=unreadable.append):
-            dirs[:] = [d for d in dirs if d not in _REBUILT_BY_THE_SYSTEM]
+            dirs[:] = [d for d in dirs if d not in _REBUILT_BY_THE_SYSTEM and not _is_link(Path(root, d))]
             out_of_sight = is_path_within_backup_dir(root) or not all(
                 _has_listable_name(part) for part in Path(root).relative_to(folder).parts
             )
@@ -137,10 +138,11 @@ def _count_files(paths: list[str]) -> dict:
                     hidden += 1
     if unreadable:
         logger.warning("[files] contents not fully counted: %r", unreadable)
-    return {"files": files, "hidden": hidden, "complete": not unreadable}
+    return {"files": files, "hidden": hidden, "links": links, "complete": not unreadable}
 
 
 async def count_files(paths: list[str]) -> dict:
     """What deleting these folders takes away: how many files, and how many of them
-    (``hidden``) no list shows. ``complete`` is false when a part was not readable."""
+    (``hidden``) no list shows. ``links`` are deleted alone, what they lead to stays.
+    ``complete`` is false when a part was not readable."""
     return await asyncio.to_thread(_count_files, paths)

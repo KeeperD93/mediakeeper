@@ -19,7 +19,7 @@ from services.media_manager import (
     move_file_overwrite,
 )
 
-from ._helpers import FileState, is_replaced, state_of
+from ._helpers import FileState, file_state, is_replaced
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -136,7 +136,7 @@ async def _with_state(result: dict, src_path: str, dest_folder: str) -> dict:
     """A move that was done, with the file as it now is: the page's list may be older than it."""
     if result.get("error"):
         return result
-    return result | {"state": await state_of(str(Path(dest_folder) / Path(src_path).name))}
+    return result | {"state": await file_state(str(Path(dest_folder) / Path(src_path).name))}
 
 
 @router.post("/move")

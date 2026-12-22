@@ -10,7 +10,6 @@ from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
 from services.media_manager import (
     MEDIA_FOLDERS,
-    _ensure_within_media_roots,
     _validate_path,
     apply_rename,
     apply_rename_batch,
@@ -19,7 +18,7 @@ from services.media_manager import (
     preview_rename,
 )
 
-from ._helpers import FileState, is_replaced, state_of
+from ._helpers import FileState, file_state, is_replaced
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -94,7 +93,7 @@ async def rename_batch(req: RenameBatchRequest, request: Request, _: User = Depe
         ]
         for r in result:
             if "new_path" in r:
-                r["state"] = await state_of(r["new_path"])
+                r["state"] = await file_state(r["new_path"])
         errors = [r for r in result if r.get("error")]
         if errors:
             logger.warning(
@@ -167,12 +166,6 @@ async def rename_folder(req: RenameFolderRequest, request: Request, _: User = De
     err = _validate_path(abs_path)
     if err:
         return {"error": err}
-
-    # "", "." or "a/..": the tab's own folder, which another tab may hold.
-    target = _ensure_within_media_roots(abs_path)
-    if target is not None and target == _ensure_within_media_roots(base):
-        logger.error("[RENAME-FOLDER] The root of a tab is not renamed: %s", req.cat)
-        return {"error": "empty_path"}
 
     result = await apply_rename_batch(
         [{"old_path": abs_path, "new_name": req.new_name, "merge": req.merge}],

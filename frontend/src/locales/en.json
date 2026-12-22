@@ -1439,6 +1439,7 @@
     "countingFiles": "Counting the files…",
     "folderContents": "Contents: no file. | Contents: {count} file. | Contents: {count} files.",
     "folderContentsHidden": "Contents: no file. | Contents: {count} file, which the list does not show. | Contents: {count} files, {hidden} of which the list does not show.",
+    "folderLinks": "Shortcut: it alone is deleted, the original folder stays. | {count} shortcuts: they alone are deleted, the original folders stay.",
     "folderContentsPartial": "Part of it could not be read: there may be more.",
     "folderContentsUnknown": "Contents could not be checked: files may remain inside.",
     "mergeTitle": "Merge two folders?",

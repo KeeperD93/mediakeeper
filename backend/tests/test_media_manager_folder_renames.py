@@ -30,7 +30,7 @@ async def test_the_folder_of_a_tab_is_not_renamed(authed_client, media, subpath)
         "/api/media/rename-folder", json={"cat": "dl", "subpath": subpath, "new_name": "New Show"},
     )
 
-    assert r.json() == {"error": "empty_path"}
+    assert r.json()["error"] == "path_not_allowed"
     assert files_left(media) == {"Downloads/Show/E01.mkv": "episode"}
 
 
@@ -75,7 +75,7 @@ async def test_two_folders_are_not_merged_unless_agreed(authed_client, media, wa
 
     assert answer["error"] == "merge_not_agreed"
     assert Path(answer["source_path"]).name == "Show"
-    assert Path(answer["existing_path"]).name == "Other"
+    assert Path(answer["existing_path"]).name == Path(answer["filled_path"]).name == "Other"
     assert files_left(media) == before
 
 
@@ -99,7 +99,10 @@ async def test_the_folder_a_link_leads_to_is_not_filled_unless_agreed(authed_cli
     link_folder(media / "Downloads" / "Other", original)
     before = files_left(media)
 
-    assert (await _ask(authed_client, media, way))["error"] == "merge_not_agreed"
+    answer = await _ask(authed_client, media, way)
+    assert answer["error"] == "merge_not_agreed"
+    assert Path(answer["existing_path"]).name == "Other"
+    assert Path(answer["filled_path"]) == original.resolve()
     assert files_left(media) == before
 
     assert (await _ask(authed_client, media, way, merge=True))["merged"] is True

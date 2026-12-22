@@ -40,14 +40,21 @@ export async function collectFiles(found, cat, sub, stopped = () => false) {
  */
 export async function countContents(paths) {
   try {
-    const { files, hidden, complete } = await apiPost('/api/media/folder-contents', { paths })
-    const counted = _t(
-      hidden ? 'mediaManager.folderContentsHidden' : 'mediaManager.folderContents',
-      { count: files, hidden },
-      files,
-    )
-    const partial = _t('mediaManager.folderContentsPartial')
-    return { files, sentence: complete ? counted : `${counted} ${partial}` }
+    const { files, hidden, links, complete } = await apiPost('/api/media/folder-contents', {
+      paths,
+    })
+    const said = []
+    if (links !== paths.length)
+      said.push(
+        _t(
+          hidden ? 'mediaManager.folderContentsHidden' : 'mediaManager.folderContents',
+          { count: files, hidden },
+          files,
+        ),
+      )
+    if (links) said.push(_t('mediaManager.folderLinks', { count: links }, links))
+    if (!complete) said.push(_t('mediaManager.folderContentsPartial'))
+    return { files, sentence: said.join(' ') }
   } catch (e) {
     console.error('[mediaManagerListing.countContents] folders not counted', e)
     return { sentence: _t('mediaManager.folderContentsUnknown') }

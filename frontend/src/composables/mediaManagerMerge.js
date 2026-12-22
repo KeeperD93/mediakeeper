@@ -16,14 +16,15 @@ export async function renameOrAsk(route, body) {
   const url = `/api/media/${route}`
   const data = await apiPost(url, body)
   if (data.error !== NOT_AGREED) return data
-  const { source_path: source, existing_path: existing } = data
+  // Under a name that a shortcut has, the files go to the folder it opens.
+  const { source_path: source, existing_path: existing, filled_path: filled } = data
   const agreed = await mkConfirm({
     title: _t('mediaManager.mergeTitle'),
     message: _t('mediaManager.mergeQuestion', { name: baseName(existing) }),
-    items: [source, existing].map(path => _t('mediaManager.folderNamed', { name: baseName(path) })),
+    items: [source, filled].map(path => _t('mediaManager.folderNamed', { name: baseName(path) })),
     detail: {
       pending: _t('mediaManager.countingFiles'),
-      text: countContents([source, existing]).then(c => c.sentence),
+      text: countContents([source, filled]).then(c => c.sentence),
     },
     variant: 'danger',
     confirmLabel: _t('mediaManager.mergeCta'),

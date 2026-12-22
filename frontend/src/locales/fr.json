@@ -1439,6 +1439,7 @@
     "countingFiles": "Comptage des fichiers…",
     "folderContents": "Contenu : aucun fichier. | Contenu : {count} fichier. | Contenu : {count} fichiers.",
     "folderContentsHidden": "Contenu : aucun fichier. | Contenu : {count} fichier, que la liste n'affiche pas. | Contenu : {count} fichiers, dont {hidden} que la liste n'affiche pas.",
+    "folderLinks": "Raccourci : lui seul est supprimé, le dossier d'origine reste. | {count} raccourcis : eux seuls sont supprimés, les dossiers d'origine restent.",
     "folderContentsPartial": "Une partie n'a pas pu être lue : il peut y en avoir d'autres.",
     "folderContentsUnknown": "Contenu impossible à vérifier : il peut rester des fichiers dedans.",
     "mergeTitle": "Réunir deux dossiers ?",

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from services import media_manager
-from tests._media_helpers import single_media_root
+from tests._media_helpers import link_folder, single_media_root
 
 pytestmark = pytest.mark.asyncio
 
@@ -102,13 +102,13 @@ async def test_the_contents_count_every_level_and_what_no_list_shows(root, authe
     (root / "Empty" / "Inside").mkdir(parents=True)
 
     assert await _contents(authed_client, root / "Show") == {
-        "files": 5, "hidden": 4, "complete": True,
+        "files": 5, "hidden": 4, "complete": True, "links": 0,
     }
     assert await _contents(authed_client, root / "Show", root / "Film") == {
-        "files": 6, "hidden": 4, "complete": True,
+        "files": 6, "hidden": 4, "complete": True, "links": 0,
     }
     assert await _contents(authed_client, root / "Empty") == {
-        "files": 0, "hidden": 0, "complete": True,
+        "files": 0, "hidden": 0, "complete": True, "links": 0,
     }
 
 
@@ -118,7 +118,7 @@ async def test_the_backups_inside_a_folder_count_as_files_no_list_shows(root, au
         "services.path_config._safe_resolve_backup_dir", lambda: (root / "Old" / "backups").resolve(),
     )
 
-    assert await _contents(authed_client, root / "Old") == {"files": 2, "hidden": 2, "complete": True}
+    assert await _contents(authed_client, root / "Old") == {"files": 2, "hidden": 2, "complete": True, "links": 0}
 
 
 async def test_a_part_that_cannot_be_read_is_not_passed_over(root, authed_client, monkeypatch):
@@ -132,14 +132,27 @@ async def test_a_part_that_cannot_be_read_is_not_passed_over(root, authed_client
 
     monkeypatch.setattr(os, "scandir", _scandir)
 
-    assert await _contents(authed_client, root / "Show") == {"files": 1, "hidden": 0, "complete": False}
+    assert await _contents(authed_client, root / "Show") == {"files": 1, "hidden": 0, "complete": False, "links": 0}
 
 
 async def test_a_folder_gone_or_outside_the_media_is_not_said_empty(root, authed_client, tmp_path):
     _write(tmp_path, "private/secret.mkv")
 
     for folder in (root / "Gone", tmp_path / "private"):
-        assert await _contents(authed_client, folder) == {"files": 0, "hidden": 0, "complete": False}
+        assert await _contents(authed_client, folder) == {"files": 0, "hidden": 0, "complete": False, "links": 0}
+
+
+async def test_a_link_goes_without_the_files_it_leads_to(root, authed_client):
+    _write(root, "Library/Show/E01.mkv", "Pack/E02.mkv")
+    link_folder(root / "Show", root / "Library" / "Show")
+    link_folder(root / "Pack" / "Inside", root / "Library" / "Show")
+
+    counted = await _contents(authed_client, root / "Show", root / "Pack")
+
+    assert counted == {"files": 1, "hidden": 0, "links": 1, "complete": True}
+    assert (await _delete(authed_client, 1, root / "Show", root / "Pack"))["deleted"] == 2
+    assert [p.name for p in root.iterdir()] == ["Library"]
+    assert (root / "Library" / "Show" / "E01.mkv").exists()
 
 
 @pytest.mark.parametrize("body", [{"paths": []}, {"paths": ["x" * 4097]}, {"paths": ["/a"], "path": "/b"}])

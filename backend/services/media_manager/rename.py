@@ -195,7 +195,12 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
                 if src.is_dir() and not _is_link(src) and dest.is_dir():
                     # Nothing takes two merged folders apart again: only on request.
                     if not merge:
-                        return {"error": "merge_not_agreed", "source_path": str(src), "existing_path": str(dest)}
+                        return {
+                            "error": "merge_not_agreed",
+                            "source_path": str(src),
+                            "existing_path": str(dest),
+                            "filled_path": str(places[-1]),  # another folder when a link has the name
+                        }
                     merge_result = await _merge_folder_into(str(src), str(dest), places)
                     if merge_result.get("success"):
                         logger.info("[RENAME] Merge succeeded: %s → %s", old_path, dest)

@@ -150,8 +150,9 @@ export async function execRename() {
   }
   // Resync from disk so subsequent moves use fresh paths. The in-place
   // updates above keep the row order stable mid-batch, but file/folder
-  // names on the NAS are the source of truth for any next operation.
-  if (ok > 0) loadFiles()
+  // names on the NAS are the source of truth for any next operation. After a
+  // failure too: a copy may have been left beside the original.
+  loadFiles()
 }
 
 // ─── UNDO RENAME ───

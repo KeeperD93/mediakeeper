@@ -142,8 +142,9 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
         if (!data.merged) showToast(t('mediaManager.renamed', { name }), TOAST_TYPE.OK)
         applyRenameInPlace(file.path, data.new_path)
       }
-    } catch {
-      showToast(t('common.networkError'), TOAST_TYPE.ERR)
+    } catch (e) {
+      console.error('[useMMFileListUI.submitInlineRename] request failed', e)
+      showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
     }
     // From the disk, after a failure too: a merge may have moved part of a folder.
     loadFiles()

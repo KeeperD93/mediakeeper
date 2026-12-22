@@ -25,18 +25,22 @@ const HOME = '/media/series/Test Show'
 
 let answers
 let page
+let linkedTo
 
 // A server that holds "Saison 01" next to the folder being renamed.
-const server = source => body =>
-  body.merge
-    ? { success: true, merged: true, new_path: `${source.replace(/[^/]+$/, '')}Saison 01` }
-    : {
-        error: 'merge_not_agreed',
-        source_path: source,
-        existing_path: `${source.replace(/[^/]+$/, '')}Saison 01`,
-      }
+const server = source => body => {
+  const existing = `${source.replace(/[^/]+$/, '')}Saison 01`
+  if (body.merge) return { success: true, merged: true, new_path: existing }
+  return {
+    error: 'merge_not_agreed',
+    source_path: source,
+    existing_path: existing,
+    filled_path: linkedTo ?? existing,
+  }
+}
 
 beforeEach(async () => {
+  linkedTo = null
   vi.spyOn(console, 'error').mockImplementation(() => {})
   answers = {
     'files/series': [folder('Test Show', '/media/series')],
@@ -129,6 +133,15 @@ describe.each(WAYS)('MediaManagerView — a name already taken, from %s', (_n, w
       paths: [way.source, way.source.replace(/[^/]+$/, 'Saison 01')],
     })
     expect(page.asked).toEqual([sent()])
+  })
+
+  it('names and counts the folder that a shortcut of that name opens', async () => {
+    linkedTo = '/media/dl/Original'
+
+    await rename()
+
+    expect(page.question().items[1]).toBe(TEXTS.folderNamed.replace('{name}', 'Original'))
+    expect(answers['folder-contents']).toHaveBeenCalledWith({ paths: [way.source, linkedTo] })
   })
 
   it('leaves both as they are on "no"', async () => {

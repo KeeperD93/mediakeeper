@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from services.media_manager import MEDIA_FOLDERS, _ensure_within_media_roots
+from services.media_manager import MEDIA_FOLDERS, _entry_within_media_roots
 from services.path_config import (
     get_existing_media_path_roots,
     is_path_within_backup_dir,
@@ -18,24 +18,25 @@ _SAME_DATE_SECONDS = 2
 
 
 class FileState(BaseModel):
-    """A file as ``state_of`` gave it, to tell it from one that took its place since."""
+    """A file as ``file_state`` gave it, to tell it from one that took its place since."""
     model_config = ConfigDict(extra="forbid")
     size: int = Field(..., ge=0)
     mtime: float
 
 
 async def _stat(path: str) -> os.stat_result | None:
-    target = _ensure_within_media_roots(path)
+    """What is at ``path`` itself: a link is moved and renamed alone, whatever becomes of its original."""
+    entry = _entry_within_media_roots(path)
     try:
-        return await asyncio.to_thread(target.stat) if target else None
+        return await asyncio.to_thread(entry.lstat) if entry else None
     except OSError:
         return None
 
 
-async def state_of(path: str) -> dict | None:
+async def file_state(path: str) -> dict | None:
     """What an undo will know the file at ``path`` by. A folder has nothing of the kind."""
     found = await _stat(path)
-    if found is None or not stat.S_ISREG(found.st_mode):
+    if found is None or stat.S_ISDIR(found.st_mode):
         return None
     return {"size": found.st_size, "mtime": found.st_mtime}
 

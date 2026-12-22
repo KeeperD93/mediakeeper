@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fr from '@/locales/fr.json'
-import { toggleMultiCat } from '@/composables/mediaManagerNavigation'
+import { loadFiles, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import {
   click,
   file,
@@ -122,6 +122,7 @@ describe('MediaManagerView — the question before a deletion', () => {
       { files: 6, hidden: 4 },
       text('folderContentsHidden', 2, { count: 6, hidden: 4 }),
     ],
+    ['a shortcut, which goes alone', { files: 0, hidden: 0, links: 1 }, text('folderLinks', 0)],
   ])('tells how many files go away with a folder: %s', async (_name, counted, contents) => {
     answers['folder-contents'] = vi.fn(() => ({ ...counted, complete: true }))
 
@@ -138,6 +139,20 @@ describe('MediaManagerView — the question before a deletion', () => {
 
     expect(page.question().detail).toBe(
       `${text('folderContents', 1, { count: 1 })} ${TEXTS.folderContentsPartial}`,
+    )
+  })
+
+  it('tells the shortcuts from the folders deleted with them', async () => {
+    answers['folder-contents'] = { files: 3, hidden: 0, links: 1, complete: true }
+    answers['files/dl'].push(folder('Show', '/media/dl'))
+    await loadFiles()
+    await tick('Pack')
+    await tick('Show')
+
+    await page.press('Delete')
+
+    expect(page.question().detail).toBe(
+      `${text('folderContents', 2, { count: 3 })} ${text('folderLinks', 0)}`,
     )
   })
 

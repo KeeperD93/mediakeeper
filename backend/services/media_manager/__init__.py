@@ -9,6 +9,7 @@ categories saved in the database.
 from ._paths import (  # noqa: F401 -- cross-module re-exports consumed by api/media/* and tests
     VIDEO_EXTENSIONS,
     _ensure_within_media_roots,
+    _entry_within_media_roots,
     _is_allowed_path,
     _sanitize_name,
     _validate_name,
