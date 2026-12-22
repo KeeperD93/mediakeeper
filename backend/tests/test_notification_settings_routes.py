@@ -8,6 +8,7 @@ from constants.notifications import (
     NOTIF_ADMIN_MESSAGE,
     NOTIF_EVENT_INVITATION,
     NOTIF_REQUEST_AVAILABLE,
+    NOTIF_REQUEST_SEASON_AVAILABLE,
     NOTIF_TICKET_CREATED,
 )
 from models.portal.notification_settings import UserNotificationSettings
@@ -65,6 +66,20 @@ async def test_a_member_reads_their_lines_with_the_defaults(client, db_session):
     assert _line(body, NOTIF_ADMIN_MESSAGE)["mandatory"] is True
     # The team's own notifications are not a member's business.
     assert _line(body, NOTIF_TICKET_CREATED) is None
+
+
+@pytest.mark.asyncio
+async def test_a_line_sits_in_the_family_its_reader_looks_in(client, db_session):
+    await _sign_in(client, db_session)
+
+    families = {
+        family["key"]: [line["kind"] for line in family["situations"]]
+        for family in (await client.get(URL)).json()["families"]
+    }
+
+    # A season is news of a request, whatever the library had to do with it.
+    assert NOTIF_REQUEST_SEASON_AVAILABLE in families["requests"]
+    assert NOTIF_REQUEST_SEASON_AVAILABLE not in families["library"]
 
 
 @pytest.mark.asyncio

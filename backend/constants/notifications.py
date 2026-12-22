@@ -131,6 +131,7 @@ class Situation:
 SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_APPROVED: Situation(FAMILY_REQUESTS),
     NOTIF_REQUEST_AVAILABLE: Situation(FAMILY_REQUESTS),
+    NOTIF_REQUEST_SEASON_AVAILABLE: Situation(FAMILY_REQUESTS),
     NOTIF_REQUEST_REJECTED: Situation(FAMILY_REQUESTS),
     NOTIF_TICKET_REPLIED: Situation(FAMILY_TICKETS),
     NOTIF_TICKET_RESOLVED: Situation(FAMILY_TICKETS),
@@ -149,7 +150,6 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
     # Off by default: a run of days is a game, not everybody's.
     NOTIF_STREAK_AT_RISK: Situation(FAMILY_PROGRESS, default_on=False),
-    NOTIF_REQUEST_SEASON_AVAILABLE: Situation(FAMILY_LIBRARY),
     NOTIF_LIST_ITEM_AVAILABLE: Situation(FAMILY_LIBRARY),
     # Off by default: a genre matches far more titles than a list does, so the
     # member opts in to hearing about the library filling up.
