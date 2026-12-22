@@ -1,3 +1,4 @@
+import { watch } from 'vue'
 import {
   apiGet,
   apiFetch,
@@ -19,6 +20,7 @@ import {
 } from './mediaManagerState'
 import { loadFiles, checkedFiles } from './mediaManagerNavigation'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { QUEUED_PROMPT_GUARD_MS } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
@@ -57,15 +59,36 @@ export async function dropOnFolder(dest) {
 }
 
 // ─── CONFLICT CHECK BEFORE MOVE ───
+async function _conflictsOf(filesToMove, destPath) {
+  const res = await apiFetch('/api/media/check-move-conflicts', {
+    method: 'POST',
+    body: JSON.stringify({ file_names: filesToMove.map(f => f.name), dest_folder: destPath }),
+  })
+  return (await res.json()).conflicts ?? []
+}
+
+async function _conflictWindowClosed() {
+  await new Promise(resolve => {
+    watch(showMoveConflictModal, resolve, { once: true })
+  })
+  // The second click of a double click is no answer to the next window.
+  await new Promise(resolve => {
+    setTimeout(resolve, QUEUED_PROMPT_GUARD_MS)
+  })
+}
+
 export async function _checkAndMove(filesToMove, destPath) {
   try {
-    const res = await apiFetch('/api/media/check-move-conflicts', {
-      method: 'POST',
-      body: JSON.stringify({ file_names: filesToMove.map(f => f.name), dest_folder: destPath }),
-    })
-    const data = await res.json()
-    if (data.conflicts?.length > 0) {
-      moveConflicts.value = data.conflicts
+    let conflicts = await _conflictsOf(filesToMove, destPath)
+    // The window asks about one move: put in its place, the names of another one
+    // would be replaced by an answer given to the first. Read again afterwards,
+    // that first move having changed the folder.
+    while (conflicts.length && showMoveConflictModal.value) {
+      await _conflictWindowClosed()
+      conflicts = await _conflictsOf(filesToMove, destPath)
+    }
+    if (conflicts.length) {
+      moveConflicts.value = conflicts
       pendingMoveFiles.value = filesToMove
       pendingMoveDest.value = destPath
       showMoveConflictModal.value = true

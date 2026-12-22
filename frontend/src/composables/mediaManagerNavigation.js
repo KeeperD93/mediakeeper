@@ -260,12 +260,11 @@ export async function loadTags() {
 export function applyRenameInPlace(oldPath, newName, newPath) {
   const now = Date.now() / 1000
   const target = newPath || oldPath.replace(/[^/]+$/, newName)
-  const fIdx = files.value.findIndex(f => f.path === oldPath)
-  if (fIdx !== -1)
-    files.value[fIdx] = { ...files.value[fIdx], name: newName, path: target, mtime: now }
-  const ftIdx = filtered.value.findIndex(f => f.path === oldPath)
-  if (ftIdx !== -1)
-    filtered.value[ftIdx] = { ...filtered.value[ftIdx], name: newName, path: target, mtime: now }
+  // New arrays, so that the row on screen follows: its old name may already be
+  // that of another file of the batch.
+  const renamed = f => (f.path === oldPath ? { ...f, name: newName, path: target, mtime: now } : f)
+  files.value = files.value.map(renamed)
+  filtered.value = filtered.value.map(renamed)
   if (namingIssues.value[oldPath]) {
     const next = { ...namingIssues.value }
     delete next[oldPath]

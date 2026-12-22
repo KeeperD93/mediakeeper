@@ -2,13 +2,15 @@
  * A window, a menu or a long request acts on the files it was opened on: the
  * list may reload or show another tab meanwhile, never swap them for others.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
 import { useToast } from '@/composables/useToast'
 import { loadFiles, setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
+import { _checkAndMove } from '@/composables/mediaManagerMove'
 import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerMoveModal'
+import { execRename } from '@/composables/mediaManagerRename'
 import { file, folder, mountMediaManager } from './mediaManagerPage'
 
 const EPISODES = [1, 2, 3].map(n => file(`S01E0${n}.mkv`, '/media/dl'))
@@ -224,6 +226,24 @@ describe('MediaManagerView — moving', () => {
     expect(moved()).toEqual([['move', '/media/dl/S01E02.mkv', '/media/dl/Test Show']])
   })
 
+  it('asks about one move at a time, and overwrites only what was shown', async () => {
+    answers['check-move-conflicts'] = ({ file_names }) => ({
+      conflicts: file_names.map(name => ({ name })),
+    })
+    const conflicts = () =>
+      [...document.querySelectorAll('.mm-overlay.show .mm-conflict-name')].map(c => c.textContent)
+    await _checkAndMove([EPISODES[0]], '/media/movies')
+    _checkAndMove([EPISODES[1]], '/media/movies')
+    await flushPromises()
+    expect(conflicts()).toEqual(['S01E01.mkv'])
+
+    await click('.mm-overlay.show .mm-btn-warn-light')
+
+    expect(conflicts()).toEqual([])
+    await vi.waitFor(() => expect(conflicts()).toEqual(['S01E02.mkv']), 2000)
+    expect(moved()).toEqual([['move-overwrite', '/media/dl/S01E01.mkv', '/media/movies']])
+  })
+
   it('shows the folders of the tab opened last in the move window', async () => {
     const releaseMovies = hold('files/movies', [folder('Movie Folder', '/media/movies')])
     await click(row('S01E02.mkv').querySelector('.mm-row-move'))
@@ -234,6 +254,32 @@ describe('MediaManagerView — moving', () => {
     await releaseMovies()
 
     expect(state.moveFolders.value.map(f => f.name)).toEqual(['Test Show'])
+  })
+})
+
+describe('MediaManagerView — renaming several files', () => {
+  it('shows each new name at once: the old one may already be another file', async () => {
+    // Each episode takes the place of the one before it.
+    state.newNames.value = [
+      { path: EPISODES[0].path, oldName: 'S01E01.mkv', name: 'S01E00.mkv' },
+      { path: EPISODES[1].path, oldName: 'S01E02.mkv', name: 'S01E01.mkv' },
+    ]
+    const renamed = ({ items: [{ old_path, new_name }] }) => [
+      { success: true, new_path: old_path.replace(/[^/]+$/, new_name) },
+    ]
+    const last = Promise.withResolvers()
+    answers['rename-batch'] = async body => {
+      if (body.items[0].old_path === EPISODES[1].path) await last.promise
+      return renamed(body)
+    }
+    execRename()
+    await flushPromises()
+
+    expect(listed()).toEqual(['S01E00.mkv', 'S01E02.mkv', 'S01E03.mkv'])
+    await click(rows()[0].querySelector('.mm-row-del'))
+    expect(page.question()).toContain('S01E00.mkv')
+    last.resolve()
+    await flushPromises()
   })
 })
 
