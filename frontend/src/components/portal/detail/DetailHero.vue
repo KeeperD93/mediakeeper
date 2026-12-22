@@ -117,6 +117,8 @@
             <Bookmark :size="18" />
           </button>
         </div>
+
+        <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
       </div>
     </div>
   </section>
@@ -129,6 +131,7 @@ import { AVAILABILITY, POSTER_STATUS_RIBBON } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
+import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
 import { formatCountry, formatLanguage } from '@/utils/formatIntlLabel'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { safeHref } from '@/utils/safeUrl'
@@ -149,7 +152,7 @@ const props = defineProps({
   trailerKey: { type: String, default: null },
 })
 
-defineEmits(['request', 'open-trailer', 'add-to-list'])
+defineEmits(['request', 'open-trailer', 'add-to-list', 'adult-confirmed'])
 
 const { t, locale } = useI18n()
 

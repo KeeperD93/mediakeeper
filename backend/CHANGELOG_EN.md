@@ -27,6 +27,7 @@ This section intentionally has no date so it is not shown to users.
 - Moderation — handling a member's report (feedback, chat message) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Phone — administrators are told of a request to settle and of a Health problem.
+- Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -36,6 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
+- Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
@@ -101,6 +103,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
 - Session — a server busy for a moment no longer makes you sign in again.
+- Blocked title — leaves trending and popular at once, without the series carrying the same number.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

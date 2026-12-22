@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canRequest } from '@/utils/portal/requestEligibility'
+import { adultRefusal, canRequest } from '@/utils/portal/requestEligibility'
 
 describe('canRequest', () => {
   it('allows a title nobody requested yet', () => {
@@ -30,5 +30,36 @@ describe('canRequest', () => {
 
   it('refuses a blacklisted title', () => {
     expect(canRequest('blacklisted', 'partial')).toBe(false)
+  })
+})
+
+describe('adultRefusal', () => {
+  const adult = { isAdult: true, isAdmin: false, allowAdultRequests: true, hideAdult: false }
+
+  it('lets a member who shows adult content request it once the admin allows it', () => {
+    expect(adultRefusal(adult)).toBe('')
+  })
+
+  it('refuses every member while the admin setting is off', () => {
+    expect(adultRefusal({ ...adult, allowAdultRequests: false })).toBe('adult_requests_disabled')
+    expect(adultRefusal({ ...adult, allowAdultRequests: false, hideAdult: true })).toBe(
+      'adult_requests_disabled',
+    )
+  })
+
+  it('refuses a member who hides adult content, and says it is their own setting', () => {
+    expect(adultRefusal({ ...adult, hideAdult: true })).toBe('adult_content_hidden')
+  })
+
+  it('never refuses an admin', () => {
+    expect(
+      adultRefusal({ ...adult, isAdmin: true, allowAdultRequests: false, hideAdult: true }),
+    ).toBe('')
+  })
+
+  it('has nothing to say about any other title', () => {
+    expect(
+      adultRefusal({ ...adult, isAdult: false, allowAdultRequests: false, hideAdult: true }),
+    ).toBe('')
   })
 })

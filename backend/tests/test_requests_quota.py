@@ -62,6 +62,20 @@ async def test_create_request_admin_does_not_consume_quota(admin_user, db_sessio
 
 
 @pytest.mark.asyncio
+async def test_a_member_without_a_limit_is_neither_stopped_nor_counted(admin_user, db_session):
+    quota = await get_or_create_quota(db_session, admin_user.id)
+    quota.unlimited, quota.max_allowed, quota.used = True, 1, 1
+    await db_session.commit()
+
+    result = await create_request(
+        db_session, admin_user.id, {"tmdb_id": 123, "media_type": "movie", "title": "Test Movie"},
+    )
+
+    assert (result.get("success"), result["quota"]) == (True, None)
+    assert (await get_or_create_quota(db_session, admin_user.id)).used == 1
+
+
+@pytest.mark.asyncio
 async def test_create_request_non_admin_returns_quota_info(admin_user, db_session):
     quota = await get_or_create_quota(db_session, admin_user.id)
     quota.unlimited = False

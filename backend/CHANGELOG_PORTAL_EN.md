@@ -29,6 +29,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — on your phone too, portal closed: request available, progress, library, account, server, chat.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
+- Title page — "Report as adult": the administrator reviews it before it is hidden.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -42,6 +43,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
+- Requesting a title — adult content, when allowed: only if you do not hide it.
 
 ### Fixed
 - Home — the banner stays on its title for the whole trailer.
@@ -114,6 +116,7 @@ This section intentionally has no date so it is not shown to users.
 - Installed app — offline, it keeps the version last opened.
 - Sign-in — also works when the browser's storage is full.
 - Session — a server busy for a moment no longer makes you sign in again.
+- Home — during a TMDB outage, most rows keep their last list.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

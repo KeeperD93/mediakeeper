@@ -59,9 +59,13 @@ async def get_db():
 
 
 async def release_connection(db: AsyncSession) -> None:
-    """Hand the connection back before answering with a file or a stream.
+    """Give the session's connection back before waiting on something slow: the pool has
+    fifteen, and a few requests holding theirs would leave every other page without one.
 
-    The session of ``get_db`` stays open until the last byte is sent, at the pace
-    of whoever reads: fifteen slow readers would hold every connection there is.
-    """
-    await db.close()
+    - Before a call to another service.
+    - Before answering with a file or a stream: the session of ``get_db`` stays open
+      until the last byte is sent, at the pace of whoever reads.
+
+    The session takes another at its next query. For reads only: this commits. A rollback
+    would expire the objects already loaded, a close would detach them."""
+    await db.commit()

@@ -12,10 +12,12 @@ import os
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, TMDB_BASE
 from services.portal.runtime_cache import resolve_runtimes
 from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
+from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_lists import _normalize
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -96,9 +98,11 @@ async def discover_paginated(
     base_params["include_adult"] = "true" if include_adult else "false"
     if not include_adult:
         base_params["without_keywords"] = ADULT_KEYWORDS_CSV
+    marked = frozenset() if include_adult else await confirmed_marks(db)
+    api_key = await _get_tmdb_key(db)
+    await release_connection(db)
 
     async def _query(mt: str, mt_extra: dict | None = None) -> tuple[list[dict], bool]:
-        api_key = await _get_tmdb_key(db)
         try:
             # Rebuild sort param per-endpoint for asymmetric sorts.
             per_mt_sort = sort_param
@@ -136,7 +140,9 @@ async def discover_paginated(
                 # Same single decision point as the list endpoints: drop what
                 # the TMDB query params cannot express (explicit wording, no
                 # genre at all) — see adult_filter.
-                normed = drop_adult(normed, hide_adult=True, hide_genreless=hide_genreless)
+                normed = drop_adult(
+                    normed, hide_adult=True, marked=marked, hide_genreless=hide_genreless,
+                )
             await resolve_runtimes(normed)
             if "with_watch_providers" in query_params:
                 logger.info(

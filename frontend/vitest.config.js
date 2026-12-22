@@ -8,6 +8,7 @@ const REPLACES_LOCATION = [
   'src/__tests__/LoginView.navigation.test.js',
   'src/__tests__/restoredPage.test.js',
   'src/__tests__/signInPage.test.js',
+  'src/__tests__/useAdultReport.refused.test.js',
   'src/__tests__/useFeedbackForm.sessionEnded.test.js',
 ]
 

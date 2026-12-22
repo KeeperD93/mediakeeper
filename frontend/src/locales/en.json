@@ -3073,6 +3073,7 @@
         "already_available": "This title is already on Emby — play it directly.",
         "media_blacklisted": "This title has been blocked by an admin and can't be re-requested.",
         "adult_requests_disabled": "Adult content requests are disabled by the administrator.",
+        "adult_content_hidden": "You hide adult content: untick that setting in your preferences to request this title.",
         "adult_check_unavailable": "Content check is temporarily unavailable — please try again shortly.",
         "quota_exceeded": "You've reached your monthly request quota.",
         "not_found": "Request not found."
@@ -4615,6 +4616,7 @@
       "tabs": {
         "requests": "Requests",
         "blacklist": "Blacklist",
+        "adultMarks": "Adult content",
         "tickets": "Issues",
         "news": "News",
         "featured": "Featured",
@@ -4752,6 +4754,37 @@
         },
         "errorGeneric": "Action failed"
       },
+      "adultMarks": {
+        "intro": "A confirmed title leaves the search, the home page and the suggestions of members who hide adult content, and they can no longer request it. While adult content requests are off in the settings, no member can request it. A rejected title stays visible and cannot be reported again.",
+        "tabPending": "Pending",
+        "tabConfirmed": "Confirmed",
+        "tabRejected": "Rejected",
+        "emptyPending": "No title to review.",
+        "emptyConfirmed": "No confirmed title.",
+        "emptyRejected": "No rejected title.",
+        "loadError": "Could not load the reported titles.",
+        "retry": "Retry",
+        "openTmdb": "See its page on TMDB",
+        "requested": "Already requested",
+        "deletedAccount": "a deleted account",
+        "reportedBy": "Reported by {name} on {date}",
+        "confirmedBy": "Confirmed by {name} on {date}",
+        "rejectedBy": "Rejected by {name} on {date}",
+        "confirm": "Confirm",
+        "reject": "Reject",
+        "undo": "Undo the confirmation",
+        "confirmAnyway": "Confirm anyway",
+        "actionOn": "{action}: \"{title}\"",
+        "nowHidden": "\"{title}\" is hidden.",
+        "nowVisible": "\"{title}\" is visible.",
+        "errors": {
+          "adult_mark_already_reviewed": "This title changed meanwhile: the list has just been updated.",
+          "adult_mark_not_found": "This title is no longer in the list."
+        },
+        "pill": "ADULT",
+        "waiting": "{n} reported title to review | {n} reported titles to review",
+        "review": "Review"
+      },
       "blacklist": {
         "empty": "No blocked media",
         "rejections": "rejections",
@@ -4855,7 +4888,7 @@
         },
         "allowAdultRequests": {
           "title": "Allow adult content requests",
-          "desc": "When off, users cannot request pornographic titles even after disabling \"hide adult content\" in their preferences. Turn on to let them request adult content."
+          "desc": "When off, no member can request pornographic titles. When on, only those who unticked \"Hide adult content\" in their preferences can."
         },
         "hideGenrelessTitles": {
           "title": "Hide titles with no genre at all",
@@ -5053,6 +5086,30 @@
       "daysAgo": "{n}d ago"
     },
     "detail": {
+      "adultReport": {
+        "action": "Report as adult",
+        "waiting": "Reported, waiting for review",
+        "reviewed": "Already reviewed by the administrator",
+        "hidden": "Hidden from those who hide adult content",
+        "confirm": {
+          "title": "Report this title as adult?",
+          "member": "The administrator will review \"{title}\". If they confirm, it will be hidden from everyone who hides adult content.",
+          "admin": "\"{title}\" will be hidden at once from everyone who hides adult content. You can undo this from the admin area.",
+          "adminNoUndo": "\"{title}\" will be hidden at once from everyone who hides adult content. Only an administrator with access to the admin area can undo this.",
+          "send": "Report",
+          "hide": "Hide the title"
+        },
+        "done": {
+          "received": "Thank you! The administrator will review this title.",
+          "already_reviewed": "The administrator has already reviewed this title.",
+          "confirmed": "Title hidden from those who hide adult content."
+        },
+        "errors": {
+          "too_many_pending_reports": "Too many of your reports are still waiting for review. Try again once the administrator has gone through some.",
+          "title_unavailable": "This title's page could not be read. Try again in a moment.",
+          "failed": "The report could not be sent."
+        }
+      },
       "request": "Request",
       "reRequest": "Request again",
       "addToList": "Add to list",
