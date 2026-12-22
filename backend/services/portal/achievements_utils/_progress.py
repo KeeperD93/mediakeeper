@@ -199,5 +199,6 @@ async def _enforce_user_achievement_uniqueness(db: AsyncSession) -> None:
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_user_achievements_user_achievement "
             "ON user_achievements (user_id, achievement_id)"
         ))
+        await db.commit()
     except Exception as e:
         logger.debug("[ACHIEVEMENTS] uniqueness enforcement skipped: %s", e)

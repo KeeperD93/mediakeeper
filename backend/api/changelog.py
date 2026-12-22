@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
@@ -20,7 +20,7 @@ from api.portal_changelog import (
 from api.portal_changelog import (
     _parse_changelog as _parse_portal_changelog,
 )
-from constants.changelog import PORTAL_SEEN_VERSION_KEY
+from constants.changelog import PORTAL_SEEN_VERSION_KEY, SEEN_VERSION_MAX_CHARS
 from core.database import get_db
 from models.user import User
 from services.portal import daily_digest as dd_svc
@@ -155,7 +155,7 @@ async def check_new_version(
 class MarkSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    version: str = ""
+    version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
 
 
 @router.post("/seen")
@@ -167,7 +167,8 @@ async def mark_changelog_seen(
     """Mark the version as seen by the user."""
     version = req.version or APP_VERSION
     from services.settings import get_user_preferences, upsert_user_preferences
-    prefs = await get_user_preferences(db, user.id)
+    # Locked: the portal and the appearance settings write to the same JSON.
+    prefs = await get_user_preferences(db, user.id, lock_row=True)
     prefs_data = json.loads(prefs.preferences) if prefs and prefs.preferences else {}
     prefs_data["changelog_seen_version"] = version
     await upsert_user_preferences(db, user.id, preferences=json.dumps(prefs_data))
@@ -268,8 +269,8 @@ async def check_combined_new_versions(
 class MarkCombinedSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    app_version: str = ""
-    portal_version: str = ""
+    app_version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
+    portal_version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
 
 
 @router.post("/combined/seen")
@@ -280,7 +281,8 @@ async def mark_combined_seen(
 ):
     """Mark both the admin and portal versions as seen in a single call."""
     from services.settings import get_user_preferences, upsert_user_preferences
-    prefs = await get_user_preferences(db, user.id)
+    # Locked: the portal and the appearance settings write to the same JSON.
+    prefs = await get_user_preferences(db, user.id, lock_row=True)
     prefs_data = json.loads(prefs.preferences) if prefs and prefs.preferences else {}
 
     app_version = req.app_version or APP_VERSION

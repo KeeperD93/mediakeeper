@@ -9,6 +9,7 @@ from api.portal_changelog import (
     _has_entries,
     _parse_changelog,
 )
+from constants.changelog import SEEN_VERSION_MAX_CHARS
 from core.security import create_access_token, hash_password
 from models.user import User
 from models.portal.profile import UserProfile
@@ -124,6 +125,21 @@ async def test_mark_seen_endpoint_returns_422_on_extra_key(client, db_session):
     )
     assert resp.status_code == 422, resp.text
     assert "rogue_probe" in str(resp.json())
+
+
+@pytest.mark.asyncio
+async def test_a_seen_version_is_stored_up_to_its_limit(client, db_session):
+    """The name of the version is kept as it comes, so its length is bounded."""
+    await _seed_portal_viewer(client, db_session)
+    longest = "9" * SEEN_VERSION_MAX_CHARS
+
+    refused = await client.post("/api/portal/changelog/seen", json={"version": longest + "9"})
+    assert refused.status_code == 422
+    assert (await client.get("/api/portal/changelog/check")).json()["seen_version"] == ""
+
+    accepted = await client.post("/api/portal/changelog/seen", json={"version": longest})
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["version"] == longest
 
 
 @pytest.mark.asyncio
