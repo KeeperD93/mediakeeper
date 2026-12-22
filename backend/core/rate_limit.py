@@ -79,6 +79,9 @@ def portal_user_or_ip_key(request: Request) -> str:
 limiter = Limiter(key_func=ip_key, default_limits=["120/minute"])
 _GENERAL_LIMIT = next(iter(limiter._default_limits[0]))
 
+# slowapi counts by path, where ``/rooms/1``, ``/rooms/01`` and ``/rooms/+1`` differ: a
+# route with a number in its path takes ``shared_limit`` and a fixed scope instead.
+
 # For the admin routes a screen calls once per selected item, back to back: a season
 # to rename or a batch of duplicates to delete passes the default long before its end.
 PER_ITEM_LIMIT = "3600/minute"

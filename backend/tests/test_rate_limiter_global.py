@@ -110,14 +110,18 @@ async def test_every_declared_route_is_limited():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(limiter._route_limits))
-async def test_own_limit_refuses_the_call_after_its_last(name):
-    endpoint = next(r.endpoint for r in iter_route_contexts(app.routes) if _name(r.endpoint) == name)
-    allowed = limiter._route_limits[name][0].limit.amount
+@pytest.mark.parametrize("route", _routes_with_own_limit(), ids=lambda route: _name(route.endpoint))
+async def test_own_limit_refuses_the_call_after_its_last(route):
+    """Whatever number the path carries, and however it is written: ``1``, ``01``, ``001``…"""
+    allowed = limiter._route_limits[_name(route.endpoint)][0].limit.amount
+    spelling = 0
 
     async def is_refused() -> bool:
+        nonlocal spelling
+        spelling += 1
+        path = re.sub(r"\{[^}]*\}", "0" * (spelling % 50) + "1", route.path)
         try:
-            await endpoint(request=Request(_scope("POST", "/api/x")))
+            await route.endpoint(request=Request(_scope("POST", path)))
         except RateLimitExceeded:
             return True
         except Exception:  # noqa: S110 — counted first, then the handler misses its other arguments

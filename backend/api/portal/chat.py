@@ -201,7 +201,7 @@ async def get_messages(
 
 
 @router.post("/rooms/{room_id}/messages")
-@limiter.limit("30/minute", key_func=portal_user_or_ip_key)
+@limiter.shared_limit("30/minute", scope="chat-send", key_func=portal_user_or_ip_key)
 async def send_message(
     room_id: int,
     data: SendMessage,

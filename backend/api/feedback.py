@@ -201,7 +201,7 @@ async def edit_report(
 
 
 @router.post("/reports/{report_id}/validate")
-@limiter.limit("10/minute", key_func=admin_user_or_ip_key)
+@limiter.shared_limit("10/minute", scope="feedback-validate", key_func=admin_user_or_ip_key)
 async def validate_report(
     report_id: int,
     request: Request,
