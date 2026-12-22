@@ -62,7 +62,7 @@ def _ensure_within_media_roots(path: str) -> Path | None:
     """Return the resolved ``Path`` if it lives under a configured media root, else ``None``.
 
     Containment is ``os.path.realpath`` + a ``startswith(root + os.sep)`` prefix
-    check (plus an equality check for the root itself), kept in the string
+    check (the root itself is handed back as configured), kept in the string
     domain before the final ``Path()``. CodeQL recognises this as a barrier
     guard for ``py/path-injection``: ``realpath`` is an annotated normaliser and
     the prefix check is the last operation, so no sink survives — including the
@@ -90,7 +90,11 @@ def _ensure_within_media_roots(path: str) -> Path | None:
             root_real = os.path.realpath(str(root))
         except (ValueError, OSError, RuntimeError):
             continue
-        if resolved == root_real or resolved.startswith(root_real + os.sep):
+        # Two tests, never one ``or``: past an equality, CodeQL still sees the
+        # path that was asked for, where only the prefix check clears it.
+        if resolved == root_real:
+            return Path(root_real)
+        if resolved.startswith(root_real + os.sep):
             return Path(resolved)
     return None
 
