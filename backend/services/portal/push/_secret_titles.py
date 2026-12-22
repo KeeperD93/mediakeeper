@@ -17,7 +17,8 @@ from services.portal.adult_filter import (
 from services.portal.adult_marks_cache import confirmed_marks
 from services.tmdb import TmdbUnavailable, get_adult_signals
 
-type _TitleKey = tuple[int, str]
+# A title and its kind on TMDB. The library does not know the number of every one.
+type _TitleKey = tuple[int | None, str]
 
 
 async def secret_titles(db: AsyncSession, payloads: list[dict]) -> list[bool]:
@@ -52,10 +53,11 @@ async def _events_named_in(
 
 def _media_of(payload: dict, events: Mapping[int, list[dict] | None]) -> set[_TitleKey]:
     about = events.get(payload["event_id"]) if "event_id" in payload else [payload]
-    # A ticket names a series by the part of it that is broken: a season, an episode.
+    # A ticket names a series by the part of it that is broken, a season or an episode,
+    # and "other" when it is about no title at all.
     return {
-        (item["tmdb_id"], TMDB_MEDIA_MOVIE if item.get("media_type") == "movie" else TMDB_MEDIA_TV)
-        for item in about or [] if item.get("tmdb_id")
+        (item.get("tmdb_id"), TMDB_MEDIA_MOVIE if item.get("media_type") == "movie" else TMDB_MEDIA_TV)
+        for item in about or [] if item and item.get("media_type") != "other"
     }
 
 
@@ -65,8 +67,9 @@ async def _adult_among(db: AsyncSession, titles: set[_TitleKey]) -> set[_TitleKe
     if not titles:
         return set()
     marked = await confirmed_marks(db)
-    adult = titles & marked
-    unknown = titles - marked
+    # Without its number, nobody can tell.
+    adult = {title for title in titles if title in marked or not title[0]}
+    unknown = titles - adult
     while unknown:
         tmdb_id, media_type = unknown.pop()
         await release_connection(db)

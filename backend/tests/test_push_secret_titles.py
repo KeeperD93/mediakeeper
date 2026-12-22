@@ -105,6 +105,12 @@ async def test_a_title_that_spells_it_out_needs_no_number(db_session, tmdb):
     tmdb.assert_not_awaited()
 
 
+@pytest.mark.parametrize("media_type", ["movie", "series", "season", "episode"])
+async def test_a_library_title_without_its_number_cannot_be_checked(db_session, tmdb, media_type):
+    assert await secret_titles(db_session, [_film(None, media_type)]) == [True]
+    tmdb.assert_not_awaited()
+
+
 async def test_a_silent_tmdb_leaves_titles_out_after_one_wait(db_session, tmdb):
     tmdb.side_effect = TmdbUnavailable("tmdb_request_failed")
 
