@@ -3,7 +3,8 @@
 Whoever signs in as the linked Emby user opens the account: two members in service never
 share one, and a link leaves an account only on an administrator's say.
 """
-from collections import Counter
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import or_
@@ -139,21 +140,51 @@ async def link_emby_accounts(
     return {"ok": True, "linked": len(links) - len(refused), "refused": refused}
 
 
-def _was_reinstalled(accounts: list[Account], emby_users: dict[str, dict[str, Any]]) -> bool:
-    """Whether every link died at once, as when Emby is reinstalled: a single one tells
-    nothing. An account the collector or the import made since does not count."""
-    linked = [account for account in accounts if account.profile.emby_user_id]
+@dataclass(frozen=True, slots=True)
+class _Namesake:
+    """The Emby user who bears an account's name. ``certain``: neither side has another whose
+    name is the same but for its capitals."""
+    emby_user: dict[str, Any]
+    certain: bool
+
+
+def _namesakes(accounts: list[Account], offered: dict[str, dict[str, Any]]) -> dict[int, _Namesake]:
+    """By profile id. Of several Emby users alike, the one spelled like the account."""
+    alike = defaultdict(list)
+    for emby_user in offered.values():
+        alike[fold_account_name(emby_user["Name"])].append(emby_user)
+    bearers = Counter(fold_account_name(account.user.username) for account in accounts)
+    found = {}
+    for account in accounts:
+        username = account.user.username
+        name = fold_account_name(username)
+        if candidates := alike.get(name):
+            spelled_alike = next((each for each in candidates if each["Name"] == username), candidates[0])
+            found[account.profile.id] = _Namesake(spelled_alike, len(candidates) == bearers[name] == 1)
+    return found
+
+
+def _was_reinstalled(
+    accounts: list[Account], emby_users: dict[str, dict[str, Any]], namesakes: dict[int, _Namesake],
+) -> bool:
+    """Whether every link died at once and Emby knows the members again, under other ids: a
+    single one may as well have left, a newcomer bearing their name since. An account the
+    collector or the import made since does not count."""
     if any(
         account.profile.emby_user_id in emby_users and account.state != ACCOUNT_NEVER_ACTIVATED
-        for account in linked
+        for account in accounts
     ):
         return False
-    return sum(in_service(account.profile, account.user) for account in linked) > 1
+    known_again = {
+        account.profile.emby_user_id for account in accounts
+        if account.keeps_its_link and (namesake := namesakes.get(account.profile.id)) and namesake.certain
+    }
+    return len(known_again) > 1
 
 
 def _to_settle(
     accounts: list[Account], account: Account, emby_user: dict[str, Any], linked: dict[str, Any] | None,
-    reinstalled: bool,
+    preselectable: bool,
 ) -> dict[str, Any]:
     """A link the sync leaves to the administrator, with what they need to judge it. ``linked``
     is the Emby user who opens the account today."""
@@ -169,7 +200,7 @@ def _to_settle(
         **met,
         # Ticked from the start: anything else than a reinstall may be a namesake.
         "preselected": (
-            reinstalled and gone and in_service(account.profile, account.user)
+            preselectable and gone and in_service(account.profile, account.user)
             and not met["holder"] and not met["releases"]
         ),
     }
@@ -194,10 +225,10 @@ async def sync_emby_links(
         emby_id: emby_user for emby_id, emby_user in emby_users.items()
         if not is_erased(erased, emby_id, emby_user["Name"])
     }
-    by_name = {fold_account_name(emby_user["Name"]): emby_user for emby_user in offered.values()}
     accounts = await load_accounts(db)
+    namesakes = _namesakes(accounts, offered)
     seen_changing = await links_seen_changing(db)
-    reinstalled = _was_reinstalled(accounts, emby_users)
+    reinstalled = _was_reinstalled(accounts, emby_users, namesakes)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     counts: Counter = Counter()
     changes = []
@@ -206,7 +237,8 @@ async def sync_emby_links(
         if profile.deleted_at or has_its_own_password(profile, user.username):
             continue
         linked = emby_users.get(profile.emby_user_id) if opens_by_link(profile, user.username) else None
-        namesake = by_name.get(fold_account_name(user.username))
+        found = namesakes.get(profile.id)
+        namesake, certain = (found.emby_user, found.certain) if found else (None, False)
         if linked:
             mirrored = mirror(profile, linked)
             counts.update(mirrored)
@@ -214,23 +246,23 @@ async def sync_emby_links(
             shared = others_on(accounts, linked["Id"], account)
             emby_user = linked if shared else namesake
             if account.keeps_its_link and (shared or (
-                namesake and namesake is not linked
+                namesake and fold_account_name(linked["Name"]) != fold_account_name(user.username)
                 and not _in_the_way(accounts, namesake["Id"], account)["holder"]
             )):
-                changes.append(_to_settle(accounts, account, emby_user, linked, reinstalled))
+                changes.append(_to_settle(accounts, account, emby_user, linked, preselectable=False))
             continue
         # On a local administrator, an id from an older version waits for a confirmation too.
         emby_user = offered.get(profile.emby_user_id) or namesake
         met = emby_user and _in_the_way(accounts, emby_user["Id"], account)
         if not emby_user or (met["holder"] and not in_service(profile, user)):
             counts["unmatched"] += 1
-        elif not met["holder"] and not met["releases"] and name_is_enough(
+        elif certain and not met["holder"] and not met["releases"] and name_is_enough(
             profile, user, seen_changing, erased, emby_user["Id"], emby_user["Name"],
         ):
             counts.update(await give_link(db, account, emby_user, trace))
             counts["updated"] += 1
         else:
-            changes.append(_to_settle(accounts, account, emby_user, None, reinstalled))
+            changes.append(_to_settle(accounts, account, emby_user, None, reinstalled and certain))
     await db.commit()
     return {
         "ok": True,

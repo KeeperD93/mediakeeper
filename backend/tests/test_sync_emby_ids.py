@@ -229,11 +229,22 @@ async def test_a_departure_and_a_newcomer_of_the_same_name_are_not_ticked(db_ses
     assert (row["username"], row["gone"], row["administrator"], row["preselected"]) == ("alice", True, True, False)
 
 
-async def test_a_single_link_that_died_does_not_read_as_a_reinstall(db_session, emby):
-    await _member(db_session, "alice", "emby-alice-gone")
-    emby(ALICE)
+@pytest.mark.parametrize("others", [
+    {},
+    {"bob": "emby-bob-gone"},
+    {"bob": "emby-alice-gone"},
+    {"carol": "emby-carol-gone"},
+], ids=["alone", "another left too", "a link they shared", "another who never came in"])
+async def test_a_single_link_that_died_does_not_read_as_a_reinstall(db_session, emby, others):
+    """Ticked from the start, one click would give the account, its role included, to a newcomer."""
+    await _member(db_session, "alice", "emby-alice-gone", role="admin")
+    for name, link in others.items():
+        await _member(db_session, name, link, account_active=name != "carol")
+    emby(ALICE, {"Id": "emby-carol", "Name": "carol"}, {"Id": "emby-newcomer", "Name": "dave"})
 
-    assert [row["preselected"] for row in (await _sync(db_session))["changes"]] == [False]
+    row = (await _sync(db_session))["changes"][0]
+
+    assert (row["username"], row["gone"], row["preselected"]) == ("alice", True, False)
 
 
 async def test_a_reinstall_ticks_the_members_in_service_whose_new_emby_user_is_free(db_session, emby):
@@ -333,15 +344,57 @@ async def test_a_deleted_account_is_left_alone(db_session, emby):
     assert await _links(db_session) == {"alice": None}
 
 
-async def test_two_accounts_a_capital_apart_do_not_share_the_one_they_both_match(db_session, emby):
-    await _member(db_session, "Alice")
-    await _member(db_session, "alice")
-    emby(ALICE)
+@pytest.mark.parametrize("capital", ["\u00c9lodie", "E\u0301lodie"])
+async def test_two_accounts_a_capital_apart_wait_for_the_administrator(db_session, emby, capital):
+    """Whichever came first, the other would be refused at the door, or worse, enter it."""
+    await _member(db_session, capital)
+    await _member(db_session, "\u00e9lodie")
+    emby({"Id": "emby-elodie", "Name": "\u00e9lodie"})
 
     result = await _sync(db_session)
 
-    assert await _links(db_session) == {"Alice": "emby-67890", "alice": None}
-    assert _shown(result) == [("alice", "emby-67890", False, None, "Alice")]
+    assert await _links(db_session) == {capital: None, "\u00e9lodie": None}
+    assert {row["username"]: row["emby_user_id"] for row in result["changes"]} == {
+        capital: "emby-elodie", "\u00e9lodie": "emby-elodie",
+    }
+
+
+async def test_two_emby_users_a_capital_apart_are_told_by_their_spelling_and_left_to_the_administrator(db_session, emby):
+    await _member(db_session, "\u00c9lodie")
+    await _member(db_session, "bob", "emby-lower")
+    emby({"Id": "emby-capital", "Name": "\u00c9lodie"}, {"Id": "emby-lower", "Name": "\u00e9lodie"})
+
+    result = await _sync(db_session)
+
+    assert _shown(result) == [("\u00c9lodie", "emby-capital", False, None, None)]
+    assert await _links(db_session) == {"\u00c9lodie": None, "bob": "emby-lower"}
+
+
+async def test_a_member_still_named_like_their_emby_user_is_not_brought_up_for_a_twin(db_session, emby):
+    await _member(db_session, "\u00c9lodie", "emby-lower")
+    emby({"Id": "emby-lower", "Name": "\u00e9lodie"}, {"Id": "emby-capital", "Name": "\u00c9lodie"})
+
+    assert (await _sync(db_session))["changes"] == []
+
+
+async def test_a_reinstall_ticks_nobody_whose_name_two_accounts_answer_to(db_session, emby):
+    for name in ("\u00c9lodie", "\u00e9lodie", "alice", "bob"):
+        await _member(db_session, name, f"former-{name}")
+    emby(ALICE, {"Id": "emby-bob", "Name": "bob"}, {"Id": "emby-elodie", "Name": "\u00e9lodie"})
+
+    result = await _sync(db_session)
+
+    assert {row["username"]: row["preselected"] for row in result["changes"]} == {
+        "alice": True, "bob": True, "\u00c9lodie": False, "\u00e9lodie": False,
+    }
+
+
+async def test_two_accounts_of_one_name_do_not_make_a_reinstall_by_themselves(db_session, emby):
+    for name in ("\u00c9lodie", "\u00e9lodie", "alice"):
+        await _member(db_session, name, f"former-{name}")
+    emby(ALICE, {"Id": "emby-elodie", "Name": "\u00e9lodie"})
+
+    assert not any(row["preselected"] for row in (await _sync(db_session))["changes"])
 
 
 async def test_the_route_signs_the_trail_with_the_administrator(client, admin_user, db_session, emby):
