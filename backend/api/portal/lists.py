@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_LIST_CONTRIBUTOR_ADDED, NOTIF_LIST_COPIED
 from core.database import get_db
 from core.i18n import get_request_locale
 from models.user import User
@@ -241,7 +242,7 @@ async def copy_whole_list(
     _http_error(result)
     if result.get("source_owner_id"):
         await notif_svc.create(
-            db, result["source_owner_id"], "list_copied",
+            db, result["source_owner_id"], NOTIF_LIST_COPIED,
             payload={
                 "source_list_id": result["source_list_id"],
                 "by_user_id": user.id,
@@ -299,7 +300,7 @@ async def add_contributor(
     _http_error(result)
     if not result.get("already"):
         await notif_svc.create(
-            db, data.user_id, "list_contributor_added",
+            db, data.user_id, NOTIF_LIST_CONTRIBUTOR_ADDED,
             payload={"list_id": list_id, "by_user_id": user.id},
         )
         await db.commit()

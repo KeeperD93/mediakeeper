@@ -54,7 +54,7 @@ import { Download, Sparkles } from 'lucide-vue-next'
 import { AVAILABLE_LOCALES } from '@/i18n'
 import { useAppInstall } from '@/composables/portal/useAppInstall'
 import { ONBOARDING_WIZARD_KEY } from '@/composables/portal/useOnboardingWizard'
-import { AVATAR_CHOICE, NOTIFY_STATE, WIZARD_STEP as S } from '@/constants/portalOnboarding'
+import { AVATAR_CHOICE, WIZARD_STEP as S } from '@/constants/portalOnboarding'
 import { GENRE_PICKER, isGenrePicked } from '@/constants/portalGenres'
 import { INSTALL_WAY } from '@/constants/portalInstall'
 
@@ -67,18 +67,14 @@ const { way, steps, install } = useAppInstall()
 function languageValue() {
   const code = wz.choices.language
   if (code) return AVAILABLE_LOCALES.find(locale => locale.code === code)?.label || code
-  return wz.instanceLanguage
-    ? t(`${V}.languageDefault`, { lang: t(`portal.wizard.language.plain.${wz.instanceLanguage}`) })
-    : t('portal.settings.preferences.languageDefault')
+  return t(`${V}.languageDefault`, {
+    lang: t(`portal.wizard.language.plain.${wz.instanceLanguage}`),
+  })
 }
 
 function notifyValue() {
-  const state = wz.notify.state
-  if (state === NOTIFY_STATE.GRANTED) return t(`${V}.notifyOn`)
-  if (state === NOTIFY_STATE.INSECURE || state === NOTIFY_STATE.UNSUPPORTED) {
-    return t(`${V}.notifyUnavailable`)
-  }
-  return t(`${V}.notifyOff`)
+  if (wz.notify.on) return t(`${V}.notifyOn`)
+  return t(wz.notify.impossible ? `${V}.notifyUnavailable` : `${V}.notifyOff`)
 }
 
 function avatarValue() {

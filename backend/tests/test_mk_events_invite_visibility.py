@@ -7,16 +7,22 @@ via the picker, the direct invite endpoint, nor a crafted create-event
 """
 from __future__ import annotations
 
+import json
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
-from models.portal.event import EventStatus, MKEvent, MKEventInvitation
+from constants.notifications import NOTIF_EVENT_INVITATION
+from models.portal.event import EventStatus, MKEvent, MKEventInvitation, MKNotification
 from services.portal.mk_events_crud import create_event
 from services.portal.mk_events_members import invite_user
 from services.portal.mk_events_utils import MAX_PARTICIPANTS, is_invitable
 from tests._portal_profile_helpers import make_portal_user
+
+LOCALES = Path(__file__).resolve().parents[2] / "frontend/src/locales"
 
 
 async def _make_event(db_session, creator_id: int) -> MKEvent:
@@ -83,3 +89,30 @@ async def test_create_event_drops_non_invitable_invitees(db_session):
     )).scalars().all())
     assert pub.id in invited
     assert priv.id not in invited   # private invitee dropped at creation
+
+
+@pytest.mark.asyncio
+async def test_a_public_event_is_announced_to_a_private_profile_too(db_session):
+    creator, _ = await make_portal_user(db_session, username="pe-creator", role="viewer", is_public=True)
+    priv, _ = await make_portal_user(db_session, username="pe-priv", role="viewer", is_public=False)
+
+    await create_event(
+        db_session, creator.id,
+        title="Soiree", kind="public",
+        tmdb_ids=[{"tmdb_id": 1, "media_type": "movie", "title": "Solo"}],
+        scheduled_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        comment=None, invitees=[], max_participants=10,
+    )
+
+    told = await db_session.scalars(
+        select(MKNotification.type).where(MKNotification.user_id == priv.id)
+    )
+    assert list(told) == [NOTIF_EVENT_INVITATION]
+
+
+@pytest.mark.parametrize(("language", "private_event"), [("fr", "événements? privés?"), ("en", "private events?")])
+def test_the_screens_promise_a_private_profile_no_more_than_that(language, private_event):
+    portal = json.loads((LOCALES / f"{language}.json").read_text(encoding="utf-8"))["portal"]
+
+    for screen in (portal["wizard"], portal["settings"]):
+        assert re.search(rf"{private_event}\.$", screen["visibility"]["privateHint"])

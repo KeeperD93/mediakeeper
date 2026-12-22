@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 
 const currentTicket = ref(null)
 const profileRef = ref({ role: 'viewer' })
+const fetchTicket = vi.fn()
+const route = reactive({ params: { id: '1' } })
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { id: '1' } }),
-}))
+vi.mock('vue-router', () => ({ useRoute: () => route }))
 
 vi.mock('@/i18n', () => ({ getLocale: () => 'fr' }))
 
@@ -20,7 +20,7 @@ vi.mock('vue-i18n', () => ({
 vi.mock('@/composables/portal/usePortalTickets', () => ({
   usePortalTickets: () => ({
     currentTicket,
-    fetchTicket: vi.fn(),
+    fetchTicket: id => fetchTicket(id),
     replyTicket: vi.fn(),
     updateStatus: vi.fn(),
   }),
@@ -70,6 +70,39 @@ describe('PortalTicketDetail', () => {
   beforeEach(() => {
     profileRef.value = { role: 'viewer' }
     currentTicket.value = null
+    route.params = { id: '1' }
+    fetchTicket.mockReset()
+  })
+
+  it('says when the ticket cannot be opened, and leads back to the others', async () => {
+    const answer = Promise.withResolvers()
+    fetchTicket.mockReturnValue(answer.promise)
+    const push = vi.fn()
+    const w = mount(PortalTicketDetail, { global: { mocks: { $router: { push } } } })
+    await flushPromises()
+    expect(w.text()).toBe('common.loading')
+
+    answer.resolve()
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toBe('portal.tickets.detail.loadFailed')
+    await w.get('.ptd-back').trigger('click')
+    expect(push).toHaveBeenCalledExactlyOnceWith({ name: 'portal-tickets' })
+  })
+
+  it('shows the other ticket the bell leads to, and asks nothing as it is left', async () => {
+    fetchTicket.mockImplementation(async id =>
+      setTicket({ id: Number(id), media_title: `Film ${id}` }),
+    )
+    const w = mount(PortalTicketDetail)
+    await flushPromises()
+
+    route.params = { id: '2' }
+    await flushPromises()
+    expect(w.find('.ptd-hero-title').text()).toBe('Film 2')
+
+    route.params = {}
+    await flushPromises()
+    expect(fetchTicket).not.toHaveBeenCalledWith(undefined)
   })
 
   it('renders the hero with poster + title for a library ticket', async () => {

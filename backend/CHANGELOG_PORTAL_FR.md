@@ -28,7 +28,11 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
-- Notifications — sur ton téléphone aussi, portail fermé : demande disponible, progression, bibliothèque, compte, serveur, chat.
+- Notifications — choisis ce qui te prévient, dans Paramètres ou à la première connexion.
+- Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
+- Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
+- Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
+- Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher.
@@ -36,7 +40,7 @@ utilisateurs.
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
-- Aide — article Notifications remis à jour (activation par appareil, iPhone, refus définitif).
+- Aide — articles Notifications (choix, appareils, iPhone) et Événements (rappel) remis à jour.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
@@ -56,6 +60,11 @@ utilisateurs.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
+- Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
+- Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
+- Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
+- Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
+- Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.

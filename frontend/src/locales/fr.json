@@ -2644,7 +2644,7 @@
           "export": "Export RGPD",
           "exportHelp": "Télécharge toutes les données conservées sur cet utilisateur (profil + compteurs).",
           "notify": "Envoyer une notification",
-          "notifyHelp": "Envoie une notification ciblée qui apparaîtra dans la cloche de l'utilisateur.",
+          "notifyHelp": "Envoie un message à cet utilisateur : dans sa cloche, et sur les appareils où il a activé les notifications.",
           "sessions": "Sessions actives",
           "sessionsHelp": "Invalide les jetons MediaKeeper de cet utilisateur. Il devra se reconnecter à MediaKeeper. Les sessions Emby ne sont pas affectées.",
           "forceLogout": "Forcer la déconnexion",
@@ -2745,6 +2745,7 @@
         "notify": {
           "target": "Destinataire : {name}",
           "titleField": "Titre",
+          "titleHint": "Le titre s'affiche sur l'écran verrouillé de ses appareils. Le message, lui, se lit dans la cloche.",
           "body": "Message",
           "send": "Envoyer"
         }
@@ -3458,7 +3459,7 @@
         "avatar": {
           "eyebrow": "Facultatif",
           "title": "Une image pour votre profil ?",
-          "sub": "Elle accompagne votre pseudo dans le classement, le chat et votre profil."
+          "sub": "Elle accompagne votre pseudo dans le classement, les soirées ciné et votre profil."
         },
         "done": {
           "eyebrow": "Tout est prêt",
@@ -3473,6 +3474,7 @@
           "language": "La langue du portail",
           "visibility": "Profil public ou privé",
           "features": "Ce que vous pouvez faire ici",
+          "progress": "Votre progression",
           "help": "Les aides, en images",
           "expiry": "La date de fin de votre accès",
           "notifications": "Les notifications (facultatif)",
@@ -3483,7 +3485,7 @@
       },
       "name": {
         "resetInfo": "En attendant, les autres membres voient un pseudo provisoire tiré au hasard.",
-        "warning": "Choisissez-le avec soin : ce pseudo apparaît auprès de tous les membres (classement général, salle ciné, commentaires). Après l’avoir confirmé, vous ne pourrez plus en changer pendant 6 mois.",
+        "warning": "Choisissez-le avec soin : ce pseudo apparaît auprès de tous les membres (classement, chat, soirées ciné). Après l’avoir confirmé, vous ne pourrez plus en changer pendant 6 mois.",
         "label": "Pseudo",
         "placeholderNew": "Votre pseudo",
         "placeholderReset": "Votre nouveau pseudo",
@@ -3510,7 +3512,6 @@
       },
       "language": {
         "defaultHint": "Suit la langue choisie par l’administrateur, aujourd’hui {lang}.",
-        "defaultHintUnknown": "Suit la langue choisie par l’administrateur.",
         "ownHint": "Le portail reste en français, même si l’administrateur change la langue par défaut.",
         "now": {
           "fr": "le français",
@@ -3527,7 +3528,7 @@
         "publicHint": "Les autres membres peuvent ouvrir votre profil, et vous apparaissez dans le classement.",
         "recommended": "Par défaut",
         "private": "Privé",
-        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement.",
+        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement privé.",
         "privateXp": "Vos points d’expérience continuent de compter : si vous repassez en public, vous retrouvez votre place dans le classement.",
         "privateChat": "Votre pseudo reste visible là où vous écrivez, par exemple dans le chat."
       },
@@ -3622,24 +3623,19 @@
         "level": "Niveau actuel",
         "noLimit": "Aucune limite",
         "levelValue": "{level} · {xp} XP",
-        "reminder": "Un mois avant la fin, ce rappel s’affiche aussi en haut de « Quoi de neuf aujourd’hui ? ».",
-        "none": "Votre accès n’a pas de date de fin pour l’instant. Si l’administrateur en fixe une, elle apparaîtra ici, et un rappel s’affichera un mois avant dans « Quoi de neuf aujourd’hui ? »."
+        "reminder": "Un mois avant la fin, la cloche vous prévient, et ce rappel s’affiche en haut de « Quoi de neuf aujourd’hui ? ».",
+        "none": "Votre accès n’a pas de date de fin pour l’instant. Si l’administrateur en fixe une, elle apparaîtra ici. Un mois avant, la cloche vous préviendra, et un rappel s’affichera dans « Quoi de neuf aujourd’hui ? »."
       },
       "notifications": {
-        "usesTitle": "À quoi elles servent",
-        "uses": {
-          "requests": "Un titre que vous avez demandé est disponible",
-          "issues": "Une réponse arrive sur un problème que vous avez signalé",
-          "invitations": "On vous invite à une soirée ciné ou à un événement",
-          "news": "Les actualités d’Emby et de MediaKeeper"
-        },
         "enable": "Activer les notifications",
         "enabled": "Notifications activées sur cet appareil.",
         "denied": "Votre navigateur bloque les notifications de ce site. Vous pourrez les autoriser plus tard dans ses réglages.",
         "insecure": "Les notifications demandent une adresse sécurisée (https) : elles ne sont pas possibles avec l’adresse actuelle du portail.",
         "unsupported": "Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad, ajoutez d’abord le portail à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), puis ouvrez-le depuis son icône.",
+        "instanceOff": "Les notifications sur les appareils sont coupées sur ce serveur. La cloche du portail, elle, vous prévient toujours.",
+        "failed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez, ou activez-les plus tard dans vos Paramètres.",
         "confirmTitle": "Êtes-vous sûr ?",
-        "confirmText": "Vous ne recevrez pas les informations sur Emby, MediaKeeper, vos demandes et vos invitations.",
+        "confirmText": "Vous ne serez prévenu de rien sur cet appareil quand le portail est fermé : il faudra l’ouvrir et regarder la cloche.",
         "continueWithout": "Continuer sans",
         "retry": "Réessayer",
         "changeLater": "Vous pourrez revenir sur ces choix à tout moment dans vos Paramètres, onglet Notifications."
@@ -3697,8 +3693,8 @@
           "languageDefault": "Par défaut ({lang})",
           "public": "Public",
           "private": "Privé",
-          "notifyOn": "Activées",
-          "notifyOff": "Désactivées",
+          "notifyOn": "Activées sur cet appareil",
+          "notifyOff": "Désactivées sur cet appareil",
           "notifyUnavailable": "Non disponibles sur cet appareil",
           "genres": "Aucun pour l’instant | 1 genre choisi | {n} genres choisis",
           "avatarEmby": "Image de votre compte Emby",
@@ -3808,6 +3804,69 @@
         "rate_limited": "Trop de modifications rapides, réessayez"
       }
     },
+    "notificationChoices": {
+      "title": "Ce qui vous prévient",
+      "hint": "Décochez ce dont vous ne voulez pas être prévenu. Les lignes verrouillées préviennent toujours.",
+      "allOn": "Tout activé",
+      "someOn": "{n} sur {total}",
+      "always": "Toujours activé",
+      "loadFailed": "Vos choix n’ont pas pu être chargés.",
+      "saveFailed": "Ce choix n’a pas été enregistré. Réessayez.",
+      "families": {
+        "requests": "Vos demandes",
+        "tickets": "Vos problèmes",
+        "parties": "Les soirées ciné",
+        "lists": "Vos listes",
+        "chat": "Le chat",
+        "library": "La bibliothèque",
+        "progress": "Votre progression",
+        "account": "Votre compte",
+        "server": "Le serveur",
+        "staff": "Pour l’équipe"
+      },
+      "situations": {
+        "request_approved": "Votre demande est acceptée",
+        "request_available": "Votre demande est disponible",
+        "request_season_available": "Une saison que vous avez demandée est disponible",
+        "request_rejected": "Votre demande est refusée",
+        "ticket_replied": "Une réponse à votre problème",
+        "ticket_resolved": "Votre problème est traité",
+        "report_handled": "Votre signalement est traité",
+        "event_invitation": "Invitation à une soirée ciné",
+        "event_accepted": "Quelqu’un accepte votre invitation",
+        "event_declined": "Quelqu’un décline votre invitation",
+        "event_cancelled": "Une soirée est annulée",
+        "event_removed": "On vous retire d’une soirée",
+        "event_room_open": "Votre soirée commence dans 15 minutes",
+        "list_copied": "Quelqu’un copie une de vos listes",
+        "list_contributor_added": "On vous ajoute à une liste",
+        "chat_mention": "Quelqu’un écrit votre pseudo dans le chat",
+        "list_item_available": "Un titre de vos listes arrive dans la bibliothèque",
+        "favorite_genre_added": "De nouveaux titres dans vos genres préférés",
+        "achievement_unlocked": "Vous débloquez un trophée",
+        "level_up": "Vous gagnez un niveau",
+        "xp_boost_started": "Un bonus d’XP commence",
+        "leaderboard_top3": "Vous entrez dans le top 3 du mois",
+        "leaderboard_month": "Votre place finale au classement du mois",
+        "streak_at_risk": "Votre série de jours s’arrête ce soir",
+        "new_device_sign_in": "Connexion depuis un nouvel appareil",
+        "sign_in_refused": "Des tentatives de connexion refusées",
+        "password_changed": "Votre mot de passe a été changé",
+        "display_name_reset": "Votre pseudo a été réinitialisé",
+        "access_ending": "Votre accès arrive à sa fin",
+        "maintenance_started": "Le portail passe en maintenance",
+        "news_published": "Une nouvelle actualité",
+        "portal_version_released": "Une nouvelle version du portail",
+        "admin_message": "Un message de l’administration",
+        "new_request": "Une nouvelle demande",
+        "ticket_created": "Un nouveau problème est signalé",
+        "ticket_answered": "Un membre répond à un problème",
+        "chat_message_reported": "Un message du chat est signalé",
+        "duplicate_found": "Doublon détecté",
+        "health_problem": "Un problème sur la page Santé",
+        "account_expired": "L’accès d’un membre a expiré"
+      }
+    },
     "notifications": {
       "title": "Notifications",
       "empty": "Aucune notification",
@@ -3825,9 +3884,10 @@
         "requestAvailable": "\"{title}\" est maintenant disponible sur Emby !",
         "requestRejected": "Votre demande \"{title}\" a été refusée",
         "requestRejectedReason": "Votre demande \"{title}\" a été refusée. Motif : {reason}",
-        "ticketCreated": "Nouveau ticket : \"{title}\"",
-        "ticketReplied": "Un admin a répondu à votre ticket \"{title}\"",
-        "ticketResolved": "Votre ticket \"{title}\" a été résolu",
+        "ticketCreated": "Nouveau problème : \"{title}\"",
+        "ticketAnswered": "Un membre a répondu à son problème \"{title}\"",
+        "ticketReplied": "Un admin a répondu à votre problème \"{title}\"",
+        "ticketResolved": "Votre problème \"{title}\" a été résolu",
         "chatMessageReported": "Message signalé par {from} : \"{excerpt}\"",
         "adminMessage": "Message admin : \"{title}\"",
         "listCopied": "Quelqu'un a copié une de vos listes",
@@ -3967,6 +4027,7 @@
         "unsubscribe": "Se désinscrire",
         "cancel": "Annuler l'événement",
         "cancelConfirm": "Annuler cet événement ?",
+        "loadFailed": "Cet événement ne peut pas être ouvert.",
         "fullRefused": "La soirée est complète : la dernière place vient d'être prise.",
         "removeMember": "Retirer ce participant",
         "conflictWarning": "Vous avez déjà un autre événement à cette heure",
@@ -4035,6 +4096,7 @@
         "showEpisodes": "Afficher les épisodes de {season}"
       },
       "detail": {
+        "loadFailed": "Ce problème ne peut pas être ouvert.",
         "openedAt": "Ouvert le :",
         "updatedAt": "Mise à jour :",
         "changeStatus": "Changer le statut",
@@ -4549,6 +4611,7 @@
         "on": "Notifications activées sur cet appareil.",
         "off": "Notifications désactivées sur cet appareil.",
         "enable": "Activer les notifications",
+        "enableFailed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez.",
         "disable": "Désactiver ici",
         "test": "Envoyer un essai",
         "testSent": "Essai envoyé à {n} appareil | Essai envoyé à {n} appareils",
@@ -4642,7 +4705,7 @@
         "public": "Public",
         "publicHint": "Visible dans le classement et consultable par les autres utilisateurs.",
         "private": "Privé",
-        "privateHint": "Invisible du classement, profil non consultable, et non invitable aux événements.",
+        "privateHint": "Invisible du classement, profil non consultable, et non invitable aux événements privés.",
         "publicLocked": "Visibilité forcée par un administrateur."
       },
       "account": {

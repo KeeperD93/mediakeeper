@@ -89,11 +89,17 @@
     <!-- Premium conversation thread -->
     <TicketThread :ticket="currentTicket" @reply="onReply" />
   </div>
+  <div v-else-if="failed" class="ptd-loading">
+    <p role="alert">{{ $t('portal.tickets.detail.loadFailed') }}</p>
+    <button class="ptd-back" @click="$router.push({ name: PORTAL_TAB.TICKETS })">
+      ← {{ $t('common.back') }}
+    </button>
+  </div>
   <div v-else class="ptd-loading">{{ $t('common.loading') }}</div>
 </template>
 
 <script setup>
-import { computed, onMounted, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePortalTickets } from '@/composables/portal/usePortalTickets'
@@ -101,6 +107,7 @@ import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { USER_ROLE } from '@/constants/auth'
+import { PORTAL_TAB } from '@/constants/portal'
 import { TICKET_STATUS } from '@/constants/tickets'
 import TicketThread from '@/components/portal/tickets/TicketThread.vue'
 import { localizedDateTime } from '@/utils/datetime'
@@ -164,10 +171,19 @@ function formatDate(iso) {
   return localizedDateTime(new Date(iso))
 }
 
+// Removed since, somebody else's, or a server that could not answer.
+const failed = ref(false)
+
+async function load(id) {
+  failed.value = false
+  await fetchTicket(id)
+  failed.value = !currentTicket.value
+}
+
 async function onReply(content) {
   await replyTicket(currentTicket.value.id, content)
   showToast(t('common.success'), TOAST_TYPE.OK)
-  await fetchTicket(route.params.id)
+  await load(route.params.id)
 }
 
 async function onStatusChange(e) {
@@ -176,9 +192,15 @@ async function onStatusChange(e) {
   const res = await updateStatus(currentTicket.value.id, next)
   if (res?.success) {
     showToast(t('common.success'), TOAST_TYPE.OK)
-    await fetchTicket(route.params.id)
+    await load(route.params.id)
   }
 }
 
-onMounted(() => fetchTicket(route.params.id))
+// The bell may lead from one ticket to another: the page stays, its address changes. It
+// loses its number as it is left.
+watch(
+  () => route.params.id,
+  id => id && load(id),
+  { immediate: true },
+)
 </script>

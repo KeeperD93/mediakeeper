@@ -1,10 +1,12 @@
 """The instance's VAPID key pair and the contact it signs with.
 
-Generated the first time a browser asks for the public half, not at boot: an
-instance where nobody ever turns notifications on never holds a key it does not
-use. The private half goes through the settings layer under a ``.secret`` name,
-so it is encrypted at rest like every other secret of the project.
+Generated the first time a browser asks for the public half, not at boot: the
+first sign-in guide and the settings do as they open. The private half goes through
+the settings layer under a ``.secret`` name, so it is encrypted at rest like every
+other secret of the project.
 """
+import hashlib
+import hmac
 import logging
 import os
 from dataclasses import dataclass
@@ -17,7 +19,7 @@ from constants.push import (
     VAPID_PUBLIC_SETTING,
     VAPID_SUBJECT_SETTING,
 )
-from services.portal.push._crypto import generate_key_pair
+from services.portal.push._crypto import b64url_encode, generate_key_pair
 from services.settings._kv import get_setting, get_settings_map, set_settings_map
 
 logger = logging.getLogger("mediakeeper.portal.push")
@@ -30,6 +32,13 @@ class VapidKeys:
     private_pem: str
     public_raw: str
     subject: str
+
+
+def account_mark(keys: VapidKeys, user_id: int) -> str:
+    """What a browser may remember this account by: always the same one here, and
+    telling whoever reads it nothing, not even the number of the account."""
+    seal = hmac.new(keys.private_pem.encode(), f"account:{user_id}".encode(), hashlib.sha256)
+    return b64url_encode(seal.digest()[:16])
 
 
 def _subject(configured: str) -> str:

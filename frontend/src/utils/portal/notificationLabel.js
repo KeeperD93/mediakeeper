@@ -129,6 +129,8 @@ export function labelForNotification(n, t) {
       )
     case NOTIF_TYPE.TICKET_CREATED:
       return t('portal.notifications.tpl.ticketCreated', { title: p.title || '' })
+    case NOTIF_TYPE.TICKET_ANSWERED:
+      return t('portal.notifications.tpl.ticketAnswered', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_REPLIED:
       return t('portal.notifications.tpl.ticketReplied', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_RESOLVED:
@@ -211,6 +213,11 @@ export function labelForNotification(n, t) {
     default:
       return n.type
   }
+}
+
+/** What an administrator wrote under their title: the bell is the one place it is read. */
+export function messageOfNotification(n) {
+  return n.type === NOTIF_TYPE.ADMIN_MESSAGE ? n.payload?.body || '' : ''
 }
 
 /**
