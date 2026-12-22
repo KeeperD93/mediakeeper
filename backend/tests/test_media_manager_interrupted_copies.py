@@ -14,7 +14,7 @@ import pytest
 
 from core import app_startup
 from services.media_manager import _scratch
-from services.media_manager._copies import state_of
+from services.media_manager._copies import folders_around, state_of
 from tests._media_helpers import files_left, single_media_root, start_again, write_file
 
 _BACKEND = Path(__file__).resolve().parents[1]
@@ -76,6 +76,7 @@ def _note(name: str, path: Path) -> Path:
     told = {
         "scratch": str(path), "source": "nowhere", "target": "Test Movie.mkv", "state": [40, 0],
         "folder": path.parent.stat().st_ino if path.parent.exists() else 0,
+        "around_source": folders_around(path) if path.parent.exists() else [],
     }
     note.write_text(json.dumps(told))
     return note
@@ -183,6 +184,44 @@ def test_a_mount_point_left_empty_is_not_its_volume(root):
     start_again()
 
     assert os.listdir(disk) == []
+    assert os.listdir(_scratch._NOTES_DIR) == []
+
+
+def test_nothing_is_decided_before_the_volume_of_the_source_is_there(root):
+    """The box restarts in the middle of the copy of a season; its disk answers a minute later."""
+    disk = root / "Usb"
+    for n in (1, 2):
+        write_file(disk / "Test Show" / f"E0{n}.mkv", f"episode {n}")
+    (root / "Movies").mkdir()
+    show = disk / "Test Show"
+    copy = _scratch.scratch_beside(root / "Movies" / "Test Show", show, state_of(show)).__enter__()
+    write_file(copy / "E01.mkv", "episode 1")
+    disk.rename(root / "not mounted yet")
+    disk.mkdir()
+
+    start_again()
+    assert [name for name in os.listdir(root / "Movies") if not name.startswith(".mediakeeper-")] == []
+    assert len(os.listdir(_scratch._NOTES_DIR)) == 1
+
+    disk.rmdir()
+    (root / "not mounted yet").rename(disk)
+    start_again()
+
+    assert files_left(root) == {"Usb/Test Show/E01.mkv": "episode 1", "Usb/Test Show/E02.mkv": "episode 2"}
+    assert os.listdir(root / "Movies") == []
+
+
+def test_a_source_gone_with_the_folder_around_it_is_gone(root):
+    """A torrent client removes its whole folder: the volume is there, the copy is all that is left."""
+    source = write_file(root / "Downloads" / "Test.Movie" / "Test Movie.mkv", "whole film")
+    (root / "Movies").mkdir()
+    _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
+    source.unlink()
+    source.parent.rmdir()
+
+    start_again()
+
+    assert files_left(root) == {"Movies/Test Movie.mkv": "whole film"}
     assert os.listdir(_scratch._NOTES_DIR) == []
 
 

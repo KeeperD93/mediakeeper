@@ -1,5 +1,6 @@
 """Scratch folders of the copies between volumes: kept from library scans, never left behind."""
 import contextlib
+import errno
 import json
 import logging
 import os
@@ -14,7 +15,13 @@ from uuid import uuid4
 
 from services.path_config import DATA_ROOT
 
-from ._copies import State, is_unchanged, leave_out_latecomers
+from ._copies import (
+    State,
+    folders_around,
+    is_unchanged,
+    is_volume_there,
+    leave_out_latecomers,
+)
 from ._io import MoveStopped, _flush_folder, _name_taken, _put_in_place
 from ._paths import _ensure_within_media_roots
 
@@ -37,6 +44,7 @@ class _Copy:
     target: Path
     state: State
     folder: int  # the number of the folder around: a mount point left empty has another
+    around_source: list[int]
 
     @property
     def content(self) -> Path:
@@ -56,7 +64,7 @@ def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
     one can see, and ``MoveStopped`` says so.
     """
     scratch = target.with_name(f".mediakeeper-{uuid4().hex}.part")
-    copy = _Copy(scratch, source, target, state, target.parent.stat().st_ino)
+    copy = _Copy(scratch, source, target, state, target.parent.stat().st_ino, folders_around(source))
     _write_note(copy)
     try:
         # Closed to the other accounts; Emby skips a folder that holds a ``.ignore`` file.
@@ -106,7 +114,8 @@ def _settle_or_raise(note: Path) -> None:
         logger.warning("[MOVE] Note of an interrupted copy ignored: %r", note.name)
         return
     copy = _Copy(
-        scratch, Path(told["source"]), scratch.with_name(told["target"]), told["state"], told["folder"],
+        scratch, Path(told["source"]), scratch.with_name(told["target"]), told["state"],
+        told["folder"], told["around_source"],
     )
     logger.info("[MOVE] Settling an interrupted copy (%s): %r", _rescue(copy) or "erased", scratch)
     _discard(copy)
@@ -114,8 +123,8 @@ def _settle_or_raise(note: Path) -> None:
 
 def _write_note(copy: _Copy) -> None:
     told = {
-        "scratch": str(copy.scratch), "source": str(copy.source),
-        "target": copy.target.name, "state": copy.state, "folder": copy.folder,
+        "scratch": str(copy.scratch), "source": str(copy.source), "target": copy.target.name,
+        "state": copy.state, "folder": copy.folder, "around_source": copy.around_source,
     }
     try:
         _NOTES_DIR.mkdir(exist_ok=True)
@@ -132,6 +141,9 @@ def _rescue(copy: _Copy) -> str | None:
     """
     if not _name_taken(copy.content) or is_unchanged(copy.source, copy.state):
         return None
+    if not is_volume_there(copy.source, copy.around_source):
+        # It may come back as it was: nothing is decided without it.
+        raise OSError(errno.ENODEV, "The volume of the source is away", str(copy.source))
     if not leave_out_latecomers(copy.content, copy.state, copy.source):
         return None
     for place in _visible_names(copy.target, folder=copy.content.is_dir(), marked=_name_taken(copy.source)):

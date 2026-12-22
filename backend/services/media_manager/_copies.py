@@ -53,6 +53,31 @@ def is_whole(copy: Path, state: State) -> bool:
         return False
 
 
+def folders_around(path: Path) -> list[int]:
+    """The numbers of the folders around a path, the nearest first, as far as its volume goes."""
+    around: list[int] = []
+    volume = path.parent.stat().st_dev
+    for folder in path.parents:
+        found = folder.stat()
+        if found.st_dev != volume:
+            break
+        around.append(found.st_ino)
+    return around
+
+
+def is_volume_there(path: Path, around: list[int]) -> bool:
+    """Whether the volume of a path is still there, whatever became of the path and of the folders around.
+
+    A mount point left empty is another folder than the one that was mounted on it.
+    """
+    for folder, number in zip(path.parents, around, strict=False):
+        try:
+            return folder.stat().st_ino == number
+        except FileNotFoundError:
+            continue
+    return False
+
+
 def leave_out_latecomers(copy: Path, state: State | None, source: Path) -> bool:
     """Leave out of a kept copy what is not as it was at the start, a download under way
     for one, as long as its source has it; tell whether any file is left."""
