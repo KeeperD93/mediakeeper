@@ -6,30 +6,22 @@ too. The history keeps the old id and the old name, so its rows fall out of
 reach: the same series shows up twice in the charts and the watched counters
 start over for it.
 
-The pairing leans on what a rename never changes: the name of the played file
-for the plays that kept one, the season and episode numbers for the others, and
-the title once stripped to its letters and digits. A title whose pairing is not
-certain is reported and never rewritten.
+The pairing leans on what a rename never changes, ``_pairing`` says how: the title
+once stripped to its letters and digits, then what proves it is the same work. A
+title whose pairing is not certain is reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
-comes out of shape rolls the whole relink back.
+comes out of shape rolls the whole relink back. ``_journal`` keeps what was moved.
 
 Shared by the manual ``/api/stats/migrate/recreated-items`` endpoint and the
 periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.stats_repair import (
-    EPISODE_NOT_FOUND,
-    LOOKUP_FAILED,
-    MOVIE_NOT_FOUND,
-    NOTHING_TO_MATCH_ON,
-    SERIES_NOT_FOUND,
-)
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
@@ -37,12 +29,9 @@ from models.playback_stats import (
     PlaybackSession,
 )
 from services.settings import get_active_media_source
-from services.stats_aggregator.recreated._lookup import (
-    Episodes,
-    _episode_ids,
-    _known_ids,
-    _search_one,
-)
+from services.stats_aggregator.recreated._journal import journal_relink
+from services.stats_aggregator.recreated._lookup import _known_ids
+from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._stores import (
     forget_watchlist_caches,
     rewrite_stores,
@@ -52,7 +41,8 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 
 async def _history_rows(db: AsyncSession) -> list:
-    """One representative row per item id in the playback history."""
+    """Everything the playback history knows of each item id: several rows for an id whose
+    file was replaced, whose title was corrected, or that some plays name better."""
     return (await db.execute(
         select(
             PlaybackSession.item_id,
@@ -61,21 +51,13 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.series_name,
             PlaybackSession.season_number,
             PlaybackSession.episode_number,
-            # Aggregated, not grouped on: the plays of one title recorded before
-            # the file name was kept have none, and must not split the group.
-            func.max(PlaybackSession.file_name).label("file_name"),
-        ).group_by(
-            PlaybackSession.item_id,
-            PlaybackSession.item_type,
-            PlaybackSession.item_name,
-            PlaybackSession.series_name,
-            PlaybackSession.season_number,
-            PlaybackSession.episode_number,
-        )
+            PlaybackSession.file_name,
+            PlaybackSession.duration_ticks.label("runtime_ticks"),
+        ).distinct()
     )).all()
 
 
-async def _move_series(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str | None]) -> None:
+async def _move_series(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str]) -> None:
     """Give a recreated series its new id: on the plays about to be relinked, and on every other
     that bears the id it had. The name proves nothing: a namesake keeps its own id, and a play
     without one stays without."""
@@ -85,7 +67,7 @@ async def _move_series(db: AsyncSession, pairs: dict[str, str], series_ids: dict
             .where(PlaybackSession.series_name == name).distinct()
         )).all()
         relinked = [play for play in plays if play.item_id in pairs]
-        if not series_id or not relinked:
+        if not relinked:
             continue
         for model in (PlaybackSession, PlaybackCompletion):
             await db.execute(
@@ -129,77 +111,13 @@ async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str
     return counts
 
 
-class _Caches:
-    """Per-run memory: a title is looked up once however many rows it has."""
-
-    def __init__(self) -> None:
-        self.series: dict[str, str | None] = {}
-        self.episodes: dict[str, Episodes] = {}
-        self.movies: dict[str, str | None] = {}
-
-
-async def _pair_one(client, url: str, api_key: str, row, caches: _Caches) -> tuple[str | None, str]:
-    """The new id for this row, or the reason it is left aside."""
-    if row.item_type == "Episode" and row.series_name:
-        if row.series_name not in caches.series:
-            caches.series[row.series_name] = await _search_one(
-                client, url, api_key, row.series_name, "Series",
-            )
-        series_id = caches.series[row.series_name]
-        if not series_id:
-            return None, SERIES_NOT_FOUND
-        if series_id not in caches.episodes:
-            caches.episodes[series_id] = await _episode_ids(client, url, api_key, series_id)
-        episodes = caches.episodes[series_id]
-        # The file name is certain; the numbers answer for the plays recorded
-        # before it was kept, and for a file the series no longer lists.
-        new_id = episodes.by_file.get(row.file_name) if row.file_name else None
-        new_id = new_id or episodes.by_number.get((row.season_number, row.episode_number))
-        return (new_id, "") if new_id else (None, EPISODE_NOT_FOUND)
-
-    if row.item_type == "Movie" and row.item_name:
-        if row.item_name not in caches.movies:
-            caches.movies[row.item_name] = await _search_one(
-                client, url, api_key, row.item_name, "Movie",
-            )
-        new_id = caches.movies[row.item_name]
-        return (new_id, "") if new_id else (None, MOVIE_NOT_FOUND)
-
-    return None, NOTHING_TO_MATCH_ON
-
-
-async def _pair_orphans(client, url: str, api_key: str, orphans: list) -> tuple[dict, list, list, _Caches]:
-    """Walk the rows the server no longer knows and pair what is certain."""
-    pairs: dict[str, str] = {}
-    skipped: list[dict] = []
-    details: list[dict] = []
-    caches = _Caches()
-
-    for row in orphans:
-        title = row.series_name or row.item_name
-        try:
-            new_id, reason = await _pair_one(client, url, api_key, row, caches)
-        except Exception as exc:  # noqa: BLE001 -- best-effort per row, keep pairing the rest
-            logger.warning("[RECREATED] lookup failed for %s: %s", row.item_id, exc)
-            new_id, reason = None, LOOKUP_FAILED
-        if not new_id:
-            skipped.append({"item_id": row.item_id, "title": title, "reason": reason})
-            continue
-        pairs[row.item_id] = new_id
-        details.append({"item_id": row.item_id, "new_item_id": new_id, "title": title})
-
-    return pairs, skipped, details, caches
-
-
-async def _renamed_series(client, url: str, api_key: str, caches: _Caches) -> dict[str, str]:
+async def _renamed_series(client, url: str, api_key: str, series: dict[str, str]) -> dict[str, str]:
     """The server's own spelling of each recreated series, when it differs.
 
     Without this the charts keep splitting one series over two titles.
     """
     names: dict[str, str] = {}
-    for old_name, series_id in caches.series.items():
-        if not series_id:
-            continue
+    for old_name, series_id in series.items():
         try:
             res = await client.get(
                 f"{url}/Items",
@@ -219,7 +137,7 @@ async def _renamed_series(client, url: str, api_key: str, caches: _Caches) -> di
 
 
 async def repair_recreated_items(
-    db: AsyncSession, *, apply: bool = False, collect_details: bool = False,
+    db: AsyncSession, *, apply: bool = False, collect_details: bool = False, admin_user_id: int | None = None,
 ) -> dict:
     """Find the titles the server recreated and, with ``apply``, relink them.
 
@@ -242,17 +160,18 @@ async def repair_recreated_items(
 
     client = get_internal_client()
     try:
-        alive = await _known_ids(client, url, api_key, [r.item_id for r in rows])
+        alive = await _known_ids(client, url, api_key, sorted({r.item_id for r in rows}))
     except Exception as exc:  # noqa: BLE001 -- nothing was written, say so plainly
         logger.warning("[RECREATED] could not list the live ids: %s", exc)
         return {"error": "lookup_failed"}
 
     orphans = [r for r in rows if r.item_id not in alive]
-    pairs, skipped, details, caches = await _pair_orphans(client, url, api_key, orphans)
-    names = await _renamed_series(client, url, api_key, caches)
+    pairing = await pair_orphans(client, url, api_key, orphans)
+    pairs, skipped = pairing.pairs, pairing.skipped
+    names = await _renamed_series(client, url, api_key, pairing.series)
 
     result = {
-        "candidates": len(orphans),
+        "candidates": len(pairs) + len(skipped),
         "paired": len(pairs),
         "skipped": len(skipped),
         "skipped_titles": skipped[:50],
@@ -260,12 +179,13 @@ async def repair_recreated_items(
         "applied": False,
     }
     if collect_details:
-        result["details"] = details
+        result["details"] = pairing.details
 
     if apply and pairs:
-        await _move_series(db, pairs, caches.series)
+        await journal_relink(db, pairs, names, admin_user_id=admin_user_id)
+        await _move_series(db, pairs, pairing.series)
         rewritten = await _rewrite(db, pairs, names)
-        stores, problem = await rewrite_stores(db, pairs, caches.series)
+        stores, problem = await rewrite_stores(db, pairs, pairing.series)
         if problem:
             # The history and the stores move in one transaction: a store that
             # came out of shape takes the whole relink down with it.

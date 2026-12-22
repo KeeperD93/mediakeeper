@@ -27,6 +27,7 @@ const announced = () => sessionStorage.getItem(STORAGE_KEYS.JUST_LOGGED_OUT)
 
 beforeEach(() => {
   sessionStorage.clear()
+  fetchApiResponse.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   usePortalAuth().setPortalAuth(ALICE)
 })
@@ -35,12 +36,27 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('useAuth.logout', () => {
   it('lets the account go once the server has confirmed', async () => {
-    fetchApiResponse.mockResolvedValueOnce(answer(200, { success: true }))
+    const confirmed = { success: true, mark: 'mark-of-alice' }
+    fetchApiResponse.mockResolvedValueOnce(answer(200, confirmed))
 
-    await expect(useAuth().logout()).resolves.toBe(true)
+    await expect(useAuth().logout()).resolves.toEqual(confirmed)
 
     expect(usePortalAuth().profile.value).toBeNull()
     expect(announced()).toBe('1')
+  })
+
+  it('is one request, sent to the end even from a page being closed', async () => {
+    fetchApiResponse.mockResolvedValue(answer(200, { success: true, mark: null }))
+    const sent = () => fetchApiResponse.mock.lastCall[1]
+
+    await useAuth().logout('https://push.example.net/push/abc')
+    expect(fetchApiResponse).toHaveBeenCalledTimes(1)
+    expect(sent().keepalive).toBe(true)
+    expect(JSON.parse(sent().body)).toEqual({ endpoint: 'https://push.example.net/push/abc' })
+
+    // Forced after a restart: nobody asked for the notifications to stop.
+    await useAuth().logout()
+    expect(JSON.parse(sent().body)).toEqual({ endpoint: null })
   })
 
   it.each([
@@ -52,7 +68,7 @@ describe('useAuth.logout', () => {
   ])('keeps the account and announces nothing when the server %s', async (_, reply) => {
     fetchApiResponse.mockImplementationOnce(reply)
 
-    await expect(useAuth().logout()).resolves.toBe(false)
+    await expect(useAuth().logout()).resolves.toBeNull()
 
     expect(usePortalAuth().profile.value).toEqual(ALICE)
     expect(announced()).toBeNull()

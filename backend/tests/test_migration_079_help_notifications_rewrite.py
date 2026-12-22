@@ -3,7 +3,8 @@ where the admin left it as is.
 
 Bootstraps a fresh SQLite DB from the current metadata, stamps it at 078, seeds
 the article with its starter text, retouched ones and a trashed one, then runs
-the 079 upgrade. Also checks the rewrite is the current starter text.
+the 079 upgrade. 091 rewrites this article again: its tests check it starts from
+this text.
 """
 from __future__ import annotations
 
@@ -16,7 +17,6 @@ import sqlalchemy as sa
 from alembic import command
 
 from models.base import Base
-from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import sanitize_html
 from tests._migration_helpers import alembic_db_at
 
@@ -197,12 +197,3 @@ def test_an_instance_without_the_article_upgrades_anyway(alembic_db):
     command.upgrade(cfg, REVISION)
 
     assert _bodies(engine) == {}
-
-
-@pytest.mark.parametrize("lang", ["fr", "en"])
-def test_the_rewrite_is_the_current_starter_text(lang):
-    seeded = next(entry for entry in HELP_SEED if entry["slug"] == SLUG)
-    rewrite = migration.FR_NEW if lang == "fr" else migration.EN_NEW
-    title = migration.FR_TITLE if lang == "fr" else migration.EN_TITLE
-    assert rewrite.strip() == seeded[lang]["body_html"]
-    assert title == seeded[lang]["title"]

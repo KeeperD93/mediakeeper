@@ -51,6 +51,16 @@ describe('useOpenFromUrl', () => {
     scope.stop()
   })
 
+  it('hands over which one is asked for, and takes that out of the address too', () => {
+    mocks.route.query = { open: 'digest', digest: '3', tab: 'x' }
+    const open = vi.fn()
+
+    start(open).stop()
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('3')
+    expect(mocks.replace.mock.calls[0][0].query).toEqual({ tab: 'x' })
+  })
+
   it('leaves a request for something else to whoever answers it', () => {
     mocks.route.query = { open: 'chat' }
     const open = vi.fn()

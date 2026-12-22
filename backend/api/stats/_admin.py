@@ -81,7 +81,7 @@ class RecreatedItemsRequest(BaseModel):
 async def migrate_recreated_items(
     data: RecreatedItemsRequest,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     """Pair the history of titles the media server recreated with their new ids.
 
@@ -93,4 +93,4 @@ async def migrate_recreated_items(
     before it is applied."""
     from services.stats_aggregator.recreated import repair_recreated_items
 
-    return await repair_recreated_items(db, apply=data.apply, collect_details=True)
+    return await repair_recreated_items(db, apply=data.apply, collect_details=True, admin_user_id=user.id)

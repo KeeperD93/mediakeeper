@@ -11,7 +11,7 @@ import {
 
 // The widest set of tabs and icons, in the language with the longest labels.
 const WIDEST_ACCOUNT = {
-  profile: { ...ADMIN_VIEWER_PROFILE, has_backoffice_access: true, effective_language: 'fr' },
+  profile: { ...ADMIN_VIEWER_PROFILE, has_backoffice_access: true, language: 'fr' },
   ui: { show_requests_tab: true, donation: { enabled: true } },
   pageHandlers: [...portalTicketsHandlers(), ...portalRequestsQueueHandlers()],
 }

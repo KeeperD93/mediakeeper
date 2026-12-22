@@ -33,6 +33,7 @@ describe('the lines of the bell', () => {
     ['report_handled', { title: 'Test report' }, 'Test report'],
     ['report_handled', {}, 'message du chat'],
     ['new_request', { title: 'Test Movie' }, 'Test Movie'],
+    ['ticket_answered', { ticket_id: 9, title: 'Test Movie' }, 'Test Movie'],
     ['duplicate_found', { count: 1, title: 'Test Movie' }, 'Test Movie'],
     ['duplicate_found', { count: 12, title: '' }, '12'],
     ['health_problem', { count: 1, title: 'Test Show' }, 'Test Show'],
@@ -46,4 +47,14 @@ describe('the lines of the bell', () => {
     expect(read('en', type, payload)).not.toBe(line)
     expect(iconComponentForNotification(type)).not.toBe(Bell)
   })
+
+  it.each(['ticket_created', 'ticket_answered', 'ticket_replied', 'ticket_resolved'])(
+    '%s calls it an issue, as the screens do',
+    type => {
+      const payload = { ticket_id: 9, title: 'Test Movie' }
+
+      expect(read('fr', type, payload)).toMatch(/problème.*"Test Movie"/)
+      expect(read('en', type, payload)).toMatch(/issue.*"Test Movie"/)
+    },
+  )
 })

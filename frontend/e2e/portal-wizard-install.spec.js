@@ -4,27 +4,11 @@
 // it the browser can install. Fictional viewer, every API call mocked.
 
 import { test, expect } from '@playwright/test'
-import { openWizard } from './_fixtures/portal-wizard.js'
+import { openWizard, walkToDone } from './_fixtures/portal-wizard.js'
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0'
-
-// Next, step after step, up to the last one.
-async function walkToDone(page) {
-  const step = page.locator('.wz-step')
-  const without = page.getByRole('button', { name: 'Continue without' })
-  for (let left = 12; left > 0 && !(await page.locator('.wz-step--done').isVisible()); left -= 1) {
-    const before = await step.getAttribute('class')
-    await page.locator('.wz-next').click()
-    // Notifications blocked by the test browser: « are you sure? », then on without them.
-    const moved = page.locator(`.wz-step:not(.${before.split(' ').at(-1)})`)
-    await expect(moved.or(without)).toBeVisible()
-    if (await without.isVisible()) await without.click()
-    await expect(step).not.toHaveAttribute('class', before)
-  }
-  await expect(page.locator('.wz-step--done')).toBeVisible()
-}
 
 const installBox = page => page.locator('.wz-next-box', { hasText: 'Install the app' })
 

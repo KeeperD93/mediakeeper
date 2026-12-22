@@ -118,7 +118,11 @@
           </button>
         </div>
 
-        <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
+        <div class="dh-foot">
+          <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
+          <!-- Keyed: the faces of one title never stay on another. -->
+          <TitleViewers :key="`${media.media_type}-${media.tmdb_id}`" :media="media" />
+        </div>
       </div>
     </div>
   </section>
@@ -132,6 +136,8 @@ import { REQUEST_STATUS } from '@/constants/requests'
 import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
 import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
+import TitleViewers from '@/components/portal/detail/viewers/TitleViewers.vue'
+import { formatRuntime } from '@/utils/format'
 import { formatCountry, formatLanguage } from '@/utils/formatIntlLabel'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { safeHref } from '@/utils/safeUrl'
@@ -167,13 +173,7 @@ const tmdbPct = computed(() => {
   return v ? Math.round(v * 10) : 0
 })
 
-const runtimeLabel = computed(() => {
-  const r = props.media.runtime
-  if (!r) return ''
-  const h = Math.floor(r / 60)
-  const m = r % 60
-  return h > 0 ? `${h}h${m > 0 ? m : ''}` : `${m}min`
-})
+const runtimeLabel = computed(() => formatRuntime(props.media.runtime))
 
 const languageLabel = computed(() => formatLanguage(props.media.original_language, locale.value))
 const countryLabel = computed(() => formatCountry(props.media.country_codes?.[0], locale.value))
@@ -222,5 +222,17 @@ const availability = computed(() => {
   font-size: var(--portal-text-xs);
   line-height: 1.35;
   color: var(--portal-text-body-muted);
+}
+.dh-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+@media (min-width: 768px) {
+  .dh-foot {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--portal-space-2);
+  }
 }
 </style>

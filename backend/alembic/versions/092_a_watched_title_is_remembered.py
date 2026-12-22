@@ -22,14 +22,14 @@ Nullable with no backfill beyond that: only the media server and TMDB know, and 
 migration cannot depend on them. The periodic passes fill in what is already here.
 
 Revision ID: 092_a_watched_title_is_remembered
-Revises: 090_a_title_can_be_marked_adult_by_hand
+Revises: 091_help_what_notifies_you
 Create Date: 2026-12-22
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "092_a_watched_title_is_remembered"
-down_revision = "090_a_title_can_be_marked_adult_by_hand"
+down_revision = "091_help_what_notifies_you"
 branch_labels = None
 depends_on = None
 

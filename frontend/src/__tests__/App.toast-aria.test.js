@@ -16,7 +16,13 @@ vi.mock('@/composables/useApi', () => ({
 }))
 
 vi.mock('@/composables/useAuth', () => ({
-  useAuth: () => ({ logout: vi.fn().mockResolvedValue(undefined) }),
+  useAuth: () => ({ isAuthenticated: ref(false), logout: vi.fn().mockResolvedValue(undefined) }),
+}))
+vi.mock('@/composables/portal/usePortalAuth', () => ({
+  usePortalAuth: () => ({ isPortalAuth: ref(false) }),
+}))
+vi.mock('@/composables/portal/usePushDevice', () => ({
+  usePushDevice: () => ({ resume: vi.fn() }),
 }))
 
 const toasts = ref([])

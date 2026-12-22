@@ -33,6 +33,15 @@ class LoginRequest(BaseModel):
         return value
 
 
+class LogoutRequest(BaseModel):
+    """The address this browser gets its notifications at, when it has one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Far past the longest address held: a refusal here would keep somebody signed in.
+    endpoint: str | None = Field(None, max_length=4096)
+
+
 def _broken_rule(code: LiteralString) -> PydanticCustomError:
     """The code is the entry's ``type`` in the 422; the interface words it."""
     return PydanticCustomError(code, code)

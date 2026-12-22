@@ -10,7 +10,7 @@ from alembic import command
 from tests._migration_helpers import alembic_db_at
 
 REVISION = "092_a_watched_title_is_remembered"
-PREVIOUS = "090_a_title_can_be_marked_adult_by_hand"
+PREVIOUS = "091_help_what_notifies_you"
 ADDED = {
     "playback_sessions": {"series_id", "runtime_ticks"},
     "playback_completions": {"series_id"},

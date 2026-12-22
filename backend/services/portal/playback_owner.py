@@ -3,6 +3,7 @@ from enum import Enum
 
 from sqlalchemy import Select, and_, false, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from models.portal.profile import UserProfile
 from models.user import User
@@ -85,8 +86,14 @@ def player_key(user_id: str, lowered_name: str, single_holder: set[str]) -> Play
     return (user_id, "") if user_id in single_holder else (user_id, lowered_name)
 
 
-def played_by(model, emby_user_id: str | None, login: str | None, live: bool = True):
+def played_by(
+    model, emby_user_id: str | InstrumentedAttribute | None, login: str | InstrumentedAttribute | None,
+    live: bool = True,
+):
     """WHERE clause for a player's rows of ``model`` (sessions, pause events), ``None`` for nobody.
+
+    Takes one player's values, or the columns ``UserProfile.emby_user_id`` and
+    ``User.username`` to join every account to its own rows in one query.
 
     Never by pseudo, which anyone can choose. The Emby id decides, unless several *live*
     profiles share it: then only the name tells them apart. A deactivated, expired or

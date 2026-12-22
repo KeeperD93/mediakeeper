@@ -151,7 +151,7 @@ async def _move_ignored_duplicates(db: AsyncSession, pairs: dict[str, str]) -> t
 
 
 async def _move_healthcheck(
-    db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str | None],
+    db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str],
 ) -> tuple[int, int]:
     """Move the last health scan of each title, then the series it hangs under.
 
@@ -171,8 +171,6 @@ async def _move_healthcheck(
 
     series = 0
     for old_name, new_series_id in series_ids.items():
-        if not new_series_id:
-            continue
         res = await db.execute(
             update(HealthCheckResult)
             .where(
@@ -227,7 +225,7 @@ def forget_watchlist_caches() -> None:
 
 
 async def rewrite_stores(
-    db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str | None],
+    db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str],
 ) -> tuple[dict[str, int], str | None]:
     """Move every store that names a recreated title, under its own guard.
 

@@ -5,9 +5,9 @@
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import {
-  DEFAULT_VIEWER_PROFILE,
   portalLayoutHandlers,
   portalListsHandlers,
+  signInAnswer,
 } from './_fixtures/portal-auth-mocks.js'
 
 const on = (pathname, handler) => ({
@@ -22,7 +22,7 @@ test('a member signs in at the first try from a page older than the update', asy
     overrides: [
       on('/api/auth/portal-login', route => {
         signIns += 1
-        return jsonResponse({ scope: 'portal', profile: DEFAULT_VIEWER_PROFILE })(route)
+        return jsonResponse(signInAnswer())(route)
       }),
       ...portalLayoutHandlers(),
       ...portalListsHandlers(),

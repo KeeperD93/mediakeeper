@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "scope": "admin",
+  "must_change_password": false,
+  "username": "alice",
+  "avatar_url": null,
+  "level": 1,
+  "tier": "bronze"
+}
