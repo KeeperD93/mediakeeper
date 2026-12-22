@@ -99,6 +99,8 @@ utilisateurs.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
+- Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
+- Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

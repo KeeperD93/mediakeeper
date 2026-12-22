@@ -8,7 +8,7 @@
       :aria-labelledby="state.title ? 'mk-confirm-title' : null"
       @click.self="cancel"
     >
-      <div class="mk-modal-sheet-panel mk-confirm-panel">
+      <div ref="panelRef" class="mk-modal-sheet-panel mk-confirm-panel">
         <h2 v-if="state.title" id="mk-confirm-title" class="mk-confirm-title">
           {{ state.title }}
         </h2>
@@ -40,26 +40,22 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { _useConfirmState } from '@/composables/useConfirm'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 
 const { t } = useI18n()
 const { state, accept, cancel } = _useConfirmState()
 
+const panelRef = ref(null)
 const cancelBtn = ref(null)
 
 const confirmLabel = computed(() => state.value.confirmLabel || t('common.confirm'))
 const cancelLabel = computed(() => state.value.cancelLabel || t('common.cancel'))
 
 function onKey(e) {
-  if (!state.value.open) return
-  if (e.key === 'Escape') {
-    e.preventDefault()
-    cancel()
-    return
-  }
-  if (e.key !== 'Enter') return
+  if (!state.value.open || e.key !== 'Enter') return
   // A held key repeats: it never answers a prompt (a queued one included).
   if (e.repeat) {
     e.preventDefault()
@@ -73,16 +69,18 @@ function onKey(e) {
 
 watch(
   () => state.value.open,
-  async v => {
-    if (v) {
-      window.addEventListener('keydown', onKey)
-      await nextTick()
-      cancelBtn.value?.focus()
-    } else {
-      window.removeEventListener('keydown', onKey)
-    }
+  v => {
+    if (v) window.addEventListener('keydown', onKey)
+    else window.removeEventListener('keydown', onKey)
   },
 )
+
+useFocusTrap({
+  active: computed(() => state.value.open),
+  containerRef: panelRef,
+  initialFocusRef: cancelBtn,
+  onEscape: cancel,
+})
 </script>
 
 <style scoped>

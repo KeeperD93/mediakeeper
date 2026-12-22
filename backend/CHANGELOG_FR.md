@@ -76,6 +76,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
+- Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
+- Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

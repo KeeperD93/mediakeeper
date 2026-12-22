@@ -233,3 +233,48 @@ describe('useFocusTrap, focus out of the Tab order inside the panel', () => {
     wrapper.unmount()
   })
 })
+
+describe('useFocusTrap, stacked windows', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const press = (key: string) =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+
+  it('leaves the keyboard to the last window opened, then to the one below', async () => {
+    const below = buildHarness()
+    const above = buildHarness()
+    below.refs.active.value = true
+    await flushPromises()
+    above.refs.active.value = true
+    await flushPromises()
+
+    press('Escape')
+    expect(above.onEscape).toHaveBeenCalledTimes(1)
+    expect(below.onEscape).not.toHaveBeenCalled()
+
+    above.refs.active.value = false
+    await flushPromises()
+    press('Escape')
+    expect(above.onEscape).toHaveBeenCalledTimes(1)
+    expect(below.onEscape).toHaveBeenCalledTimes(1)
+    below.wrapper.unmount()
+    above.wrapper.unmount()
+  })
+
+  it('keeps the keyboard on the top window when the one below goes away first', async () => {
+    const below = buildHarness()
+    const above = buildHarness()
+    below.refs.active.value = true
+    await flushPromises()
+    above.refs.active.value = true
+    await flushPromises()
+
+    below.wrapper.unmount()
+    press('Escape')
+    expect(above.onEscape).toHaveBeenCalledTimes(1)
+    expect(below.onEscape).not.toHaveBeenCalled()
+    above.wrapper.unmount()
+  })
+})
