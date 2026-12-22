@@ -38,7 +38,7 @@ utilisateurs.
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
-- Aide — article Notifications remis à jour (activation par appareil, iPhone, refus définitif).
+- Aide — articles Notifications (choix, appareils, iPhone) et Événements (rappel) remis à jour.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
