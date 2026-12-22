@@ -26,10 +26,7 @@ class Progress:
 
     def known_until(self, doubt: datetime) -> "Progress":
         """Without the dates after ``doubt``, when something unknown may have counted."""
-        return Progress(*(
-            [moment if moment and moment <= doubt else None for moment in moments]
-            for moments in (self.steps, self.record)
-        ))
+        return Progress(known_until(self.steps, doubt), known_until(self.record, doubt))
 
     def toward(self, threshold: int) -> int:
         """The progress to store for a tier: the best run when it reached it, else today's value."""
@@ -45,6 +42,11 @@ class Progress:
 
     def _moments(self, threshold: int) -> Moments:
         return self.record if len(self.record) >= threshold else self.steps
+
+
+def known_until(moments: Moments, doubt: datetime | None) -> Moments:
+    """The same steps, those after ``doubt`` left without a date."""
+    return moments if doubt is None else [moment if moment and moment <= doubt else None for moment in moments]
 
 
 def in_order(moments: Iterable[datetime | None]) -> list[datetime | None]:

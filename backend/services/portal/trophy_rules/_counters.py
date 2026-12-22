@@ -1,8 +1,19 @@
 """What a player did beside watching, read as moments: requests, messages, evenings, lists."""
 from collections.abc import Callable, Collection
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from sqlalchemy import Select, String, and_, case, cast, func, null, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    String,
+    and_,
+    case,
+    cast,
+    func,
+    null,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.requests import ACCEPTED_REQUEST_STATUSES
@@ -16,7 +27,7 @@ from models.portal.xp_ledger import XpLedger
 from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 
 from ._lists import SHARED, list_moments
-from ._progress import Moments, in_order
+from ._progress import Moments, in_order, known_until
 
 REQUESTS = "requests_created"
 ACCEPTED_REQUESTS = "requests_approved"
@@ -26,7 +37,7 @@ FULLEST_LIST = "lists_max_items"
 _ROOM_OPENS_BEFORE = timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
 
 
-def _evenings(user_id: int) -> Select:
+def _took_place(user_id: int) -> ColumnElement[bool]:
     """Only the evenings that happened: a cancelled one never counts, and at least one member
     other than the host must have taken a seat in the room. A seat outlives the heartbeat, so
     it is the durable trace of someone having come, where ``last_seen_at`` lapses as soon as
@@ -40,11 +51,7 @@ def _evenings(user_id: int) -> Select:
         )
         .exists()
     )
-    return select(MKEvent.scheduled_at, MKEvent.room_opened_at).where(
-        MKEvent.creator_user_id == user_id,
-        MKEvent.status != EventStatus.CANCELLED.value,
-        a_guest_took_a_seat,
-    )
+    return and_(MKEvent.status != EventStatus.CANCELLED.value, a_guest_took_a_seat)
 
 
 # One row per step, holding its moment, or nothing when it is not known for certain. Evenings and
@@ -58,7 +65,7 @@ _STEPS: dict[str, Callable[[int], Select]] = {
     # Erased as they get old: the first one there is not the first one sent.
     "chat_messages": lambda user_id: select(null().label("unknown")).where(ChatMessage.user_id == user_id),
     "tickets_created": lambda user_id: select(Ticket.created_at).where(Ticket.user_id == user_id),
-    EVENINGS: _evenings,
+    EVENINGS: lambda user_id: select(MKEvent.id).where(MKEvent.creator_user_id == user_id, _took_place(user_id)),
     # The openings of the Surprise overlay, which its endpoint records in the ledger.
     "surprise_used": lambda user_id: select(XpLedger.created_at).where(
         XpLedger.user_id == user_id, XpLedger.action == "surprise_used",
@@ -89,6 +96,8 @@ async def date_counters(db: AsyncSession, user_id: int, keys: Collection[str]) -
     }
     if EVENINGS in keys:
         moments[EVENINGS] = await _evening_moments(db, user_id)
+    if ACCEPTED_REQUESTS in keys:
+        moments[ACCEPTED_REQUESTS] = known_until(moments[ACCEPTED_REQUESTS], await _taken_back_since(db, user_id))
     if not moments.keys().isdisjoint((REQUESTS, ACCEPTED_REQUESTS)) and await _lost_a_request(db, user_id):
         moments |= {key: [None] * len(moments[key]) for key in (REQUESTS, ACCEPTED_REQUESTS) if key in keys}
     if not {SHARED_LISTS, FULLEST_LIST}.isdisjoint(keys):
@@ -99,12 +108,30 @@ async def date_counters(db: AsyncSession, user_id: int, keys: Collection[str]) -
 
 async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
     """The opening of each room. An evening moved after that keeps the guests it had seated:
-    nothing says which of its dates they came to."""
-    evenings = (await db.execute(_evenings(user_id))).all()
-    return in_order(
-        to_utc(opened) if opened and to_utc(planned) - to_utc(opened) <= _ROOM_OPENS_BEFORE else None
-        for planned, opened in evenings
+    nothing says which of its dates they came to. A room that opened and does not count may have:
+    a guest declines afterwards or erases their account, the host cancels an evening long gone."""
+    counts = _took_place(user_id)
+    evenings = [(to_utc(planned), to_utc(opened), counted) for planned, opened, counted in (await db.execute(
+        select(MKEvent.scheduled_at, MKEvent.room_opened_at, counts)
+        .where(MKEvent.creator_user_id == user_id, or_(MKEvent.room_opened_at.is_not(None), counts))
+    )).all()]
+    moments = in_order(
+        opened if opened and planned - opened <= _ROOM_OPENS_BEFORE else None
+        for planned, opened, counted in evenings if counted
     )
+    return known_until(moments, min((opened for _, opened, counted in evenings if not counted), default=None))
+
+
+async def _taken_back_since(db: AsyncSession, user_id: int) -> datetime | None:
+    """When the first of the requests refused after they had been accepted was made. One asked for
+    again may have been accepted before, too: only its last answer is kept."""
+    return to_utc(await db.scalar(select(func.min(MediaRequest.created_at)).where(
+        MediaRequest.user_id == user_id, MediaRequest.status.not_in(ACCEPTED_REQUEST_STATUSES),
+        or_(
+            MediaRequest.auto_approved.is_(True), MediaRequest.approved_by.is_not(None),
+            MediaRequest.available_at.is_not(None), MediaRequest.retry_count > 0,
+        ),
+    )))
 
 
 async def _lost_a_request(db: AsyncSession, user_id: int) -> bool:

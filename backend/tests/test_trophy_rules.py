@@ -127,7 +127,8 @@ async def test_dates_change_no_value(db_session, history):
         for key in COUNTERS:
             moments = dated.counters[key]
             assert len(moments) == len(counted.counters[key]), key
-            assert moments == [None] * len(moments) or moments == sorted(moments), key
+            known = [moment for moment in moments if moment]
+            assert moments == sorted(known) + [None] * (len(moments) - len(known)), key
 
 
 @contextmanager

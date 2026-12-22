@@ -5,15 +5,20 @@ import pytest
 from sqlalchemy import select, update
 
 from api.stats._activity import BulkDeleteRequest, delete_activities_bulk
+from constants.requests import REQUEST_APPROVED, REQUEST_REJECTED
 from models.playback_stats import (
     PlaybackCompletion,
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from models.portal.event import MKEvent, MKEventInvitation
 from models.portal.profile import UserProfile
+from models.portal.request import MediaRequest
 from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.gdpr_erased import prepare_erasure
+from services.portal.mk_events_crud import cancel_event
+from services.portal.mk_events_members import respond
 from services.portal.trophy_rules import RULES, load_player
 from services.portal.trophy_rules._player import OtherPlay, Others, Title
 from services.stats_aggregator.users_admin import merge_user_stats
@@ -154,6 +159,66 @@ async def test_a_play_erased_from_somebody_else_leaves_no_date_among_the_others(
     await delete_activities_bulk(BulkDeleteRequest(ids=[first]), db_session, boss)
 
     assert await _dates(db_session, alice, "secret_sync") == [None]
+
+
+async def _evening(db, host, guest, at: datetime) -> MKEvent:
+    evening = MKEvent(
+        creator_user_id=host.id, title="Test evening", tmdb_ids=[], scheduled_at=at, room_opened_at=at - timedelta(minutes=10),
+    )
+    db.add(evening)
+    await db.flush()
+    db.add(MKEventInvitation(event_id=evening.id, user_id=guest.id, status="accepted", seat_index=1))
+    await db.commit()
+    return evening
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("afterwards", ["the guest declines", "the host cancels", "the guest erases their account"])
+async def test_an_evening_that_lost_its_guest_leaves_no_date_after_it(db_session, afterwards):
+    """It took place all the same, and the trophy came with it."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    bob, _ = await make_portal_user(db_session, username="bob")
+    carol, _ = await make_portal_user(db_session, username="carol")
+    await _evening(db_session, alice, carol, NOON)
+    second = await _evening(db_session, alice, bob, NOON + DAY)
+    await _evening(db_session, alice, carol, NOON + DAY * 2)
+    opened = [NOON + DAY * n - timedelta(minutes=10) for n in range(3)]
+    assert await _dates(db_session, alice, "events_created") == opened
+
+    if afterwards == "the guest declines":
+        assert "error" not in await respond(db_session, second.id, bob.id, "decline")
+    elif afterwards == "the host cancels":
+        assert "error" not in await cancel_event(db_session, second.id, alice.id)
+    else:
+        await db_session.delete(bob)
+        await db_session.commit()
+
+    assert await _dates(db_session, alice, "events_created") == [opened[0], None]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before", [
+    {"auto_approved": True}, {"approved_by": True}, {"available_at": NOON}, {"retry_count": 1},
+])
+async def test_a_request_refused_once_accepted_leaves_no_date_after_it(db_session, before):
+    alice, _ = await make_portal_user(db_session, username="alice")
+    boss, _ = await make_portal_user(db_session, username="boss", role="admin")
+    if "approved_by" in before:
+        before = {"approved_by": boss.id}
+
+    def request(n: int, status: str, **fields) -> MediaRequest:
+        return MediaRequest(
+            user_id=alice.id, tmdb_id=n, media_type="movie", title="Test Movie", status=status, created_at=NOON + DAY * n, **fields,
+        )
+
+    # One refused at once never counted.
+    db_session.add_all([request(0, REQUEST_REJECTED), *(request(n, REQUEST_APPROVED, auto_approved=True) for n in (1, 3))])
+    await db_session.commit()
+    assert await _dates(db_session, alice, "requests_approved") == [NOON + DAY, NOON + DAY * 3]
+
+    db_session.add(request(2, REQUEST_REJECTED, **before))
+    await db_session.commit()
+    assert await _dates(db_session, alice, "requests_approved") == [NOON + DAY, None]
 
 
 @pytest.mark.parametrize("key", ["secret_sync", "secret_pilot", "secret_lonely"])
