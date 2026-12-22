@@ -13,6 +13,7 @@ from typing import Final
 
 __all__ = [
     "ANNOUNCED_VERSION_SETTING",
+    "ANNOUNCEMENT_MARKS",
     "DUPLICATES_KNOWN_SETTING",
     "FAMILY_ACCOUNT",
     "FAMILY_CHAT",
@@ -136,6 +137,16 @@ DUPLICATES_KNOWN_SETTING: Final[str] = "duplicates.known_groups"
 # Whether the stored health results come from a scan that read the whole library,
 # "true" or not: only those can tell a new problem from one it had missed.
 HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
+
+# Every setting above: how far the members were told, not how the instance is set
+# up. Restoring a backup leaves them alone, or it would all be told again.
+ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
+    LEADERBOARD_RECAP_MONTH_SETTING,
+    LIBRARY_SEEN_INDEX_SETTING,
+    ANNOUNCED_VERSION_SETTING,
+    DUPLICATES_KNOWN_SETTING,
+    HEALTH_BASELINE_SETTING,
+})
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
