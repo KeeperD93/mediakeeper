@@ -11,6 +11,7 @@ process only.
 """
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from math import ceil
@@ -26,8 +27,15 @@ from starlette.routing import Match
 
 from constants.auth import COOKIE_NAME, PORTAL_COOKIE_NAME
 from constants.security import LOGIN_RATE_LIMITED, UNKNOWN_CLIENT_IP
+from core.log_redaction import LogRedactor
+from core.log_text import one_line
 from core.proxy import get_client_ip
 from core.security import decode_access_token
+
+# The longest real path holds a series name: a few hundred characters. A longer one
+# only fills the memory, where each counted path stays for a minute, and the log.
+_MAX_PATH_CHARS = 2000
+_MAX_LOG_CHARS = 300
 
 
 def ip_key(request: Request) -> str:
@@ -73,6 +81,19 @@ limiter = Limiter(key_func=ip_key, default_limits=["120/minute"])
 PER_ITEM_LIMIT = "3600/minute"
 
 
+class _RefusalLogFilter(logging.Filter):
+    """slowapi logs the path of a refused call as the visitor wrote it. Masked before
+    it is cut: half a token would no longer look like one."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        LogRedactor().filter(record)
+        record.msg, record.args = one_line(record.getMessage(), _MAX_LOG_CHARS), None
+        return True
+
+
+logging.getLogger("slowapi").addFilter(_RefusalLogFilter())
+
+
 def _find_endpoint(request: Request) -> Callable | None:
     """The handler the app is about to run, in routers included at any depth.
 
@@ -95,6 +116,8 @@ class GeneralRateLimitMiddleware(BaseHTTPMiddleware):
         # A route also answers with a line feed after its path, and calls are counted
         # by path: left in place, it would double every limit, sign-in included.
         request.scope["path"] = path = request.scope["path"].removesuffix("\n")
+        if len(path) > _MAX_PATH_CHARS:
+            return JSONResponse({"detail": "uri_too_long"}, status_code=414)
         endpoint = _find_endpoint(request)
         if endpoint is None:
             counted = path.startswith("/api/")

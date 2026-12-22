@@ -7,6 +7,7 @@ stayed green: they now go through every declared route.
 from __future__ import annotations
 
 import ast
+import logging
 import re
 
 import pytest
@@ -63,6 +64,11 @@ def _scope(method: str, path: str) -> dict:
 def _general_calls_counted(path: str) -> int:
     item = next(iter(_GENERAL_LIMIT)).limit
     return item.amount - limiter.limiter.get_window_stats(item, _CLIENT_IP, path).remaining
+
+
+def _calls_counted() -> int:
+    """All that the limiter holds, whatever it counted by."""
+    return sum(limiter._storage.storage.values())
 
 
 def test_general_limit_is_120_per_minute():
@@ -152,6 +158,30 @@ async def test_another_spelling_of_the_path_does_not_start_a_new_count(client, m
         assert (await client.request(method, path)).status_code != 429
     for spelling in (path + "%0A", path.replace("api", "%61pi"), path + "?again=1"):
         assert (await client.request(method, spelling)).status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_a_path_too_long_for_any_route_is_refused_uncounted(client):
+    assert (await client.get("/api/" + "a" * 1995)).status_code == 404
+    limiter.reset()
+    refused = await client.get("/api/" + "a" * 1996)
+    assert (refused.status_code, refused.json()) == (414, {"detail": "uri_too_long"})
+    assert refused.headers["X-Frame-Options"] == "DENY"
+    assert _calls_counted() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_refused_path_is_logged_on_one_short_line(client, caplog):
+    token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.sigsigsig"
+    path = f"/api/x%0A2099-01-01 [INFO] forged%1B[31m/{'a' * 150}/{token}/{'a' * 500}"
+    with caplog.at_level(logging.WARNING):
+        for _ in range(121):
+            await client.get(path)
+    [line] = [record.getMessage() for record in caplog.records if record.name == "slowapi"]
+    assert "/api/x 2099-01-01" in line
+    assert line.isprintable()
+    assert len(line) <= 300
+    assert "eyJ" not in line
 
 
 @pytest.mark.asyncio
