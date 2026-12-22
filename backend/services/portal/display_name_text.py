@@ -34,8 +34,23 @@ _BLANKS = frozenset({0x034F, 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0, 0x1D159})
 # Default_Ignorable marks (variation selectors, Mongolian and Khmer ones), drawn as
 # nothing; format characters (Cf) are ignorable too.
 _IGNORABLE_MARKS = ((0x17B4, 0x17B5), (0x180B, 0x180F), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF))
-_ZWNJ, _ZWJ, _EMOJI_STYLE = 0x200C, 0x200D, 0xFE0F
+_ZWNJ, _ZWJ, _TEXT_STYLE, _EMOJI_STYLE = 0x200C, 0x200D, 0xFE0E, 0xFE0F
 _KEYCAP = chr(0x20E3)
+# The emoji that are not in a symbol category (emoji-variation-sequences.txt, Unicode
+# 18.0): double exclamation, exclamation question, wavy dash, part alternation mark,
+# information source, left-right arrow, medium squares, curving arrows. Digits, # and
+# * are left out: they are emoji in a keycap only.
+_EMOJI_NOT_SYMBOLS = frozenset({
+    0x203C, 0x2049, 0x3030, 0x303D, 0x2139, 0x2194,
+    0x25FB, 0x25FC, 0x25FD, 0x25FE, 0x2934, 0x2935,
+})
+# Selectors that pick the drawing of an ideograph (Japanese name variants) or of a
+# Mongolian letter, and the separator of a final Mongolian vowel.
+_IDEOGRAPH = "CJK UNIFIED IDEOGRAPH"
+_IDEOGRAPH_VARIANTS = frozenset({*range(0xFE00, 0xFE03), *range(0xE0100, 0xE01F0)})
+_MONGOLIAN = "MONGOLIAN LETTER"
+_MONGOLIAN_VARIANTS = frozenset({0x180B, 0x180C, 0x180D, 0x180F})
+_MONGOLIAN_VOWEL_SEPARATOR = 0x180E
 _VIRAMA_CLASS = 9
 _SKIN_TONES = range(0x1F3FB, 0x1F400)
 _FLAG, _CANCEL_TAG = 0x1F3F4, 0xE007F
@@ -43,7 +58,7 @@ _TAG_LETTERS = range(0xE0020, 0xE007F)
 # Chinese ideographs and Korean syllables: each character is a whole syllable (the
 # iteration mark repeats the ideograph before it).
 _SYLLABIC = (
-    "CJK UNIFIED IDEOGRAPH", "CJK COMPATIBILITY IDEOGRAPH", "HANGUL SYLLABLE",
+    _IDEOGRAPH, "CJK COMPATIBILITY IDEOGRAPH", "HANGUL SYLLABLE",
     "IDEOGRAPHIC ITERATION MARK",
 )
 # Scripts that write their vowels as signs on a letter: such a sign counts as a
@@ -86,32 +101,54 @@ def display_name_key(name: str) -> str:
     )
 
 
+def _named(ch: str, prefix: str) -> bool:
+    return bool(ch) and unicodedata.name(ch, "").startswith(prefix)
+
+
+def _is_emoji(ch: str) -> bool:
+    return unicodedata.category(ch) in ("So", "Sk") or ord(ch) in _EMOJI_NOT_SYMBOLS
+
+
 def _emoji_ends_at(name: str, i: int) -> bool:
-    """An emoji (So or Sk) ends at ``i``, past its style selector and skin tone."""
+    """An emoji ends at ``i``, past its style selector and skin tone."""
     while i >= 0 and (ord(name[i]) == _EMOJI_STYLE or ord(name[i]) in _SKIN_TONES):
         i -= 1
-    return i >= 0 and unicodedata.category(name[i]) in ("So", "Sk")
+    return i >= 0 and _is_emoji(name[i])
+
+
+def _picks_a_drawing(name: str, i: int) -> bool:
+    """A selector at ``i``, past the first character, that Unicode defines after the
+    character before it: an ideograph, a Mongolian letter, an emoji or a keycap."""
+    cp, before, after = ord(name[i]), name[i - 1], name[i + 1:i + 2]
+    if cp in _IDEOGRAPH_VARIANTS:
+        return _named(before, _IDEOGRAPH)
+    if cp in _MONGOLIAN_VARIANTS:
+        return _named(before, _MONGOLIAN)
+    if cp == _MONGOLIAN_VOWEL_SEPARATOR:
+        return _named(after, _MONGOLIAN) and (
+            _named(before, _MONGOLIAN) or ord(before) in _MONGOLIAN_VARIANTS
+        )
+    if cp == _EMOJI_STYLE and before in "0123456789#*":
+        return after == _KEYCAP
+    return cp in (_TEXT_STYLE, _EMOJI_STYLE) and _emoji_ends_at(name, i - 1)
 
 
 def _shapes_text(name: str, i: int) -> bool:
-    """An invisible character at ``i`` that changes the drawing: a joiner after a
-    virama (RFC 5892, Indic half-forms), ZWNJ between two Arabic letters, ZWJ
-    between two emoji, and the emoji style selector after an emoji or a keycap."""
-    cp = ord(name[i])
-    before = name[i - 1] if i else ""
-    after = name[i + 1] if i + 1 < len(name) else ""
-    if cp == _EMOJI_STYLE:
-        keycap = bool(before) and before in "0123456789#*" and after == _KEYCAP
-        return keycap or (bool(before) and _emoji_ends_at(name, i - 1))
-    if cp not in (_ZWNJ, _ZWJ) or not before:
+    """An invisible character at ``i`` that changes the drawing: a variation selector
+    in its place, a joiner after a virama (RFC 5892, Indic half-forms), ZWNJ between
+    two Arabic letters, ZWJ between two emoji."""
+    if not i:
         return False
+    cp, before, after = ord(name[i]), name[i - 1], name[i + 1:i + 2]
+    if cp not in (_ZWNJ, _ZWJ):
+        return _picks_a_drawing(name, i)
     if unicodedata.combining(before) == _VIRAMA_CLASS:
         return True
     if not after:
         return False
     if cp == _ZWNJ:
         return unicodedata.bidirectional(before) == unicodedata.bidirectional(after) == "AL"
-    return _emoji_ends_at(name, i - 1) and unicodedata.category(after) in ("So", "Sk")
+    return _emoji_ends_at(name, i - 1) and _is_emoji(after)
 
 
 def _flag_tags(name: str) -> set[int]:
