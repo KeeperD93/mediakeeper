@@ -1,14 +1,17 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
+import { resolveScopedError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useConfirm } from '@/composables/useConfirm'
 import { bestSource, doubKey, formatBytes, getDeleteTargets } from '@/utils/duplicates'
 
+// Files per request, so that each one is answered before a proxy gives up on it.
+const DELETE_CHUNK = 20
+
 export function useDuplicates() {
   const { t } = useI18n()
-  const { apiGet, apiFetch, apiPost } = useApi()
+  const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
   const mkConfirm = useConfirm()
 
@@ -22,6 +25,7 @@ export function useDuplicates() {
   const loadingMoreHistory = ref(false)
   const historyStats = ref({ total_deleted: 0, total_bytes_freed: 0 })
   const rules = ref([])
+  const deleting = ref(false)
 
   // Stored client-side until the backend exposes a server-tracked timestamp.
   // TODO: replace with `data.last_detection` from `/api/duplicates` once the
@@ -59,20 +63,29 @@ export function useDuplicates() {
     return formatBytes(total)
   })
 
-  const rulesMatchCount = computed(() => {
-    let count = 0
-    for (const item of activeDuplicates.value) count += getDeleteTargets(item, rules.value).length
-    return count
-  })
+  const rulesTargets = computed(() =>
+    activeDuplicates.value.flatMap(item => {
+      const doomed = getDeleteTargets(item, rules.value)
+      const kept = item.sources.filter(s => !doomed.includes(s))
+      return doomed.map(src => ({ item, src, kept }))
+    }),
+  )
+  const rulesMatchCount = computed(() => rulesTargets.value.length)
   async function applyRules() {
-    let totalDel = 0
-    for (const item of [...activeDuplicates.value]) {
-      const targets = getDeleteTargets(item, rules.value)
-      for (const src of targets) {
-        if (await deleteSource(item, src, true)) totalDel++
-      }
-    }
-    if (totalDel) showToast(t('duplicates.filesDeletedByRules', { count: totalDel }), TOAST_TYPE.OK)
+    // The files counted in the question, whatever the list becomes meanwhile.
+    const targets = rulesTargets.value
+    if (!targets.length) return
+    const count = targets.length
+    const size = formatBytes(targets.reduce((sum, { src }) => sum + (src.size_bytes || 0), 0))
+    const confirmed = await mkConfirm({
+      title: t('common.confirmTitle.delete'),
+      message: t('duplicates.applyRulesConfirm', { count, size }, count),
+      variant: 'danger',
+      confirmLabel: t('common.delete'),
+    })
+    if (!confirmed) return
+    const deleted = await deleteCopies(targets)
+    if (deleted) showToast(t('duplicates.filesDeletedByRules', { count: deleted }), TOAST_TYPE.OK)
   }
 
   let _duplicatesLastLoad = 0
@@ -171,67 +184,84 @@ export function useDuplicates() {
       showToast(t('common.networkError'), TOAST_TYPE.ERR)
     }
   }
-  async function deleteSource(item, src, skipConfirm = false) {
-    if (!skipConfirm) {
-      const ok = await mkConfirm({
-        title: t('common.confirmTitle.delete'),
-        message: `${t('duplicates.deleteFile')}\n${src.path}`,
-        variant: 'danger',
-        confirmLabel: t('common.delete'),
-      })
-      if (!ok) return false
-    }
-    try {
-      const res = await apiFetch('/api/media/delete', {
-        method: 'POST',
-        body: JSON.stringify({ path: src.path }),
-      })
-      const data = await res.json()
-      if (data.error) {
-        console.error('[useDuplicates.deleteSource] backend error', data.error)
-        showToast(t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
-        return false
-      }
+  /**
+   * Delete copies, each with the versions the user was told would stay: the
+   * server checks one of them on the disk first. Resolves to the number deleted.
+   */
+  async function deleteCopies(targets) {
+    let deleted = 0
+    const failures = new Map()
+    const fail = (code, count) => failures.set(code, (failures.get(code) || 0) + count)
+    deleting.value = true
+    for (let i = 0; i < targets.length; i += DELETE_CHUNK) {
+      const chunk = targets.slice(i, i + DELETE_CHUNK)
       try {
-        await apiPost('/api/duplicates/history/add', {
-          entries: [
-            {
-              title: item.title,
-              filename: src.name,
-              size_bytes: src.size_bytes || 0,
-              action: 'deleted',
-            },
-          ],
+        const { results } = await apiPost('/api/duplicates/delete', {
+          copies: chunk.map(({ src, kept }) => ({ path: src.path, kept: kept.map(s => s.path) })),
         })
-      } catch {
-        /* silent: history tracking is best-effort */
+        const done = chunk.filter((_, n) => !results[n].error)
+        results.filter(r => r.error).forEach(r => fail(r.error, 1))
+        deleted += done.length
+        await forgetCopies(done)
+      } catch (e) {
+        console.error('[useDuplicates.deleteCopies]', e)
+        fail(e.message, targets.length - i)
+        break
       }
-      if (!skipConfirm) showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
+    }
+    deleting.value = false
+    for (const [code, count] of failures) {
+      const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
+      showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
+    }
+    return deleted
+  }
+  async function forgetCopies(copies) {
+    if (!copies.length) return
+    for (const { item, src } of copies) {
       item.sources = item.sources.filter(s => s.path !== src.path)
-      if (item.sources.length <= 1)
-        duplicates.value = duplicates.value.filter(d => d.id !== item.id)
       historyStats.value.total_deleted++
       historyStats.value.total_bytes_freed += src.size_bytes || 0
-      return true
+    }
+    duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
+    try {
+      await apiPost('/api/duplicates/history/add', {
+        entries: copies.map(({ item, src }) => ({
+          title: item.title,
+          filename: src.name,
+          size_bytes: src.size_bytes || 0,
+          action: 'deleted',
+        })),
+      })
     } catch {
-      showToast(t('common.networkError'), TOAST_TYPE.ERR)
-      return false
+      /* silent: history tracking is best-effort */
     }
   }
+  async function deleteSource(item, src) {
+    const kept = item.sources.filter(s => s.path !== src.path)
+    const confirmed = await mkConfirm({
+      title: t('common.confirmTitle.delete'),
+      message: `${t('duplicates.deleteFile')}\n${src.path}`,
+      variant: 'danger',
+      confirmLabel: t('common.delete'),
+    })
+    if (!confirmed) return
+    if (await deleteCopies([{ item, src, kept }]))
+      showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
+  }
   async function keepSource(item, keepSrc) {
-    const toDelete = item.sources.filter(s => s.path !== keepSrc.path)
-    if (!toDelete.length) return
+    const targets = item.sources
+      .filter(s => s.path !== keepSrc.path)
+      .map(src => ({ item, src, kept: [keepSrc] }))
+    if (!targets.length) return
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.keepOne'),
-      message: t('duplicates.keepConfirm', { n: toDelete.length }),
+      message: t('duplicates.keepConfirm', { n: targets.length }),
       variant: 'warn',
     })
     if (!confirmed) return
-    let deletedCount = 0
-    for (const src of toDelete) {
-      if (await deleteSource(item, src, true)) deletedCount++
-    }
-    if (deletedCount) showToast(t('duplicates.cleaned', { n: deletedCount }), TOAST_TYPE.OK)
+    const deleted = await deleteCopies(targets)
+    if (deleted) showToast(t('duplicates.cleaned', { n: deleted }), TOAST_TYPE.OK)
   }
   function refresh() {
     loadDuplicates(true)
@@ -247,6 +277,7 @@ export function useDuplicates() {
     loadingMoreHistory,
     historyStats,
     rules,
+    deleting,
     lastDetection,
     activeDuplicates,
     totalReclaimable,

@@ -1,4 +1,4 @@
-/* Narrow-screen overrides (≤ 640px): stack card, compact poster, full-width actions. */
+/* Narrow-screen overrides: stack card, compact poster, full-width actions (≤ 640px), touch targets. */
 @media (max-width: 640px) {
   .cinema-duplicates {
     padding: var(--space-3) var(--space-4) var(--space-4);
@@ -33,5 +33,17 @@
   }
   .cinema-duplicates .cmp-table {
     font-size: var(--text-3xs);
+  }
+}
+
+/* Touch targets: these buttons delete files, a finger must not land on the next one. */
+@media (max-width: 767px) {
+  .cinema-duplicates .doub-btn,
+  .cinema-duplicates .doub-suggest-btn,
+  .cinema-duplicates .doub-compare-btn,
+  .cinema-duplicates .doub-ignore-btn,
+  .cinema-duplicates .doub-keep-btn,
+  .cinema-duplicates .doub-delete-btn {
+    min-height: 44px;
   }
 }

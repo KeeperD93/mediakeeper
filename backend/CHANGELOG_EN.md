@@ -36,6 +36,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — confirming a deletion only deletes the chosen files.
 - Media Manager — a failed move, rename or deletion now says why.
+- Duplicates — the rules ask first; the last version of a title is never deleted.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - Player sheet — the XP history can no longer show a negative total.

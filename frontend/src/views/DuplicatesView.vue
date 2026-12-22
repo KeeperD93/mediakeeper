@@ -24,9 +24,11 @@
             <button
               v-if="activeDuplicates.length && rules.length"
               class="doub-btn doub-btn-accent"
+              :disabled="deleting || !rulesMatchCount"
               @click="applyRules"
             >
-              <Zap class="ic" />
+              <span v-if="deleting" class="mk-spin mk-spin-14" />
+              <Zap v-else class="ic" />
               {{ $t('duplicates.applyRules', { count: rulesMatchCount }) }}
             </button>
           </div>
@@ -118,6 +120,7 @@ const {
   loadingMoreHistory,
   historyStats,
   rules,
+  deleting,
   lastDetection,
   activeDuplicates,
   totalReclaimable,

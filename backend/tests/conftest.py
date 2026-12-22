@@ -3,6 +3,7 @@ Pytest fixtures for MediaKeeper.
 Uses an async in-memory SQLite DB for tests (no PostgreSQL required).
 """
 
+import asyncio
 import os
 import shutil
 import sys
@@ -149,6 +150,15 @@ def _reset_media_categories_cache():
     _cat._categories_cache.clear()
     yield
     _cat._categories_cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_duplicates(monkeypatch):
+    """An empty list of duplicates, and a deletion lock of this test's own:
+    a lock stays bound to the first event loop that waited on it."""
+    from services import duplicates
+    monkeypatch.setattr(duplicates, "_cache", {"items": None, "at": 0.0})
+    monkeypatch.setattr(duplicates, "_deletion_lock", asyncio.Lock())
 
 
 @pytest.fixture(autouse=True)

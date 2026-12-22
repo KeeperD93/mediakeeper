@@ -891,7 +891,17 @@
     "ruleCodec": "Preferred codec",
     "ruleKeepLargest": "Keep the largest",
     "ruleKeepSmallest": "Keep the smallest",
-    "automatic": "Automatic"
+    "automatic": "Automatic",
+    "applyRulesConfirm": "Permanently delete {count} file and free {size}? One version of each title is kept. | Permanently delete {count} files and free {size}? One version of each title is kept.",
+    "notDeleted": "{count} file not deleted. {reason} | {count} files not deleted. {reason}",
+    "errors": {
+      "failed": "Try again in a moment.",
+      "no_other_copy": "No other version exists on the disk: run the detection again.",
+      "copy_not_verified": "MediaKeeper could not check on the disk that another version exists.",
+      "not_found": "No longer on the disk: run the detection again.",
+      "path_not_allowed": "Outside MediaKeeper's media folders.",
+      "delete_failed": "Check the access rights."
+    }
   },
   "logs": {
     "title": "Logs",

@@ -1,5 +1,3 @@
-import time
-import logging
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -7,18 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
 from core.database import get_db
-from services.emby import get_duplicates
+from services.duplicates import delete_copy, list_duplicates
 from api.auth import get_current_user
 from models.user import User
 from models.ignored_duplicate import IgnoredDoublon
 from models.duplicate_cleanup import DoublonCleanup
 
-logger = logging.getLogger("mediakeeper.api.duplicates")
 router = APIRouter(prefix="/api/duplicates", tags=["duplicates"])
-
-_duplicates_cache: list | None = None
-_duplicates_cache_ts: float = 0
-_DUPLICATES_TTL = 300
 
 
 @router.get("")
@@ -27,14 +20,27 @@ async def fetch_duplicates(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    global _duplicates_cache, _duplicates_cache_ts
-    now = time.monotonic()
-    if not force and _duplicates_cache is not None and (now - _duplicates_cache_ts) < _DUPLICATES_TTL:
-        return _duplicates_cache
-    result = await get_duplicates(db)
-    _duplicates_cache = result
-    _duplicates_cache_ts = now
-    return result
+    return await list_duplicates(db, force)
+
+
+class DuplicateCopy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=4096)
+    # The versions the user was told would stay: one of them must be on the disk.
+    kept: list[Annotated[str, Field(max_length=4096)]] = Field(min_length=1, max_length=1000)
+
+
+class DeleteCopiesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    copies: list[DuplicateCopy] = Field(min_length=1, max_length=100)
+
+
+@router.post("/delete")
+async def delete_copies(req: DeleteCopiesRequest, _: User = Depends(get_current_user)):
+    """Delete copies one by one, each only if another version of the title remains.
+
+    One result per copy, in the order received: ``success`` or an ``error`` code."""
+    return {"results": [await delete_copy(copy.path, copy.kept) for copy in req.copies]}
 
 
 @router.get("/count")
@@ -43,12 +49,7 @@ async def count_duplicates(
     _: User = Depends(get_current_user),
 ):
     """Return the number of non-ignored duplicates."""
-    global _duplicates_cache, _duplicates_cache_ts
-    now = time.monotonic()
-    if _duplicates_cache is None or (now - _duplicates_cache_ts) >= _DUPLICATES_TTL:
-        _duplicates_cache = await get_duplicates(db)
-        _duplicates_cache_ts = now
-    all_duplicates = _duplicates_cache if isinstance(_duplicates_cache, list) else []
+    all_duplicates = await list_duplicates(db)
     # Fetch the ignored keys
     ignored_res = await db.execute(select(IgnoredDoublon.doublon_key))
     ignored_keys = {r[0] for r in ignored_res.all()}

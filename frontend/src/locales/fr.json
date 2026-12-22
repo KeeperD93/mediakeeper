@@ -891,7 +891,17 @@
     "ruleCodec": "Codec préféré",
     "ruleKeepLargest": "Garder le plus gros",
     "ruleKeepSmallest": "Garder le plus petit",
-    "automatic": "Automatique"
+    "automatic": "Automatique",
+    "applyRulesConfirm": "Supprimer définitivement {count} fichier et libérer {size} ? Une version de chaque titre est gardée. | Supprimer définitivement {count} fichiers et libérer {size} ? Une version de chaque titre est gardée.",
+    "notDeleted": "{count} fichier non supprimé. {reason} | {count} fichiers non supprimés. {reason}",
+    "errors": {
+      "failed": "Réessayez dans un instant.",
+      "no_other_copy": "Aucune autre version n'existe sur le disque : relancez la détection.",
+      "copy_not_verified": "MediaKeeper n'a pas pu vérifier sur le disque qu'une autre version existe.",
+      "not_found": "Plus présent sur le disque : relancez la détection.",
+      "path_not_allowed": "Hors des dossiers de médias de MediaKeeper.",
+      "delete_failed": "Vérifiez les droits d'accès."
+    }
   },
   "logs": {
     "title": "Journaux",
