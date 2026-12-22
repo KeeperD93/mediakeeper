@@ -7,9 +7,25 @@ import pytest
 
 from models.portal.event import InvitationStatus, MKEvent, MKEventInvitation
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.mk_events_chat import list_messages, post_message
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 LOGIN = "carol-sign-in"
+
+
+async def _evening(db, host_id: int) -> MKEvent:
+    event = MKEvent(
+        creator_user_id=host_id, title="Movie Night", kind="private",
+        tmdb_ids=[{"tmdb_id": 12345, "media_type": "movie", "title": "Test Movie"}],
+        scheduled_at=datetime.now(UTC),
+    )
+    db.add(event)
+    await db.flush()
+    db.add(MKEventInvitation(
+        event_id=event.id, user_id=host_id, status=InvitationStatus.ACCEPTED.value,
+    ))
+    await db.commit()
+    return event
 
 
 @pytest.mark.parametrize("lang", ["fr", "en"])
@@ -25,17 +41,7 @@ async def test_a_message_sent_reads_as_the_list_serves_it(
     carol, _ = await make_portal_user(
         db_session, username=LOGIN, display_name=name, must_set=must_set, role=role,
     )
-    event = MKEvent(
-        creator_user_id=carol.id, title="Movie Night", kind="private",
-        tmdb_ids=[{"tmdb_id": 12345, "media_type": "movie", "title": "Test Movie"}],
-        scheduled_at=datetime.now(UTC),
-    )
-    db_session.add(event)
-    await db_session.flush()
-    db_session.add(MKEventInvitation(
-        event_id=event.id, user_id=carol.id, status=InvitationStatus.ACCEPTED.value,
-    ))
-    await db_session.commit()
+    event = await _evening(db_session, carol.id)
     client.cookies.set(PORTAL_COOKIE, portal_token(LOGIN))
     chat, reader = f"/api/portal/events/rooms/{event.id}/messages", {"x-mk-locale": lang}
 
@@ -46,3 +52,14 @@ async def test_a_message_sent_reads_as_the_list_serves_it(
     assert listed.json()["items"] == [sent.json()]
     assert sent.json()["username"] == (generate_pseudo(carol.id, lang) if must_set else "Carol")
     assert sent.json()["badge"] == badge
+
+
+async def test_a_long_evening_still_shows_its_last_messages(db_session):
+    carol, _ = await make_portal_user(db_session, username="carol", display_name="Carol")
+    event = await _evening(db_session, carol.id)
+    for n in range(1, 6):
+        await post_message(db_session, event.id, carol.id, f"Hello {n}")
+
+    items = (await list_messages(db_session, event.id, carol.id, limit=3))["items"]
+
+    assert [m["content"] for m in items] == ["Hello 3", "Hello 4", "Hello 5"]

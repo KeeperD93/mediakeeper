@@ -47,6 +47,7 @@ async def list_messages(
     *,
     lang: str = "fr",
 ) -> dict:
+    """The last ``limit`` messages of the room, the oldest first."""
     if user_id is not None:
         event = (await db.execute(
             select(MKEvent).where(MKEvent.id == event_id)
@@ -74,10 +75,10 @@ async def list_messages(
         .join(User, User.id == MKEventMessage.user_id, isouter=True)
         .join(UserProfile, UserProfile.user_id == User.id, isouter=True)
         .where(MKEventMessage.event_id == event_id)
-        .order_by(MKEventMessage.sent_at.asc())
+        .order_by(MKEventMessage.sent_at.desc(), MKEventMessage.id.desc())
         .limit(limit)
     )).all()
-    return {"items": [_serialize(*row, lang) for row in rows]}
+    return {"items": [_serialize(*row, lang) for row in reversed(rows)]}
 
 
 async def post_message(

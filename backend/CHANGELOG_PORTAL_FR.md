@@ -113,6 +113,7 @@ utilisateurs.
 - Soirées ciné — annulée pendant que tu y es assis : la salle le dit et se ferme.
 - Soirées ciné — salle pleine : tu es prévenu, puis assis dès qu'une place se libère.
 - Soirées ciné — chat de la salle : ton message porte aussitôt ton pseudo, plus « moi ».
+- Soirées ciné — chat de la salle : les messages continuent de s'afficher après le 200e.
 - Soirées ciné — le bandeau annonce chaque soirée à son tour, et s'arrête derrière une fenêtre.
 - Soirées ciné — retiré d'une soirée privée, tu ne la vois plus au calendrier ; la cloche te le dit.
 - Soirées ciné — ouvrir la salle sans avoir accepté affiche la soirée, avec son bouton « Accepter ».
