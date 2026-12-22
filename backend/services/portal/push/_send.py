@@ -11,6 +11,7 @@ short non-secret id for the logs, and a capped wait on a Retry-After.
 import asyncio
 import json
 import logging
+import time
 
 import httpx
 
@@ -40,6 +41,9 @@ logger = logging.getLogger("mediakeeper.portal.push")
 # away: its row is dropped rather than retried.
 _GONE_STATUSES = frozenset({404, 410})
 _OK_STATUSES = frozenset({200, 201, 202})
+
+# When a push service last took a message from here, on the monotonic clock.
+_last_taken = float("-inf")
 
 
 def _serialize(payload: dict) -> bytes:
@@ -106,7 +110,7 @@ async def send_to_device(
         logger.error("[PUSH] No contact set and no portal origin: refusing to send")
         return FAILED
 
-    reached = False
+    started = time.monotonic()
     try:
         async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
             try:
@@ -114,15 +118,15 @@ async def send_to_device(
             except UnsafeOutboundURL as exc:
                 logger.warning("[PUSH] Refused the address of %s: %s", log_id, exc)
                 return FAILED
-            reached = True
             return await _seal_and_post(
                 endpoint, body, p256dh=p256dh, auth=auth, keys=keys,
                 expires_in=expires_in, log_id=log_id,
             )
     except TimeoutError:
         logger.warning("[PUSH] Gave up on %s after %.0f s", log_id, SEND_TIMEOUT_SECONDS)
-        # A name that would not resolve says as much of our own network.
-        return TIMED_OUT if reached else FAILED
+        # Whatever it hung on, its name included, this may be our own network: only
+        # another message going through meanwhile says that it is not.
+        return TIMED_OUT if _last_taken > started else FAILED
 
 
 async def _seal_and_post(
@@ -154,6 +158,7 @@ async def _deliver_once(
     endpoint: str, sealed: bytes, headers: dict[str, str], log_id: str
 ) -> tuple[str | None, float]:
     """One POST. Returns its outcome, or ``None`` and the wait when asked to retry."""
+    global _last_taken
     try:
         # The status line is all that counts: the body is left unread, being of
         # any size, and no push service sends its sender elsewhere.
@@ -168,6 +173,7 @@ async def _deliver_once(
         return FAILED, 0.0
 
     if status in _OK_STATUSES:
+        _last_taken = time.monotonic()
         return SENT, 0.0
     if status in _GONE_STATUSES:
         logger.info("[PUSH] %s is gone (%d)", log_id, status)

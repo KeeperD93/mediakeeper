@@ -62,13 +62,14 @@ SEND_TIMEOUT_SECONDS: Final[float] = 10.0
 SENDS_AT_ONCE: Final[int] = 20
 SENDS_AT_ONCE_PER_ACCOUNT: Final[int] = 5
 DEVICES_PER_ACCOUNT: Final[int] = 10
-# Timed out this many times in a row, a device is left alone for a while.
+# Timed out this many times in a row, while others were getting their messages, a
+# device is left alone for a while.
 TIMEOUTS_BEFORE_ASIDE: Final[int] = 3
 ASIDE_SECONDS: Final[int] = 3600
 
 # What one delivery came to. ``GONE`` means the device unsubscribed or the
 # browser was uninstalled: its row is dropped. ``RETRY`` is a temporary refusal.
-# ``TIMED_OUT`` is a service that was reached and never finished answering.
+# ``TIMED_OUT`` came to nothing in time while another message went through.
 SENT: Final[str] = "sent"
 GONE: Final[str] = "gone"
 RETRY: Final[str] = "retry"

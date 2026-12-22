@@ -146,6 +146,22 @@ async def test_a_message_taken_starts_the_count_over(db_session, admin_user):
 
 
 @pytest.mark.asyncio
+async def test_what_a_device_did_counts_for_one_account_only(db_session, admin_user, make_user):
+    """The next one signed in on a shared computer starts afresh; signing in again does not."""
+    alice = await make_user("alice", role="viewer")
+    await _save(db_session, admin_user.id)
+    await _record(db_session, *[TIMED_OUT] * TIMEOUTS_BEFORE_ASIDE)
+
+    await _save(db_session, admin_user.id)
+    assert not await _is_ready(db_session, admin_user.id)
+
+    await _save(db_session, alice.id)
+    assert await _is_ready(db_session, alice.id)
+    await _record(db_session, TIMED_OUT)
+    assert await _is_ready(db_session, alice.id)
+
+
+@pytest.mark.asyncio
 async def test_a_plain_refusal_sets_nothing_aside(db_session, admin_user):
     await _save(db_session, admin_user.id)
 

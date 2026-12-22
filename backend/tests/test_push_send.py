@@ -3,6 +3,7 @@ to send in the first place."""
 import asyncio
 import time
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -238,7 +239,7 @@ async def _byte_by_byte(writer, opening: bytes) -> None:
     ("opening", "expected"),
     [
         # Never done with its headers: every byte starts a client's own timeout over.
-        (b"HTTP/1.1 201 Created\r\nX-Slow: ", TIMED_OUT),
+        (b"HTTP/1.1 201 Created\r\nX-Slow: ", FAILED),
         # Has said what counts: the endless body is nobody's business.
         (b"HTTP/1.1 201 Created\r\nContent-Length: 1000000\r\n\r\n", SENT),
     ],
@@ -266,23 +267,49 @@ async def test_waiting_to_try_again_counts_in_the_time_of_a_send(monkeypatch, de
         [_FakeResponse(429, {"Retry-After": "5"})], device_key=device_key, keys=keys
     )
 
-    assert outcome == TIMED_OUT
+    assert outcome == FAILED
     assert len(captured) == 1
 
 
 @pytest.mark.asyncio
-async def test_a_name_that_does_not_resolve_in_time_is_not_held_against_the_device(
-    monkeypatch, device_key, keys
+@pytest.mark.parametrize("hangs_on", ["its-name", "its-answer"])
+@pytest.mark.parametrize(
+    ("meanwhile", "expected"),
+    # Nobody else gets a message either: our own network may well be what is down.
+    [(201, TIMED_OUT), (500, FAILED), (None, FAILED)],
+    ids=["another-goes-through", "another-is-refused", "nothing-else-sent"],
+)
+async def test_a_device_is_at_fault_only_while_the_others_get_their_messages(
+    monkeypatch, device_key, keys, hangs_on, meanwhile, expected
 ):
-    async def never(_host):
-        await asyncio.sleep(60)
+    async def resolve(host):
+        if (hangs_on, host) == ("its-name", "slow.example.net"):
+            await asyncio.sleep(60)
+        return ["8.8.8.8"]
 
-    monkeypatch.setattr("core.url_safety.resolve_host", never)
+    @asynccontextmanager
+    async def stream(_method, url, **_kwargs):
+        if "slow" in url:
+            await asyncio.sleep(60)
+        yield _FakeResponse(meanwhile)
+
+    monkeypatch.setattr("core.url_safety.resolve_host", resolve)
     monkeypatch.setattr(sending, "SEND_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(sending, "get_external_client", lambda: SimpleNamespace(stream=stream))
 
-    outcome, _ = await _send([], device_key=device_key, keys=keys)
+    async def send(endpoint):
+        return await send_to_device(
+            endpoint, p256dh=device_key, auth=AUTH, payload={"title": "x"}, keys=keys
+        )
 
-    assert outcome == FAILED
+    # One that went through before says nothing of now.
+    monkeypatch.setattr(sending, "_last_taken", time.monotonic())
+    slow = asyncio.create_task(send("https://slow.example.net/push/a"))
+    await asyncio.sleep(0.05)
+    if meanwhile:
+        await send(ENDPOINT)
+
+    assert await slow == expected
 
 
 @pytest.mark.asyncio

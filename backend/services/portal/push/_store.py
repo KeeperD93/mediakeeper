@@ -57,11 +57,17 @@ async def save_device(
             await db.flush()
     except IntegrityError:
         # Another tab, or another account on the same browser, already holds
-        # this address: take it over rather than pile a duplicate on it.
+        # this address: take it over rather than pile a duplicate on it. What it
+        # came to under another account is not held against this one.
+        same = PushSubscription.user_id == user_id
         await db.execute(
             update(PushSubscription)
             .where(PushSubscription.endpoint == endpoint)
-            .values(user_id=user_id, p256dh=p256dh, auth=auth, device_label=label)
+            .values(
+                user_id=user_id, p256dh=p256dh, auth=auth, device_label=label,
+                timeouts=case((same, PushSubscription.timeouts), else_=0),
+                aside_until=case((same, PushSubscription.aside_until), else_=None),
+            )
             .execution_options(synchronize_session="fetch")
         )
     await _keep_the_latest(db, user_id, endpoint)

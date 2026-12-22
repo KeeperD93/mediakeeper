@@ -1,6 +1,11 @@
 """Unit tests for core.url_safety — persistence guard + SSRF helpers."""
 from __future__ import annotations
 
+import asyncio
+import socket
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from core.url_safety import (
@@ -8,6 +13,7 @@ from core.url_safety import (
     is_allowed_image_url,
     is_discord_webhook_url,
     is_private_address,
+    resolve_host,
     safe_url,
     validate_outbound_url,
 )
@@ -347,6 +353,38 @@ async def test_validate_rejects_dns_failure(monkeypatch):
     with pytest.raises(UnsafeOutboundURL) as exc:
         await validate_outbound_url("https://nx.example.invalid/")
     assert exc.value.reason == "dns_resolution_failed"
+
+
+@pytest.mark.asyncio
+async def test_validate_rejects_a_name_that_cannot_be_one():
+    """Two dots in a row: refused like a name that does not exist."""
+    with pytest.raises(UnsafeOutboundURL) as exc:
+        await validate_outbound_url("https://push..example.test/x")
+    assert exc.value.reason == "dns_resolution_failed"
+
+
+@pytest.mark.asyncio
+async def test_names_that_never_answer_keep_nobody_else_waiting(monkeypatch):
+    """Neither the files and the rest, which run on the threads of the loop, nor other names."""
+    release, stuck = threading.Event(), 60
+
+    def lookup(host, *_args):
+        if host.startswith("slow"):
+            release.wait(10)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
+    slow = [asyncio.create_task(resolve_host(f"slow{n}.example.test")) for n in range(stuck)]
+    try:
+        await asyncio.sleep(0)
+        async with asyncio.timeout(2):
+            assert await asyncio.to_thread(int) == 0
+            assert await resolve_host("push.example.test") == ["8.8.8.8"]
+        assert not any(task.done() for task in slow)
+    finally:
+        release.set()
+        await asyncio.gather(*slow)
 
 
 @pytest.mark.asyncio
