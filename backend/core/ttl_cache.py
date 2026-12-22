@@ -20,27 +20,31 @@ from typing import Any, Awaitable, Callable
 
 
 class TTLCache:
-    def __init__(self, ttl_seconds: float):
+    """``empty_ttl_seconds`` shortens the life of an empty value, where it can also
+    mean that computing it failed."""
+
+    def __init__(self, ttl_seconds: float, *, empty_ttl_seconds: float | None = None):
         self.ttl = float(ttl_seconds)
-        self._data: dict[str, tuple[float, Any]] = {}
+        self.empty_ttl = self.ttl if empty_ttl_seconds is None else empty_ttl_seconds
+        self._data: dict[str, tuple[float, Any]] = {}  # key -> (expires at, value)
         self._lock = asyncio.Lock()
         self._generation = 0
 
     async def get_or_set(
         self, key: str, factory: Callable[[], Awaitable[Any]],
     ) -> Any:
-        now = time.monotonic()
         entry = self._data.get(key)
-        if entry is not None and (now - entry[0]) < self.ttl:
+        if entry is not None and time.monotonic() < entry[0]:
             return entry[1]
         async with self._lock:
             entry = self._data.get(key)
-            if entry is not None and (time.monotonic() - entry[0]) < self.ttl:
+            if entry is not None and time.monotonic() < entry[0]:
                 return entry[1]
             generation = self._generation
             value = await factory()
             if generation == self._generation:
-                self._data[key] = (time.monotonic(), value)
+                ttl = self.ttl if value else self.empty_ttl
+                self._data[key] = (time.monotonic() + ttl, value)
             return value
 
     def invalidate(self, key: str | None = None) -> None:
@@ -50,6 +54,10 @@ class TTLCache:
         else:
             self._data.pop(key, None)
 
+
+# A TMDB call that failed comes back as an empty list. Long enough to spare TMDB
+# during an outage, short enough for the row to come back soon after it.
+_EMPTY_LIST_TTL_SEC = 60
 
 _list_caches: list[TTLCache] = []
 
@@ -73,7 +81,7 @@ def cached_tmdb_list(ttl_seconds: float = 900):
     provider_id / media_type but not on the calling user or session.
     """
     def deco(fn: Callable[..., Awaitable[Any]]):
-        cache = TTLCache(ttl_seconds)
+        cache = TTLCache(ttl_seconds, empty_ttl_seconds=_EMPTY_LIST_TTL_SEC)
         _list_caches.append(cache)
         name = getattr(fn, "__qualname__", fn.__name__)
 

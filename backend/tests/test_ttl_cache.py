@@ -1,5 +1,6 @@
 """The in-memory cache behind the TMDB lists: what an invalidation must never leave behind."""
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -61,3 +62,43 @@ async def test_clearing_the_lists_reaches_every_decorated_function():
     await second(None)
 
     assert calls == ["first", "second", "first", "second"]
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """The cache's clock, moved by hand."""
+    now = [1000.0]
+    monkeypatch.setattr("core.ttl_cache.time", SimpleNamespace(monotonic=lambda: now[0]))
+    return now
+
+
+async def test_a_list_left_empty_by_a_failure_is_asked_again_after_a_minute(clock):
+    answers = [[], ["Test Movie"]]
+
+    @cached_tmdb_list(6 * 60 * 60)
+    async def awards(_db):
+        return answers.pop(0)
+
+    assert await awards(None) == []
+    clock[0] += 59
+    assert await awards(None) == []  # an outage does not turn every visit into a call
+    clock[0] += 2
+    assert await awards(None) == ["Test Movie"]
+    clock[0] += 6 * 60 * 60 - 1
+    assert await awards(None) == ["Test Movie"]
+
+
+async def test_an_empty_value_lives_as_long_as_any_other_by_default(clock):
+    cache, calls = TTLCache(600), []
+
+    async def nothing():
+        calls.append(1)
+        return frozenset()
+
+    await cache.get_or_set("k", nothing)
+    clock[0] += 599
+    await cache.get_or_set("k", nothing)
+    assert len(calls) == 1
+    clock[0] += 2
+    await cache.get_or_set("k", nothing)
+    assert len(calls) == 2
