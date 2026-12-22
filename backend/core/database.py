@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from urllib.parse import urlparse, quote
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 # Connection URL construction.
 # Priority:
@@ -56,3 +56,12 @@ async def get_db():
     """FastAPI dependency: provides a DB session."""
     async with AsyncSessionLocal() as session:
         yield session
+
+
+async def release_connection(db: AsyncSession) -> None:
+    """Hand the connection back before answering with a file or a stream.
+
+    The session of ``get_db`` stays open until the last byte is sent, at the pace
+    of whoever reads: fifteen slow readers would hold every connection there is.
+    """
+    await db.close()

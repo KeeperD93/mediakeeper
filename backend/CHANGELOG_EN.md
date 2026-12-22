@@ -72,6 +72,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
 - Portal — Events: replying to an invitation from a deleted host no longer fails.
+- Portal — trailers, pictures and downloads read slowly no longer block the app.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
