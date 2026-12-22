@@ -46,6 +46,13 @@ def link_folder(link: Path, folder: Path) -> None:
         link.symlink_to(folder, target_is_directory=True)
 
 
+def start_again() -> None:
+    """What the start of the application does of the copies cut short, seen through to the end."""
+    for thread in media_manager.clear_interrupted_copies():
+        thread.join(10)
+        assert not thread.is_alive()
+
+
 def files_left(folder: Path) -> dict[str, str]:
     """Every file under a folder, hidden ones included: what a test about losses looks at."""
     return {

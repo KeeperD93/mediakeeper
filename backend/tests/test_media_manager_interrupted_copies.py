@@ -1,18 +1,22 @@
 """A copy between two volumes cut short by a brutal stop is cleared at the next start."""
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
+from core import app_startup
 from services import media_manager
 from services.media_manager import _scratch
 from services.media_manager._copies import state_of
-from tests._media_helpers import files_left, single_media_root, write_file
+from tests._media_helpers import files_left, single_media_root, start_again, write_file
 
 _BACKEND = Path(__file__).resolve().parents[1]
 
@@ -60,7 +64,7 @@ def test_a_copy_killed_half_way_loses_nothing_and_is_cleared_at_the_next_start(r
     assert before.items() < left.items()
     assert all(name.startswith("Movies/.mediakeeper-") for name in left.keys() - before.keys())
 
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert files_left(root) == before
     assert os.listdir(root / "Movies") == ["Test Movie.mkv"]
@@ -87,7 +91,7 @@ def test_the_next_start_keeps_the_only_copy_left(root):
     _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
     source.unlink()
 
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert files_left(root) == {
         "Movies/Test Movie.mkv": "old", "Movies/Test Movie (MediaKeeper).mkv": "whole film",
@@ -100,7 +104,7 @@ def test_the_next_start_erases_a_copy_whose_source_is_whole(root):
     (root / "Movies").mkdir()
     _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
 
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert files_left(root) == {"Downloads/Test Movie.mkv": "whole film"}
     assert os.listdir(root / "Movies") == []
@@ -112,7 +116,7 @@ def test_an_unreadable_note_does_not_stop_the_others(root):
     _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
     (_scratch._NOTES_DIR / ".a").write_text("not a note")
 
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert os.listdir(root / "Movies") == []
     assert os.listdir(_scratch._NOTES_DIR) == [".a"]
@@ -125,7 +129,7 @@ def test_a_note_never_removes_anything_but_a_scratch_folder(root, tmp_path):
     _note("Test Movie.mkv", movie)
     _note(name, tmp_path / "outside" / name)
 
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert movie.exists()
     assert (tmp_path / "outside" / name / "content").exists()
@@ -135,11 +139,11 @@ def test_a_note_waits_for_a_volume_that_is_not_there(root):
     name = f".mediakeeper-{'0' * 32}.part"
     note = _note(name, root / "Unplugged" / name)
 
-    media_manager.clear_interrupted_copies()
+    start_again()
     assert note.exists()
 
     write_file(root / "Unplugged" / name / "content", "half a copy")
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert not note.exists()
     assert os.listdir(root / "Unplugged") == []
@@ -155,11 +159,39 @@ def test_a_volume_that_leaves_during_the_copy_is_cleared_once_back(root):
     (root / "elsewhere").rename(root / "Unplugged")
     assert len(files_left(root)) == 3
 
-    media_manager.clear_interrupted_copies()
+    start_again()
 
     assert os.listdir(root / "Unplugged") == []
 
 
 def test_starting_without_any_note_is_fine(root):
-    media_manager.clear_interrupted_copies()
+    start_again()
     assert not _scratch._NOTES_DIR.exists()
+
+
+@pytest.mark.asyncio
+async def test_a_share_that_no_longer_answers_does_not_keep_the_application_from_starting(root, monkeypatch):
+    name = f".mediakeeper-{'0' * 32}.part"
+    note = _note(name, root / "Share" / name)
+    for step in ("init_clients", "init_db", "apply_runtime_settings", "prime_watchlist_cache", "close_clients"):
+        monkeypatch.setattr(app_startup, step, AsyncMock())
+    monkeypatch.setattr(app_startup, "rotate_logs_if_needed", lambda: None)
+    monkeypatch.setattr(app_startup, "engine", AsyncMock())
+    monkeypatch.setattr(app_startup, "_db_ready", True)
+    monkeypatch.setattr(app_startup, "_PROCESS_ROLE", "web")
+    asked, answers = threading.Event(), threading.Event()
+    lexists = os.path.lexists
+
+    def mute(path):
+        if root / "Share" in Path(path).parents:
+            asked.set()
+            answers.wait(20)
+        return lexists(path)
+
+    monkeypatch.setattr(os.path, "lexists", mute)
+    try:
+        async with asyncio.timeout(10), app_startup.lifespan(None):
+            assert await asyncio.to_thread(asked.wait, 5)
+            assert note.exists()
+    finally:
+        answers.set()

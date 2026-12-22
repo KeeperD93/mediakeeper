@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
+from threading import Thread
 from uuid import uuid4
 
 from services.path_config import DATA_ROOT
@@ -69,26 +70,34 @@ def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
     _discard(copy)
 
 
-def clear_interrupted_copies() -> None:
+def clear_interrupted_copies() -> list[Thread]:
     """Settle what the copies cut short by a brutal stop left behind.
 
-    Only for the start of the application, when none of its copies can be running.
+    To be called as the application starts: the notes are listed at once, before
+    a copy of this run can add its own. Each is settled in a thread of its own,
+    which a share that no longer answers may hold for ever, and nothing else.
     """
     try:
         notes = list(_NOTES_DIR.iterdir())
     except FileNotFoundError:
-        return
+        return []
     except OSError:
         logger.warning("[MOVE] Notes of the interrupted copies unreadable", exc_info=True)
-        return
-    for note in notes:
-        try:
-            _settle(note)
-        except Exception:  # one of them must not keep the others from being settled
-            logger.exception("[MOVE] Interrupted copy left for the next start: %r", note.name)
+        return []
+    threads = [Thread(target=_settle, args=(note,), daemon=True) for note in notes]
+    for thread in threads:
+        thread.start()
+    return threads
 
 
 def _settle(note: Path) -> None:
+    try:
+        _settle_or_raise(note)
+    except Exception:
+        logger.exception("[MOVE] Interrupted copy left for the next start: %r", note.name)
+
+
+def _settle_or_raise(note: Path) -> None:
     told = json.loads(note.read_bytes())
     scratch = _ensure_within_media_roots(told["scratch"])
     if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):

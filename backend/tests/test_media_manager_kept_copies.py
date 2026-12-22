@@ -1,0 +1,150 @@
+"""A source that changes or goes away during its copy takes nothing with it.
+
+What was copied may be all that is left: it is kept where one can see it, and
+nothing that landed meanwhile is erased or replaced.
+"""
+from __future__ import annotations
+
+import errno
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from services import media_manager
+from services.media_manager import _scratch
+from tests._media_helpers import files_left, start_again, write_file
+from tests._media_volumes import MOVES, during_the_copy, root, two_volumes  # noqa: F401 -- fixtures
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_a_source_replaced_during_the_copy_stays(root, two_volumes, during_the_copy):
+    """The old version leaves for an archive while a newer one takes its place."""
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "old version")
+    during_the_copy(lambda: movie.write_text("new version, only copy"))
+
+    result = await media_manager.move_file(str(movie), str(root / "Movies"))
+
+    assert result == {"error": "source_changed"}
+    assert files_left(root) == {
+        "Downloads/Test Movie.mkv": "new version, only copy", "Movies/Test Movie.mkv": "old version",
+    }
+
+
+async def test_an_episode_dropped_into_a_folder_during_its_copy_stays(root, two_volumes, during_the_copy):
+    show = root / "Downloads" / "Test Show"
+    write_file(show / "E01.mkv", "episode 1")
+    during_the_copy(lambda: write_file(show / "E02.mkv", "episode 2, only copy"))
+
+    result = await media_manager.move_file(str(show), str(root / "Movies"))
+
+    assert result == {"error": "source_changed"}
+    assert files_left(root) == {
+        "Downloads/Test Show/E01.mkv": "episode 1",
+        "Downloads/Test Show/E02.mkv": "episode 2, only copy",
+        "Movies/Test Show/E01.mkv": "episode 1",
+    }
+
+
+@pytest.mark.parametrize("move", MOVES)
+async def test_a_film_that_leaves_during_its_copy_is_kept(root, two_volumes, during_the_copy, move):
+    """A torrent client cleaning up: the copy is all that is left."""
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "whole film")
+    during_the_copy(movie.unlink)
+
+    assert await move(str(movie), str(root / "Movies")) == {"error": "source_changed"}
+
+    assert files_left(root) == {"Movies/Test Movie.mkv": "whole film"}
+    assert os.listdir(root / "Movies") == ["Test Movie.mkv"]
+
+
+async def test_a_kept_copy_never_takes_the_place_of_the_old_file(root, two_volumes, during_the_copy):
+    """Agreed or not: with the source gone, nobody can compare the two any more."""
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "new")
+    write_file(root / "Movies" / "Test Movie.mkv", "old")
+    write_file(root / "Movies" / "Test Movie (MediaKeeper).mkv", "kept before")
+    during_the_copy(movie.unlink)
+
+    result = await media_manager.move_file_overwrite(str(movie), str(root / "Movies"))
+
+    assert result == {"error": "copy_set_aside"}
+    assert files_left(root) == {
+        "Movies/Test Movie.mkv": "old",
+        "Movies/Test Movie (MediaKeeper).mkv": "kept before",
+        "Movies/Test Movie (MediaKeeper 2).mkv": "new",
+    }
+
+
+async def test_a_season_that_leaves_during_its_copy_keeps_its_whole_episodes(root, two_volumes, monkeypatch):
+    season = root / "Downloads" / "Test.Show.S01"
+    for n in (1, 2, 3):
+        write_file(season / f"E0{n}.mkv", f"episode {n}")
+    write_file(season / "@eaDir" / "thumb.jpg", "written again by the system")
+    copy = shutil.copyfile
+
+    def cleaned_up_at_the_second(src, dst, **options):
+        if Path(src).name != "E02.mkv":
+            return copy(src, dst, **options)
+        Path(dst).write_text("epi")
+        shutil.rmtree(season)
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(shutil, "copyfile", cleaned_up_at_the_second)
+    result = await media_manager.move_file(str(season), str(root / "Movies"))
+
+    assert result == {"error": "source_changed"}
+    left = files_left(root / "Movies")
+    left.pop("Test.Show.S01/@eaDir/thumb.jpg", None)
+    assert left == {"Test.Show.S01/E01.mkv": "episode 1"}
+    assert os.listdir(root / "Movies") == ["Test.Show.S01"]
+
+
+async def test_a_copy_that_cannot_be_kept_in_sight_is_not_erased(root, two_volumes, during_the_copy, monkeypatch):
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "whole film")
+    during_the_copy(movie.unlink)
+
+    def refused(*_args, **_how):
+        raise OSError(errno.EIO, "Input/output error")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(_scratch, "_put_in_place", refused)
+        assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "move_failed"}
+    assert "whole film" in files_left(root).values()
+
+    start_again()
+
+    assert files_left(root) == {"Movies/Test Movie.mkv": "whole film"}
+
+
+async def test_a_long_name_leaves_room_for_the_mark(root, two_volumes, during_the_copy):
+    name = "é" * 120 + ".mkv"  # 244 bytes on Linux
+    movie = write_file(root / "Downloads" / name, "new")
+    write_file(root / "Movies" / name, "old")
+    during_the_copy(movie.unlink)
+
+    result = await media_manager.move_file_overwrite(str(movie), str(root / "Movies"))
+
+    assert result == {"error": "copy_set_aside"}
+    assert sorted(files_left(root).values()) == ["new", "old"]
+    assert all(len(kept.encode()) <= 255 for kept in os.listdir(root / "Movies"))
+
+
+async def test_what_lands_after_the_copy_is_not_removed_with_the_source(root, two_volumes, monkeypatch):
+    show = root / "Downloads" / "Test Show"
+    write_file(show / "E01.mkv", "episode 1")
+    rename = os.replace
+
+    def rename_then_land(src, dst):
+        rename(src, dst)
+        write_file(show / "E02.mkv", "episode 2, only copy")
+
+    monkeypatch.setattr(os, "replace", rename_then_land)
+    result = await media_manager.move_file(str(show), str(root / "Movies"))
+
+    assert result == {"error": "source_kept"}
+    assert files_left(root) == {
+        "Downloads/Test Show/E02.mkv": "episode 2, only copy",
+        "Movies/Test Show/E01.mkv": "episode 1",
+    }
