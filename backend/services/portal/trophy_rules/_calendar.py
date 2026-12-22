@@ -147,14 +147,13 @@ def _moments_of(player: Player, days: Iterable[date]) -> list[datetime]:
 def _streak(player: Player, days: Collection[date]) -> Progress:
     """The run in progress and, once a zone is chosen, the best one: its tiers stay earned.
 
-    Before that nothing changes: a tier is final, and these are not its days yet.
+    Before that nothing changes: a tier is final, and these are not its days yet. The dates come
+    from the best one all the same, as each length was given the first time it was reached.
     """
     today = to_local(player.now, player.zone).date()
-    record = record_days((day for day in days if day <= today), player.paused_days)
-    return Progress(
-        _moments_of(player, current_run(days, today, player.paused_days)),
-        _moments_of(player, record) if zone_is_chosen(player.zone) else (),
-    )
+    record = _moments_of(player, record_days((day for day in days if day <= today), player.paused_days))
+    run = current_run(days, today, player.paused_days)
+    return Progress(record[:len(run)], record if zone_is_chosen(player.zone) else ())
 
 
 def watched_days(player: Player) -> Progress:
