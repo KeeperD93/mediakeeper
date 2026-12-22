@@ -85,7 +85,7 @@ async def test_portal_login_emby_branch_rotates_csrf_cookie(raw_client, db_sessi
     await db_session.refresh(profile)
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
             "token": "rq-rotate-token",
             "user": user,

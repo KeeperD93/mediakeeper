@@ -83,7 +83,7 @@ async def test_portal_admin_success_logs_user_id_not_username(
 async def test_portal_login_failure_keeps_username_clear(client, caplog):
     """Failure on the portal-login Emby branch keeps the username clear."""
     with patch(
-        "api.auth.login.authenticate_emby_user", new=AsyncMock(return_value=None)
+        "api.auth._media_server.authenticate_emby_user", new=AsyncMock(return_value=None)
     ), caplog.at_level(logging.WARNING, logger="mediakeeper.api.auth"):
         resp = await client.post(
             "/api/auth/portal-login",

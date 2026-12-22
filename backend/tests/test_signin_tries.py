@@ -37,7 +37,7 @@ def members(make_user, db_session):
         return sessions.get(username.lower()) if password == RIGHT else None
 
     emby = AsyncMock(side_effect=_emby)
-    with patch("api.auth.login.authenticate_emby_user", new=emby), patch(
+    with patch("api.auth._media_server.authenticate_emby_user", new=emby), patch(
         "api.auth._portal.get_unread_news", new=AsyncMock(return_value=[]),
     ):
         yield _add, emby
@@ -153,7 +153,7 @@ async def test_an_emby_success_neither_counts_nor_clears_the_admin_misses(client
     async def _emby(db, username, password):
         return emby_session if password == RIGHT else None
 
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(side_effect=_emby)):
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(side_effect=_emby)):
         codes = [await _sign_in(client, "admin", p) for p in (WRONG, WRONG)]
         emby = await client.post("/api/auth/portal-login", json={"username": "admin", "password": RIGHT})
         codes += [emby.status_code, await _sign_in(client, "admin", WRONG)]

@@ -122,7 +122,7 @@ async def test_portal_login_emby_user_redirects_to_portal(client, db_session):
     await db_session.refresh(profile)
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
             "token": "rq-test-token",
             "user": user,
@@ -170,7 +170,7 @@ async def test_portal_login_emby_user_sets_csrf_cookie(raw_client, db_session):
     assert raw_client.cookies.get("mk_csrf") is None
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
             "token": "rq-csrf-token",
             "user": user,
@@ -215,7 +215,7 @@ async def test_portal_login_admin_allowlisted_user_can_fallback_to_emby(client, 
     await db_session.refresh(profile)
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
             "token": "rq-admin-emby-token",
             "user": user,
@@ -260,7 +260,7 @@ async def test_portal_login_emby_user_tolerates_post_login_service_failures(clie
     await db_session.refresh(profile)
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
             "token": "rq-safe-token",
             "user": user,
@@ -313,7 +313,7 @@ async def test_portal_login_emby_user_survives_xp_rollback(client, db_session):
         return None
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
             "token": "rq-xp-token",
             "user": user,
@@ -377,7 +377,7 @@ async def test_portal_login_refuses_member_during_maintenance(client, db_session
     await db_session.commit()
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={"token": "rq-x", "user": user, "profile": None}),
     ):
         resp = await client.post("/api/auth/portal-login", json={

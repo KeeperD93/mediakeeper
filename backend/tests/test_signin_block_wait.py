@@ -37,7 +37,7 @@ async def _refusal_headers(db_session, scope: str = "portal") -> dict:
 @pytest.mark.asyncio
 async def test_a_failed_tries_block_answers_with_its_wait(client, path):
     """Stored without a time zone by the test database, read back as UTC."""
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(return_value=None)):
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(return_value=None)):
         for _ in range(3):
             resp = await client.post(path, json={"username": "member-a", "password": "Wrong-Synthetic-1!"})
             assert resp.status_code == 401

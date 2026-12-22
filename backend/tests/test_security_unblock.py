@@ -41,7 +41,7 @@ def member(make_user, db_session):
     async def _emby(db, username, password):
         return sessions.get(username.lower()) if password == RIGHT else None
 
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(side_effect=_emby)), patch(
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(side_effect=_emby)), patch(
         "api.auth._portal.get_unread_news", new=AsyncMock(return_value=[]),
     ):
         yield _add

@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.auth import BACKOFFICE_FORBIDDEN
 from constants.security import (
     ACCOUNT_DISABLED,
-    ACCOUNT_NOT_LINKED,
     INVALID_CREDENTIALS,
     LOGIN_RATE_LIMITED,
     UNKNOWN_CLIENT_IP,
@@ -27,17 +26,12 @@ from core.security import (
     verify_password,
 )
 from models.user import User
-from services.portal.emby_auth import (
-    AccountInactive,
-    AccountNotLinked,
-    MediaServerUnavailable,
-    authenticate_emby_user,
-)
 from services.portal.maintenance import is_maintenance_enabled
 from services.portal.profiles import resolve_admin_identity, serialize_profile
 
 from ._cookies import _set_portal_jwt_cookie, _set_jwt_cookie
 from ._csrf import rotate_csrf_cookie
+from ._media_server import open_media_server_session
 from ._portal import (
     _count_refused_try,
     _finish_sign_in,
@@ -216,60 +210,18 @@ async def portal_login(
             username,
         )
 
-    # A refused try at an admin's local password counts in the admin scope, which
-    # only a local success clears: knowing the Emby password must not reset it.
-    # A listed name with no account counts there too, at the same bcrypt time
-    # (dummy hash), so neither the delay nor the blocks tell whether it exists.
-    # An imported account has no local password, only its Emby one to protect.
+    # An imported account has no local password, only its Emby one to protect. A
+    # listed name with no account is guessed at like an admin's, at the same bcrypt
+    # time (dummy hash): neither the delay nor the blocks tell whether it exists.
     imported = admin_listed and is_external_auth_only_password(
         user.hashed_password if user else _DUMMY_PASSWORD_HASH
     )
-    local_password_guessed = admin_listed and not imported
-    failure_scope = "admin" if local_password_guessed else "portal"
-
-    async def count_local_guess(*, on_address: bool = False) -> None:
-        # Accepted by the media server or not, the password was not the admin's own:
-        # uncounted, a namesake there could try any number of them by changing theirs.
-        # Accepted, it only counts on the name: at that address, nobody guessed wrong.
-        if local_password_guessed:
-            await _count_refused_try(
-                db, client_ip, tracking_username, "admin", user_agent, on_address=on_address,
-            )
-
-    try:
-        # Only callers falling into the Emby cascade face portal blocks.
-        await ensure_not_blocked(db, client_ip, tracking_username, "portal")
-    except HTTPException:
-        await count_local_guess(on_address=True)
-        raise
-
-    try:
-        portal_session = await authenticate_emby_user(db, username, req.password)
-    except AccountInactive as exc:
-        await count_local_guess()
-        logger.warning("[PORTAL_LOGIN] Inactive account for user=%r from %s", username, client_ip)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_DISABLED) from exc
-    except AccountNotLinked as exc:
-        await count_local_guess()
-        logger.warning("[PORTAL_LOGIN] Unlinked account for user=%r from %s", username, client_ip)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_NOT_LINKED) from exc
-    except MediaServerUnavailable as exc:
-        if not local_password_guessed:
-            logger.warning("[PORTAL_LOGIN] %s for user=%r from %s", exc.code, username, client_ip)
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.code) from exc
-        # The local password was wrong, and no media server vouched for this try.
-        portal_session = None
-    if not portal_session:
-        await _count_refused_try(db, client_ip, tracking_username, failure_scope, user_agent)
-        logger.warning("[PORTAL_LOGIN] Requests failure for user=%r from %s", username, client_ip)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=INVALID_CREDENTIALS,
-        )
+    portal_session = await open_media_server_session(
+        db, username, req.password, user,
+        admin_guessed=admin_listed and not imported, client_ip=client_ip, user_agent=user_agent,
+    )
 
     portal_user = portal_session["user"]
-    if user is None or portal_user.id != user.id:
-        await count_local_guess()
     # The media server may know this account by another name: its blocks still apply.
     for scope in ("admin", "portal"):
         await ensure_not_blocked(db, client_ip, portal_user.username.lower(), scope)
