@@ -107,7 +107,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 - **Four-layer pattern** — split work between:
   - **Component** (Vue SFC) — presentation, props, events, scoped style
   - **Composable** (`use*.js`) — reusable logic + shared state
-  - **`useApi`** — the only HTTP boundary (handles JWT refresh, CSRF, 401 redirect). Never call `fetch()` directly from a component.
+  - **`useApi`** — the only HTTP boundary (handles JWT refresh, CSRF, 401 redirect). Never call `fetch()` directly from a component. `npm run api:check`, also run by CI, fails when an address or its method does not exist on the server; it needs the backend dependencies in the environment that `python` points to.
   - **Constants** (`frontend/src/constants/*.js`) — every shared string (status, slug, event name)
 - **Vue scoped CSS** — when extracting styles from a component into `assets/styles/...`, prefix every selector with the component's root class (e.g. `.pt-help-…`) to simulate scoping. Tokens-only values.
 - **Icons** — single source `lucide-vue-next`; no inline `<svg>` or hand-drawn `<path>` for an icon already exposed by Lucide.

@@ -107,7 +107,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 - **Pattern à quatre couches** — répartissez le travail entre :
   - **Composant** (Vue SFC) — présentation, props, events, style scoped
   - **Composable** (`use*.js`) — logique réutilisable + état partagé
-  - **`useApi`** — l'unique frontière HTTP (gère refresh JWT, CSRF, redirection 401). Ne jamais appeler `fetch()` directement depuis un composant.
+  - **`useApi`** — l'unique frontière HTTP (gère refresh JWT, CSRF, redirection 401). Ne jamais appeler `fetch()` directement depuis un composant. `npm run api:check`, aussi lancé par la CI, échoue quand une adresse ou sa méthode n'existe pas sur le serveur ; il lui faut les dépendances du backend dans l'environnement vers lequel pointe `python`.
   - **Constantes** (`frontend/src/constants/*.js`) — chaque chaîne partagée (statut, slug, nom d'événement)
 - **Vue scoped CSS** — quand vous extrayez des styles d'un composant vers `assets/styles/...`, préfixez chaque sélecteur avec la classe racine du composant (par ex. `.pt-help-…`) pour simuler le scoping. Valeurs uniquement par tokens.
 - **Icônes** — source unique `lucide-vue-next` ; pas de `<svg>` inline ni de `<path>` à la main pour une icône déjà exposée par Lucide.
