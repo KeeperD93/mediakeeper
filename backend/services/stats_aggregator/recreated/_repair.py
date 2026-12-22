@@ -60,15 +60,23 @@ async def _history_rows(db: AsyncSession) -> list:
 
 async def _series_moves(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str]) -> list[dict]:
     """The plays taking the new id of a recreated series, by the id they had: those about to be
-    relinked, and every other that bears the same. The name proves nothing: a namesake keeps
-    its own id, and a play without one stays without."""
-    moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+    relinked, and every other that bears the same once most of its episodes are. One episode
+    proves little of the others, since two series of one name can share a title. The name proves
+    nothing: a namesake keeps its own id, and a play without one stays without."""
+    spellings: dict[str, list[str]] = defaultdict(list)
     for name, new_id in series_ids.items():
+        spellings[new_id].append(name)
+    moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+    for new_id, names in spellings.items():
         plays = (await db.execute(
             select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_id)
-            .where(PlaybackSession.series_name == name).order_by(PlaybackSession.id)
+            .where(PlaybackSession.series_name.in_(names)).order_by(PlaybackSession.id)
         )).all()
-        replaced = {play.series_id for play in plays if play.item_id in pairs} - {None}
+        episodes: dict[str, set[str]] = defaultdict(set)
+        for play in plays:
+            if play.series_id:
+                episodes[play.series_id].add(play.item_id)
+        replaced = {old for old, items in episodes.items() if 2 * len(items & pairs.keys()) > len(items)}
         for play in plays:
             if play.series_id != new_id and (play.item_id in pairs or play.series_id in replaced):
                 moves[play.series_id, new_id].append(play.id)
