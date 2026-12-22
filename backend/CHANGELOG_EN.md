@@ -56,6 +56,7 @@ This section intentionally has no date so it is not shown to users.
 - Debug tools — "Run recheck" also counts trophies granted before an error.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
+- Security — the limit on requests per visitor protects the whole site again.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.

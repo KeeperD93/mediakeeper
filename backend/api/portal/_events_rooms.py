@@ -371,7 +371,11 @@ async def advance_self_mk_room(
 
 
 @router.get("/rooms/{event_id}/messages")
+# Every viewer's page asks 35 times a minute (chat and seat bubbles): counted by
+# address, four of them at home would pass the default. Same number, per member.
+@limiter.limit("120/minute", key_func=portal_user_or_ip_key)
 async def list_mk_messages(
+    request: Request,
     event_id: int,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),

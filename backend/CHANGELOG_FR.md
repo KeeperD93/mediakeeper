@@ -56,6 +56,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Outils de debug — « Lancer la vérification » compte aussi les trophées accordés avant une erreur.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
+- Sécurité — la limite de demandes par visiteur protège de nouveau tout le site.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.

@@ -12,12 +12,17 @@ process only.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from math import ceil
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
+from fastapi.routing import iter_route_contexts
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import _should_exempt, sync_check_limits
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.routing import Match
 
 from constants.auth import COOKIE_NAME, PORTAL_COOKIE_NAME
 from constants.security import LOGIN_RATE_LIMITED, UNKNOWN_CLIENT_IP
@@ -62,6 +67,44 @@ def portal_user_or_ip_key(request: Request) -> str:
 
 
 limiter = Limiter(key_func=ip_key, default_limits=["120/minute"])
+
+# For the admin routes a screen calls once per selected item, back to back: a season
+# to rename or a batch of duplicates to delete passes the default long before its end.
+PER_ITEM_LIMIT = "3600/minute"
+
+
+def _find_endpoint(request: Request) -> Callable | None:
+    """The handler the app is about to run, in routers included at any depth.
+
+    slowapi's own lookup reads ``app.routes`` only, where FastAPI keeps an
+    included router as a single entry without a handler."""
+    for route in iter_route_contexts(request.app.routes):
+        match, _ = route.matches(request.scope)
+        if match == Match.FULL:
+            return route.endpoint
+    return None
+
+
+class GeneralRateLimitMiddleware(BaseHTTPMiddleware):
+    """Apply the default limit to every route without a limit of its own.
+
+    An ``/api/`` call whose handler is not found is counted too: a lookup that an
+    upgrade breaks must not lift the limit in silence."""
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        # A route also answers with a line feed after its path, and calls are counted
+        # by path: left in place, it would double every limit, sign-in included.
+        request.scope["path"] = path = request.scope["path"].removesuffix("\n")
+        endpoint = _find_endpoint(request)
+        if endpoint is None:
+            counted = path.startswith("/api/")
+        else:
+            counted = not _should_exempt(limiter, endpoint)
+        if counted:
+            refusal, _ = sync_check_limits(limiter, request, endpoint, request.app)
+            if refusal is not None:
+                return refusal
+        return await call_next(request)
 
 
 def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> Response:
