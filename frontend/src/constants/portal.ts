@@ -18,6 +18,7 @@ export const PORTAL_TAB = Object.freeze({
   ROOM: 'portal-rooms',
   MEDIA_DETAIL: 'portal-media-detail',
   CATEGORY: 'portal-category',
+  SETTINGS: 'portal-settings',
 } as const)
 
 /** Browse page a category route reads, as its `:type` parameter. */

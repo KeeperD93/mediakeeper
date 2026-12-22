@@ -22,6 +22,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — switch: hide titles with no genre at all.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
+- Scheduler — new task: tell a member 30, 7 and 1 day before their access ends.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

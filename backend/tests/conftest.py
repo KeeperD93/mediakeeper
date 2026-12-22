@@ -202,6 +202,14 @@ def _reset_diagnostic_log_sentinels():
 
 
 @pytest.fixture(autouse=True)
+def _no_detached_sign_in_notices(monkeypatch):
+    """Signing in schedules the owner's notices on a session of their own, outside
+    the test database. Only the tests about them put the real ones back."""
+    monkeypatch.setattr("api.auth._portal.announce_sign_in", lambda *_: None)
+    monkeypatch.setattr("api.auth._portal.announce_refused_tries", lambda *_: None)
+
+
+@pytest.fixture(autouse=True)
 def _reset_chat_ws_registries():
     """Empty the chat WebSocket registries between tests, so a socket test that
     fails midway never leaves connections or per-account counts behind."""

@@ -14,6 +14,8 @@ message for it, the choice being read once per notification
 (``services.portal.notification_prefs``).
 """
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select, update
@@ -93,6 +95,38 @@ async def create_many(
     for uid in user_ids:
         queue_for_devices(db, uid, notif_type, payload or {})
     return len(rows)
+
+
+@asynccontextmanager
+async def best_effort(db: AsyncSession, notif_type: str) -> AsyncIterator[None]:
+    """Write a notification alongside an action that matters more than it does.
+
+    The notification rides on the transaction of the action, so it goes out
+    with it and never without it. Whatever breaks inside is logged and undone
+    alone, behind a savepoint: the caller commits as if nothing had happened.
+    """
+    # The caller's own writes go first: a refusal of theirs is theirs to see.
+    await db.flush()
+    try:
+        async with db.begin_nested():
+            yield
+    except Exception as exc:
+        logger.error("[NOTIF] %s could not be written: %s", notif_type, exc)
+
+
+async def told_since(db: AsyncSession, user_id: int, notif_type: str, since: datetime) -> bool:
+    """Whether this account already heard about ``notif_type`` since ``since``."""
+    return (
+        await db.scalar(
+            select(MKNotification.id)
+            .where(
+                MKNotification.user_id == user_id,
+                MKNotification.type == notif_type,
+                MKNotification.created_at >= since,
+            )
+            .limit(1)
+        )
+    ) is not None
 
 
 async def list_for_user(

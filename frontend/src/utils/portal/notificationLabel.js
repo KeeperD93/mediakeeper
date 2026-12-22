@@ -1,17 +1,22 @@
 import {
   Bell,
-  Flame,
-  Medal,
+  CalendarClock,
   Film,
   Flag,
+  Flame,
+  KeyRound,
   ListPlus,
+  Medal,
   Megaphone,
   MessageSquare,
+  MonitorSmartphone,
+  ShieldAlert,
   Sparkles,
   Target,
   TicketCheck,
   TrendingUp,
   Trophy,
+  UserPen,
   Zap,
 } from 'lucide-vue-next'
 import { NOTIF_TYPE } from '@/constants/notifications'
@@ -31,6 +36,11 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
   if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
+  if (type === NOTIF_TYPE.NEW_DEVICE) return MonitorSmartphone
+  if (type === NOTIF_TYPE.SIGN_IN_REFUSED) return ShieldAlert
+  if (type === NOTIF_TYPE.PASSWORD_CHANGED) return KeyRound
+  if (type === NOTIF_TYPE.DISPLAY_NAME_RESET) return UserPen
+  if (type === NOTIF_TYPE.ACCESS_ENDING) return CalendarClock
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -140,6 +150,20 @@ export function labelForNotification(n, t) {
         rank: p.rank ?? '?',
         xp: p.xp == null ? '?' : localizedNumber(p.xp),
       })
+    // A browser the server could not name is told as such, not left blank.
+    case NOTIF_TYPE.NEW_DEVICE:
+      return p.device
+        ? t('portal.notifications.tpl.newDevice', { device: p.device })
+        : t('portal.notifications.tpl.newDeviceUnknown')
+    case NOTIF_TYPE.SIGN_IN_REFUSED:
+      return t('portal.notifications.tpl.signInRefused')
+    case NOTIF_TYPE.PASSWORD_CHANGED:
+      return t('portal.notifications.tpl.passwordChanged')
+    case NOTIF_TYPE.DISPLAY_NAME_RESET:
+      return t('portal.notifications.tpl.displayNameReset')
+    // The date rather than the days left: it stays true however late it is read.
+    case NOTIF_TYPE.ACCESS_ENDING:
+      return t('portal.notifications.tpl.accessEnding', { date: localizedDate(p.ends_at) })
     default:
       return n.type
   }

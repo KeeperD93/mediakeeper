@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Final
 
 __all__ = [
+    "FAMILY_ACCOUNT",
     "FAMILY_LIBRARY",
     "FAMILY_LISTS",
     "FAMILY_ORDER",
@@ -23,9 +24,11 @@ __all__ = [
     "FAMILY_TICKETS",
     "LEADERBOARD_RECAP_MONTH_SETTING",
     "LIBRARY_SEEN_INDEX_SETTING",
+    "NOTIF_ACCESS_ENDING",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
     "NOTIF_CHAT_MESSAGE_REPORTED",
+    "NOTIF_DISPLAY_NAME_RESET",
     "NOTIF_EVENT_ACCEPTED",
     "NOTIF_EVENT_CANCELLED",
     "NOTIF_EVENT_DECLINED",
@@ -40,10 +43,13 @@ __all__ = [
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
     "NOTIF_LIST_ITEM_AVAILABLE",
+    "NOTIF_NEW_DEVICE",
+    "NOTIF_PASSWORD_CHANGED",
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
     "NOTIF_REQUEST_SEASON_AVAILABLE",
+    "NOTIF_SIGN_IN_REFUSED",
     "NOTIF_STREAK_AT_RISK",
     "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
@@ -79,6 +85,11 @@ NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
 NOTIF_REQUEST_SEASON_AVAILABLE: Final[str] = "request_season_available"
 NOTIF_LIST_ITEM_AVAILABLE: Final[str] = "list_item_available"
 NOTIF_FAVORITE_GENRE_ADDED: Final[str] = "favorite_genre_added"
+NOTIF_NEW_DEVICE: Final[str] = "new_device_sign_in"
+NOTIF_SIGN_IN_REFUSED: Final[str] = "sign_in_refused"
+NOTIF_PASSWORD_CHANGED: Final[str] = "password_changed"  # noqa: S105 -- notification slug, not a credential value
+NOTIF_DISPLAY_NAME_RESET: Final[str] = "display_name_reset"
+NOTIF_ACCESS_ENDING: Final[str] = "access_ending"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
@@ -99,6 +110,7 @@ FAMILY_PARTIES: Final[str] = "parties"
 FAMILY_PROGRESS: Final[str] = "progress"
 FAMILY_LISTS: Final[str] = "lists"
 FAMILY_LIBRARY: Final[str] = "library"
+FAMILY_ACCOUNT: Final[str] = "account"
 FAMILY_SERVER: Final[str] = "server"
 FAMILY_STAFF: Final[str] = "staff"
 
@@ -109,6 +121,7 @@ FAMILY_ORDER: Final[tuple[str, ...]] = (
     FAMILY_LISTS,
     FAMILY_LIBRARY,
     FAMILY_PROGRESS,
+    FAMILY_ACCOUNT,
     FAMILY_SERVER,
     FAMILY_STAFF,
 )
@@ -157,6 +170,13 @@ SITUATIONS: Final[dict[str, Situation]] = {
     # Off by default: a genre matches far more titles than a list does, so the
     # member opts in to hearing about the library filling up.
     NOTIF_FAVORITE_GENRE_ADDED: Situation(FAMILY_LIBRARY, default_on=False),
+    # Mandatory: what someone else may be doing to an account, or its end, is
+    # nothing its owner should be able to miss.
+    NOTIF_NEW_DEVICE: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_SIGN_IN_REFUSED: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_PASSWORD_CHANGED: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_DISPLAY_NAME_RESET: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_ACCESS_ENDING: Situation(FAMILY_ACCOUNT, mandatory=True),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),

@@ -37,17 +37,14 @@ from services.portal.profiles import resolve_admin_identity, serialize_profile
 from ._cookies import _set_portal_jwt_cookie, _set_jwt_cookie
 from ._csrf import rotate_csrf_cookie
 from ._portal import (
+    _count_refused_try,
+    _finish_sign_in,
     _safe_get_unread_news_count,
     _safe_serialize_portal_ui_flags,
-    _stamp_login,
     grant_portal_admin_session,
 )
 from ._schemas import LoginRequest
-from services.security import (
-    ensure_not_blocked,
-    record_failure,
-    record_success,
-)
+from services.security import ensure_not_blocked, record_success
 
 # Pre-hashed throwaway password. Verifying an attacker's input against it when
 # the username is unknown makes the failed-login path spend the same bcrypt
@@ -85,7 +82,7 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
     user   = result.scalar_one_or_none()
 
     if not _local_password_ok(req.password, user):
-        await record_failure(db, client_ip, tracking_username, "admin", user_agent)
+        await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
         logger.warning("[LOGIN] Failure for user=%r from %s", req.username, client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -111,8 +108,8 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
     token = create_access_token({"sub": username, "scope": "admin"})
     _set_jwt_cookie(response, token, request)
     rotate_csrf_cookie(response, request)
-    await record_success(db, client_ip, tracking_username, "admin", user_agent)
-    await _stamp_login(db, user_id, client_ip=client_ip, user_agent=user_agent)
+    attempt_id = await record_success(db, client_ip, tracking_username, "admin", user_agent)
+    await _finish_sign_in(db, user_id, attempt_id, client_ip, user_agent)
     # Once authenticated, identify the actor by numeric id rather than
     # username: a successful login no longer needs the PII handle in
     # logs, and an admin can resolve the id from the users table. The
@@ -144,8 +141,8 @@ async def _admin_signed_in(
     _set_jwt_cookie(response, token, request)
     rotate_csrf_cookie(response, request)
     await grant_portal_admin_session(request, response, user, db)
-    await record_success(db, client_ip, tracking_username, "admin", user_agent)
-    await _stamp_login(db, user_id, client_ip=client_ip, user_agent=user_agent)
+    attempt_id = await record_success(db, client_ip, tracking_username, "admin", user_agent)
+    await _finish_sign_in(db, user_id, attempt_id, client_ip, user_agent)
     logger.info("[PORTAL_LOGIN] Admin success for user_id=%s", user_id)
     # Same avatar/level/tier as /auth/me so the topbar rank ring renders on
     # login instead of falling back to bronze until the next /me (page refresh).
@@ -232,7 +229,7 @@ async def portal_login(
         await ensure_not_blocked(db, client_ip, tracking_username, "portal")
     except HTTPException:
         if local_password_guessed:
-            await record_failure(db, client_ip, tracking_username, "admin", user_agent)
+            await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
         raise
 
     try:
@@ -247,7 +244,7 @@ async def portal_login(
         # The local password was wrong, and no media server vouched for this try.
         portal_session = None
     if not portal_session:
-        await record_failure(db, client_ip, tracking_username, failure_scope, user_agent)
+        await _count_refused_try(db, client_ip, tracking_username, failure_scope, user_agent)
         logger.warning("[PORTAL_LOGIN] Requests failure for user=%r from %s", username, client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -270,7 +267,7 @@ async def portal_login(
 
     _set_portal_jwt_cookie(response, portal_session["token"], request)
     rotate_csrf_cookie(response, request)
-    await record_success(db, client_ip, tracking_username, "portal", user_agent)
+    attempt_id = await record_success(db, client_ip, tracking_username, "portal", user_agent)
 
     portal_profile = portal_session["profile"]
     portal_user_id = portal_user.id
@@ -288,7 +285,7 @@ async def portal_login(
         await db.rollback()
 
     # Last: a failed stamp rolls the session back, so nothing is read after it.
-    await _stamp_login(db, portal_user_id, client_ip=client_ip, user_agent=user_agent)
+    await _finish_sign_in(db, portal_user_id, attempt_id, client_ip, user_agent)
     logger.info("[PORTAL_LOGIN] Requests success for user_id=%s", portal_user_id)
     return {
         "success": True,

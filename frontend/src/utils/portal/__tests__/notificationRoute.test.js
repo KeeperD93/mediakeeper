@@ -3,6 +3,7 @@ import { NOTIF_TYPE } from '@/constants/notifications'
 import { routeForNotification } from '@/utils/portal/notificationRoute'
 
 const ticket = { name: 'portal-ticket-detail', params: { id: 9 } }
+const account = { name: 'portal-settings', hash: '#account' }
 
 describe('routeForNotification', () => {
   it.each([
@@ -11,6 +12,11 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.TICKET_RESOLVED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.LIST_COPIED, {}, { name: 'portal-lists' }],
     [NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED, {}, { name: 'portal-lists' }],
+    [NOTIF_TYPE.NEW_DEVICE, { device: 'Firefox · Linux' }, account],
+    [NOTIF_TYPE.SIGN_IN_REFUSED, {}, account],
+    [NOTIF_TYPE.PASSWORD_CHANGED, {}, account],
+    [NOTIF_TYPE.ACCESS_ENDING, { ends_at: '2026-01-31T12:00:00Z' }, account],
+    [NOTIF_TYPE.DISPLAY_NAME_RESET, {}, { name: 'portal-settings', hash: '#identity' }],
   ])('%s leads to its page', (type, payload, route) => {
     expect(routeForNotification({ type, payload })).toEqual(route)
   })

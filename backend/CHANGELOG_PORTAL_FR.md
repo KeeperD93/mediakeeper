@@ -20,6 +20,7 @@ utilisateurs.
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
+- Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Aide — articles de départ aussi en anglais.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.

@@ -1,0 +1,36 @@
+/**
+ * Every situation the bell knows, read with the texts it really ships: a type
+ * without its line would show its raw slug, a misnamed field a blank.
+ */
+import { describe, it, expect } from 'vitest'
+import { Bell } from 'lucide-vue-next'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
+import fr from '@/locales/fr.json'
+import {
+  iconComponentForNotification,
+  labelForNotification,
+} from '@/utils/portal/notificationLabel'
+
+const read = (locale, type, payload) => {
+  const { t } = createI18n({ legacy: false, locale, messages: { fr, en } }).global
+  return labelForNotification({ type, payload }, t)
+}
+
+describe('the lines of the account family', () => {
+  it.each([
+    ['new_device_sign_in', { device: 'Firefox · Linux' }, 'Firefox · Linux'],
+    ['new_device_sign_in', { device: null }, 'non reconnu'],
+    ['sign_in_refused', {}, 'refusées'],
+    ['password_changed', {}, 'mot de passe'],
+    ['display_name_reset', {}, 'pseudo'],
+    ['access_ending', { ends_at: '2026-01-31T12:00:00Z', days_left: 7 }, '2026'],
+  ])('%s reads in both languages, with its own icon', (type, payload, words) => {
+    const line = read('fr', type, payload)
+
+    expect(line).toContain(words)
+    expect(line).not.toMatch(/[{}]|portal\.|Invalid/)
+    expect(read('en', type, payload)).not.toBe(line)
+    expect(iconComponentForNotification(type)).not.toBe(Bell)
+  })
+})

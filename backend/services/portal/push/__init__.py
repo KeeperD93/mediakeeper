@@ -15,6 +15,7 @@ from services.portal.push._crypto import (
 )
 from services.portal.push._dispatch import queue_for_devices, ready_keys
 from services.portal.push._keys import VapidKeys, ensure_keys, read_keys
+from services.portal.push._label import device_label
 from services.portal.push._messages import TEST, message_for
 from services.portal.push._send import send_to_device
 from services.portal.push._store import (
@@ -32,6 +33,7 @@ __all__ = [
     "VapidKeys",
     "b64url_decode",
     "b64url_encode",
+    "device_label",
     "devices_of",
     "drop_gone_device",
     "encrypt_payload",

@@ -11,6 +11,8 @@ const listsPage = () => ({ name: PORTAL_TAB.LISTS })
 // The trophy wall and the level bar live there; neither has a page of its own.
 const ownProfile = () => ({ name: PORTAL_TAB.ME })
 const leaderboard = () => ({ name: PORTAL_TAB.LEADERBOARD })
+const settingsTab = tab => () => ({ name: PORTAL_TAB.SETTINGS, hash: `#${tab}` })
+const accountTab = settingsTab('account')
 
 const ROUTES = Object.freeze({
   [NOTIF_TYPE.REQUEST_APPROVED]: mediaPage,
@@ -36,6 +38,11 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.LEADERBOARD_MONTH]: leaderboard,
   // Told in full by today's digest, on the home page.
   [NOTIF_TYPE.XP_BOOST_STARTED]: () => ({ name: PORTAL_TAB.HOME }),
+  [NOTIF_TYPE.NEW_DEVICE]: accountTab,
+  [NOTIF_TYPE.SIGN_IN_REFUSED]: accountTab,
+  [NOTIF_TYPE.PASSWORD_CHANGED]: accountTab,
+  [NOTIF_TYPE.ACCESS_ENDING]: accountTab,
+  [NOTIF_TYPE.DISPLAY_NAME_RESET]: settingsTab('identity'),
   [NOTIF_TYPE.EVENT_ROOM_OPEN]: p =>
     p.event_id ? { name: PORTAL_TAB.ROOM, params: { id: p.event_id } } : null,
 })

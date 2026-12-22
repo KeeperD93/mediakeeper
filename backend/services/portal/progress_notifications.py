@@ -21,7 +21,6 @@ from constants.notifications import (
     NOTIF_XP_BOOST_STARTED,
 )
 from models.portal.achievement import UserAchievement
-from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.user import User
@@ -136,21 +135,6 @@ async def announce_started_boosts(db: AsyncSession) -> int:
 TOP_RANKS = 3
 
 
-async def _told_since(db: AsyncSession, user_id: int, kind: str, since: datetime) -> bool:
-    """Whether this member already heard about ``kind`` since ``since``."""
-    return (
-        await db.scalar(
-            select(MKNotification.id)
-            .where(
-                MKNotification.user_id == user_id,
-                MKNotification.type == kind,
-                MKNotification.created_at >= since,
-            )
-            .limit(1)
-        )
-    ) is not None
-
-
 async def _month_bounds(db: AsyncSession):
     """Where this month starts and where the one before it did, in the instance's own clock."""
     return period_bounds(LeaderboardPeriod.MONTH, datetime.now(await get_instance_zone(db)))
@@ -166,7 +150,7 @@ async def announce_top3_entries(db: AsyncSession) -> int:
     ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
     told = 0
     for rank, (user_id, _xp) in enumerate(ranking[:TOP_RANKS], start=1):
-        if await _told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
+        if await notifs.told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
             continue
         if await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank}):
             told += 1
@@ -251,7 +235,7 @@ async def warn_streaks_about_to_break(db: AsyncSession) -> int:
         run = current_streak(days, today, paused)
         if run < STREAK_WARNING_FLOOR:
             continue
-        if await _told_since(db, user_id, NOTIF_STREAK_AT_RISK, since):
+        if await notifs.told_since(db, user_id, NOTIF_STREAK_AT_RISK, since):
             continue
         if await notifs.create(db, user_id, NOTIF_STREAK_AT_RISK, {"days": run}):
             told += 1

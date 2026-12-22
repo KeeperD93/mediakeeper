@@ -138,20 +138,21 @@ async def record_success(
     username: str | None,
     scope: str,
     user_agent: str | None = None,
-) -> None:
+) -> int:
     """Log a successful sign-in: the name's recent failures in this scope stop counting.
 
     Keyed on the name and the scope only: someone else signing in from the same
     address never clears a victim's failures, and an Emby success never clears
-    the admin password's.
+    the admin password's. Returns the id of the logged row.
     """
-    db.add(SecurityAttempt(
+    attempt = SecurityAttempt(
         ip=ip,
         username=username,
         scope=scope,
         success=1,
         user_agent=(user_agent or "")[:300] or None,
-    ))
+    )
+    db.add(attempt)
     if username:
         await db.execute(
             update(SecurityAttempt)
@@ -160,6 +161,7 @@ async def record_success(
             .execution_options(synchronize_session="fetch")
         )
     await db.commit()
+    return attempt.id
 
 
 async def _auto_block(
@@ -247,8 +249,11 @@ async def record_failure(
     username: str | None,
     scope: str,
     user_agent: str | None = None,
-) -> None:
-    """Log a failed attempt, then decide whether to alert or auto-block."""
+) -> bool:
+    """Log a failed attempt, then decide whether to alert or auto-block.
+
+    Returns whether it got the name blocked, somebody's or not.
+    """
     await _record_failed_attempt(db, ip, username, scope, user_agent)
     ip_failures = await _count_recent_ip_failures(db, ip, scope)
     username_failures = await _count_recent_username_failures(db, username, scope)
@@ -260,7 +265,8 @@ async def record_failure(
             scope=scope,
             reason_suffix="ip",
         )
-    if username and username_failures >= FAIL_BLOCK_THRESHOLD:
+    name_blocked = bool(username) and username_failures >= FAIL_BLOCK_THRESHOLD
+    if name_blocked:
         await _auto_block(
             db,
             ip=None,
@@ -269,6 +275,7 @@ async def record_failure(
             reason_suffix="username",
         )
     await _maybe_alert(db, ip, username, scope, ip_failures, username_failures)
+    return name_blocked
 
 
 async def purge_old_attempts(db: AsyncSession) -> int:

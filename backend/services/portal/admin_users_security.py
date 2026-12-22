@@ -21,12 +21,14 @@ from typing import Any
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_DISPLAY_NAME_RESET, NOTIF_PASSWORD_CHANGED
 from core.pagination import build_cursor_response, decode_cursor
 from core.security import hash_password
 from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.login_history import UserLoginHistory
 from services.portal import daily_digest as dd_svc
+from services.portal import notifications as notifs
 
 from .admin_users_audit import record_audit
 from .admin_users_constants import (
@@ -78,6 +80,8 @@ async def reset_local_password(
         user_agent=user_agent,
         commit=False,
     )
+    async with notifs.best_effort(db, NOTIF_PASSWORD_CHANGED):
+        await notifs.create(db, user.id, NOTIF_PASSWORD_CHANGED)
     await db.commit()
     return {"ok": True, "password": new_password, "must_change_password": True}
 
@@ -124,6 +128,9 @@ async def reset_display_name(
     user-facing patch path: when ``display_name_must_set`` is true, the
     lock check is skipped (see ``services.portal.display_name_rules``).
     """
+    # Locked and read again: of two clicks at once, one tells the member.
+    await db.refresh(profile, attribute_names=["display_name_must_set"], with_for_update=True)
+    already_owed = profile.display_name_must_set
     profile.display_name_must_set = True
     db.add(profile)
     await record_audit(
@@ -135,6 +142,9 @@ async def reset_display_name(
         user_agent=user_agent,
         commit=False,
     )
+    if not already_owed and profile.user_id != admin_user_id:
+        async with notifs.best_effort(db, NOTIF_DISPLAY_NAME_RESET):
+            await notifs.create(db, profile.user_id, NOTIF_DISPLAY_NAME_RESET)
     await db.commit()
     dd_svc.clear_cache()  # the digest podiums show a reset member under their provisional pseudo
     return {"ok": True}
