@@ -12,6 +12,7 @@ from constants.notifications import (
     NOTIF_NEW_REQUEST,
 )
 from models.ignored_duplicate import IgnoredDoublon
+from models.portal.profile import UserProfile
 from models.portal.request import RequestQuota
 from services.emby import library
 from services.portal import admin_users_expiration
@@ -23,6 +24,7 @@ from services.portal.requests_status import update_request_status
 from services.portal.staff_notifications import tell_new_duplicates
 from services.scheduler import _handlers
 from services.settings import set_setting
+from tests._adult_marks_helpers import add_mark
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
 
@@ -80,6 +82,23 @@ async def test_a_refused_try_tells_nothing_and_a_new_ask_after_a_no_does(db_sess
     await create_request(db_session, team["alice"], MOVIE)
 
     assert len(await told(db_session, NOTIF_NEW_REQUEST)) == 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hides, refusal, told_of_it", [
+    (True, "adult_content_hidden", []),
+    (False, None, ["owner", "helper"]),
+])
+async def test_a_title_refused_as_adult_tells_nobody(db_session, team, hides, refusal, told_of_it):
+    await add_mark(db_session, MOVIE["tmdb_id"])
+    await db_session.execute(
+        update(UserProfile).where(UserProfile.user_id == team["alice"]).values(hide_adult=hides)
+    )
+
+    result = await create_request(db_session, team["alice"], MOVIE)
+
+    assert result.get("error") == refusal
+    assert await _readers(db_session, NOTIF_NEW_REQUEST) == [team[name] for name in told_of_it]
 
 
 @pytest.mark.asyncio

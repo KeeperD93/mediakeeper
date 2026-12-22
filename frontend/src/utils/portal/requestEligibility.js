@@ -11,3 +11,13 @@ export function canRequest(status, availability) {
   if (!status || status === REQUEST_STATUS.REJECTED) return true
   return status === REQUEST_STATUS.AVAILABLE && availability !== AVAILABILITY.FULL
 }
+
+/**
+ * Code of the refusal the server would answer for an adult title, '' when this
+ * viewer may request it: the admin setting comes first, then their own choice.
+ */
+export function adultRefusal({ isAdult, isAdmin, allowAdultRequests, hideAdult }) {
+  if (!isAdult || isAdmin) return ''
+  if (!allowAdultRequests) return 'adult_requests_disabled'
+  return hideAdult ? 'adult_content_hidden' : ''
+}

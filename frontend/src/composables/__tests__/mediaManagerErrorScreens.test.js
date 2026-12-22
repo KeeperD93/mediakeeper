@@ -12,14 +12,15 @@ import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import * as state from '@/composables/mediaManagerState'
 import {
   addCategory,
-  deleteFile,
   removeCategory,
   reorderCategories,
 } from '@/composables/mediaManagerNavigation'
+import { deleteFile } from '@/composables/mediaManagerDelete'
 import { _execMoveFiles, dropOnCat } from '@/composables/mediaManagerMove'
-import { createMoveFolder, execRenameFolder } from '@/composables/mediaManagerMoveModal'
+import { createMoveFolder } from '@/composables/mediaManagerMoveModal'
+import { execRenameFolder } from '@/composables/mediaManagerRenameFolder'
 import { execFolderOrganize } from '@/composables/mediaManagerFolderModal'
-import { execRename } from '@/composables/mediaManagerRename'
+import { execRename, startRename } from '@/composables/mediaManagerRename'
 import { useMMFileListUI } from '@/composables/useMMFileListUI'
 import { useToast } from '@/composables/useToast'
 
@@ -114,18 +115,23 @@ describe('media manager — a failure the server explains', () => {
       { error: 'unknown_category' },
       fr.common.apiError.unknown_category,
       () => {
-        state.dragFileIdx.value = 0
+        state.dragSources.value = [FILE]
         return dropOnCat('series')
       },
     ],
-    ['a deletion', 'delete', { error: 'not_found' }, TEXTS.not_found, () => deleteFile(0)],
+    [
+      'a deletion',
+      'delete-batch',
+      { results: [{ error: 'not_found' }] },
+      TEXTS.not_found,
+      () => deleteFile(FILE),
+    ],
     [
       'a deletion the disk refuses',
-      'delete',
-      { detail: 'delete_failed' },
+      'delete-batch',
+      { results: [{ error: 'delete_failed' }] },
       TEXTS.delete_failed,
-      () => deleteFile(0),
-      500,
+      () => deleteFile(FILE),
     ],
     [
       'a new tab',
@@ -169,8 +175,7 @@ describe('media manager — a failure the server explains', () => {
       { error: 'destination_exists' },
       TEXTS.destination_exists,
       () => {
-        state.subPath.value = 'Test Folder'
-        state.renameFolderCurrent.value = 'Test Folder'
+        state.renameFolderTarget.value = { cat: 'films', sub: 'Test Folder' }
         state.renameFolderValue.value = 'Other Folder'
         return execRenameFolder()
       },
@@ -181,7 +186,7 @@ describe('media manager — a failure the server explains', () => {
       { error: 'destination_exists_merge_failed', merge_error: 'partial_merge_failed' },
       TEXTS.destination_exists_merge_failed,
       () => {
-        state.subPath.value = 'Test Folder'
+        state.folderTarget.value = { cat: 'films', sub: 'Test Folder' }
         state.folderSeriesName.value = 'Other Folder'
         return execFolderOrganize()
       },
@@ -196,6 +201,7 @@ describe('media manager — a failure the server explains', () => {
   it('a batch rename, in the list of errors', async () => {
     answer('rename-batch', [{ error: 'destination_exists' }])
     state.newNames.value = [{ path: FILE.path, oldName: FILE.name, name: 'Test Movie (2024).mkv' }]
+    startRename()
     await execRename()
     expect(state.renameErrors.value.map(e => e.reason)).toEqual([TEXTS.destination_exists])
   })
@@ -216,7 +222,7 @@ describe('media manager — a failure the server explains', () => {
       },
       { global: { plugins: [i18n] } },
     )
-    ui.inlineRename.value = { show: true, file: FILE, idx: 0, value: 'test movie.mkv' }
+    ui.inlineRename.value = { show: true, file: FILE, value: 'test movie.mkv' }
     await ui.submitInlineRename()
     expect(errorToasts()).toEqual([TEXTS.self_merge_refused])
   })

@@ -85,6 +85,14 @@ export function useMMRenamePanelUI({ rightListRef, newNames }) {
     selectedNew.value = new Set()
   }
 
+  // The names after the one taken out move up, the highlighted ones with them.
+  function deleteOne(i, removeRight) {
+    removeRight(i)
+    selectedNew.value = new Set(
+      [...selectedNew.value].filter(s => s !== i).map(s => (s > i ? s - 1 : s)),
+    )
+  }
+
   function clearSelection() {
     selectedNew.value = new Set()
   }
@@ -94,6 +102,7 @@ export function useMMRenamePanelUI({ rightListRef, newNames }) {
     lassoStyle,
     selectedNew,
     deleteSelected,
+    deleteOne,
     clearSelection,
   }
 }

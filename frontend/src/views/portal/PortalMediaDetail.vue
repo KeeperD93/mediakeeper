@@ -12,6 +12,7 @@
         @request="onRequestClick"
         @open-trailer="openTrailer"
         @add-to-list="addToList"
+        @adult-confirmed="media = { ...media, is_adult: true }"
       />
 
       <div class="vmd2-tabs-wrap">
@@ -42,33 +43,13 @@
         />
       </section>
 
-      <div v-if="collection?.collection" class="vmd2-collection">
-        <div
-          class="vmd2-collection-bg"
-          :style="
-            collection.collection.backdrop
-              ? { backgroundImage: `url(${collection.collection.backdrop})` }
-              : null
-          "
-        />
-        <div class="vmd2-collection-body">
-          <div class="vmd2-collection-kicker">{{ $t('portal.detail.sagaLabel') }}</div>
-          <h2 class="vmd2-collection-title">{{ collection.collection.name }}</h2>
-          <p v-if="collection.collection.overview" class="vmd2-overview vmd2-collection-overview">
-            {{ collection.collection.overview }}
-          </p>
-          <div class="vmd2-scroller">
-            <MediaCard
-              v-for="m in collection.items"
-              :key="m.tmdb_id || m.id"
-              :item="m"
-              width="160px"
-              @select="goToDetail"
-              @request="handleCarouselRequest"
-            />
-          </div>
-        </div>
-      </div>
+      <DetailCollection
+        v-if="collection?.collection"
+        :collection="collection.collection"
+        :items="collection.items"
+        @select="goToDetail"
+        @request="handleCarouselRequest"
+      />
     </template>
 
     <div v-else class="vmd2-loading">
@@ -105,11 +86,11 @@ import { useDetailExtras } from '@/composables/portal/useDetailExtras'
 import { usePortalRequestFeedback } from '@/composables/portal/usePortalRequestFeedback'
 
 import MediaCarousel from '@/components/portal/MediaCarousel.vue'
-import MediaCard from '@/components/portal/MediaCard.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import AddToListOverlay from '@/components/portal/lists/AddToListOverlay.vue'
 import TrailerLightbox from '@/components/portal/TrailerLightbox.vue'
 import DetailCarousels from '@/components/portal/detail/DetailCarousels.vue'
+import DetailCollection from '@/components/portal/detail/DetailCollection.vue'
 import DetailHero from '@/components/portal/detail/DetailHero.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import DetailOverview from '@/components/portal/detail/DetailOverview.vue'
@@ -123,7 +104,7 @@ import { REQUEST_STATUS } from '@/constants/requests'
 import { TRAILER_SOURCE } from '@/constants/trailers'
 import { USER_ROLE } from '@/constants/auth'
 import { formatDate } from '@/utils/format'
-import { canRequest } from '@/utils/portal/requestEligibility'
+import { adultRefusal, canRequest } from '@/utils/portal/requestEligibility'
 
 import '@/assets/styles/portal/media-detail-premium.css'
 
@@ -218,13 +199,16 @@ const showRequestBtn = computed(() => {
   return canRequest(reqStatus.value, info?.availability)
 })
 
-// Adult titles stay requestable only if the admin allows it (the API enforces
-// it too). Otherwise the button is disabled with a visible reason.
-const requestBlockedReason = computed(() =>
-  media.value?.is_adult && !ui.value?.allow_adult_requests
-    ? t('portal.request.errors.adult_requests_disabled')
-    : '',
-)
+// The API enforces the same rule; here the button is disabled with a visible reason.
+const requestBlockedReason = computed(() => {
+  const code = adultRefusal({
+    isAdult: media.value?.is_adult,
+    isAdmin: isAdmin.value,
+    allowAdultRequests: ui.value?.allow_adult_requests,
+    hideAdult: profile.value?.hide_adult !== false,
+  })
+  return code ? t(`portal.request.errors.${code}`) : ''
+})
 
 function onRequestClick() {
   if (requestBlockedReason.value || !showRequestBtn.value) return

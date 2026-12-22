@@ -1,10 +1,11 @@
-import { ref, watch, nextTick } from 'vue'
+import { onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useRectLasso } from '@/composables/useRectLasso'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useMediaManager } from '@/composables/useMediaManager'
+import { renameOrAsk } from '@/composables/mediaManagerMerge'
+import { baseName } from '@/composables/mediaManagerHelpers'
 import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import { rootZoom } from '@/utils/zoom'
 
@@ -19,7 +20,6 @@ import { rootZoom } from '@/utils/zoom'
  */
 export function useMMFileListUI({ fileListRef, filtered, checked }) {
   const { t } = useI18n()
-  const { apiFetch } = useApi()
   const { showToast } = useToast()
   const {
     loadFiles,
@@ -76,45 +76,51 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
   })
 
   // ── Context menu + inline rename modal ──
-  const ctxMenu = ref({ show: false, x: 0, y: 0, idx: null, file: null })
-  const inlineRename = ref({ show: false, file: null, idx: null, value: '' })
-  const renameInputRef = ref(null)
-  let _ctxCloseHandler = null
+  const ctxMenu = shallowReactive({ show: false, x: 0, y: 0, file: null })
+  const inlineRename = ref({ show: false, file: null, value: '' })
 
-  watch(
-    () => inlineRename.value.show,
-    v => {
-      if (v)
-        nextTick(() => {
-          renameInputRef.value?.focus()
-          renameInputRef.value?.select()
-        })
-    },
-  )
-
-  function openCtxMenu(e, idx, f) {
-    if (_ctxCloseHandler) {
-      document.removeEventListener('mousedown', _ctxCloseHandler)
-      _ctxCloseHandler = null
-    }
+  function openCtxMenu(e, f) {
     // admin zoom: divide the final position by the factor (utils/zoom).
     const z = rootZoom()
-    ctxMenu.value = { show: true, x: e.clientX / z, y: e.clientY / z, idx, file: f }
-    _ctxCloseHandler = ev => {
-      if (!ev.target.closest('.mm-ctx-menu')) {
-        ctxMenu.value.show = false
-        document.removeEventListener('mousedown', _ctxCloseHandler)
-        _ctxCloseHandler = null
-      }
-    }
-    setTimeout(() => document.addEventListener('mousedown', _ctxCloseHandler), 0)
+    Object.assign(ctxMenu, { show: true, x: e.clientX / z, y: e.clientY / z, file: f })
+    document.addEventListener('mousedown', closeOutside)
+    document.addEventListener('keydown', onMenuKey, true)
+  }
+  function closeCtxMenu() {
+    ctxMenu.show = false
+    document.removeEventListener('mousedown', closeOutside)
+    document.removeEventListener('keydown', onMenuKey, true)
+  }
+  function closeOutside(e) {
+    if (!e.target.closest('.mm-ctx-menu')) closeCtxMenu()
+  }
+  // The page's shortcuts act on the ticked files: while the menu is open, they
+  // must not pass for an order about its own file.
+  function onMenuKey(e) {
+    if (!['Delete', 'Backspace', 'Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.key === 'Delete') ctxDelete()
+    else closeCtxMenu()
+  }
+  onScopeDispose(closeCtxMenu)
+
+  // Closes the menu and gives the file it was opened on. The list may have
+  // reloaded behind it: a file that left is refused, never swapped for a neighbour.
+  function takeCtxFile() {
+    const { file } = ctxMenu
+    closeCtxMenu()
+    const listed =
+      filtered.value.find(f => (f.origin ?? f) === (file.origin ?? file)) ??
+      filtered.value.find(f => f.path === file.path && !f.origin)
+    if (listed) return listed
+    showToast(t('mediaManager.noLongerListed', { name: file.name }), TOAST_TYPE.WARN)
+    return null
   }
 
   function ctxRename() {
-    const f = ctxMenu.value.file
-    const idx = ctxMenu.value.idx
-    ctxMenu.value.show = false
-    inlineRename.value = { show: true, file: f, idx, value: f.name }
+    const file = takeCtxFile()
+    if (file) inlineRename.value = { show: true, file, value: file.name }
   }
 
   async function submitInlineRename() {
@@ -126,37 +132,35 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
     }
     inlineRename.value.show = false
     try {
-      const res = await apiFetch('/api/media/rename', {
-        method: 'POST',
-        body: JSON.stringify({ old_path: file.path, new_name: newName }),
-      })
-      const data = await res.json()
+      const data = await renameOrAsk('rename', { old_path: file.path, new_name: newName })
+      if (!data) return
       if (data.error) {
         console.error('[useMMFileListUI.submitInlineRename] backend error', data.error)
         showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       } else {
-        showToast(t('mediaManager.renamed', { name: newName }), TOAST_TYPE.OK)
-        applyRenameInPlace(file.path, newName, data.new_path)
-        // Resync from disk so a subsequent move/drag picks up the new path
-        // even if the in-place update missed an edge case.
-        loadFiles()
+        const name = baseName(data.new_path)
+        if (!data.merged) showToast(t('mediaManager.renamed', { name }), TOAST_TYPE.OK)
+        applyRenameInPlace(file.path, data.new_path)
       }
-    } catch {
-      showToast(t('common.networkError'), TOAST_TYPE.ERR)
+    } catch (e) {
+      console.error('[useMMFileListUI.submitInlineRename] request failed', e)
+      showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
     }
+    // From the disk, after a failure too: a merge may have moved part of a folder.
+    loadFiles()
   }
 
   function ctxMove() {
-    ctxMenu.value.show = false
-    openMoveModal(ctxMenu.value.idx)
+    const file = takeCtxFile()
+    if (file) openMoveModal(file)
   }
   function ctxInfo() {
-    ctxMenu.value.show = false
-    if (ctxMenu.value.file) openFileMeta(ctxMenu.value.file)
+    const file = takeCtxFile()
+    if (file) openFileMeta(file)
   }
   function ctxDelete() {
-    ctxMenu.value.show = false
-    deleteFile(ctxMenu.value.idx)
+    const file = takeCtxFile()
+    if (file) deleteFile(file)
   }
 
   // ── Quality score popup with penalty breakdown ──
@@ -203,7 +207,6 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
     ctxInfo,
     ctxDelete,
     inlineRename,
-    renameInputRef,
     submitInlineRename,
     qualityPopup,
     showQualityPopup,

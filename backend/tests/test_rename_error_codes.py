@@ -113,7 +113,7 @@ async def test_merge_chain_error_does_not_leak_inner_str_exception(monkeypatch):
         monkeypatch.setattr(rename_mod, "_remove_emptied", boom_delete)
 
         # apply_rename("media/src_dir", "dest_dir") → dest exists → merge path
-        result = await apply_rename(str(src_dir), "dest_dir")
+        result = await apply_rename(str(src_dir), "dest_dir", merge=True)
 
         assert result.get("error") is not None
         assert _LEAK_SENTINEL not in str(result)
@@ -259,7 +259,7 @@ async def test_apply_rename_dest_exists_merge_failed_returns_stable_code(monkeyp
 
         monkeypatch.setattr(rename_mod, "_fast_move", boom_move)
 
-        result = await apply_rename(str(src_dir), "dest_dir")
+        result = await apply_rename(str(src_dir), "dest_dir", merge=True)
 
         assert result.get("error") == "destination_exists_merge_failed"
         assert result.get("merge_error") == "partial_merge_failed"

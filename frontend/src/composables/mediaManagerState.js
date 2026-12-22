@@ -39,11 +39,13 @@ export const files = shallowRef([])
 export const filtered = shallowRef([])
 export const checked = ref(new Set())
 export const loading = ref(false)
+// Entries the server leaves out of the list, and why the list could not be read
+// (``null`` when it was): without them, a full folder passes for an empty one.
+export const hiddenCount = ref(0)
+export const listError = ref(null)
 export const filterQuery = ref('')
 export const sortMode = ref('name-asc')
 export const expandedMode = ref(false)
-export const savedFiltered = ref(null)
-export const savedChecked = ref(null)
 export const tags = ref({})
 
 // TMDB
@@ -68,6 +70,9 @@ export const tooltip = ref({
 
 // Colonne right
 export const newNames = ref([])
+// Set while names are being generated: ``forFiles`` tells those of files, which go
+// with their folder, from a season added before any file is known.
+export const naming = ref(null)
 export const renaming = ref(false)
 export const dragSrc = ref(null)
 export const progress = ref(0)
@@ -75,13 +80,13 @@ export const progress = ref(0)
 // Modals
 export const modalConfirm = ref({ show: false, lines: [] })
 export const modalFolders = ref({ show: false })
-export const modalMoveSrc = ref(null)
 export const modalMoveShow = ref(false)
 export const modalRenameFolderShow = ref(false)
-export const renameFolderCurrent = ref('')
+export const renameFolderTarget = ref({ cat: '', sub: '' })
 export const renameFolderValue = ref('')
 
-// Modal folders
+// Modal folders, about the place it was opened on
+export const folderTarget = ref({ cat: '', sub: '' })
 export const folderSeriesName = ref('')
 export const folderAudioTags = ref(new Set())
 export const folderBatchAudioTags = ref(new Set())
@@ -89,7 +94,8 @@ export const folderSeasonTags = ref([])
 export const folderPreview = ref('')
 export const folderExistingDirs = ref([])
 
-// Modal move
+// Modal move. The files it was opened on, whatever the list becomes meanwhile.
+export const moveSources = shallowRef([])
 export const moveCat = ref('telechargement')
 export const movePath = ref('')
 export const moveFolders = ref([])
@@ -98,9 +104,8 @@ export const moveSelectedPath = ref(null)
 export const moveLoading = ref(false)
 export const moveManualPath = ref('')
 
-// Drag cross-category
-export const dragFileIdx = ref(null)
-export const dragIsGrouped = ref(false)
+// Drag cross-category. The files picked up, for the same reason.
+export const dragSources = shallowRef([])
 export const dragOverCat = ref(null)
 
 // ─── HISTORIQUE RENAME + UNDO (localStorage, TTL 7 jours) ───

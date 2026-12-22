@@ -13,7 +13,7 @@ from models.user import User
 from models.portal.profile import UserProfile
 from services.portal import personal_recos
 
-_DB = object()  # never touched: every DB-backed call is patched below
+_DB = AsyncMock()  # only told to give its connection back: every query is patched below
 
 
 def _page(endpoint, page):

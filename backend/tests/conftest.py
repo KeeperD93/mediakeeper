@@ -175,6 +175,32 @@ def _reset_top20_caches():
 
 
 @pytest.fixture(autouse=True)
+def _isolate_confirmed_marks(monkeypatch):
+    """The titles confirmed as adult and the TMDB lists read the database on a session of
+    their own: point it at the test one, and forget what an earlier test left in memory."""
+    from core.ttl_cache import TTLCache
+    from services.portal import adult_marks_cache as _marks
+    from services.portal import discover_lists as _lists
+    monkeypatch.setattr(_marks, "AsyncSessionLocal", _TestSession)
+    monkeypatch.setattr(_marks, "_first_read", asyncio.Lock())
+    monkeypatch.setattr(_lists, "AsyncSessionLocal", _TestSession)
+    kept_lists = [
+        fn._cache for fn in vars(_lists).values()
+        if isinstance(getattr(fn, "_cache", None), TTLCache)
+    ]
+
+    def forget() -> None:
+        _marks.forget_confirmed_marks()
+        for cache in kept_lists:
+            cache.invalidate()
+            cache._locks.clear()  # a lock two visitors waited for belongs to its test's loop
+
+    forget()
+    yield
+    forget()
+
+
+@pytest.fixture(autouse=True)
 def _reset_update_check_cache():
     """Drop the module-level GitHub release cache between tests so one
     test's mocked release list never answers another test's lookup."""

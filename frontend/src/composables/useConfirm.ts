@@ -33,6 +33,11 @@ export interface ConfirmOptions {
   variant?: ConfirmVariant
   confirmLabel?: string
   cancelLabel?: string
+  /**
+   * A line still being worked out when the prompt shows, which cannot be
+   * accepted before it is there. ``text`` must not fail.
+   */
+  detail?: { pending: string; text: Promise<string> } | null
 }
 
 interface ConfirmState {
@@ -43,6 +48,8 @@ interface ConfirmState {
   variant: ConfirmVariant
   confirmLabel: string
   cancelLabel: string
+  detail: string
+  pending: boolean
 }
 
 // Module-scope singleton state (shared across all useConfirm() callers)
@@ -54,6 +61,8 @@ const state = ref<ConfirmState>({
   variant: 'info',
   confirmLabel: '',
   cancelLabel: '',
+  detail: '',
+  pending: false,
 })
 
 interface PendingConfirm {
@@ -88,7 +97,12 @@ function render(opts: ConfirmOptions): void {
     variant,
     confirmLabel: opts.confirmLabel || '',
     cancelLabel: opts.cancelLabel || '',
+    detail: opts.detail?.pending || '',
+    pending: Boolean(opts.detail),
   }
+  opts.detail?.text.then(detail => {
+    if (current?.opts === opts) state.value = { ...state.value, detail, pending: false }
+  })
 }
 
 function open(opts: ConfirmOptions = {}): Promise<boolean> {
@@ -139,7 +153,7 @@ export function _useConfirmState(): ConfirmInternal {
   return {
     state: readonly(state),
     accept: () => {
-      if (Date.now() >= acceptableFrom) close(true)
+      if (!state.value.pending && Date.now() >= acceptableFrom) close(true)
     },
     cancel: () => close(false),
   }

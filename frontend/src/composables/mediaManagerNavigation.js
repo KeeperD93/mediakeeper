@@ -12,6 +12,8 @@ import {
   filtered,
   checked,
   loading,
+  hiddenCount,
+  listError,
   filterQuery,
   sortMode,
   expandedMode,
@@ -20,29 +22,38 @@ import {
   tmdbResults,
   showSeasonPanel,
   newNames,
+  naming,
   multiCatMode,
   namingIssues,
   analysisActive,
   newFileThresholdMs,
+  modalRenameFolderShow,
+  modalFolders,
   _autoSearchState,
 } from './mediaManagerState'
+import { fetchListing } from './mediaManagerListing'
+import { baseName } from './mediaManagerHelpers'
+import { stopNaming, takeTurn } from './mediaManagerTurns'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
-import { useConfirm } from '@/composables/useConfirm'
-
-const mkConfirm = useConfirm()
 
 // ─── CATEGORIES ───
+let _lastCategories = 0
 export async function loadCategories() {
+  const request = ++_lastCategories
   try {
     const data = await apiGet('/api/media/categories')
+    // The page was left and opened again: this answer would take the user back.
+    if (request !== _lastCategories) return
     if (Array.isArray(data) && data.length) {
       CATS.value = data
       catsLoaded.value = true
-      // Always open on the leftmost tab: activeCat is module-scoped and would
-      // otherwise persist the previous tab across remounts.
+      // Always open on the leftmost tab, at its root: this state is module-scoped
+      // and would otherwise keep the previous place across remounts.
       activeCat.value = data[0].key
+      subPath.value = ''
+      multiCatMode.value = false
     }
   } catch {
     /* silent: categories fallback to existing state */
@@ -133,63 +144,70 @@ export const newFilesCount = computed(() => {
 })
 
 // ─── NAVIGATION ───
-export function setCat(key) {
-  activeCat.value = key
-  subPath.value = ''
+/**
+ * The folder ``sub`` is now at ``newPath``: the page follows if it still shows
+ * it. The server may have written the name otherwise than it was typed.
+ */
+export function followRename(cat, sub, newPath) {
+  if (multiCatMode.value || activeCat.value !== cat || subPath.value !== sub) return
+  subPath.value = [...sub.split('/').slice(0, -1), baseName(newPath)].join('/')
+}
+
+// What belongs to the place shown goes with it, at once and before the next one
+// answers: nothing of it can be ticked, named or deleted from there. A season
+// added without a file belongs to none: it waits for its folder to be opened.
+function _forget() {
+  takeTurn('search')
+  if (naming.value?.forFiles) stopNaming()
+  files.value = []
+  filtered.value = []
+  hiddenCount.value = 0
   checked.value = new Set()
-  newNames.value = []
+  newNames.value = newNames.value.filter(n => !n.path)
+  expandedMode.value = false
   selectedTmdb.value = null
   tmdbResults.value = []
   showSeasonPanel.value = false
-  expandedMode.value = false
+}
+
+/** The windows about the place shown close with the page: it opens elsewhere next time. */
+export function leavePage() {
+  _forget()
+  modalRenameFolderShow.value = false
+  modalFolders.value.show = false
+}
+
+function _open(sub) {
+  subPath.value = sub
+  _forget()
+  _autoSearchState.dirChangePending = true
+  loadFiles()
+}
+export function setCat(key) {
+  activeCat.value = key
   multiCatMode.value = false
   namingIssues.value = {}
   analysisActive.value = false
-  loadFiles()
+  _open('')
 }
-export function enterDir(name) {
-  subPath.value = subPath.value ? `${subPath.value}/${name}` : name
-  checked.value = new Set()
-  expandedMode.value = false
-  selectedTmdb.value = null
-  tmdbResults.value = []
-  showSeasonPanel.value = false
-  _autoSearchState.dirChangePending = true
-  loadFiles()
+export function enterDir(dir) {
+  // From "All", the folder opens in the tab it belongs to.
+  if (multiCatMode.value) activeCat.value = dir._cat
+  multiCatMode.value = false
+  _open(subPath.value ? `${subPath.value}/${dir.name}` : dir.name)
 }
 export function navRoot() {
-  subPath.value = ''
-  checked.value = new Set()
-  newNames.value = []
-  expandedMode.value = false
-  selectedTmdb.value = null
-  tmdbResults.value = []
-  showSeasonPanel.value = false
-  _autoSearchState.dirChangePending = true
-  loadFiles()
+  _open('')
 }
 export function navTo(idx) {
-  subPath.value = breadcrumbs.value.slice(0, idx + 1).join('/')
-  checked.value = new Set()
-  expandedMode.value = false
-  selectedTmdb.value = null
-  tmdbResults.value = []
-  showSeasonPanel.value = false
-  _autoSearchState.dirChangePending = true
-  loadFiles()
+  _open(breadcrumbs.value.slice(0, idx + 1).join('/'))
 }
 export function navBack() {
-  if (!subPath.value) return
-  const parts = subPath.value.split('/').filter(Boolean)
-  parts.pop()
-  subPath.value = parts.join('/')
-  checked.value = new Set()
-  expandedMode.value = false
-  selectedTmdb.value = null
-  tmdbResults.value = []
-  showSeasonPanel.value = false
-  _autoSearchState.dirChangePending = true
-  loadFiles()
+  if (subPath.value) _open(breadcrumbs.value.slice(0, -1).join('/'))
+}
+export function toggleMultiCat() {
+  multiCatMode.value = !multiCatMode.value
+  _open('')
 }
 
 // ─── CHARGEMENT FICHIERS ───
@@ -199,30 +217,59 @@ export function _registerAutoSearch(fn) {
   _autoSearchFn = fn
 }
 
-export async function loadFiles() {
-  loading.value = true
-  try {
-    const url =
-      `/api/media/files/${activeCat.value}` +
-      (subPath.value ? `?subpath=${encodeURIComponent(subPath.value)}` : '')
-    const data = await apiGet(url)
-    if (data && !data.error) {
-      files.value = data
-      filterQuery.value = ''
-      await loadTags()
-      applyFilter()
-      _autoSearchState.dirChangePending = false
-      _autoSearchFn?.()
-    } else {
-      files.value = []
-      filtered.value = []
-      _autoSearchState.dirChangePending = false
+async function _listEveryTab() {
+  const every = { items: [], hidden: 0, unreadable: [] }
+  let failure
+  for (const cat of CATS.value) {
+    try {
+      const { items, hidden } = await fetchListing(cat.key)
+      items.forEach(f => every.items.push({ ...f, _cat: cat.key, _catLabel: cat.label }))
+      every.hidden += hidden
+    } catch (e) {
+      console.error('[mediaManagerNavigation.listEveryTab] failed to read a tab', e)
+      every.unreadable.push(cat.label)
+      failure = e
     }
-  } catch {
-    files.value = []
-    filtered.value = []
-    _autoSearchState.dirChangePending = false
   }
+  if (failure && !every.items.length) throw failure
+  return every
+}
+
+// Only the last list asked for is shown: an earlier one, answering late, is
+// that of another tab or folder.
+let _lastRequest = 0
+
+/** Read again what the list shows: a folder of the tab, or every tab at once. */
+export async function loadFiles() {
+  const request = ++_lastRequest
+  loading.value = true
+  // The rows are hidden from now on: nothing may stay ticked behind.
+  checked.value = new Set()
+  let listed = { items: [], hidden: 0 }
+  let failure = null
+  try {
+    listed = await (multiCatMode.value
+      ? _listEveryTab()
+      : fetchListing(activeCat.value, subPath.value))
+    await loadTags()
+  } catch (e) {
+    console.error('[mediaManagerNavigation.loadFiles] folder not listed', e)
+    failure = mediaManagerErrorMessage(e?.message)
+  }
+  if (request !== _lastRequest) return
+  files.value = listed.items
+  hiddenCount.value = listed.hidden
+  listError.value = failure
+  if (listed.unreadable?.length)
+    showToast(
+      _t('mediaManager.tabsUnreadable', { names: listed.unreadable.join(', ') }),
+      TOAST_TYPE.ERR,
+      8000,
+    )
+  filterQuery.value = ''
+  applyFilter()
+  _autoSearchState.dirChangePending = false
+  if (failure === null) _autoSearchFn?.()
   loading.value = false
 }
 
@@ -239,15 +286,14 @@ export async function loadTags() {
 // A full loadFiles() re-applies the alphabetical sort and pops the
 // renamed file to the top whenever its new (cleaner) name compares
 // lower than its messy siblings — surprising the user mid-batch.
-export function applyRenameInPlace(oldPath, newName, newPath) {
-  const now = Date.now() / 1000
-  const target = newPath || oldPath.replace(/[^/]+$/, newName)
-  const fIdx = files.value.findIndex(f => f.path === oldPath)
-  if (fIdx !== -1)
-    files.value[fIdx] = { ...files.value[fIdx], name: newName, path: target, mtime: now }
-  const ftIdx = filtered.value.findIndex(f => f.path === oldPath)
-  if (ftIdx !== -1)
-    filtered.value[ftIdx] = { ...filtered.value[ftIdx], name: newName, path: target, mtime: now }
+export function applyRenameInPlace(oldPath, newPath) {
+  // New arrays, so that the row on screen follows: its old name may already be
+  // that of another file of the batch.
+  // ``origin`` tells the file from another one that took its name in the batch.
+  const renamed = f =>
+    f.path === oldPath ? { ...f, name: baseName(newPath), path: newPath, origin: f.origin ?? f } : f
+  files.value = files.value.map(renamed)
+  filtered.value = filtered.value.map(renamed)
   if (namingIssues.value[oldPath]) {
     const next = { ...namingIssues.value }
     delete next[oldPath]
@@ -265,35 +311,6 @@ export async function saveTags(newTagsObj) {
   } catch (e) {
     console.error('[mediaManagerNavigation.saveTags] failed to save tags', e)
   }
-}
-
-export async function toggleMultiCat() {
-  if (multiCatMode.value) {
-    multiCatMode.value = false
-    loadFiles()
-    return
-  }
-  multiCatMode.value = true
-  loading.value = true
-  try {
-    const allFiles = []
-    for (const cat of CATS.value) {
-      try {
-        const data = await apiGet(`/api/media/files/${cat.key}`)
-        if (Array.isArray(data))
-          data.forEach(f => allFiles.push({ ...f, _cat: cat.key, _catLabel: cat.label }))
-      } catch {
-        /* silent: per-category fetch error skipped, others still load */
-      }
-    }
-    files.value = allFiles
-    filterQuery.value = ''
-    applyFilter()
-  } catch {
-    files.value = []
-    filtered.value = []
-  }
-  loading.value = false
 }
 
 // ─── FILTRE / TRI ───
@@ -333,6 +350,8 @@ export function toggleCheck(idx) {
   if (s.has(idx)) s.delete(idx)
   else s.add(idx)
   checked.value = s
+  // The film found, or still being searched for, is that of the files ticked before.
+  takeTurn('search')
   selectedTmdb.value = null
   tmdbResults.value = []
   showSeasonPanel.value = false
@@ -341,67 +360,6 @@ export function toggleCheck(idx) {
 export function toggleAll(val) {
   checked.value = val ? new Set(filtered.value.map((_, i) => i)) : new Set()
   _autoSearchFn?.()
-}
-
-// ─── DELETE ───
-export async function deleteFile(idx) {
-  const f = filtered.value[idx]
-  if (!f) return
-  const ok = await mkConfirm({
-    title: _t('common.confirmTitle.delete'),
-    message: _t('mediaManager.confirmDelete', { name: f.name }),
-    variant: 'danger',
-    confirmLabel: _t('common.delete'),
-  })
-  if (!ok) return
-  try {
-    const res = await apiFetch('/api/media/delete', {
-      method: 'POST',
-      body: JSON.stringify({ path: f.path }),
-    })
-    const data = await res.json()
-    if (data.error) {
-      console.error('[mediaManagerNavigation.deleteFile] backend error', data.error)
-      showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
-    } else {
-      showToast(_t('mediaManager.deleted'), TOAST_TYPE.OK)
-      loadFiles()
-    }
-  } catch (e) {
-    console.error('[mediaManagerNavigation.deleteFile] request failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
-  }
-}
-export async function deleteSelected() {
-  const sel = [...checked.value]
-  if (!sel.length) return
-  // Read before asking: the list may change while the question is on screen, and
-  // the same positions would then name other files.
-  const paths = sel.map(i => filtered.value[i]?.path).filter(Boolean)
-  const ok = await mkConfirm({
-    title: _t('common.confirmTitle.delete'),
-    message: _t('mediaManager.confirmDeleteBatch', { count: paths.length }),
-    variant: 'danger',
-    confirmLabel: _t('common.delete'),
-  })
-  if (!ok) return
-  try {
-    const res = await apiFetch('/api/media/delete-batch', {
-      method: 'POST',
-      body: JSON.stringify({ paths }),
-    })
-    const data = await res.json()
-    if (data.errors > 0)
-      showToast(
-        _t('mediaManager.deletedPartial', { ok: data.deleted, errors: data.errors }),
-        TOAST_TYPE.WARN,
-      )
-    else showToast(_t('mediaManager.deleted'), TOAST_TYPE.OK)
-    checked.value = new Set()
-    loadFiles()
-  } catch {
-    showToast(_t('common.networkError'), TOAST_TYPE.ERR)
-  }
 }
 
 export function getFileCat(f) {

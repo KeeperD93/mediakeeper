@@ -1,13 +1,54 @@
 """Shared helpers for the media router (navigation roots + validation)."""
+import asyncio
 import os
+import stat
 from pathlib import Path
 
-from services.media_manager import MEDIA_FOLDERS
+from pydantic import BaseModel, ConfigDict, Field
+
+from services.media_manager import MEDIA_FOLDERS, _entry_within_media_roots
 from services.path_config import (
     get_existing_media_path_roots,
     is_path_within_backup_dir,
     validate_path_in_roots,
 )
+
+# Some network shares round the dates they keep.
+_SAME_DATE_SECONDS = 2
+
+
+class FileState(BaseModel):
+    """A file as ``file_state`` gave it, to tell it from one that took its place since."""
+    model_config = ConfigDict(extra="forbid")
+    size: int = Field(..., ge=0)
+    mtime: float
+
+
+async def _stat(path: str) -> os.stat_result | None:
+    """What is at ``path`` itself: a link is moved and renamed alone, whatever becomes of its original."""
+    entry = _entry_within_media_roots(path)
+    try:
+        return await asyncio.to_thread(entry.lstat) if entry else None
+    except OSError:
+        return None
+
+
+async def file_state(path: str) -> dict | None:
+    """What an undo will know the file at ``path`` by. A folder has nothing of the kind."""
+    found = await _stat(path)
+    if found is None or stat.S_ISDIR(found.st_mode):
+        return None
+    return {"size": found.st_size, "mtime": found.st_mtime}
+
+
+async def is_replaced(path: str, expected: FileState | None) -> bool:
+    """Whether another file is now at ``path``. One that is missing is not replaced:
+    the operation itself says that better."""
+    found = await _stat(path) if expected else None
+    return found is not None and (
+        found.st_size != expected.size
+        or abs(found.st_mtime - expected.mtime) > _SAME_DATE_SECONDS
+    )
 
 
 def _get_browse_roots() -> list[dict]:

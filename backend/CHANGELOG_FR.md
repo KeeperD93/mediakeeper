@@ -27,6 +27,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Téléphone — administrateurs prévenus d'une demande à valider et d'un problème de Santé.
+- Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -36,6 +37,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
+- Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 
 ### Fixed
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
@@ -43,7 +45,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — un élément en cours de déplacement ne peut plus être renommé, remplacé ni supprimé.
 - Gestionnaire — supprimer, déplacer ou renommer un raccourci ne touche plus à l'original.
 - Gestionnaire — un onglet entier ou le dossier des sauvegardes ne peut plus être supprimé, déplacé ni renommé.
-- Gestionnaire — confirmer une suppression n'efface que les fichiers choisis.
+- Gestionnaire — supprimer, déplacer, extraire ou renommer ne touche que ce qui a été choisi, même si la liste change.
+- Gestionnaire — tant que des noms sont proposés, Suppr ne supprime aucun fichier et Retour arrière garde le dossier.
+- Gestionnaire — les noms proposés à des fichiers partent avec leur dossier, et ceux montrés sont ceux envoyés.
+- Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
+- Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
+- Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
+- Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
 - Doublons — épisodes ou durées différents : signalés, les règles n'y touchent pas.
@@ -108,6 +116,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
+- Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

@@ -31,6 +31,7 @@ utilisateurs.
 - Notifications — sur ton téléphone aussi, portail fermé : demande disponible, progression, bibliothèque, compte, serveur, chat.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
+- Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -44,6 +45,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
+- Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 
 ### Fixed
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
@@ -116,6 +118,7 @@ utilisateurs.
 - Application installée — hors connexion, elle garde la dernière version ouverte.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
+- Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

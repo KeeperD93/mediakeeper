@@ -2,11 +2,14 @@
 import asyncio
 import logging
 from pathlib import Path
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.auth import get_current_user
 from models.user import User
-from services.media_manager import MEDIA_FOLDERS, list_files
+from services.media_manager import MEDIA_FOLDERS, count_files, list_files
 from services.path_config import is_path_within_backup_dir, validate_path_in_roots
 
 from ._helpers import _get_browse_roots
@@ -24,6 +27,17 @@ async def get_files(folder_key: str, subpath: str = "", _: User = Depends(get_cu
     except Exception:
         logger.exception("[BROWSE] Error folder=%s subpath=%r", folder_key, subpath)
         raise
+
+
+class FolderContentsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paths: list[Annotated[str, Field(max_length=4096)]] = Field(min_length=1, max_length=1000)
+
+
+@router.post("/folder-contents")
+async def folder_contents(req: FolderContentsRequest, _: User = Depends(get_current_user)):
+    """Count what deleting these folders would take away, before asking to confirm it."""
+    return await count_files(req.paths)
 
 
 @router.get("/rootpath/{folder_key}")

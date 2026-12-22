@@ -17,6 +17,7 @@ import {
   _autoSearchState,
 } from './mediaManagerState'
 import { cleanName, extractYear, _levenshtein } from './mediaManagerHelpers'
+import { takeTurn } from './mediaManagerTurns'
 import { checkedFiles, checkedDirs, _registerAutoSearch } from './mediaManagerNavigation'
 import { rootZoom } from '@/utils/zoom'
 
@@ -35,6 +36,7 @@ export const canRename = computed(() => newNames.value.length > 0)
 // ─── TMDB ───
 export function setType(t) {
   searchType.value = t
+  takeTurn('search')
   selectedTmdb.value = null
   tmdbResults.value = []
   showSeasonPanel.value = false
@@ -44,6 +46,7 @@ export function setType(t) {
 
 export async function doSearch(autoSelect = false, query = '', year = null) {
   if (!query?.trim()) return
+  const wanted = takeTurn('search')
   tmdbResults.value = []
   selectedTmdb.value = null
   hideTooltip()
@@ -55,7 +58,7 @@ export async function doSearch(autoSelect = false, query = '', year = null) {
     const data = await apiGet(
       `/api/media/tmdb/search/${ep}?q=${encodeURIComponent(query)}&language=${encodeURIComponent(lang)}${yearParam}`,
     )
-    if (!data?.length) return
+    if (!data?.length || !wanted()) return
     tmdbResults.value = data.slice(0, 10)
     if (autoSelect) pickTMDB(0)
   } catch {
@@ -66,13 +69,12 @@ export async function doSearch(autoSelect = false, query = '', year = null) {
 export function pickTMDB(idx) {
   const item = tmdbResults.value[idx]
   if (!item) return
+  takeTurn('search')
   selectedTmdb.value = item
   hideTooltip()
-  if (item.type === 'tv') loadSeasons(item.id)
-  else {
-    showSeasonPanel.value = false
-    currentSeason.value = null
-  }
+  if (item.type === 'tv') return loadSeasons(item.id)
+  showSeasonPanel.value = false
+  currentSeason.value = null
 }
 
 export async function loadSeasons(tmdbId) {
@@ -84,7 +86,7 @@ export async function loadSeasons(tmdbId) {
     const data = await apiGet(
       `/api/media/tmdb/tv/${tmdbId}/seasons?language=${encodeURIComponent(lang)}`,
     )
-    if (!Array.isArray(data)) return
+    if (!Array.isArray(data) || selectedTmdb.value?.id !== tmdbId) return
     seasons.value = data
     const mPath = subPath.value.match(/[Ss](?:aison\s*)?(\d+)/i)
     if (mPath) currentSeason.value = parseInt(mPath[1])

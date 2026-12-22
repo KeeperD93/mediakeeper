@@ -9,19 +9,15 @@ import { mount, flushPromises } from '@vue/test-utils'
 vi.mock('@/composables/useMediaManager', async () => {
   const { ref } = await import('vue')
   const modalRenameFolderShow = ref(false)
-  const renameFolderCurrent = ref('OldName')
+  const renameFolderTarget = ref({ cat: 'movies', sub: 'OldName' })
   const renameFolderValue = ref('OldName')
-  const activeCat = ref('movies')
-  const subPath = ref('')
   const execRenameFolder = vi.fn()
   const CATS = ref([{ key: 'movies', label: 'Movies', path: '' }])
   return {
     useMediaManager: () => ({
       modalRenameFolderShow,
-      renameFolderCurrent,
+      renameFolderTarget,
       renameFolderValue,
-      activeCat,
-      subPath,
       execRenameFolder,
     }),
     CATS,
@@ -52,7 +48,6 @@ describe('MMRenameFolderModal — focus trap integration', () => {
   beforeEach(() => {
     const m = useMediaManager()
     m.modalRenameFolderShow.value = true
-    m.renameFolderCurrent.value = 'OldName'
     m.renameFolderValue.value = 'OldName'
     m.execRenameFolder.mockReset?.()
   })

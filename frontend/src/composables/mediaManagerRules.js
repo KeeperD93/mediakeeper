@@ -25,6 +25,7 @@ import {
 } from './mediaManagerState'
 import { NAMING_PATTERNS } from './mediaManagerState'
 import { applyFilter } from './mediaManagerNavigation'
+import { fetchListing } from './mediaManagerListing'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE, RULE_TYPE } from '@/constants/mediaManager'
 
@@ -165,9 +166,8 @@ export async function findCrossCatDuplicates(targetNames) {
   for (const cat of CATS.value) {
     if (cat.key === activeCat.value) continue
     try {
-      const data = await apiGet(`/api/media/files/${cat.key}`)
-      if (!Array.isArray(data)) continue
-      for (const f of data) {
+      const { items } = await fetchListing(cat.key)
+      for (const f of items) {
         for (const n of targetNames) {
           if (f.name.toLowerCase() === n.toLowerCase()) {
             conflicts.push({ name: f.name, cat: cat.label, path: f.path })

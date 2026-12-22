@@ -27,6 +27,7 @@ This section intentionally has no date so it is not shown to users.
 - Moderation — handling a member's report (feedback, chat message) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Phone — administrators are told of a request to settle and of a Health problem.
+- Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -36,6 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
+- Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
@@ -43,7 +45,13 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — an item being moved can no longer be renamed, replaced or deleted.
 - Media Manager — deleting, moving or renaming a shortcut no longer touches the original.
 - Media Manager — a whole tab or the folder of the backups can no longer be deleted, moved or renamed.
-- Media Manager — confirming a deletion only deletes the chosen files.
+- Media Manager — deleting, moving, extracting or renaming only touches what was chosen, even if the list changes.
+- Media Manager — while names are proposed, Delete deletes no file and Backspace keeps the folder.
+- Media Manager — names proposed for files go away with their folder, and those shown are those sent.
+- Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
+- Media Manager — a full or unreadable folder is no longer called empty.
+- Media Manager — the deletion question names what goes away and counts the files of the folders.
+- Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
 - Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes or lengths are pointed out, the rules leave them alone.
@@ -108,6 +116,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
 - Session — a server busy for a moment no longer makes you sign in again.
+- Blocked title — leaves trending and popular at once, without the series carrying the same number.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

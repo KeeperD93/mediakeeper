@@ -1,13 +1,14 @@
+import { watch } from 'vue'
 import {
   apiGet,
   apiFetch,
   showToast,
   _t,
   activeCat,
+  multiCatMode,
   filtered,
   checked,
-  dragFileIdx,
-  dragIsGrouped,
+  dragSources,
   dragOverCat,
   moveConflicts,
   showMoveConflictModal,
@@ -20,41 +21,26 @@ import {
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { QUEUED_PROMPT_GUARD_MS } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
 export function fileDragStart(idx) {
-  dragIsGrouped.value = checked.value.has(idx) && checked.value.size > 1
-  dragFileIdx.value = idx
+  const grouped = checked.value.has(idx) && checked.value.size > 1
+  dragSources.value = (grouped ? [...checked.value] : [idx]).map(i => filtered.value[i])
+  // The browser says nothing of a drag whose row was drawn again meanwhile: the
+  // next press tells that it is over, and nothing is held any more.
+  document.addEventListener('mousedown', fileDragEnd, { once: true, capture: true })
 }
 export function fileDragEnd() {
-  dragFileIdx.value = null
+  dragSources.value = []
   dragOverCat.value = null
 }
 
 export async function dropOnCat(destCat) {
-  if (dragFileIdx.value === null && !dragIsGrouped.value) {
-    dragOverCat.value = null
-    return
-  }
-  if (destCat === activeCat.value) {
-    dragOverCat.value = null
-    return
-  }
-  const filesToMove = []
-  if (dragIsGrouped.value && checked.value.size > 0) {
-    ;[...checked.value].forEach(i => {
-      const f = filtered.value[i]
-      if (f?.type === FILE_TYPE.FILE) filesToMove.push(f)
-    })
-    dragIsGrouped.value = false
-  } else if (dragFileIdx.value !== null) {
-    const f = filtered.value[dragFileIdx.value]
-    if (f) filesToMove.push(f)
-  }
-  dragFileIdx.value = null
-  dragOverCat.value = null
-  if (!filesToMove.length) return
+  const filesToMove = dragSources.value
+  fileDragEnd()
+  if (!filesToMove.length || (destCat === activeCat.value && !multiCatMode.value)) return
   try {
     const rootData = await apiGet(`/api/media/rootpath/${destCat}`)
     if (rootData?.error) {
@@ -68,36 +54,44 @@ export async function dropOnCat(destCat) {
   }
 }
 
-export async function dropOnFolder(folderIdx) {
-  if (dragFileIdx.value === null || dragFileIdx.value === folderIdx) return
-  const dest = filtered.value[folderIdx]
-  if (!dest || dest.type !== FILE_TYPE.FOLDER) return
-  const filesToMove = []
-  if (dragIsGrouped.value && checked.value.has(dragFileIdx.value)) {
-    ;[...checked.value].forEach(i => {
-      const f = filtered.value[i]
-      if (f?.type === FILE_TYPE.FILE) filesToMove.push(f)
-    })
-  } else {
-    const f = filtered.value[dragFileIdx.value]
-    if (f) filesToMove.push(f)
-  }
-  dragFileIdx.value = null
-  dragIsGrouped.value = false
-  if (!filesToMove.length) return
+export async function dropOnFolder(dest) {
+  const filesToMove = dragSources.value.filter(f => f.path !== dest.path)
+  fileDragEnd()
+  if (dest.type !== FILE_TYPE.FOLDER || !filesToMove.length) return
   await _checkAndMove(filesToMove, dest.path)
 }
 
 // ─── CONFLICT CHECK BEFORE MOVE ───
+async function _conflictsOf(filesToMove, destPath) {
+  const res = await apiFetch('/api/media/check-move-conflicts', {
+    method: 'POST',
+    body: JSON.stringify({ file_names: filesToMove.map(f => f.name), dest_folder: destPath }),
+  })
+  return (await res.json()).conflicts ?? []
+}
+
+async function _conflictWindowClosed() {
+  await new Promise(resolve => {
+    watch(showMoveConflictModal, resolve, { once: true })
+  })
+  // The second click of a double click is no answer to the next window.
+  await new Promise(resolve => {
+    setTimeout(resolve, QUEUED_PROMPT_GUARD_MS)
+  })
+}
+
 export async function _checkAndMove(filesToMove, destPath) {
   try {
-    const res = await apiFetch('/api/media/check-move-conflicts', {
-      method: 'POST',
-      body: JSON.stringify({ file_names: filesToMove.map(f => f.name), dest_folder: destPath }),
-    })
-    const data = await res.json()
-    if (data.conflicts?.length > 0) {
-      moveConflicts.value = data.conflicts
+    let conflicts = await _conflictsOf(filesToMove, destPath)
+    // The window asks about one move: put in its place, the names of another one
+    // would be replaced by an answer given to the first. Read again afterwards,
+    // that first move having changed the folder.
+    while (conflicts.length && showMoveConflictModal.value) {
+      await _conflictWindowClosed()
+      conflicts = await _conflictsOf(filesToMove, destPath)
+    }
+    if (conflicts.length) {
+      moveConflicts.value = conflicts
       pendingMoveFiles.value = filesToMove
       pendingMoveDest.value = destPath
       showMoveConflictModal.value = true
@@ -184,13 +178,19 @@ export async function _execMoveFiles(filesToMove, dest, replacing = new Set()) {
   loadFiles()
 }
 
+/**
+ * A move as the history keeps it. ``state`` is the size and date the server read
+ * once the file was there: they tell it, when the move is undone, from one that
+ * took its place since. A folder has none.
+ */
+export function moveRecord(f, dest, state) {
+  return { name: f.name, oldPath: f.path, newPath: `${dest}/${f.name}`, state }
+}
+
 function _recordMoveHistory(files, dest, results) {
-  const items = []
-  files.forEach((f, i) => {
-    const r = results[i]
-    if (r?.status === 'fulfilled' && !r.value?.error) {
-      items.push({ name: f.name, oldPath: f.path, newPath: dest + '/' + f.name })
-    }
+  const items = files.flatMap((f, i) => {
+    const { status, value } = results[i]
+    return status === 'fulfilled' && !value?.error ? [moveRecord(f, dest, value?.state)] : []
   })
   if (!items.length) return
   moveHistory.value.unshift({ timestamp: Date.now(), items, dest })

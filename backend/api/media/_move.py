@@ -1,5 +1,6 @@
 """Endpoints for move, delete and folder creation."""
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,13 +10,16 @@ from constants.media_manager_errors import HARD_FAIL_CODES
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
 from services.media_manager import (
+    MEDIA_FOLDERS,
+    check_move_conflicts,
+    count_files,
+    create_folders_batch,
+    delete_file,
     move_file,
     move_file_overwrite,
-    check_move_conflicts,
-    delete_file,
-    create_folders_batch,
-    MEDIA_FOLDERS,
 )
+
+from ._helpers import FileState, file_state, is_replaced
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -77,12 +81,19 @@ async def delete(req: DeleteRequest, _: User = Depends(get_current_user)):
 class BatchDeleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: list[str] = Field(max_length=1000)
+    # The files counted in these folders when the user was asked to confirm.
+    expected_files: int | None = Field(None, ge=0)
 
 
 @router.post("/delete-batch")
 async def delete_batch(req: BatchDeleteRequest, _: User = Depends(get_current_user)):
-    """Delete several files/folders at once."""
+    """Delete several files/folders at once, or none if their folders hold more or less than was said."""
     logger.info("[DELETE-BATCH] %s items", len(req.paths))
+    if req.expected_files is not None:
+        found = (await count_files(req.paths))["files"]
+        if found != req.expected_files:
+            logger.warning("[DELETE-BATCH] %s files said, %s found: nothing deleted", req.expected_files, found)
+            return {"error": "contents_changed", "results": [], "deleted": 0, "errors": len(req.paths)}
     results = []
     for p in req.paths:
         r = await delete_file(p)
@@ -117,19 +128,30 @@ class MoveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     src_path:    str
     dest_folder: str
+    expected:    FileState | None = None
+
+
+async def _with_state(result: dict, src_path: str, dest_folder: str) -> dict:
+    """A move that was done, with the file as it now is: the page's list may be older than it."""
+    if result.get("error"):
+        return result
+    return result | {"state": await file_state(str(Path(dest_folder) / Path(src_path).name))}
 
 
 @router.post("/move")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
 async def move(req: MoveRequest, request: Request, _: User = Depends(get_current_user)):
     logger.info("[MOVE] %s → %s", req.src_path, req.dest_folder)
+    if await is_replaced(req.src_path, req.expected):
+        logger.warning("[MOVE] Another file is there now: %s", req.src_path)
+        return {"error": "file_replaced"}
     result = await move_file(req.src_path, req.dest_folder)
     _raise_if_hard_fail(result)
     if result.get("error"):
         logger.error("[MOVE] Failed: %s", result["error"])
     else:
         logger.info("[MOVE] OK")
-    return result
+    return await _with_state(result, req.src_path, req.dest_folder)
 
 
 class CheckConflictsRequest(BaseModel):
@@ -166,4 +188,4 @@ async def move_overwrite(
         logger.error("[MOVE-OVERWRITE] Failed: %s", result["error"])
     else:
         logger.info("[MOVE-OVERWRITE] OK")
-    return result
+    return await _with_state(result, req.src_path, req.dest_folder)

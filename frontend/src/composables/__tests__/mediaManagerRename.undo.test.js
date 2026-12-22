@@ -83,6 +83,17 @@ describe('undoRename — single-batch revert', () => {
     expect(h.renameHistory.value[0].items).toHaveLength(2)
   })
 
+  it('leaves alone a rename recorded while the request was running', async () => {
+    const since = { ...entry(ITEMS), timestamp: 2 }
+    h.renameHistory.value = [entry(ITEMS)]
+    h.apiFetch.mockImplementation(async () => {
+      h.renameHistory.value.unshift(since)
+      return fakeRes([{ success: true }, { success: true }])
+    })
+    await undoRename(0)
+    expect(h.renameHistory.value).toEqual([since])
+  })
+
   it('does nothing when the confirm dialog is cancelled', async () => {
     h.renameHistory.value = [entry(ITEMS)]
     h.confirmSpy.mockResolvedValue(false)
