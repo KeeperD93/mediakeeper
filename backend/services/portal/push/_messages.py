@@ -17,6 +17,7 @@ from core.datetimes import assume_utc
 from services.portal.push._wordings import (
     DESTINATIONS,
     EXPIRES_AT,
+    LASTS,
     OTHERWISE,
     SECOND_WAY,
     TEST,
@@ -105,6 +106,6 @@ def seconds_left(kind: str, bell_payload: dict) -> int | None:
     """How long this message still means something, ``None`` when it always does."""
     field = EXPIRES_AT.get(kind)
     if field is None:
-        return None
+        return LASTS.get(kind)
     moment = assume_utc(datetime.fromisoformat(bell_payload[field]))
     return int((moment - datetime.now(UTC)).total_seconds())

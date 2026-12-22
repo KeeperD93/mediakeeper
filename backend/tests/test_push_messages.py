@@ -152,8 +152,10 @@ def test_the_figures_pick_the_wording_and_read_as_figures(way, body):
 
 
 @pytest.mark.parametrize("language", sorted(EXPECTED_LANGUAGES))
-def test_a_locked_screen_shows_neither_the_device_nor_what_was_reported(language):
+def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(language):
     assert "Firefox" not in str(_sent(NOTIF_NEW_DEVICE, language))
+    # What a member asks for is theirs, not for whoever sees an administrator's phone.
+    assert "Test Movie" not in str(_sent(kinds_of.NOTIF_NEW_REQUEST, language))
     assert "Test report" not in str(_sent(NOTIF_REPORT_HANDLED, language))
     assert "Test Show" not in str(_sent(NOTIF_HEALTH_PROBLEM, language))
 
@@ -232,6 +234,10 @@ def test_a_reminder_lasts_until_the_start_and_no_longer(zone):
 @pytest.mark.parametrize("kind", sorted(EXPIRES_AT))
 def test_what_expires_carries_the_moment_it_does(kind):
     assert seconds_left(kind, PAYLOADS[kind]) < 0
+
+
+def test_a_maintenance_is_not_told_the_next_morning():
+    assert seconds_left(kinds_of.NOTIF_MAINTENANCE_STARTED, {}) == 2 * 3600
 
 
 def test_a_very_long_title_is_cut_before_it_is_sent():

@@ -161,8 +161,8 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "en": ("Report handled", "One of your reports has been handled."),
     },
     NOTIF_NEW_REQUEST: {
-        "fr": ("Nouvelle demande à valider", "{title} attend votre réponse."),
-        "en": ("New request to review", "{title} is waiting for your answer."),
+        "fr": ("Une nouvelle demande", "Elle attend votre réponse dans le portail."),
+        "en": ("A new request", "It is waiting for your answer on the portal."),
     },
     NOTIF_HEALTH_PROBLEM: {
         "fr": ("Page Santé", "Un fichier de la bibliothèque a un nouveau problème."),
@@ -205,6 +205,10 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_NEW_REQUEST: "/portal/requests",
     NOTIF_HEALTH_PROBLEM: "/health",
 }
+
+# The types that mean nothing long after they were sent, in seconds: a maintenance
+# is over by then, or its members have seen it for themselves.
+LASTS: Final[dict[str, int]] = {NOTIF_MAINTENANCE_STARTED: 2 * 3600}
 
 # The types that mean nothing past a moment, each with the field of the bell
 # payload that holds that moment.
