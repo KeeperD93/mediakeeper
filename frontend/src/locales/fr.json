@@ -199,6 +199,7 @@
       "trailer_not_available": "Bande-annonce non disponible.",
       "profile_visibility_locked": "Visibilité du profil verrouillée par l'admin.",
       "chat_disabled": "Discussion désactivée.",
+      "invalid_url_scheme": "L'adresse doit commencer par http:// ou https://.",
       "submitFailed": "Échec de l'envoi.",
       "saveFailed": "Échec de la sauvegarde.",
       "deleteFailed": "Échec de la suppression.",

@@ -199,6 +199,7 @@
       "trailer_not_available": "Trailer not available.",
       "profile_visibility_locked": "Profile visibility locked by admin.",
       "chat_disabled": "Chat disabled.",
+      "invalid_url_scheme": "The address must start with http:// or https://.",
       "submitFailed": "Submission failed.",
       "saveFailed": "Save failed.",
       "deleteFailed": "Delete failed.",
