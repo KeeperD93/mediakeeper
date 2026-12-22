@@ -73,7 +73,9 @@ def _client(responses):
     return fake, captured
 
 
-async def _send(responses, *, device_key, keys, payload=None, endpoint=ENDPOINT):
+async def _send(
+    responses, *, device_key, keys, payload=None, endpoint=ENDPOINT, expires_in=None
+):
     fake, captured = _client(responses)
     with patch("services.portal.push._send.get_external_client", return_value=fake):
         outcome = await send_to_device(
@@ -82,6 +84,7 @@ async def _send(responses, *, device_key, keys, payload=None, endpoint=ENDPOINT)
             auth=AUTH,
             payload=payload if payload is not None else {"title": "Test Movie"},
             keys=keys,
+            expires_in=expires_in,
         )
     return outcome, captured
 
@@ -97,9 +100,21 @@ async def test_an_accepted_message_is_signed_sealed_and_given_a_lifetime(device_
     assert sent["headers"]["Authorization"].startswith("vapid t=")
     assert sent["headers"]["Content-Encoding"] == "aes128gcm"
     assert sent["headers"]["TTL"] == "86400"
+    assert sent["headers"]["Urgency"] == "normal"
     # The body is the sealed record, never the readable message.
     assert b"Test Movie" not in sent["content"]
     assert len(sent["content"]) > 86
+
+
+@pytest.mark.asyncio
+async def test_a_message_that_expires_is_dropped_then_and_hurried_until_then(device_key, keys):
+    outcome, captured = await _send(
+        [_FakeResponse(201)], device_key=device_key, keys=keys, expires_in=900
+    )
+
+    assert outcome == SENT
+    assert captured[0]["headers"]["TTL"] == "900"
+    assert captured[0]["headers"]["Urgency"] == "high"
 
 
 @pytest.mark.asyncio

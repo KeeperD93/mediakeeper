@@ -7,6 +7,7 @@ from ._handlers import (
     _handler_emby_full_scan,
     _handler_emby_recent_scan,
     _handler_emby_refresh,
+    _handler_event_room_opening,
     _handler_expire_users,
     _handler_feedback_purge,
     _handler_fulfill_requests,
@@ -182,6 +183,15 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "default_on":  True,
         "handler":     _handler_library_notifications,
         "description": "scheduler.library_notifications",
+    },
+    "event_room_opening": {
+        "label":       "Movie night reminders",
+        "label_key":   "scheduler.tasks.event_room_opening",
+        "default_sec": 60,      # Every minute: the reminder is due at a set
+                                # time, a quarter of an hour before the start.
+        "default_on":  True,
+        "handler":     _handler_event_room_opening,
+        "description": "scheduler.event_room_opening",
     },
     "clear_image_cache": {
         "label":       "Clear image cache",

@@ -214,3 +214,34 @@ describe('NotificationBell — library arrivals', () => {
     })
   })
 })
+
+describe('NotificationBell — an event room that opens', () => {
+  it('opens the cinema room itself, not the event detail', async () => {
+    mocks.push.mockClear()
+    mocks.apiPost.mockResolvedValue({})
+    mocks.apiGet.mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          type: 'event_room_open',
+          read: true,
+          created_at: null,
+          payload: { event_id: 3, title: 'Test Movie night', minutes: 15 },
+        },
+      ],
+      unread: 0,
+      has_more: false,
+      next_cursor: null,
+    })
+    const w = buildBell()
+    await flushPromises()
+
+    await w.get('.pt-bell').trigger('click')
+    await flushPromises()
+    document.querySelector('.pt-bell-item').click()
+    await flushPromises()
+
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'portal-rooms', params: { id: 3 } })
+    w.unmount()
+  })
+})

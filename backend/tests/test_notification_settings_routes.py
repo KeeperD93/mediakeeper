@@ -7,6 +7,7 @@ from constants.notifications import (
     FAMILY_STAFF,
     NOTIF_ADMIN_MESSAGE,
     NOTIF_EVENT_INVITATION,
+    NOTIF_EVENT_ROOM_OPEN,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_REQUEST_SEASON_AVAILABLE,
     NOTIF_TICKET_CREATED,
@@ -80,6 +81,7 @@ async def test_a_line_sits_in_the_family_its_reader_looks_in(client, db_session)
     # A season is news of a request, whatever the library had to do with it.
     assert NOTIF_REQUEST_SEASON_AVAILABLE in families["requests"]
     assert NOTIF_REQUEST_SEASON_AVAILABLE not in families["library"]
+    assert NOTIF_EVENT_ROOM_OPEN in families["parties"]
 
 
 @pytest.mark.asyncio

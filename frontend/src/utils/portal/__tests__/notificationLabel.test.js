@@ -147,6 +147,20 @@ describe('labelForNotification', () => {
     expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.levelUp', { level: 12 })
   })
 
+  it('an open room names the event and the minutes left before it starts', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'event_room_open', payload: { event_id: 3, title: 'Test Movie night', minutes: 15 } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.roomOpen', {
+      title: 'Test Movie night',
+      minutes: 15,
+    })
+  })
+
   it('a season of a requested series names the season and the title', () => {
     const spy = vi.fn(key => key)
 

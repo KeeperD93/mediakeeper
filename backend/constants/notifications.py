@@ -32,6 +32,7 @@ __all__ = [
     "NOTIF_EVENT_INVITATION",
     "NOTIF_EVENT_MODIFIED",
     "NOTIF_EVENT_REMOVED",
+    "NOTIF_EVENT_ROOM_OPEN",
     "NOTIF_FAVORITE_GENRE_ADDED",
     "NOTIF_LEADERBOARD_MONTH",
     "NOTIF_LEADERBOARD_TOP3",
@@ -58,6 +59,7 @@ NOTIF_EVENT_DECLINED: Final[str] = "event_declined"
 NOTIF_EVENT_MODIFIED: Final[str] = "event_modified"
 NOTIF_EVENT_CANCELLED: Final[str] = "event_cancelled"
 NOTIF_EVENT_REMOVED: Final[str] = "event_removed"
+NOTIF_EVENT_ROOM_OPEN: Final[str] = "event_room_open"
 NOTIF_REQUEST_APPROVED: Final[str] = "request_approved"
 NOTIF_REQUEST_AVAILABLE: Final[str] = "request_available"
 NOTIF_REQUEST_REJECTED: Final[str] = "request_rejected"
@@ -141,6 +143,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_MODIFIED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_CANCELLED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
+    NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),

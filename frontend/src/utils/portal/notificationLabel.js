@@ -65,9 +65,10 @@ export function labelForNotification(n, t) {
     case 'event_removed':
       return t('portal.notifications.tpl.removed', { title: p.title || '' })
     case NOTIF_TYPE.EVENT_ROOM_OPEN:
-      return t('portal.notifications.tpl.roomOpen', { title: p.title || '' })
-    case 'event_reminder':
-      return t('portal.notifications.tpl.reminder', { title: p.title || '' })
+      return t('portal.notifications.tpl.roomOpen', {
+        title: p.title || '',
+        minutes: p.minutes ?? '?',
+      })
     case NOTIF_TYPE.REQUEST_APPROVED:
       return t('portal.notifications.tpl.requestApproved', { title: p.title || '' })
     case NOTIF_TYPE.REQUEST_AVAILABLE:

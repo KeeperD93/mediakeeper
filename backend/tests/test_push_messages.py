@@ -5,7 +5,7 @@ parity check covers them. This test is what holds the pair together.
 """
 import pytest
 
-from constants.notifications import NOTIF_REQUEST_AVAILABLE
+from constants.notifications import NOTIF_EVENT_ROOM_OPEN, NOTIF_REQUEST_AVAILABLE
 from services.portal.push import TEST, message_for
 from services.portal.push._messages import (
     FALLBACK_LANGUAGE,
@@ -14,6 +14,7 @@ from services.portal.push._messages import (
     kinds,
     languages_of,
     payload_for,
+    seconds_left,
 )
 
 EXPECTED_LANGUAGES = {"fr", "en"}
@@ -25,6 +26,9 @@ BELL_PAYLOAD = {
     "title": "Test Movie",
     "request_id": 7,
 }
+# The same for an event whose room has just opened.
+ROOM_PAYLOAD = {"event_id": 3, "title": "Test Movie night", "minutes": 15}
+PAYLOADS = {NOTIF_REQUEST_AVAILABLE: BELL_PAYLOAD, NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD}
 
 
 def test_every_pushed_type_is_written_in_both_languages():
@@ -58,7 +62,7 @@ def test_a_pushed_type_never_leaves_a_placeholder_in_what_it_sends():
     for kind in kinds():
         for language in EXPECTED_LANGUAGES:
             message = (
-                payload_for(kind, language, BELL_PAYLOAD)
+                payload_for(kind, language, PAYLOADS[kind])
                 if is_pushed(kind)
                 else message_for(kind, language, url="/x")
             )
@@ -72,11 +76,35 @@ def test_the_available_request_points_at_the_media_page_and_names_it():
     assert "Test Movie" in message["body"]
 
 
-def test_a_payload_missing_what_the_wording_needs_sends_nothing():
+def test_the_open_room_points_at_the_room_and_says_how_long_is_left():
+    message = payload_for(NOTIF_EVENT_ROOM_OPEN, "fr", ROOM_PAYLOAD)
+    assert message == {
+        "title": "La salle est ouverte",
+        "body": "Test Movie night commence dans 15 min.",
+        "url": "/portal/rooms/3",
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "missing"),
+    [
+        (NOTIF_REQUEST_AVAILABLE, "title"),
+        (NOTIF_REQUEST_AVAILABLE, "media_type"),
+        (NOTIF_REQUEST_AVAILABLE, "tmdb_id"),
+        (NOTIF_EVENT_ROOM_OPEN, "title"),
+        (NOTIF_EVENT_ROOM_OPEN, "event_id"),
+        (NOTIF_EVENT_ROOM_OPEN, "minutes"),
+    ],
+)
+def test_a_payload_missing_what_the_wording_needs_sends_nothing(kind, missing):
     """Rather than a notification naming nothing and leading nowhere."""
-    for missing in ("title", "media_type", "tmdb_id"):
-        payload = {k: v for k, v in BELL_PAYLOAD.items() if k != missing}
-        assert payload_for(NOTIF_REQUEST_AVAILABLE, "fr", payload) is None, missing
+    payload = {k: v for k, v in PAYLOADS[kind].items() if k != missing}
+    assert payload_for(kind, "fr", payload) is None
+
+
+def test_only_the_message_that_expires_says_when():
+    assert seconds_left(NOTIF_EVENT_ROOM_OPEN, ROOM_PAYLOAD) == 15 * 60
+    assert seconds_left(NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD) is None
 
 
 def test_a_very_long_title_is_cut_before_it_is_sent():

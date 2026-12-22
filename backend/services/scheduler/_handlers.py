@@ -120,6 +120,12 @@ async def _handler_library_notifications(db: AsyncSession) -> dict:
     return {"told": await announce_library_arrivals(db)}
 
 
+async def _handler_event_room_opening(db: AsyncSession) -> dict:
+    """Tell the guests of an event that its cinema room has just opened."""
+    from services.portal.mk_events import announce_open_rooms
+    return {"told": await announce_open_rooms(db)}
+
+
 async def _handler_expire_users(db: AsyncSession) -> None:
     from services.portal.admin_users_expiration import expire_due_users
     await expire_due_users(db)
