@@ -112,7 +112,8 @@ jobs:
         run: pytest -n logical --durations=15 --ignore=backend/tests/test_subtitle_real_ffmpeg.py
         env:
           PYTHONPATH: ${{ github.workspace }}
-          MK_TEST_POSTGRES_URL: postgresql://postgres:tests@localhost:5432/postgres
+          # An address, not a name: some tests replace the name lookups.
+          MK_TEST_POSTGRES_URL: postgresql://postgres:tests@127.0.0.1:5432/postgres
           # The backup and restore round trip, off by default.
           MK_DRILL_ENABLED: '1'
 
