@@ -25,9 +25,8 @@ from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.ticket import Ticket, TicketReply
-from services.portal import notification_summary
+from services.portal import notification_summary, push
 from services.portal import notifications as bell
-from services.portal import push
 from services.portal._summary_texts import (
     FAMILIES,
     LINES,
