@@ -68,6 +68,10 @@ for (const screen of SCREENS) {
     expect(sizes.filter(size => !size.fits)).toEqual([])
     expect(sizes.filter(size => size.target)).toHaveLength(5)
     expect(sizes.filter(size => size.target && size.height < 44)).toEqual([])
+    // However long the text beside it.
+    for (const box of await page.locator('.pt-settings-toggle input').all()) {
+      expect((await box.boundingBox()).width).toBe(18)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(screen.width)
 
     const { violations } = await new AxeBuilder({ page }).include('.nti').analyze()

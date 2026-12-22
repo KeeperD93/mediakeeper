@@ -814,8 +814,9 @@
 }
 
 .pt-settings-toggle input {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: var(--portal-checkbox-size);
+  height: var(--portal-checkbox-size);
   accent-color: var(--pt-set-c1);
 }
 

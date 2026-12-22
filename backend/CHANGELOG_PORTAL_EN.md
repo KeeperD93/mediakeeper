@@ -58,6 +58,7 @@ This section intentionally has no date so it is not shown to users.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
+- Settings — checkboxes keep their full size on a phone.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
