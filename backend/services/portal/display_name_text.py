@@ -53,6 +53,8 @@ _BLANKS = frozenset({0x034F, 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0, 0x1D159})
 # Default_Ignorable marks (variation selectors, Mongolian and Khmer ones), drawn as
 # nothing; format characters (Cf) are ignorable too.
 _IGNORABLE_MARKS = ((0x17B4, 0x17B5), (0x180B, 0x180F), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF))
+# Modifier letters (the okina, a curly apostrophe) and the Arabic stretch: signs in a name.
+_MODIFIER_LETTERS = frozenset({*range(0x02B0, 0x0300), 0x0640})
 _ZWNJ, _ZWJ, _TEXT_STYLE, _EMOJI_STYLE = 0x200C, 0x200D, 0xFE0E, 0xFE0F
 _KEYCAP = chr(0x20E3)
 # The emoji that are not in a symbol category (emoji-variation-sequences.txt, Unicode
@@ -89,21 +91,39 @@ _VOWEL_SIGN_SCRIPTS = (
 )
 
 
-def plain_letters(name: str) -> str:
-    """Look-alike letters, accents, width, case, invisible characters and punctuation
-    folded away, only ``a-z`` and ``0-9`` kept. The table runs before NFKD, between
-    NFKD and casefold (the capitals NFKD brings out of mathematical or accented letters
-    are still capitals there), and after casefold (decomposed letters such as Cyrillic
-    yi, the capital palochka)."""
+def _folded(name: str) -> str:
+    """Look-alike letters, width and case folded away, accents decomposed. The table runs
+    before NFKD, between NFKD and casefold (the capitals NFKD brings out of mathematical
+    or accented letters are still capitals there), and after casefold (decomposed letters
+    such as Cyrillic yi, the capital palochka)."""
     folded = unicodedata.normalize("NFKD", (name or "").translate(_LOOKALIKES))
-    folded = folded.translate(_LOOKALIKES).casefold().translate(_LOOKALIKES)
-    return "".join(ch for ch in folded if "a" <= ch <= "z" or "0" <= ch <= "9")
+    return folded.translate(_LOOKALIKES).casefold().translate(_LOOKALIKES)
+
+
+def plain_letters(name: str) -> str:
+    """The Latin letters and digits a name reads as, everything else dropped."""
+    return "".join(ch for ch in _folded(name) if "a" <= ch <= "z" or "0" <= ch <= "9")
+
+
+def _tells_names_apart(ch: str) -> bool:
+    """A letter, a digit or a mark that writes a sound (an Indic or Thai vowel, the voiced
+    mark of a kana). Not an accent, a vowel point of Hebrew or Arabic, a sign, a modifier
+    letter used as an apostrophe, nor anything drawn as nothing."""
+    if ord(ch) in _BLANKS or ord(ch) in _MODIFIER_LETTERS or _ignorable(ch):
+        return False
+    if unicodedata.category(ch) in ("Mn", "Mc"):
+        combining = unicodedata.combining(ch)
+        return combining != 1 and not 10 <= combining <= 36 and combining < 200
+    return ch.isalnum()
 
 
 def display_name_skeleton(name: str) -> str:
-    """What a name reads as: its plain letters, the Latin shapes a reader mixes up made
-    one: I, l and 1 (once casefolded: i, l, 1), O and 0, « rn » and « m »."""
-    return plain_letters(name).replace("rn", "m").translate(_SAME_SHAPE)
+    """What a name reads as, for « taken »: its letters whatever the script, the Latin
+    shapes a reader mixes up made one: I, l and 1 (once casefolded: i, l, 1), O and 0,
+    « rn » and « m ». A letter the table does not read stays as it is, or Misha and Mila,
+    in Cyrillic, would both come down to « ma »."""
+    kept = "".join(filter(_tells_names_apart, _folded(name)))
+    return kept.replace("rn", "m").translate(_SAME_SHAPE)
 
 
 def _in_latin(name: str, shapes: dict[int, str]) -> str:
