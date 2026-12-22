@@ -75,12 +75,9 @@ def register_spa(app: FastAPI, dist_dir: Path | None = None) -> None:
             app.mount(f"/{subdir}", StaticFiles(directory=str(subpath)), name=f"static_{subdir}")
 
     # SPA fallback as a 404 handler instead of a ``/{full_path:path}`` catch-all
-    # route. A catch-all matches every path — including ``/api/*`` — and, being
-    # registered last, shadows slowapi's per-route limit lookup: its middleware
-    # (``_find_route_handler`` keeps the LAST full match) resolves every request
-    # to this handler, so per-route ``@limiter.limit`` / ``@limiter.exempt`` are
-    # never applied. Serving the SPA from the 404 path leaves the route table
-    # clean, so each API route keeps its own rate limit.
+    # route. A catch-all matches every path, ``/api/*`` included: an unknown API
+    # call would get the page instead of a JSON 404, and every page and file
+    # would count against the general rate limit, as the routes of the API do.
     @app.exception_handler(404)
     async def spa_fallback(request: Request, exc):
         """Serve index.html for unmatched non-API GET/HEAD routes (client-side

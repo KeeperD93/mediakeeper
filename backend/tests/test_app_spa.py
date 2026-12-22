@@ -96,11 +96,10 @@ def test_spa_fallback_does_not_mask_missing_hashed_asset(tmp_path):
     assert real.status_code == 200
 
 
-def test_register_spa_does_not_shadow_per_route_limits(tmp_path):
+def test_register_spa_adds_no_catch_all_route(tmp_path):
     """The SPA fallback must be a 404 exception handler, NOT a catch-all route:
-    a ``/{full_path:path}`` route would shadow slowapi's per-route limit lookup
-    (the bug this design fixes), making every /api route fall back to the global
-    default limit."""
+    a ``/{full_path:path}`` route would count every page and file against the
+    general rate limit."""
     app = _build_spa_app(tmp_path)
 
     route_paths = {getattr(r, "path", None) for r in app.routes}

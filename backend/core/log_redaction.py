@@ -48,10 +48,15 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     # Standalone JWT (eyJ<header>.<payload>.<sig>) anywhere in the
     # message — covers cases where an exception traceback embeds a
-    # JWT outside an Authorization header.
+    # JWT outside an Authorization header. Tried once per run of token
+    # characters, from its first ``eyJ``, and never backtracks: retried at
+    # each ``eyJ``, an address full of them took a second to read.
     (
-        re.compile(r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+"),
-        REDACTED,
+        re.compile(
+            r"(?<![A-Za-z0-9_\-])((?:(?!eyJ)[A-Za-z0-9_\-])*+)"
+            r"eyJ[A-Za-z0-9_\-]++\.[A-Za-z0-9_\-]++\.[A-Za-z0-9_\-]++"
+        ),
+        r"\1" + REDACTED,
     ),
     # Sensitive key=value / key:value / "key":"value" pairs. The
     # leading ``\b`` rejects fragments like "subtoken=...". The value

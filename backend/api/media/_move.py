@@ -1,11 +1,12 @@
 """Endpoints for move, delete and folder creation."""
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.auth import get_current_user
 from constants.media_manager_errors import HARD_FAIL_CODES
+from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
 from services.media_manager import (
     move_file,
@@ -62,7 +63,8 @@ async def move_cat(req: MoveCatRequest, _: User = Depends(get_current_user)):
 
 
 @router.post("/delete")
-async def delete(req: DeleteRequest, _: User = Depends(get_current_user)):
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def delete(req: DeleteRequest, request: Request, _: User = Depends(get_current_user)):
     logger.info("[DELETE] %s", req.path)
     result = await delete_file(req.path)
     _raise_if_hard_fail(result)
@@ -119,7 +121,8 @@ class MoveRequest(BaseModel):
 
 
 @router.post("/move")
-async def move(req: MoveRequest, _: User = Depends(get_current_user)):
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def move(req: MoveRequest, request: Request, _: User = Depends(get_current_user)):
     logger.info("[MOVE] %s → %s", req.src_path, req.dest_folder)
     result = await move_file(req.src_path, req.dest_folder)
     _raise_if_hard_fail(result)
@@ -152,7 +155,10 @@ class MoveOverwriteRequest(BaseModel):
 
 
 @router.post("/move-overwrite")
-async def move_overwrite(req: MoveOverwriteRequest, _: User = Depends(get_current_user)):
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def move_overwrite(
+    req: MoveOverwriteRequest, request: Request, _: User = Depends(get_current_user),
+):
     """Move a file, overwriting the existing one."""
     logger.info("[MOVE-OVERWRITE] %s → %s", req.src_path, req.dest_folder)
     result = await move_file_overwrite(req.src_path, req.dest_folder)
