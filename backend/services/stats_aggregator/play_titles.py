@@ -22,7 +22,7 @@ import time
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 
-from sqlalchemy import Row, and_, bindparam, or_, select, update
+from sqlalchemy import ColumnElement, Row, and_, bindparam, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import IMPORTED_SESSION_KEY_PREFIXES, WATCH_ITEM_TYPES
@@ -191,9 +191,14 @@ def _space_out(asked: Iterable[str], still_missing: set[str]) -> None:
 
 async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]]) -> None:
     """Write ``column`` on the plays that say the same of their title and still miss it."""
+    def is_said(said) -> ColumnElement[bool]:
+        value = bindparam(f"said_{said.key}", type_=said.type)
+        # Only a plain equality can use an index, and it would miss the columns left empty.
+        return said.is_not_distinct_from(value) if said.nullable else said == value
+
     stmt = (
         update(PlaybackSession.__table__)
-        .where(missing, *(said.is_not_distinct_from(bindparam(f"said_{said.key}", type_=said.type)) for said in _SAID))
+        .where(missing, *map(is_said, _SAID))
         .values({column.key: bindparam("found", type_=column.type)})
     )
     for start in range(0, len(found), _WRITTEN_AT_ONCE):

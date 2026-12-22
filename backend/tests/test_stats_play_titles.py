@@ -1,7 +1,7 @@
 """The series of an episode and the length of an imported title, asked to the media server."""
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.achievement import UserAchievement
@@ -83,6 +83,28 @@ async def test_every_imported_title_learns_its_length_in_one_pass(db_session):
 
     assert result["lengths"] == 3
     assert await by_key(db_session, PlaybackSession.runtime_ticks) == {f"js_film-{n}": (n + 1) * HOUR for n in range(3)}
+
+
+@pytest.mark.asyncio
+async def test_what_is_written_is_looked_up_by_the_index_of_the_items(db_session):
+    """There are thousands of titles the first time, and PostgreSQL serves no other comparison by an index."""
+    db_session.add_all([an_episode(f"k{n}", f"EP-{n}") for n in range(2)])
+    await db_session.commit()
+    sent = []
+
+    def note(_conn, _cursor, statement, *_rest):
+        sent.append(statement)
+
+    engine = db_session.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        await repair(db_session, a_server([{"Id": f"EP-{n}", **EPISODE} for n in range(2)]))
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+
+    [written] = [statement for statement in sent if statement.startswith("UPDATE playback_sessions")]
+    assert "playback_sessions.item_id = " in written
+    assert set((await by_key(db_session, PlaybackSession.series_id)).values()) == {"SERIES-1"}
 
 
 @pytest.mark.asyncio
