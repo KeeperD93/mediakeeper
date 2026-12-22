@@ -67,9 +67,9 @@ const { way, steps, install } = useAppInstall()
 function languageValue() {
   const code = wz.choices.language
   if (code) return AVAILABLE_LOCALES.find(locale => locale.code === code)?.label || code
-  return wz.instanceLanguage
-    ? t(`${V}.languageDefault`, { lang: t(`portal.wizard.language.plain.${wz.instanceLanguage}`) })
-    : t('portal.settings.preferences.languageDefault')
+  return t(`${V}.languageDefault`, {
+    lang: t(`portal.wizard.language.plain.${wz.instanceLanguage}`),
+  })
 }
 
 function notifyValue() {

@@ -3497,7 +3497,6 @@
       },
       "language": {
         "defaultHint": "Suit la langue choisie par l’administrateur, aujourd’hui {lang}.",
-        "defaultHintUnknown": "Suit la langue choisie par l’administrateur.",
         "ownHint": "Le portail reste en français, même si l’administrateur change la langue par défaut.",
         "now": {
           "fr": "le français",

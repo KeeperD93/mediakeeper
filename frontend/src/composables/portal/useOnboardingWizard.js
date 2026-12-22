@@ -64,8 +64,8 @@ export function useOnboardingWizard(mode, onDone) {
   const lockedUntil = ref(null)
   // An existing name may be locked: nothing is offered on it until the server says.
   const lockPending = ref(full && account.value === WIZARD_ACCOUNT.EXISTING)
-  // The instance's own language is only known while the account follows it.
-  const instanceLanguage = me.language ? null : me.effective_language || null
+  // What « Default » stands for, an account with a language of its own included.
+  const instanceLanguage = me.instance_language
 
   const choices = reactive({
     language: me.language ?? null,
@@ -178,8 +178,7 @@ export function useOnboardingWizard(mode, onDone) {
   watch(step, (now, before) => {
     if (now === S.NOTIFICATIONS) notifyConfirm.value = false
     if (before !== S.LANGUAGE) return
-    const language = choices.language ?? instanceLanguage
-    if (language) applyPortalLocale(language)
+    applyPortalLocale(choices.language ?? instanceLanguage)
   })
 
   function pickAvatar(file) {

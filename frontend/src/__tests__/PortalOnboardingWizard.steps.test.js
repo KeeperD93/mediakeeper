@@ -89,6 +89,18 @@ describe('PortalOnboardingWizard, the language', () => {
     expect(wrapper.findAll('.wz-oh')[2].attributes('lang')).toBe('en')
   })
 
+  it('names it too for an account that already has a language of its own', async () => {
+    const own = { language: 'en', effective_language: 'en' }
+    const wrapper = await stepOf(TITLE.language, member(own))
+
+    expect(wrapper.get('.wz-oh').text()).toContain('aujourd’hui le français')
+    await radios(wrapper)[0].setValue(true)
+    await next(wrapper)
+    expect(applyPortalLocale).toHaveBeenCalledWith('fr')
+    await walkTo(wrapper, TITLE.done)
+    expect(recapValue(wrapper, 'Langue')).toBe('Par défaut (français)')
+  })
+
   it('switches the portal as soon as the step is left, without saving', async () => {
     const wrapper = await stepOf(TITLE.language)
 

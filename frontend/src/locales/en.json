@@ -3497,7 +3497,6 @@
       },
       "language": {
         "defaultHint": "Follows the language the administrator chose, currently {lang}.",
-        "defaultHintUnknown": "Follows the language the administrator chose.",
         "ownHint": "The portal, recommendations and trailers switch to English.",
         "now": {
           "fr": "French",

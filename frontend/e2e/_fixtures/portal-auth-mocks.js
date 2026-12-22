@@ -20,6 +20,7 @@ export const DEFAULT_VIEWER_PROFILE = Object.freeze({
   display_name: 'E2E Viewer',
   role: 'user',
   language: 'en',
+  instance_language: 'en',
   chat_enabled: false,
   has_backoffice_access: false,
   display_name_must_set: false,

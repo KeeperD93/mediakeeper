@@ -23,6 +23,7 @@ export function member(overrides = {}) {
     display_name_changed_at: null,
     onboarding_pending: true,
     language: null,
+    instance_language: 'fr',
     effective_language: 'fr',
     is_public: true,
     forced_public: false,

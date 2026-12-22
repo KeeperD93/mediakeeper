@@ -36,11 +36,13 @@ logger = logging.getLogger("mediakeeper.portal.profiles")
 async def serialize_profile_with_effective_lang(
     db: AsyncSession, profile: UserProfile, *, user: User | None = None
 ) -> dict:
-    """``serialize_profile`` plus ``effective_language``: the nullable raw
-    ``language`` resolved against the instance default. Used by the owner-facing
-    surfaces that drive the portal locale (portal /me, profiles /me)."""
+    """``serialize_profile`` plus the instance default (``instance_language``) and
+    ``effective_language``, the nullable raw ``language`` resolved against it. Used
+    by the owner-facing surfaces that drive the portal locale (portal /me, profiles
+    /me); the first sign-in guide names what « Default » stands for."""
     result = serialize_profile(profile, user=user)
-    result["effective_language"] = profile.language or await get_portal_default_language(db)
+    result["instance_language"] = await get_portal_default_language(db)
+    result["effective_language"] = profile.language or result["instance_language"]
     return result
 
 
