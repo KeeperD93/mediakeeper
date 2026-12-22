@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from _remux_fakes import serve_movie
@@ -107,12 +108,12 @@ async def _remove(movie: Path, *names: str) -> dict:
     """What a screen does: read the tracks, then give back the chosen ones as they were listed."""
     chosen = [index for index, track in enumerate(_tracks(movie)) if track[2] in names]
     assert len(chosen) == len(names)
-    listed = await opensubtitles.get_existing_subtitles(object(), "item-1")
+    listed = await opensubtitles.get_existing_subtitles(AsyncMock(), "item-1")
     streams = [
         {key: track[key] for key in ("index", "type", "language", "title")}
         for track in (*listed["audio_streams"], *listed["streams"]) if track["index"] in chosen
     ]
-    return await opensubtitles.remove_streams(object(), "item-1", streams, listed["file_size"])
+    return await opensubtitles.remove_streams(AsyncMock(), "item-1", streams, listed["file_size"])
 
 
 def _without(*names: str) -> list[tuple]:

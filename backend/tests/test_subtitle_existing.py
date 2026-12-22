@@ -2,6 +2,7 @@
 import asyncio
 import json
 import shutil
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -14,7 +15,7 @@ from _subtitle_fakes import _FakeProc, _FakeResponse, _make_workspace_tmp
 async def test_get_existing_subtitles_resolves_path_from_media_categories(monkeypatch):
     root = _make_workspace_tmp()
     try:
-        db = object()
+        db = AsyncMock()
         media_root = root / "local-media"
         movie_dir = media_root / "Films"
         movie_dir.mkdir(parents=True)
@@ -87,7 +88,7 @@ async def test_get_existing_subtitles_resolves_path_from_media_categories(monkey
 async def test_get_existing_subtitles_falls_back_to_emby_streams_when_ffprobe_fails(monkeypatch):
     root = _make_workspace_tmp()
     try:
-        db = object()
+        db = AsyncMock()
         media_root = root / "local-media"
         movie_dir = media_root / "Films"
         movie_dir.mkdir(parents=True)

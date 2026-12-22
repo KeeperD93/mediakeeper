@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from ._constants import logger
 from ._remux import _safe_remux
@@ -83,6 +84,8 @@ async def remove_streams(
     ctx, err = await _resolve_remove_target(db, item_id)
     if err:
         return err
+    # A big film keeps ffmpeg busy for minutes.
+    await release_connection(db)
 
     local_path = ctx["local_path"]
     logger.info(

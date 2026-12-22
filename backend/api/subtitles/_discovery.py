@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
-from core.database import AsyncSessionLocal, get_db
+from core.database import AsyncSessionLocal, get_db, release_connection
 from models.user import User
 from services.opensubtitles import (
     get_available_counts,
@@ -96,6 +96,7 @@ _MAX_CONCURRENT_REMUX = 2
 @router.post("/batch-remove-streams")
 async def batch_remove_streams(
     req: BatchRemoveStreamsRequest,
+    db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     """Delete embedded tracks (audio/subtitle) of several files, one remux per file.
@@ -104,6 +105,8 @@ async def batch_remove_streams(
     its own DB session since an ``AsyncSession`` can't be shared across
     concurrent coroutines. One result per operation, in the order received.
     """
+    # The one the sign-in was checked with: each file opens its own.
+    await release_connection(db)
     sem = asyncio.Semaphore(_MAX_CONCURRENT_REMUX)
 
     async def _process(op: RemoveStreamsOperation) -> dict:

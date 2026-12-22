@@ -5,6 +5,7 @@ import os
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from ._constants import logger
@@ -72,6 +73,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         return _empty_existing_payload()
 
     local_path = await _resolve_local_path(db, file_path)
+    await release_connection(db)  # ffprobe may take 30 s
     logger.info("[opensubtitles] existing: emby=%s local=%s", file_path, local_path)
 
     if not local_path:

@@ -12,6 +12,7 @@ import os
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from _subtitle_fakes import _FakeProc, _FakeResponse
 
@@ -147,7 +148,7 @@ class RemuxBench(SimpleNamespace):
     async def remove(self, *indices: int, **kwargs) -> dict:
         """Ask for these tracks of the movie, as listed before anything happened to it."""
         return await opensubtitles.remove_streams(
-            object(), "item-1", kwargs.get("streams") or shown(*indices), kwargs.get("size", self.size),
+            AsyncMock(), "item-1", kwargs.get("streams") or shown(*indices), kwargs.get("size", self.size),
         )
 
     @property
