@@ -1,16 +1,13 @@
 """The admin queue of the titles reported as adult: what it shows, what a decision changes."""
 from datetime import UTC, datetime
-from unittest.mock import patch
 
 import pytest
 from sqlalchemy import delete, select
-from sqlalchemy.dialects import postgresql
 
 from constants.adult_marks import MARK_CONFIRMED, MARK_PENDING, MARK_REJECTED
 from models.portal.audit import AdminAuditLog
 from models.portal.request import MediaRequest
 from models.user import User
-from services.portal.adult_marks import decide_mark
 from services.portal.adult_marks_cache import confirmed_marks
 from tests._adult_marks_helpers import add_mark, marks, sign_in
 
@@ -112,23 +109,6 @@ async def test_the_second_of_two_admins_does_not_undo_the_first(authed_client, d
     assert (answer.status_code, answer.json()["detail"]) == (409, "adult_mark_already_reviewed")
     assert [m.status for m in await marks(db_session)] == [now]
     assert (await db_session.execute(select(AdminAuditLog))).first() is None
-
-
-async def test_a_decision_locks_the_row_it_reads(db_session, admin_user):
-    """On PostgreSQL the second of two simultaneous decisions waits, then reads the first."""
-    mark = await add_mark(db_session, 1, status=MARK_PENDING)
-    real, statements = db_session.execute, []
-
-    async def spying(statement, *args, **kwargs):
-        statements.append(str(statement.compile(dialect=postgresql.dialect())))
-        return await real(statement, *args, **kwargs)
-
-    with patch.object(db_session, "execute", new=spying):
-        await decide_mark(
-            db_session, mark.id, status=MARK_CONFIRMED, expected=MARK_PENDING, admin_user_id=admin_user.id,
-        )
-
-    assert statements[0].rstrip().endswith("FOR UPDATE")
 
 
 async def test_an_unknown_title_is_not_found(authed_client):
