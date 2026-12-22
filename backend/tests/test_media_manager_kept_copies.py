@@ -28,9 +28,10 @@ async def test_a_source_replaced_during_the_copy_stays(root, two_volumes, during
 
     result = await media_manager.move_file(str(movie), str(root / "Movies"))
 
-    assert result == {"error": "source_changed"}
+    assert result == {"error": "copy_set_aside"}
     assert files_left(root) == {
-        "Downloads/Test Movie.mkv": "new version, only copy", "Movies/Test Movie.mkv": "old version",
+        "Downloads/Test Movie.mkv": "new version, only copy",
+        "Movies/Test Movie (MediaKeeper).mkv": "old version",
     }
 
 
@@ -56,9 +57,9 @@ async def test_a_new_version_dated_like_the_old_one_is_seen(root, two_volumes, d
 
     during_the_copy(newer_version)
 
-    assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "source_changed"}
+    assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "copy_set_aside"}
     assert files_left(root) == {
-        "Downloads/Test Movie.mkv": "version 2", "Movies/Test Movie.mkv": "version 1",
+        "Downloads/Test Movie.mkv": "version 2", "Movies/Test Movie (MediaKeeper).mkv": "version 1",
     }
 
 
@@ -80,12 +81,75 @@ async def test_an_episode_dropped_into_a_folder_during_its_copy_stays(root, two_
 
     result = await media_manager.move_file(str(show), str(root / "Movies"))
 
-    assert result == {"error": "source_changed"}
+    assert result == {"error": "copy_set_aside"}
     assert files_left(root) == {
         "Downloads/Test Show/E01.mkv": "episode 1",
         "Downloads/Test Show/E02.mkv": "episode 2, only copy",
-        "Movies/Test Show/E01.mkv": "episode 1",
+        "Movies/Test Show (MediaKeeper)/E01.mkv": "episode 1",
     }
+
+
+@pytest.fixture
+def after_the_first_season(monkeypatch):
+    """Do something once a first season is copied, the other one not read yet; then something else at each file."""
+    copy = shutil.copyfile
+    seen: list[str] = []
+
+    def plan(action, then=lambda: None) -> None:
+        def copy_then_act(src, dst, **options):
+            copy(src, dst, **options)
+            seen.append(Path(src).parent.name)
+            then() if len(seen) > 1 else action("S02" if seen[0] == "S01" else "S01")
+
+        monkeypatch.setattr(shutil, "copyfile", copy_then_act)
+
+    return plan
+
+
+async def test_an_episode_still_landing_is_left_out_of_the_kept_copy(root, two_volumes, after_the_first_season):
+    show = root / "Downloads" / "Test Show"
+    for season in ("S01", "S02"):
+        write_file(show / season / "E01.mkv", season)
+    after_the_first_season(lambda other: write_file(show / other / "E02.mkv", "half an epi"))
+
+    result = await media_manager.move_file(str(show), str(root / "Movies"))
+
+    assert result == {"error": "copy_set_aside"}
+    assert files_left(root / "Movies") == {
+        "Test Show (MediaKeeper)/S01/E01.mkv": "S01", "Test Show (MediaKeeper)/S02/E01.mkv": "S02",
+    }
+
+
+async def test_a_better_version_is_kept_once_its_source_is_gone(root, two_volumes, after_the_first_season):
+    """Not as it was at the start, but copied whole, and all that is left of it."""
+    show = root / "Downloads" / "Test Show"
+    for season in ("S01", "S02"):
+        write_file(show / season / "E01.mkv", "poor")
+    after_the_first_season(
+        lambda other: write_file(show / other / "E01.mkv", "better, whole"), then=lambda: shutil.rmtree(show),
+    )
+
+    result = await media_manager.move_file(str(show), str(root / "Movies"))
+
+    assert result == {"error": "source_changed"}
+    assert sorted(files_left(root).values()) == ["better, whole", "poor"]
+    assert os.listdir(root / "Movies") == ["Test Show"]
+
+
+async def test_a_film_that_grows_leaves_no_copy_behind(root, two_volumes, monkeypatch):
+    """A download under way: its half is worth nothing, and the source has more of it."""
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "half")
+    copy = shutil.copyfile
+
+    def growing(src, dst, **options):
+        movie.write_text("half and more")
+        copy(src, dst, **options)
+
+    monkeypatch.setattr(shutil, "copyfile", growing)
+
+    assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "copy_mismatch"}
+    assert files_left(root) == {"Downloads/Test Movie.mkv": "half and more"}
+    assert os.listdir(root / "Movies") == []
 
 
 @pytest.mark.parametrize("move", MOVES)
@@ -196,7 +260,8 @@ async def test_what_lands_after_the_copy_is_not_removed_with_the_source(root, tw
     def before_a_landing(rename):
         def rename_then_land(src, dst):
             done = rename(src, dst)
-            write_file(show / "E02.mkv", "episode 2, only copy")
+            if Path(dst).parent == root / "Movies":
+                write_file(show / "E02.mkv", "episode 2, only copy")
             return done
         return rename_then_land
 

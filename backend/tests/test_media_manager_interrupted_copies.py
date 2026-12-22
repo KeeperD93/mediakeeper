@@ -144,7 +144,7 @@ def test_a_note_waits_for_a_volume_that_is_not_there(root):
     start_again()
     assert note.exists()
 
-    write_file(root / "Unplugged" / name / "content", "half a copy")
+    write_file(root / "Unplugged" / name / "half", "half a copy")
     start_again()
 
     assert not note.exists()

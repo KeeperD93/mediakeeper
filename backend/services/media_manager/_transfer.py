@@ -5,6 +5,7 @@ Whatever fails before that leaves the source and the file to replace as they wer
 should the source itself go away, its copy is kept.
 """
 import asyncio
+import contextlib
 import errno
 import logging
 import os
@@ -69,7 +70,7 @@ def _move_by_copy(src: Path, target: Path, replaced: State | None, aim: str | No
         if aim is not None:
             os.symlink(aim, copy)
         else:
-            _copy(src, copy)
+            _copy(src, copy, copy.with_name("half"))
             # What the source loses is what this copy holds: never on trust.
             if not is_whole(copy, before):
                 logger.warning("[MOVE] The copy is not the same as its source: %r", src)
@@ -90,25 +91,41 @@ def _move_by_copy(src: Path, target: Path, replaced: State | None, aim: str | No
             raise MoveStopped("source_kept") from exc
 
 
-def _copy(src: Path, copy: Path) -> None:
-    """Copy a file, a link as a link, or all a folder holds; stop at the first failure."""
+def _copy(src: Path, copy: Path, half: Path) -> None:
+    """Copy a file, a link as a link, or all a folder holds; stop at the first failure.
+
+    A file is written as ``half`` and takes its name once whole: whatever stops
+    the copy, what has a name in it can be kept.
+    """
     if _is_link(src):
         os.symlink(os.readlink(src), copy)
         return
     if src.is_dir():
         copy.mkdir()
         for inside in src.iterdir():
-            _copy(inside, copy / inside.name)
+            _copy(inside, copy / inside.name, half)
         _flush_folder(copy)
-    else:
-        shutil.copyfile(src, copy)
-        # A full disk may only say so here, and the source goes on the strength of it.
-        with copy.open("rb+") as copied:
-            os.fsync(copied.fileno())
+        _copy_dates_and_rights(src, copy)
+        return
+    sizes = {src.stat().st_size}
+    shutil.copyfile(src, half)
+    with contextlib.suppress(OSError):  # gone meanwhile: read to its end all the same
+        sizes.add(src.stat().st_size)
+    # A full disk may only say so here, and the source goes on the strength of it.
+    with half.open("rb+") as copied:
+        os.fsync(copied.fileno())
+    if half.stat().st_size not in sizes:
+        logger.warning("[MOVE] Copy of another size than its source: %r", src)
+        raise MoveStopped("copy_mismatch")
+    _copy_dates_and_rights(src, half)
+    os.replace(half, copy)
+
+
+def _copy_dates_and_rights(src: Path, copy: Path) -> None:
     try:
         shutil.copystat(src, copy)
     except OSError as exc:
-        # Some network shares keep neither dates nor rights: the content is what matters.
+        # Some network shares keep neither: the content is what matters.
         logger.warning("[MOVE] Date and rights not copied for %r: %r", src, exc)
 
 

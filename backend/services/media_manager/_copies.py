@@ -1,10 +1,9 @@
 """What a copy is judged by: the state of its source when it began."""
 import os
-import shutil
 import stat
 from pathlib import Path
 
-from ._io import _REBUILT_BY_THE_SYSTEM, _is_link
+from ._io import _REBUILT_BY_THE_SYSTEM, _is_link, _name_taken
 
 # A file: its size, its date, and when it was last touched in any way. A link: what it leads to. A folder: the state of
 # all it holds. Lists and texts only, for the note of the copy to keep it.
@@ -54,15 +53,19 @@ def is_whole(copy: Path, state: State) -> bool:
         return False
 
 
-def drop_halves(copy: Path, state: State | None) -> bool:
-    """Leave only whole files in a copy cut short, and tell whether it holds any."""
-    if copy.is_dir() and not _is_link(copy):
+def leave_out_latecomers(copy: Path, state: State | None, source: Path) -> bool:
+    """Leave out of a kept copy what is not as it was at the start, a download under way
+    for one, as long as its source has it; tell whether any file is left."""
+    if _is_link(copy):
+        return True
+    if copy.is_dir():
         inside = state if isinstance(state, dict) else {}
-        kept = [drop_halves(p, inside.get(p.name)) for p in copy.iterdir() if p.name not in _REBUILT_BY_THE_SYSTEM]
-        if not any(kept):
-            shutil.rmtree(copy)
-        return any(kept)
-    if isinstance(state, list) and copy.stat().st_size != state[0]:
-        copy.unlink()
-        return False
-    return True
+        return any([
+            leave_out_latecomers(p, inside.get(p.name), source / p.name)
+            for p in copy.iterdir() if p.name not in _REBUILT_BY_THE_SYSTEM
+        ])
+    as_it_was = isinstance(state, list) and copy.stat().st_size == state[0]
+    if as_it_was or not _name_taken(source):
+        return True
+    copy.unlink()
+    return False

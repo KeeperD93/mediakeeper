@@ -14,7 +14,7 @@ from uuid import uuid4
 
 from services.path_config import DATA_ROOT
 
-from ._copies import State, drop_halves, is_unchanged
+from ._copies import State, is_unchanged, leave_out_latecomers
 from ._io import MoveStopped, _flush_folder, _name_taken, _put_in_place
 from ._paths import _ensure_within_media_roots
 
@@ -125,12 +125,16 @@ def _write_note(copy: _Copy) -> None:
 
 
 def _rescue(copy: _Copy) -> str | None:
-    """Put a copy whose source is gone or changed where one can see it; the code that says where."""
+    """Put a copy whose source is gone or changed where one can see it; the code that says where.
+
+    It gets the name it was meant for when its source is gone. As long as that
+    one is there, the copy is only a safety: marked, never taken for the media.
+    """
     if not _name_taken(copy.content) or is_unchanged(copy.source, copy.state):
         return None
-    if not drop_halves(copy.content, copy.state):
+    if not leave_out_latecomers(copy.content, copy.state, copy.source):
         return None
-    for place in _visible_names(copy.target, folder=copy.content.is_dir()):
+    for place in _visible_names(copy.target, folder=copy.content.is_dir(), marked=_name_taken(copy.source)):
         try:
             _put_in_place(copy.content, place, replace=False)
         except MoveStopped:
@@ -140,9 +144,10 @@ def _rescue(copy: _Copy) -> str | None:
         return "source_changed" if place == copy.target else "copy_set_aside"
 
 
-def _visible_names(target: Path, *, folder: bool) -> Iterator[Path]:
-    """The name a copy was meant for, then the same one marked as a copy set aside."""
-    yield target
+def _visible_names(target: Path, *, folder: bool, marked: bool) -> Iterator[Path]:
+    """The name a copy was meant for, unless ``marked``, then the same one marked as a copy set aside."""
+    if not marked:
+        yield target
     stem, suffix = (target.name, "") if folder else (target.stem, target.suffix)
     for n in count(1):
         mark = " (MediaKeeper)" if n == 1 else f" (MediaKeeper {n})"
