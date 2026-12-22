@@ -4,7 +4,7 @@ English, where the admin left them as they were.
 Bootstraps a fresh SQLite DB from the current metadata, stamps it at 090, adds the
 articles with their starter text or a retouched one, then runs the 091 upgrade. Also
 checks each rewrite starts from the text of the migration before, and that the events one
-is the current starter text. 094 adds to the notifications one: its tests check it starts
+is the current starter text. 095 adds to the notifications one: its tests check it starts
 from this text.
 """
 import importlib.util

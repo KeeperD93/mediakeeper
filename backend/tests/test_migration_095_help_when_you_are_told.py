@@ -1,8 +1,8 @@
-"""Migration 094: the notifications starter article gains what a member may pick of the
+"""Migration 095: the notifications starter article gains what a member may pick of the
 hours, French and English, where the admin left it as it was.
 
-Bootstraps a fresh SQLite DB from the current metadata, stamps it at 093, adds the article
-with its starter text or a retouched one, then runs the 094 upgrade.
+Bootstraps a fresh SQLite DB from the current metadata, stamps it at 094, adds the article
+with its starter text or a retouched one, then runs the 095 upgrade.
 """
 import importlib.util
 import json
@@ -20,8 +20,8 @@ from tests._migration_helpers import alembic_db_at
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 LOCALES = Path(__file__).resolve().parents[2] / "frontend/src/locales"
-REVISION = "094_help_when_you_are_told"
-PREVIOUS = "093_a_member_picks_when_they_are_told"
+REVISION = "095_help_when_you_are_told"
+PREVIOUS = "094_a_member_picks_when_they_are_told"
 OLD, NEW = 1, 2
 
 
@@ -32,7 +32,7 @@ def _load(filename: str):
     return module
 
 
-migration = _load("094_help_when_you_are_told.py")
+migration = _load("095_help_when_you_are_told.py")
 TEXTS = {"fr": migration.FRENCH, "en": migration.ENGLISH}
 
 

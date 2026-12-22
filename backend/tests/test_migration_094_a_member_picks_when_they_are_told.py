@@ -1,4 +1,4 @@
-"""Migration 093: the hours a member keeps, all off at the start, and the windows in
+"""Migration 094: the hours a member keeps, all off at the start, and the windows in
 which their messages wait to leave as one."""
 from pathlib import Path
 
@@ -10,8 +10,8 @@ from models.portal.notification_settings import UserNotificationSettings
 from models.portal.push_window import PushWindow
 from tests._migration_helpers import alembic_db_at
 
-REVISION = "093_a_member_picks_when_they_are_told"
-PREVIOUS = "091_help_what_notifies_you"
+REVISION = "094_a_member_picks_when_they_are_told"
+PREVIOUS = "092_names_in_other_alphabets_stay_apart"
 SETTINGS = "user_notification_settings"
 WINDOWS = "push_windows"
 ADDED = {

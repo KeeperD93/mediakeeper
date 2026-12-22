@@ -13,8 +13,8 @@ article exists, so a fresh install never couples to app code. Offline (``--sql``
 renders nothing: finding an untouched article needs the rows. Irreversible on purpose:
 ``downgrade`` is a no-op, the older code reading the new text just as well.
 
-Revision ID: 094_help_when_you_are_told
-Revises: 093_a_member_picks_when_they_are_told
+Revision ID: 095_help_when_you_are_told
+Revises: 094_a_member_picks_when_they_are_told
 Create Date: 2026-12-22
 """
 import html
@@ -22,8 +22,8 @@ import html
 import sqlalchemy as sa
 from alembic import context, op
 
-revision = "094_help_when_you_are_told"
-down_revision = "093_a_member_picks_when_they_are_told"
+revision = "095_help_when_you_are_told"
+down_revision = "094_a_member_picks_when_they_are_told"
 branch_labels = None
 depends_on = None
 

@@ -12,14 +12,14 @@ middle of a window would lose them.
 
 Additions only. The table leaves with its account (CASCADE), being strictly personal.
 
-Revision ID: 093_a_member_picks_when_they_are_told
+Revision ID: 094_a_member_picks_when_they_are_told
 Revises: 092_names_in_other_alphabets_stay_apart
 Create Date: 2026-12-22
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "093_a_member_picks_when_they_are_told"
+revision = "094_a_member_picks_when_they_are_told"
 down_revision = "092_names_in_other_alphabets_stay_apart"
 branch_labels = None
 depends_on = None
