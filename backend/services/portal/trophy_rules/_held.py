@@ -53,11 +53,9 @@ def _mastery(category: str) -> Callable[[Player], Progress]:
 STANDING_RULES = {
     COLLECTOR: Rule(collector, frozenset()),
     VETERAN: Rule(veteran, frozenset({Need.PROFILE}), at_its_turn=True),
-}
-LAST_RULES = {
     ULTIMATE: Rule(ultimate, frozenset()),
-    **{
-        trophy: Rule(_mastery(category), frozenset(), at_its_turn=True)
-        for trophy, category in META_TARGET_CATEGORY.items()
-    },
+}
+MASTERIES = {
+    trophy: Rule(_mastery(category), frozenset(), at_its_turn=True)
+    for trophy, category in META_TARGET_CATEGORY.items()
 }

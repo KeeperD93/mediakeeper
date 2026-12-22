@@ -3,31 +3,40 @@ from ._account import RULES as _ACCOUNT
 from ._calendar import RULES as _CALENDAR
 from ._company import RULES as _COMPANY
 from ._endurance import RULES as _ENDURANCE
-from ._held import LAST_RULES, STANDING_RULES
+from ._held import MASTERIES, STANDING_RULES
 from ._player import Rule
 from ._series import RULES as _SERIES
 from ._titles import RULES as _TITLES
 from ._viewing import RULES as _VIEWING
 
-_DIRECT = {**_VIEWING, **_TITLES, **_CALENDAR, **_ENDURANCE, **_COMPANY, **_SERIES, **_ACCOUNT}
-# Veteran reads the level, which the trophies given before it have just raised. The XP of
-# these has always reached it at the next check instead: a change of order would move a tier.
-_AFTER_VETERAN = frozenset({
+_EVERY_RULE = {
+    **_VIEWING, **_TITLES, **_CALENDAR, **_ENDURANCE, **_COMPANY, **_SERIES, **_ACCOUNT, **STANDING_RULES,
+}
+# Trophies given by one check are announced in this order. Veteran (``profile_level``) reads the
+# level those before it have just raised, never the ones after it: moving a rule could move a tier.
+_ORDER = (
+    "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count",
+    "genre_diversity", "requests_created", "chat_messages", "season_binge", "library_explorer",
+    "night_watch", "marathon_hours", "weekend_plays", "speed_runner", "binge_session",
+    "secret_early_bird", "secret_newyear", "secret_friday13", "secret_halloween",
+    "secret_valentine", "secret_easter", "secret_christmas", "secret_indecisive", "secret_summer",
+    "secret_ghost", "secret_countdown", "secret_sunday", "secret_butterfly", "secret_triple",
+    "secret_gourmet", "streak_days", "secret_dedication", "secret_lonely",
+    "leaderboard_top10", "leaderboard_top5", "leaderboard_top3", "leaderboard_first",
+    "achievements_unlocked", "profile_level",
     "avatar_changed", "member_years", "title_equipped", "tickets_created", "total_watch_hours",
     "requests_approved", "genre_master", "events_created", "surprise_used", "series_completed",
     "decades_watched", "lists_public_created", "lists_max_items",
     "secret_first_play", "secret_classic", "secret_nostalgia", "secret_double", "secret_4k",
-    "secret_bilingual", "secret_bgNoise", "secret_ultramarathon", "secret_zapper", "secret_purist",
-    "secret_sync", "secret_allnight", "secret_no_life", "secret_king", "secret_pilot",
-    "secret_pipi", "secret_late",
-})
+    "secret_bilingual", "secret_bgNoise", "secret_ultramarathon", "secret_zapper",
+    "secret_ultimate_collector", "secret_purist", "secret_sync", "secret_allnight",
+    "secret_no_life", "secret_king", "secret_pilot", "secret_pipi", "secret_late",
+)
 
-# Asked in this order.
 RULES: dict[str, Rule] = {
-    **{key: rule for key, rule in _DIRECT.items() if key not in _AFTER_VETERAN},
-    **STANDING_RULES,
-    **{key: rule for key, rule in _DIRECT.items() if key in _AFTER_VETERAN},
-    **LAST_RULES,
+    **{key: _EVERY_RULE[key] for key in _ORDER},
+    **_EVERY_RULE,  # a rule missing from the order is still asked, after the others
+    **MASTERIES,
 }
 
 

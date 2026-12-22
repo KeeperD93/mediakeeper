@@ -221,3 +221,21 @@ async def test_the_check_stores_what_the_rules_answer(db_session, history):
     }
     unlocked = {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, history["bob"])}
     assert direct and direct == {trophy for trophy in unlocked if not trophy.startswith(("veteran", "meta", "collector"))}
+
+
+@pytest.mark.asyncio
+async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(db_session, history):
+    """The bell and the level reached follow it, and it owes nothing to the file a rule lives in."""
+    condition = {definition["id"]: definition["condition_type"] for definition in ACHIEVEMENT_DEFS}
+    unlocks = await check_all_achievements(db_session, history["alice"])
+    assert list(dict.fromkeys(condition[unlock["achievement_id"]] for unlock in unlocks)) == [
+        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count", "genre_diversity",
+        "requests_created", "season_binge", "library_explorer", "night_watch", "marathon_hours", "weekend_plays",
+        "speed_runner", "binge_session", "secret_early_bird", "secret_summer", "secret_ghost", "secret_sunday",
+        "secret_butterfly", "secret_triple", "streak_days", "secret_lonely", "leaderboard_top10", "leaderboard_top5",
+        "leaderboard_top3", "leaderboard_first", "profile_level", "member_years", "tickets_created",
+        "total_watch_hours", "requests_approved", "events_created", "surprise_used",
+        "series_completed", "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play",
+        "secret_classic", "secret_nostalgia", "secret_double", "secret_4k", "secret_bilingual", "secret_bgNoise",
+        "secret_zapper", "secret_allnight", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
+    ]
