@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { NOTIF_TYPE } from '@/constants/notifications'
+import { adminRoutes } from '@/router/routes/admin'
+import { portalRoutes } from '@/router/routes/portal'
 import { routeForNotification } from '@/utils/portal/notificationRoute'
 
 const ticket = { name: 'portal-ticket-detail', params: { id: 9 } }
@@ -28,6 +30,10 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.CHAT_MENTION, { from: 'Alice' }, chat],
     [NOTIF_TYPE.REPORT_HANDLED, {}, chat],
     [NOTIF_TYPE.REPORT_HANDLED, { title: 'Test report' }, { name: 'portal-home' }],
+    [NOTIF_TYPE.NEW_REQUEST, { title: 'Test Movie' }, { name: 'portal-requests' }],
+    [NOTIF_TYPE.DUPLICATE_FOUND, { count: 2 }, { name: 'duplicates' }],
+    [NOTIF_TYPE.HEALTH_PROBLEM, { count: 2 }, { name: 'health' }],
+    [NOTIF_TYPE.ACCOUNT_EXPIRED, { name: 'Alice' }, { name: 'requests-users' }],
   ])('%s leads to its page', (type, payload, route) => {
     expect(routeForNotification({ type, payload })).toEqual(route)
   })
@@ -39,6 +45,18 @@ describe('routeForNotification', () => {
       expect(routeForNotification({ type, payload: null })).toBeNull()
     },
   )
+
+  it('only names pages that exist', () => {
+    const pages = new Set([...adminRoutes, ...portalRoutes].map(route => route.name))
+    const payload = { tmdb_id: 1, media_type: 'tv', ticket_id: 1, event_id: 1 }
+
+    const named = Object.values(NOTIF_TYPE)
+      .map(type => routeForNotification({ type, payload })?.name)
+      .filter(Boolean)
+
+    expect(named.length).toBeGreaterThan(20)
+    expect(named.filter(name => !pages.has(name))).toEqual([])
+  })
 
   it('leaves the events that open in place, and the types it does not know', () => {
     expect(routeForNotification({ type: 'event_invitation', payload: { event_id: 3 } })).toBeNull()

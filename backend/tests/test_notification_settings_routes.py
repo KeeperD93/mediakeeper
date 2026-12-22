@@ -6,6 +6,7 @@ from constants.notifications import (
     FAMILY_ORDER,
     FAMILY_STAFF,
     NOTIF_ADMIN_MESSAGE,
+    NOTIF_CHAT_MESSAGE_REPORTED,
     NOTIF_EVENT_INVITATION,
     NOTIF_EVENT_ROOM_OPEN,
     NOTIF_REQUEST_AVAILABLE,
@@ -86,12 +87,24 @@ async def test_a_line_sits_in_the_family_its_reader_looks_in(client, db_session)
 
 @pytest.mark.asyncio
 async def test_the_team_reads_its_own_lines_too(client, db_session):
+    await _sign_in(client, db_session, role="admin")
+
+    body = (await client.get(URL)).json()
+
+    assert _line(body, NOTIF_TICKET_CREATED)["enabled"] is True
+    assert _line(body, NOTIF_CHAT_MESSAGE_REPORTED)["enabled"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_moderator_is_only_offered_what_a_moderator_receives(client, db_session):
     await _sign_in(client, db_session, role="moderator")
 
     body = (await client.get(URL)).json()
 
-    assert "staff" in [f["key"] for f in body["families"]]
-    assert _line(body, NOTIF_TICKET_CREATED)["enabled"] is True
+    team = next(f for f in body["families"] if f["key"] == FAMILY_STAFF)
+    assert [line["kind"] for line in team["situations"]] == [NOTIF_CHAT_MESSAGE_REPORTED]
+    r = await client.patch(URL, json={"situations": {NOTIF_TICKET_CREATED: False}})
+    assert r.status_code == 400
 
 
 @pytest.mark.asyncio

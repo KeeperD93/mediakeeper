@@ -165,7 +165,7 @@ def _collect_sources(group: list) -> dict:
     return all_sources
 
 
-def _build_duplicate_entry(group: list, all_sources: dict) -> dict:
+def _build_duplicate_entry(key: str, group: list, all_sources: dict) -> dict:
     main_item = group[0]
     title = main_item.get("Name") or "Unknown"
 
@@ -184,6 +184,7 @@ def _build_duplicate_entry(group: list, all_sources: dict) -> dict:
     thumb_id = main_item.get("SeriesId") if main_item.get("Type") == "Episode" else main_item.get("Id")
     return {
         "id": main_item.get("Id"),
+        "group": key,
         "title": title,
         "year": str(year) if year else "",
         "poster": f"/api/emby/image/{thumb_id}" if thumb_id else "",
@@ -227,12 +228,12 @@ async def get_duplicates(db: AsyncSession, progress_cb=None) -> list:
 
         duplicates = []
         total_groups = len(grouped)
-        for gi, (_, group) in enumerate(grouped.items()):
+        for gi, (key, group) in enumerate(grouped.items()):
             if progress_cb and gi % 200 == 0:
                 progress_cb(total_items + gi, total_items + total_groups, "Detecting duplicates...")
             all_sources = _collect_sources(group)
             if len(all_sources) > 1:
-                duplicates.append(_build_duplicate_entry(group, all_sources))
+                duplicates.append(_build_duplicate_entry(key, group, all_sources))
 
         return duplicates
     except Exception:

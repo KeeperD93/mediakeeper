@@ -25,6 +25,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
 - Maintenance — l'activer prévient les membres, une seule fois.
 - Modération — traiter un signalement (bug, suggestion, message du chat) prévient son auteur.
+- Cloche du portail — administrateurs prévenus : demande à valider, doublon, problème de Santé, compte expiré.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

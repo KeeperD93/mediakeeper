@@ -31,6 +31,12 @@ describe('the lines of the bell', () => {
     ['chat_mention', { from: 'Alice' }, 'Alice'],
     ['report_handled', { title: 'Test report' }, 'Test report'],
     ['report_handled', {}, 'message du chat'],
+    ['new_request', { title: 'Test Movie' }, 'Test Movie'],
+    ['duplicate_found', { count: 1, title: 'Test Movie' }, 'Test Movie'],
+    ['duplicate_found', { count: 12, title: '' }, '12'],
+    ['health_problem', { count: 1, title: 'Test Show' }, 'Test Show'],
+    ['health_problem', { count: 12, title: '' }, '12'],
+    ['account_expired', { user_id: 3, name: 'Alice' }, 'Alice'],
   ])('%s reads in both languages, with its own icon', (type, payload, words) => {
     const line = read('fr', type, payload)
 

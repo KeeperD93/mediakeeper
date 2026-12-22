@@ -3,9 +3,11 @@ import {
   Bell,
   CalendarClock,
   ClipboardCheck,
+  Copy,
   Film,
   Flag,
   Flame,
+  HeartPulse,
   KeyRound,
   ListPlus,
   Medal,
@@ -21,6 +23,7 @@ import {
   TrendingUp,
   Trophy,
   UserPen,
+  UserX,
   Wrench,
   Zap,
 } from 'lucide-vue-next'
@@ -51,6 +54,10 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.PORTAL_VERSION) return Rocket
   if (type === NOTIF_TYPE.CHAT_MENTION) return AtSign
   if (type === NOTIF_TYPE.REPORT_HANDLED) return ClipboardCheck
+  if (type === NOTIF_TYPE.NEW_REQUEST) return Target
+  if (type === NOTIF_TYPE.DUPLICATE_FOUND) return Copy
+  if (type === NOTIF_TYPE.HEALTH_PROBLEM) return HeartPulse
+  if (type === NOTIF_TYPE.ACCOUNT_EXPIRED) return UserX
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -187,6 +194,18 @@ export function labelForNotification(n, t) {
       return p.title
         ? t('portal.notifications.tpl.reportHandled', { title: p.title })
         : t('portal.notifications.tpl.chatReportHandled')
+    case NOTIF_TYPE.NEW_REQUEST:
+      return t('portal.notifications.tpl.newRequest', { title: p.title || '' })
+    case NOTIF_TYPE.DUPLICATE_FOUND:
+      return p.count > 1
+        ? t('portal.notifications.tpl.duplicatesFound', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.duplicateFound', { title: p.title || '' })
+    case NOTIF_TYPE.HEALTH_PROBLEM:
+      return p.count > 1
+        ? t('portal.notifications.tpl.healthProblems', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.healthProblem', { title: p.title || '' })
+    case NOTIF_TYPE.ACCOUNT_EXPIRED:
+      return t('portal.notifications.tpl.accountExpired', { name: p.name || '?' })
     default:
       return n.type
   }

@@ -65,17 +65,22 @@ async def readers_of(db: AsyncSession, user_ids: list[int], kind: str) -> list[i
     return [user_id for user_id in user_ids if allows(kind, stored.get(user_id))]
 
 
+def _reaches(situation: Situation, role: str | None) -> bool:
+    if role == ROLE_ADMIN:
+        return True
+    if situation.admin_only:
+        return False
+    return role == ROLE_MODERATOR or not situation.staff_only
+
+
 def visible_situations(role: str | None) -> list[tuple[str, Situation]]:
     """The lines a reader of this role is shown, in the catalogue's order.
 
-    The staff lines are the notifications only an administrator or a moderator
-    ever receives: nobody else is offered a choice about them.
+    The team's lines are the notifications only an administrator, or only the
+    two staff roles, ever receive: nobody else is offered a choice about them.
     """
-    staff = role in (ROLE_ADMIN, ROLE_MODERATOR)
     return [
-        (kind, situation)
-        for kind, situation in SITUATIONS.items()
-        if staff or not situation.staff_only
+        (kind, situation) for kind, situation in SITUATIONS.items() if _reaches(situation, role)
     ]
 
 

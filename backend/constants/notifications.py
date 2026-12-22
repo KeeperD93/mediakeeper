@@ -13,6 +13,7 @@ from typing import Final
 
 __all__ = [
     "ANNOUNCED_VERSION_SETTING",
+    "DUPLICATES_KNOWN_SETTING",
     "FAMILY_ACCOUNT",
     "FAMILY_CHAT",
     "FAMILY_LIBRARY",
@@ -24,14 +25,17 @@ __all__ = [
     "FAMILY_SERVER",
     "FAMILY_STAFF",
     "FAMILY_TICKETS",
+    "HEALTH_BASELINE_SETTING",
     "LEADERBOARD_RECAP_MONTH_SETTING",
     "LIBRARY_SEEN_INDEX_SETTING",
     "NOTIF_ACCESS_ENDING",
+    "NOTIF_ACCOUNT_EXPIRED",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
     "NOTIF_CHAT_MENTION",
     "NOTIF_CHAT_MESSAGE_REPORTED",
     "NOTIF_DISPLAY_NAME_RESET",
+    "NOTIF_DUPLICATE_FOUND",
     "NOTIF_EVENT_ACCEPTED",
     "NOTIF_EVENT_CANCELLED",
     "NOTIF_EVENT_DECLINED",
@@ -40,6 +44,7 @@ __all__ = [
     "NOTIF_EVENT_REMOVED",
     "NOTIF_EVENT_ROOM_OPEN",
     "NOTIF_FAVORITE_GENRE_ADDED",
+    "NOTIF_HEALTH_PROBLEM",
     "NOTIF_LEADERBOARD_MONTH",
     "NOTIF_LEADERBOARD_TOP3",
     "NOTIF_LEVEL_UP",
@@ -49,6 +54,7 @@ __all__ = [
     "NOTIF_MAINTENANCE_STARTED",
     "NOTIF_NEWS_PUBLISHED",
     "NOTIF_NEW_DEVICE",
+    "NOTIF_NEW_REQUEST",
     "NOTIF_PASSWORD_CHANGED",
     "NOTIF_PORTAL_VERSION",
     "NOTIF_REPORT_HANDLED",
@@ -102,6 +108,10 @@ NOTIF_NEWS_PUBLISHED: Final[str] = "news_published"
 NOTIF_PORTAL_VERSION: Final[str] = "portal_version_released"
 NOTIF_CHAT_MENTION: Final[str] = "chat_mention"
 NOTIF_REPORT_HANDLED: Final[str] = "report_handled"
+NOTIF_NEW_REQUEST: Final[str] = "new_request"
+NOTIF_DUPLICATE_FOUND: Final[str] = "duplicate_found"
+NOTIF_HEALTH_PROBLEM: Final[str] = "health_problem"
+NOTIF_ACCOUNT_EXPIRED: Final[str] = "account_expired"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
@@ -118,6 +128,14 @@ LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
 # instance that already had accounts; empty, the instance is new, and the version
 # it starts on is news to nobody.
 ANNOUNCED_VERSION_SETTING: Final[str] = "portal.announced_version"
+
+# The duplicates the last scan held, as a JSON list of their groups. Empty until
+# a scan ran: what it finds first was there before anybody was told of anything.
+DUPLICATES_KNOWN_SETTING: Final[str] = "duplicates.known_groups"
+
+# Whether the stored health results come from a scan that read the whole library,
+# "true" or not: only those can tell a new problem from one it had missed.
+HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
@@ -152,13 +170,14 @@ class Situation:
 
     A ``mandatory`` line is shown locked and the server never lets it off. A
     ``staff_only`` line is listed for an administrator or a moderator alone,
-    being a notification only they ever receive.
+    an ``admin_only`` one for an administrator: nobody else ever receives it.
     """
 
     family: str
     default_on: bool = True
     mandatory: bool = False
     staff_only: bool = False
+    admin_only: bool = False
 
 
 # Every situation a member can be told about today, in the order they read.
@@ -202,6 +221,10 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_NEWS_PUBLISHED: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_PORTAL_VERSION: Situation(FAMILY_SERVER),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
-    NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
+    NOTIF_NEW_REQUEST: Situation(FAMILY_STAFF, admin_only=True),
+    NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, admin_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
+    NOTIF_DUPLICATE_FOUND: Situation(FAMILY_STAFF, admin_only=True),
+    NOTIF_HEALTH_PROBLEM: Situation(FAMILY_STAFF, admin_only=True),
+    NOTIF_ACCOUNT_EXPIRED: Situation(FAMILY_STAFF, admin_only=True),
 }

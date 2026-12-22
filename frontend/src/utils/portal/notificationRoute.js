@@ -55,6 +55,11 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.CHAT_MENTION]: chatPanel,
   // Named by its title, it was a bug or a suggestion, which has no page to follow.
   [NOTIF_TYPE.REPORT_HANDLED]: p => (p.title ? { name: PORTAL_TAB.HOME } : chatPanel()),
+  [NOTIF_TYPE.NEW_REQUEST]: () => ({ name: PORTAL_TAB.REQUESTS }),
+  // The three pages below are the backoffice's, whose accounts alone are told.
+  [NOTIF_TYPE.DUPLICATE_FOUND]: () => ({ name: 'duplicates' }),
+  [NOTIF_TYPE.HEALTH_PROBLEM]: () => ({ name: 'health' }),
+  [NOTIF_TYPE.ACCOUNT_EXPIRED]: () => ({ name: 'requests-users' }),
   [NOTIF_TYPE.EVENT_ROOM_OPEN]: p =>
     p.event_id ? { name: PORTAL_TAB.ROOM, params: { id: p.event_id } } : null,
 })

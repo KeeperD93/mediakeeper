@@ -11,6 +11,7 @@ import zlib
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_NEW_REQUEST
 from constants.requests import (
     OPEN_REQUEST_STATUSES,
     REQUEST_APPROVED,
@@ -20,6 +21,7 @@ from constants.requests import (
 from constants.tmdb_media import TMDB_MEDIA_TV
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 from models.portal.request import MediaRequest
+from services.portal import notifications as notifs
 from services.portal.requests_blacklist import (
     is_media_available,
     is_media_blacklisted,
@@ -28,6 +30,7 @@ from services.portal.requests_quota import (
     current_month as _current_month,
     get_or_create_quota as _get_or_create_quota,
 )
+from services.portal.staff_notifications import tell_new_request
 
 logger = logging.getLogger("mediakeeper.portal.requests")
 
@@ -197,6 +200,9 @@ async def create_request(
     db.add(quota)
 
     await db.flush()
+    if not auto:
+        async with notifs.best_effort(db, NOTIF_NEW_REQUEST):
+            await tell_new_request(db, req)
 
     await db.commit()
     await db.refresh(req)
