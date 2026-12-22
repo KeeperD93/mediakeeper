@@ -241,6 +241,8 @@ let _lastRequest = 0
 export async function loadFiles() {
   const request = ++_lastRequest
   loading.value = true
+  // The rows are hidden from now on: nothing may stay ticked behind.
+  checked.value = new Set()
   let listed = { items: [], hidden: 0 }
   let failure = null
   try {

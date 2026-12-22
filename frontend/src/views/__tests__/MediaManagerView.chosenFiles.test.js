@@ -24,6 +24,7 @@ import {
   messages,
   mountMediaManager,
   row,
+  tick,
 } from './mediaManagerPage'
 
 const EPISODES = [1, 2, 3].map(n => file(`S01E0${n}.mkv`, '/media/dl'))
@@ -83,6 +84,18 @@ describe('MediaManagerView — the list shown is that of the open tab', () => {
     tickAll.dispatchEvent(new Event('change'))
     await page.press('Delete')
 
+    expect(page.question()).toBeNull()
+  })
+
+  it('leaves nothing ticked behind the list while it is read again', async () => {
+    await tick('S01E01.mkv')
+    hold(answers, 'files/dl', EPISODES)
+    loadFiles()
+    await flushPromises()
+
+    await page.press('Delete')
+
+    expect(state.checked.value.size).toBe(0)
     expect(page.question()).toBeNull()
   })
 
