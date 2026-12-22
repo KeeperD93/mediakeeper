@@ -19,6 +19,8 @@ export function useDuplicates() {
   const loading = ref(true)
   const refreshing = ref(false)
   const ignoredItems = ref([])
+  // null until answered: without it, a title set aside would pass for one to clean.
+  const ignoredRead = ref(null)
   const history = ref([])
   const historyCursor = ref(null)
   const historyHasMore = ref(false)
@@ -64,7 +66,7 @@ export function useDuplicates() {
   })
 
   const rulesTargets = computed(() =>
-    activeDuplicates.value.flatMap(item => {
+    (ignoredRead.value ? activeDuplicates.value : []).flatMap(item => {
       const doomed = getDeleteTargets(item, rules.value)
       const kept = item.sources.filter(s => !doomed.includes(s))
       return doomed.map(src => ({ item, src, kept }))
@@ -123,8 +125,10 @@ export function useDuplicates() {
     try {
       const d = await apiGet('/api/duplicates/ignored')
       if (Array.isArray(d)) ignoredItems.value = d
-    } catch {
-      /* silent: background fetch, list stays empty */
+      ignoredRead.value = Array.isArray(d)
+    } catch (e) {
+      console.error('[useDuplicates.loadIgnored]', e)
+      ignoredRead.value = false
     }
   }
   // Cursor-paginated history: ``append=true`` fetches+appends the next page.
@@ -220,6 +224,7 @@ export function useDuplicates() {
     if (!copies.length) return
     for (const { item, src } of copies) {
       item.sources = item.sources.filter(s => s.path !== src.path)
+      if (item.copies) item.copies--
       historyStats.value.total_deleted++
       historyStats.value.total_bytes_freed += src.size_bytes || 0
     }
@@ -272,6 +277,7 @@ export function useDuplicates() {
     loading,
     refreshing,
     ignoredItems,
+    ignoredRead,
     history,
     historyHasMore,
     loadingMoreHistory,

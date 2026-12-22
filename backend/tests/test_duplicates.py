@@ -261,6 +261,23 @@ async def test_a_double_episode_is_no_copy_of_its_first_one(authed_client, media
     ]
 
 
+async def test_an_ignored_title_stays_ignored_when_a_copy_is_out_of_sight(authed_client, media, monkeypatch):
+    paths = [_copy(media, folder) for folder in "ABC"]
+    _media_server(monkeypatch, *paths)
+    [title] = (await authed_client.get("/api/duplicates")).json()
+    await authed_client.post("/api/duplicates/ignored/add", json={"keys": [f"{title['id']}_{title['copies']}"]})
+
+    paths[2].unlink()
+    [title] = (await authed_client.get("/api/duplicates?force=true")).json()
+    assert (len(title["sources"]), title["copies"]) == (2, 3)
+    assert (await authed_client.get("/api/duplicates/count")).json()["count"] == 0
+
+    # A copy the media server had not named before brings the title back.
+    _media_server(monkeypatch, *paths, _copy(media, "D"))
+    await authed_client.get("/api/duplicates?force=true")
+    assert (await authed_client.get("/api/duplicates/count")).json()["count"] == 1
+
+
 async def test_paths_unknown_here_stay_listed(authed_client, media, monkeypatch):
     """Nothing the media server names is on this disk: that says nothing of the files."""
     named = ["/server/films/a.mkv", str(media / "never mounted" / "b.mkv")]

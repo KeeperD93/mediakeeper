@@ -3,8 +3,10 @@
    testable; the reactive orchestration lives in composables/useDuplicates.js. */
 import { localizedDate } from '@/utils/datetime'
 
+// The key a title is ignored under: ``copies`` counts the files the media
+// server names, those out of sight included, so that it does not move with them.
 export function doubKey(item) {
-  return `${item.id}_${item.sources.length}`
+  return `${item.id}_${item.copies ?? item.sources.length}`
 }
 
 export function srcScore(src) {

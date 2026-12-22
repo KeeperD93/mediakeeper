@@ -19,6 +19,7 @@ const source = (name, size) => ({ path: `/media/${name}`, name, size_bytes: size
 const title = (n, ...sources) => ({ id: `m${n}`, title: `Test Movie ${n}`, sources })
 
 let library
+let ignored
 let answer
 let deletions
 let history
@@ -46,6 +47,7 @@ beforeEach(() => {
   i18n.global.locale.value = 'en'
   localStorage.setItem('mk_doublon_rules', JSON.stringify([{ field: 'keep_largest', value: '' }]))
   library = [1, 2].map(n => title(n, source(`big${n}.mkv`, 9 * GB), source(`small${n}.mkv`, GB)))
+  ignored = () => []
   answer = () => ({ success: true })
   deletions = []
   history = []
@@ -56,6 +58,7 @@ beforeEach(() => {
       const sent = options?.body && JSON.parse(options.body)
       let body = []
       if (route === '') body = library
+      else if (route === '/ignored') body = ignored()
       else if (route === '/delete') {
         deletions.push(sent.copies)
         body = { results: sent.copies.map(answer) }
@@ -136,6 +139,26 @@ describe('duplicates page — deletions', () => {
     expect(deletions).toHaveLength(1)
     expect(listed()).toHaveLength(50)
     expect(toasts()).toEqual(['25 files not deleted. Try again in a moment.'])
+  })
+
+  it('the rules wait for the list of ignored titles', async () => {
+    let answers = false
+    ignored = () => {
+      if (!answers) throw new TypeError('Failed to fetch')
+      return [{ key: 'm2_3', title: 'Test Movie 2' }]
+    }
+    library[1].copies = 3 // one copy out of sight: still the title that was ignored
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await openPage()
+    expect(find('.doub-btn-accent').disabled).toBe(true)
+    expect(find('.doub-notice').textContent).toContain('duplicates.ignoredUnread')
+
+    answers = true
+    await click(find('.doub-notice button'))
+    expect(find('.doub-notice')).toBeNull()
+    await click(find('.doub-btn-accent'))
+    await click(button('Delete', find('.mk-confirm-panel')))
+    expect(deletions.flat().map(copy => copy.path)).toEqual(['/media/small1.mkv'])
   })
 
   it('the rules button waits when no file matches', async () => {

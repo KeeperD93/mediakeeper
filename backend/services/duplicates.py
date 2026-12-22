@@ -140,5 +140,9 @@ def _real_copies(sources: list[dict]) -> list[dict]:
 
 
 def _with_real_copies(items: list[dict]) -> list[dict]:
-    listed = [{**item, "sources": _real_copies(item["sources"])} for item in items]
+    # ``copies`` counts what the media server named, whatever the disk says: the
+    # titles to ignore are remembered with it.
+    listed = [
+        {**item, "sources": _real_copies(item["sources"]), "copies": len(item["sources"])} for item in items
+    ]
     return [item for item in listed if len(item["sources"]) > 1]

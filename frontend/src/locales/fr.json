@@ -65,6 +65,7 @@
     "restoreAll": "Tout restaurer",
     "scan": "Analyser",
     "refresh": "Actualiser",
+    "retry": "Réessayer",
     "skipToMain": "Aller au contenu principal",
     "networkError": "Erreur réseau",
     "unknownError": "Erreur inconnue",
@@ -908,6 +909,7 @@
     "automatic": "Automatique",
     "applyRulesConfirm": "Supprimer définitivement {count} fichier et libérer {size} ? Une version de chaque titre est gardée. | Supprimer définitivement {count} fichiers et libérer {size} ? Une version de chaque titre est gardée.",
     "notDeleted": "{count} fichier non supprimé. {reason} | {count} fichiers non supprimés. {reason}",
+    "ignoredUnread": "La liste des titres ignorés n'a pas pu être lue : les règles attendent, pour ne pas y toucher.",
     "errors": {
       "failed": "Réessayez dans un instant.",
       "no_other_copy": "Aucune autre version n'existe sur le disque : relancez la détection.",

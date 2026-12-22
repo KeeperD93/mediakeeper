@@ -65,6 +65,7 @@
     "restoreAll": "Restore all",
     "scan": "Analyze",
     "refresh": "Refresh",
+    "retry": "Retry",
     "skipToMain": "Skip to main content",
     "networkError": "Network error",
     "unknownError": "Unknown error",
@@ -908,6 +909,7 @@
     "automatic": "Automatic",
     "applyRulesConfirm": "Permanently delete {count} file and free {size}? One version of each title is kept. | Permanently delete {count} files and free {size}? One version of each title is kept.",
     "notDeleted": "{count} file not deleted. {reason} | {count} files not deleted. {reason}",
+    "ignoredUnread": "The list of ignored titles could not be read: the rules wait, so as not to touch them.",
     "errors": {
       "failed": "Try again in a moment.",
       "no_other_copy": "No other version exists on the disk: run the detection again.",

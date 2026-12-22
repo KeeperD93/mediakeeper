@@ -57,6 +57,8 @@ describe('formatBytes', () => {
 describe('doubKey', () => {
   it('combines id and source count', () => {
     expect(doubKey({ id: 'm1', sources: [1, 2] })).toBe('m1_2')
+    // A copy out of sight still counts, or an ignored title would come back.
+    expect(doubKey({ id: 'm1', copies: 3, sources: [1, 2] })).toBe('m1_3')
   })
 })
 

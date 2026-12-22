@@ -54,10 +54,10 @@ async def count_duplicates(
     ignored_res = await db.execute(select(IgnoredDoublon.doublon_key))
     ignored_keys = {r[0] for r in ignored_res.all()}
     # Generate the key for each duplicate and filter
-    # Frontend format: {id}_{number_de_sources}
+    # Frontend format: {id}_{number of copies the media server names}
     active = 0
     for d in all_duplicates:
-        key = f"{d.get('id','')}_{len(d.get('sources', []))}" if isinstance(d, dict) else str(d)
+        key = f"{d['id']}_{d['copies']}"
         if key not in ignored_keys:
             active += 1
     return {"count": active, "total": len(all_duplicates), "ignored": len(ignored_keys)}

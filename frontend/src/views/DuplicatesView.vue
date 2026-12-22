@@ -34,6 +34,13 @@
           </div>
         </div>
 
+        <div v-if="ignoredRead === false" class="doub-notice" role="alert">
+          {{ $t('duplicates.ignoredUnread') }}
+          <button class="doub-btn doub-btn-secondary" @click="loadIgnored">
+            {{ $t('common.retry') }}
+          </button>
+        </div>
+
         <!-- Loading / Empty -->
         <div v-if="loading && !duplicates.length" class="doub-grid">
           <div v-for="i in 3" :key="'sk' + i" class="doub-card doub-skeleton">
@@ -115,6 +122,7 @@ const {
   loading,
   refreshing,
   ignoredItems,
+  ignoredRead,
   history,
   historyHasMore,
   loadingMoreHistory,
