@@ -1,6 +1,7 @@
 """Who watched a series: finished episodes among those the library holds, versions together."""
 import pytest
 
+from core.errors import CodedError
 from services.portal.title_viewers import get_title_viewers
 from services.stats import get_playback_stats, get_user_profile
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
@@ -94,7 +95,7 @@ async def test_episodes_without_a_number_are_told_apart_by_their_id(db_session, 
     assert (viewer["episodes_seen"], available) == (1, 2)
 
 
-@pytest.mark.parametrize("answer", [503, OSError("unreachable"), []])
+@pytest.mark.parametrize("answer", [503, OSError("unreachable")])
 async def test_nobody_is_named_while_the_media_server_is_silent(client, db_session, monkeypatch, alice, answer):
     """The history keeps no id of the series: its name alone could be that of another."""
     await make_portal_user(db_session, username="boss", role="admin")
@@ -106,9 +107,25 @@ async def test_nobody_is_named_while_the_media_server_is_silent(client, db_sessi
     assert (refused.status_code, refused.json()) == (503, {"detail": "emby_unreachable"})
 
 
-async def test_one_version_that_answers_is_enough(db_session, monkeypatch, alice):
+@pytest.mark.parametrize("answer", [[], [episode(1, 1, missing=True)], 404])
+async def test_a_series_left_without_an_episode_is_no_failure(db_session, monkeypatch, alice, answer):
+    """Asking again would never change the answer."""
+    serve_episodes(monkeypatch, {"show-1": answer})
+    await watch_episode(db_session, "alice", 1, 1, item="gone")
+
+    assert await get_title_viewers(db_session, "tv", SERIES_ID, "fr") == {"viewers": [], "episodes_available": 0}
+
+    # Unless another version does not say what it holds.
+    await index(db_session, "show-2", tmdb_id=SERIES_ID, media_type="tv", title="Test Series")
+    serve_episodes(monkeypatch, {"show-1": answer, "show-2": 503})
+    with pytest.raises(CodedError, match="emby_unreachable"):
+        await get_title_viewers(db_session, "tv", SERIES_ID, "fr")
+
+
+@pytest.mark.parametrize("other", [404, 503])
+async def test_one_version_that_answers_is_enough(db_session, monkeypatch, alice, other):
     await index(db_session, "show-gone", tmdb_id=SERIES_ID, media_type="tv", title="Test Series")
-    serve_episodes(monkeypatch, {"show-1": FOUR, "show-gone": 404})
+    serve_episodes(monkeypatch, {"show-1": FOUR, "show-gone": other})
     await watch_episode(db_session, "alice", 1, 1)
 
     assert (await _alice(db_session))[1] == 4

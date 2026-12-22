@@ -90,8 +90,7 @@ async def _media_server(db: AsyncSession) -> tuple[str, str] | None:
 async def _library_items(
     config: tuple[str, str] | None, path: str, params: dict[str, str],
 ) -> list[dict] | None:
-    """What the media server lists under ``path``, ``None`` when it does not answer. An
-    empty list is no answer either: the index says the title is there."""
+    """What the media server lists under ``path``, ``None`` when it does not answer."""
     if not config:
         return None
     url, api_key = config
@@ -100,7 +99,10 @@ async def _library_items(
             f"{url}{path}", params=params, headers={"X-Emby-Token": api_key}, timeout=10.0,
         )
         if res.status_code == 200:
-            return res.json().get("Items") or None
+            return res.json().get("Items") or []
+        # An id the index still lists after the title was recreated.
+        if res.status_code == 404:
+            return []
         logger.warning("[TITLE_PLAYS] %s: HTTP %s", path, res.status_code)
     except Exception as exc:  # noqa: BLE001 -- the caller does without the answer, or says so
         logger.warning("[TITLE_PLAYS] %s unreadable: %s", path, exc)
@@ -128,7 +130,7 @@ def _clues(rows: list) -> Clues:
 
 async def film_plays(db: AsyncSession, title: Title, rows: list) -> list:
     """Those of ``rows`` that are of this film: its id with its name, or either of them with
-    what proves the rest.
+    what proves the rest. ``CodedError`` when only the media server could tell, and does not.
     """
     def is_named(row) -> bool:
         return row.item_id in title.ids and row.item_name in title.names
@@ -141,8 +143,10 @@ async def film_plays(db: AsyncSession, title: Title, rows: list) -> list:
     items = await _library_items(
         await _media_server(db), "/Items", {"Ids": ",".join(sorted(title.ids)), "Fields": "RunTimeTicks"},
     )
+    if items is None:
+        raise CodedError(EMBY_UNREACHABLE)
     now = Clues.of(title.names, [
-        *(row.runtime_ticks for row in sure), *(item.get("RunTimeTicks") for item in items or ()),
+        *(row.runtime_ticks for row in sure), *(item.get("RunTimeTicks") for item in items),
     ])
 
     def is_this_film(row) -> bool:
@@ -162,16 +166,15 @@ async def held_episodes(db: AsyncSession, title: Title) -> dict[str, Episode]:
         _library_items(config, f"/Shows/{series_id}/Episodes", {"Fields": "LocationType,RunTimeTicks,Path"})
         for series_id in title.ids
     ))
-    # Two versions, or an id the index still lists after the series was recreated: one
-    # that answers is enough.
-    if not any(answers):
-        raise CodedError(EMBY_UNREACHABLE)
     held = {}
     for item in chain.from_iterable(answer or () for answer in answers):
         if item.get("LocationType") != "Virtual":
             item_id, number = str(item["Id"]), (item.get("ParentIndexNumber"), item.get("IndexNumber"))
             clues = Clues.of([item.get("Name")], [item.get("RunTimeTicks")], [item_file_name(item)])
             held[item_id] = Episode(number, clues, _episode_key(*number, item_id))
+    # Two versions: one that answers is enough, unless it holds nothing.
+    if not held and None in answers:
+        raise CodedError(EMBY_UNREACHABLE)
     return held
 
 

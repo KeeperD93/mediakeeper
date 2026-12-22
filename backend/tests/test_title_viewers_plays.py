@@ -2,8 +2,15 @@
 import pytest
 
 from services.portal.title_viewers import get_title_viewers
-from tests._portal_profile_helpers import make_portal_user
-from tests._title_viewers_helpers import FILM_ID, film_viewers, index, play, serve_films
+from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._title_viewers_helpers import (
+    FILM_ID,
+    FILM_URL,
+    film_viewers,
+    index,
+    play,
+    serve_films,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -28,11 +35,20 @@ async def test_a_film_recreated_and_not_played_since_is_known_by_its_runtime_or_
     assert await _alice_played(db_session, item="film-dropped", **play_of) == ["alice"]
 
 
-async def test_without_an_answer_the_name_alone_shows_nobody(db_session, monkeypatch):
-    await index(db_session, "film-new")
+async def test_a_play_only_the_media_server_can_settle_says_when_it_is_silent(client, db_session, monkeypatch):
+    """As for a series: an answer without them would pass for « nobody else »."""
+    await index(db_session, "film-1")
+    for name in ("alice", "boss"):
+        await make_portal_user(db_session, username=name, role="admin")
+    client.cookies.set(PORTAL_COOKIE, portal_token("boss"))
     serve_films(monkeypatch, 503)
 
-    assert await _alice_played(db_session, item="film-dropped") == []
+    await play(db_session, "boss", item="film-1")
+    assert [viewer["display_name"] for viewer in (await client.get(FILM_URL)).json()["viewers"]] == ["boss"]
+
+    await play(db_session, "alice", item="film-dropped")
+    refused = await client.get(FILM_URL)
+    assert (refused.status_code, refused.json()) == (503, {"detail": "emby_unreachable"})
 
 
 @pytest.mark.parametrize("play_of", [
