@@ -69,6 +69,7 @@
                         class="ru-import-meta"
                       >
                         {{ $t('requestsAdmin.users.embyLink.linkedTo', { name: other.username }) }}
+                        <RuAccountBadges :account="other" />
                       </span>
                     </div>
                   </label>
@@ -107,6 +108,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { usePortalAdminUsers } from '@/composables/portal/usePortalAdminUsers'
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import RuAccountBadges from './RuAccountBadges.vue'
 import RuUserBadge from './RuUserBadge.vue'
 import '@/assets/styles/portal/admin-users-modals.css'
 

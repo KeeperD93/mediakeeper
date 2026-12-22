@@ -103,6 +103,39 @@ async def test_the_emby_users_are_listed_with_who_stands_in_the_way(admin_client
     ]
 
 
+@pytest.mark.parametrize(("account", "state"), [
+    ({"account_active": False}, "never_activated"),
+    ({"active": False, "account_active": False, "switched_off": True}, "deactivated"),
+    ({"active": False, "switched_off": True, "access_end_date": datetime(2026, 1, 1, tzinfo=UTC)}, "expired"),
+    ({"active": False, "switched_off": True, "deleted_at": datetime(2026, 1, 1, tzinfo=UTC)}, "deleted"),
+    ({"source": "local", "role": "admin"}, "active"),
+])
+async def test_an_account_nobody_enters_by_it_gives_its_emby_user_up_and_says_why(
+    admin_client, db_session, account, state,
+):
+    """The one the collector made for a play included: it kept the real member out."""
+    left = await add_member(db_session, "left", emby_id="emby-id-a", **account)
+    alice = await add_member(db_session, "alice")
+    profile_id = (await _profile(db_session, alice)).id
+
+    item = (await admin_client.get(ACCOUNTS, params={"profile_id": profile_id})).json()["items"][0]
+    answer = await _link(admin_client, (profile_id, "emby-id-a"))
+
+    assert item["holder"] is None
+    assert [other["state"] for other in item["releases"]] == [state]
+    assert answer["linked"] == 1
+    assert (await _profile(db_session, left)).emby_user_id is None
+    assert (await _profile(db_session, alice)).emby_user_id == "emby-id-a"
+
+
+async def test_someone_erased_at_their_request_is_not_listed(admin_client, db_session):
+    await _erase(db_session, "emby-id-b", "bob")
+
+    items = (await admin_client.get(ACCOUNTS)).json()["items"]
+
+    assert [item["username"] for item in items] == ["alice", "Carol"]
+
+
 async def test_no_answer_from_the_media_server_is_said(admin_client, db_session, emby_users):
     member = await _profile(db_session, await add_member(db_session))
     emby_users.clear()

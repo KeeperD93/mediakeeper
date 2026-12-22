@@ -55,6 +55,13 @@ SOURCE_EMBY = "emby"
 SOURCE_LOCAL = "local"
 SOURCES = (SOURCE_EMBY, SOURCE_LOCAL)
 
+# What the Emby link screens say of an account (``emby_link_holders``).
+ACCOUNT_ACTIVE = "active"
+ACCOUNT_NEVER_ACTIVATED = "never_activated"
+ACCOUNT_EXPIRED = "expired"
+ACCOUNT_DEACTIVATED = "deactivated"
+ACCOUNT_DELETED = "deleted"
+
 # Audit log actions — keep flat string constants so a free-text search
 # in DB stays trivial. Anything mutating a user profile must record one.
 ACTION_USER_CREATED = "user.created"

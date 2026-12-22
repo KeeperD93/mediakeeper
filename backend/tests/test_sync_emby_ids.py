@@ -169,6 +169,26 @@ async def test_after_a_reinstall_every_link_waits_for_the_administrator(db_sessi
     assert (await _sync(db_session))["changes"] == []
 
 
+async def test_a_profile_nobody_uses_does_not_block_the_real_one(db_session, emby):
+    """Emby reinstalled, the account first named Alice2: the collector made a profile for it."""
+    alice = await _member(db_session, "Alice", "emby-old")
+    await _member(db_session, "Alice2", "emby-new", account_active=False)
+    alice_id = alice.id
+    emby({"Id": "emby-new", "Name": "Alice"})
+
+    result = await _sync(db_session)
+
+    assert _shown(result) == [("Alice", "emby-new", True, None, None)]
+    assert [(other["username"], other["state"]) for other in result["changes"][0]["releases"]] == [
+        ("Alice2", "never_activated"),
+    ]
+    assert (await link_emby_accounts(db_session, [(alice_id, "emby-new")], admin_user_id=1))["linked"] == 1
+    db_session.expire_all()
+    assert await _links(db_session) == {"Alice": "emby-new", "Alice2": None}
+    again = await _sync(db_session)
+    assert (again["changes"], again["unmatched"]) == ([], 1)
+
+
 async def test_a_name_given_to_somebody_else_changes_nobody(db_session, emby):
     """Bob is now called Alice on the media server, and a newcomer is called Bob."""
     await _member(db_session, "Alice", "emby-alice-gone")

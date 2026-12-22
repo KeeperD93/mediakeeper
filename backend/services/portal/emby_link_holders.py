@@ -10,11 +10,23 @@ from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.emby.users import email_from_emby_user, emby_avatar_url
-from services.portal.account_state import in_service, opens_by_link
+from services.portal.account_state import (
+    in_service,
+    never_let_in,
+    opens_by_link,
+)
 
 from .admin_users_audit import record_audit
-from .admin_users_constants import ACTION_USER_EMBY_LINK_CHANGED, SOURCE_EMBY
-from .admin_users_serialize import now_utc
+from .admin_users_constants import (
+    ACCOUNT_ACTIVE,
+    ACCOUNT_DEACTIVATED,
+    ACCOUNT_DELETED,
+    ACCOUNT_EXPIRED,
+    ACCOUNT_NEVER_ACTIVATED,
+    ACTION_USER_EMBY_LINK_CHANGED,
+    SOURCE_EMBY,
+)
+from .admin_users_serialize import is_expired, now_utc
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,12 +35,28 @@ class Account:
     user: User
 
     @property
+    def state(self) -> str:
+        """The word the screens put on it."""
+        if self.profile.deleted_at:
+            return ACCOUNT_DELETED
+        if never_let_in(self.profile, self.user):
+            return ACCOUNT_NEVER_ACTIVATED
+        if is_expired(self.profile):
+            return ACCOUNT_EXPIRED
+        return ACCOUNT_ACTIVE if in_service(self.profile, self.user) else ACCOUNT_DEACTIVATED
+
+    @property
     def keeps_its_link(self) -> bool:
-        """An account switched off gives it up."""
-        return self.user.is_active and opens_by_link(self.profile, self.user.username)
+        """Somebody comes in through it. Any other gives it up, the account the collector made
+        for a play included, or it would keep the real member out."""
+        return in_service(self.profile, self.user) and opens_by_link(self.profile, self.user.username)
 
     def described(self) -> dict[str, Any]:
-        return {"profile_id": self.profile.id, "username": self.user.username}
+        return {
+            "profile_id": self.profile.id,
+            "username": self.user.username,
+            "state": self.state,
+        }
 
 
 async def load_accounts(db: AsyncSession) -> list[Account]:

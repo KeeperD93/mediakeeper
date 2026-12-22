@@ -14,6 +14,7 @@ import RuEmbyChangesModal from '@/components/portal/admin/users/RuEmbyChangesMod
 
 const TEXTS = 'requestsAdmin.users.embyChanges'
 const LINK = 'requestsAdmin.users.embyLink'
+const LABELS = 'requestsAdmin.users.labels'
 const other = (id, name, state = 'active') => ({
   profile_id: id,
   username: name,
@@ -68,7 +69,11 @@ it('says of each its link today, the one it would get, and who would lose it', (
   expect(lines).toEqual([
     [`${TEXTS}.gone`, `${TEXTS}.target:{"emby":"alice"}`],
     [`${TEXTS}.linkedTo:{"emby":"robert"}`, `${TEXTS}.target:{"emby":"bob"}`],
-    [`${TEXTS}.none`, `${TEXTS}.target:{"emby":"carol"}`, `${LINK}.releases:{"name":"carol.m"}`],
+    [
+      `${TEXTS}.none`,
+      `${TEXTS}.target:{"emby":"carol"}`,
+      `${LINK}.releases:{"name":"carol.m"} ${LABELS}.neverActivated`,
+    ],
     [`${TEXTS}.none`, `${TEXTS}.held:{"emby":"dave","name":"david"}`],
   ])
 })

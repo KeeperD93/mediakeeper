@@ -48,6 +48,7 @@
                       class="ru-import-meta"
                     >
                       {{ loses(other) }}
+                      <RuAccountBadges :account="other" />
                     </span>
                   </div>
                 </label>
@@ -79,6 +80,7 @@ import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import RuAccountBadges from './RuAccountBadges.vue'
 import '@/assets/styles/portal/admin-users-modals.css'
 
 const props = defineProps({

@@ -88,6 +88,7 @@ describe('what can be picked', () => {
     expect(radio(ALICE).element.disabled).toBe(false)
     expect(radio(CAROL).element.disabled).toBe(false)
     expect(wrapper.text()).toContain(`${TEXTS}.linkedTo:{"name":"old-carol"}`)
+    expect(wrapper.text()).toContain('requestsAdmin.users.labels.neverActivated')
     expect(submitButton().element.disabled).toBe(true)
   })
 
