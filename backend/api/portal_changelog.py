@@ -11,11 +11,11 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
-from constants.changelog import PORTAL_SEEN_VERSION_KEY
+from constants.changelog import PORTAL_SEEN_VERSION_KEY, SEEN_VERSION_MAX_CHARS
 from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
@@ -168,7 +168,7 @@ async def check_new_portal_version(
 class MarkSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    version: str = ""
+    version: str = Field(default="", max_length=SEEN_VERSION_MAX_CHARS)
 
 
 @router.post("/seen")
