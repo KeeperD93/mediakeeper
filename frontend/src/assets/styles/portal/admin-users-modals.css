@@ -107,6 +107,10 @@
 .ru-import-row label:hover {
   background: var(--bg-tertiary);
 }
+.ru-import-row label:has(input:disabled) {
+  background: none;
+  cursor: not-allowed;
+}
 .ru-import-info {
   display: flex;
   flex-direction: column;
@@ -117,6 +121,9 @@
   font-weight: var(--font-bold);
   color: var(--text-primary);
   font-size: var(--text-sm);
+}
+.ru-import-row label:has(input:disabled) .ru-import-name {
+  color: var(--text-muted);
 }
 .ru-import-meta {
   display: flex;

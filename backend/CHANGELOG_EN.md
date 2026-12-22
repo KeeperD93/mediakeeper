@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Phone — administrators are told of a request to settle and of a Health problem.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
+- Users — "Link to an Emby account" from a member's panel, noted in their audit trail.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -105,6 +106,7 @@ This section intentionally has no date so it is not shown to users.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import: a name already taken is skipped, no more duplicate account.
+- Users — import: an Emby account still linked to a local account is offered again.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.

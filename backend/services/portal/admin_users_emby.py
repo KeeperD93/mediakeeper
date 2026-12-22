@@ -44,6 +44,7 @@ from .admin_users_constants import (
     SOURCE_EMBY,
     SOURCE_LOCAL,
 )
+from .admin_users_links import release_emby_id
 
 
 async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
@@ -89,6 +90,15 @@ async def _names_already_held(db: AsyncSession) -> set[str]:
         fold_account_name(name)
         for name in (await db.execute(select(User.username))).scalars().all()
     }
+
+
+async def _emby_ids_of_members(db: AsyncSession) -> set[str]:
+    """The Emby ids that already have an account. One an older version left on a local
+    account does not count: it opens nothing there."""
+    return set(await db.scalars(
+        select(UserProfile.emby_user_id)
+        .where(UserProfile.emby_user_id.is_not(None), UserProfile.source != SOURCE_LOCAL)
+    ))
 
 
 async def _insert_profile_or_skip(db: AsyncSession, **values: Any) -> bool:
@@ -203,13 +213,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
         return {"items": [], "total_emby": 0}
 
     existing_usernames = await _names_already_held(db)
-    existing_emby_ids = {
-        row for row in (
-            await db.execute(
-                select(UserProfile.emby_user_id).where(UserProfile.emby_user_id.isnot(None))
-            )
-        ).scalars().all()
-    }
+    existing_emby_ids = await _emby_ids_of_members(db)
     erased = await load_erased_identities(db)
 
     items = []
@@ -258,6 +262,8 @@ async def import_selected_emby_users(
     skipped_name_taken = 0
     erased = await load_erased_identities(db)
     held = await _names_already_held(db)
+    linked = await _emby_ids_of_members(db)
+    trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     for eu in selected:
         emby_id = eu.get("Id") or ""
         emby_name = (eu.get("Name") or "").strip()
@@ -273,6 +279,11 @@ async def import_selected_emby_users(
             skipped += 1
             skipped_name_taken += 1
             continue
+        # Renamed on Emby, they have an account already.
+        if emby_id in linked:
+            skipped += 1
+            continue
+        await release_emby_id(db, emby_id, trace)
 
         # Idempotent insert — survives a parallel import on the same name.
         user = await _insert_user_or_fetch(db, emby_name)
@@ -311,13 +322,11 @@ async def import_selected_emby_users(
             await db.rollback()
         await record_audit(
             db,
-            admin_user_id=admin_user_id,
             target_user_id=user.id,
             action=ACTION_USER_IMPORTED,
             payload={"emby_user_id": emby_id, "username": emby_name},
-            ip=ip,
-            user_agent=user_agent,
             commit=False,
+            **trace,
         )
         created += 1
         held.add(fold_account_name(emby_name))

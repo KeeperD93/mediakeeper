@@ -60,6 +60,21 @@
       </dl>
     </div>
 
+    <section v-if="user.source === USER_SOURCE.EMBY" class="ru-tab-section">
+      <h3>{{ $t('requestsAdmin.users.embyLink.section') }}</h3>
+      <p class="ru-help">
+        {{ $t('requestsAdmin.users.embyLink.help') }}
+        <template v-if="!user.emby_user_id">{{ $t('requestsAdmin.users.embyLink.none') }}</template>
+      </p>
+      <div class="ru-form-actions ru-form-actions--inline">
+        <button type="button" class="ru-btn ru-btn--ghost" @click="linkOpen = true">
+          <Link2 :size="16" />
+          {{ $t('requestsAdmin.users.embyLink.title') }}
+        </button>
+      </div>
+      <RuEmbyLinkModal :open="linkOpen" :user="user" @close="linkOpen = false" @linked="onLinked" />
+    </section>
+
     <section class="ru-tab-section">
       <h3>{{ $t('requestsAdmin.users.drawer.identity.displayNameResetTitle') }}</h3>
       <p class="ru-help">{{ $t('requestsAdmin.users.drawer.identity.displayNameResetHelp') }}</p>
@@ -90,7 +105,7 @@
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RotateCcw } from 'lucide-vue-next'
+import { Link2, RotateCcw } from 'lucide-vue-next'
 import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
@@ -98,6 +113,7 @@ import { TOAST_TYPE } from '@/constants/toast'
 import { usePortalAdminUsers } from '@/composables/portal/usePortalAdminUsers'
 import { localizedDateTime } from '@/utils/datetime'
 import { USER_SOURCE } from '@/constants/portalAdminUsers'
+import RuEmbyLinkModal from '../RuEmbyLinkModal.vue'
 
 const props = defineProps({ user: { type: Object, required: true } })
 const emit = defineEmits(['changed'])
@@ -115,6 +131,7 @@ const form = reactive({
 })
 const saving = ref(false)
 const resetting = ref(false)
+const linkOpen = ref(false)
 
 function hydrate(source) {
   if (!source) return
@@ -135,6 +152,11 @@ function reportFailure(where, e) {
   const detail = e instanceof Error ? e.message : ''
   const message = resolveScopedError('requestsAdmin.users.errors', detail, 'common.error')
   if (message) showToast(message, TOAST_TYPE.ERR)
+}
+
+function onLinked() {
+  linkOpen.value = false
+  emit('changed')
 }
 
 async function onResetDisplayName() {

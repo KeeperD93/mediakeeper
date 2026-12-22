@@ -4,6 +4,8 @@ Routes mounted at ``/api/portal/admin/users``:
 
 - ``GET    /emby/unimported``         — list every Emby user without a MK account yet
 - ``POST   /emby/import``             — import a selection of Emby user ids, then check their trophies
+- ``GET    /emby/accounts``           — list the Emby users an account can be linked to
+- ``POST   /emby/links``              — link accounts to the Emby users chosen for them
 - ``POST   /local``                   — provision an administrator's local account
 """
 import logging
@@ -26,6 +28,7 @@ from services.portal.admin_users_emby import (
     import_selected_emby_users,
     list_unimported_emby_users,
 )
+from services.portal.admin_users_links import link_emby_accounts, list_emby_accounts
 
 router = APIRouter(prefix="/api/portal/admin/users", tags=["portal-admin-users"])
 logger = logging.getLogger("mediakeeper.api.portal_admin_users_emby")
@@ -85,6 +88,42 @@ async def post_emby_import(
                 safe_check_all_achievements_in_new_session, user_id, "emby_import",
             )
     return result
+
+
+@router.get("/emby/accounts")
+async def get_emby_accounts(
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await list_emby_accounts(db)
+
+
+class EmbyLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: int
+    emby_user_id: str = Field(..., min_length=1, max_length=64)
+
+
+class EmbyLinks(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    links: list[EmbyLink] = Field(..., min_length=1, max_length=500)
+
+
+@router.post("/emby/links")
+async def post_emby_links(
+    data: EmbyLinks,
+    request: Request,
+    _csrf: None = Depends(require_csrf),
+    admin: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await link_emby_accounts(
+        db,
+        [(link.profile_id, link.emby_user_id) for link in data.links],
+        admin_user_id=admin.id,
+        ip=client_ip(request),
+        user_agent=client_ua(request),
+    )
 
 
 class LocalUserCreate(BaseModel):

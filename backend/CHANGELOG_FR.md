@@ -28,6 +28,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Téléphone — administrateurs prévenus d'une demande à valider et d'un problème de Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
+- Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, noté dans son journal.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -105,6 +106,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
+- Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.

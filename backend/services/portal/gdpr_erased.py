@@ -28,6 +28,7 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_XP_GRANTED,
     ACTION_DEBUG_ZONE_CORRECTION_PLAYER,
     ACTION_USER_CREATED,
+    ACTION_USER_EMBY_LINK_CHANGED,
     ACTION_USER_IMPORTED,
     ACTION_USER_NOTIFICATION_SENT,
     ACTION_USER_TAGS_UPDATED,
@@ -42,6 +43,7 @@ _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
     ACTION_DEBUG_XP_GRANTED: frozenset({"note"}),
     ACTION_DEBUG_ZONE_CORRECTION_PLAYER: frozenset({"undo"}),
     ACTION_USER_CREATED: frozenset({"username"}),
+    ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
     ACTION_USER_IMPORTED: frozenset({"emby_user_id", "username"}),
     ACTION_USER_NOTIFICATION_SENT: frozenset({"title"}),
     ACTION_USER_TAGS_UPDATED: frozenset({"tags"}),
@@ -78,7 +80,8 @@ async def _id_nobody_else_uses(db: AsyncSession, user_id: int, emby_user_id: str
     """Blocking an id another live profile still uses would drop that person's plays. The
     last profile to leave records it: this query flushes the deletions already made in the
     run. A deactivated, expired or deleted profile holds nothing back — it earns from no
-    play, so it must not keep an erased person on record."""
+    play, so it must not keep an erased person on record. Neither does a local account an
+    older version linked: nobody watches under it."""
     if not emby_user_id:
         return None
     other = (await db.execute(
@@ -87,6 +90,7 @@ async def _id_nobody_else_uses(db: AsyncSession, user_id: int, emby_user_id: str
         .where(
             UserProfile.emby_user_id == emby_user_id,
             UserProfile.user_id != user_id,
+            UserProfile.source != SOURCE_LOCAL,
             ACTIVE_ACCOUNT,
         )
         .limit(1)

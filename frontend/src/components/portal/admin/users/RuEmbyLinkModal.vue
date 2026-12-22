@@ -1,0 +1,211 @@
+<template>
+  <Teleport to="body">
+    <transition name="atl-fade">
+      <div
+        v-if="open"
+        class="atl-overlay mk-modal-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        @click.self="close"
+      >
+        <div ref="panelRef" class="atl-panel mk-modal-sheet-panel ru-import-panel" tabindex="-1">
+          <div class="atl-header">
+            <h2 :id="titleId" class="atl-title">{{ $t('requestsAdmin.users.embyLink.title') }}</h2>
+            <button
+              ref="closeBtnRef"
+              class="atl-close"
+              type="button"
+              :aria-label="$t('common.close')"
+              @click="close"
+            >
+              <X :size="14" />
+            </button>
+          </div>
+          <p :id="questionId" class="ru-import-sub">
+            {{ $t('requestsAdmin.users.embyLink.choose', { name: user.display_name }) }}
+          </p>
+
+          <div class="atl-body">
+            <div v-if="loading" class="ru-loading">{{ $t('common.loading') }}</div>
+            <p v-else-if="loadError" class="ru-form-error" role="alert">{{ loadError }}</p>
+            <div v-else role="radiogroup" :aria-labelledby="questionId">
+              <ul class="ru-import-list">
+                <li v-for="account in accounts" :key="account.emby_user_id" class="ru-import-row">
+                  <label>
+                    <input
+                      v-model="chosenId"
+                      type="radio"
+                      :name="groupName"
+                      :value="account.emby_user_id"
+                      :disabled="isCurrent(account) || isHeld(account)"
+                    />
+                    <MkAvatar
+                      :src="account.avatar_url"
+                      :name="account.username"
+                      :size="32"
+                      tier="bronze"
+                    />
+                    <div class="ru-import-info">
+                      <span class="ru-import-name">{{ account.username }}</span>
+                      <span class="ru-import-meta">
+                        <RuUserBadge v-if="account.is_disabled" variant="muted">
+                          {{ $t('requestsAdmin.users.drawerEmby.disabledBadge') }}
+                        </RuUserBadge>
+                        <RuUserBadge v-if="isCurrent(account)" variant="info">
+                          {{ $t('requestsAdmin.users.embyLink.current') }}
+                        </RuUserBadge>
+                        <span v-else-if="account.holder">
+                          {{
+                            $t(
+                              isHeld(account)
+                                ? 'requestsAdmin.users.embyLink.heldBy'
+                                : 'requestsAdmin.users.embyLink.leftOn',
+                              { name: account.holder.username },
+                            )
+                          }}
+                        </span>
+                      </span>
+                    </div>
+                  </label>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <footer class="ru-import-footer">
+            <button type="button" class="ru-btn ru-btn--ghost" @click="close">
+              {{ $t('common.cancel') }}
+            </button>
+            <button
+              type="button"
+              class="ru-btn ru-btn--primary"
+              :disabled="busy || !chosenId"
+              @click="submit"
+            >
+              {{ $t('requestsAdmin.users.embyLink.submit') }}
+            </button>
+          </footer>
+        </div>
+      </div>
+    </transition>
+  </Teleport>
+</template>
+
+<script setup>
+import { ref, toRef, watch, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { X } from 'lucide-vue-next'
+import { resolveScopedError } from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
+import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
+import { usePortalAdminUsers } from '@/composables/portal/usePortalAdminUsers'
+import MkAvatar from '@/components/common/MkAvatar.vue'
+import RuUserBadge from './RuUserBadge.vue'
+import '@/assets/styles/portal/admin-users-modals.css'
+
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  user: { type: Object, required: true },
+})
+const emit = defineEmits(['close', 'linked'])
+
+const { t } = useI18n()
+const { showToast } = useToast()
+const confirm = useConfirm()
+const api = usePortalAdminUsers()
+
+const titleId = useId()
+const questionId = useId()
+const groupName = useId()
+const accounts = ref([])
+const chosenId = ref('')
+const loading = ref(false)
+const loadError = ref('')
+const busy = ref(false)
+const panelRef = ref(null)
+const closeBtnRef = ref(null)
+
+const isCurrent = account => account.emby_user_id === props.user.emby_user_id
+// A member in use keeps their Emby account; an account nobody opens with it gives it up.
+const isHeld = account => !!account.holder?.live && account.holder.profile_id !== props.user.id
+
+const reason = code => resolveScopedError('requestsAdmin.users.errors', code, 'common.error')
+
+watch(
+  () => props.open,
+  async opened => {
+    if (!opened) return
+    accounts.value = []
+    chosenId.value = ''
+    loadError.value = ''
+    loading.value = true
+    try {
+      const res = await api.fetchEmbyAccounts()
+      if (res.error) loadError.value = reason(res.error)
+      else accounts.value = res.items
+    } catch (e) {
+      console.error('[RuEmbyLinkModal.load]', e)
+      loadError.value = reason(e.message)
+    } finally {
+      loading.value = false
+    }
+  },
+)
+
+function consequences(account) {
+  const lines = [t('requestsAdmin.users.embyLink.opens')]
+  if (props.user.emby_user_id) lines.push(t('requestsAdmin.users.embyLink.signsOut'))
+  if (account.holder) {
+    lines.push(t('requestsAdmin.users.embyLink.releases', { name: account.holder.username }))
+  }
+  return lines
+}
+
+async function submit() {
+  const account = accounts.value.find(a => a.emby_user_id === chosenId.value)
+  const ok = await confirm({
+    title: t('requestsAdmin.users.embyLink.title'),
+    message: t('requestsAdmin.users.embyLink.confirm', {
+      name: props.user.display_name,
+      emby: account.username,
+    }),
+    items: consequences(account),
+    variant: 'warn',
+    confirmLabel: t('requestsAdmin.users.embyLink.submit'),
+  })
+  if (!ok) return
+  busy.value = true
+  try {
+    const res = await api.linkEmbyAccounts([
+      { profile_id: props.user.id, emby_user_id: account.emby_user_id },
+    ])
+    const error = res.error || res.refused[0]?.error
+    if (error) {
+      showToast(reason(error), TOAST_TYPE.ERR)
+      return
+    }
+    showToast(t('requestsAdmin.users.toasts.embyLinked'), TOAST_TYPE.OK)
+    emit('linked')
+  } catch (e) {
+    console.error('[RuEmbyLinkModal.submit]', e)
+    showToast(reason(e.message), TOAST_TYPE.ERR)
+  } finally {
+    busy.value = false
+  }
+}
+
+function close() {
+  if (busy.value) return
+  emit('close')
+}
+
+useFocusTrap({
+  active: toRef(props, 'open'),
+  containerRef: panelRef,
+  initialFocusRef: closeBtnRef,
+  onEscape: close,
+})
+</script>

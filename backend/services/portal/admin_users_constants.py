@@ -71,6 +71,7 @@ ACTION_USER_ACTIVATED = "user.activated"
 ACTION_USER_DEACTIVATED = "user.deactivated"
 ACTION_USER_EMBY_ENABLED = "user.emby_enabled"
 ACTION_USER_EMBY_DISABLED = "user.emby_disabled"
+ACTION_USER_EMBY_LINK_CHANGED = "user.emby_link_changed"
 ACTION_USER_PASSWORD_RESET = "user.password_reset"  # noqa: S105 -- audit log action identifier, not a credential value
 ACTION_USER_NOTES_UPDATED = "user.notes_updated"
 
@@ -115,9 +116,15 @@ BULK_ACTIONS = (
 # Refusal code for an action an admin may not run on their own account.
 ERR_SELF_ACTION_FORBIDDEN = "self_action_forbidden"
 
-# Why an account may not be linked to a media-server user (``emby_links``).
+# Why an account may not be linked to a media-server user (``emby_links``,
+# ``admin_users_links``).
 ERR_LINK_LOCAL_ACCOUNT = "link_local_account"
 ERR_LINK_ERASED_IDENTITY = "link_erased_identity"
+ERR_LINK_HELD = "link_held"
+# What a link chosen by an administrator can no longer find.
+ERR_NO_EMBY_USERS = "no_source"
+ERR_EMBY_USER_NOT_FOUND = "user_not_found"
+ERR_PROFILE_NOT_FOUND = "profile_not_found"
 
 # Number of days before access_end_date that should surface a warning
 # in the list ("expires soon" filter + visual badge on the row).

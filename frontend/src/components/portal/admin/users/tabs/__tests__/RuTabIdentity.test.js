@@ -14,7 +14,11 @@ vi.mock('vue-i18n', () => ({
 }))
 
 vi.mock('@/composables/portal/usePortalAdminUsers', () => ({
-  usePortalAdminUsers: () => ({ patchIdentity, resetDisplayName }),
+  usePortalAdminUsers: () => ({
+    patchIdentity,
+    resetDisplayName,
+    fetchEmbyAccounts: async () => ({ items: [] }),
+  }),
 }))
 
 vi.mock('@/composables/useToast', () => ({
@@ -35,6 +39,7 @@ vi.mock('@/composables/useConfirm', () => ({
 }))
 
 import RuTabIdentity from '@/components/portal/admin/users/tabs/RuTabIdentity.vue'
+import RuEmbyLinkModal from '@/components/portal/admin/users/RuEmbyLinkModal.vue'
 
 function mkUser(over = {}) {
   return {
@@ -133,6 +138,36 @@ describe('RuTabIdentity', () => {
       .findAll('button[type="button"]')
       .find(b => b.text().includes('displayNameResetAction'))
     expect(resetBtn.attributes('disabled')).toBeDefined()
+  })
+
+  describe('the Emby link', () => {
+    const linkButton = w =>
+      w.findAll('button').find(b => b.text() === 'requestsAdmin.users.embyLink.title')
+
+    it('is never offered on a local account', () => {
+      expect(linkButton(mount(RuTabIdentity, { props: { user: mkUser() } }))).toBeUndefined()
+    })
+
+    it('opens the choice of a member, then has the drawer read them again', async () => {
+      const w = mount(RuTabIdentity, { props: { user: mkUser({ source: 'emby' }) } })
+      await linkButton(w).trigger('click')
+      const choice = w.getComponent(RuEmbyLinkModal)
+      expect(choice.props('open')).toBe(true)
+
+      choice.vm.$emit('linked')
+      await nextTick()
+
+      expect(choice.props('open')).toBe(false)
+      expect(w.emitted('changed')).toHaveLength(1)
+    })
+
+    it('says when there is none', async () => {
+      const w = mount(RuTabIdentity, { props: { user: mkUser({ source: 'emby' }) } })
+      expect(w.text()).toContain('requestsAdmin.users.embyLink.none')
+
+      await w.setProps({ user: mkUser({ source: 'emby', emby_user_id: 'emby-a' }) })
+      expect(w.text()).not.toContain('requestsAdmin.users.embyLink.none')
+    })
   })
 
   describe('a failed save', () => {

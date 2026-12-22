@@ -6,6 +6,7 @@ Companion modules (see ``admin_users_*``):
 - ``admin_users_actions.py``    — role / permissions / access / Emby toggle
 - ``admin_users_lifecycle.py``  — notes / tags / soft-delete / restore / RGPD / bulk
 - ``admin_users_emby.py``       — selective import + listing of unimported Emby users
+- ``admin_users_links.py``      — the Emby user each member is linked to
 - ``admin_users_audit.py``      — audit log read + helper
 
 Every mutating endpoint must call ``record_audit`` so the trail on the

@@ -162,6 +162,15 @@ export function usePortalAdminUsers() {
     return await apiPost(`${BASE}/emby/import`, { emby_user_ids })
   }
 
+  async function fetchEmbyAccounts() {
+    return await apiGet(`${BASE}/emby/accounts`)
+  }
+
+  /** Each link is ``{ profile_id, emby_user_id }``. */
+  async function linkEmbyAccounts(links) {
+    return await apiPost(`${BASE}/emby/links`, { links })
+  }
+
   async function createLocalUser(payload) {
     return await apiPost(`${BASE}/local`, payload)
   }
@@ -201,6 +210,8 @@ export function usePortalAdminUsers() {
     fetchEmbyUnimported,
     syncEmbyIds,
     importEmbySelected,
+    fetchEmbyAccounts,
+    linkEmbyAccounts,
     createLocalUser,
   }
 }
