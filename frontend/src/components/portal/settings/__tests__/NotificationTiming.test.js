@@ -124,6 +124,52 @@ describe('the quiet hours', () => {
     expect(sent()).toEqual([{ quiet_from: '07:00', quiet_until: '08:00' }])
   })
 
+  it('hold back nothing else while they end as they start', async () => {
+    const wrapper = await screen({ quiet_enabled: true })
+    await hours(wrapper)[0].setValue('07:00')
+    await settle()
+
+    await switches(wrapper)[1].setValue(true)
+    await flushPromises()
+    await hours(wrapper)[2].setValue('18:30')
+    await settle()
+
+    expect(sent()).toEqual([{ summary_enabled: true }, { summary_at: '18:30' }])
+    expect(hours(wrapper).map(hour => hour.element.value)).toEqual(['07:00', '07:00', '18:30'])
+    expect(wrapper.get('[role="alert"]').text()).toBe('Choisissez deux heures différentes.')
+    // They have no end the summary could wait for.
+    expect(wrapper.find('.nti-hours [role="status"]').exists()).toBe(false)
+  })
+
+  it('forget the two equal hours once turned off, and come back with those that count', async () => {
+    const wrapper = await screen({ quiet_enabled: true, quiet_from: '22:15' })
+    await hours(wrapper)[0].setValue('07:00')
+    await settle()
+
+    await switches(wrapper)[0].setValue(false)
+    await settle()
+
+    expect(sent()).toEqual([{ quiet_enabled: false }])
+    expect(server.quiet_enabled).toBe(false)
+
+    await switches(wrapper)[0].setValue(true)
+    await flushPromises()
+
+    expect(sent()).toEqual([{ quiet_enabled: false }, { quiet_enabled: true }])
+    expect(hours(wrapper).map(hour => hour.element.value)).toEqual(['22:15', '07:00'])
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('keep an hour picked just before they were turned off', async () => {
+    const wrapper = await screen({ quiet_enabled: true })
+
+    await hours(wrapper)[0].setValue('22:00')
+    await switches(wrapper)[0].setValue(false)
+    await settle()
+
+    expect(sent()).toEqual([{ quiet_from: '22:00', quiet_enabled: false }])
+  })
+
   it('give back the hour of a field that was emptied', async () => {
     const wrapper = await screen({ quiet_enabled: true })
 

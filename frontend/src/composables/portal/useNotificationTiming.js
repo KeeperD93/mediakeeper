@@ -11,6 +11,7 @@ import { isWithin } from '@/utils/portal/quietHours'
 const TIMING_URL = '/api/portal/notification-settings/timing'
 // An hour being typed goes through others on its way: the last one is the one meant.
 const HOUR_SETTLES_MS = 800
+const QUIET_HOURS = ['quiet_from', 'quiet_until']
 
 export function useNotificationTiming() {
   const { apiGet, apiPatch } = useApi()
@@ -21,18 +22,18 @@ export function useNotificationTiming() {
 
   // What the server holds, and what it has not been told yet.
   let held = {}
-  let waiting = {}
+  const waiting = {}
   let saving = false
   let settling = null
 
-  /** The quiet hours end as they start, which the server would refuse. */
+  /** The quiet hours end as they start, which the server would refuse: they alone wait. */
   const clash = computed(
     () => Boolean(timing.value) && timing.value.quiet_from === timing.value.quiet_until,
   )
-  /** The summary was picked in the quiet hours, so it waits for their end. */
+  /** The summary was picked in the quiet hours, so it waits for their end, once they have one. */
   const summaryWaits = computed(() => {
     const { quiet_enabled, quiet_from, quiet_until, summary_at } = timing.value ?? {}
-    return Boolean(quiet_enabled) && isWithin(quiet_from, quiet_until, summary_at)
+    return Boolean(quiet_enabled) && !clash.value && isWithin(quiet_from, quiet_until, summary_at)
   })
 
   async function load() {
@@ -49,15 +50,24 @@ export function useNotificationTiming() {
     }
   }
 
+  /** Take what the server can be told now out of what waits. */
+  function takeSendable() {
+    const fields = Object.keys(waiting).filter(
+      field => !clash.value || !QUIET_HOURS.includes(field),
+    )
+    const sent = Object.fromEntries(fields.map(field => [field, waiting[field]]))
+    fields.forEach(field => delete waiting[field])
+    return sent
+  }
+
   // One request at a time, with whatever changed during the one before: two at once could
   // land in the wrong order.
   async function save() {
     clearTimeout(settling)
     if (saving) return
     saving = true
-    while (Object.keys(waiting).length && !clash.value) {
-      const sent = waiting
-      waiting = {}
+    let sent
+    while (Object.keys((sent = takeSendable())).length) {
       try {
         held = await apiPatch(TIMING_URL, sent)
       } catch (err) {
@@ -81,6 +91,13 @@ export function useNotificationTiming() {
 
   function turn(field, on) {
     change(field, on)
+    // Turned off, its hours are hidden: two that clash could no longer be put right.
+    if (field === 'quiet_enabled' && !on && clash.value) {
+      QUIET_HOURS.forEach(hour => {
+        delete waiting[hour]
+        timing.value[hour] = held[hour]
+      })
+    }
     save()
   }
 
