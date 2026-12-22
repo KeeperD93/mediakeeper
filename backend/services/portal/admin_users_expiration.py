@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
+from core.instance_role import may_reach_outside, unattended_work
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby.users import set_emby_user_enabled
@@ -66,11 +67,14 @@ async def _deactivate_one(
 ) -> dict[str, Any]:
     """Disable Emby (best-effort) + MediaKeeper, audit, no commit.
 
+    A test instance only closes its own copy of the account: the date it goes by
+    may have been extended on the real one since.
+
     The caller is expected to commit so a batch run gets a single
     transaction per profile (we already commit inside the helper to
     keep partial progress on error)."""
     emby_result: dict[str, Any] | None = None
-    if profile.emby_user_id and profile.emby_is_disabled is not True:
+    if profile.emby_user_id and profile.emby_is_disabled is not True and may_reach_outside():
         emby_result = await set_emby_user_enabled(
             db, profile.emby_user_id, enabled=False
         )
@@ -186,7 +190,9 @@ async def expire_profile_if_due(
     # Read now: the rollback after a failure expires every loaded row.
     user_id, username = user.id, user.username
     try:
-        await _deactivate_one(db, profile, user, reason="login_gate")
+        # Signing in asks for a session, not for this.
+        with unattended_work():
+            await _deactivate_one(db, profile, user, reason="login_gate")
         logger.info(
             "[EXPIRE] just-in-time deactivation user_id=%s username=%s",
             user_id, username,
