@@ -99,7 +99,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 
 ### Frontend
 
-- **i18n** — every user-facing string goes through `$t('key')` / `t('key')`. Never hardcode French or English text in templates or scripts. Add the key to **both** `frontend/src/locales/fr.json` and `frontend/src/locales/en.json` (FR is the source, EN is the mirror).
+- **i18n** — every user-facing string goes through `$t('key')` / `t('key')`. Never hardcode French or English text in templates or scripts. Add the key to **both** `frontend/src/locales/fr.json` and `frontend/src/locales/en.json` (FR is the source, EN is the mirror). `npm run i18n:check`, also run by CI, fails when the code asks for a key that neither file holds.
 - **Mobile-first** — default styles target the smallest viewport; widen via `@media (min-width: ...)`. Only use the project breakpoints from `frontend/src/styles/breakpoints.css`. Touch targets ≥ 44 × 44 px on mobile. `:hover` effects must be wrapped in `@media (hover: hover) { … }`.
 - **Overflow safety** — page roots use `overflow-x: clip` (not `hidden`) so a wide descendant cannot trigger mobile auto-zoom-out and the document keeps scrolling vertically.
 - **Design tokens** — never hardcode a colour, radius, font size, shadow or spacing if a token exists. Prefer the project token (e.g. `var(--accent-500)`, `var(--radius-btn)`) over a literal value.

@@ -99,7 +99,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 
 ### Frontend
 
-- **i18n** — chaque chaîne user-facing passe par `$t('clé')` / `t('clé')`. Ne jamais hardcoder de texte français ou anglais dans les templates ou scripts. Ajoutez la clé **dans les deux** `frontend/src/locales/fr.json` et `frontend/src/locales/en.json` (FR est la source, EN est le miroir).
+- **i18n** — chaque chaîne user-facing passe par `$t('clé')` / `t('clé')`. Ne jamais hardcoder de texte français ou anglais dans les templates ou scripts. Ajoutez la clé **dans les deux** `frontend/src/locales/fr.json` et `frontend/src/locales/en.json` (FR est la source, EN est le miroir). `npm run i18n:check`, aussi lancé par la CI, échoue quand le code demande une clé absente des deux fichiers.
 - **Mobile-first** — les styles par défaut ciblent le plus petit viewport ; élargir via `@media (min-width: ...)`. Utilisez uniquement les breakpoints du projet dans `frontend/src/styles/breakpoints.css`. Touch targets ≥ 44 × 44 px sur mobile. Les effets `:hover` doivent être wrappés dans `@media (hover: hover) { … }`.
 - **Sûreté overflow** — les racines de page utilisent `overflow-x: clip` (pas `hidden`) pour qu'un descendant large ne déclenche pas l'auto-zoom-out mobile et que le document continue à scroller verticalement.
 - **Design tokens** — ne jamais hardcoder une couleur, un radius, une font-size, une ombre ou un espacement si un token existe. Préférez le token du projet (par ex. `var(--accent-500)`, `var(--radius-btn)`) à une valeur littérale.
