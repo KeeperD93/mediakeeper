@@ -71,7 +71,7 @@ async def read_public_key(
     the administrator turned notifications off, or when nothing says who to reach the
     operator at: the member is told rather than left waiting for a message that
     cannot leave. ``mark`` is what a browser they signed out of recognises them by
-    (``release_browser``).
+    (``push.release_device``).
     """
     user, _ = up
     keys = await push.ensure_keys(db)
@@ -137,26 +137,6 @@ async def is_device_held(
     itself cannot tell, its address being the same for whoever uses it."""
     user, _ = up
     return {"held": await push.holds_device(db, user.id, endpoint=data.endpoint)}
-
-
-@router.post("/release")
-@limiter.limit("20/minute", key_func=portal_user_or_ip_key)
-async def release_browser(
-    request: Request,
-    data: DeviceAddress,
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
-    db: AsyncSession = Depends(get_db),
-):
-    """Send nothing more to this browser: whoever is on it signs out.
-
-    Its box may still be that of the account signed in before, and goes all the
-    same: only the browser knows its own address. The mark of whoever held it comes
-    back, for it to know them again; ``null`` when nobody did.
-    """
-    holder = await push.release_device(db, endpoint=data.endpoint)
-    await db.commit()
-    keys = await push.read_keys(db)
-    return {"mark": push.account_mark(keys, holder) if keys and holder else None}
 
 
 @router.post("/test")

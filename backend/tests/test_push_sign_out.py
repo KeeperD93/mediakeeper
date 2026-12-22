@@ -1,5 +1,7 @@
-"""What a browser asks about itself around a sign-out: whether its notifications are
-this account's, to get none any more, and the mark it knows the account by later."""
+"""A browser and its notifications around a sign-out: whether they are this account's, that
+they stop with the session, and the mark it knows the account by later."""
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from sqlalchemy import select
 
@@ -9,7 +11,7 @@ from services.portal.push._keys import VapidKeys
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 HELD = "/api/portal/push/held"
-RELEASE = "/api/portal/push/release"
+LOGOUT = "/api/auth/logout"
 BROWSER = {"endpoint": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"}
 OTHER_BROWSER = {"endpoint": "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"}
 
@@ -36,6 +38,10 @@ async def _mark(client) -> str:
     return (await client.get("/api/portal/push/key")).json()["mark"]
 
 
+def _closed_by(response) -> bool:
+    return any(line.startswith(f'{PORTAL_COOKIE}="";') for line in response.headers.get_list("set-cookie"))
+
+
 async def _addresses(db_session) -> list[str]:
     return list(await db_session.scalars(select(PushSubscription.endpoint)))
 
@@ -56,10 +62,36 @@ async def test_signing_out_stops_this_browser_alone(client, db_session, househol
     _sign_in(client, "alice")
     mark = await _mark(client)
 
-    r = await client.post(RELEASE, json=BROWSER)
+    r = await client.post(LOGOUT, json=BROWSER)
 
-    assert (r.status_code, r.json()) == (200, {"mark": mark})
+    assert (r.status_code, r.json()) == (200, {"success": True, "mark": mark})
     assert await _addresses(db_session) == [OTHER_BROWSER["endpoint"]]
+    assert _closed_by(r)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sent", [{}, {"json": {"endpoint": None}}])
+async def test_a_browser_without_notifications_signs_out_all_the_same(client, db_session, household, sent):
+    """No address either from the sign-out a restart forces, which stops nothing."""
+    _sign_in(client, "alice")
+
+    r = await client.post(LOGOUT, **sent)
+
+    assert (r.status_code, r.json()) == (200, {"success": True, "mark": None})
+    assert len(await _addresses(db_session)) == 2
+    assert _closed_by(r)
+
+
+@pytest.mark.asyncio
+async def test_a_sign_out_that_could_not_stop_them_is_not_one(client, db_session, household):
+    """Half done, it would leave a closed session and no mark to start again by."""
+    _sign_in(client, "alice")
+
+    broken = AsyncMock(side_effect=RuntimeError("simulated database failure"))
+    with patch("api.auth.profile.push.release_device", new=broken), pytest.raises(RuntimeError):
+        await client.post(LOGOUT, json=BROWSER)
+
+    assert len(await _addresses(db_session)) == 2
 
 
 @pytest.mark.asyncio
@@ -71,7 +103,7 @@ async def test_what_was_left_of_somebody_else_stops_too_and_stays_theirs(
     alice = await _mark(client)
     _sign_in(client, "bob")
 
-    released = (await client.post(RELEASE, json=BROWSER)).json()["mark"]
+    released = (await client.post(LOGOUT, json=BROWSER)).json()["mark"]
 
     assert released == alice != await _mark(client)
     assert BROWSER["endpoint"] not in await _addresses(db_session)
@@ -80,26 +112,33 @@ async def test_what_was_left_of_somebody_else_stops_too_and_stays_theirs(
 @pytest.mark.asyncio
 async def test_a_browser_nobody_turned_them_on_for_has_no_mark_to_keep(client, household):
     _sign_in(client, "bob")
-    await client.post(RELEASE, json=BROWSER)
+    await client.post(LOGOUT, json=BROWSER)
 
-    r = await client.post(RELEASE, json=BROWSER)
+    r = await client.post(LOGOUT, json=BROWSER)
 
-    assert (r.status_code, r.json()) == (200, {"mark": None})
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("route", [HELD, RELEASE])
-async def test_a_visitor_learns_and_stops_nothing(client, db_session, household, route):
-    assert (await client.post(route, json=BROWSER)).status_code == 401
-    assert len(await _addresses(db_session)) == 2
+    assert (r.status_code, r.json()["mark"]) == (200, None)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("route", [HELD, RELEASE])
-async def test_a_malformed_address_is_refused(client, household, route):
+async def test_a_visitor_learns_nothing(client, household):
+    assert (await client.post(HELD, json=BROWSER)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_address_is_refused(client, household):
     _sign_in(client, "alice")
     for body in ({}, {"endpoint": ""}, {"endpoint": "x" * 501}, {**BROWSER, "user_id": 1}):
-        assert (await client.post(route, json=body)).status_code == 422
+        assert (await client.post(HELD, json=body)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_an_address_too_long_to_be_held_keeps_nobody_signed_in(client, household):
+    _sign_in(client, "alice")
+
+    r = await client.post(LOGOUT, json={"endpoint": "https://push.example.net/" + "x" * 1000})
+
+    assert r.status_code == 200
+    assert _closed_by(r)
 
 
 def test_a_mark_is_steady_and_says_nothing_of_the_account():

@@ -69,8 +69,11 @@ async function portal(page) {
         name: 'sign-out',
         match: url => url.pathname === '/api/auth/logout',
         handler: route => {
+          const { endpoint } = route.request().postDataJSON()
+          const mark = MARKS[boxes.get(endpoint)] ?? null
+          boxes.delete(endpoint)
           member = null
-          return jsonResponse({ success: true })(route)
+          return jsonResponse({ success: true, mark })(route)
         },
       },
       on('/api/portal/push/key', () => ({ key: KEY, ready: true, mark: MARKS[member] })),
@@ -79,11 +82,6 @@ async function portal(page) {
         boxes.set(endpoint, member)
         return { ok: true }
       }),
-      on('/api/portal/push/release', ({ endpoint }) => {
-        const holder = boxes.get(endpoint)
-        boxes.delete(endpoint)
-        return { mark: MARKS[holder] ?? null }
-      }),
       ...portalLayoutHandlers(),
       ...portalSettingsHandlers(),
       ...portalHomeHandlers({ emptyRows: true, instant: true }),
@@ -91,8 +89,15 @@ async function portal(page) {
     ],
   })
 
+  const askToSignOut = async () => {
+    await page.locator('.pt-avatar-trigger').click()
+    await page.locator('.pt-avatar-pop-item--danger').click()
+  }
+
   return {
     served: () => [...boxes.values()],
+    signedIn: () => member,
+    askToSignOut,
     expire: () => (member = null),
     signIn: async name => {
       await page.locator('input[autocomplete="username"]').fill(name)
@@ -101,8 +106,7 @@ async function portal(page) {
       await expect(page.locator('.pt-avatar-trigger')).toBeVisible()
     },
     signOut: async () => {
-      await page.locator('.pt-avatar-trigger').click()
-      await page.locator('.pt-avatar-pop-item--danger').click()
+      await askToSignOut()
       await page.waitForURL('**/login?logged_out=1')
     },
     openSettings: async () => {
@@ -140,6 +144,24 @@ test('stop when a member signs out, and start again for that member alone', asyn
   await device.signIn('Alice')
   await expect.poll(device.served).toEqual(['Alice'])
   await expect(await device.openSettings()).toHaveText(ON)
+})
+
+test('stop with the session when the page is closed right after the click', async ({ page }) => {
+  const device = await portal(page)
+  await page.goto('/login?redirect=/portal')
+  await device.signIn('Alice')
+  const state = await device.openSettings()
+  await page.getByRole('button', { name: 'Turn notifications on' }).click()
+  await expect(state).toHaveText(ON)
+
+  const asked = page.waitForRequest(request => request.method() === 'POST')
+  await device.askToSignOut()
+  // The first request of the click says it all: no second one leaves a closed page.
+  expect(new URL((await asked).url()).pathname).toBe('/api/auth/logout')
+  await page.close()
+
+  await expect.poll(device.signedIn).toBeNull()
+  expect(device.served()).toEqual([])
 })
 
 test('go on when a session runs out, without passing for the next member’s', async ({ page }) => {

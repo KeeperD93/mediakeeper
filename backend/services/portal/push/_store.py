@@ -24,6 +24,7 @@ from constants.push import (
 from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT
+from services.portal.push._keys import account_mark, read_keys
 
 logger = logging.getLogger("mediakeeper.portal.push")
 
@@ -106,13 +107,18 @@ async def holds_device(db: AsyncSession, user_id: int, *, endpoint: str) -> bool
     ) is not None
 
 
-async def release_device(db: AsyncSession, *, endpoint: str) -> int | None:
-    """Drop the device at this address whoever holds it, and say who did."""
+async def release_device(db: AsyncSession, *, endpoint: str) -> str | None:
+    """Drop the device at this address, whoever holds it: only the browser knows its own
+    address. The mark of whoever held it comes back, for the browser to know them
+    again; ``None`` when nobody did."""
     holder = await db.scalar(
         select(PushSubscription.user_id).where(PushSubscription.endpoint == endpoint)
     )
+    if holder is None:
+        return None
     await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == endpoint))
-    return holder
+    keys = await read_keys(db)
+    return account_mark(keys, holder) if keys else None
 
 
 async def devices_of(db: AsyncSession, user_id: int) -> list[PushSubscription]:
