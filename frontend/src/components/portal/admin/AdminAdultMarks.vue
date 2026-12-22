@@ -26,7 +26,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ShieldCheck } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -34,10 +34,11 @@ import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import TabStrip from '@/components/common/TabStrip.vue'
 import AdultMarkRow from '@/components/portal/admin/AdultMarkRow.vue'
 import { useAdultMarks } from '@/composables/useAdultMarks'
-import { ADULT_MARK_STATUS } from '@/constants/adultMarks'
+import { ADULT_MARKS_REVIEW_EVENT, ADULT_MARK_STATUS } from '@/constants/adultMarks'
 
 const { t } = useI18n()
-const { tab, marks, loading, loadFailed, isBusy, load, switchTab, decide } = useAdultMarks()
+const { tab, marks, loading, loadFailed, isBusy, load, switchTab, reviewPending, decide } =
+  useAdultMarks()
 
 const LABEL_KEYS = {
   [ADULT_MARK_STATUS.PENDING]: { tab: 'tabPending', empty: 'emptyPending' },
@@ -55,7 +56,11 @@ const tabs = computed(() =>
 )
 const emptyLabel = computed(() => t(`portal.admin.adultMarks.${LABEL_KEYS[tab.value].empty}`))
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener(ADULT_MARKS_REVIEW_EVENT, reviewPending)
+})
+onUnmounted(() => window.removeEventListener(ADULT_MARKS_REVIEW_EVENT, reviewPending))
 </script>
 
 <style scoped>

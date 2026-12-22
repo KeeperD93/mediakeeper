@@ -52,6 +52,11 @@ export function useAdultMarks() {
     load()
   }
 
+  function reviewPending() {
+    if (tab.value === ADULT_MARK_STATUS.PENDING) load()
+    else switchTab(ADULT_MARK_STATUS.PENDING)
+  }
+
   /** `status` the admin wants; the server refuses it if the row changed meanwhile. */
   async function decide(mark, status) {
     busyIds.add(mark.id)
@@ -79,5 +84,5 @@ export function useAdultMarks() {
     }
   }
 
-  return { tab, marks, loading, loadFailed, isBusy, load, switchTab, decide }
+  return { tab, marks, loading, loadFailed, isBusy, load, switchTab, reviewPending, decide }
 }

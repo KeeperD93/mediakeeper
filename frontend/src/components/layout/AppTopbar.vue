@@ -198,9 +198,11 @@ function dispatchDashboardEdit() {
   window.dispatchEvent(new Event(DASHBOARD_EDIT_EVENT))
 }
 
-function openQueue(location) {
+function openQueue({ to, refreshEvent }) {
   showNotifPanel.value = false
-  router.push(location)
+  // Opened already, the screen would not move: it is told to catch up.
+  if (refreshEvent) window.dispatchEvent(new Event(refreshEvent))
+  router.push(to)
 }
 
 const pageTitle = computed(() => {

@@ -27,3 +27,6 @@ export const ADULT_MARK_STALE_CODES: readonly string[] = [
 
 /** Sub-tab id of the review screen in `/admin/portal` (`?tab=`), also opened from the bell. */
 export const ADULT_MARKS_TAB = 'adultMarks'
+
+/** Window event from the bell: a review screen already open shows what waits now. */
+export const ADULT_MARKS_REVIEW_EVENT = 'mk-adult-marks-review'

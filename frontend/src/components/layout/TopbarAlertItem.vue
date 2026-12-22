@@ -33,7 +33,7 @@
         </button>
       </div>
       <div v-else-if="queue" class="tb-notif-actions">
-        <button type="button" class="tb-notif-act" @click.stop="emit('open', queue.to)">
+        <button type="button" class="tb-notif-act" @click.stop="emit('open', queue)">
           {{ t(queue.openKey) }}
         </button>
       </div>
@@ -45,7 +45,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ADULT_MARKS_TAB } from '@/constants/adultMarks'
+import { ADULT_MARKS_REVIEW_EVENT, ADULT_MARKS_TAB } from '@/constants/adultMarks'
 import { TOPBAR_ALERT } from '@/constants/topbarAlerts'
 
 const props = defineProps({
@@ -69,6 +69,7 @@ const QUEUES = {
     textKey: 'portal.admin.adultMarks.waiting',
     openKey: 'portal.admin.adultMarks.review',
     to: { path: '/admin/portal', query: { tab: ADULT_MARKS_TAB } },
+    refreshEvent: ADULT_MARKS_REVIEW_EVENT,
   },
 }
 const queue = computed(() => QUEUES[props.alert.kind])

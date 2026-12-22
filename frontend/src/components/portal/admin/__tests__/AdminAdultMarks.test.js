@@ -20,6 +20,7 @@ vi.mock('@/composables/useApi', () => ({
 }))
 
 import AdminAdultMarks from '@/components/portal/admin/AdminAdultMarks.vue'
+import { ADULT_MARKS_REVIEW_EVENT } from '@/constants/adultMarks'
 
 const URL = '/api/portal/admin/adult-marks'
 const mark = (over = {}) => ({
@@ -127,6 +128,23 @@ describe('AdminAdultMarks — list', () => {
 
     expect(wrapper.find('.mk-tab-badge').exists()).toBe(false)
   })
+
+  it.each(['En attente', 'Validés'])(
+    'called by the bell from "%s", shows what waits now',
+    async from => {
+      await mountWith([])
+      if (from !== 'En attente') await openTab(from, [mark({ status: 'confirmed' })])
+      h.apiGet.mockClear()
+      h.apiGet.mockResolvedValue({ items: [mark({ title: 'Just reported' })] })
+
+      window.dispatchEvent(new Event(ADULT_MARKS_REVIEW_EVENT))
+      await flushPromises()
+
+      expect(h.apiGet).toHaveBeenCalledExactlyOnceWith(`${URL}?status=pending`)
+      expect(wrapper.find('.mk-tab.active .mk-tab-label').text()).toBe('En attente')
+      expect(rows()[0].find('.amr-title').text()).toContain('Just reported')
+    },
+  )
 
   it('never shows the answer of the tab left behind', async () => {
     await mountWith([])
