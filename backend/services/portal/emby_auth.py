@@ -12,6 +12,9 @@ from models.user import User
 from models.user_preferences import UserPreference
 from models.portal.profile import UserProfile
 from services.emby.users import email_from_emby_user
+from services.portal.admin_users_constants import SOURCE_LOCAL
+from services.portal.emby_links import link_refusal
+from services.portal.gdpr_erased import load_erased_identities
 from services.settings import get_active_media_source
 
 logger = logging.getLogger("mediakeeper.portal.emby_auth")
@@ -33,6 +36,10 @@ class AccountInactive(Exception):
     """The media server accepted the password of an account disabled or expired here."""
 
 
+class AccountNotLinked(Exception):
+    """The media server accepted the password, but the account of that name is not theirs."""
+
+
 def _authenticated_user(res: httpx.Response) -> dict | None:
     """The user named by a 200 answer. Without one, this is not the media server
     talking (a proxy's page, say), and nobody has been authenticated."""
@@ -47,16 +54,26 @@ def _authenticated_user(res: httpx.Response) -> dict | None:
     return emby_user if emby_user_id and isinstance(emby_user_id, str) else None
 
 
+def _never_let_in(user: User, profile: UserProfile) -> bool:
+    """Seen watching or imported, but never activated: told apart, the page would
+    confirm the password of anyone on the media server. Switching an account off
+    stamps this date."""
+    return profile.tokens_invalidated_at is None and not (user.is_active and profile.account_active)
+
+
 async def _imported_account(
     db: AsyncSession, emby_user_id: str, username: str
 ) -> tuple[User, UserProfile] | None:
     """The MediaKeeper account of this media-server user, by the server's own id
     first: a name can change there, and not every database lower-cases an accented
-    capital the way Python does. Older profiles only have the name."""
+    capital the way Python does. An older profile only has the name: it opens it the
+    first time, and links it. Raises AccountNotLinked for the name of an account that
+    is not theirs."""
     by_id = (await db.execute(
         select(User, UserProfile)
         .join(UserProfile, UserProfile.user_id == User.id)
-        .where(UserProfile.emby_user_id == emby_user_id)
+        # Local accounts once took the id of a namesake: it opens nothing.
+        .where(UserProfile.emby_user_id == emby_user_id, UserProfile.source != SOURCE_LOCAL)
     )).all()
     if len(by_id) == 1:
         return by_id[0][0], by_id[0][1]
@@ -87,6 +104,16 @@ async def _imported_account(
     if not profile:
         logger.warning("[EMBY_AUTH] Login refused: %r has no profile", username)
         return None
+
+    refusal = link_refusal(profile, await load_erased_identities(db), emby_user_id, username)
+    if refusal or profile.emby_user_id:
+        logger.warning(
+            "[EMBY_AUTH] Login refused: %r is not linked to this media-server user (%s)",
+            username, refusal or "linked to another",
+        )
+        if _never_let_in(user, profile):
+            return None
+        raise AccountNotLinked
     return user, profile
 
 
@@ -97,8 +124,8 @@ async def authenticate_emby_user(
     Authenticate against Emby API.
     Returns {"token": jwt, "user": User, "profile": UserProfile}, or None for a
     refused password or an account never imported or never activated, which must
-    read the same. Raises MediaServerUnavailable or AccountInactive for the cases
-    told apart.
+    read the same. Raises MediaServerUnavailable, AccountInactive or AccountNotLinked
+    for the cases told apart.
     """
     source = await get_active_media_source(db) or {}
     url = source.get("url", "").rstrip("/")
@@ -148,10 +175,7 @@ async def authenticate_emby_user(
 
     # Emby may still accept the password of an account disabled here.
     if not user.is_active or not profile.account_active:
-        # Seen watching or imported, but never let in: told apart, the page would
-        # confirm the password of anyone on the media server. Switching an account
-        # off stamps this date.
-        if profile.tokens_invalidated_at is None:
+        if _never_let_in(user, profile):
             logger.warning("[EMBY_AUTH] Login refused: %r never activated", username)
             return None
         logger.warning("[EMBY_AUTH] Disabled account: %r", username)

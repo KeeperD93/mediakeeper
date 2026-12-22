@@ -12,6 +12,7 @@ __all__ = [
     "LOGIN_RATE_LIMITED",
     "INVALID_CREDENTIALS",
     "ACCOUNT_DISABLED",
+    "ACCOUNT_NOT_LINKED",
     "MEDIA_SERVER_NOT_CONFIGURED",
     "MEDIA_SERVER_UNREACHABLE",
     "SELF_BLOCK_FORBIDDEN",
@@ -38,11 +39,12 @@ TEMP_BLOCK_SECONDS: Final[int] = 600
 LOGIN_BLOCKED: Final[str] = "login_blocked"
 LOGIN_RATE_LIMITED: Final[str] = "login_rate_limited"
 
-#: Other sign-in refusals. Only a wrong password counts as a failure: an inactive
-#: account is told so once its password is accepted, and a media server that cannot
-#: judge the password leaves nothing to count.
+#: Other sign-in refusals. Only a wrong password counts as a failure: an account that
+#: is inactive, or linked to somebody else on the media server, is told so once the
+#: password is accepted, and a media server that cannot judge it leaves nothing to count.
 INVALID_CREDENTIALS: Final[str] = "invalid_credentials"
 ACCOUNT_DISABLED: Final[str] = "account_disabled"
+ACCOUNT_NOT_LINKED: Final[str] = "account_not_linked"
 MEDIA_SERVER_NOT_CONFIGURED: Final[str] = "media_server_not_configured"
 MEDIA_SERVER_UNREACHABLE: Final[str] = "media_server_unreachable"
 

@@ -79,6 +79,12 @@ describe('signInErrorMessage', () => {
     )
   })
 
+  it('sends whoever is linked to no account to the administrator', () => {
+    expect(message('account_not_linked')).toBe(
+      "Ce compte Emby n'est pas relié au portail. Contactez l'administrateur.",
+    )
+  })
+
   it('ignores a wait on any other refusal', () => {
     expect(message('invalid_credentials', 42)).toBe('Identifiants incorrects.')
   })

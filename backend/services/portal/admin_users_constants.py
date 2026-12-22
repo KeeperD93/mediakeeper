@@ -115,6 +115,10 @@ BULK_ACTIONS = (
 # Refusal code for an action an admin may not run on their own account.
 ERR_SELF_ACTION_FORBIDDEN = "self_action_forbidden"
 
+# Why an account may not be linked to a media-server user (``emby_links``).
+ERR_LINK_LOCAL_ACCOUNT = "link_local_account"
+ERR_LINK_ERASED_IDENTITY = "link_erased_identity"
+
 # Number of days before access_end_date that should surface a warning
 # in the list ("expires soon" filter + visual badge on the row).
 ACCESS_EXPIRY_WARNING_DAYS = 7

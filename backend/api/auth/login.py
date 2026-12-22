@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.auth import BACKOFFICE_FORBIDDEN
 from constants.security import (
     ACCOUNT_DISABLED,
+    ACCOUNT_NOT_LINKED,
     INVALID_CREDENTIALS,
     LOGIN_RATE_LIMITED,
     UNKNOWN_CLIENT_IP,
@@ -28,6 +29,7 @@ from core.security import (
 from models.user import User
 from services.portal.emby_auth import (
     AccountInactive,
+    AccountNotLinked,
     MediaServerUnavailable,
     authenticate_emby_user,
 )
@@ -224,19 +226,30 @@ async def portal_login(
     )
     local_password_guessed = admin_listed and not imported
     failure_scope = "admin" if local_password_guessed else "portal"
+
+    async def count_local_guess() -> None:
+        # Accepted by the media server or not, the password was not the admin's own:
+        # uncounted, a namesake there could try any number of them by changing theirs.
+        if local_password_guessed:
+            await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
+
     try:
         # Only callers falling into the Emby cascade face portal blocks.
         await ensure_not_blocked(db, client_ip, tracking_username, "portal")
     except HTTPException:
-        if local_password_guessed:
-            await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
+        await count_local_guess()
         raise
 
     try:
         portal_session = await authenticate_emby_user(db, username, req.password)
     except AccountInactive as exc:
+        await count_local_guess()
         logger.warning("[PORTAL_LOGIN] Inactive account for user=%r from %s", username, client_ip)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_DISABLED) from exc
+    except AccountNotLinked as exc:
+        await count_local_guess()
+        logger.warning("[PORTAL_LOGIN] Unlinked account for user=%r from %s", username, client_ip)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_NOT_LINKED) from exc
     except MediaServerUnavailable as exc:
         if not local_password_guessed:
             logger.warning("[PORTAL_LOGIN] %s for user=%r from %s", exc.code, username, client_ip)
@@ -252,6 +265,8 @@ async def portal_login(
         )
 
     portal_user = portal_session["user"]
+    if user is None or portal_user.id != user.id:
+        await count_local_guess()
     # The media server may know this account by another name: its blocks still apply.
     for scope in ("admin", "portal"):
         await ensure_not_blocked(db, client_ip, portal_user.username.lower(), scope)

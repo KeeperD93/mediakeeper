@@ -24,6 +24,7 @@ from models.user import User
 from models.user_preferences import UserPreference
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
+from services.portal.emby_links import link_refusal
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.portal.playback_owner import Holding, holding_of
 from services.portal.profiles import resolve_unique_display_name
@@ -113,7 +114,11 @@ async def ensure_user_for_emby_session(
             profile = (await db.execute(
                 select(UserProfile).where(UserProfile.user_id == existing.id)
             )).scalar_one_or_none()
-            if profile and not profile.emby_user_id:
+            # The link opens the account: only an empty one is filled, by the rule sign-in
+            # follows. The play itself stays where ``played_by`` reads it.
+            if profile and not profile.emby_user_id and not link_refusal(
+                profile, await load_erased_identities(db), emby_user_id, emby_username,
+            ):
                 profile.emby_user_id = emby_user_id
                 if not profile.avatar_url:
                     profile.avatar_url = f"/api/emby/user-image/{emby_user_id}"

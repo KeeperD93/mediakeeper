@@ -376,11 +376,11 @@ async def create_local_user(
     )).scalar_one_or_none()
     if existing:
         return {"error": "username_taken"}
-    # The Emby sign-in finds an account by the name typed: an Emby user of the
-    # same name would enter this one with their Emby password. Also compared
-    # through capitals then small letters, where look-alikes meet ("ſ" and "s",
-    # the Kelvin sign and "k"), even mixed in one name. Not checked when Emby
-    # cannot be reached (the listing is then empty).
+    # An Emby password never opens a local account: an Emby user of the same name
+    # could then neither sign in nor be imported. Also compared through capitals
+    # then small letters, where look-alikes meet ("ſ" and "s", the Kelvin sign and
+    # "k"), even mixed in one name. Not checked when Emby cannot be reached (the
+    # listing is then empty).
     folded = cleaned_username.upper().lower()
     for emby_user in await list_emby_users(db):
         emby_name = (emby_user.get("Name") or "").strip()

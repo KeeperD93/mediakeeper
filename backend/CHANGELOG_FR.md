@@ -115,6 +115,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Connexion — un compte Emby du même nom n'ouvre plus le compte d'un membre ou d'un administrateur.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 
