@@ -3545,6 +3545,7 @@
         "lockedAccount": "Vous avez changé de pseudo il y a moins de 6 mois : vous pourrez le modifier à partir du {date}.",
         "reason": {
           "too_short": "3 caractères minimum",
+          "mixed_scripts": "Un même mot ne peut pas mêler deux alphabets qui se ressemblent (latin et cyrillique, par exemple) : un espace entre les deux suffit.",
           "previous": "C’est votre ancien pseudo : il a été réinitialisé par un administrateur, choisissez-en un nouveau.",
           "generated": "C’est le pseudo provisoire tiré au hasard : choisissez le vôtre.",
           "current": "C’est votre pseudo actuel : vous pouvez le garder.",
@@ -4693,8 +4694,14 @@
         "avatarOverride": "Cet avatar remplace celui d'Emby.",
         "avatarEmby": "Avatar synchronisé depuis Emby.",
         "avatarUploading": "Envoi…",
-        "avatarTooLarge": "Image trop grande (5 Mo maximum).",
-        "avatarBadFormat": "Format non supporté.",
+        "avatarErrors": {
+          "avatar_too_large": "Image trop grande (5 Mo maximum).",
+          "avatar_too_large_to_send": "Image trop lourde pour être envoyée : essayez-en une plus légère.",
+          "avatar_extension_not_allowed": "Format non supporté : choisissez une image JPG, PNG, WebP ou GIF.",
+          "avatar_mime_not_allowed": "Format non supporté : choisissez une image JPG, PNG, WebP ou GIF.",
+          "avatar_invalid_image": "Ce fichier n'est pas l'image que son nom annonce : choisissez-en un autre.",
+          "avatar_empty": "Ce fichier est vide : choisissez-en un autre."
+        },
         "usernameLabel": "Pseudo",
         "usernameHint": "Visible publiquement. Modifiable une fois tous les 6 mois.",
         "usernameAvailable": "Disponible",
@@ -4705,6 +4712,7 @@
         "usernameLockedShort": "Verrouillé encore {days} j",
         "usernameReserved": "Pseudo réservé",
         "usernameTooShort": "3 caractères minimum",
+        "usernameMixedScripts": "Mettez un espace entre les deux alphabets",
         "usernameGenerated": "Pseudo provisoire : choisissez le vôtre",
         "usernamePrevious": "Pseudo réinitialisé : choisissez-en un autre",
         "usernameTakenSuggestion": "Pseudo déjà pris. Suggestions :",
@@ -5281,6 +5289,27 @@
       "daysAgo": "il y a {n}j"
     },
     "detail": {
+      "viewers": {
+        "title": "Qui a vu ce titre ?",
+        "seenBy": "Vu par",
+        "people": "{n} personne, voir le détail | {n} personnes, voir le détail",
+        "startedBy": "Lancé par {n} personne | Lancé par {n} personnes",
+        "legend": {
+          "movie": "« Vu » : regardé jusqu'au bout. « Lancé » : chaque démarrage.",
+          "tv": "« Vu » : épisodes regardés jusqu'au bout, revisionnages compris. « Lancé » : chaque démarrage."
+        },
+        "progress": "Avancement",
+        "progressUnknown": "Avancement inconnu",
+        "episodes": "{seen} / {available} épisodes vus",
+        "episodesUnknown": "Aucun épisode vu | {n} épisode vu | {n} épisodes vus",
+        "seen": "Jamais vu en entier | Vu {n} fois | Vu {n} fois",
+        "imported": "{n} visionnage importé, fin inconnue | {n} visionnages importés, fin inconnue",
+        "launched": "Lancé {n} fois | Lancé {n} fois",
+        "watched": "Temps regardé : {time}",
+        "last": "Dernier visionnage : {date}",
+        "empty": "Personne n'a encore lancé ce titre.",
+        "error": "Les visionnages de ce titre n'ont pas pu être lus."
+      },
       "adultReport": {
         "action": "Signaler comme adulte",
         "waiting": "Signalé, en attente de vérification",

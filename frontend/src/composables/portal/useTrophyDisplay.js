@@ -27,7 +27,7 @@ const CATEGORIES = [
 export function useTrophyDisplay(trophies, profileData) {
   const { t, te } = useI18n()
   const { apiPost } = useApi()
-  const { setPortalAuth, unreadNewsCount, ui } = usePortalAuth()
+  const { replaceProfile } = usePortalAuth()
 
   const showAllTrophies = ref(false)
   const selectedCategory = ref('all')
@@ -124,12 +124,11 @@ export function useTrophyDisplay(trophies, profileData) {
       const res = await apiPost(endpoint, { achievement_id: ach.id })
       if (res?.ok === false) return
       // profileData is exposed as readonly() by usePortalAuth; rebuild a
-      // fresh profile object and push it through setPortalAuth so reactivity
+      // fresh profile object and push it through replaceProfile so reactivity
       // propagates (sidebar pinned row, leaderboard, etc.).
       const badges = profileData.value?.selected_badges || []
       const next = pinned ? badges.filter(b => b !== ach.id) : [...badges, ach.id]
-      const nextProfile = { ...(profileData.value || {}), selected_badges: next }
-      setPortalAuth(nextProfile, unreadNewsCount.value, ui.value)
+      replaceProfile({ ...(profileData.value || {}), selected_badges: next })
     } catch (e) {
       console.error('[togglePin] failed', e)
     }

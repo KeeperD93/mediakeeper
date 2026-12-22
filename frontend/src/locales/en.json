@@ -3545,6 +3545,7 @@
         "lockedAccount": "You changed your username less than 6 months ago: you can change it from {date}.",
         "reason": {
           "too_short": "3 characters minimum",
+          "mixed_scripts": "One word can't mix two alphabets that look alike (Latin and Cyrillic, for example): a space between them is enough.",
           "previous": "This is your former username: an administrator reset it, choose a new one.",
           "generated": "This is the temporary name drawn at random: choose your own.",
           "current": "This is your current username: you can keep it.",
@@ -4693,8 +4694,14 @@
         "avatarOverride": "This avatar overrides the Emby one.",
         "avatarEmby": "Avatar synced from Emby.",
         "avatarUploading": "Uploading…",
-        "avatarTooLarge": "Image too large (5 MB max).",
-        "avatarBadFormat": "Unsupported format.",
+        "avatarErrors": {
+          "avatar_too_large": "Image too large (5 MB max).",
+          "avatar_too_large_to_send": "Image too heavy to be sent: try a lighter one.",
+          "avatar_extension_not_allowed": "Unsupported format: choose a JPG, PNG, WebP or GIF image.",
+          "avatar_mime_not_allowed": "Unsupported format: choose a JPG, PNG, WebP or GIF image.",
+          "avatar_invalid_image": "This file isn't the image its name says: choose another one.",
+          "avatar_empty": "This file is empty: choose another one."
+        },
         "usernameLabel": "Username",
         "usernameHint": "Visible publicly. Editable once every 6 months.",
         "usernameAvailable": "Available",
@@ -4705,6 +4712,7 @@
         "usernameLockedShort": "Locked for {days} more day(s)",
         "usernameReserved": "Reserved username",
         "usernameTooShort": "3 characters minimum",
+        "usernameMixedScripts": "Put a space between the two alphabets",
         "usernameGenerated": "Temporary username: choose your own",
         "usernamePrevious": "Reset username: choose another one",
         "usernameTakenSuggestion": "Already taken. Suggestions:",
@@ -5281,6 +5289,27 @@
       "daysAgo": "{n}d ago"
     },
     "detail": {
+      "viewers": {
+        "title": "Who watched this title?",
+        "seenBy": "Watched by",
+        "people": "{n} person, see the details | {n} people, see the details",
+        "startedBy": "Launched by {n} person | Launched by {n} people",
+        "legend": {
+          "movie": "“Watched”: played to the end. “Launched”: every start.",
+          "tv": "“Watched”: episodes played to the end, rewatches included. “Launched”: every start."
+        },
+        "progress": "Progress",
+        "progressUnknown": "Progress unknown",
+        "episodes": "{seen} / {available} episodes watched",
+        "episodesUnknown": "No episode watched | {n} episode watched | {n} episodes watched",
+        "seen": "Never watched to the end | Watched {n} time | Watched {n} times",
+        "imported": "{n} imported viewing, end unknown | {n} imported viewings, end unknown",
+        "launched": "Launched {n} time | Launched {n} times",
+        "watched": "Time watched: {time}",
+        "last": "Last watched: {date}",
+        "empty": "Nobody has started this title yet.",
+        "error": "The plays of this title could not be read."
+      },
       "adultReport": {
         "action": "Report as adult",
         "waiting": "Reported, waiting for review",

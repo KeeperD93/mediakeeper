@@ -83,3 +83,37 @@ describe('DetailHero status ribbon', () => {
     expect(ribbon(withPoster({})).exists()).toBe(false)
   })
 })
+
+describe('DetailHero runtime', () => {
+  it.each([
+    [128, '• 2h08'],
+    [120, '• 2h'],
+    [45, '• 45min'],
+  ])('writes %i minutes « %s »', (runtime, label) => {
+    const w = mountHero({ media: { title: 'Film', media_type: 'movie', runtime } })
+    expect(w.find('.vmd2-facts').text()).toBe(label)
+  })
+})
+
+describe('DetailHero viewers', () => {
+  it('starts over for each title, a film and a series of the same number included', async () => {
+    const opened = []
+    const TitleViewers = {
+      props: ['media'],
+      setup: ({ media }) => void opened.push(`${media.media_type} ${media.tmdb_id}`),
+      template: '<i />',
+    }
+    const film = { title: 'Film', media_type: 'movie', tmdb_id: 100 }
+    const w = mount(DetailHero, {
+      props: { media: film },
+      global: { stubs: { PremiumRibbon: true, TitleViewers } },
+    })
+    // The same title, reported as adult meanwhile: the faces stay.
+    await w.setProps({ media: { ...film, is_adult: true } })
+    expect(opened).toEqual(['movie 100'])
+
+    await w.setProps({ media: { ...film, media_type: 'tv' } })
+    await w.setProps({ media: { ...film, tmdb_id: 200 } })
+    expect(opened).toEqual(['movie 100', 'tv 100', 'movie 200'])
+  })
+})

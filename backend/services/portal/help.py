@@ -25,7 +25,7 @@ from constants.portal_content import (
 from core.errors import CodedError
 from models.portal.help import HelpArticle, HelpArticleTranslation
 from services.portal.help_sanitize import resolve_unique_slug, sanitize_html
-from services.portal.help_seed import drop_stale_starter_translations
+from services.portal.help_seed import STARTER_SLUGS, drop_stale_starter_translations
 
 
 VALID_CATEGORIES = (
@@ -200,10 +200,12 @@ async def upsert_translation(db: AsyncSession, article: HelpArticle, *,
         ))
     if lang == DEFAULT_LANG:
         drop_stale_starter_translations(article)
-    # Keep the slug aligned with the FR title — it drives deep links. Only a new
-    # title moves it: a starter article's slug is not its title's, and the
-    # editor's auto-save would otherwise move it at the first keystroke.
-    if lang == DEFAULT_LANG and cleaned_title and cleaned_title != previous_title:
+    # Keep the slug aligned with the FR title — it drives deep links. A starter
+    # article keeps its own: the first-login wizard and the seed find it there.
+    if (
+        lang == DEFAULT_LANG and cleaned_title and cleaned_title != previous_title
+        and article.slug not in STARTER_SLUGS
+    ):
         article.slug = await resolve_unique_slug(
             db, cleaned_title, exclude_id=article.id,
         )

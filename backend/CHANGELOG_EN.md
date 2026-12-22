@@ -31,6 +31,7 @@ This section intentionally has no date so it is not shown to users.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 - Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
 - Users — "Link to an Emby account" from a member's panel, noted in their audit trail.
+- Portal — title page: see who watched it, how far and how often (administrators).
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -72,6 +73,8 @@ This section intentionally has no date so it is not shown to users.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
+- Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
+- Help — a starter article deleted for good no longer comes back at the next start.
 - Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.
 - News — a failed deletion says so instead of announcing success.

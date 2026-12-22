@@ -47,7 +47,7 @@ utilisateurs.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
-- Pseudos — mots réservés, imitations et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
+- Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 
@@ -57,6 +57,7 @@ utilisateurs.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
+- Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
@@ -72,6 +73,8 @@ utilisateurs.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
 - Badges épinglés — deux épinglages rapprochés ne s'écrasent plus.
+- Paramètres — changer de photo n'efface plus la pastille des actualités, l'onglet Confidentialité ni une saisie en cours.
+- Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
@@ -91,8 +94,12 @@ utilisateurs.
 - Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
-- Pseudos — « déjà pris » repère accents, majuscules et sosies ; un doublon ou un pseudo refusé existant est à rechoisir.
+- Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
+- Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).
+- Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
+- Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
+- Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
@@ -129,6 +136,8 @@ utilisateurs.
 - Connexion — le refus d'un compte Emby non relié au portail dit pourquoi.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
+- Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
+- Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

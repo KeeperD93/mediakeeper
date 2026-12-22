@@ -31,6 +31,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 - Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
 - Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, noté dans son journal.
+- Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -72,6 +73,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
+- Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
+- Aide — un article de départ supprimé définitivement ne revient plus au redémarrage.
 - Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
 - Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.
 - Actualités — une suppression qui échoue le dit, au lieu d'annoncer une réussite.
