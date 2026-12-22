@@ -11,11 +11,13 @@
 import { readFileSync } from 'node:fs'
 import { mockApi, jsonResponse } from './api-mocks.js'
 
-// What the server answers to a member's sign-in, field for field: a server test keeps the
-// file in step with the real answer.
-const SIGNED_IN = JSON.parse(
-  readFileSync(new URL('./signed-in-member.json', import.meta.url), 'utf8'),
-)
+// What the server answers to a sign-in, field for field: a server test keeps the files in
+// step with the real answers.
+const answerIn = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+const SIGNED_IN = answerIn('./signed-in-member.json')
+
+/** The answer to an administrator's, which also does for the backoffice's /auth/me. */
+export const ADMIN_SIGN_IN_ANSWER = Object.freeze(answerIn('./signed-in-admin.json'))
 
 // Fictional viewer used by every authenticated smoke test, its first-login wizard done.
 // Override individual fields via ``mockAuthenticatedPortal({ profile: { ... } })``
@@ -67,7 +69,8 @@ export function portalLayoutHandlers({
 } = {}) {
   return [
     pathHandler('portal-auth-me-authenticated', '/api/portal/auth/me', {
-      profile: { ...profile },
+      // The portal speaks the viewer's own language, else the instance's, as on the server.
+      profile: { ...profile, effective_language: profile.language ?? profile.instance_language },
       unread_news_count: unreadNewsCount,
       ui: { ...ui },
       gdpr: { ...gdpr },

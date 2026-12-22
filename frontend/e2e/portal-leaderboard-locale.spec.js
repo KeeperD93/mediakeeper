@@ -21,11 +21,7 @@ for (const [deviceLocale, portalLocale] of [
       window.localStorage.setItem('mediakeeper_locale', locale)
     }, deviceLocale)
     await mockAuthenticatedPortal(page, {
-      profile: {
-        ...DEFAULT_VIEWER_PROFILE,
-        language: portalLocale,
-        effective_language: portalLocale,
-      },
+      profile: { ...DEFAULT_VIEWER_PROFILE, language: portalLocale },
       pageHandlers: portalLeaderboardHandlers(LEADERBOARD),
     })
 

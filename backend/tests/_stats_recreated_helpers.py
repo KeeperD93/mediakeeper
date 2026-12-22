@@ -14,11 +14,18 @@ from services.stats_aggregator.recreated import repair_recreated_items
 CLIENT = "services.stats_aggregator.recreated._repair.get_internal_client"
 SOURCE = "services.stats_aggregator.recreated._repair.get_active_media_source"
 EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "k"}
+# What a title lasts, on both sides, unless a test says otherwise.
+RUNTIME = 1400 * 10_000_000
 
 
 def _loose(name):
     """A title reduced to its letters and digits, as a loose search compares."""
     return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+
+
+def _title(number):
+    """The title an episode bears on both sides, unless a test says otherwise."""
+    return f"Test Story {number}"
 
 
 def _answer(payload, status=200):
@@ -30,9 +37,12 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
 
     ``alive`` are the ids it still knows, ``series``/``movies`` what a search by
     name returns, ``episodes`` the episode list of a series, ``names`` the title
-    it reports for a series id.
+    it reports for a series id. What it lists lasts ``RUNTIME`` by default, and an
+    episode bears the title of its number.
     """
     names = names or {}
+    movies = [{"RunTimeTicks": RUNTIME, **item} for item in movies]
+    episodes = [{"RunTimeTicks": RUNTIME, "Name": _title(item["IndexNumber"]), **item} for item in episodes]
 
     async def get(endpoint, params=None, headers=None):
         params = params or {}
@@ -52,31 +62,35 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
             hits = [i for i in pool if _loose(i["Name"]) == term]
             return _answer({"Items": hits})
         if "/Episodes" in endpoint:
-            return _answer({"Items": list(episodes)})
+            limit = params.get("Limit")
+            return _answer({"Items": episodes[:int(limit) if limit else None]})
         return _answer({}, status=404)
 
     return SimpleNamespace(get=AsyncMock(side_effect=get))
 
 
-def _episode(session_key, item_id, season, number, series_name="Test Series", file_name=None):
+def _episode(
+    session_key, item_id, season, number, series_name="Test Series", file_name=None, runtime=RUNTIME, title=None,
+):
     """One play of an episode. ``file_name`` is None on the plays recorded before
-    the collector kept it."""
+    the collector kept it, ``runtime`` 0 on those imported from another tool."""
     return PlaybackSession(
         session_key=session_key,
         user_id="u1",
         user_name="User One",
         item_id=item_id,
-        item_name=f"Episode {number}",
+        item_name=title or _title(number),
         item_type="Episode",
         series_name=series_name,
         season_number=season,
         episode_number=number,
         file_name=file_name,
+        duration_ticks=runtime,
         library_name="Series",
     )
 
 
-def _movie(session_key, item_id, name="Test Movie"):
+def _movie(session_key, item_id, name="Test Movie", file_name=None, runtime=RUNTIME):
     return PlaybackSession(
         session_key=session_key,
         user_id="u1",
@@ -84,6 +98,8 @@ def _movie(session_key, item_id, name="Test Movie"):
         item_id=item_id,
         item_name=name,
         item_type="Movie",
+        file_name=file_name,
+        duration_ticks=runtime,
         library_name="Movies",
     )
 

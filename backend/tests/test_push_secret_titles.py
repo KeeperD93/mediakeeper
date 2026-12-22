@@ -1,5 +1,6 @@
 """What a locked screen must not name: the title a member gave an event announced to
 everybody, and anything adult. The bell keeps them."""
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
@@ -105,11 +106,40 @@ async def test_a_title_that_spells_it_out_needs_no_number(db_session, tmdb):
     tmdb.assert_not_awaited()
 
 
+@pytest.mark.parametrize("media_type", ["movie", "series", "season", "episode"])
+async def test_a_library_title_without_its_number_cannot_be_checked(db_session, tmdb, media_type):
+    assert await secret_titles(db_session, [_film(None, media_type)]) == [True]
+    tmdb.assert_not_awaited()
+
+
 async def test_a_silent_tmdb_leaves_titles_out_after_one_wait(db_session, tmdb):
     tmdb.side_effect = TmdbUnavailable("tmdb_request_failed")
 
     assert await secret_titles(db_session, [_film(1), _film(2), _film(3)]) == [True] * 3
     assert tmdb.await_count == 1
+
+
+async def test_a_slow_tmdb_holds_the_messages_up_for_so_long_and_no_longer(
+    db_session, tmdb, monkeypatch
+):
+    """However many titles there are: the ones answered in time keep their name."""
+    monkeypatch.setattr(_secret_titles, "TITLES_CHECK_SECONDS", 0.2)
+    answered = []
+
+    async def slower_each_time(_type, tmdb_id, _db, *, strict):
+        await asyncio.sleep(0 if not answered else 30)
+        answered.append(tmdb_id)
+        return CLEAN
+
+    tmdb.side_effect = slower_each_time
+    films = [_film(tmdb_id) for tmdb_id in range(1, 21)]
+
+    secret = await asyncio.wait_for(secret_titles(db_session, films), 5)
+
+    assert [film["tmdb_id"] for film, hidden in zip(films, secret, strict=True) if not hidden] == answered
+    assert len(answered) == 1
+    # The session still serves whoever comes next.
+    assert await db_session.scalar(select(MKEvent.id)) is None
 
 
 async def test_a_title_told_to_many_is_looked_up_once(db_session, tmdb):

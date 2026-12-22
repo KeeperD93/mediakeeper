@@ -10,6 +10,7 @@ __all__ = [
     "SERIES_NOT_FOUND",
     "EPISODE_NOT_FOUND",
     "MOVIE_NOT_FOUND",
+    "TITLE_UNCERTAIN",
     "NOTHING_TO_MATCH_ON",
     "LOOKUP_FAILED",
 ]
@@ -23,6 +24,10 @@ EPISODE_NOT_FOUND: Final[str] = "episode_not_found"
 
 #: No single film carries that name any more — none at all, or several.
 MOVIE_NOT_FOUND: Final[str] = "movie_not_found"
+
+#: One title carries that name, but nothing proves it is the one that was played,
+#: or something says otherwise; the id may also have served two titles.
+TITLE_UNCERTAIN: Final[str] = "title_uncertain"
 
 #: The row holds neither a series name nor a title: nothing to search on.
 NOTHING_TO_MATCH_ON: Final[str] = "nothing_to_match_on"

@@ -5,7 +5,7 @@ becomes of the notification.
 """
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import (
@@ -16,7 +16,7 @@ from constants.notifications import (
     TICKET_NEWS_WINDOW_SECONDS,
 )
 from models.portal.event import MKNotification
-from models.portal.ticket import Ticket
+from models.portal.ticket import Ticket, TicketReply
 from services.portal import notifications as notifs
 from services.portal.notification_audience import portal_admins
 
@@ -92,9 +92,33 @@ async def tell_ticket_settled(db: AsyncSession, ticket: Ticket) -> None:
 
 async def tell_ticket_reopened(db: AsyncSession, ticket: Ticket) -> None:
     """Settled by mistake, and put right before its author heard: the news goes, or
-    what is written to them next would pass for already told."""
+    what is written to them next would pass for already told. The answer it had stood
+    for comes back."""
     async with notifs.best_effort(db, "a reopened ticket"):
         await _take_back(db, await _just_told(db, ticket, NOTIF_TICKET_RESOLVED))
+        if await _has_untold_answer(db, ticket):
+            await notifs.create(db, ticket.user_id, NOTIF_TICKET_REPLIED, _about(ticket))
+
+
+async def _has_untold_answer(db: AsyncSession, ticket: Ticket) -> bool:
+    """Whether somebody else wrote on it lately and its author holds no line since."""
+    # Twice the window: written that long before the ticket was settled, itself that
+    # long ago at most.
+    since = datetime.now(UTC) - timedelta(seconds=2 * TICKET_NEWS_WINDOW_SECONDS)
+    told = exists().where(
+        MKNotification.user_id == ticket.user_id,
+        MKNotification.type == NOTIF_TICKET_REPLIED,
+        MKNotification.created_at >= TicketReply.created_at,
+        MKNotification.payload["ticket_id"].as_integer() == ticket.id,
+    )
+    return await db.scalar(
+        select(TicketReply.id).where(
+            TicketReply.ticket_id == ticket.id,
+            TicketReply.user_id.is_distinct_from(ticket.user_id),
+            TicketReply.created_at >= since,
+            ~told,
+        ).limit(1)
+    ) is not None
 
 
 async def _take_back(db: AsyncSession, lines: list[int]) -> None:

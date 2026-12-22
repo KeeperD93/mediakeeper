@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
@@ -171,8 +171,7 @@ async def test_settled_by_mistake_then_answered_the_member_hears_the_answer_alon
 ):
     send, running = phone
     await update_ticket_status(db_session, ticket, "resolved")
-    # A later line, or SQLite would give the number of the one taken back to the next.
-    await notifs.create(db_session, people["owner"], NOTIF_TICKET_CREATED, {"ticket_id": 0})
+    await _tell_somebody_else(db_session, people)
     await update_ticket_status(db_session, ticket, "in_progress")
     assert await _bell_of(db_session, people["alice"]) == []
 
@@ -180,6 +179,65 @@ async def test_settled_by_mistake_then_answered_the_member_hears_the_answer_alon
 
     assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)]
     assert await _titles(send, running) == ["Une réponse à votre problème"]
+
+
+async def _tell_somebody_else(db, people: dict) -> None:
+    """A later line, or SQLite would give the number of one taken back to the next."""
+    await notifs.create(db, people["owner"], NOTIF_TICKET_CREATED, {"ticket_id": 0})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answered_first", [True, False])
+async def test_an_answer_hidden_by_a_mistaken_settling_comes_back_once_put_right(
+    db_session, people, ticket, phone, answered_first
+):
+    send, running = phone
+    if answered_first:
+        await _answer(db_session, ticket, people)
+        await _tell_somebody_else(db_session, people)
+    await update_ticket_status(db_session, ticket, "resolved")
+    await _tell_somebody_else(db_session, people)
+    if not answered_first:
+        await _answer(db_session, ticket, people)
+
+    await update_ticket_status(db_session, ticket, "in_progress")
+
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)]
+    assert await _titles(send, running) == ["Une réponse à votre problème"]
+
+
+@pytest.mark.asyncio
+async def test_what_comes_back_is_an_answer_of_somebody_else_not_told_already(
+    db_session, people, ticket
+):
+    # Told and read, then a word of its author's own: nothing is left to say.
+    await _answer(db_session, ticket, people)
+    await notifs.mark_all_read(db_session, people["alice"])
+    await add_reply(db_session, ticket, people["alice"], "Still late")
+    await update_ticket_status(db_session, ticket, "resolved")
+    await _tell_somebody_else(db_session, people)
+    await update_ticket_status(db_session, ticket, "in_progress")
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)]
+
+    # The one written while the ticket passed for settled is another matter.
+    await update_ticket_status(db_session, ticket, "resolved")
+    await _tell_somebody_else(db_session, people)
+    await _answer(db_session, ticket, people)
+    await update_ticket_status(db_session, ticket, "in_progress")
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)] * 2
+
+
+@pytest.mark.asyncio
+async def test_an_old_answer_does_not_come_back(db_session, people, ticket):
+    await _answer(db_session, ticket, people)
+    await db_session.execute(delete(MKNotification))
+    long_ago = datetime.now(UTC) - timedelta(seconds=2 * TICKET_NEWS_WINDOW_SECONDS + 5)
+    await db_session.execute(update(TicketReply).values(created_at=long_ago))
+    await update_ticket_status(db_session, ticket, "resolved")
+
+    await update_ticket_status(db_session, ticket, "in_progress")
+
+    assert await _bell_of(db_session, people["alice"]) == []
 
 
 @pytest.mark.asyncio

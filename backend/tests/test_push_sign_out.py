@@ -3,10 +3,12 @@ they stop with the session, and the mark it knows the account by later."""
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
+from constants.auth import COOKIE_NAME, NOT_AUTHENTICATED
+from core.security import create_access_token
 from models.portal.push_subscription import PushSubscription
-from services.portal.push import account_mark, ensure_keys
+from services.portal.push import account_mark, ensure_keys, forget_device
 from services.portal.push._keys import VapidKeys
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
@@ -84,14 +86,22 @@ async def test_a_browser_without_notifications_signs_out_all_the_same(client, db
 
 
 @pytest.mark.asyncio
-async def test_a_sign_out_that_could_not_stop_them_is_not_one(client, db_session, household):
-    """Half done, it would leave a closed session and no mark to start again by."""
+async def test_a_failing_database_keeps_nobody_signed_in(client, db_session, household, caplog):
+    """The browser lets go by itself: only the mark is lost."""
     _sign_in(client, "alice")
 
-    broken = AsyncMock(side_effect=RuntimeError("simulated database failure"))
-    with patch("api.auth.profile.push.release_device", new=broken), pytest.raises(RuntimeError):
-        await client.post(LOGOUT, json=BROWSER)
+    broken = AsyncMock(side_effect=RuntimeError(f"simulated failure on {BROWSER['endpoint']}"))
+    with patch("services.portal.push._store.read_keys", new=broken):
+        r = await client.post(LOGOUT, json=BROWSER)
 
+    broken.assert_awaited_once()
+    assert (r.status_code, r.json()) == (200, {"success": True, "mark": None})
+    assert _closed_by(r)
+    # Whoever knows the address can write to the device: it stays out of the log.
+    assert "Notifications not stopped" in caplog.text
+    assert BROWSER["endpoint"] not in caplog.text
+    # The session of the request takes what was half done along.
+    await db_session.rollback()
     assert len(await _addresses(db_session)) == 2
 
 
@@ -136,10 +146,43 @@ async def test_a_browser_nobody_turned_them_on_for_has_no_mark_to_keep(client, h
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("route", [HELD, RELEASE])
-async def test_a_visitor_learns_and_stops_nothing(client, db_session, household, route):
-    assert (await client.post(route, json=BROWSER)).status_code == 401
+@pytest.mark.parametrize(("route", "answer"), [
+    (HELD, (401, {"detail": NOT_AUTHENTICATED})),
+    (RELEASE, (401, {"detail": NOT_AUTHENTICATED})),
+    # Signing out twice is no error.
+    (LOGOUT, (200, {"success": True, "mark": None})),
+])
+async def test_a_visitor_learns_and_stops_nothing(client, db_session, household, route, answer):
+    r = await client.post(route, json=BROWSER)
+
+    assert (r.status_code, r.json()) == answer
     assert len(await _addresses(db_session)) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_session_of_the_backoffice_alone_stops_them_too(client, admin_user, db_session, household):
+    client.cookies.set(COOKIE_NAME, create_access_token({"sub": "admin", "scope": "admin"}))
+
+    assert (await client.post(LOGOUT, json=BROWSER)).json()["mark"]
+    assert BROWSER["endpoint"] not in await _addresses(db_session)
+
+
+@pytest.mark.asyncio
+async def test_a_device_taken_over_meanwhile_stays_with_its_new_account(client, db_session, household):
+    """Bob turns his notifications on just as Alice signs out from another tab."""
+    _sign_in(client, "alice")
+
+    async def after_bob(db, user_id, *, endpoint):
+        await db.execute(
+            update(PushSubscription).where(PushSubscription.endpoint == endpoint)
+            .values(user_id=household["bob"])
+        )
+        return await forget_device(db, user_id, endpoint=endpoint)
+
+    with patch("services.portal.push._store.forget_device", new=after_bob):
+        assert (await client.post(LOGOUT, json=BROWSER)).json()["mark"] is None
+
+    assert BROWSER["endpoint"] in await _addresses(db_session)
 
 
 @pytest.mark.asyncio
