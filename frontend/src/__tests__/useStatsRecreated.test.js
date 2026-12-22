@@ -114,7 +114,8 @@ describe('useStatsRecreated', () => {
   })
 
   it('stays quiet when the session ended mid-call', async () => {
-    m.apiPost.mockResolvedValueOnce(null)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    m.apiPost.mockRejectedValueOnce(new Error('session_ended'))
     const tool = useStatsRecreated()
 
     await tool.look()

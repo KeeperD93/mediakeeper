@@ -131,11 +131,11 @@ export function useParamsScheduler() {
     cachesPollTimer = setInterval(loadCaches, CACHES_POLL_MS)
   }
 
-  // Null when the change failed (the reason is shown) or the session expired (login follows).
+  // Null when the change failed: the reason is shown.
   async function schedSave(url, options) {
     try {
       const res = await apiFetch(url, options)
-      return res && (await res.json())
+      return await res.json()
     } catch (e) {
       console.error('[useParamsScheduler.schedSave]', e)
       const text = resolveApiError(e?.message, 'common.apiError.saveFailed')

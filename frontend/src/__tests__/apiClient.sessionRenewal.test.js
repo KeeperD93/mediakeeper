@@ -1,11 +1,11 @@
 /**
  * fetchApiResponse after a 401: an admin session is renewed (refresh, then the
  * portal session through /enter on a portal route) and the call retried; a member
- * whose session ended is sent to the login page and gets null. The chat
+ * whose session ended is sent to the login page, and the call throws. The chat
  * reconnect relies on both.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fetchApiResponse } from '@/composables/apiClient'
+import { SESSION_ENDED, fetchApiResponse } from '@/composables/apiClient'
 import { STORAGE_KEYS } from '@/constants/storage'
 
 const PORTAL_CALL = '/api/portal/chat/unread'
@@ -53,12 +53,33 @@ describe('fetchApiResponse — expired session', () => {
     expect(fakeLocation.href).toBe('')
   })
 
-  it('sends a member whose session ended to the login page and returns null', async () => {
+  it.each([
+    ['the renewal is refused', [401, 401]],
+    ['the renewed session is refused too', [401, 200, 401, 403]],
+    ['the portal session cannot be reopened', [401, 200, 401, 200, 401]],
+  ])('throws and leaves for the login page when %s', async (_, statuses) => {
+    answerWith(...statuses)
+
+    await expect(fetchApiResponse(PORTAL_CALL)).rejects.toThrow(SESSION_ENDED)
+
+    expect(calls).toHaveLength(statuses.length)
+    expect(fakeLocation.href).toMatch(/^\/login\?redirect=/)
+  })
+
+  it('hands the 401 to a caller that asked for no redirect', async () => {
     answerWith(401, 401)
 
-    const res = await fetchApiResponse(PORTAL_CALL)
+    const res = await fetchApiResponse(PORTAL_CALL, { redirectOn401: false })
 
-    expect(res).toBeNull()
+    expect(res.status).toBe(401)
+    expect(fakeLocation.href).toBe('')
+  })
+
+  it('brings a member whose session ended back to this page after the sign-in', async () => {
+    answerWith(401, 401)
+
+    await expect(fetchApiResponse(PORTAL_CALL)).rejects.toThrow(SESSION_ENDED)
+
     expect(calls).toEqual([`GET ${PORTAL_CALL}`, 'POST /api/auth/refresh'])
     expect(fakeLocation.href).toBe(
       `/login?redirect=${encodeURIComponent('/portal/requests?tab=open')}`,

@@ -79,6 +79,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

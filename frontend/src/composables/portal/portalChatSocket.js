@@ -1,3 +1,5 @@
+import { SESSION_ENDED } from '@/composables/apiClient'
+
 // The portal's live chat socket, one per portal session. After a close it checks
 // the session over HTTP, then reconnects with a jittered back-off; handshakes
 // refused again and again end the attempts. usePortalChat says what each event does.
@@ -23,8 +25,8 @@ let session = 0
  * Open the live socket on ``roomId``. ``on`` supplies:
  * - ``message(msg)``: a chat message broadcast to the room;
  * - ``reopened()``: a reconnected socket is registered, time to catch up;
- * - ``checkSession()``: an HTTP call that resolves falsy once the session is gone
- *   (the API client is then on its way to the login page);
+ * - ``checkSession()``: an HTTP call that throws ``SESSION_ENDED`` once the session
+ *   is over (the page is then leaving for the sign-in);
  * - ``accessRemoved()``: that check found chat access removed.
  */
 export function openChatSocket(roomId, on) {
@@ -120,9 +122,10 @@ async function _resume() {
   const roomId = socketRoomId
   const started = session
   try {
-    if (!(await handlers.checkSession()) || started !== session) return
-  } catch (e) {
+    await handlers.checkSession()
     if (started !== session) return
+  } catch (e) {
+    if (started !== session || e?.message === SESSION_ENDED) return
     // Chat access was removed: reconnecting would only be refused again.
     if (e?.message?.startsWith('permission_denied:')) {
       handlers.accessRemoved()

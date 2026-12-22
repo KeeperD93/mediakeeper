@@ -7,6 +7,7 @@
  * are stubbed; timers are fake.
  */
 import { describe, it, expect, vi } from 'vitest'
+import { SESSION_ENDED } from '@/composables/apiClient'
 import {
   apiGet,
   apiPost,
@@ -159,7 +160,9 @@ describe('usePortalChat — reconnect', () => {
   it('does not reconnect once the API client heads to the login page', async () => {
     await bootChat()
     lastSocket().open()
-    replies.unread = () => null
+    replies.unread = () => {
+      throw new Error(SESSION_ENDED)
+    }
 
     lastSocket().drop()
     await vi.advanceTimersByTimeAsync(120_000)
