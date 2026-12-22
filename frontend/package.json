@@ -26,8 +26,9 @@
     "stylelint": "stylelint \"src/**/*.{css,vue}\"",
     "stylelint:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed",
+    "test:e2e": "playwright test --project=chromium-*",
+    "test:e2e:headed": "playwright test --project=chromium-* --headed",
+    "test:e2e:engines": "playwright test --project=webkit-mobile --project=firefox-desktop",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },

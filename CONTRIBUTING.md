@@ -174,6 +174,10 @@ npm run test:unit               # single pass
 npm run test:unit:watch         # watch mode
 npm run test:coverage           # + coverage report
 
+# End-to-end tests, the API being mocked (first: npx playwright install)
+npm run test:e2e                # whole suite, on Chromium
+npm run test:e2e:engines        # main journeys, on the engines of Safari and Firefox
+
 # Backend tests
 cd backend
 pytest                          # full suite

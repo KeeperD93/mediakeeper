@@ -174,6 +174,10 @@ npm run test:unit               # passe unique
 npm run test:unit:watch         # mode watch
 npm run test:coverage           # + rapport de couverture
 
+# Tests de bout en bout, API simulée (avant : npx playwright install)
+npm run test:e2e                # toute la suite, sur Chromium
+npm run test:e2e:engines        # parcours principaux, sur les moteurs de Safari et de Firefox
+
 # Tests backend
 cd backend
 pytest                          # suite complète
