@@ -127,6 +127,7 @@ ERR_SELF_ACTION_FORBIDDEN = "self_action_forbidden"
 # ``admin_users_links``).
 ERR_LINK_LOCAL_ACCOUNT = "link_local_account"
 ERR_LINK_ERASED_IDENTITY = "link_erased_identity"
+ERR_LINK_DELETED_ACCOUNT = "link_deleted_account"
 ERR_LINK_HELD = "link_held"
 # What a link chosen by an administrator can no longer find.
 ERR_NO_EMBY_USERS = "no_source"

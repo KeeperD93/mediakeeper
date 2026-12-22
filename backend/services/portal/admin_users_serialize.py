@@ -111,7 +111,7 @@ def serialize_admin_user_detail(profile: UserProfile, user: User) -> dict[str, A
         "last_name": profile.last_name,
         "bio": profile.bio,
         "emby_user_id": profile.emby_user_id,
-        "emby_linkable": not has_its_own_password(profile, user.username),
+        "emby_linkable": not (profile.deleted_at or has_its_own_password(profile, user.username)),
         "administrator": administers(profile, user.username),
         "language": profile.language,
         "is_public": profile.is_public,

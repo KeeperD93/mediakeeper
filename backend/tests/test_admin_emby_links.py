@@ -265,6 +265,16 @@ async def test_any_other_local_account_is_an_emby_one_once_linked(admin_client, 
         assert (await authenticate_emby_user(db_session, "alice", "any"))["user"].id == user.id
 
 
+async def test_a_deleted_account_is_never_linked(admin_client, db_session):
+    user = await add_member(db_session, active=False, switched_off=True, deleted_at=datetime.now(UTC))
+    profile = await _profile(db_session, user)
+
+    answer = await _link(admin_client, (profile.id, "emby-id-a"))
+
+    assert await _panel(admin_client, profile) == (False, False)
+    assert answer["refused"] == [{"profile_id": profile.id, "error": "link_deleted_account"}]
+
+
 async def test_two_accounts_on_one_emby_user_are_told_apart_by_linking_one(admin_client, db_session):
     """An earlier sync gave both the id. The one chosen keeps it, the other is signed out."""
     chosen = await add_member(db_session, "alicia", emby_id="emby-id-a")

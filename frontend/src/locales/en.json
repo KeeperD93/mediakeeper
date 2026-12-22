@@ -2529,6 +2529,7 @@
         "link_local_account": "This account is for administration: it can't be linked to Emby.",
         "link_erased_identity": "This person had their data erased: their Emby account can no longer be linked.",
         "link_held": "This Emby account is already linked to another member.",
+        "link_deleted_account": "This account is deleted: restore it before linking it.",
         "no_source": "Emby server not configured or unreachable.",
         "no_emby_id": "Missing Emby id for this user.",
         "user_not_found": "User not found on Emby (was the account deleted?).",

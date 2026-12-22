@@ -19,6 +19,7 @@ from services.portal.account_state import (
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
+    ERR_LINK_DELETED_ACCOUNT,
     ERR_LINK_ERASED_IDENTITY,
     ERR_LINK_LOCAL_ACCOUNT,
     SOURCE_EMBY,
@@ -40,6 +41,8 @@ def link_refusal(
     member's least of all."""
     if has_its_own_password(profile, user.username):
         return ERR_LINK_LOCAL_ACCOUNT
+    if profile.deleted_at:
+        return ERR_LINK_DELETED_ACCOUNT
     if is_erased(erased, emby_user_id, emby_username):
         return ERR_LINK_ERASED_IDENTITY
     return None

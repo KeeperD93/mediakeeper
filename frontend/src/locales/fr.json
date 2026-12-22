@@ -2529,6 +2529,7 @@
         "link_local_account": "Ce compte sert à l'administration : il ne se relie pas à Emby.",
         "link_erased_identity": "Cette personne a fait effacer ses données : son compte Emby ne peut plus être relié.",
         "link_held": "Ce compte Emby est déjà relié à un autre membre.",
+        "link_deleted_account": "Ce compte est supprimé : restaurez-le avant de le relier.",
         "no_source": "Serveur Emby non configuré ou injoignable.",
         "no_emby_id": "Identifiant Emby manquant pour cet utilisateur.",
         "user_not_found": "Utilisateur introuvable côté Emby (a-t-il été supprimé ?).",
