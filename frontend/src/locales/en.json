@@ -183,6 +183,8 @@
       "archive_compression_ratio_suspicious": "Suspicious compression ratio (possible zip-bomb).",
       "image_not_available": "Image not available.",
       "task_unknown": "Unknown task.",
+      "task_held_back": "Test instance: the settings of this task cannot be changed here.",
+      "task_run_unconfirmed": "Test instance: this task needs a confirmation. Reload the page, then run it again.",
       "interval_min_10_seconds": "Minimum interval: 10 seconds.",
       "scheduler_not_initialized": "Scheduler not initialized.",
       "profile_not_found": "Profile not found.",
@@ -438,6 +440,10 @@
       "title": "Encryption key unavailable",
       "text": "MediaKeeper could not read its encryption key and is running on a temporary one: saved secrets (tokens, webhooks) look empty. Don't save any setting that holds a secret until this is fixed: the saved value would be overwritten. Check that /data/.encryption_key exists and that the app account (PUID) can read it, or set MEDIAKEEPER_ENCRYPTION_KEY, then restart the container."
     }
+  },
+  "instanceBanner": {
+    "title": "Test instance ({role})",
+    "text": "On its own, it changes nothing on Emby, writes no backup and announces nothing to the members."
   },
   "search": {
     "placeholder": "Search...",
@@ -1888,6 +1894,12 @@
       "off": "Status: disabled"
     },
     "launched": "{label} launched",
+    "heldBack": "Test instance: does not start on its own",
+    "confirmRun": {
+      "title": "Run this task for real?",
+      "message": "“{label}” reaches outside this test instance: it acts on the real Emby server, the real files or the real members, from a copy of the data. It will only run this once.",
+      "confirm": "Run anyway"
+    },
     "intervalSaved": "Interval saved",
     "minInterval": "Minimum interval: 10 seconds",
     "categories": {
