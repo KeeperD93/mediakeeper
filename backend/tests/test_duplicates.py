@@ -42,18 +42,21 @@ def _link_folder(link: Path, folder: Path) -> None:
 
 def _media_server(monkeypatch, *paths, before_answer=None) -> None:
     """A media server that names these paths as one movie, whatever the disk says."""
+    _media_server_items(monkeypatch, [
+        {
+            "Id": str(i), "Name": "Test Movie", "Type": "Movie", "ProviderIds": {"Tmdb": "12345"},
+            "MediaSources": [{"Path": str(path), "Size": 9}],
+        }
+        for i, path in enumerate(paths)
+    ], before_answer)
 
+
+def _media_server_items(monkeypatch, items: list[dict], before_answer=None) -> None:
     class Client:
         async def get(self, *args, **kwargs):
             if before_answer:
                 await before_answer()
-            return _FakeResponse(200, {"Items": [
-                {
-                    "Id": str(i), "Name": "Test Movie", "Type": "Movie", "ProviderIds": {"Tmdb": "12345"},
-                    "MediaSources": [{"Path": str(path), "Size": 9}],
-                }
-                for i, path in enumerate(paths)
-            ]})
+            return _FakeResponse(200, {"Items": items})
 
     async def config(_db):
         return "http://emby.test", "token"
@@ -233,6 +236,29 @@ async def test_a_list_asked_before_a_deletion_is_not_kept_after_it(authed_client
     monkeypatch.setattr(duplicates, "_with_real_copies", real_copies)
 
     assert await _listed(authed_client) == []
+
+
+async def test_a_double_episode_is_no_copy_of_its_first_one(authed_client, media, monkeypatch):
+    """Deleting the file of episodes 1 and 2 because episode 1 exists alone loses episode 2."""
+    single, double, double_again, single_again = (_copy(media, folder) for folder in "ABCD")
+
+    def episode(path, last=None):
+        return {
+            "Id": path.parent.name, "Name": "Pilot", "SeriesName": "Test Show", "Type": "Episode",
+            "ParentIndexNumber": 1, "IndexNumber": 1, "IndexNumberEnd": last,
+            "ProviderIds": {"Tmdb": "12345"}, "MediaSources": [{"Path": str(path), "Size": 9}],
+        }
+
+    _media_server_items(monkeypatch, [episode(single), episode(double, 2)])
+    assert await _listed(authed_client) == []
+
+    # Real copies are still found, one-episode files included when they say so.
+    _media_server_items(monkeypatch, [
+        episode(single, 1), episode(double, 2), episode(double_again, 2), episode(single_again),
+    ])
+    assert await _listed(authed_client, "?force=true") == [
+        [str(single), str(single_again)], [str(double), str(double_again)],
+    ]
 
 
 async def test_paths_unknown_here_stay_listed(authed_client, media, monkeypatch):

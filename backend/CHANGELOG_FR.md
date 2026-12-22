@@ -37,6 +37,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — confirmer une suppression n'efface que les fichiers choisis.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Doublons — les règles demandent confirmation ; la dernière version d'un titre n'est jamais supprimée.
+- Doublons — un fichier de deux épisodes n'est plus pris pour une copie du premier.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.

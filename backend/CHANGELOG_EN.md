@@ -37,6 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — confirming a deletion only deletes the chosen files.
 - Media Manager — a failed move, rename or deletion now says why.
 - Duplicates — the rules ask first; the last version of a title is never deleted.
+- Duplicates — a file holding two episodes is no longer taken for a copy of the first.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
 - Subtitles — replacing or deleting a subtitle file asks first.
 - Scheduler — a failed task retries after a few minutes, its row says so.

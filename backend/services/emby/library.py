@@ -108,6 +108,15 @@ async def fetch_item_by_id(db: AsyncSession, item_id: str) -> dict | None:
 
 def _item_group_key(item: dict) -> str:
     """Grouping key for duplicate detection (TMDB > IMDB > heuristic)."""
+    last_episode = item.get("IndexNumberEnd")
+    if last_episode and last_episode != item.get("IndexNumber"):
+        # A file holding several episodes is no copy of the first one alone:
+        # deleting it would lose the others.
+        return f"{_title_group_key(item)}_to_e{last_episode}"
+    return _title_group_key(item)
+
+
+def _title_group_key(item: dict) -> str:
     providers = item.get("ProviderIds", {})
     if item.get("Type") == "Episode":
         series_name = item.get("SeriesName") or "Unknown"
