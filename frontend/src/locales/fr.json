@@ -4573,8 +4573,14 @@
         "avatarOverride": "Cet avatar remplace celui d'Emby.",
         "avatarEmby": "Avatar synchronisé depuis Emby.",
         "avatarUploading": "Envoi…",
-        "avatarTooLarge": "Image trop grande (5 Mo maximum).",
-        "avatarBadFormat": "Format non supporté.",
+        "avatarErrors": {
+          "avatar_too_large": "Image trop grande (5 Mo maximum).",
+          "avatar_too_large_to_send": "Image trop lourde pour être envoyée : essayez-en une plus légère.",
+          "avatar_extension_not_allowed": "Format non supporté : choisissez une image JPG, PNG, WebP ou GIF.",
+          "avatar_mime_not_allowed": "Format non supporté : choisissez une image JPG, PNG, WebP ou GIF.",
+          "avatar_invalid_image": "Ce fichier n'est pas l'image que son nom annonce : choisissez-en un autre.",
+          "avatar_empty": "Ce fichier est vide : choisissez-en un autre."
+        },
         "usernameLabel": "Pseudo",
         "usernameHint": "Visible publiquement. Modifiable une fois tous les 6 mois.",
         "usernameAvailable": "Disponible",
