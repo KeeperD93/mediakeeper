@@ -58,10 +58,14 @@ async def list_emby_users(db: AsyncSession) -> list[dict[str, Any]]:
         if res.status_code != 200:
             logger.warning("list_emby_users: HTTP %s", res.status_code)
             return []
-        return res.json() or []
+        users = res.json()
     except Exception as e:
         logger.error("list_emby_users error: %s", e)
         return []
+    if not isinstance(users, list):  # a proxy's page, or Emby still starting
+        logger.warning("list_emby_users: a 200 answer listed no user")
+        return []
+    return [user for user in users if isinstance(user, dict)]
 
 
 async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] | None:
