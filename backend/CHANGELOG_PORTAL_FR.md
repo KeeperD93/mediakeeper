@@ -102,9 +102,9 @@ utilisateurs.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
-- Déconnexion — la page se recharge : notifications et compteurs du compte précédent ne restent plus.
+- Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
-- Mises à jour — la nouvelle version s'affiche dès le prochain chargement de la page.
+- Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
