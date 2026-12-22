@@ -18,9 +18,11 @@ from services.portal.admin_users_security import (
 from services.portal.notification_audience import backoffice_admins, portal_members
 from services.portal.push._store import ready_devices
 from services.portal.report_notifications import (
+    tell_adult_report_handled,
     tell_chat_reports_handled,
     tell_feedback_handled,
 )
+from tests._adult_marks_helpers import add_mark
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
 
@@ -44,6 +46,8 @@ async def test_a_closed_account_hears_nothing_more(db_session, admin_user, close
 
     await tell_feedback_handled(db_session, user.id, "Test report")
     await tell_chat_reports_handled(db_session, [user.id], handled_by=admin_user.id)
+    mark = await add_mark(db_session, 1, reporters=(user.id,))
+    await tell_adult_report_handled(db_session, mark, handled_by=admin_user.id)
     assert (await reset_display_name(db_session, profile, admin_user_id=admin_user.id))["ok"]
     assert (await reset_local_password(db_session, profile, user, admin_user_id=admin_user.id))["ok"]
 
