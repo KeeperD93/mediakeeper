@@ -28,7 +28,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
-- Notifications — sur ton téléphone aussi, portail fermé : demandes, progression, bibliothèque, compte, serveur, chat.
+- Notifications — sur ton téléphone aussi, portail fermé : demande disponible, progression, bibliothèque, compte, serveur, chat.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 
