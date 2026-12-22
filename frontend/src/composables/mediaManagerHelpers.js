@@ -14,7 +14,7 @@ export function sanitize(n) {
     .replace(/,/g, '')
     .replace(/[/\\]/g, ' ')
     .replace(/[<>"|?*]/g, '')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 

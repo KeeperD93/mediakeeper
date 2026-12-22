@@ -10,6 +10,10 @@
         <div class="mf-header-title">
           <Folder :size="16" />
           <h3 :id="titleId">{{ $t('mediaManager.organizeFolders') }}</h3>
+          <span class="mf-chip">
+            <Folder :size="11" />
+            {{ tabLabel }}
+          </span>
           <span v-if="folderExistingDirs.length" class="mf-chip">
             <Files :size="11" />
             {{
@@ -75,7 +79,7 @@
             </button>
             <button
               class="mf-btn-accent"
-              :disabled="!hasFolderChanges || folderNameClashes.size > 0"
+              :disabled="!hasFolderChanges || folderNameClashes.size > 0 || renaming"
               @click="execRenameAllFolders"
             >
               <Check :size="12" />
@@ -152,13 +156,15 @@
 
 <script setup>
 import { computed, ref, useId } from 'vue'
-import { useMediaManager } from '@/composables/useMediaManager'
+import { useMediaManager, CATS } from '@/composables/useMediaManager'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { ArrowRight, Check, Files, Folder, Pencil, RefreshCw, X } from 'lucide-vue-next'
 import '@/assets/styles/folder-modal.css'
 
 const {
   modalFolders,
+  folderTarget,
+  renaming,
   folderExistingDirs,
   folderNameClashes,
   folderSeriesName,
@@ -190,6 +196,8 @@ const audioTagsForLang = computed(() => {
   return TMDB_LANGS.find(l => l.code === saved)?.tags || TMDB_LANGS[0].tags
 })
 
+// Where a new folder goes: from "All", nothing else on screen tells.
+const tabLabel = computed(() => CATS.value.find(c => c.key === folderTarget.value.cat)?.label)
 const trimmedSeriesName = computed(() => (folderSeriesName.value || '').trim())
 const hasFolderChanges = computed(() =>
   folderExistingDirs.value.some(d => d.newName && d.newName !== d.name),

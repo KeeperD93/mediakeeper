@@ -7,7 +7,7 @@ import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
 import { setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
-import { openFolderModal } from '@/composables/mediaManagerFolderModal'
+import { execRenameAllFolders, openFolderModal } from '@/composables/mediaManagerFolderModal'
 import { click, enter, folder, hold, messages, mountMediaManager } from './mediaManagerPage'
 
 const TEXTS = fr.mediaManager
@@ -143,7 +143,9 @@ describe('MediaManagerView — "Organize folders"', () => {
     ['that another folder keeps', ['Saison 01', 'Show S02'], 1, 'Saison 01', [1]],
     ['told apart by a capital only', ['Saison 01', 'Show S02'], 1, 'saison 01', [1]],
     ['the server would clean up', ['Saison 01', 'Show S02'], 1, ' Saison  01, ', [1]],
-    ['that another folder is about to leave', ['Saison 01', 'Saison 02'], 0, 'Saison 02', [0]],
+    ['with another kind of space', ['Saison 01', 'Show S02'], 1, 'Saison\u00a001', [1]],
+    ['written with another accent', ['Série', 'Show S02'], 1, 'Se\u0301rie', [1]],
+    ['that another folder is about to leave', ['Saison 1', 'Saison 2'], 0, 'Saison 2', [0]],
   ])('refuses a name %s', async (_name, names, i, value, expected) => {
     await organize(...names)
 
@@ -172,6 +174,26 @@ describe('MediaManagerView — "Organize folders"', () => {
     await click(renameAll())
 
     expect(renamed().at(-1)).toEqual(['rename', '/media/series/Test Show/Show S01', 'Saison 1 bis'])
+  })
+
+  it('sends nothing either when it is asked without the button', async () => {
+    await organize('Show S01 VF', 'Show S01 VO')
+
+    await execRenameAllFolders()
+
+    expect(page.asked).toEqual([])
+    expect(messages()).toEqual([TEXTS.folderNamesClash])
+  })
+
+  it('sends each name once, though the button is pressed twice', async () => {
+    const release = hold(answers, 'rename', answers.rename)
+    await organize('Show S01', 'Show S02')
+    renameAll().click()
+    renameAll().click()
+
+    await release()
+
+    expect(renamed()).toHaveLength(2)
   })
 
   it('sends the names that were checked, not one edited meanwhile', async () => {
@@ -204,4 +226,54 @@ it('creates the seasons in the series that was open, though another tab is by no
     { folders: [{ parent_path: '/media/series/New Show', folder_name: 'Saison 02' }] },
   ])
   expect(state.subPath.value).toBe('')
+})
+
+describe('MediaManagerView — the seasons of a new folder', () => {
+  const organizeNew = async () => {
+    state.selectedTmdb.value = { id: 1, title: 'New Show', year: '', type: 'tv' }
+    openFolderModal()
+    state.folderSeasonTags.value = [{ season: 1, active: true }]
+    await flushPromises()
+  }
+
+  it('go where the window says, from "All" too', async () => {
+    setCat('series')
+    toggleMultiCat()
+    await flushPromises()
+    await organizeNew()
+    expect(document.querySelector('.mf-header').textContent).toContain('Series')
+    answers['create-folders'] = { results: [{ success: true }] }
+
+    await click('.mf-btn-primary')
+
+    expect(page.asked).toEqual([
+      [
+        'create-folders',
+        { folders: [{ parent_path: '/media/series/New Show', folder_name: 'Saison 01' }] },
+      ],
+    ])
+    expect(messages()).toEqual([TEXTS.seasonsCreated.replace('{count}', 1)])
+  })
+
+  it.each([
+    [
+      'refused',
+      { results: [{ error: 'create_folder_failed' }] },
+      TEXTS.errors.create_folder_failed,
+    ],
+    [
+      'left without an answer',
+      () => {
+        throw new Error('http_504')
+      },
+      TEXTS.errors.failed,
+    ],
+  ])('are not announced when they were %s', async (_name, answer, message) => {
+    answers['create-folders'] = answer
+    await organizeNew()
+
+    await click('.mf-btn-primary')
+
+    expect(messages()).toEqual([message])
+  })
 })

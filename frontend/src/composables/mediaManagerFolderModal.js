@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import {
-  apiFetch,
+  apiPost,
   showToast,
   _t,
   CATS,
@@ -8,6 +8,7 @@ import {
   subPath,
   files,
   modalFolders,
+  renaming,
   folderTarget,
   folderSeriesName,
   folderAudioTags,
@@ -164,6 +165,35 @@ export function toggleAudioTag(tag) {
   updateFolderPreview()
 }
 
+// The path of the open folder once renamed, ``null`` when it kept its name: the
+// user said no, or was told why.
+async function _renameOpenFolder(cat, sub, name) {
+  try {
+    const data = await renameOrAsk('rename-folder', { cat, subpath: sub, new_name: name })
+    if (data?.error) throw new Error(data.error)
+    return data?.new_path ?? null
+  } catch (e) {
+    console.error('[mediaManagerFolderModal.renameOpenFolder] failed', e)
+    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR, 8000)
+    return null
+  }
+}
+
+async function _createSeasons(parentPath, names) {
+  try {
+    const { results } = await apiPost('/api/media/create-folders', {
+      folders: names.map(name => ({ parent_path: parentPath, folder_name: name })),
+    })
+    const refused = results.find(r => r.error)
+    if (refused) throw new Error(refused.error)
+    return true
+  } catch (e) {
+    console.error('[mediaManagerFolderModal.createSeasons] failed', e)
+    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR, 8000)
+    return false
+  }
+}
+
 export async function execFolderOrganize() {
   const seriesName = sanitize(folderSeriesName.value.trim())
   if (!seriesName) {
@@ -171,63 +201,36 @@ export async function execFolderOrganize() {
     return
   }
   const audioSuffix = folderAudioTags.value.size ? ` (${[...folderAudioTags.value].join(' ')})` : ''
-  const active = folderSeasonTags.value.filter(s => s.active)
+  const seasons = folderSeasonTags.value
+    .filter(s => s.active)
+    .map(s => `Saison ${String(s.season).padStart(2, '0')}${audioSuffix}`)
   modalFolders.value.show = false
   setProgress(15)
   const { cat, sub } = folderTarget.value
   const root = (CATS.value.find(c => c.key === cat)?.path ?? '').replace(/\/$/, '')
   const toRename = sub && sub.split('/').pop() !== seriesName
-  let seriesPath = `${root}/${sub || seriesName}`
-  if (toRename) {
-    try {
-      const rfData = await renameOrAsk('rename-folder', { cat, subpath: sub, new_name: seriesName })
-      if (!rfData) {
-        endProgress()
-        return
-      }
-      if (rfData.error) {
-        console.error('[mediaManagerFolderModal] backend rename-folder error', rfData.error)
-        showToast(mediaManagerErrorMessage(rfData.error), TOAST_TYPE.ERR)
-        endProgress()
-        // A merge may have moved part of the folder before stopping.
-        loadFiles()
-        return
-      }
-      seriesPath = rfData.new_path
-    } catch (e) {
-      console.error('[mediaManagerFolderModal] failed to rename folder', e)
-      showToast(_t('common.networkError'), TOAST_TYPE.ERR)
-      endProgress()
-      return
-    }
-  }
-  setProgress(55)
-  if (active.length > 0) {
-    await apiFetch('/api/media/create-folders', {
-      method: 'POST',
-      body: JSON.stringify({
-        folders: active.map(s => ({
-          parent_path: seriesPath,
-          folder_name: `Saison ${String(s.season).padStart(2, '0')}${audioSuffix}`,
-        })),
-      }),
-    })
+  const seriesPath = toRename
+    ? await _renameOpenFolder(cat, sub, seriesName)
+    : `${root}/${sub || seriesName}`
+  if (seriesPath) {
+    if (toRename) followRename(cat, sub, seriesPath)
+    setProgress(55)
+    if (!seasons.length || (await _createSeasons(seriesPath, seasons)))
+      showToast(_organized(toRename, seasons.length), TOAST_TYPE.OK)
   }
   endProgress()
-  const msg =
-    sub && active.length
-      ? _t('mediaManager.folderRenamedWithSeasons', { count: active.length })
-      : sub
-        ? _t('mediaManager.folderRenamedSimple')
-        : active.length
-          ? _t('mediaManager.seasonsCreated', { count: active.length })
-          : _t('mediaManager.done')
-  showToast(msg, TOAST_TYPE.OK)
-  if (toRename) followRename(cat, sub, seriesPath)
+  // Whatever happened: a merge may have moved part of the folder before stopping.
   loadFiles()
 }
 
+function _organized(renamed, count) {
+  if (renamed && count) return _t('mediaManager.folderRenamedWithSeasons', { count })
+  if (renamed) return _t('mediaManager.folderRenamedSimple')
+  return count ? _t('mediaManager.seasonsCreated', { count }) : _t('mediaManager.done')
+}
+
 export async function execRenameAllFolders() {
+  if (renaming.value) return
   // Copied: the window stays open, and a name edited meanwhile was not checked.
   const toRename = folderExistingDirs.value
     .filter(d => d.newName && d.newName !== d.name)
@@ -240,6 +243,7 @@ export async function execRenameAllFolders() {
     showToast(_t('mediaManager.folderNamesClash'), TOAST_TYPE.ERR)
     return
   }
+  renaming.value = true
   setProgress(5)
   // Old path → new one, of the folders that did take their new name.
   const renamed = new Map()
@@ -259,6 +263,7 @@ export async function execRenameAllFolders() {
     }
   }
   endProgress()
+  renaming.value = false
   const err = toRename.length - renamed.size - declined
   reasons.forEach(reason => reason && showToast(reason, TOAST_TYPE.ERR, 8000))
   let msg = _t('mediaManager.foldersRenamed', { count: renamed.size })
