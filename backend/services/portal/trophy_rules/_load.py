@@ -35,9 +35,11 @@ _PLAY_COLUMNS = (
     PlaybackSession.item_type,
     PlaybackSession.item_name,
     PlaybackSession.series_name,
+    PlaybackSession.series_id,
     PlaybackSession.season_number,
     PlaybackSession.episode_number,
     PlaybackSession.library_name,
+    PlaybackSession.library_id,
     PlaybackSession.genres,
     PlaybackSession.audio_language,
     PlaybackSession.subtitle_language,
@@ -52,6 +54,7 @@ _PLAY_COLUMNS = (
     PlaybackSession.exclusive_seconds,
     PlaybackSession.watched_by_hour,
     PlaybackSession.measured,
+    PlaybackSession.runtime_ticks,
 )
 
 
@@ -106,9 +109,11 @@ def _play(row, zone: tzinfo) -> Play:
         item_type=row.item_type,
         item_name=row.item_name,
         series_name=row.series_name,
+        series_id=row.series_id,
         season_number=row.season_number,
         episode_number=row.episode_number,
         library_name=row.library_name,
+        library_id=row.library_id,
         genres=row.genres,
         audio_language=row.audio_language,
         subtitle_language=row.subtitle_language,
@@ -120,6 +125,7 @@ def _play(row, zone: tzinfo) -> Play:
         watched_by_hour=row.watched_by_hour,
         counted_seconds=_session_duration_seconds(row),
         measured=row.measured,
+        runtime_ticks=row.runtime_ticks,
         local_start=to_local(started, zone),
     )
 

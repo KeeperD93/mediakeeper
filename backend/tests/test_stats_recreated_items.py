@@ -94,6 +94,8 @@ async def test_applying_moves_every_table_and_the_series_title(db_session):
     assert (await db_session.execute(select(PlaybackCompletion.item_id))).scalar_one() == "new-1"
     assert (await db_session.execute(select(PlaybackPauseEvent.item_id))).scalar_one() == "new-1"
     assert (await db_session.execute(select(PlaybackSession.series_name))).scalar_one() == "Test-Series"
+    assert (await db_session.execute(select(PlaybackSession.series_id))).scalar_one() == "series-new"
+    assert (await db_session.execute(select(PlaybackCompletion.series_id))).scalar_one() == "series-new"
 
 
 @pytest.mark.asyncio
@@ -235,8 +237,8 @@ async def test_the_admin_endpoint_refuses_an_unknown_field(authed_client):
     assert res.status_code == 422
 @pytest.mark.asyncio
 async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
-    """The periodic library pass applies the relink, and does it first: the
-    genre pass that follows reads titles the server can still answer about.
+    """The periodic library pass applies the relink, and does it first: the two
+    passes that follow read titles the server can still answer about.
     """
     from services import background_tasks as bg
 
@@ -252,10 +254,11 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
     with patch.object(bg, "AsyncSession") as session_cls, \
          patch.object(bg, "refresh_library_cache", record("refresh")), \
          patch.object(bg, "repair_recreated_items", record("relink")), \
+         patch.object(bg, "repair_play_titles", record("titles")), \
          patch.object(bg, "repair_episode_genres", record("genres")):
         session_cls.return_value.__aenter__ = AsyncMock(return_value=object())
         session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
         await bg.BackgroundTaskManager(object())._library_cache_pass()
 
-    assert [name for name, _ in calls] == ["refresh", "relink", "genres"]
+    assert [name for name, _ in calls] == ["refresh", "relink", "titles", "genres"]
     assert dict(calls)["relink"] == {"apply": True}

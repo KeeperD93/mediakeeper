@@ -35,9 +35,12 @@ class Play(NamedTuple):
     item_type: str
     item_name: str
     series_name: str | None
+    # ``None`` until the periodic library pass finds it, on the plays recorded before it was kept.
+    series_id: str | None
     season_number: int | None
     episode_number: int | None
     library_name: str | None
+    library_id: str | None
     genres: str | None
     audio_language: str | None
     subtitle_language: str | None
@@ -52,6 +55,8 @@ class Play(NamedTuple):
     # The seconds that count as this player's watching, measured or estimated.
     counted_seconds: int
     measured: bool
+    # How long an imported title lasts, once the media server has said so.
+    runtime_ticks: int | None
     # The start on the clock of the instance.
     local_start: datetime | None
 

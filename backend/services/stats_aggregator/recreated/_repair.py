@@ -75,8 +75,10 @@ async def _history_rows(db: AsyncSession) -> list:
     )).all()
 
 
-async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
-    """Move the history rows onto the new ids, then onto the new titles."""
+async def _rewrite(
+    db: AsyncSession, pairs: dict[str, str], names: dict[str, str], series_ids: dict[str, str | None],
+) -> dict:
+    """Move the history rows onto the new ids, then onto the new series and its new title."""
     counts: dict[str, int] = {}
     for model, label in (
         (PlaybackSession, "playback_sessions"),
@@ -91,8 +93,14 @@ async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str
             touched += res.rowcount or 0
         counts[label] = touched
 
-    # The rename covers every row of that series, paired or not: a row left on
-    # a dead id still belongs under the title the charts now group on.
+    # The series covers every row that names it, paired or not: a row left on a
+    # dead id still belongs under the title the charts now group on.
+    for name, series_id in series_ids.items():
+        for model in (PlaybackSession, PlaybackCompletion):
+            if series_id:
+                await db.execute(
+                    update(model).where(model.series_name == name).values(series_id=series_id)
+                )
     renamed = 0
     for old_name, new_name in names.items():
         for model in (PlaybackSession, PlaybackCompletion):
@@ -240,7 +248,7 @@ async def repair_recreated_items(
         result["details"] = details
 
     if apply and pairs:
-        rewritten = await _rewrite(db, pairs, names)
+        rewritten = await _rewrite(db, pairs, names, caches.series)
         stores, problem = await rewrite_stores(db, pairs, caches.series)
         if problem:
             # The history and the stores move in one transaction: a store that

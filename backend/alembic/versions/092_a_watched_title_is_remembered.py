@@ -1,0 +1,51 @@
+"""A play remembers its series by its id, and an imported one how long its title lasts
+
+An episode only kept the name of its series, which a rename moves and two series
+can share: nothing could tell for sure which episodes belong together. The plays
+and the titles counted as watched now keep the id the media server gives.
+
+A history imported from another statistics tool knows how long somebody watched
+and not how long the title lasts, so nothing tells whether it was watched to the
+end. ``runtime_ticks`` holds that length, read from the media server. It stays
+apart from ``duration_ticks``, whose 0 is how every screen tells an imported play.
+
+Nullable with no backfill: only the media server knows, and a migration cannot
+depend on it. The periodic library pass fills them in for the plays already here.
+
+Revision ID: 092_a_watched_title_is_remembered
+Revises: 090_a_title_can_be_marked_adult_by_hand
+Create Date: 2026-12-22
+"""
+import sqlalchemy as sa
+from alembic import op
+
+revision = "092_a_watched_title_is_remembered"
+down_revision = "090_a_title_can_be_marked_adult_by_hand"
+branch_labels = None
+depends_on = None
+
+
+def _new_columns() -> list[tuple[str, sa.Column]]:
+    # Fresh Column objects on every call: a Column can only belong to one table.
+    return [
+        ("playback_sessions", sa.Column("series_id", sa.String(length=100), nullable=True)),
+        ("playback_sessions", sa.Column("runtime_ticks", sa.BigInteger(), nullable=True)),
+        ("playback_completions", sa.Column("series_id", sa.String(length=100), nullable=True)),
+    ]
+
+
+def _has_column(table: str, column: str) -> bool:
+    return column in {c["name"] for c in sa.inspect(op.get_bind()).get_columns(table)}
+
+
+def upgrade() -> None:
+    # The test database is built from the models, which already hold the columns.
+    for table, column in _new_columns():
+        if not _has_column(table, column.name):
+            op.add_column(table, column)
+
+
+def downgrade() -> None:
+    for table, column in _new_columns():
+        if _has_column(table, column.name):
+            op.drop_column(table, column.name)

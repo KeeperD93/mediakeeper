@@ -156,8 +156,8 @@ async def _move_healthcheck(
     """Move the last health scan of each title, then the series it hangs under.
 
     The series id comes from the name the server now answers with, the only
-    pairing available: the history never kept a series id. A series absent from
-    the paired rows keeps its stale id until the next health scan rebuilds it.
+    pairing available for the plays recorded before they kept one. A series absent
+    from the paired rows keeps its stale id until the next health scan rebuilds it.
     """
     items = 0
     for old_id, new_id in pairs.items():

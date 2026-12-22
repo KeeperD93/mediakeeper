@@ -72,6 +72,7 @@ async def record_completions(
             item_type=row.item_type,
             item_name=row.item_name,
             series_name=row.series_name,
+            series_id=row.series_id,
             season_number=row.season_number,
             episode_number=row.episode_number,
             library_name=row.library_name,

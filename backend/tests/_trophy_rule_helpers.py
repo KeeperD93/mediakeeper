@@ -6,10 +6,12 @@ from services.portal.trophy_rules import RULES, Play, Player, on_clock
 _A_PLAY = Play(
     session_key="play-1", user_id="emby-alice", player_name="alice",
     item_id="item-1", item_type="Movie", item_name="Test Movie",
-    series_name=None, season_number=None, episode_number=None, library_name="Movies", genres=None,
+    series_name=None, series_id=None, season_number=None, episode_number=None,
+    library_name="Movies", library_id="lib-1", genres=None,
     audio_language=None, subtitle_language=None, resolution=None,
     started_at=None, ended_at=None, completed_at=None,
-    watched_seconds=60, watched_by_hour=None, counted_seconds=60, measured=True, local_start=None,
+    watched_seconds=60, watched_by_hour=None, counted_seconds=60, measured=True,
+    runtime_ticks=None, local_start=None,
 )
 
 
