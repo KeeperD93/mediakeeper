@@ -73,7 +73,9 @@ async def shared_engine():
 
 # ── The role ────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("value", [None, "", "  ", "production", "PRODUCTION", " prod "])
+@pytest.mark.parametrize("value", [
+    None, "", "  ", '""', "production", "PRODUCTION", " prod ", '"production"', "'prod'", '" Production "',
+])
 def test_an_instance_is_the_real_one_unless_told_otherwise(role, value):
     if value is not None:
         role(value)
@@ -84,7 +86,9 @@ def test_an_instance_is_the_real_one_unless_told_otherwise(role, value):
         assert may_reach_outside()
 
 
-@pytest.mark.parametrize("value", ["dev", "PreProd", " test ", "staging", "prodution", '"production"'])
+@pytest.mark.parametrize("value", [
+    "dev", "PreProd", " test ", '"dev"', "staging", "prodution", "pro\"duction",
+])
 def test_any_other_word_is_a_test_instance(role, value):
     role(value)
     assert not is_production_instance()
@@ -92,6 +96,12 @@ def test_any_other_word_is_a_test_instance(role, value):
     assert may_reach_outside()
     with unattended_work():
         assert not may_reach_outside()
+
+
+@pytest.mark.parametrize("value", ["preprod", ' "PreProd" ', "'preprod'"])
+def test_the_role_is_read_without_what_surrounds_it(role, value):
+    role(value)
+    assert instance_role() == "preprod"
 
 
 def test_every_task_says_whether_it_acts_outside():
