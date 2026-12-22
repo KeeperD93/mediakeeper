@@ -141,6 +141,8 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — also works when the browser's storage is full.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.
+- Title page — runtime written properly: "2h08" instead of "2h8".
+- Title page — always the right title, even when going back while another one loads.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
