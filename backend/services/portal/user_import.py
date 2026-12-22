@@ -22,6 +22,7 @@ from core.security import external_auth_password_hash
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
+from services.account_lookup import account_named
 from services.emby.users import emby_avatar_url
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
@@ -122,9 +123,13 @@ async def ensure_user_for_emby_session(
             )).scalar_one_or_none()
             # The link opens the account: an empty one is filled by the rule sign-in follows.
             # The play itself stays where ``played_by`` reads it.
-            if profile and not profile.emby_user_id and not profile.deleted_at and name_is_enough(
-                profile, existing, await links_seen_changing(db, existing.id),
-                await load_erased_identities(db), emby_user_id, emby_username,
+            if (
+                profile and not profile.emby_user_id and not profile.deleted_at
+                and await account_named(db, emby_username) is existing
+                and name_is_enough(
+                    profile, existing, await links_seen_changing(db, existing.id),
+                    await load_erased_identities(db), emby_user_id, emby_username,
+                )
             ):
                 if await hold_link(db, profile, existing, emby_user_id, emby_username):
                     profile.avatar_url = profile.avatar_url or emby_avatar_url(emby_user_id)

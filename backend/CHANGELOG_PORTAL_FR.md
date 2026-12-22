@@ -153,6 +153,7 @@ utilisateurs.
 - Application installée — hors connexion, elle garde la dernière version ouverte.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 - Connexion — le refus d'un compte Emby non relié à MediaKeeper dit pourquoi et quoi essayer.
+- Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».

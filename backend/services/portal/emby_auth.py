@@ -2,7 +2,7 @@
 import logging
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import MEDIA_SERVER_NOT_CONFIGURED, MEDIA_SERVER_UNREACHABLE
@@ -11,6 +11,7 @@ from core.security import create_access_token
 from models.user import User
 from models.user_preferences import UserPreference
 from models.portal.profile import UserProfile
+from services.account_lookup import account_named, the_one_spelled
 from services.emby.users import email_from_emby_user, emby_avatar_url
 from services.portal.account_state import in_service, never_let_in, opens_by_link
 from services.portal.admin_users_constants import SOURCE_EMBY
@@ -78,17 +79,13 @@ async def _imported_account(
     if by_id:
         # A rename followed by the id sync of older versions left two profiles on one
         # server account: only their name there can tell which, never a guess.
-        for user, profile in by_id:
-            if user.username.lower() == emby_name.lower():
-                return user, profile
+        alike = {user: profile for user, profile in by_id if user.username.lower() == emby_name.lower()}
+        if named := the_one_spelled(list(alike), emby_name):
+            return named, alike[named]
         logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", emby_name)
         return None
 
-    # Whatever its case: Emby itself is case-insensitive on login.
-    result = await db.execute(
-        select(User).where(func.lower(User.username) == emby_name.lower())
-    )
-    user = result.scalar_one_or_none()
+    user = await account_named(db, emby_name)
     if not user:
         logger.warning("[EMBY_AUTH] Login refused: %r not imported", emby_name)
         return None

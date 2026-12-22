@@ -128,6 +128,54 @@ async def test_the_name_is_the_one_the_media_server_gives_not_the_one_typed(db_s
     assert await _link(db_session, older) is None
 
 
+@pytest.mark.parametrize(("theirs", "links"), [
+    ("member-a", {"member-a": THEIR_ID, "MEMBER-A": None}),
+    ("MEMBER-A", {"member-a": None, "MEMBER-A": THEIR_ID}),
+    ("Member-A", {"member-a": None, "MEMBER-A": None}),
+])
+async def test_of_two_accounts_a_capital_apart_only_the_one_spelled_like_them_is_theirs(db_session, theirs, links):
+    users = {name: await add_member(db_session, name) for name in links}
+
+    with media_server(accepted(theirs)):
+        session = await authenticate_emby_user(db_session, theirs, "any")
+
+    assert (session and session["user"].username) == (theirs if theirs in links else None)
+    assert {name: await _link(db_session, user) for name, user in users.items()} == links
+
+
+@pytest.mark.parametrize(("theirs", "linked"), [("member-a", THEIR_ID), ("MEMBER-A", None), ("Member-A", None)])
+async def test_a_play_never_links_a_twin_spelled_otherwise(db_session, theirs, linked):
+    """It is credited to the older of the two whoever plays: that proves nothing."""
+    older = await add_member(db_session, "member-a")
+    twin = await add_member(db_session, "MEMBER-A")
+
+    await ensure_user_for_emby_session(db_session, emby_username=theirs, emby_user_id=THEIR_ID)
+
+    assert (await _link(db_session, older), await _link(db_session, twin)) == (linked, None)
+
+
+@pytest.mark.parametrize(("theirs", "opens"), [("member-a", "member-a"), ("Member-A", None)])
+async def test_two_accounts_a_capital_apart_on_one_emby_user_are_never_a_guess(db_session, theirs, opens):
+    for name in ("MEMBER-A", "member-a"):
+        await add_member(db_session, name, emby_id=THEIR_ID)
+
+    with media_server(accepted(theirs)):
+        session = await authenticate_emby_user(db_session, theirs, "any")
+
+    assert (session and session["user"].username) == opens
+
+
+@pytest.mark.parametrize("typed", ["member-a", "MEMBER-A", "Member-A"])
+async def test_a_linked_member_enters_whatever_the_twin_of_their_name(client, db_session, typed):
+    for name, emby_id in (("MEMBER-A", "emby-id-twin"), ("member-a", THEIR_ID)):
+        await add_member(db_session, name, emby_id=emby_id)
+
+    with media_server(accepted("Member-A")):
+        resp = await sign_in(client, typed, "any")
+
+    assert (resp.status_code, resp.json().get("username")) == (200, "member-a")
+
+
 async def test_an_account_whose_link_was_taken_away_no_longer_opens_to_a_name(db_session, monkeypatch):
     """It was somebody's: switched on again, it waits for an administrator."""
     left = await add_member(db_session, "member-a", emby_id=THEIR_ID, active=False, switched_off=True)

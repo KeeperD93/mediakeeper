@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 
 from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password, is_backoffice_admin
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._signin_media_server_helpers import media_server
 
 
 async def _create_mixed_case_admin(db_session) -> User:
@@ -92,6 +94,27 @@ async def test_portal_login_admin_case_insensitive_routes_to_admin(
     assert body["success"] is True
     assert body["scope"] == "admin"
     assert body["username"] == "AdminUser"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route", ["login", "portal-login"])
+@pytest.mark.parametrize(("typed", "opens"), [("boss", "boss"), (" BOSS ", "BOSS"), ("Boss", None)])
+async def test_two_accounts_a_capital_apart_are_told_by_the_spelling_typed(
+    client, db_session, monkeypatch, route, typed, opens,
+):
+    """Refused like an unknown name in any other: the page used to fail for both."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "boss,BOSS")
+    db_session.add_all(
+        User(username=name, hashed_password=hash_password("TestPassword123!"), is_active=True, must_change_password=False)
+        for name in ("boss", "BOSS")
+    )
+    await db_session.commit()
+
+    with media_server(httpx.Response(401)):
+        resp = await client.post(f"/api/auth/{route}", json={"username": typed, "password": "TestPassword123!"})
+
+    assert (resp.status_code, resp.json().get("username")) == ((200, opens) if opens else (401, None))
+    assert resp.json().get("detail") == (None if opens else "invalid_credentials")
 
 
 @pytest.mark.asyncio

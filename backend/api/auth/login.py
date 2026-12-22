@@ -3,7 +3,6 @@ import logging
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import BACKOFFICE_FORBIDDEN
@@ -26,6 +25,7 @@ from core.security import (
     verify_password,
 )
 from models.user import User
+from services.account_lookup import account_named
 from services.portal.maintenance import is_maintenance_enabled
 from services.portal.profiles import resolve_admin_identity, serialize_profile_with_effective_lang
 
@@ -72,10 +72,7 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
     tracking_username = req.username.strip().lower()
     await ensure_not_blocked(db, client_ip, tracking_username, "admin")
 
-    result = await db.execute(
-        select(User).where(func.lower(User.username) == tracking_username)
-    )
-    user   = result.scalar_one_or_none()
+    user = await account_named(db, req.username.strip())
 
     if not _local_password_ok(req.password, user):
         await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
@@ -180,10 +177,7 @@ async def portal_login(
     await ensure_not_blocked(db, client_ip, tracking_username, "admin")
 
     username = req.username.strip()
-    result = await db.execute(
-        select(User).where(func.lower(User.username) == tracking_username)
-    )
-    user = result.scalar_one_or_none()
+    user = await account_named(db, username)
 
     # An account is checked by its canonical name, so MK_ADMIN_USERS holds in
     # any casing typed. With no account the name is compared case-blind, like

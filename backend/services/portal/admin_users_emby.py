@@ -318,10 +318,7 @@ async def create_local_user(
 
     # Case-insensitive uniqueness: prevent two rows like "Alice" and
     # "alice" that would later cause silent lookup failures during login.
-    existing = (await db.execute(
-        select(User).where(func.lower(User.username) == lowered)
-    )).scalar_one_or_none()
-    if existing:
+    if await db.scalar(select(User.id).where(func.lower(User.username) == lowered).limit(1)):
         return {"error": "username_taken"}
     # An Emby password never opens this account: an Emby user of the same name
     # could then neither sign in nor be imported. Also compared through capitals

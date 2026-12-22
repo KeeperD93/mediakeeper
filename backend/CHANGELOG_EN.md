@@ -135,6 +135,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
 - Sign-in — an Emby account of the same name no longer opens a member's or administrator's account.
+- Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
 
