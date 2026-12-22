@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import stat
+from collections.abc import Callable
 from pathlib import Path
 
 logger = logging.getLogger("mediakeeper.media_manager")
@@ -61,25 +62,35 @@ def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
     os.replace(src, target)
 
 
+def _delete_read_only(path: Path, delete: Callable[[], object]) -> None:
+    """Try again what Windows refuses for a read-only file, its rights given back if it still refuses."""
+    rights = stat.S_IMODE(path.lstat().st_mode)
+    logger.warning("[DELETE] Refused, trying again as writable: %r", path)
+    os.chmod(path, rights | stat.S_IWRITE)
+    try:
+        delete()
+    except Exception:
+        os.chmod(path, rights)
+        raise
+
+
 def _sync_delete(path: Path) -> None:
     """Portable deletion with read-only permission handling.
 
     Works on Linux, macOS and Windows. A link goes alone, what it leads to stays.
     """
-    if _is_link(path):
-        # No ``chmod`` on a refusal: it would change the original.
-        path.unlink()
-        return
-
-    def _onexc(func, fpath, _exc):
+    def _onexc(func, fpath, exc):
+        # Never through a link: the rights changed would be those of the original.
+        if _is_link(Path(fpath)):
+            raise exc
         try:
-            logger.warning("[DELETE] Permission denied on %r, attempting chmod", fpath)
-            os.chmod(fpath, stat.S_IWRITE | stat.S_IREAD)
-            func(fpath)
+            _delete_read_only(Path(fpath), lambda: func(fpath))
         except Exception as e:
             raise OSError(f"Unable to delete {fpath}") from e
 
-    if path.is_dir():
+    if _is_link(path):
+        path.unlink()
+    elif path.is_dir():
         logger.debug("[DELETE] rmtree : %r", path)
         shutil.rmtree(str(path), onexc=_onexc)
     else:
@@ -87,9 +98,7 @@ def _sync_delete(path: Path) -> None:
         try:
             path.unlink()
         except PermissionError:
-            logger.warning("[DELETE] Permission denied on %r, attempting chmod", path)
-            os.chmod(str(path), stat.S_IWRITE | stat.S_IREAD)
-            path.unlink()
+            _delete_read_only(path, path.unlink)
 
 
 async def _force_delete(path: Path) -> None:

@@ -87,6 +87,54 @@ async def test_a_refused_deletion_leaves_the_rights_of_the_original(root, origin
     assert files_left(original) == {"E01.mkv": "episode 1, only copy"}
 
 
+@pytest.fixture
+def rights_asked(monkeypatch) -> list[tuple[str, int]]:
+    """Every change of rights, with the place it lands: ``chmod`` goes through a link."""
+    asked = []
+    chmod = os.chmod
+
+    def witness(path, mode, **how):
+        asked.append((Path(os.path.realpath(path)).name, mode))
+        chmod(path, mode, **how)
+
+    monkeypatch.setattr(os, "chmod", witness)
+    return asked
+
+
+def _refuse_to_delete(monkeypatch, *names: str) -> None:
+    unlink = os.unlink
+
+    def refused(path, *args, **how):
+        if Path(path).name in names:
+            raise PermissionError(errno.EACCES, "Permission denied")
+        unlink(path, *args, **how)
+
+    monkeypatch.setattr(os, "unlink", refused)
+
+
+async def test_a_folder_that_cannot_go_leaves_the_rights_behind_its_links(root, original, monkeypatch, rights_asked):
+    _refuse_to_delete(monkeypatch, "Test Show")
+
+    assert await media_manager.delete_file(str(root / "Series")) == {"error": "delete_failed"}
+
+    assert original.name not in [name for name, _mode in rights_asked]
+    assert files_left(original) == {"E01.mkv": "episode 1, only copy"}
+
+
+@pytest.mark.parametrize("what", ["Movies/Test Movie.mkv", "Movies"])
+async def test_a_file_that_cannot_go_gets_its_rights_back(root, monkeypatch, rights_asked, what):
+    """Left readable by its owner alone, a film would leave the library of every other account."""
+    movie = write_file(root / "Movies" / "Test Movie.mkv", "only copy")
+    movie.chmod(0o444)
+    rights = stat.S_IMODE(movie.stat().st_mode)
+    _refuse_to_delete(monkeypatch, "Test Movie.mkv")
+
+    assert await media_manager.delete_file(str(root / what)) == {"error": "delete_failed"}
+
+    assert rights_asked[-1] == ("Test Movie.mkv", rights)
+    assert stat.S_IMODE(movie.stat().st_mode) == rights
+
+
 async def test_moving_a_folder_link_moves_the_link_alone(root, original):
     result = await media_manager.move_file(str(root / "Series" / "Test Show"), str(root / "Movies"))
 
