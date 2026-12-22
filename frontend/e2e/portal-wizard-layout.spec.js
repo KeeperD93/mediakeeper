@@ -97,6 +97,7 @@ test.describe('The first-login wizard on a computer', () => {
     expect(welcome.foot.bottom).toBeLessThanOrEqual(welcome.panel.bottom)
     expect(welcome.panel.bottom - welcome.foot.bottom).toBeLessThan(2)
     expect(welcome.overlayMoves).toBe(false)
+    expect(welcome.stepScrolls, 'the welcome, the longest list, fits').toBe(false)
     // The margins widen with the window: the widest on a wide window, step and footer alike.
     expect(welcome.sides).toEqual([welcome.widestSide, welcome.widestSide])
 

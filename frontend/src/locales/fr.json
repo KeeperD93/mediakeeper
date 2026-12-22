@@ -3446,7 +3446,7 @@
         "avatar": {
           "eyebrow": "Facultatif",
           "title": "Une image pour votre profil ?",
-          "sub": "Elle accompagne votre pseudo dans le classement, le chat et votre profil."
+          "sub": "Elle accompagne votre pseudo dans le classement, les soirées ciné et votre profil."
         },
         "done": {
           "eyebrow": "Tout est prêt",
@@ -3461,6 +3461,7 @@
           "language": "La langue du portail",
           "visibility": "Profil public ou privé",
           "features": "Ce que vous pouvez faire ici",
+          "progress": "Votre progression",
           "help": "Les aides, en images",
           "expiry": "La date de fin de votre accès",
           "notifications": "Les notifications (facultatif)",
@@ -3471,7 +3472,7 @@
       },
       "name": {
         "resetInfo": "En attendant, les autres membres voient un pseudo provisoire tiré au hasard.",
-        "warning": "Choisissez-le avec soin : ce pseudo apparaît auprès de tous les membres (classement général, salle ciné, commentaires). Après l’avoir confirmé, vous ne pourrez plus en changer pendant 6 mois.",
+        "warning": "Choisissez-le avec soin : ce pseudo apparaît auprès de tous les membres (classement, chat, soirées ciné). Après l’avoir confirmé, vous ne pourrez plus en changer pendant 6 mois.",
         "label": "Pseudo",
         "placeholderNew": "Votre pseudo",
         "placeholderReset": "Votre nouveau pseudo",
@@ -3608,8 +3609,8 @@
         "level": "Niveau actuel",
         "noLimit": "Aucune limite",
         "levelValue": "{level} · {xp} XP",
-        "reminder": "Un mois avant la fin, ce rappel s’affiche aussi en haut de « Quoi de neuf aujourd’hui ? ».",
-        "none": "Votre accès n’a pas de date de fin pour l’instant. Si l’administrateur en fixe une, elle apparaîtra ici, et un rappel s’affichera un mois avant dans « Quoi de neuf aujourd’hui ? »."
+        "reminder": "Un mois avant la fin, la cloche vous prévient, et ce rappel s’affiche en haut de « Quoi de neuf aujourd’hui ? ».",
+        "none": "Votre accès n’a pas de date de fin pour l’instant. Si l’administrateur en fixe une, elle apparaîtra ici. Un mois avant, la cloche vous préviendra, et un rappel s’affichera dans « Quoi de neuf aujourd’hui ? »."
       },
       "notifications": {
         "enable": "Activer les notifications",
