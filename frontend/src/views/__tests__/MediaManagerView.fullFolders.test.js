@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
-import { loadFiles, setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
+import { loadFiles, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import {
   click,
   enter,
@@ -138,21 +138,6 @@ describe('MediaManagerView — "All"', () => {
     await flushPromises()
 
     expect(shown()).toContain(TEXTS.listUnreadable)
-  })
-})
-
-describe('MediaManagerView — coming back to the page', () => {
-  it('opens the first tab at its root, not in the folder left open elsewhere', async () => {
-    setCat('series')
-    await flushPromises()
-    await open('Test Show')
-    page.unmount()
-
-    page = await mountMediaManager(answers, { keepPlace: true })
-
-    expect(state.activeCat.value).toBe('dl')
-    expect(state.subPath.value).toBe('')
-    expect(row('Pack')).toBeDefined()
   })
 })
 

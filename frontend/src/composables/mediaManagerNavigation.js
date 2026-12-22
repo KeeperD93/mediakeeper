@@ -34,9 +34,13 @@ import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
 // ─── CATEGORIES ───
+let _lastCategories = 0
 export async function loadCategories() {
+  const request = ++_lastCategories
   try {
     const data = await apiGet('/api/media/categories')
+    // The page was left and opened again: this answer would take the user back.
+    if (request !== _lastCategories) return
     if (Array.isArray(data) && data.length) {
       CATS.value = data
       catsLoaded.value = true

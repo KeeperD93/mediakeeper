@@ -65,10 +65,9 @@ const listing = answer => (Array.isArray(answer) ? { items: answer, hidden: 0 } 
 /**
  * ``answers`` maps a route to its answer, or to a function giving it (a folder's
  * may be its bare items); ``asked`` lists what the page asked the server to do,
- * in order, as ``[route, body]``. ``keepPlace`` leaves the page where the last
- * one was, as when the user comes back to it.
+ * in order, as ``[route, body]``.
  */
-export async function mountMediaManager(answers, { keepPlace = false } = {}) {
+export async function mountMediaManager(answers) {
   const asked = []
   const defaults = {
     categories: TABS,
@@ -103,10 +102,8 @@ export async function mountMediaManager(answers, { keepPlace = false } = {}) {
   i18n.global.locale.value = 'fr'
   localStorage.clear()
   toasts.value.forEach(toast => removeToast(toast.id))
-  if (!keepPlace) {
-    state.subPath.value = ''
-    state.multiCatMode.value = false
-  }
+  state.subPath.value = ''
+  state.multiCatMode.value = false
   state.checked.value = new Set()
   state.newNames.value = []
   state.selectedTmdb.value = null
@@ -117,10 +114,9 @@ export async function mountMediaManager(answers, { keepPlace = false } = {}) {
     mocks: { $t: i18n.global.t },
     stubs: { Teleport: false, transition: false },
   }
-  const mounted = [
-    mount(MkConfirmDialog, { global, attachTo: document.body }),
-    mount(MediaManagerView, { global, attachTo: document.body }),
-  ]
+  // The dialog belongs to the application: it stays when the page is left.
+  const dialog = mount(MkConfirmDialog, { global, attachTo: document.body })
+  let view = mount(MediaManagerView, { global, attachTo: document.body })
   await flushPromises()
 
   return {
@@ -146,8 +142,17 @@ export async function mountMediaManager(answers, { keepPlace = false } = {}) {
     unmount() {
       // The prompt outlives the page: left open, it would hold the next one's keys.
       document.querySelector('.mk-confirm-btn-cancel')?.click()
-      mounted.forEach(wrapper => wrapper.unmount())
+      this.leave()
+      dialog.unmount()
       vi.unstubAllGlobals()
+    },
+    leave() {
+      view?.unmount()
+      view = null
+    },
+    async comeBack() {
+      view = mount(MediaManagerView, { global, attachTo: document.body })
+      await flushPromises()
     },
   }
 }

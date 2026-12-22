@@ -125,11 +125,13 @@ function purgeOldHistory() {
 }
 
 onMounted(async () => {
-  await loadCategories()
-  loadFiles()
-  loadReleaseTags()
+  // Before any wait: added after the page is left, it would stay for good and act
+  // on the files of the media manager from every other page.
   document.addEventListener('keydown', onKeyDown)
   purgeOldHistory()
+  loadReleaseTags()
+  await loadCategories()
+  loadFiles()
 })
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown)
