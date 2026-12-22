@@ -10,6 +10,7 @@ import pytest
 
 from api.changelog import APP_VERSION, _has_entries, _merge_changelogs, _parse_changelog
 from api.portal_changelog import PORTAL_VERSION
+from constants.changelog import SEEN_VERSION_MAX_CHARS
 
 
 async def _login_admin(client, monkeypatch) -> None:
@@ -159,6 +160,26 @@ async def test_combined_seen_rejects_extra_fields(client, admin_user, monkeypatc
         json={"unknown_field": "x"},
     )
     assert resp.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("url, field", [
+    ("/api/changelog/seen", "version"),
+    ("/api/changelog/combined/seen", "app_version"),
+    ("/api/changelog/combined/seen", "portal_version"),
+])
+async def test_a_seen_version_is_stored_up_to_its_limit(client, admin_user, monkeypatch, url, field):
+    """The name of the version is kept as it comes, so its length is bounded."""
+    await _login_admin(client, monkeypatch)
+    longest = "9" * SEEN_VERSION_MAX_CHARS
+
+    assert (await client.post(url, json={field: longest + "9"})).status_code == 422
+    seen = (await client.get("/api/changelog/combined/check")).json()
+    assert (seen["admin_seen"], seen["portal_seen"]) == ("", "")
+
+    accepted = await client.post(url, json={field: longest})
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()[field] == longest
 
 
 def test_admin_parser_skips_empty_versions(monkeypatch, tmp_path):
