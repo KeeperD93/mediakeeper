@@ -106,6 +106,7 @@ This section intentionally has no date so it is not shown to users.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Requests — the window also opens for a portal administrator without dashboard access.
+- Installed app — offline, it keeps the version last opened.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

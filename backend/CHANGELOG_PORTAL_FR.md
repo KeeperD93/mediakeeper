@@ -108,6 +108,7 @@ utilisateurs.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
+- Application installée — hors connexion, elle garde la dernière version ouverte.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

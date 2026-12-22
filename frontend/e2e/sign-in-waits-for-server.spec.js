@@ -4,7 +4,12 @@
 
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
-import { ADMIN_VIEWER_PROFILE, portalLayoutHandlers } from './_fixtures/portal-auth-mocks.js'
+import {
+  ADMIN_VIEWER_PROFILE,
+  mockAuthenticatedPortal,
+  portalLayoutHandlers,
+  portalListsHandlers,
+} from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 
 const ADMIN = {
@@ -76,4 +81,15 @@ test('waits for a restarting server, then opens the page asked for', async ({ pa
   down = false
   await page.waitForURL(url => url.pathname === '/portal')
   await expect(page.locator('.pt-avatar-trigger')).toBeVisible()
+})
+
+test('keeps that page at hand although this browser never showed it', async ({ page }) => {
+  await mockAuthenticatedPortal(page, { pageHandlers: portalListsHandlers() })
+  const signInPage = page.waitForResponse(/\/assets\/LoginView-[^/]+\.js$/)
+
+  await page.goto('/portal/lists')
+  await expect(page.locator('.pt-avatar-trigger')).toBeVisible()
+
+  expect((await signInPage).ok()).toBe(true)
+  expect(new URL(page.url()).pathname).toBe('/portal/lists')
 })

@@ -13,11 +13,13 @@ import {
 import { adminRoutes } from './routes/admin'
 import { portalRoutes } from './routes/portal'
 
+export const loadSignInPage = () => import('@/views/LoginView.vue')
+
 const routes = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('@/views/LoginView.vue'),
+    component: loadSignInPage,
     meta: { public: true, titleKey: 'login.title' },
   },
   {
