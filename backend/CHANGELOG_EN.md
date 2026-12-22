@@ -24,6 +24,7 @@ This section intentionally has no date so it is not shown to users.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
 - Maintenance — turning it on tells the members, once.
+- Moderation — handling a report (bug, suggestion, chat message) tells its author.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

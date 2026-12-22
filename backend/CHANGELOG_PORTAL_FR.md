@@ -22,6 +22,7 @@ utilisateurs.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
+- Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
 - Aide — articles de départ aussi en anglais.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.

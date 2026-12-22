@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from models.user import User
 from api.auth import get_current_user, grant_portal_admin_session, require_csrf
+from services.portal.report_notifications import tell_chat_reports_handled
 
 router = APIRouter(prefix="/api/portal/admin/requests", tags=["portal-admin-requests"])
 logger = logging.getLogger("mediakeeper.api.portal_admin_requests")
@@ -100,18 +101,20 @@ async def list_chat_reports(
 async def dismiss_chat_report(
     report_id: int,
     csrf_protected: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
+    current: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Mark a report as handled without touching the underlying message."""
     from models.portal.chat import ChatReport
+    # Locked: of two clicks at once, the second finds it handled and tells nobody.
     report = (
-        await db.execute(select(ChatReport).where(ChatReport.id == report_id))
+        await db.execute(select(ChatReport).where(ChatReport.id == report_id).with_for_update())
     ).scalar_one_or_none()
     if not report:
         raise HTTPException(status_code=404, detail="report_not_found")
-    report.handled = True
-    db.add(report)
+    if not report.handled:
+        report.handled = True
+        await tell_chat_reports_handled(db, [report.reporter_id], handled_by=current.id)
     await db.commit()
     return {"ok": True}
 
@@ -120,7 +123,7 @@ async def dismiss_chat_report(
 async def admin_delete_chat_message(
     message_id: int,
     csrf_protected: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
+    current: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -136,10 +139,12 @@ async def admin_delete_chat_message(
     msg.deleted = True
     db.add(msg)
     # Auto-dismiss any pending reports on that message.
-    await db.execute(
+    reporter_ids = (await db.scalars(
         ChatReport.__table__.update()
         .where(ChatReport.message_id == message_id, ChatReport.handled.is_(False))
         .values(handled=True)
-    )
+        .returning(ChatReport.__table__.c.reporter_id)
+    )).all()
+    await tell_chat_reports_handled(db, reporter_ids, handled_by=current.id)
     await db.commit()
     return {"ok": True}

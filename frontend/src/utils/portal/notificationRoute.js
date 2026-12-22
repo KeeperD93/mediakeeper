@@ -11,6 +11,7 @@ const listsPage = () => ({ name: PORTAL_TAB.LISTS })
 // The trophy wall and the level bar live there; neither has a page of its own.
 const ownProfile = () => ({ name: PORTAL_TAB.ME })
 const leaderboard = () => ({ name: PORTAL_TAB.LEADERBOARD })
+const chatPanel = () => ({ name: PORTAL_TAB.HOME, query: { open: PORTAL_OVERLAY.CHAT } })
 const settingsTab = tab => () => ({ name: PORTAL_TAB.SETTINGS, hash: `#${tab}` })
 const accountTab = settingsTab('account')
 
@@ -51,6 +52,9 @@ const ROUTES = Object.freeze({
     query: { open: PORTAL_OVERLAY.DIGEST },
   }),
   [NOTIF_TYPE.PORTAL_VERSION]: () => ({ name: PORTAL_TAB.CHANGELOG }),
+  [NOTIF_TYPE.CHAT_MENTION]: chatPanel,
+  // Named by its title, it was a bug or a suggestion, which has no page to follow.
+  [NOTIF_TYPE.REPORT_HANDLED]: p => (p.title ? { name: PORTAL_TAB.HOME } : chatPanel()),
   [NOTIF_TYPE.EVENT_ROOM_OPEN]: p =>
     p.event_id ? { name: PORTAL_TAB.ROOM, params: { id: p.event_id } } : null,
 })

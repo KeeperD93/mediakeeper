@@ -3748,7 +3748,10 @@
         "accessEnding": "Votre accès au portail se termine le {date}.",
         "maintenanceStarted": "Le portail est passé en maintenance.",
         "newsPublished": "Nouvelle actualité : \"{title}\"",
-        "portalVersion": "Le portail est passé à la version {version} : découvrez les nouveautés."
+        "portalVersion": "Le portail est passé à la version {version} : découvrez les nouveautés.",
+        "chatMention": "{from} a écrit votre pseudo dans le chat",
+        "reportHandled": "Votre signalement \"{title}\" a été traité",
+        "chatReportHandled": "Le message du chat que vous aviez signalé a été traité"
       }
     },
     "mkCalendar": {

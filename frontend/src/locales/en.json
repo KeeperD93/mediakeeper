@@ -3748,7 +3748,10 @@
         "accessEnding": "Your access to the portal ends on {date}.",
         "maintenanceStarted": "The portal went into maintenance.",
         "newsPublished": "Latest news: \"{title}\"",
-        "portalVersion": "The portal moved to version {version}: see what's new."
+        "portalVersion": "The portal moved to version {version}: see what's new.",
+        "chatMention": "{from} wrote your name in the chat",
+        "reportHandled": "Your report \"{title}\" has been handled",
+        "chatReportHandled": "The chat message you reported has been handled"
       }
     },
     "mkCalendar": {

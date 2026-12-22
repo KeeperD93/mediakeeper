@@ -3,6 +3,7 @@ import { NOTIF_TYPE } from '@/constants/notifications'
 import { routeForNotification } from '@/utils/portal/notificationRoute'
 
 const ticket = { name: 'portal-ticket-detail', params: { id: 9 } }
+const chat = { name: 'portal-home', query: { open: 'chat' } }
 const account = { name: 'portal-settings', hash: '#account' }
 
 describe('routeForNotification', () => {
@@ -24,6 +25,9 @@ describe('routeForNotification', () => {
       { name: 'portal-home', query: { open: 'digest' } },
     ],
     [NOTIF_TYPE.PORTAL_VERSION, { version: '1.2.3' }, { name: 'portal-changelog' }],
+    [NOTIF_TYPE.CHAT_MENTION, { from: 'Alice' }, chat],
+    [NOTIF_TYPE.REPORT_HANDLED, {}, chat],
+    [NOTIF_TYPE.REPORT_HANDLED, { title: 'Test report' }, { name: 'portal-home' }],
   ])('%s leads to its page', (type, payload, route) => {
     expect(routeForNotification({ type, payload })).toEqual(route)
   })

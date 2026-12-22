@@ -33,6 +33,7 @@ export const PORTAL_CATEGORY = Object.freeze({
  */
 export const PORTAL_OVERLAY = Object.freeze({
   DIGEST: 'digest',
+  CHAT: 'chat',
 } as const)
 
 export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]

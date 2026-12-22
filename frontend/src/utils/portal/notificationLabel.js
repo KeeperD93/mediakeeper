@@ -1,6 +1,8 @@
 import {
+  AtSign,
   Bell,
   CalendarClock,
+  ClipboardCheck,
   Film,
   Flag,
   Flame,
@@ -47,6 +49,8 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.MAINTENANCE_STARTED) return Wrench
   if (type === NOTIF_TYPE.NEWS_PUBLISHED) return Newspaper
   if (type === NOTIF_TYPE.PORTAL_VERSION) return Rocket
+  if (type === NOTIF_TYPE.CHAT_MENTION) return AtSign
+  if (type === NOTIF_TYPE.REPORT_HANDLED) return ClipboardCheck
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -176,6 +180,13 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.newsPublished', { title: p.title || '' })
     case NOTIF_TYPE.PORTAL_VERSION:
       return t('portal.notifications.tpl.portalVersion', { version: p.version ?? '?' })
+    case NOTIF_TYPE.CHAT_MENTION:
+      return t('portal.notifications.tpl.chatMention', { from: p.from || '?' })
+    // A bug or a suggestion has a title, a message of the chat has none.
+    case NOTIF_TYPE.REPORT_HANDLED:
+      return p.title
+        ? t('portal.notifications.tpl.reportHandled', { title: p.title })
+        : t('portal.notifications.tpl.chatReportHandled')
     default:
       return n.type
   }

@@ -20,6 +20,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
 - Notifications — your account: new device, refused sign-ins, password, username, end of access.
 - Notifications — the server: maintenance, a news item coming out, a new portal version.
+- Notifications — someone writes your name in the chat; one of your reports was handled.
 - Help — starter articles also in English.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.

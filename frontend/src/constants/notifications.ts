@@ -35,6 +35,8 @@ export const NOTIF_TYPE = Object.freeze({
   MAINTENANCE_STARTED: 'maintenance_started',
   NEWS_PUBLISHED: 'news_published',
   PORTAL_VERSION: 'portal_version_released',
+  CHAT_MENTION: 'chat_mention',
+  REPORT_HANDLED: 'report_handled',
 } as const)
 
 export type NotifType = (typeof NOTIF_TYPE)[keyof typeof NOTIF_TYPE]

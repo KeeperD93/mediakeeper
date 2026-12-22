@@ -28,6 +28,9 @@ describe('the lines of the bell', () => {
     ['maintenance_started', {}, 'maintenance'],
     ['news_published', { title: 'Test news' }, 'Test news'],
     ['portal_version_released', { version: '1.2.3' }, '1.2.3'],
+    ['chat_mention', { from: 'Alice' }, 'Alice'],
+    ['report_handled', { title: 'Test report' }, 'Test report'],
+    ['report_handled', {}, 'message du chat'],
   ])('%s reads in both languages, with its own icon', (type, payload, words) => {
     const line = read('fr', type, payload)
 

@@ -14,6 +14,7 @@ from typing import Final
 __all__ = [
     "ANNOUNCED_VERSION_SETTING",
     "FAMILY_ACCOUNT",
+    "FAMILY_CHAT",
     "FAMILY_LIBRARY",
     "FAMILY_LISTS",
     "FAMILY_ORDER",
@@ -28,6 +29,7 @@ __all__ = [
     "NOTIF_ACCESS_ENDING",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
+    "NOTIF_CHAT_MENTION",
     "NOTIF_CHAT_MESSAGE_REPORTED",
     "NOTIF_DISPLAY_NAME_RESET",
     "NOTIF_EVENT_ACCEPTED",
@@ -49,6 +51,7 @@ __all__ = [
     "NOTIF_NEW_DEVICE",
     "NOTIF_PASSWORD_CHANGED",
     "NOTIF_PORTAL_VERSION",
+    "NOTIF_REPORT_HANDLED",
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
@@ -97,6 +100,8 @@ NOTIF_ACCESS_ENDING: Final[str] = "access_ending"
 NOTIF_MAINTENANCE_STARTED: Final[str] = "maintenance_started"
 NOTIF_NEWS_PUBLISHED: Final[str] = "news_published"
 NOTIF_PORTAL_VERSION: Final[str] = "portal_version_released"
+NOTIF_CHAT_MENTION: Final[str] = "chat_mention"
+NOTIF_REPORT_HANDLED: Final[str] = "report_handled"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
@@ -121,6 +126,7 @@ FAMILY_TICKETS: Final[str] = "tickets"
 FAMILY_PARTIES: Final[str] = "parties"
 FAMILY_PROGRESS: Final[str] = "progress"
 FAMILY_LISTS: Final[str] = "lists"
+FAMILY_CHAT: Final[str] = "chat"
 FAMILY_LIBRARY: Final[str] = "library"
 FAMILY_ACCOUNT: Final[str] = "account"
 FAMILY_SERVER: Final[str] = "server"
@@ -131,6 +137,7 @@ FAMILY_ORDER: Final[tuple[str, ...]] = (
     FAMILY_TICKETS,
     FAMILY_PARTIES,
     FAMILY_LISTS,
+    FAMILY_CHAT,
     FAMILY_LIBRARY,
     FAMILY_PROGRESS,
     FAMILY_ACCOUNT,
@@ -162,6 +169,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_REJECTED: Situation(FAMILY_REQUESTS),
     NOTIF_TICKET_REPLIED: Situation(FAMILY_TICKETS),
     NOTIF_TICKET_RESOLVED: Situation(FAMILY_TICKETS),
+    NOTIF_REPORT_HANDLED: Situation(FAMILY_TICKETS),
     NOTIF_EVENT_INVITATION: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_ACCEPTED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_DECLINED: Situation(FAMILY_PARTIES),
@@ -171,6 +179,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
+    NOTIF_CHAT_MENTION: Situation(FAMILY_CHAT),
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
     NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),
     NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
