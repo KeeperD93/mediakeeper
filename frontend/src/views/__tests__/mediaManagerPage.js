@@ -111,8 +111,12 @@ export async function mountMediaManager(answers, { keepPlace = false } = {}) {
   state.newNames.value = []
   state.selectedTmdb.value = null
   state.modalMoveShow.value = false
-  // The page's own texts, where the test setup gives every template its keys.
-  const global = { plugins: [i18n], mocks: { $t: i18n.global.t } }
+  // The page's own texts and its menus on <body>, where the test setup stubs both.
+  const global = {
+    plugins: [i18n],
+    mocks: { $t: i18n.global.t },
+    stubs: { Teleport: false, transition: false },
+  }
   const mounted = [
     mount(MkConfirmDialog, { global, attachTo: document.body }),
     mount(MediaManagerView, { global, attachTo: document.body }),

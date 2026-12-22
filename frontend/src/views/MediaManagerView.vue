@@ -15,7 +15,10 @@
 
 <script setup>
 import { ref, provide, onMounted, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import MMCatTabs from '@/components/media-manager/MMCatTabs.vue'
 import MMFileList from '@/components/media-manager/MMFileList.vue'
@@ -42,6 +45,8 @@ const {
   loadReleaseTags,
 } = useMediaManager()
 
+const { t } = useI18n()
+const { showToast } = useToast()
 const showHistoryModal = ref(false)
 provide('mmCtx', { showHistoryModal })
 
@@ -82,7 +87,10 @@ function onKeyDown(e) {
   if (isKeyboardTrapped() || inNamesColumn(e)) return
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
   if (e.key === 'Delete') {
-    deleteSelected()
+    // Beside proposed names, this key may be meant for them, and the application
+    // ticks the files by itself.
+    if (!newNames.value.length) deleteSelected()
+    else if (checked.value.size) showToast(t('mediaManager.deleteKeyBesideNames'), TOAST_TYPE.INFO)
   } else if (e.key === 'Backspace') {
     if (subPath.value) {
       e.preventDefault()

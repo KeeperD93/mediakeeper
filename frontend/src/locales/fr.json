@@ -1435,6 +1435,7 @@
     "folderContentsUnknown": "Contenu impossible à vérifier : il peut rester des fichiers dedans.",
     "deleteBatch": "Supprimer la sélection",
     "deleted": "Supprimé",
+    "deleteKeyBesideNames": "Tant que des noms sont proposés, la touche Suppr ne supprime aucun fichier : passez par le bouton ou le clic droit, à gauche.",
     "deletedPartial": "{ok} supprimé(s), {errors} erreur(s)",
     "selectFoldersToExtract": "Sélectionnez des dossiers à extraire",
     "noLongerListed": "« {name} » n'est plus dans la liste : rien n'a été fait.",

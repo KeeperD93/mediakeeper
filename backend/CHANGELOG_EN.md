@@ -35,7 +35,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — deleting, moving or extracting only touches the chosen files, even if the list changes.
-- Media Manager — Delete in "New names" only removes the suggested names.
+- Media Manager — the Delete key deletes no file while names are proposed.
 - Media Manager — "Organize folders" refuses two identical names; merged folders are announced.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.

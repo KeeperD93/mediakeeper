@@ -52,8 +52,8 @@
           @dragstart="dStart(i)"
           @dragover.prevent="dragOverRight = i"
           @dragleave="dragOverRight = null"
-          @drop.prevent="(dDrop(i), (dragOverRight = null))"
-          @contextmenu.prevent="openRenameCtx($event, i)"
+          @drop.prevent="(dDrop(i), clearSelection(), (dragOverRight = null))"
+          @contextmenu.prevent="openRenameCtx($event, n)"
         >
           <span class="mm-drag-handle">⠿</span>
           <span
@@ -115,7 +115,7 @@
           >
             <Copy />
           </button>
-          <button class="mm-del-btn" @click="removeRight(i)">
+          <button class="mm-del-btn" @click="deleteOne(i)">
             <X />
           </button>
         </div>
@@ -160,7 +160,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
@@ -203,39 +203,39 @@ const {
   lassoStyle,
   selectedNew,
   deleteSelected: _deleteSelected,
+  deleteOne: _deleteOne,
   clearSelection,
 } = useMMRenamePanelUI({ rightListRef, newNames })
 
+// The button that asks goes away with its name or the selection: the keyboard stays here.
 function deleteSelected() {
   _deleteSelected(removeRight)
-  // The button that asked goes away with the selection: the keyboard stays on the names.
+  rightListRef.value.focus()
+}
+function deleteOne(i) {
+  _deleteOne(i, removeRight)
   rightListRef.value.focus()
 }
 
 // ── Menu contextuel ──
-const renameCtx = ref({ show: false, x: 0, y: 0, idx: null })
-let _renameCtxClose = null
+const renameCtx = ref({ show: false, x: 0, y: 0, name: null })
 
-function openRenameCtx(e, i) {
-  if (_renameCtxClose) {
-    document.removeEventListener('mousedown', _renameCtxClose)
-    _renameCtxClose = null
-  }
+function openRenameCtx(e, name) {
   const z = rootZoom() // admin zoom: divide the final position (utils/zoom)
-  renameCtx.value = { show: true, x: e.clientX / z, y: e.clientY / z, idx: i }
-  _renameCtxClose = ev => {
-    if (!ev.target.closest('.mm-ctx-menu')) {
-      renameCtx.value.show = false
-      document.removeEventListener('mousedown', _renameCtxClose)
-      _renameCtxClose = null
-    }
-  }
-  setTimeout(() => document.addEventListener('mousedown', _renameCtxClose), 0)
+  renameCtx.value = { show: true, x: e.clientX / z, y: e.clientY / z, name }
+  document.addEventListener('mousedown', closeRenameCtx)
 }
+function closeRenameCtx(e) {
+  if (e?.target.closest('.mm-ctx-menu')) return
+  renameCtx.value.show = false
+  document.removeEventListener('mousedown', closeRenameCtx)
+}
+onUnmounted(closeRenameCtx)
 
 function renameCtxDelete() {
-  removeRight(renameCtx.value.idx)
-  renameCtx.value.show = false
+  const i = newNames.value.indexOf(renameCtx.value.name)
+  if (i !== -1) deleteOne(i)
+  closeRenameCtx()
 }
 
 const emit = defineEmits(['scroll'])
