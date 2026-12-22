@@ -10,7 +10,11 @@ from services.portal.adult_filter import drop_adult, is_adult_item
 from services.portal.adult_marks_cache import confirmed_marks, forget_confirmed_marks
 from services.portal.discover_categories import discover_paginated
 from services.portal.discover_details import _details
-from services.portal.discover_lists import _fetch_list_params, get_oscar_winners, get_popular_movies
+from services.portal.discover_lists import (
+    _fetch_list_params,
+    get_oscar_winners,
+    get_popular_movies,
+)
 from tests._adult_marks_helpers import add_mark, sign_in, tmdb_client
 
 FILM = {"id": 1, "title": "Test Movie", "genre_ids": [18], "poster_path": "/a.jpg"}
