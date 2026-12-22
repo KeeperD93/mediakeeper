@@ -14,6 +14,7 @@ import pytest
 
 from services import media_manager
 from services.media_manager import _scratch
+from services.media_manager._copies import is_unchanged, state_of
 from tests._media_helpers import files_left, start_again, write_file
 from tests._media_volumes import MOVES, during_the_copy, root, two_volumes  # noqa: F401 -- fixtures
 
@@ -30,6 +31,45 @@ async def test_a_source_replaced_during_the_copy_stays(root, two_volumes, during
     assert result == {"error": "source_changed"}
     assert files_left(root) == {
         "Downloads/Test Movie.mkv": "new version, only copy", "Movies/Test Movie.mkv": "old version",
+    }
+
+
+async def test_a_file_touched_since_is_not_the_same(root):
+    movie = write_file(root / "Test Movie.mkv", "version 1")
+    size, date, touched = state_of(movie)
+
+    assert is_unchanged(movie, [size, date, touched])
+    assert not is_unchanged(movie, [size, date, touched - 1])
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows tells the creation there, and gives it back to the same name")
+async def test_a_new_version_dated_like_the_old_one_is_seen(root, two_volumes, during_the_copy):
+    """Same size, date put back: a tag editor, ``touch -r``, a sync tool."""
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "version 1")
+    date = movie.stat().st_mtime_ns
+
+    def newer_version():
+        fresh = write_file(root / "Downloads" / "fresh", "version 2")
+        os.utime(fresh, ns=(date, date))
+        movie.unlink()
+        fresh.rename(movie)
+
+    during_the_copy(newer_version)
+
+    assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "source_changed"}
+    assert files_left(root) == {
+        "Downloads/Test Movie.mkv": "version 2", "Movies/Test Movie.mkv": "version 1",
+    }
+
+
+async def test_two_names_of_one_file_both_go(root, two_volumes):
+    """The first one gone touches the second: no reason to keep it."""
+    show = root / "Downloads" / "Test Show"
+    os.link(write_file(show / "E01.mkv", "episode 1"), show / "Pilot.mkv")
+
+    assert (await media_manager.move_file(str(show), str(root / "Movies")))["success"] is True
+    assert files_left(root) == {
+        "Movies/Test Show/E01.mkv": "episode 1", "Movies/Test Show/Pilot.mkv": "episode 1",
     }
 
 
