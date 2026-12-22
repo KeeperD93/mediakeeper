@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import { ref, computed, inject } from 'vue'
+import { ref, computed, inject, watch } from 'vue'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
 import { useMMFileListUI } from '@/composables/useMMFileListUI'
 import { useBreadcrumbCollapse } from '@/composables/useBreadcrumbCollapse'
@@ -217,6 +217,8 @@ const hiddenCrumbsPath = computed(() => breadcrumbs.value.slice(0, -1).join(' / 
 const dragOverFolder = ref(null)
 const showQualityScore = ref(false)
 const lastCheckedIdx = ref(null)
+// A range starts from a row of the list on screen, not of the one before.
+watch(filtered, () => (lastCheckedIdx.value = null))
 const fileListRef = ref(null)
 
 const ROW_H = 36

@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { useRectLasso } from '@/composables/useRectLasso'
@@ -76,18 +76,18 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
   })
 
   // ── Context menu + inline rename modal ──
-  const ctxMenu = ref({ show: false, x: 0, y: 0, file: null })
+  const ctxMenu = shallowReactive({ show: false, x: 0, y: 0, file: null })
   const inlineRename = ref({ show: false, file: null, value: '' })
 
   function openCtxMenu(e, f) {
     // admin zoom: divide the final position by the factor (utils/zoom).
     const z = rootZoom()
-    ctxMenu.value = { show: true, x: e.clientX / z, y: e.clientY / z, file: f }
+    Object.assign(ctxMenu, { show: true, x: e.clientX / z, y: e.clientY / z, file: f })
     document.addEventListener('mousedown', closeOutside)
     document.addEventListener('keydown', onMenuKey, true)
   }
   function closeCtxMenu() {
-    ctxMenu.value.show = false
+    ctxMenu.show = false
     document.removeEventListener('mousedown', closeOutside)
     document.removeEventListener('keydown', onMenuKey, true)
   }
@@ -108,9 +108,12 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
   // Closes the menu and gives the file it was opened on. The list may have
   // reloaded behind it: a file that left is refused, never swapped for a neighbour.
   function takeCtxFile() {
-    const { file } = ctxMenu.value
+    const { file } = ctxMenu
     closeCtxMenu()
-    if (filtered.value.some(f => f.path === file.path)) return file
+    const listed =
+      filtered.value.find(f => (f.origin ?? f) === (file.origin ?? file)) ??
+      filtered.value.find(f => f.path === file.path && !f.origin)
+    if (listed) return listed
     showToast(t('mediaManager.noLongerListed', { name: file.name }), TOAST_TYPE.WARN)
     return null
   }
@@ -138,13 +141,12 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
         const name = baseName(data.new_path)
         if (!data.merged) showToast(t('mediaManager.renamed', { name }), TOAST_TYPE.OK)
         applyRenameInPlace(file.path, data.new_path)
-        // Resync from disk so a subsequent move/drag picks up the new path
-        // even if the in-place update missed an edge case.
-        loadFiles()
       }
     } catch {
       showToast(t('common.networkError'), TOAST_TYPE.ERR)
     }
+    // From the disk, after a failure too: a merge may have moved part of a folder.
+    loadFiles()
   }
 
   function ctxMove() {

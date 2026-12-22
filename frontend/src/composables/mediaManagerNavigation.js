@@ -285,7 +285,9 @@ export async function loadTags() {
 export function applyRenameInPlace(oldPath, newPath) {
   // New arrays, so that the row on screen follows: its old name may already be
   // that of another file of the batch.
-  const renamed = f => (f.path === oldPath ? { ...f, name: baseName(newPath), path: newPath } : f)
+  // ``origin`` tells the file from another one that took its name in the batch.
+  const renamed = f =>
+    f.path === oldPath ? { ...f, name: baseName(newPath), path: newPath, origin: f.origin ?? f } : f
   files.value = files.value.map(renamed)
   filtered.value = filtered.value.map(renamed)
   if (namingIssues.value[oldPath]) {

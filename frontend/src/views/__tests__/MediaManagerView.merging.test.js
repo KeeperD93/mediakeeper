@@ -141,6 +141,20 @@ describe.each(WAYS)('MediaManagerView — a name already taken, from %s', (_n, w
     expect(messages().filter(m => /erreur|échou|abouti/.test(m))).toEqual([])
   })
 
+  it('reads the folder again when the merge stopped half way', async () => {
+    const route = way.request[0]
+    const refuse = answers[route]
+    answers[route] = body => (body.merge ? { error: 'merge_kept_same_names' } : refuse(body))
+    await rename()
+    const list = vi.fn(() => [])
+    answers['files/series?subpath=Test Show'] = list
+
+    await click('.mk-confirm-btn-confirm')
+
+    expect(messages()).toContain(TEXTS.errors.merge_kept_same_names)
+    expect(list).toHaveBeenCalled()
+  })
+
   it('joins them on "yes", and says so', async () => {
     await rename()
 

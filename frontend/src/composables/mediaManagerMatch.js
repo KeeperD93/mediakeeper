@@ -74,6 +74,7 @@ export function cancelExtraction() {
 }
 
 export async function extractFromSubfolders() {
+  if (extractionRunning.value) return
   const dirs = checkedDirs.value
   if (!dirs.length) {
     showToast(_t('mediaManager.selectFoldersToExtract'), TOAST_TYPE.ERR)

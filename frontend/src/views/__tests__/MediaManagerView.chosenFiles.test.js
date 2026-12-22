@@ -6,7 +6,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
-import { loadFiles, setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
+import {
+  applyRenameInPlace,
+  loadFiles,
+  setCat,
+  toggleMultiCat,
+} from '@/composables/mediaManagerNavigation'
 import { _checkAndMove } from '@/composables/mediaManagerMove'
 import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerRenameFolder'
 import {
@@ -121,6 +126,43 @@ describe('MediaManagerView — right-click menu', () => {
     expect(state.modalMoveShow.value).toBe(false)
     expect(document.querySelector('.mm-ctx-rename-modal')).toBeNull()
     expect(page.asked).toEqual([])
+  })
+})
+
+describe('MediaManagerView — right-click menu, its file renamed meanwhile', () => {
+  it('still means that file, not the one that has its name by now', async () => {
+    await fire(row('S01E02.mkv'), 'contextmenu')
+    applyRenameInPlace('/media/dl/S01E02.mkv', '/media/dl/S01E00.mkv')
+    applyRenameInPlace('/media/dl/S01E03.mkv', '/media/dl/S01E02.mkv')
+    await flushPromises()
+
+    await click('.mm-ctx-danger')
+
+    expect(page.question().items).toEqual(['S01E00.mkv'])
+  })
+
+  it('refuses a name that only another renamed file has', async () => {
+    await fire(row('S01E02.mkv'), 'contextmenu')
+    state.filtered.value = [EPISODES[2]]
+    applyRenameInPlace('/media/dl/S01E03.mkv', '/media/dl/S01E02.mkv')
+    await flushPromises()
+
+    await click('.mm-ctx-danger')
+
+    expect(messages()).toEqual([GONE])
+  })
+})
+
+describe('MediaManagerView — a range of files', () => {
+  it('starts in the list on screen', async () => {
+    answers['files/movies'] = [1, 2, 3].map(n => file(`Movie ${n}.mkv`, '/media/movies'))
+    await fire(row('S01E03.mkv'), 'click', { detail: 1 })
+    setCat('movies')
+    await flushPromises()
+
+    await fire(row('Movie 1.mkv'), 'click', { detail: 1, shiftKey: true })
+
+    expect([...state.checked.value]).toEqual([0])
   })
 })
 
@@ -290,6 +332,16 @@ describe('MediaManagerView — another tab opened meanwhile', () => {
     expect(page.asked).toEqual([
       ['move', { src_path: '/media/dl/Pack/Test Show/new.mkv', dest_folder: '/media/dl/Pack' }],
     ])
+  })
+
+  it('extracts once, though the button is pressed twice', async () => {
+    const release = hold(answers, 'files/dl?subpath=Pack/A Show', [])
+    await clickTickedAction()
+    await clickTickedAction()
+
+    await release()
+
+    expect(page.asked).toHaveLength(1)
   })
 
   it('does not bring the files of the ticked folders into the other tab', async () => {
