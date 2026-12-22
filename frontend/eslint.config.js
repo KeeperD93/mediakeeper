@@ -14,6 +14,36 @@ import globals from 'globals'
 import vue from 'eslint-plugin-vue'
 import vueParser from 'vue-eslint-parser'
 import prettierConfig from 'eslint-config-prettier'
+import tseslint from 'typescript-eslint'
+
+// Rules about the code itself, for JavaScript and TypeScript alike.
+const HOUSE_RULES = {
+  // No native confirm / alert. Use useConfirm() and showToast().
+  'no-restricted-globals': [
+    'error',
+    { name: 'confirm', message: 'Use useConfirm() from @/composables/useConfirm.' },
+    { name: 'alert', message: 'Use showToast() from useToast.' },
+  ],
+  'no-alert': 'error',
+
+  // Components must not call fetch() directly. Go through useApi.
+  // Allowed in apiClient alone, which useApi wraps.
+  'no-restricted-syntax': [
+    'warn',
+    {
+      selector: "CallExpression[callee.name='fetch']",
+      message: 'Use apiGet/apiPost/apiPut/apiDelete from useApi.',
+    },
+  ],
+
+  // Hygiene.
+  'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
+  'no-debugger': 'error',
+  'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+  'no-empty': ['error', { allowEmptyCatch: true }], // documented exception: catch blocks may be intentionally empty
+  'prefer-const': 'warn',
+  'no-var': 'error',
+}
 
 export default [
   // Ignore build output and vendor directories.
@@ -59,45 +89,18 @@ export default [
       },
     },
     rules: {
+      ...HOUSE_RULES,
+
       // --- House rules ---------------------------------------------------
 
       // No literal style="..." on template elements.
       // Dynamic :style bindings are allowed (handled separately below).
       'vue/html-self-closing': 'off', // keep existing style, not a debt
-      'vue/no-static-inline-styles': [
-        'error',
-        { allowBinding: true },
-      ],
-
-      // No native confirm / alert. Use useConfirm() and showToast().
-      'no-restricted-globals': [
-        'error',
-        { name: 'confirm', message: 'Use useConfirm() from @/composables/useConfirm.' },
-        { name: 'alert',   message: 'Use showToast() from useToast.' },
-      ],
-      'no-alert': 'error',
-
-      // Components must not call fetch() directly. Go through useApi.
-      // Allowed in useApi itself and in the App-shell health polling.
-      'no-restricted-syntax': [
-        'warn',
-        {
-          selector: "CallExpression[callee.name='fetch']",
-          message: 'Use apiGet/apiPost/apiPut/apiDelete from useApi.',
-        },
-      ],
+      'vue/no-static-inline-styles': ['error', { allowBinding: true }],
 
       // Prevent literal <svg> in templates (ask for lucide-vue-next).
       // Enforced at review time rather than by ESLint (too many false positives
       // for decorative inline SVG in isolated icon wrappers). Kept as a note.
-
-      // Hygiene.
-      'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
-      'no-debugger': 'error',
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-      'no-empty': ['error', { allowEmptyCatch: true }], // documented exception: catch blocks may be intentionally empty
-      'prefer-const': 'warn',
-      'no-var': 'error',
 
       // Vue specifics — tuned to the project.
       'vue/multi-word-component-names': 'off', // App.vue, HomeFab.vue, etc.
@@ -125,17 +128,22 @@ export default [
     },
   },
 
-  // useApi is the single place allowed to call fetch() (it wraps it).
+  // TypeScript files: the same house rules, read with the TypeScript parser.
+  ...tseslint.configs.recommended.map(config => ({ ...config, files: ['src/**/*.ts'] })),
   {
-    files: ['src/composables/useApi.js'],
+    files: ['src/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser, ...globals.es2024 } },
     rules: {
-      'no-restricted-syntax': 'off',
+      ...HOUSE_RULES,
+      // The base rule takes a parameter named in a type for a variable.
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': HOUSE_RULES['no-unused-vars'],
     },
   },
 
-  // App.vue owns the backend health polling — fetch() allowed there.
+  // apiClient is the single place allowed to call fetch(): useApi goes through it.
   {
-    files: ['src/App.vue'],
+    files: ['src/composables/apiClient.ts'],
     rules: {
       'no-restricted-syntax': 'off',
     },
