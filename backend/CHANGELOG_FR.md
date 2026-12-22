@@ -89,6 +89,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — temps de visionnage : lecture coupée en début de titre plus comptée jusqu'au bout.
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
 - Cloche des notifications — message de chat signalé traduit, pastille comprise.
+- Utilisateurs — « Envoyer une notification » : le membre lit aussi le message, plus seulement le titre.
 - À propos — le point suit directement chaque lien.
 - Portail — Crédits : le point suit directement le lien.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.

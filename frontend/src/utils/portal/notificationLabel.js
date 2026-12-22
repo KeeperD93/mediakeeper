@@ -213,6 +213,11 @@ export function labelForNotification(n, t) {
   }
 }
 
+/** What an administrator wrote under their title: the bell is the one place it is read. */
+export function messageOfNotification(n) {
+  return n.type === NOTIF_TYPE.ADMIN_MESSAGE ? n.payload?.body || '' : ''
+}
+
 /**
  * Relative time helper — "now", "5 min", "2 h", then the localised date.
  * Receives `t` the same way as `labelForNotification` so both callers

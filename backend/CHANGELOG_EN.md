@@ -89,6 +89,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — watch time: playback cut off early in a title no longer counted to the end.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
 - Notification bell — reported chat messages translated, tag included.
+- Users — "Send a notification": the member also reads the message, no longer its title alone.
 - About — the full stop follows each link directly.
 - Portal — Credits: the full stop follows the link directly.
 - Report form — description counter shows its real limit (1,500), sending stops before any cut.

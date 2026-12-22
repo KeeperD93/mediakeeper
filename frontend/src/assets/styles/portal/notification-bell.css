@@ -131,6 +131,15 @@
   /* stylelint-disable-next-line declaration-property-value-keyword-no-deprecated -- non-standard but widely supported; behaviour differs from overflow-wrap: break-word on CJK */
   word-break: break-word;
 }
+/* What an administrator wrote, its line breaks kept. */
+.pt-bell-message {
+  margin-top: var(--portal-space-1);
+  font-size: var(--portal-text-sm);
+  line-height: var(--portal-lh-normal);
+  color: var(--portal-text-secondary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .pt-bell-time {
   font-size: var(--portal-text-2xs);
   color: rgb(255, 255, 255, 0.45);

@@ -68,6 +68,24 @@ describe('NotificationBell — request notifications', () => {
   )
 })
 
+describe('NotificationBell — a message from the administration', () => {
+  it('shows what they wrote, not its title alone', async () => {
+    const lines = [
+      { id: 1, type: 'admin_message', payload: { title: 'Test title', body: 'Two\nlines' } },
+      { id: 2, type: 'list_copied', payload: {} },
+    ]
+    mocks.apiGet.mockResolvedValue({ items: lines.map(n => ({ ...n, read: true })) })
+    const w = buildBell()
+
+    await w.get('.pt-bell').trigger('click')
+    await flushPromises()
+
+    const texts = [...document.querySelectorAll('.pt-bell-message')].map(el => el.textContent)
+    expect(texts.map(text => text.trim())).toEqual(['Two\nlines'])
+    w.unmount()
+  })
+})
+
 describe('NotificationBell — progression notifications', () => {
   beforeEach(() => {
     mocks.push.mockClear()
