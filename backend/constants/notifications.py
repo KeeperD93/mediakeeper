@@ -12,6 +12,11 @@ from dataclasses import dataclass
 from typing import Final
 
 __all__ = [
+    "ANNOUNCED_VERSION_SETTING",
+    "ANNOUNCEMENT_MARKS",
+    "DUPLICATES_KNOWN_SETTING",
+    "FAMILY_ACCOUNT",
+    "FAMILY_CHAT",
     "FAMILY_LIBRARY",
     "FAMILY_LISTS",
     "FAMILY_ORDER",
@@ -21,11 +26,17 @@ __all__ = [
     "FAMILY_SERVER",
     "FAMILY_STAFF",
     "FAMILY_TICKETS",
+    "HEALTH_BASELINE_SETTING",
     "LEADERBOARD_RECAP_MONTH_SETTING",
     "LIBRARY_SEEN_INDEX_SETTING",
+    "NOTIF_ACCESS_ENDING",
+    "NOTIF_ACCOUNT_EXPIRED",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
+    "NOTIF_CHAT_MENTION",
     "NOTIF_CHAT_MESSAGE_REPORTED",
+    "NOTIF_DISPLAY_NAME_RESET",
+    "NOTIF_DUPLICATE_FOUND",
     "NOTIF_EVENT_ACCEPTED",
     "NOTIF_EVENT_CANCELLED",
     "NOTIF_EVENT_DECLINED",
@@ -34,16 +45,25 @@ __all__ = [
     "NOTIF_EVENT_REMOVED",
     "NOTIF_EVENT_ROOM_OPEN",
     "NOTIF_FAVORITE_GENRE_ADDED",
+    "NOTIF_HEALTH_PROBLEM",
     "NOTIF_LEADERBOARD_MONTH",
     "NOTIF_LEADERBOARD_TOP3",
     "NOTIF_LEVEL_UP",
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
     "NOTIF_LIST_ITEM_AVAILABLE",
+    "NOTIF_MAINTENANCE_STARTED",
+    "NOTIF_NEWS_PUBLISHED",
+    "NOTIF_NEW_DEVICE",
+    "NOTIF_NEW_REQUEST",
+    "NOTIF_PASSWORD_CHANGED",
+    "NOTIF_PORTAL_VERSION",
+    "NOTIF_REPORT_HANDLED",
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
     "NOTIF_REQUEST_SEASON_AVAILABLE",
+    "NOTIF_SIGN_IN_REFUSED",
     "NOTIF_STREAK_AT_RISK",
     "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
@@ -79,6 +99,20 @@ NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
 NOTIF_REQUEST_SEASON_AVAILABLE: Final[str] = "request_season_available"
 NOTIF_LIST_ITEM_AVAILABLE: Final[str] = "list_item_available"
 NOTIF_FAVORITE_GENRE_ADDED: Final[str] = "favorite_genre_added"
+NOTIF_NEW_DEVICE: Final[str] = "new_device_sign_in"
+NOTIF_SIGN_IN_REFUSED: Final[str] = "sign_in_refused"
+NOTIF_PASSWORD_CHANGED: Final[str] = "password_changed"  # noqa: S105 -- notification slug, not a credential value
+NOTIF_DISPLAY_NAME_RESET: Final[str] = "display_name_reset"
+NOTIF_ACCESS_ENDING: Final[str] = "access_ending"
+NOTIF_MAINTENANCE_STARTED: Final[str] = "maintenance_started"
+NOTIF_NEWS_PUBLISHED: Final[str] = "news_published"
+NOTIF_PORTAL_VERSION: Final[str] = "portal_version_released"
+NOTIF_CHAT_MENTION: Final[str] = "chat_mention"
+NOTIF_REPORT_HANDLED: Final[str] = "report_handled"
+NOTIF_NEW_REQUEST: Final[str] = "new_request"
+NOTIF_DUPLICATE_FOUND: Final[str] = "duplicate_found"
+NOTIF_HEALTH_PROBLEM: Final[str] = "health_problem"
+NOTIF_ACCOUNT_EXPIRED: Final[str] = "account_expired"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
@@ -91,6 +125,29 @@ LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 # pour its whole library into every bell.
 LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
 
+# The last portal version the members were told about. A migration sets it on an
+# instance that already had accounts; empty, the instance is new, and the version
+# it starts on is news to nobody.
+ANNOUNCED_VERSION_SETTING: Final[str] = "portal.announced_version"
+
+# The duplicates the last scan held, as a JSON list of their groups. Empty until
+# a scan ran: what it finds first was there before anybody was told of anything.
+DUPLICATES_KNOWN_SETTING: Final[str] = "duplicates.known_groups"
+
+# Whether the stored health results come from a scan that read the whole library,
+# "true" or not: only those can tell a new problem from one it had missed.
+HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
+
+# Every setting above: how far the members were told, not how the instance is set
+# up. Restoring a backup leaves them alone, or it would all be told again.
+ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
+    LEADERBOARD_RECAP_MONTH_SETTING,
+    LIBRARY_SEEN_INDEX_SETTING,
+    ANNOUNCED_VERSION_SETTING,
+    DUPLICATES_KNOWN_SETTING,
+    HEALTH_BASELINE_SETTING,
+})
+
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
 FAMILY_REQUESTS: Final[str] = "requests"
@@ -98,7 +155,9 @@ FAMILY_TICKETS: Final[str] = "tickets"
 FAMILY_PARTIES: Final[str] = "parties"
 FAMILY_PROGRESS: Final[str] = "progress"
 FAMILY_LISTS: Final[str] = "lists"
+FAMILY_CHAT: Final[str] = "chat"
 FAMILY_LIBRARY: Final[str] = "library"
+FAMILY_ACCOUNT: Final[str] = "account"
 FAMILY_SERVER: Final[str] = "server"
 FAMILY_STAFF: Final[str] = "staff"
 
@@ -107,8 +166,10 @@ FAMILY_ORDER: Final[tuple[str, ...]] = (
     FAMILY_TICKETS,
     FAMILY_PARTIES,
     FAMILY_LISTS,
+    FAMILY_CHAT,
     FAMILY_LIBRARY,
     FAMILY_PROGRESS,
+    FAMILY_ACCOUNT,
     FAMILY_SERVER,
     FAMILY_STAFF,
 )
@@ -120,13 +181,16 @@ class Situation:
 
     A ``mandatory`` line is shown locked and the server never lets it off. A
     ``staff_only`` line is listed for an administrator or a moderator alone,
-    being a notification only they ever receive.
+    an ``admin_only`` one for an administrator, a ``backoffice_only`` one for an
+    administrator let into the backoffice: nobody else ever receives it.
     """
 
     family: str
     default_on: bool = True
     mandatory: bool = False
     staff_only: bool = False
+    admin_only: bool = False
+    backoffice_only: bool = False
 
 
 # Every situation a member can be told about today, in the order they read.
@@ -137,6 +201,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_REJECTED: Situation(FAMILY_REQUESTS),
     NOTIF_TICKET_REPLIED: Situation(FAMILY_TICKETS),
     NOTIF_TICKET_RESOLVED: Situation(FAMILY_TICKETS),
+    NOTIF_REPORT_HANDLED: Situation(FAMILY_TICKETS),
     NOTIF_EVENT_INVITATION: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_ACCEPTED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_DECLINED: Situation(FAMILY_PARTIES),
@@ -146,6 +211,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
+    NOTIF_CHAT_MENTION: Situation(FAMILY_CHAT),
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
     NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),
     NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
@@ -157,7 +223,21 @@ SITUATIONS: Final[dict[str, Situation]] = {
     # Off by default: a genre matches far more titles than a list does, so the
     # member opts in to hearing about the library filling up.
     NOTIF_FAVORITE_GENRE_ADDED: Situation(FAMILY_LIBRARY, default_on=False),
+    # Mandatory: what someone else may be doing to an account, or its end, is
+    # nothing its owner should be able to miss.
+    NOTIF_NEW_DEVICE: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_SIGN_IN_REFUSED: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_PASSWORD_CHANGED: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_DISPLAY_NAME_RESET: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_ACCESS_ENDING: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_MAINTENANCE_STARTED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_NEWS_PUBLISHED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_PORTAL_VERSION: Situation(FAMILY_SERVER),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
-    NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
+    NOTIF_NEW_REQUEST: Situation(FAMILY_STAFF, admin_only=True),
+    NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, admin_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
+    NOTIF_DUPLICATE_FOUND: Situation(FAMILY_STAFF, backoffice_only=True),
+    NOTIF_HEALTH_PROBLEM: Situation(FAMILY_STAFF, backoffice_only=True),
+    NOTIF_ACCOUNT_EXPIRED: Situation(FAMILY_STAFF, backoffice_only=True),
 }

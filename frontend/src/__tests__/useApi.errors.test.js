@@ -23,7 +23,7 @@ vi.mock('@/composables/apiClient', async importOriginal => ({
 }))
 vi.mock('@/composables/handle429', () => ({ rateLimitCode: vi.fn() }))
 
-import { RATE_LIMITED_NOTIFIED, fetchApiResponse } from '@/composables/apiClient'
+import { RATE_LIMITED_NOTIFIED, SESSION_ENDED, fetchApiResponse } from '@/composables/apiClient'
 import { rateLimitCode } from '@/composables/handle429'
 import { resolveApiError, resolveScopedError, useApi } from '@/composables/useApi'
 
@@ -68,6 +68,22 @@ describe('apiFetch errors', () => {
         RATE_LIMITED_NOTIFIED,
         'common.apiError.deleteFailed',
       ),
+    ).toBe('')
+  })
+})
+
+describe('an ended session', () => {
+  it('fails every kind of call, with no text for the caller to show', async () => {
+    fetchApiResponse.mockRejectedValue(new Error(SESSION_ENDED))
+    const { apiGet, apiPost, apiPut, apiPatch, apiDelete } = useApi()
+
+    for (const call of [apiGet, apiPost, apiPut, apiPatch, apiDelete]) {
+      await expect(call('/api/x')).rejects.toThrow(SESSION_ENDED)
+    }
+    expect(resolveApiError(SESSION_ENDED, 'common.apiError.deleteFailed')).toBe('')
+    expect(resolveApiError(SESSION_ENDED)).toBe('')
+    expect(
+      resolveScopedError('portal.lists.errors', SESSION_ENDED, 'common.apiError.deleteFailed'),
     ).toBe('')
   })
 })

@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang
 from constants import display_name as dn
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.datetimes import assume_utc
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.achievement import UserAchievement
@@ -175,6 +175,7 @@ async def delete_my_avatar(
 async def serve_avatar(
     filename: str,
     _: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
 ):
     """Stream a stored avatar back to authenticated portal users.
 
@@ -185,6 +186,7 @@ async def serve_avatar(
     target = avatar_path_for(filename)
     if not target.is_file():
         raise HTTPException(status_code=404, detail="avatar_not_found")
+    await release_connection(db)
     return FileResponse(
         target,
         media_type=_guess_mime(filename),

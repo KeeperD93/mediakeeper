@@ -68,8 +68,10 @@ async def update_maintenance_admin(
     admin: tuple[User, UserProfile] = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    user, _ = admin
     return await maintenance_svc.update_maintenance_settings(
         db,
+        admin_user_id=user.id,
         enabled=payload.enabled,
         text_fr=payload.text_fr,
         text_en=payload.text_en,

@@ -29,7 +29,7 @@ function createList(fetchItems) {
     const request = ++latest
     try {
       const res = await fetchItems()
-      if (request !== latest || !res) return
+      if (request !== latest) return
       items.value = res.items || []
       loaded.value = true
       failed.value = false
@@ -58,7 +58,7 @@ export function useParamsSecurity() {
       only_failures: onlyFailures.value ? 'true' : 'false',
     })
     const res = await apiGet(`/api/security/attempts?${query}`)
-    if (res?.retention_days) retentionDays.value = res.retention_days
+    if (res.retention_days) retentionDays.value = res.retention_days
     return res
   })
   // How this very page reached the server. It cannot change while the tab is open, so
@@ -182,8 +182,7 @@ export function useParamsSecurity() {
       'unblock',
       async () => {
         const res = await apiDelete(`/api/security/blocks/${block.id}`)
-        // No answer: the session ended and the sign-in page is taking over.
-        if (res) showToast(t('settings.security.unblocked', res.linked_addresses), TOAST_TYPE.OK)
+        showToast(t('settings.security.unblocked', res.linked_addresses), TOAST_TYPE.OK)
       },
       'settings.security.unblockFailed',
       SECURITY_ERROR.BLOCK_NOT_FOUND,
@@ -203,8 +202,7 @@ export function useParamsSecurity() {
       'purgeAttempts',
       async () => {
         const res = await apiPost('/api/security/attempts/purge')
-        // No answer: the session ended and the sign-in page is taking over.
-        if (res) showToast(t('settings.security.purged', res.deleted), TOAST_TYPE.OK)
+        showToast(t('settings.security.purged', res.deleted), TOAST_TYPE.OK)
       },
       'settings.security.purgeFailed',
     )

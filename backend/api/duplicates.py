@@ -1,11 +1,12 @@
 from typing import Annotated, List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
 from constants.duplicate_errors import KEPT_ELSEWHERE
 from core.database import get_db
+from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from services.duplicates import delete_copy, list_duplicates
 from api.auth import get_current_user
 from models.user import User
@@ -166,7 +167,13 @@ async def get_history_stats(db: AsyncSession = Depends(get_db), _: User = Depend
     }
 
 @router.post("/history/add")
-async def add_history(req: CleanupRequest, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def add_history(
+    req: CleanupRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
     for e in req.entries:
         db.add(DoublonCleanup(title=e.title, filename=e.filename, size_bytes=e.size_bytes, action=e.action))
     await db.commit()

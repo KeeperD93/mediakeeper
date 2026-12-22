@@ -29,10 +29,8 @@ router = APIRouter()
 # default turned the tail of every load into 429s. ``1800/minute`` clears that
 # burst with a wide margin while keeping a ceiling on this unauthenticated
 # endpoint (each cache miss does an outbound TMDB fetch + a disk-cache write).
-# This per-route limit overrides the default — and is honoured only because the
-# SPA fallback is a 404 handler (see ``app_spa.py``) and no longer shadows
-# slowapi's per-route lookup. Bytes are public TMDB CDN content, SSRF-guarded
-# (``is_allowed_image_url``) and cached browser-side for 7 days.
+# This per-route limit overrides the default. Bytes are public TMDB CDN content,
+# SSRF-guarded (``is_allowed_image_url``) and cached browser-side for 7 days.
 @limiter.limit("1800/minute", key_func=ip_key)
 async def proxy_image(
     request: Request,

@@ -22,6 +22,11 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — switch: hide titles with no genre at all.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
+- Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
+- Maintenance — turning it on tells the members; editing its text tells nobody.
+- Moderation — handling a member's report (feedback, chat message) tells them.
+- Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
+- Phone — administrators are told of a request to settle and of a Health problem.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -34,6 +39,10 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
+- Media Manager — an interrupted replacement or move no longer loses a file.
+- Media Manager — an item being moved can no longer be renamed, replaced or deleted.
+- Media Manager — deleting, moving or renaming a shortcut no longer touches the original.
+- Media Manager — a whole tab or the folder of the backups can no longer be deleted, moved or renamed.
 - Media Manager — confirming a deletion only deletes the chosen files.
 - Media Manager — a failed move, rename or deletion now says why.
 - Duplicates — the rules list the files before deleting and first check the version kept.
@@ -62,6 +71,9 @@ This section intentionally has no date so it is not shown to users.
 - Debug tools — "Run recheck" also counts trophies granted before an error.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
+- Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
+- Security — a visitor can no longer repeat the same request to the server endlessly.
+- Security — chat: the limit of 30 messages a minute can no longer be bypassed.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
@@ -78,6 +90,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
 - Portal — Events: replying to an invitation from a deleted host no longer fails.
+- Portal — trailers, pictures and downloads read slowly no longer block the app.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
@@ -85,6 +98,15 @@ This section intentionally has no date so it is not shown to users.
 - Users — import: a name already taken is skipped, no more duplicate account.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
+- Expired session — something that was not sent is no longer announced as done.
+- Sign-out — the page reloads: its bell and counters are those of the next account.
+- Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
+- Updates — from the next one on, the new version shows on the first page load.
+- Password — a refused change says which rule is not met.
+- Browser's Back — an account's page no longer returns once it is signed out.
+- Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
+- Sign-in — also works when the browser's storage is full.
+- Session — a server busy for a moment no longer makes you sign in again.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

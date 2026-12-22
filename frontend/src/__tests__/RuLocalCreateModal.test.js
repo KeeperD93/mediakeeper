@@ -17,7 +17,10 @@ vi.mock('@/composables/portal/usePortalAdminUsers', () => ({
   usePortalAdminUsers: () => ({ createLocalUser }),
 }))
 vi.mock('@/composables/useApi', () => ({
-  resolveScopedError: (scope, code, fallbackKey) => (code ? `${scope}.${code}` : fallbackKey),
+  resolveScopedError: (scope, code, fallbackKey) => {
+    if (code === 'session_ended') return ''
+    return code ? `${scope}.${code}` : fallbackKey
+  },
 }))
 
 import RuLocalCreateModal from '@/components/portal/admin/users/RuLocalCreateModal.vue'
@@ -80,9 +83,13 @@ describe('RuLocalCreateModal', () => {
   })
 
   it('stays silent when the session ended and the page leaves for the sign-in', async () => {
-    const w = await submitted(async () => null)
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const w = await submitted(async () => {
+      throw new Error('session_ended')
+    })
     expect(errorText(w)).toBe('')
     expect(w.emitted('created')).toBeUndefined()
     w.unmount()
+    quiet.mockRestore()
   })
 })

@@ -9,10 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.account_notifications import (
+    announce_refused_tries,
+    announce_sign_in,
+)
 from services.portal.admin import get_portal_flag, get_portal_int
 from services.portal.admin_settings import HERO_TREND_COUNT_SETTING, PORTAL_SETTING_INTS
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.news import get_unread_news
+from services.security import record_failure
 
 from ._cookies import _set_portal_jwt_cookie
 
@@ -74,12 +79,13 @@ async def _stamp_login(
     *,
     client_ip: str,
     user_agent: str | None,
-) -> None:
+) -> str | None:
     """Stamp the UserProfile with this sign-in, admin or member, so the admin
     "Users" page shows a real last sign-in (otherwise the profile only sees /me
     pings). Takes an id, not the account: a commit that fails in its flush
     expires every loaded object, which the failure log could not read back.
-    Best effort: a failure is logged and rolled back, the sign-in goes on."""
+    Best effort: a failure is logged and rolled back, the sign-in goes on.
+    Returns the browser the previous stamp held."""
     try:
         profile = (
             await db.execute(
@@ -87,7 +93,8 @@ async def _stamp_login(
             )
         ).scalar_one_or_none()
         if not profile:
-            return
+            return None
+        last_agent = profile.last_login_user_agent
         now = datetime.now(timezone.utc)
         profile.last_login_at = now
         profile.last_seen_at = now
@@ -95,9 +102,31 @@ async def _stamp_login(
         profile.last_login_user_agent = (user_agent or "")[:255] or None
         db.add(profile)
         await db.commit()
+        return last_agent
     except Exception:
         logger.exception("[LOGIN] Profile stamp failed for user_id=%s", user_id)
         await db.rollback()
+        return None
+
+
+async def _finish_sign_in(
+    db: AsyncSession, user_id: int, attempt_id: int, client_ip: str, user_agent: str | None,
+) -> None:
+    """The last of a sign-in: its stamp, and its owner told if the device is new."""
+    last_agent = await _stamp_login(db, user_id, client_ip=client_ip, user_agent=user_agent)
+    announce_sign_in(user_id, attempt_id, last_agent)
+
+
+async def _count_refused_try(
+    db: AsyncSession, client_ip: str, name: str, scope: str, user_agent: str | None,
+) -> None:
+    """Log a refused sign-in; the one that gets the name blocked is news to its owner.
+
+    Handed over whether or not the name is anybody's, so that the answer never
+    tells one from the other.
+    """
+    if await record_failure(db, client_ip, name, scope, user_agent):
+        announce_refused_tries(name)
 
 
 async def ensure_portal_admin_profile(

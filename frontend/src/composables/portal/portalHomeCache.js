@@ -11,7 +11,7 @@
  * setting — since each of those changes what the server would send. Under any
  * other conditions nothing is handed back, so one reader is never shown what
  * another was served; the rows themselves stay in memory until the next full
- * visit writes over them, or until something calls clearHomeCache.
+ * visit writes over them.
  */
 
 let kept = null
@@ -32,7 +32,7 @@ export function writeHomeCache(key, { rows, answered, heroTrendCount }) {
   kept = { key, rows, answered, heroTrendCount }
 }
 
-/** Drops what is kept. Used by tests; nothing calls it on logout yet. */
+/** Drops what is kept. Used by tests: signing out loads a new page, which keeps nothing. */
 export function clearHomeCache() {
   kept = null
 }

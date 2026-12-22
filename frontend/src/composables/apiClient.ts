@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/constants/storage'
+import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 
 const SAFE_METHODS = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
 
@@ -9,6 +10,10 @@ const CSRF_COOKIE = 'mk_csrf'
 // Thrown after a 429: the rate-limit toast already told the user, so the
 // caller's own failure message must stay silent (resolveApiError returns '').
 export const RATE_LIMITED_NOTIFIED = 'rate_limited_notified'
+
+// Thrown once the session is over and the page is leaving for the sign-in: the
+// call did nothing, and the caller has nothing to add (resolveApiError returns '').
+export const SESSION_ENDED = 'session_ended'
 
 export interface ApiFetchOptions extends RequestInit {
   retryOn401?: boolean
@@ -73,7 +78,20 @@ export function extractDetailCode(data: unknown, fallback: string): string {
   return fallback
 }
 
-function redirectToLogin(): null {
+/**
+ * Too many calls, a restart, a proxy error: an answer that says nothing about the
+ * session. Only a refusal ends it.
+ */
+export function isTemporaryFailure(status: number): boolean {
+  return status === 429 || status >= 500
+}
+
+function leaveForSignIn(): never {
+  // Already on the way: a sign-out gets its 401s too, from the calls still running.
+  if (isLeavingForSignIn()) {
+    openSignInPage()
+    throw new Error(SESSION_ENDED)
+  }
   try {
     sessionStorage.setItem(STORAGE_KEYS.SESSION_EXPIRED, '1')
   } catch {
@@ -83,14 +101,20 @@ function redirectToLogin(): null {
   const current = `${pathname}${search}`
   const skip = current === '/login' || current.startsWith('/login?')
   const target = skip ? '/login' : `/login?redirect=${encodeURIComponent(current)}`
-  window.location.href = target
-  return null
+  openSignInPage(target)
+  throw new Error(SESSION_ENDED)
 }
 
+/**
+ * Fetch with the session cookies. A 401 renews the session once and retries;
+ * past that, it leaves for the sign-in and throws ``SESSION_ENDED``, unless
+ * ``redirectOn401`` is off: the caller then gets the 401 itself. A renewal that
+ * fails for a moment is the caller's answer: the session may still be good.
+ */
 export async function fetchApiResponse(
   url: string,
   options: ApiFetchOptions = {},
-): Promise<Response | null> {
+): Promise<Response> {
   const { retryOn401 = true, redirectOn401 = true, ...fetchOptions } = options
 
   const runFetch = (target: string, nextOptions: ApiFetchOptions = fetchOptions) =>
@@ -105,17 +129,14 @@ export async function fetchApiResponse(
   const canRetry = retryOn401 && !isSelfRefresh
 
   if (res.status !== 401 || !canRetry) {
-    if (res.status === 401 && redirectOn401) {
-      return redirectToLogin()
-    }
+    if (res.status === 401 && redirectOn401) leaveForSignIn()
     return res
   }
 
   const refreshRes = await runFetch(AUTH_REFRESH_URL, { method: 'POST' })
+  if (isTemporaryFailure(refreshRes.status)) return refreshRes
   if (!refreshRes.ok) {
-    if (redirectOn401) {
-      return redirectToLogin()
-    }
+    if (redirectOn401) leaveForSignIn()
     return res
   }
 
@@ -129,18 +150,15 @@ export async function fetchApiResponse(
   // infinite loops.
   if (retryRes.status === 401 && url.startsWith('/api/portal/') && url !== PORTAL_ADMIN_ENTER_URL) {
     const enterRes = await runFetch(PORTAL_ADMIN_ENTER_URL, { method: 'POST' })
+    if (isTemporaryFailure(enterRes.status)) return enterRes
     if (enterRes.ok) {
       const finalRes = await runFetch(url)
-      if (finalRes.status === 401 && redirectOn401) {
-        return redirectToLogin()
-      }
+      if (finalRes.status === 401 && redirectOn401) leaveForSignIn()
       return finalRes
     }
   }
 
-  if (retryRes.status === 401 && redirectOn401) {
-    return redirectToLogin()
-  }
+  if (retryRes.status === 401 && redirectOn401) leaveForSignIn()
 
   return retryRes
 }

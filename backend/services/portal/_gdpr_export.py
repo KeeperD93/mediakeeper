@@ -55,6 +55,7 @@ Not in this archive yet (ask the operator of this instance if you need them):
   - list contributions and history, rating likes, news read, alerts seen
   - chat mutes, admin actions on your account, blocks on your name
 
+account_sign_ins.json lists the names and devices you signed in with.
 security_attempts.json lists your successful sign-ins and password changes.
 It is matched by name: sign-ins made under another name on the media server
 are not in it.

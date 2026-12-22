@@ -1,40 +1,44 @@
 """Renaming of files/folders + merge of same-named folders."""
-import asyncio
 import logging
 from pathlib import Path
 
-from ._io import _fast_move, _force_delete, _name_taken
+from ._claims import claim, in_use, is_claimed
+from ._io import MoveStopped, _is_link, _name_taken, _remove_emptied
 from ._paths import (
     _ensure_within_media_roots,
+    _entry_within_media_roots,
+    _must_stay,
     _sanitize_name,
     _validate_name,
     _validate_path,
 )
+from ._transfer import _fast_move
 from .categories import MEDIA_FOLDERS
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
-# Serialise rename mutations: the dest-existence check and the os-level rename
-# must be atomic relative to each other, otherwise two concurrent renames
-# targeting the same destination could race between the check and the rename
-# (TOCTOU, CWE-367) and silently overwrite. Renames are admin-only and rare,
-# so a single global lock is simpler and safer than a per-directory registry.
-_rename_lock = asyncio.Lock()
 
-# What a NAS or a desktop writes in every folder and writes again on its own:
-# never worth keeping a merged folder for.
-_REBUILT_BY_THE_SYSTEM = frozenset({"@eaDir", ".DS_Store", "Thumbs.db", "desktop.ini"})
+async def _merge_subfolder(item: Path, target: Path, claimed: tuple[Path, ...]) -> dict:
+    """Merge a folder into the one that has its name, or into the place a link of that name leads to."""
+    linked = _ensure_within_media_roots(str(target))
+    if linked is None:
+        return {"error": "path_not_allowed"}
+    if in_use(linked, but=claimed):
+        return {"error": "item_busy"}
+    with claim(linked):
+        return await _merge_folder_into(str(item), str(target), (*claimed, linked))
 
 
-async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
+async def _merge_folder_into(src_path: str, dest_path: str, claimed: tuple[Path, ...] = ()) -> dict:
     """Merge src into dest, then delete src — only if every move succeeded.
 
     Nothing in ``dest`` is ever replaced: what carries a name already taken
     there stays in ``src``, and the answer says so (``merge_kept_same_names``).
+    ``claimed`` is what the caller keeps to itself, both folders included.
 
     Defense-in-depth: ``_ensure_within_media_roots`` validates and returns
     the resolved ``Path`` for both src and dest. All downstream filesystem
-    sinks (``is_dir``, ``samefile``, ``iterdir``, ``_force_delete``, etc.)
+    sinks (``is_dir``, ``samefile``, ``iterdir``, ``_remove_emptied``, etc.)
     operate on the *returned* ``Path`` rather than on a freshly-built
     ``Path(input_string)``. The taint flow from the user-controlled string
     is therefore broken at the function boundary via ``os.path.realpath`` +
@@ -80,8 +84,9 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
         failed = 0
         for item in src.iterdir():
             target = dest / item.name
-            if target.exists() and item.is_dir() and target.is_dir():
-                sub = await _merge_folder_into(str(item), str(target))
+            # A link is never opened: its content belongs to another folder.
+            if item.is_dir() and not _is_link(item) and target.is_dir():
+                sub = await _merge_subfolder(item, target, claimed)
                 moved += sub.get("moved", 0)
                 if sub.get("error") not in (None, "merge_kept_same_names"):
                     failed += 1
@@ -93,8 +98,12 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
                 logger.warning("[MERGE] Name already taken, left in place: %s", item)
             else:
                 try:
-                    await _fast_move(str(item), str(target))
+                    await _fast_move(str(item), str(target), with_neighbours=True)
                     moved += 1
+                except MoveStopped as stopped:
+                    # A name taken meanwhile is no failure: the file stays in the source.
+                    failed += stopped.code != "destination_exists"
+                    logger.warning("[MERGE] Stopped (%s): %s → %s", stopped.code, item, target)
                 except Exception as e:
                     failed += 1
                     logger.error("[MERGE] mv failed %s → %s: %s", item, target, e)
@@ -107,10 +116,8 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
             return {"error": "partial_merge_failed", "moved": moved, "failed": failed}
         # Read again rather than counted: a file that landed here while the
         # others were moving must not go away with the folder either.
-        if any(item.name not in _REBUILT_BY_THE_SYSTEM for item in src.iterdir()):
+        if not await _remove_emptied(src):
             return {"error": "merge_kept_same_names", "moved": moved}
-
-        await _force_delete(src)
 
         logger.info(
             "[MERGE] %s items merged from %s → %s", moved, src_path, dest_path,
@@ -123,8 +130,9 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
 
 
 async def apply_rename(old_path: str, new_name: str) -> dict:
-    src = _ensure_within_media_roots(old_path)
-    if src is None:
+    """Rename a file, a folder or a link; a folder joins the one that has the name already."""
+    src = _entry_within_media_roots(old_path)
+    if src is None or _must_stay(src):
         logger.error("[RENAME] Containment rejected: old=%s", old_path)
         return {"error": "path_not_allowed"}
 
@@ -140,37 +148,37 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
         logger.warning("[RENAME] Name rejected after sanitisation: old=%s", old_path)
         return {"error": name_err}
 
-    if not src.exists():
+    if not _name_taken(src):
         logger.error("[RENAME] File or directory not found: %s", old_path)
         return {"error": "file_or_directory_not_found"}
 
     # ``dest`` is built from ``src`` (already sanitised by the helper) and
     # ``new_name`` (validated by ``_validate_name`` + sanitised by
-    # ``_sanitize_name``). Re-confine it against the roots: ``src`` may itself
-    # be a configured media root, so ``src.parent`` legitimately escapes one
-    # level above the zone — renaming a root would otherwise relocate the whole
-    # root outside the configured paths. Feeding ``dest`` back through the
-    # realpath+prefix barrier fails closed on any out-of-root target.
-    dest = _ensure_within_media_roots(str(src.parent / new_name))
+    # ``_sanitize_name``). Fed back through the realpath+prefix barrier all the
+    # same: something of that name may lead out of the roots or to the backups.
+    dest = _entry_within_media_roots(str(src.parent / new_name))
     if dest is None:
         logger.error("[RENAME] Containment rejected dest: old=%s new=%s", old_path, new_name)
         return {"error": "path_not_allowed"}
 
-    # SAFETY: never merge/delete when src and dest resolve to the SAME
-    # path. Renaming a folder to its own name used to trigger
-    # _merge_folder_into(src=dest) which no-op'd then _force_delete()'d
-    # the only copy on disk.
-    try:
-        dest_resolved = dest.resolve() if dest.exists() else dest
-    except Exception:  # noqa: S110 -- best-effort resolve, fall back to non-resolved dest for the no-op check
-        dest_resolved = dest
-
-    if src == dest_resolved and src.name == new_name:
+    # SAFETY: never merge/delete when src and dest are the SAME path. Renaming
+    # a folder to its own name used to trigger _merge_folder_into(src=dest)
+    # which no-op'd then deleted the only copy on disk.
+    if src == dest and src.name == new_name:
         logger.info("[RENAME] Skipped no-op rename: %s → %s", old_path, new_name)
         return {"success": True, "new_path": old_path, "noop": True}
 
+    # No await between these checks and the claim: the look at ``dest`` and the
+    # rename must not let another operation take the name in between (TOCTOU,
+    # CWE-367).
+    if is_claimed(dest):
+        return {"error": "destination_exists"}
+    # When a link has the name, a merge fills the folder it leads to.
+    places = (src, dest, dest.resolve())
+    if in_use(*places):
+        return {"error": "item_busy"}
     try:
-        async with _rename_lock:
+        with claim(*places):
             if dest.exists():
                 # Even if dest.exists() is true, reject the merge when
                 # dest points to the same inode as src.
@@ -184,8 +192,8 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
                 except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
                     pass
 
-                if src.is_dir() and dest.is_dir():
-                    merge_result = await _merge_folder_into(str(src), str(dest))
+                if src.is_dir() and not _is_link(src) and dest.is_dir():
+                    merge_result = await _merge_folder_into(str(src), str(dest), places)
                     if merge_result.get("success"):
                         logger.info("[RENAME] Merge succeeded: %s → %s", old_path, dest)
                         return {"success": True, "new_path": str(dest), "merged": True}
@@ -200,9 +208,12 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
                     logger.warning("[RENAME] Destination exists: old=%s new=%s", old_path, new_name)
                     return {"error": "destination_exists"}
 
-            await asyncio.to_thread(src.rename, dest)
+            await _fast_move(str(src), str(dest))
             return {"success": True, "new_path": str(dest)}
 
+    except MoveStopped as stopped:
+        logger.warning("[RENAME] Stopped (%s): old=%s new=%s", stopped.code, old_path, new_name)
+        return {"error": stopped.code}
     except Exception:
         logger.exception("[RENAME] Failed: old=%s new=%s", old_path, new_name)
         return {"error": "rename_failed"}

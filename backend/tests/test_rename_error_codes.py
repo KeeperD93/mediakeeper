@@ -50,7 +50,7 @@ async def test_merge_folder_into_broad_except_returns_generic_code(monkeypatch):
         async def boom_delete(_path):
             raise OSError(_LEAK_SENTINEL)
 
-        monkeypatch.setattr(rename_mod, "_force_delete", boom_delete)
+        monkeypatch.setattr(rename_mod, "_remove_emptied", boom_delete)
 
         result = await _merge_folder_into(str(src), str(dest))
 
@@ -75,10 +75,10 @@ async def test_apply_rename_broad_except_returns_generic_code(monkeypatch):
         from services.media_manager import categories as cat_mod
         monkeypatch.setattr(cat_mod, "MEDIA_FOLDERS", {"movies": str(media_root)})
 
-        def boom_rename(self, _target):
+        async def boom_rename(_src, _target):
             raise OSError(_LEAK_SENTINEL)
 
-        monkeypatch.setattr(Path, "rename", boom_rename)
+        monkeypatch.setattr(rename_mod, "_fast_move", boom_rename)
 
         result = await apply_rename(str(src_file), "new.mkv")
 
@@ -110,7 +110,7 @@ async def test_merge_chain_error_does_not_leak_inner_str_exception(monkeypatch):
         async def boom_delete(_path):
             raise OSError(_LEAK_SENTINEL)
 
-        monkeypatch.setattr(rename_mod, "_force_delete", boom_delete)
+        monkeypatch.setattr(rename_mod, "_remove_emptied", boom_delete)
 
         # apply_rename("media/src_dir", "dest_dir") → dest exists → merge path
         result = await apply_rename(str(src_dir), "dest_dir")
@@ -193,7 +193,7 @@ async def test_merge_partial_failure_returns_stable_error_with_count_field(monke
         from services.media_manager import categories as cat_mod
         monkeypatch.setattr(cat_mod, "MEDIA_FOLDERS", {"movies": str(media_root)})
 
-        async def boom_move(_src, _target):
+        async def boom_move(_src, _target, **_how):
             raise OSError("move denied")
 
         monkeypatch.setattr(rename_mod, "_fast_move", boom_move)
@@ -254,7 +254,7 @@ async def test_apply_rename_dest_exists_merge_failed_returns_stable_code(monkeyp
         from services.media_manager import categories as cat_mod
         monkeypatch.setattr(cat_mod, "MEDIA_FOLDERS", {"movies": str(media_root)})
 
-        async def boom_move(_src, _target):
+        async def boom_move(_src, _target, **_how):
             raise OSError("move denied")
 
         monkeypatch.setattr(rename_mod, "_fast_move", boom_move)

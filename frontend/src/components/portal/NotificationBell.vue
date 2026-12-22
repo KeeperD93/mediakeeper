@@ -77,13 +77,12 @@ import { useNotifications } from '@/composables/portal/useNotifications'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import EventDetailModal from './EventDetailModal.vue'
 import PortalLoadMore from './PortalLoadMore.vue'
-import { NOTIF_TYPE } from '@/constants/notifications'
-import { PORTAL_CATEGORY, PORTAL_TAB } from '@/constants/portal'
 import {
   iconComponentForNotification,
   labelForNotification,
   timeAgoForNotification,
 } from '@/utils/portal/notificationLabel'
+import { routeForNotification } from '@/utils/portal/notificationRoute'
 import { Bell } from 'lucide-vue-next'
 import '@/assets/styles/portal/notification-bell.css'
 
@@ -168,95 +167,14 @@ function onResize() {
 
 async function onClick(n) {
   if (!n.read) await markRead(n.id)
-  const p = n.payload || {}
-  // Request status notifs open the media detail page.
-  if (
-    n.type === NOTIF_TYPE.REQUEST_APPROVED ||
-    n.type === NOTIF_TYPE.REQUEST_AVAILABLE ||
-    n.type === NOTIF_TYPE.REQUEST_REJECTED ||
-    n.type === NOTIF_TYPE.REQUEST_SEASON_AVAILABLE
-  ) {
-    if (p.tmdb_id && p.media_type) {
-      close()
-      router.push({
-        name: PORTAL_TAB.MEDIA_DETAIL,
-        params: { type: p.media_type, id: p.tmdb_id },
-      })
-    }
-    return
-  }
-  // Ticket notifs deep-link to the ticket detail page so the user
-  // sees the new reply / status without hunting for it.
-  if (
-    n.type === NOTIF_TYPE.TICKET_CREATED ||
-    n.type === NOTIF_TYPE.TICKET_REPLIED ||
-    n.type === NOTIF_TYPE.TICKET_RESOLVED
-  ) {
-    if (p.ticket_id) {
-      close()
-      router.push({ name: PORTAL_TAB.TICKET_DETAIL, params: { id: p.ticket_id } })
-    }
-    return
-  }
-  // List notifs (your list copied / you were added as contributor) open the
-  // lists page — the route has no per-list deep link.
-  if (n.type === NOTIF_TYPE.LIST_COPIED || n.type === NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED) {
+  const route = routeForNotification(n)
+  if (route) {
     close()
-    router.push({ name: PORTAL_TAB.LISTS })
+    router.push(route)
     return
   }
-  // A title of theirs that landed opens its own page; a batch of them, the
-  // lists it came from.
-  if (n.type === NOTIF_TYPE.LIST_ITEM_AVAILABLE) {
-    close()
-    router.push(
-      p.tmdb_id && p.media_type
-        ? { name: PORTAL_TAB.MEDIA_DETAIL, params: { type: p.media_type, id: p.tmdb_id } }
-        : { name: PORTAL_TAB.LISTS },
-    )
-    return
-  }
-  // Genre arrivals open the browse page that lists what the library just got.
-  if (n.type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) {
-    close()
-    router.push({
-      name: PORTAL_TAB.CATEGORY,
-      params: { type: PORTAL_CATEGORY.RECENTLY_ADDED },
-    })
-    return
-  }
-  // Progression notifs open the member's own profile, where the trophy wall
-  // and the level bar live; neither has a page of its own to deep-link to.
-  if (
-    n.type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED ||
-    n.type === NOTIF_TYPE.LEVEL_UP ||
-    n.type === NOTIF_TYPE.STREAK_AT_RISK
-  ) {
-    close()
-    router.push({ name: PORTAL_TAB.ME })
-    return
-  }
-  // Ranking notifs open the leaderboard, where the standing they speak of is.
-  if (n.type === NOTIF_TYPE.LEADERBOARD_TOP3 || n.type === NOTIF_TYPE.LEADERBOARD_MONTH) {
-    close()
-    router.push({ name: PORTAL_TAB.LEADERBOARD })
-    return
-  }
-  // A running boost is told in full by today's digest, on the home page.
-  if (n.type === NOTIF_TYPE.XP_BOOST_STARTED) {
-    close()
-    router.push({ name: PORTAL_TAB.HOME })
-    return
-  }
-  const eid = p.event_id
+  const eid = n.payload?.event_id
   if (!eid) return
-  // Room-open notif jumps directly to the cinema room. Everything
-  // else opens the detail modal.
-  if (n.type === NOTIF_TYPE.EVENT_ROOM_OPEN) {
-    close()
-    router.push({ name: PORTAL_TAB.ROOM, params: { id: eid } })
-    return
-  }
   detailEventId.value = eid
   close()
 }

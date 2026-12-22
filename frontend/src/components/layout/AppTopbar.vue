@@ -180,6 +180,7 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuth } from '@/composables/useAuth'
+import { useSignOut } from '@/composables/useSignOut'
 import { useTopbarAlerts } from '@/composables/useTopbarAlerts'
 import { useDonationConfig } from '@/composables/useDonationConfig'
 import { useFeedbackConfig } from '@/composables/useFeedbackConfig'
@@ -197,7 +198,8 @@ const emit = defineEmits(['toggleMobile'])
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { user, logout } = useAuth()
+const { user } = useAuth()
+const { signOut } = useSignOut()
 
 const {
   alertCount,
@@ -324,9 +326,8 @@ function openFeedback() {
   feedbackOpen.value = true
 }
 
-async function handleLogout() {
+function handleLogout() {
   showUserMenu.value = false
-  await logout()
-  router.push({ name: 'login', query: { logged_out: '1' } })
+  signOut()
 }
 </script>

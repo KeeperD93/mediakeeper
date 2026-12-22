@@ -87,8 +87,8 @@ describe('useStatsTools — history import', () => {
     )
   })
 
-  it('shows nothing when the session expired (no answer)', async () => {
-    m.apiFetch.mockResolvedValue(null)
+  it('shows nothing when the session ended', async () => {
+    m.apiFetch.mockRejectedValue(new Error('session_ended'))
     const s = useStatsTools()
     await s.importJellystats(file())
     expect(s.importStatus.value).toBeNull()
@@ -121,8 +121,8 @@ describe('useStatsTools — purge', () => {
     expect(m.loadTotals).toHaveBeenCalledOnce()
   })
 
-  it('shows nothing when the session expired (no answer)', async () => {
-    m.apiPost.mockResolvedValue(null)
+  it('shows nothing when the session ended', async () => {
+    m.apiPost.mockRejectedValue(new Error('session_ended'))
     const s = useStatsTools()
     await s.purgeJellystats()
     expect(s.purgeStatus.value).toBeNull()
@@ -211,8 +211,8 @@ describe('useStatsTools — episode-genre repair', () => {
     expect(s.genresRunning.value).toBe(false)
   })
 
-  it('shows nothing when the session expired (no answer)', async () => {
-    m.apiPost.mockResolvedValue(null)
+  it('shows nothing when the session ended', async () => {
+    m.apiPost.mockRejectedValue(new Error('session_ended'))
     const s = useStatsTools()
     await s.repairEpisodeGenres()
     expect(s.genresStatus.value).toBeNull()

@@ -1,6 +1,7 @@
 import { ref, readonly, type DeepReadonly, type Ref } from 'vue'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import type { ToastType } from '@/constants/toast'
+import { isLeavingForSignIn } from '@/utils/signInPage'
 
 export interface ToastMeta {
   thumb?: string
@@ -60,8 +61,9 @@ export function useToast(): UseToastApi {
     duration = 5000,
     meta: ToastMeta | null = null,
   ): void {
-    // Nothing to say: the failure was already reported (a rate limit's own toast).
-    if (!message) return
+    // Nothing to say: the failure was already reported (a rate limit's own toast),
+    // or the session is over and the sign-in page, on its way, says so.
+    if (!message || isLeavingForSignIn()) return
     const id = ++toastId
     const module = moduleKey(_routerInstance?.currentRoute.value)
     toasts.value.push({ id, message, type, meta, module, persistent: duration <= 0, duration })

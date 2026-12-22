@@ -26,7 +26,9 @@ class Scheduler:
 
     # Lightweight tasks excluded from the sequential queue: a movie night
     # reminder held behind a long scan would come after the start.
-    _LIGHTWEIGHT_TASKS = {"notifications", "log_cleanup", "event_room_opening"}
+    _LIGHTWEIGHT_TASKS = {
+        "notifications", "log_cleanup", "event_room_opening", "portal_announcements",
+    }
 
     # Retry delays after a failed run: one step per consecutive failure,
     # holding on the last. Catches up a short outage without hammering.

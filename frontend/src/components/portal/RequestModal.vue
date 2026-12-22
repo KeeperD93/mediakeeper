@@ -143,7 +143,7 @@
 
           <!-- Admin: pick user (placed under the season selector so the
                primary choice — which seasons/episodes — is made first). -->
-          <div v-if="isAdmin" class="pt-rmodal-section">
+          <div v-if="canPickUser" class="pt-rmodal-section">
             <label>{{ $t('portal.request.onBehalfOf') }}</label>
             <select v-model="selectedUserId" class="pt-input">
               <option v-for="u in users" :key="u.user_id" :value="u.user_id">
@@ -185,6 +185,9 @@ const { apiGet, apiPost } = useApi()
 const { profile } = usePortalAuth()
 const { presentRequestResult } = usePortalRequestFeedback()
 
+// The list of members belongs to the administration: a portal admin without access to it
+// would be sent to the sign-in page by the refusal.
+const canPickUser = computed(() => props.isAdmin && !!profile.value?.has_backoffice_access)
 const users = ref([])
 const selectedUserId = ref(null)
 const submitting = ref(false)
@@ -309,7 +312,7 @@ async function submit() {
     reqData.requested_seasons = seasonsData
   }
 
-  if (props.isAdmin && selectedUserId.value) {
+  if (selectedUserId.value) {
     reqData.on_behalf_of = selectedUserId.value
   }
 
@@ -331,7 +334,7 @@ async function submit() {
 }
 
 onMounted(async () => {
-  if (props.isAdmin) {
+  if (canPickUser.value) {
     const res = await apiGet('/api/portal/admin/users?limit=200').catch(() => null)
     if (res) {
       users.value = res.items

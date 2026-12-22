@@ -31,7 +31,7 @@ vi.mock('@/views/DashboardView.vue', () => ({ default: { template: '<div />' } }
 vi.mock('@/components/portal/PortalLayout.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/views/portal/PortalHome.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/views/portal/PortalMaintenance.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('@/views/LoginView.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/views/NotFoundView.vue', () => ({ default: { template: '<div />' } }))
 
 import router from '@/router'
 
@@ -49,7 +49,7 @@ describe('router guard — portal entry', () => {
     portal.checkPortalAuth.mockReset().mockResolvedValue(false)
     maintenance.enabled = false
     fetchApiResponse.mockReset()
-    await router.push('/login') // A public page: each test starts away from the portal.
+    await router.push('/nowhere') // A public page: each test starts away from the portal.
   })
 
   it('keeps an admin with a temporary password in the admin shell', async () => {

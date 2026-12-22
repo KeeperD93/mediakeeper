@@ -1,4 +1,5 @@
 import { ref, readonly } from 'vue'
+import { isTemporaryFailure } from '@/composables/apiClient'
 import { fetchApiResponse, useApi } from '@/composables/useApi'
 import { rateLimitCode } from '@/composables/handle429'
 
@@ -58,15 +59,17 @@ export function usePortalAuth() {
     }
   }
 
+  // Null when the server could not say: an account already known stays.
   async function checkPortalAuth() {
     try {
       const res = await portalAuthFetch('/api/portal/auth/me')
+      if (isTemporaryFailure(res.status)) return null
       if (res.ok && res.data?.profile) {
         setPortalAuth(res.data.profile, res.data.unread_news_count || 0, res.data.ui, res.data.gdpr)
         return true
       }
     } catch {
-      // Not authenticated for portal
+      return null
     }
     clearPortalAuth()
     return false
