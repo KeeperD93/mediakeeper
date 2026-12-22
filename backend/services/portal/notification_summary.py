@@ -3,6 +3,7 @@ portal's daily digest would tell them since the last one, and what waits on thei
 import logging
 from collections import Counter
 from datetime import UTC, datetime, tzinfo
+from itertools import batched
 from typing import Final
 
 from sqlalchemy import func, select
@@ -13,6 +14,7 @@ from constants.daily_digest import (
     FOR_YOU_REQUEST_AVAILABLE,
     FOR_YOU_TICKET_REPLY,
 )
+from constants.notification_timing import SUMMARIES_AT_ONCE
 from constants.notifications import (
     CROSSING,
     FAMILY_ORDER,
@@ -31,7 +33,7 @@ from services.instance_time import get_instance_zone
 from services.portal._summary_texts import ENDING, NEWS, RELEASE, summary_text
 from services.portal.daily_digest import headlines
 from services.portal.notification_prefs import allows
-from services.portal.notification_timing import due_for_summary, settle_summary
+from services.portal.notification_timing import due_for_summary, settle_summaries
 from services.portal.push import push_to, ready_keys
 from services.settings import get_portal_default_language
 
@@ -107,17 +109,24 @@ async def send_due_summaries(db: AsyncSession) -> int:
     due = await due_for_summary(db, now, zone)
     if not due or await ready_keys(db) is None:
         return 0
-    messages: dict[int, dict[str, str]] = {}
-    for user_id in due:
-        try:
-            since = await settle_summary(db, user_id, now, zone)
-            message = await _write(db, user_id, now=now, zone=zone, since=since) if since else None
-        except Exception as exc:
-            # One member's trouble must not cost the others their summary.
-            logger.error("[SUMMARY] None for user %s: %s", user_id, exc)
-            await db.rollback()
-            continue
-        if message:
-            messages[user_id] = message
-    await push_to(messages)
-    return len(messages)
+    sent = 0
+    for members in batched(due.items(), SUMMARIES_AT_ONCE, strict=False):
+        written: dict[int, dict[str, str] | None] = {}
+        for user_id, since in members:
+            try:
+                written[user_id] = await _write(db, user_id, now=now, zone=zone, since=since)
+            except Exception as exc:
+                # One member's trouble must not cost the others their summary. Settled all
+                # the same, theirs is not tried again every minute of the day.
+                logger.error("[SUMMARY] None for user %s: %s", user_id, exc)
+                await db.rollback()
+                written[user_id] = None
+        # This commits: no connection waits here while they are sent.
+        taken = await settle_summaries(db, written, now, zone)
+        messages = {
+            user_id: message for user_id, message in written.items()
+            if message and user_id in taken
+        }
+        await push_to(messages)
+        sent += len(messages)
+    return sent

@@ -19,3 +19,5 @@ DAILY_SUMMARY: Final[str] = "daily_summary"
 # A summary tells what came since the one before. Two days cover an hour moved from one
 # end of the day to the other, and keep a summary turned back on from telling months.
 SUMMARY_LOOKS_BACK: Final[timedelta] = timedelta(days=2)
+# How many are written before they leave: what a server stopped right then may lose.
+SUMMARIES_AT_ONCE: Final[int] = 20

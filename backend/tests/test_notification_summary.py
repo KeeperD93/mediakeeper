@@ -217,8 +217,10 @@ async def test_one_members_trouble_costs_the_others_nothing(bench, alice, make_u
     for member in (alice, bob):
         await bench.tell(member, NOTIF_CHAT_MENTION, BY_BOB)
     real = notification_summary.headlines
+    tries = []
 
     async def trouble(db, profile, **how):
+        tries.append(profile.user_id)
         if profile.user_id == alice:
             raise RuntimeError("synthetic failure")
         return await real(db, profile, **how)
@@ -228,6 +230,9 @@ async def test_one_members_trouble_costs_the_others_nothing(bench, alice, make_u
 
     assert await bench.summaries() == 1
     assert bench.got[0][0].endswith("bob-phone")
+    # Nor is it asked again every minute of the day.
+    assert await bench.summaries() == 0
+    assert sorted(tries) == [alice, bob]
 
 
 async def test_the_task_sends_both_the_summaries_and_what_a_restart_left(bench, alice, make_user):

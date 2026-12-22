@@ -4,6 +4,7 @@ may have picked in place of the rest.
 Kept with their choices (:mod:`services.portal.notification_prefs`), and read on the
 clock of the instance, as every hour of the portal is. The bell heeds none of it.
 """
+from collections.abc import Collection
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime, time, timedelta, tzinfo
 
@@ -98,39 +99,40 @@ def _unsettled(here: datetime) -> tuple:
     )
 
 
-async def due_for_summary(db: AsyncSession, now: datetime, zone: tzinfo) -> list[int]:
-    """The members whose summary of the day is to be sent now, late or not."""
+async def due_for_summary(db: AsyncSession, now: datetime, zone: tzinfo) -> dict[int, datetime]:
+    """The members whose summary of the day is to be sent now, late or not, each with the
+    moment it tells from."""
     here = to_local(now, zone)
     rows = await db.scalars(
         select(UserNotificationSettings).where(*_unsettled(here))
         .order_by(UserNotificationSettings.user_id)
     )
-    return [
-        row.user_id for row, timing in ((row, read_timing(row)) for row in rows)
+    floor = now - SUMMARY_LOOKS_BACK
+    return {
+        row.user_id: max(assume_utc(row.summary_settled_at) or floor, floor)
+        for row, timing in ((row, read_timing(row)) for row in rows)
         if timing.summary_hour <= here.time() and not timing.is_quiet(here.time())
-    ]
+    }
 
 
-async def settle_summary(
-    db: AsyncSession, user_id: int, now: datetime, zone: tzinfo,
-) -> datetime | None:
-    """Take this member's summary of the day, and say since when it tells. ``None`` when
-    somebody else took it.
+async def settle_summaries(
+    db: AsyncSession, user_ids: Collection[int], now: datetime, zone: tzinfo,
+) -> set[int]:
+    """Take the summary of the day of these members, and say whose was still to be taken.
 
-    Before it is even written: a server that stops in the middle loses one, where the
-    other way round it would send it twice.
+    Once they are written and right before they leave: a server that stops in between
+    loses them, where the other way round it would send them twice.
     """
-    row = await db.scalar(
+    rows = await db.scalars(
         select(UserNotificationSettings)
-        .where(UserNotificationSettings.user_id == user_id, *_unsettled(to_local(now, zone)))
+        .where(UserNotificationSettings.user_id.in_(user_ids), *_unsettled(to_local(now, zone)))
+        .order_by(UserNotificationSettings.user_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if row is None:
-        await db.rollback()
-        return None
-    last = assume_utc(row.summary_settled_at)
-    row.summary_settled_at = now
+    taken = set()
+    for row in rows:
+        row.summary_settled_at = now
+        taken.add(row.user_id)
     await db.commit()
-    floor = now - SUMMARY_LOOKS_BACK
-    return max(last, floor) if last else floor
+    return taken

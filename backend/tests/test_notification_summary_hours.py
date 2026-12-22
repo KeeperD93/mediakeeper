@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.env_vars import MK_INSTANCE_ROLE
 from constants.notifications import NOTIF_CHAT_MENTION, NOTIF_NEWS_PUBLISHED
 from core.instance_role import unattended_work
-from services.portal import notification_timing
+from services.portal import notification_summary, notification_timing
 from services.settings import set_setting
 from services.settings._kv import set_settings_map
 from tests._postgres_database import needs_postgres
@@ -193,6 +193,52 @@ async def test_a_late_one_never_breaks_the_night(bench, alice):
     assert await bench.summaries() == 1
 
 
+@pytest.fixture
+async def readers(bench, alice, make_user, monkeypatch) -> list[int]:
+    """Five of them, two at a time."""
+    monkeypatch.setattr(notification_summary, "SUMMARIES_AT_ONCE", 2, raising=False)
+    others = [(await make_user(f"member{n}", role="user")).id for n in range(4)]
+    for member in others:
+        await bench.give_phone(member, f"phone{member}")
+        await bench.pick(member, summary_enabled=True)
+    for member in (alice, *others):
+        await bench.tell(member, NOTIF_CHAT_MENTION, BY_BOB)
+    bench.now = january(15, 9)
+    return [alice, *others]
+
+
+async def test_a_server_stopped_in_the_middle_costs_nobody_theirs(bench, readers, monkeypatch):
+    write = notification_summary._write
+
+    async def stopped(db, user_id, **how):
+        if user_id == readers[3]:
+            raise asyncio.CancelledError
+        return await write(db, user_id, **how)
+
+    monkeypatch.setattr(notification_summary, "_write", stopped)
+    with pytest.raises(asyncio.CancelledError):
+        await bench.summaries()
+    assert len(bench.got) == 2
+
+    monkeypatch.setattr(notification_summary, "_write", write)
+    bench.now = january(15, 9, 2)
+    assert await bench.summaries() == 3
+    assert len({endpoint for endpoint, _ in bench.got}) == 5
+
+
+async def test_no_connection_waits_while_they_are_sent(bench, readers, monkeypatch):
+    push_to, held = notification_summary.push_to, []
+    async with AsyncSession(bench.db.bind, expire_on_commit=False) as db:
+        async def watched(messages):
+            held.append(db.in_transaction())
+            await push_to(messages)
+
+        monkeypatch.setattr(notification_summary, "push_to", watched)
+        assert await notification_summary.send_due_summaries(db) == 5
+
+    assert held == [False] * 3
+
+
 async def test_an_instance_switched_off_keeps_it_for_when_it_is_back(bench, alice):
     await bench.tell(alice, NOTIF_NEWS_PUBLISHED, {"title": "Test news", "count": 1})
     await set_settings_map(bench.db, {"portal.push.enabled": "false"})
@@ -221,9 +267,9 @@ async def test_a_test_instance_sends_none_on_its_own(bench, alice, monkeypatch):
 async def test_two_passes_at_once_take_it_once(bench, alice):
     async def take(_):
         async with AsyncSession(bench.db.bind, expire_on_commit=False) as db:
-            return await notification_timing.settle_summary(db, alice, january(15, 9), UTC)
+            return await notification_timing.settle_summaries(db, [alice], january(15, 9), UTC)
 
     async with asyncio.timeout(30):
         taken = await asyncio.gather(*map(take, range(4)))
 
-    assert sorted(since is not None for since in taken) == [False, False, False, True]
+    assert sorted(taken, key=len) == [set(), set(), set(), {alice}]
