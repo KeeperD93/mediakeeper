@@ -167,7 +167,8 @@ async def mark_changelog_seen(
     """Mark the version as seen by the user."""
     version = req.version or APP_VERSION
     from services.settings import get_user_preferences, upsert_user_preferences
-    prefs = await get_user_preferences(db, user.id)
+    # Locked: the portal and the appearance settings write to the same JSON.
+    prefs = await get_user_preferences(db, user.id, lock_row=True)
     prefs_data = json.loads(prefs.preferences) if prefs and prefs.preferences else {}
     prefs_data["changelog_seen_version"] = version
     await upsert_user_preferences(db, user.id, preferences=json.dumps(prefs_data))
@@ -280,7 +281,8 @@ async def mark_combined_seen(
 ):
     """Mark both the admin and portal versions as seen in a single call."""
     from services.settings import get_user_preferences, upsert_user_preferences
-    prefs = await get_user_preferences(db, user.id)
+    # Locked: the portal and the appearance settings write to the same JSON.
+    prefs = await get_user_preferences(db, user.id, lock_row=True)
     prefs_data = json.loads(prefs.preferences) if prefs and prefs.preferences else {}
 
     app_version = req.app_version or APP_VERSION
