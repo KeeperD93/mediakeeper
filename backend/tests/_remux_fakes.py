@@ -160,12 +160,8 @@ class RemuxBench(SimpleNamespace):
         assert self.state.refresh_calls == []
 
 
-def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
-    media_root = tmp_path / "local-media"
-    movie = media_root / "Films" / "movie.mkv"
-    movie.parent.mkdir(parents=True)
-    _write_tracks(movie, TRACKS)
-    state = RemuxState()
+def serve_movie(monkeypatch, media_root: Path, movie: Path, refresh_calls: list[str]) -> None:
+    """A media server that knows one movie, by a path of its own."""
 
     async def fake_cfg(_db):
         return ("http://emby.test", "token")
@@ -175,10 +171,10 @@ def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
 
     class FakeClient:
         async def get(self, url, params=None, headers=None, timeout=None):
-            return _FakeResponse(200, {"MediaSources": [{"Path": "/media/Films/movie.mkv"}]})
+            return _FakeResponse(200, {"MediaSources": [{"Path": f"/media/{movie.relative_to(media_root).as_posix()}"}]})
 
         async def post(self, url, headers=None, timeout=None):
-            state.refresh_calls.append(url)
+            refresh_calls.append(url)
             return _FakeResponse(204, {})
 
     monkeypatch.delenv("MEDIAKEEPER_PATH_ROOTS", raising=False)
@@ -186,6 +182,15 @@ def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
     monkeypatch.setattr("services.media_manager.get_categories", fake_get_categories)
     for module in (existing, remove):
         monkeypatch.setattr(module, "get_internal_client", lambda: FakeClient())
+
+
+def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
+    media_root = tmp_path / "local-media"
+    movie = media_root / "Films" / "movie.mkv"
+    movie.parent.mkdir(parents=True)
+    _write_tracks(movie, TRACKS)
+    state = RemuxState()
+    serve_movie(monkeypatch, media_root, movie, state.refresh_calls)
     install_subprocess_fakes(monkeypatch, state)
     wait_for_readers(monkeypatch)
     return RemuxBench(state=state, movie=movie, size=movie.stat().st_size)
