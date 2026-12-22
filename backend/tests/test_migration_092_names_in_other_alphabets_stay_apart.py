@@ -1,4 +1,4 @@
-"""Migration 094: the stored skeletons keep the letters no Latin one reads.
+"""Migration 092: the stored skeletons keep the letters no Latin one reads.
 
 Names of several alphabets, once from a database already sorted by 072 with the
 older skeletons, once from the published version, whose names 072 sorts first.
@@ -18,8 +18,8 @@ from services.portal.display_name_text import (
 )
 from tests._migration_helpers import alembic_db_at
 
-REVISION = "094_names_in_other_alphabets_stay_apart"
-PREVIOUS = "090_a_title_can_be_marked_adult_by_hand"
+REVISION = "092_names_in_other_alphabets_stay_apart"
+PREVIOUS = "091_help_what_notifies_you"
 # Names the older skeleton took for one another, by alphabet, then Latin ones.
 NAMES = [
     "\u041c\u0438\u0448\u0430", "\u041c\u0438\u043b\u0430", "\u0414\u0438\u043c\u0430",  # Misha, Mila, Dima

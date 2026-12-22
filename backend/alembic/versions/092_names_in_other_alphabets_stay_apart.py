@@ -13,8 +13,8 @@ puts the Latin letters and digits alone back, as the older code computes them.
 
 Offline (``--sql``), nothing renders: reading the names needs the rows.
 
-Revision ID: 094_names_in_other_alphabets_stay_apart
-Revises: 090_a_title_can_be_marked_adult_by_hand
+Revision ID: 092_names_in_other_alphabets_stay_apart
+Revises: 091_help_what_notifies_you
 Create Date: 2026-12-22
 """
 from collections.abc import Callable
@@ -22,8 +22,8 @@ from collections.abc import Callable
 import sqlalchemy as sa
 from alembic import context, op
 
-revision = "094_names_in_other_alphabets_stay_apart"
-down_revision = "090_a_title_can_be_marked_adult_by_hand"
+revision = "092_names_in_other_alphabets_stay_apart"
+down_revision = "091_help_what_notifies_you"
 branch_labels = None
 depends_on = None
 
