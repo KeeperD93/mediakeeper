@@ -80,7 +80,8 @@ for (const [width, height] of [
       expect(sent).toEqual([])
       await page.getByRole('dialog').getByRole('button', { name: 'Report', exact: true }).click()
 
-      await expect(page.getByText('Reported, waiting for review')).toBeVisible()
+      // The keyboard goes on from the words that replaced the button.
+      await expect(page.getByText('Reported, waiting for review')).toBeFocused()
       await expect(reportButton(page)).toHaveCount(0)
       expect(sent).toEqual([{ tmdb_id: 12345, media_type: 'movie' }])
 
@@ -99,6 +100,10 @@ for (const [width, height] of [
       await reportButton(page).click()
       await page.getByRole('dialog').getByRole('button', { name: 'Hide the title' }).click()
 
+      // Exact: the toast says nearly the same.
+      await expect(
+        page.getByText('Hidden from those who hide adult content', { exact: true }),
+      ).toBeFocused()
       await expect(reportButton(page)).toHaveCount(0)
       expect(sent).toHaveLength(1)
       await expect(page.getByRole('button', { name: 'Request', exact: true })).toBeEnabled()

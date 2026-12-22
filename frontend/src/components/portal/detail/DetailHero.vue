@@ -118,11 +118,7 @@
           </button>
         </div>
 
-        <ReportAdultButton
-          v-if="!media.is_adult"
-          :media="media"
-          @confirmed="$emit('adult-confirmed')"
-        />
+        <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
       </div>
     </div>
   </section>

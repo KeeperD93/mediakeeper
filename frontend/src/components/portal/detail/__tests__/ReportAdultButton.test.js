@@ -38,6 +38,7 @@ function mountButton(props = {}) {
   wrapper = mount(ReportAdultButton, {
     props: { media: FILM, ...props },
     global: { plugins: [i18n] },
+    attachTo: document.body,
   })
   return wrapper
 }
@@ -73,6 +74,7 @@ describe('ReportAdultButton — a member', () => {
     expect(h.showToast.mock.calls[0][1]).toBe(TOAST_TYPE.OK)
     expect(wrapper.find('button').exists()).toBe(false)
     expect(wrapper.text()).toBe('Signalé, en attente de vérification')
+    expect(document.activeElement).toBe(wrapper.element)
     expect(wrapper.emitted('confirmed')).toBeUndefined()
   })
 
@@ -114,6 +116,7 @@ describe('ReportAdultButton — a member', () => {
         TOAST_TYPE.ERR,
       )
       expect(wrapper.find('button').element.disabled).toBe(false)
+      expect(document.activeElement).toBe(wrapper.find('button').element)
     },
   )
 
@@ -127,6 +130,14 @@ describe('ReportAdultButton — a member', () => {
     finish({ status: 'received' })
     await flushPromises()
     expect(h.apiPost).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ReportAdultButton — a title already known as adult', () => {
+  it('has nothing to offer', () => {
+    mountButton({ media: { ...FILM, is_adult: true } })
+
+    expect(wrapper.text()).toBe('')
   })
 })
 
@@ -145,6 +156,9 @@ describe('ReportAdultButton — an admin', () => {
     expect(asked.message).toContain(undo)
     expect(asked.confirmLabel).toBe('Cacher le titre')
     expect(wrapper.emitted('confirmed')).toHaveLength(1)
+    await wrapper.setProps({ media: { ...FILM, is_adult: true } }) // what the page does
+    expect(wrapper.text()).toBe('Caché à ceux qui masquent les contenus adultes')
+    expect(document.activeElement).toBe(wrapper.element)
   })
 
   it('without the admin area, is told a title was already reviewed', async () => {

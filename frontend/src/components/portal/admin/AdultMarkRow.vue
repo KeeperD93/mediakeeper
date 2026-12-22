@@ -38,31 +38,25 @@
 
     <div class="amr-actions">
       <MkButton
-        v-if="!isConfirmed"
-        variant="success"
-        icon="check"
+        v-for="action in actions"
+        :key="action.status"
+        :variant="action.variant"
+        :icon="action.icon"
         class="amr-btn mk-touch-mobile"
         :disabled="busy"
-        @click="emit('decide', ADULT_MARK_STATUS.CONFIRMED)"
+        :aria-label="
+          t('portal.admin.adultMarks.actionOn', { action: action.label, title: mark.title })
+        "
+        @click="onDecide($event, action.status)"
       >
-        {{ t(`portal.admin.adultMarks.${isRejected ? 'confirmAnyway' : 'confirm'}`) }}
-      </MkButton>
-      <MkButton
-        v-if="!isRejected"
-        variant="ghost"
-        icon="x"
-        class="amr-btn mk-touch-mobile"
-        :disabled="busy"
-        @click="emit('decide', ADULT_MARK_STATUS.REJECTED)"
-      >
-        {{ t(`portal.admin.adultMarks.${isConfirmed ? 'undo' : 'reject'}`) }}
+        {{ action.label }}
       </MkButton>
     </div>
   </li>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ExternalLink, Film } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -81,6 +75,39 @@ const { t, locale } = useI18n()
 
 const isConfirmed = computed(() => props.mark.status === ADULT_MARK_STATUS.CONFIRMED)
 const isRejected = computed(() => props.mark.status === ADULT_MARK_STATUS.REJECTED)
+
+const actions = computed(() => {
+  const label = key => t(`portal.admin.adultMarks.${key}`)
+  const confirm = {
+    status: ADULT_MARK_STATUS.CONFIRMED,
+    variant: 'success',
+    icon: 'check',
+    label: label(isRejected.value ? 'confirmAnyway' : 'confirm'),
+  }
+  const reject = {
+    status: ADULT_MARK_STATUS.REJECTED,
+    variant: 'ghost',
+    icon: 'x',
+    label: label(isConfirmed.value ? 'undo' : 'reject'),
+  }
+  if (isConfirmed.value) return [reject]
+  return isRejected.value ? [confirm] : [confirm, reject]
+})
+
+// Disabled while the server answers, the button loses the focus: a refusal gives it
+// back. A row that is gone hands it over to its neighbour (AdminAdultMarks).
+let pressed = null
+function onDecide(event, status) {
+  pressed = event.currentTarget
+  emit('decide', status)
+}
+watch(
+  () => props.busy,
+  busy => {
+    if (!busy && document.activeElement === document.body) pressed?.focus()
+  },
+  { flush: 'post' },
+)
 
 const reporters = computed(() => new Intl.ListFormat(locale.value).format(props.mark.reporters))
 

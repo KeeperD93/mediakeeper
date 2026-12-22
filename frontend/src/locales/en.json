@@ -4739,6 +4739,7 @@
         "reject": "Reject",
         "undo": "Undo the confirmation",
         "confirmAnyway": "Confirm anyway",
+        "actionOn": "{action}: \"{title}\"",
         "nowHidden": "\"{title}\" is hidden.",
         "nowVisible": "\"{title}\" is visible.",
         "errors": {
@@ -5054,6 +5055,7 @@
         "action": "Report as adult",
         "waiting": "Reported, waiting for review",
         "reviewed": "Already reviewed by the administrator",
+        "hidden": "Hidden from those who hide adult content",
         "confirm": {
           "title": "Report this title as adult?",
           "member": "The administrator will review \"{title}\". If they confirm, it will be hidden from everyone who hides adult content.",

@@ -44,7 +44,7 @@ let wrapper
 async function mountWith(items) {
   h.apiGet.mockResolvedValue({ items })
   const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr, en } })
-  wrapper = mount(AdminAdultMarks, { global: { plugins: [i18n] } })
+  wrapper = mount(AdminAdultMarks, { global: { plugins: [i18n] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -109,7 +109,7 @@ describe('AdminAdultMarks — list', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     h.apiGet.mockRejectedValueOnce(new Error('http_500'))
     const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr, en } })
-    wrapper = mount(AdminAdultMarks, { global: { plugins: [i18n] } })
+    wrapper = mount(AdminAdultMarks, { global: { plugins: [i18n] }, attachTo: document.body })
     await flushPromises()
     expect(rows()).toHaveLength(0)
 
@@ -198,6 +198,51 @@ describe('AdminAdultMarks — decisions', () => {
     expect(labels()).toEqual(['Valider quand même'])
   })
 
+  it('names the title in each button, after the words shown on it', async () => {
+    await mountWith([mark()])
+    const names = () =>
+      rows()[0]
+        .findAll('button')
+        .map(b => b.attributes('aria-label'))
+    expect(names()).toEqual(['Valider : « Test Movie »', 'Refuser : « Test Movie »'])
+    await openTab('Validés', [mark({ status: 'confirmed' })])
+    expect(names()).toEqual(['Annuler la validation : « Test Movie »'])
+    await openTab('Refusés', [mark({ status: 'rejected' })])
+    expect(names()).toEqual(['Valider quand même : « Test Movie »'])
+  })
+
+  it('hands the focus over to the next row, then to the tab', async () => {
+    await mountWith([mark(), mark({ id: 2, title: 'Second' }), mark({ id: 3, title: 'Third' })])
+    const decideOn = async index => {
+      const target = rows()[index].find('button')
+      target.element.focus()
+      await target.trigger('click')
+      await flushPromises()
+    }
+    const focused = () => document.activeElement.getAttribute('aria-label')
+
+    await decideOn(1)
+    expect(focused()).toBe('Valider : « Third »')
+    await decideOn(1)
+    expect(focused()).toBe('Valider : « Test Movie »')
+    await decideOn(0)
+    expect(document.activeElement).toBe(wrapper.find('.mk-tab.active').element)
+  })
+
+  it('says who decided and when, on both reviewed tabs', async () => {
+    const reviewed = { reviewer: 'Bob', reviewed_at: '2026-01-03T10:00:00Z' }
+    const lines = () =>
+      rows()[0]
+        .findAll('.amr-who')
+        .map(line => line.text())
+    await mountWith([mark()])
+    expect(lines()).toEqual(['Signalé par Alice le 02/01/2026'])
+    await openTab('Validés', [mark({ status: 'confirmed', ...reviewed })])
+    expect(lines()).toEqual(['Signalé par Alice le 02/01/2026', 'Validé par Bob le 03/01/2026'])
+    await openTab('Refusés', [mark({ status: 'rejected', ...reviewed })])
+    expect(lines()[1]).toBe('Refusé par Bob le 03/01/2026')
+  })
+
   it('freezes the row being decided, not its neighbours', async () => {
     let finish
     h.apiPatch.mockImplementation(() => new Promise(resolve => (finish = resolve)))
@@ -238,5 +283,6 @@ describe('AdminAdultMarks — decisions', () => {
     expect(h.apiGet).toHaveBeenCalledTimes(loads)
     expect(rows()).toHaveLength(1)
     expect(button('Valider').element.disabled).toBe(false)
+    if (code === 'http_500') expect(document.activeElement).toBe(button('Valider').element)
   })
 })

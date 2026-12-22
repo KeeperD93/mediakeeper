@@ -1,5 +1,5 @@
 <template>
-  <div class="aam-wrap">
+  <div ref="wrapRef" class="aam-wrap">
     <p class="aam-intro">{{ t('portal.admin.adultMarks.intro') }}</p>
 
     <TabStrip :model-value="tab" :tabs="tabs" @update:model-value="switchTab" />
@@ -15,18 +15,18 @@
 
     <ul v-else class="aam-list">
       <AdultMarkRow
-        v-for="mark in marks"
+        v-for="(mark, index) in marks"
         :key="mark.id"
         :mark="mark"
         :busy="isBusy(mark.id)"
-        @decide="status => decide(mark, status)"
+        @decide="status => onDecide(mark, status, index)"
       />
     </ul>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ShieldCheck } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -55,6 +55,19 @@ const tabs = computed(() =>
   })),
 )
 const emptyLabel = computed(() => t(`portal.admin.adultMarks.${LABEL_KEYS[tab.value].empty}`))
+
+// The row decided on leaves the list, and the focus with it: the next row takes it,
+// or the tab once the list is empty.
+const wrapRef = ref(null)
+async function onDecide(mark, status, index) {
+  await decide(mark, status)
+  await nextTick()
+  if (marks.value.some(m => m.id === mark.id) || document.activeElement !== document.body) return
+  const rows = wrapRef.value.querySelectorAll('.amr-row')
+  const next = rows[Math.min(index, rows.length - 1)]?.querySelector('button')
+  const place = next ?? wrapRef.value.querySelector('[role="tab"][aria-selected="true"]')
+  place.focus()
+}
 
 onMounted(() => {
   load()
