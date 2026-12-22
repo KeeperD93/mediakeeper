@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.daily_digest import EXPIRY_WARNING_DAYS
@@ -23,6 +23,7 @@ from constants.security import SIGN_IN_SCOPES
 from core.account_names import fold_account_name
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
+from core.datetimes import assume_utc
 from models.portal.account_sign_in import AccountSignIn
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
@@ -70,7 +71,7 @@ def _device(agent: str | None) -> str:
     return device_label(agent) or ""
 
 
-async def _known(db: AsyncSession, user_id: int) -> set[tuple[str, str]]:
+async def _known(db: AsyncSession, user_id: int) -> set[tuple[str, str | None]]:
     """The names and devices this account signed in with."""
     rows = await db.execute(
         select(AccountSignIn.name, AccountSignIn.device).where(AccountSignIn.user_id == user_id)
@@ -132,18 +133,38 @@ async def tell_of_new_device(
     return is_new
 
 
+async def forget_devices(db: AsyncSession, user: User) -> None:
+    """Every device is a stranger again: one of them may be why the password was reset.
+
+    A row without any stays behind, for the next sign-in to differ from: with
+    nothing at all it would pass for the account's first, or be looked up in the log.
+    """
+    await db.execute(delete(AccountSignIn).where(AccountSignIn.user_id == user.id))
+    db.add(AccountSignIn(user_id=user.id, name=user.username.lower(), device=None))
+
+
 async def _owners_of(db: AsyncSession, name: str) -> list[int]:
     """The live accounts a sign-in under ``name`` would open: those that carry it,
-    and those that signed in with it, the media server knowing them by it."""
-    accounts = await db.execute(select(User.id, User.username).where(ACTIVE_ACCOUNT))
+    and those that signed in with it, the media server knowing them by it. A name
+    used before the account that carries it even existed has changed hands since."""
+    accounts = await db.execute(
+        select(User.id, User.username, User.created_at).where(ACTIVE_ACCOUNT)
+    )
     folded = fold_account_name(name)
-    carry_it = {user_id for user_id, username in accounts if fold_account_name(username) == folded}
-    used_it = await db.scalars(
-        select(AccountSignIn.user_id)
+    carry_it = {
+        user_id: assume_utc(created_at) for user_id, username, created_at in accounts
+        if fold_account_name(username) == folded
+    }
+    taken_at = max((at for at in carry_it.values() if at), default=None)
+    uses = await db.execute(
+        select(AccountSignIn.user_id, AccountSignIn.first_seen_at)
         .join(User, User.id == AccountSignIn.user_id)
         .where(AccountSignIn.name == name, ACTIVE_ACCOUNT)
     )
-    return sorted(carry_it | set(used_it))
+    used_it = {
+        user_id for user_id, seen_at in uses if not taken_at or assume_utc(seen_at) >= taken_at
+    }
+    return sorted(carry_it.keys() | used_it)
 
 
 async def tell_of_refused_tries(db: AsyncSession, name: str) -> bool:

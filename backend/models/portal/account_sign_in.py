@@ -26,8 +26,9 @@ class AccountSignIn(Base):
     )
     # As typed, lower-cased: the media server may know the account by another name.
     name = Column(String(100), nullable=False, index=True)
-    # Empty for a browser nothing names.
-    device = Column(String(120), nullable=False)
+    # Empty for a browser nothing names. None on the one row that stands for every
+    # device forgotten when the administration reset the password.
+    device = Column(String(120), nullable=True)
     first_seen_at = Column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False,
     )

@@ -135,6 +135,30 @@ async def test_an_account_the_media_server_renamed_is_found_by_the_name_it_signs
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("renamed_first", [True, False], ids=["given-up", "taken-over"])
+async def test_a_name_that_changed_hands_tells_whoever_it_opens(
+    client, db_session, member, renamed_first
+):
+    """The media server knew the member as "new-name" either before that name went to an
+    account of its own, or after that account was renamed there in its turn."""
+    if not renamed_first:
+        other = await add_member(db_session, "new-name", emby_id="emby-id-b")
+    with media_server(ACCEPTED):
+        assert (await sign_in(client, "new-name")).status_code == 200
+        await settle()
+    limiter.reset()
+    if renamed_first:
+        other = await add_member(db_session, "new-name", emby_id="emby-id-b")
+
+    await _wrong_tries(client, FAIL_BLOCK_THRESHOLD, name="new-name")
+
+    # Nothing here says that the second one was renamed: better two told than none.
+    assert {n.user_id for n in await told(db_session, NOTIF_SIGN_IN_REFUSED)} == (
+        {other.id} if renamed_first else {member.id, other.id}
+    )
+
+
+@pytest.mark.asyncio
 async def test_a_closed_account_is_told_nothing(db_session, make_user):
     closed = await make_user("alice")
     closed.is_active = False

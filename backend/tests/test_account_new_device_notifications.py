@@ -7,8 +7,11 @@ from constants.notifications import NOTIF_NEW_DEVICE
 from models.user import User
 from services.portal import account_notifications
 from services.portal.account_notifications import tell_of_new_device
+from services.portal.admin_users_security import reset_local_password
+from services.portal.gdpr import _collect_full_user_data
 from services.security import record_failure, record_success
 from tests._detached_notices_helpers import let_them_run, settle, told
+from tests._portal_profile_helpers import make_portal_user
 from tests._signin_media_server_helpers import (
     ACCEPTED,
     add_member,
@@ -156,6 +159,28 @@ async def test_a_dormant_account_whose_log_was_emptied_still_hears_of_an_intrude
     # The intruder's, and not the one its owner always used.
     rows = await told(db_session, NOTIF_NEW_DEVICE)
     assert [(n.user_id, n.payload["device"]) for n in rows] == [(member.id, "Firefox · Linux")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kept", [True, False], ids=["devices-known", "only-in-the-log"])
+async def test_every_device_is_told_again_after_the_administration_reset_the_password(
+    db_session, admin_user, kept
+):
+    alice, profile = await make_portal_user(db_session, username="alice", emby_user_id=None)
+    profile.source = "local"
+    # The owner's, then the intruder's the password was reset for.
+    for agent in (CHROME, FIREFOX):
+        if kept:
+            await _signs_in(db_session, alice, agent)
+        else:
+            await record_success(db_session, HOME, "alice", "portal", agent)
+
+    await reset_local_password(db_session, profile, alice, admin_user_id=admin_user.id)
+
+    # What stands for the forgotten ones is no device they signed in with.
+    assert (await _collect_full_user_data(db_session, alice, profile))["account_sign_ins"] == []
+    assert [await _signs_in(db_session, alice, agent) for agent in (FIREFOX, CHROME)] == [True, True]
+    assert [await _signs_in(db_session, alice, agent) for agent in (FIREFOX, CHROME)] == [False, False]
 
 
 @pytest.mark.asyncio

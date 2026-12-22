@@ -105,9 +105,11 @@ def test_the_pause_days_stay_with_the_watch_history():
 
 
 def test_every_mark_of_what_was_announced_survives_a_restore():
-    """Add a mark to the notification constants, and this asks for its place here."""
+    """Add a mark to the notification constants, whatever its name, and this asks for its
+    place here: a dot is what tells the key of a setting from the slugs around it."""
     marks = {
-        value for name, value in vars(notification_constants).items() if name.endswith("_SETTING")
+        value for name, value in vars(notification_constants).items()
+        if not name.startswith("_") and isinstance(value, str) and "." in value
     }
 
     assert len(marks) >= 5

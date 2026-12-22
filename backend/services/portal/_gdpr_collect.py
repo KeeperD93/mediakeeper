@@ -301,7 +301,9 @@ async def collect_full_user_data(
     out["account_sign_ins"] = [
         {"name": s.name, "device": s.device, "first_seen_at": _iso(s.first_seen_at)}
         for s in await db.scalars(
-            select(AccountSignIn).where(AccountSignIn.user_id == uid).order_by(AccountSignIn.id)
+            select(AccountSignIn)
+            .where(AccountSignIn.user_id == uid, AccountSignIn.device.is_not(None))
+            .order_by(AccountSignIn.id)
         )
     ]
 

@@ -6,7 +6,8 @@ holds the name typed and not the account, the administrator empties it, and a
 member the media server renamed signs in under a name no account carries.
 
 One row per account, name and device, without any address. It starts empty:
-the first sign-in of each account fills it from what the log still says.
+the first sign-in of each account fills it from what the log still says. A row
+without a device stands for all those a password reset made strangers again.
 
 Revision ID: 089_an_account_remembers_how_it_signs_in
 Revises: 088_a_slow_device_is_set_aside
@@ -31,7 +32,7 @@ def upgrade() -> None:
             "user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
         ),
         sa.Column("name", sa.String(100), nullable=False),
-        sa.Column("device", sa.String(120), nullable=False),
+        sa.Column("device", sa.String(120), nullable=True),
         sa.Column("first_seen_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("user_id", "name", "device", name="uq_account_sign_ins"),
     )
