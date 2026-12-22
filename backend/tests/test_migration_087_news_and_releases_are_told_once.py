@@ -69,13 +69,19 @@ def test_a_new_instance_is_given_none(alembic_db):
     assert _version(engine) is None
 
 
-def test_downgrade_takes_both_marks_back_out(alembic_db):
+def test_an_instance_that_holds_a_version_keeps_it(alembic_db):
+    """Going down and up again must neither break nor announce a version twice."""
     cfg, engine = alembic_db
     _add_an_account(engine)
     command.upgrade(cfg, REVISION)
+    with engine.begin() as conn:
+        conn.execute(sa.text(
+            "UPDATE settings SET value = '1.2.3' WHERE key = 'portal.announced_version'"
+        ))
 
     command.downgrade(cfg, PREVIOUS)
-
     engine.dispose()
     assert "announced_at" not in {c["name"] for c in sa.inspect(engine).get_columns("news")}
-    assert _version(engine) is None
+    command.upgrade(cfg, REVISION)
+
+    assert _version(engine) == "1.2.3"

@@ -13,7 +13,9 @@ later is left empty, its turn still to come.
 The version last announced is a setting. An instance that already has accounts
 is given the release before the one this migration ships in, so that its members
 hear about the version bringing it. A new instance is given nothing, which is
-how it is recognised.
+how it is recognised. One that already holds the setting keeps it: it says how
+far the members were told, and going back through here does not change that. For
+the same reason the downgrade leaves it behind, where nothing reads it.
 
 Revision ID: 087_news_and_releases_are_told_once
 Revises: 086_an_event_remembers_the_start_it_announced
@@ -60,11 +62,13 @@ def upgrade() -> None:
                 sa.literal(VERSION_KEY, literal_execute=True),
                 sa.literal(PREVIOUS_RELEASE, literal_execute=True),
                 sa.func.now(),
-            ).where(sa.exists(sa.select(_users.c.id))),
+            ).where(
+                sa.exists(sa.select(_users.c.id)),
+                ~sa.exists(sa.select(_settings.c.key).where(_settings.c.key == VERSION_KEY)),
+            ),
         )
     )
 
 
 def downgrade() -> None:
-    op.execute(_settings.delete().where(_settings.c.key == VERSION_KEY))
     op.drop_column(TABLE, COLUMN)
