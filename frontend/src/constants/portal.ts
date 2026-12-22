@@ -14,6 +14,15 @@ export const PORTAL_TAB = Object.freeze({
   TICKET_DETAIL: 'portal-ticket-detail',
   REQUESTS: 'portal-requests',
   LISTS: 'portal-lists',
+  LEADERBOARD: 'portal-leaderboard',
+  ROOM: 'portal-rooms',
+  MEDIA_DETAIL: 'portal-media-detail',
+  CATEGORY: 'portal-category',
+} as const)
+
+/** Browse page a category route reads, as its `:type` parameter. */
+export const PORTAL_CATEGORY = Object.freeze({
+  RECENTLY_ADDED: 'recently-added',
 } as const)
 
 export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]

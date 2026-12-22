@@ -78,13 +78,14 @@ import { useFocusTrap } from '@/composables/useFocusTrap'
 import EventDetailModal from './EventDetailModal.vue'
 import PortalLoadMore from './PortalLoadMore.vue'
 import { NOTIF_TYPE } from '@/constants/notifications'
-import { PORTAL_TAB } from '@/constants/portal'
+import { PORTAL_CATEGORY, PORTAL_TAB } from '@/constants/portal'
 import {
   iconComponentForNotification,
   labelForNotification,
   timeAgoForNotification,
 } from '@/utils/portal/notificationLabel'
 import { Bell } from 'lucide-vue-next'
+import '@/assets/styles/portal/notification-bell.css'
 
 const router = useRouter()
 
@@ -172,12 +173,13 @@ async function onClick(n) {
   if (
     n.type === NOTIF_TYPE.REQUEST_APPROVED ||
     n.type === NOTIF_TYPE.REQUEST_AVAILABLE ||
-    n.type === NOTIF_TYPE.REQUEST_REJECTED
+    n.type === NOTIF_TYPE.REQUEST_REJECTED ||
+    n.type === NOTIF_TYPE.REQUEST_SEASON_AVAILABLE
   ) {
     if (p.tmdb_id && p.media_type) {
       close()
       router.push({
-        name: 'portal-media-detail',
+        name: PORTAL_TAB.MEDIA_DETAIL,
         params: { type: p.media_type, id: p.tmdb_id },
       })
     }
@@ -203,13 +205,56 @@ async function onClick(n) {
     router.push({ name: PORTAL_TAB.LISTS })
     return
   }
+  // A title of theirs that landed opens its own page; a batch of them, the
+  // lists it came from.
+  if (n.type === NOTIF_TYPE.LIST_ITEM_AVAILABLE) {
+    close()
+    router.push(
+      p.tmdb_id && p.media_type
+        ? { name: PORTAL_TAB.MEDIA_DETAIL, params: { type: p.media_type, id: p.tmdb_id } }
+        : { name: PORTAL_TAB.LISTS },
+    )
+    return
+  }
+  // Genre arrivals open the browse page that lists what the library just got.
+  if (n.type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) {
+    close()
+    router.push({
+      name: PORTAL_TAB.CATEGORY,
+      params: { type: PORTAL_CATEGORY.RECENTLY_ADDED },
+    })
+    return
+  }
+  // Progression notifs open the member's own profile, where the trophy wall
+  // and the level bar live; neither has a page of its own to deep-link to.
+  if (
+    n.type === NOTIF_TYPE.ACHIEVEMENT_UNLOCKED ||
+    n.type === NOTIF_TYPE.LEVEL_UP ||
+    n.type === NOTIF_TYPE.STREAK_AT_RISK
+  ) {
+    close()
+    router.push({ name: PORTAL_TAB.ME })
+    return
+  }
+  // Ranking notifs open the leaderboard, where the standing they speak of is.
+  if (n.type === NOTIF_TYPE.LEADERBOARD_TOP3 || n.type === NOTIF_TYPE.LEADERBOARD_MONTH) {
+    close()
+    router.push({ name: PORTAL_TAB.LEADERBOARD })
+    return
+  }
+  // A running boost is told in full by today's digest, on the home page.
+  if (n.type === NOTIF_TYPE.XP_BOOST_STARTED) {
+    close()
+    router.push({ name: PORTAL_TAB.HOME })
+    return
+  }
   const eid = p.event_id
   if (!eid) return
   // Room-open notif jumps directly to the cinema room. Everything
   // else opens the detail modal.
   if (n.type === NOTIF_TYPE.EVENT_ROOM_OPEN) {
     close()
-    router.push({ name: 'portal-rooms', params: { id: eid } })
+    router.push({ name: PORTAL_TAB.ROOM, params: { id: eid } })
     return
   }
   detailEventId.value = eid
@@ -240,158 +285,3 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', onResize)
 })
 </script>
-
-<style scoped>
-.pt-bell-wrap {
-  position: relative;
-  display: inline-block;
-}
-
-/* The button carries class="pt-nav-icon pt-bell"; the shell (size,
-   radius, border, background, hover) comes from .pt-nav-icon. This
-   file only declares bell-specific extras (badge, popup, shade). */
-.pt-bell {
-  position: relative;
-}
-
-.pt-bell-badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--portal-color-error);
-  color: var(--portal-text-primary);
-  font-size: var(--portal-text-2xs);
-  font-weight: var(--portal-font-extrabold);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--portal-panel-bg);
-}
-
-.pt-bell-shade {
-  position: fixed;
-  inset: 0;
-  z-index: 8800;
-}
-
-.pt-bell-popup {
-  position: fixed;
-  top: 70px;
-  right: clamp(0.5rem, 4%, 2rem);
-  width: clamp(280px, 90vw, 380px);
-  max-height: 70vh;
-  background: var(--portal-panel-bg);
-  border: 1px solid var(--portal-border-strong);
-  border-radius: var(--radius-card);
-  box-shadow: 0 24px 60px rgb(0, 0, 0, 0.6);
-  color: var(--portal-text-primary);
-  z-index: 8900;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  backdrop-filter: var(--portal-blur-lg);
-  -webkit-backdrop-filter: var(--portal-blur-lg);
-}
-@media (max-width: 640px) {
-  /* Lock the panel to both viewport edges so it never gets clipped by
-     a button-anchored ``right`` offset. The JS positioner skips its
-     inline style at this breakpoint, leaving these rules in charge. */
-  .pt-bell-popup {
-    top: var(--portal-topbar-height, 64px);
-    right: 12px;
-    left: 12px;
-    width: auto;
-    max-width: calc(100vw - 24px);
-    max-height: calc(100vh - var(--portal-topbar-height, 64px) - 24px);
-  }
-}
-.pt-bell-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--portal-border-default);
-}
-.pt-bell-head h3 {
-  font-size: var(--portal-text-base);
-  font-weight: var(--portal-font-extrabold);
-}
-.pt-bell-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.4rem;
-}
-.pt-bell-empty {
-  padding: 1.5rem 1rem;
-  text-align: center;
-  color: rgb(255, 255, 255, 0.45);
-  font-size: var(--portal-text-sm);
-}
-.pt-bell-item {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.7rem 0.75rem;
-  border: none;
-  background: transparent;
-  color: var(--portal-text-primary);
-  cursor: pointer;
-  text-align: left;
-  border-radius: var(--radius-btn);
-  transition: background var(--portal-dur-fast);
-}
-.pt-bell-item:hover {
-  background: var(--portal-surface-3);
-}
-.pt-bell-item--unread {
-  background: rgb(var(--accent-rgb), 0.12);
-}
-.pt-bell-item--unread:hover {
-  background: rgb(var(--accent-rgb), 0.2);
-}
-.pt-bell-icon {
-  flex-shrink: 0;
-  color: var(--portal-text-secondary);
-  margin-top: 2px;
-}
-.pt-bell-body {
-  flex: 1;
-  min-width: 0;
-}
-.pt-bell-text {
-  font-size: var(--portal-text-sm);
-  line-height: 1.35;
-  color: var(--portal-text-primary);
-  /* stylelint-disable-next-line declaration-property-value-keyword-no-deprecated -- non-standard but widely supported; behaviour differs from overflow-wrap: break-word on CJK */
-  word-break: break-word;
-}
-.pt-bell-time {
-  font-size: var(--portal-text-2xs);
-  color: rgb(255, 255, 255, 0.45);
-  margin-top: 0.2rem;
-}
-
-.pt-bell-pop-enter-active,
-.pt-bell-pop-leave-active {
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-}
-.pt-bell-pop-enter-from,
-.pt-bell-pop-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .pt-bell-pop-enter-active,
-  .pt-bell-pop-leave-active {
-    transition: none;
-  }
-}
-</style>

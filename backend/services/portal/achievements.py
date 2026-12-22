@@ -50,6 +50,7 @@ from services.portal.exclusions import (
     get_exclusion_filters,
     get_pause_event_exclusion_filters,
 )
+from services.portal.progress_notifications import notify_unlocks
 from services.portal.xp import account_earns
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
@@ -184,6 +185,11 @@ async def check_all_achievements(
     unlocked_ids = {ach_id for ach_id, ua in ua_map.items() if ua.unlocked}
     common_kwargs["unlocked_ids"] = unlocked_ids
     await _safe_pass("meta", check_meta(db, **common_kwargs))
+
+    # Told about once the passes are over: a trophy unlocked by one pass can
+    # be the threshold of a meta trophy in the next, and both belong on the
+    # bell. Read from the rows, so a run that broke earlier catches up here.
+    await notify_unlocks(db, user_id, ua_map, {a.id: a.name_key for a in all_achs})
 
     await db.commit()
     return unlocks

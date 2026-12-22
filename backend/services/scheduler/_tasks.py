@@ -1,19 +1,22 @@
 """Task definitions — label, default interval, handler."""
 from ._handlers import (
     _handler_backup,
-    _handler_clear_image_cache,
     _handler_cleanup_available_requests,
+    _handler_clear_image_cache,
     _handler_duplicates,
     _handler_emby_full_scan,
     _handler_emby_recent_scan,
     _handler_emby_refresh,
+    _handler_event_room_opening,
     _handler_expire_users,
     _handler_feedback_purge,
     _handler_fulfill_requests,
     _handler_gdpr_purge,
     _handler_healthcheck,
+    _handler_library_notifications,
     _handler_log_cleanup,
     _handler_notifications,
+    _handler_progress_notifications,
     _handler_quota_recompute,
     _handler_subtitle_auto,
     _handler_watchlist,
@@ -162,6 +165,33 @@ TASK_DEFINITIONS: dict[str, dict] = {
         # the monotonic timer. A manual "Run Now" force-run bypasses it.
         "daily_cadence": True,
         "description": "scheduler.quota_auto_recompute",
+    },
+    "progress_notifications": {
+        "label":       "Progression notifications",
+        "label_key":   "scheduler.tasks.progress_notifications",
+        "default_sec": 3600,    # Hourly: a boost that opens at noon is news
+                                # at noon, not at the next midnight.
+        "default_on":  True,
+        "handler":     _handler_progress_notifications,
+        "description": "scheduler.progress_notifications",
+    },
+    "library_notifications": {
+        "label":       "Library arrival notifications",
+        "label_key":   "scheduler.tasks.library_notifications",
+        "default_sec": 300,     # 5 min, the pace of the recent Emby scan that
+                                # indexes new titles: nothing to read faster.
+        "default_on":  True,
+        "handler":     _handler_library_notifications,
+        "description": "scheduler.library_notifications",
+    },
+    "event_room_opening": {
+        "label":       "Movie night reminders",
+        "label_key":   "scheduler.tasks.event_room_opening",
+        "default_sec": 60,      # Every minute: the reminder is due at a set
+                                # time, a quarter of an hour before the start.
+        "default_on":  True,
+        "handler":     _handler_event_room_opening,
+        "description": "scheduler.event_room_opening",
     },
     "clear_image_cache": {
         "label":       "Clear image cache",

@@ -2,21 +2,27 @@
 Notifications service — universal bell for the Portal module.
 
 Used by the events flow (invitation, accepted, declined, cancelled,
-modified, removed, room_open, reminder) and by requests, tickets and lists
-(request_approved, request_available, request_rejected, ticket_replied, …).
+modified, removed) and by requests, tickets and lists (request_approved,
+request_available, request_rejected, ticket_replied, …).
 
 Writing a notification here is also what sends it to the person's phone or
 browser: ``queue_for_devices`` is the single graft point of the push chain, and
 it keeps to the types wired for it.
+
+It is the gate as well: a reader who turned a situation off gets no row and no
+message for it, the choice being read once per notification
+(``services.portal.notification_prefs``).
 """
 import logging
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select, func, update, delete
+
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.event import MKNotification
 from services.portal.media_title_localize import localize_titles
+from services.portal.notification_prefs import readers_of
 from services.portal.push import queue_for_devices
 
 logger = logging.getLogger("mediakeeper.portal.notifications")
@@ -34,12 +40,15 @@ async def create(
     user_id: int,
     notif_type: str,
     payload: dict | None = None,
-) -> MKNotification:
+) -> MKNotification | None:
     """
     Push a new notification onto a user's bell. Returns the persisted
     row so callers can broadcast it via WebSocket if they want a
-    realtime push as well.
+    realtime push as well, or ``None`` when this reader turned the
+    situation off — then nothing is written and nothing is sent.
     """
+    if not await readers_of(db, [user_id], notif_type):
+        return None
     n = MKNotification(
         user_id=user_id,
         type=notif_type,
@@ -60,7 +69,14 @@ async def create_many(
     notif_type: str,
     payload: dict | None = None,
 ) -> int:
-    """Bulk insert. Used for public events that notify everyone."""
+    """Bulk insert. Used for public events that notify everyone.
+
+    Returns how many rows were written: the readers who turned the situation
+    off are left out, so the count can be lower than the list handed over.
+    """
+    if not user_ids:
+        return 0
+    user_ids = await readers_of(db, user_ids, notif_type)
     if not user_ids:
         return 0
     rows = [

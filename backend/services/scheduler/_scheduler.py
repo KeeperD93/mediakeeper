@@ -24,8 +24,9 @@ class Scheduler:
     - If the interval changes, the loop adapts on the next cycle
     """
 
-    # Lightweight tasks excluded from the sequential queue
-    _LIGHTWEIGHT_TASKS = {"notifications", "log_cleanup"}
+    # Lightweight tasks excluded from the sequential queue: a movie night
+    # reminder held behind a long scan would come after the start.
+    _LIGHTWEIGHT_TASKS = {"notifications", "log_cleanup", "event_room_opening"}
 
     # Retry delays after a failed run: one step per consecutive failure,
     # holding on the last. Catches up a short outage without hammering.

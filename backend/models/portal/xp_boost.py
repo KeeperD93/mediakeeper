@@ -28,5 +28,8 @@ class XpBoostEvent(Base):
     # migration.
     title_criteria = Column(JSON, nullable=True)
     enabled = Column(Boolean, nullable=False, default=True)
+    # When the bell told the members this boost had started; empty until then,
+    # so the check that spots an open window announces it once (migration 084).
+    announced_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -16,7 +16,12 @@ from services.portal.admin_users_lifecycle import soft_delete_user
 from services.portal.gdpr import _collect_full_user_data
 from services.settings import set_setting
 from tests._portal_profile_helpers import PORTAL_COOKIE, portal_token
-from tests._signin_media_server_helpers import ACCEPTED, add_member, media_server, sign_in
+from tests._signin_media_server_helpers import (
+    ACCEPTED,
+    add_member,
+    media_server,
+    sign_in,
+)
 
 # The name's comparison forms only restate the exported display name.
 PROFILE_LEFT_OUT = {
@@ -36,6 +41,10 @@ TABLES_NOT_EXPORTED_YET = {
     # encrypt what we send it. The person reads their devices in their own
     # settings, which is more use than those keys in a downloadable file.
     "push_subscriptions",
+    # Held back with the notifications themselves: choices about rows that are
+    # not exported would say little on their own, and the person reads and
+    # changes them in their own settings.
+    "user_notification_settings",
 }
 # Only ever point at the admin who acted, never at the person the row is about.
 TABLES_NAMING_THE_ADMIN = {"security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist"}

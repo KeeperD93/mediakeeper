@@ -19,7 +19,7 @@ from core.database import AsyncSessionLocal
 from models.portal.profile import UserProfile
 from services.portal.admin_settings import get_portal_flag
 from services.portal.push._keys import VapidKeys, read_keys
-from services.portal.push._messages import is_pushed, payload_for
+from services.portal.push._messages import is_pushed, payload_for, seconds_left
 from services.portal.push._send import send_to_device
 from services.portal.push._store import (
     devices_of,
@@ -47,8 +47,7 @@ class _Queued:
 def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) -> None:
     """Send this notification to the account's devices once ``db`` commits.
 
-    Does nothing for a type no device is told about, which is every type but
-    the one wired so far.
+    Does nothing for a type no device is told about.
     """
     if not is_pushed(kind):
         return
@@ -141,11 +140,17 @@ async def _deliver_one(db: AsyncSession, item: _Queued, keys: VapidKeys) -> None
         logger.warning("[PUSH] A %s notification carries too little to be sent", item.kind)
         return
 
+    expires_in = seconds_left(item.kind, item.payload)
+    if expires_in is not None and expires_in <= 0:
+        return
     # Read the columns before any write below, and send side by side: one slow
     # push service must not hold the others behind its own timeout.
     boxes = [(d.endpoint, d.p256dh, d.auth) for d in devices]
     outcomes = await asyncio.gather(*(
-        send_to_device(endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys)
+        send_to_device(
+            endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys,
+            expires_in=expires_in,
+        )
         for endpoint, p256dh, auth in boxes
     ))
 

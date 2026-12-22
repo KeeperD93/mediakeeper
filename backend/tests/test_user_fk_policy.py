@@ -21,7 +21,6 @@ from __future__ import annotations
 import models  # noqa: F401  # ensure every model module is registered
 from models.base import Base
 
-
 # (table, column) → expected ondelete clause (upper-case).
 #
 # Add a new entry here whenever a model gains a ``ForeignKey('users.id')``.
@@ -66,6 +65,7 @@ _EXPECTED: dict[tuple[str, str], str] = {
     ("release_reminders",        "user_id"): "CASCADE",
     ("news_reads",               "user_id"): "CASCADE",
     ("push_subscriptions",       "user_id"): "CASCADE",
+    ("user_notification_settings", "user_id"): "CASCADE",
 }
 
 

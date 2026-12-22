@@ -94,11 +94,11 @@ async def test_series_follow_the_episode_rule(db_session, monkeypatch, served, e
     rid = await _request(db_session, uid, "approved", media_type="tv")
     await _in_emby(db_session, "tv")
 
-    async def fake_served(db, req, series_ids, ignored):
+    async def fake_coverage(db, req, series_ids, ignored):
         assert series_ids == ["EMBY-1"]
-        return served
+        return ({1} if served else set()), served
 
-    monkeypatch.setattr(requests_fulfill, "_series_request_served", fake_served)
+    monkeypatch.setattr(requests_fulfill, "_season_coverage", fake_coverage)
 
     result = await update_request_status(db_session, rid, "available", admin_id)
 

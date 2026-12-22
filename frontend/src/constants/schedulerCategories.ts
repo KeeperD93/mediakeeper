@@ -37,6 +37,9 @@ export const SCHEDULER_CATEGORIES: Readonly<Record<SchedulerCategoryKey, Schedul
         'cleanup_available_requests',
         'emby_recent_scan',
         'emby_full_scan',
+        'progress_notifications',
+        'library_notifications',
+        'event_room_opening',
       ]),
     }),
     users: Object.freeze({
