@@ -189,6 +189,35 @@ async def test_a_profile_nobody_uses_does_not_block_the_real_one(db_session, emb
     assert (again["changes"], again["unmatched"]) == ([], 1)
 
 
+async def test_accounts_that_share_an_emby_user_are_brought_up(db_session, emby):
+    """An earlier sync gave Bob the id of Alice, who took his name on the media server."""
+    alice = await _member(db_session, "alice", "emby-67890")
+    await _member(db_session, "bob", "emby-67890")
+    alice_id = alice.id
+    emby({**ALICE, "Name": "bob"})
+
+    result = await _sync(db_session)
+
+    assert _shown(result) == [
+        ("alice", "emby-67890", False, "bob", None), ("bob", "emby-67890", False, "bob", None),
+    ]
+    assert _releases(result) == [("alice", ["bob"]), ("bob", ["alice"])]
+    assert [row["shared"] for row in result["changes"]] == [True, True]
+    assert (await link_emby_accounts(db_session, [(alice_id, "emby-67890")], admin_user_id=1))["linked"] == 1
+    db_session.expire_all()
+    assert await _links(db_session) == {"alice": "emby-67890", "bob": None}
+
+
+async def test_a_switched_off_twin_is_brought_up_by_the_one_in_service(db_session, emby):
+    await _member(db_session, "alicia", "emby-67890")
+    twin = await _member(db_session, "alice", "emby-67890", account_active=False, tokens_invalidated_at=datetime.now(UTC))
+    (await db_session.get(User, twin.user_id)).is_active = False
+    await db_session.commit()
+    emby(ALICE)
+
+    assert _releases(await _sync(db_session)) == [("alicia", ["alice"])]
+
+
 async def test_a_name_given_to_somebody_else_changes_nobody(db_session, emby):
     """Bob is now called Alice on the media server, and a newcomer is called Bob."""
     await _member(db_session, "Alice", "emby-alice-gone")

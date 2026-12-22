@@ -111,7 +111,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — import: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.
 - Users — a member created by hand becomes an Emby account when they sign in: XP and trophies count.
-- Users — "Sync Emby IDs" shows the links to change and waits for your go-ahead.
+- Users — "Sync Emby IDs" shows the links to change or shared and waits for your go-ahead.
 - Users — windows on a phone: larger close button, a tapped row no longer stays lit.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.

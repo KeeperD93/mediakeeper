@@ -27,6 +27,7 @@ const change = (id, name, over = {}) => ({
   emby_username: name,
   gone: false,
   linked_to: null,
+  shared: false,
   holder: null,
   releases: [],
   ...over,
@@ -35,6 +36,16 @@ const GONE = change(1, 'alice', { gone: true })
 const RENAMED = change(2, 'bob', { linked_to: 'robert' })
 const LEFT_ON = change(3, 'carol', { releases: [other(9, 'carol.m', 'never_activated')] })
 const HELD = change(4, 'dave', { holder: other(8, 'david') })
+const sharedBy = (id, name, with_) =>
+  change(id, name, {
+    emby_user_id: 'emby-x',
+    emby_username: 'erin',
+    linked_to: 'erin',
+    shared: true,
+    releases: [with_],
+  })
+const ERIN = sharedBy(5, 'erin', other(6, 'frank'))
+const FRANK = sharedBy(6, 'frank', other(5, 'erin'))
 
 const open = (changes = [GONE, RENAMED, LEFT_ON, HELD]) =>
   mount(RuEmbyChangesModal, { props: { changes } })
@@ -59,10 +70,20 @@ describe('what is ticked', () => {
   it('is never an Emby account another member keeps', () => {
     expect(boxes(open()).map(box => box.element.disabled)).toEqual([false, false, false, true])
   })
+
+  it('is one member at most for the same Emby account', async () => {
+    const w = open([ERIN, FRANK])
+    await boxes(w)[0].setValue(true)
+    await boxes(w)[1].setValue(true)
+    expect(ticked(w)).toEqual([false, true])
+
+    await boxes(w)[1].setValue(false)
+    expect(ticked(w)).toEqual([false, false])
+  })
 })
 
 it('says of each its link today, the one it would get, and who would lose it', () => {
-  const lines = open()
+  const lines = open([GONE, RENAMED, LEFT_ON, HELD, ERIN])
     .findAll('.ru-import-row')
     .map(row => row.findAll('.ru-import-meta').map(line => line.text()))
 
@@ -75,6 +96,7 @@ it('says of each its link today, the one it would get, and who would lose it', (
       `${LINK}.releases:{"name":"carol.m"} ${LABELS}.neverActivated`,
     ],
     [`${TEXTS}.none`, `${TEXTS}.held:{"emby":"dave","name":"david"}`],
+    [`${TEXTS}.shared:{"emby":"erin","name":"frank"}`, `${LINK}.releasesActive:{"name":"frank"}`],
   ])
 })
 

@@ -80,6 +80,7 @@ import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { ACCOUNT_ACTIVE } from '@/constants/portalAdminUsers'
 import RuAccountBadges from './RuAccountBadges.vue'
 import '@/assets/styles/portal/admin-users-modals.css'
 
@@ -106,23 +107,28 @@ watch(
   { immediate: true },
 )
 
+/** An Emby account goes to one member: ticking a second one for it unticks the first. */
 function toggle(change) {
   chosen.value = chosen.value.includes(change)
     ? chosen.value.filter(other => other !== change)
-    : [...chosen.value, change]
+    : [...chosen.value.filter(other => other.emby_user_id !== change.emby_user_id), change]
 }
 
 const text = (key, params) => t(`requestsAdmin.users.embyChanges.${key}`, params)
 
 /** Today's link, then the Emby account the member would get, or who keeps it. */
-function describe({ gone, linked_to: linkedTo, emby_username: emby, holder }) {
+function describe({ gone, linked_to: linkedTo, emby_username: emby, shared, holder, releases }) {
+  if (shared) return [text('shared', { emby, name: releases.map(r => r.username).join(', ') })]
   return [
     linkedTo ? text('linkedTo', { emby: linkedTo }) : text(gone ? 'gone' : 'none'),
     holder ? text('held', { emby, name: holder.username }) : text('target', { emby }),
   ]
 }
 
-const loses = ({ username }) => t('requestsAdmin.users.embyLink.releases', { name: username })
+function loses({ username, state }) {
+  const key = state === ACCOUNT_ACTIVE ? 'releasesActive' : 'releases'
+  return t(`requestsAdmin.users.embyLink.${key}`, { name: username })
+}
 
 function apply() {
   emit(

@@ -55,9 +55,10 @@ def _is_linked(account: Account | None, emby_user_id: str) -> bool:
 
 def _in_the_way(accounts: list[Account], emby_user_id: str, account: Account | None) -> dict[str, Any]:
     """What linking this account to this Emby user meets: the member who keeps it (``holder``),
-    or the accounts that would lose it."""
+    or the accounts that would lose it. An account already linked to it may have it for itself."""
     others = others_on(accounts, emby_user_id, account)
-    holder = next((other for other in others if other.keeps_its_link), None)
+    shared = _is_linked(account, emby_user_id)
+    holder = None if shared else next((other for other in others if other.keeps_its_link), None)
     return {
         "holder": holder and holder.described(),
         "releases": [] if holder else [other.described() for other in others],
@@ -101,14 +102,14 @@ async def _link_chosen(
     emby_user_id = emby_user["Id"]
     if refusal := link_refusal(account.profile, account.user, erased, emby_user_id, emby_user["Name"]):
         return refusal
-    if _is_linked(account, emby_user_id):
-        mirror(account.profile, emby_user)
-        return None
     if _in_the_way(accounts, emby_user_id, account)["holder"]:
         return ERR_LINK_HELD
     for other in others_on(accounts, emby_user_id, account):
         await take_link(db, other, trace)
-    await give_link(db, account, emby_user, trace)
+    if _is_linked(account, emby_user_id):
+        mirror(account.profile, emby_user)
+    else:
+        await give_link(db, account, emby_user, trace)
     return None
 
 
@@ -145,6 +146,7 @@ def _to_settle(
         "emby_username": emby_user["Name"],
         "gone": bool(former) and not linked and former != emby_user["Id"],
         "linked_to": linked["Name"] if linked else None,
+        "shared": linked is emby_user,
         **_in_the_way(accounts, emby_user["Id"], account),
     }
 
@@ -157,8 +159,8 @@ async def sync_emby_links(
 
     An empty link is filled by name (``name_is_enough``). One already there never changes
     here. ``changes`` lists what waits for the administrator, ``link_emby_accounts`` making the
-    ones chosen: a link that leads nowhere any more, or whose Emby user no longer bears the
-    member's name while another does."""
+    ones chosen: a link that leads nowhere any more, one whose Emby user no longer bears the
+    member's name while another does, one that several accounts share."""
     emby_users = await _emby_users(db)
     if not emby_users:
         return {"error": ERR_NO_EMBY_USERS}
@@ -184,11 +186,13 @@ async def sync_emby_links(
             mirrored = mirror(profile, linked)
             counts.update(mirrored)
             counts["updated" if mirrored else "already_linked"] += 1
-            if (
-                account.keeps_its_link and namesake and namesake is not linked
+            shared = others_on(accounts, linked["Id"], account)
+            emby_user = linked if shared else namesake
+            if account.keeps_its_link and (shared or (
+                namesake and namesake is not linked
                 and not _in_the_way(accounts, namesake["Id"], account)["holder"]
-            ):
-                changes.append(_to_settle(accounts, account, namesake, linked))
+            )):
+                changes.append(_to_settle(accounts, account, emby_user, linked))
             continue
         # On a local administrator, an id from an older version waits for a confirmation too.
         emby_user = offered.get(profile.emby_user_id) or namesake

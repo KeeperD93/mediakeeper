@@ -19,7 +19,9 @@ export const USER_SOURCE = Object.freeze({
 
 export const USER_SOURCES = [USER_SOURCE.EMBY, USER_SOURCE.LOCAL]
 
-// The label of an account nobody can enter today (``requestsAdmin.users.labels``).
+// State of an account on the Emby link screens.
+export const ACCOUNT_ACTIVE = 'active'
+// The label of the others, which nobody can enter today (``requestsAdmin.users.labels``).
 export const ACCOUNT_STATE_LABEL = Object.freeze({
   never_activated: 'neverActivated',
   expired: 'expired',

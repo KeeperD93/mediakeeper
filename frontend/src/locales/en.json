@@ -2778,11 +2778,13 @@
         "current": "Current link",
         "heldBy": "Already linked to {name}",
         "linkedTo": "Linked to {name}",
+        "sharedWith": "Shared with {name}",
         "submit": "Link",
         "confirm": "Link {name} to the Emby account “{emby}”?",
         "opens": "Whoever uses this Emby account will enter this account, and what they watch will count here.",
         "signsOut": "Devices signed in to this account will be signed out and stop getting its notifications.",
-        "releases": "{name} will lose this link."
+        "releases": "{name} will lose this link.",
+        "releasesActive": "{name} will lose this link and be signed out of their devices."
       },
       "embyChanges": {
         "title": "Emby links to check",
@@ -2792,6 +2794,7 @@
         "linkedTo": "Linked today to “{emby}”.",
         "none": "No link today.",
         "target": "To be linked to “{emby}”.",
+        "shared": "Comes in with the same Emby account as {name}: “{emby}”.",
         "held": "“{emby}” is already linked to {name}.",
         "apply": "Link ({count})"
       },

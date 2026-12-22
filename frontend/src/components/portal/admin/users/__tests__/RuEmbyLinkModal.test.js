@@ -108,6 +108,21 @@ describe('what can be picked', () => {
     expect(wrapper.text()).toContain(`${TEXTS}.current`)
   })
 
+  it('offers the current link again when another account shares it', async () => {
+    const shared = account('jane', { current: true, releases: [other(7, 'bob')] })
+    fetchEmbyAccounts.mockResolvedValue({ items: [shared] })
+    await openFor({ emby_user_id: 'emby-jane' })
+    expect(wrapper.text()).toContain(`${TEXTS}.sharedWith:{"name":"bob"}`)
+
+    await pick(shared)
+
+    expect(confirm.mock.calls[0][0].items).toEqual([
+      `${TEXTS}.opens`,
+      `${TEXTS}.releasesActive:{"name":"bob"}`,
+    ])
+    expect(linkEmbyAccounts).toHaveBeenCalledOnce()
+  })
+
   it('says why the list is empty', async () => {
     fetchEmbyAccounts.mockResolvedValue({ error: 'no_source' })
     await openFor()

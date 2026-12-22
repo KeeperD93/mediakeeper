@@ -103,6 +103,19 @@ async def test_the_emby_users_are_listed_with_who_stands_in_the_way(admin_client
     ]
 
 
+async def test_a_member_sees_their_own_link_and_who_shares_it(admin_client, db_session):
+    alice = await _profile(db_session, await add_member(db_session, "alice", emby_id="emby-id-a"))
+    bob = await _profile(db_session, await add_member(db_session, "bob", emby_id="emby-id-b"))
+    await add_member(db_session, "robert", emby_id="emby-id-b")
+
+    async def seen_by(profile) -> list[tuple]:
+        items = (await admin_client.get(ACCOUNTS, params={"profile_id": profile.id})).json()["items"]
+        return [_in_the_way(item) for item in items][:2]
+
+    assert await seen_by(alice) == [("alice", True, None, []), ("bob", False, "bob", [])]
+    assert await seen_by(bob) == [("alice", False, "alice", []), ("bob", True, None, ["robert"])]
+
+
 @pytest.mark.parametrize(("account", "state"), [
     ({"account_active": False}, "never_activated"),
     ({"active": False, "account_active": False, "switched_off": True}, "deactivated"),
@@ -249,6 +262,27 @@ async def test_any_other_local_account_is_an_emby_one_once_linked(admin_client, 
     assert (profile.emby_user_id, profile.source) == ("emby-id-a", "emby")
     with media_server(ACCEPTED):
         assert (await authenticate_emby_user(db_session, "alice", "any"))["user"].id == user.id
+
+
+async def test_two_accounts_on_one_emby_user_are_told_apart_by_linking_one(admin_client, db_session):
+    """An earlier sync gave both the id. The one chosen keeps it, the other is signed out."""
+    chosen = await add_member(db_session, "alicia", emby_id="emby-id-a")
+    other = await add_member(db_session, "alice", emby_id="emby-id-a")
+    await _phone(db_session, chosen)
+    await _phone(db_session, other)
+
+    assert (await _link(admin_client, ((await _profile(db_session, chosen)).id, "emby-id-a")))["linked"] == 1
+
+    kept, left = await _profile(db_session, chosen), await _profile(db_session, other)
+    await db_session.refresh(other)
+    assert (kept.emby_user_id, kept.tokens_invalidated_at) == ("emby-id-a", None)
+    assert left.emby_user_id is None
+    assert left.tokens_invalidated_at is not None
+    assert left.tokens_invalidated_at == other.tokens_invalidated_at
+    assert await _phones(db_session) == [chosen.id]
+    assert [(action, payload) for action, payload, _ in await _trail(db_session, other)] == [(LINK_CHANGED, None)]
+    with media_server(ACCEPTED):
+        assert (await authenticate_emby_user(db_session, "alice", "any"))["user"].id == chosen.id
 
 
 async def test_a_member_keeps_their_emby_user_to_themselves(admin_client, db_session):

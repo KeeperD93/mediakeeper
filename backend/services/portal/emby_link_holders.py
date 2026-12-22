@@ -107,6 +107,8 @@ async def _close_access(db: AsyncSession, account: Account) -> None:
 async def take_link(db: AsyncSession, account: Account, trace: dict[str, Any]) -> None:
     """Leave the account without a link, before its media-server user goes to another: left on
     one switched off, it would still refuse that person at sign-in."""
+    if account.keeps_its_link:
+        await _close_access(db, account)
     account.profile.emby_user_id = None
     await record_audit(
         db, target_user_id=account.user.id, action=ACTION_USER_EMBY_LINK_CHANGED, commit=False, **trace,

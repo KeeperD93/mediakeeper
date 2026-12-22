@@ -38,7 +38,7 @@
                       type="radio"
                       :name="groupName"
                       :value="account.emby_user_id"
-                      :disabled="!!account.holder || account.current"
+                      :disabled="!!account.holder || isSettled(account)"
                     />
                     <MkAvatar
                       :src="account.avatar_url"
@@ -68,7 +68,14 @@
                         :key="other.profile_id"
                         class="ru-import-meta"
                       >
-                        {{ $t('requestsAdmin.users.embyLink.linkedTo', { name: other.username }) }}
+                        {{
+                          $t(
+                            account.current
+                              ? 'requestsAdmin.users.embyLink.sharedWith'
+                              : 'requestsAdmin.users.embyLink.linkedTo',
+                            { name: other.username },
+                          )
+                        }}
                         <RuAccountBadges :account="other" />
                       </span>
                     </div>
@@ -105,6 +112,7 @@ import { resolveScopedError } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useToast } from '@/composables/useToast'
+import { ACCOUNT_ACTIVE } from '@/constants/portalAdminUsers'
 import { TOAST_TYPE } from '@/constants/toast'
 import { usePortalAdminUsers } from '@/composables/portal/usePortalAdminUsers'
 import MkAvatar from '@/components/common/MkAvatar.vue'
@@ -134,6 +142,9 @@ const busy = ref(false)
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
 
+// Nothing to change on the current link, unless another account shares it.
+const isSettled = account => account.current && !account.releases.length
+
 const reason = code => resolveScopedError('requestsAdmin.users.errors', code, 'common.error')
 
 watch(
@@ -160,8 +171,10 @@ watch(
 function consequences(account) {
   const text = (key, params) => t(`requestsAdmin.users.embyLink.${key}`, params)
   const lines = [text('opens')]
-  if (props.user.emby_user_id) lines.push(text('signsOut'))
-  for (const { username } of account.releases) lines.push(text('releases', { name: username }))
+  if (props.user.emby_user_id && !account.current) lines.push(text('signsOut'))
+  for (const { username, state } of account.releases) {
+    lines.push(text(state === ACCOUNT_ACTIVE ? 'releasesActive' : 'releases', { name: username }))
+  }
   return lines
 }
 
