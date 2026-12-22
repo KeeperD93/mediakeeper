@@ -10,7 +10,9 @@ import logging
 from datetime import date, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import AsyncSessionLocal, release_connection
 from core.http_client import get_external_client
+from core.ttl_cache import SourceUnavailable
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
 from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult, drop_marked
 from services.portal.adult_marks_cache import confirmed_marks
@@ -38,7 +40,7 @@ async def get_trending(
     # /trending is not a /discover endpoint, so without_keywords cannot apply;
     # adult content here is only dropped via the TMDB ``adult`` flag.
     return await _fetch_list(
-        db, "/trending/all/week", page, language=language,
+        "/trending/all/week", page, language=language,
         include_adult=include_adult, hide_genreless=hide_genreless,
     )
 
@@ -49,7 +51,7 @@ async def get_popular_movies(
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
     # /discover (not /movie/popular) so the adult-keyword filter can apply.
-    return await _fetch_page(db, "/discover/movie", page, {
+    return await _fetch_page("/discover/movie", page, {
         "sort_by": "popularity.desc",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
@@ -59,7 +61,7 @@ async def get_popular_tv(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
-    return await _fetch_page(db, "/discover/tv", page, {
+    return await _fetch_page("/discover/tv", page, {
         "sort_by": "popularity.desc",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
@@ -69,7 +71,7 @@ async def get_top_rated(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
-    return await _fetch_page(db, "/discover/movie", page, {
+    return await _fetch_page("/discover/movie", page, {
         "sort_by": "vote_average.desc",
         "vote_count.gte": "300",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
@@ -85,12 +87,12 @@ async def get_top_rated_year(
     import datetime
     year = datetime.datetime.now(datetime.timezone.utc).year
     movies, tv = await asyncio.gather(
-        _fetch_page(db, "/discover/movie", page, {
+        _fetch_page("/discover/movie", page, {
             "sort_by": "vote_average.desc",
             "vote_count.gte": "50",
             "primary_release_year": str(year),
         }, include_adult=include_adult, hide_genreless=hide_genreless, language=language),
-        _fetch_page(db, "/discover/tv", page, {
+        _fetch_page("/discover/tv", page, {
             "sort_by": "vote_average.desc",
             "vote_count.gte": "30",
             "first_air_date_year": str(year),
@@ -113,7 +115,7 @@ async def get_oscar_winners(
     import random
     pool: list[dict] = []
     for p in range(1, 6):
-        chunk = await _fetch_page(db, "/discover/movie", p, {
+        chunk = await _fetch_page("/discover/movie", p, {
             "sort_by": "vote_average.desc",
             "vote_count.gte": "500",
             "with_keywords": "207317",
@@ -144,7 +146,7 @@ async def get_family(
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
     """Family-friendly movies (genre 10751) by popularity, with a votes floor."""
-    return await _fetch_page(db, "/discover/movie", page, {
+    return await _fetch_page("/discover/movie", page, {
         "sort_by": "popularity.desc",
         "with_genres": "10751",
         "vote_count.gte": "200",
@@ -161,13 +163,13 @@ async def get_upcoming(
     today = date.today().isoformat()
     future = (date.today() + timedelta(days=90)).isoformat()
     movies, tv = await asyncio.gather(
-        _fetch_page(db, "/discover/movie", page, {
+        _fetch_page("/discover/movie", page, {
             "sort_by": "popularity.desc",
             "primary_release_date.gte": today,
             "primary_release_date.lte": future,
             "vote_count.gte": "0",
         }, include_adult=include_adult, hide_genreless=hide_genreless, language=language),
-        _fetch_page(db, "/discover/tv", page, {
+        _fetch_page("/discover/tv", page, {
             "sort_by": "popularity.desc",
             "first_air_date.gte": today,
             "first_air_date.lte": future,
@@ -190,7 +192,7 @@ async def get_by_provider(
     hide_genreless: bool = True,
 ) -> list[dict]:
     """Discover by watch provider (Netflix=8, Prime=9, Disney+=337, HBO=384, Hulu=15, Apple=350)."""
-    return await _fetch_page(db, f"/discover/{media_type}", page, {
+    return await _fetch_page(f"/discover/{media_type}", page, {
         "sort_by": "popularity.desc",
         "with_watch_providers": str(provider_id),
         "watch_region": "FR",
@@ -202,6 +204,7 @@ async def get_media_videos(
 ) -> list[dict]:
     """Get YouTube trailer keys for a media."""
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     try:
         client = get_external_client()
         res = await client.get(
@@ -222,12 +225,12 @@ async def get_media_videos(
 
 
 async def _fetch_list(
-    db: AsyncSession, endpoint: str, page: int, *,
+    endpoint: str, page: int, *,
     language: str | None = None, include_adult: bool = False,
     hide_genreless: bool = True,
 ) -> list[dict]:
     return await _fetch_page(
-        db, endpoint, page, {}, include_adult=include_adult,
+        endpoint, page, {}, include_adult=include_adult,
         hide_genreless=hide_genreless, language=language,
     )
 
@@ -237,15 +240,27 @@ async def _fetch_list_params(
     *, include_adult: bool = False, **options,
 ) -> list[dict]:
     """One page of a list nobody keeps in memory: ``_fetch_page``, minus the titles
-    confirmed as adult by hand when the viewer hides adult content."""
-    items = await _fetch_page(
-        db, endpoint, page, extra_params, include_adult=include_adult, **options,
-    )
+    confirmed as adult by hand when the viewer hides adult content. Empty when TMDB
+    does not answer."""
+    await release_connection(db)
+    try:
+        items = await _fetch_page(
+            endpoint, page, extra_params, include_adult=include_adult, **options,
+        )
+    except SourceUnavailable:
+        return []
     return items if include_adult else drop_marked(items, await confirmed_marks())
 
 
+async def _key_and_blocked_ids() -> tuple[str, set[int]]:
+    """Read on a session of its own, closed before TMDB is called: some lists fetch their
+    two halves at once, and nothing should hold a connection meanwhile."""
+    from services.portal.requests_blacklist import blacklisted_tmdb_ids
+    async with AsyncSessionLocal() as db:
+        return await _get_tmdb_key(db), await blacklisted_tmdb_ids(db)
+
+
 async def _fetch_page(
-    db: AsyncSession,
     endpoint: str,
     page: int,
     extra_params: dict,
@@ -257,6 +272,7 @@ async def _fetch_page(
     """
     Fetch a TMDB discover list with optional adult-content filtering.
     The titles confirmed by hand are left in: see ``discover_cache``.
+    Raises ``SourceUnavailable`` when TMDB does not answer, or answers an error.
 
     ``language`` (a viewer locale) is normalized via ``tmdb_language`` so
     overviews and titles come back in the caller's preferred locale. When
@@ -272,8 +288,8 @@ async def _fetch_page(
     pass through (used when the user has explicitly disabled ``hide_adult``
     in their Portal profile).
     """
-    api_key = await _get_tmdb_key(db)
     try:
+        api_key, blacklist = await _key_and_blocked_ids()
         client = get_external_client()
         params = {
             "language": tmdb_language(language),
@@ -290,9 +306,9 @@ async def _fetch_page(
             params=params,
             headers=_tmdb_headers_sync(api_key),
         )
+        if res.status_code != 200:
+            raise SourceUnavailable(f"tmdb_status_{res.status_code}")
         results = res.json().get("results", [])
-        from services.portal.requests_blacklist import blacklisted_tmdb_ids
-        blacklist = await blacklisted_tmdb_ids(db)
         if include_adult:
             out = [
                 n for r in results[:20]
@@ -317,7 +333,7 @@ async def _fetch_page(
         return out
     except Exception as e:
         logger.error("[DISCOVER] Error fetching %s: %s", endpoint, e)
-        return []
+        raise SourceUnavailable(endpoint) from e
 
 
 def _normalize(r: dict) -> dict:

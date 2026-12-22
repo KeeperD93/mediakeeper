@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from models.user import User
 from models.playback_stats import PlaybackSession
@@ -84,6 +85,7 @@ async def _fetch_genres_per_play(
     api_key = await _get_tmdb_key(db)
     if not api_key:
         return Counter(), Counter()
+    await release_connection(db)
 
     client = get_external_client()
     primary: Counter[int] = Counter()

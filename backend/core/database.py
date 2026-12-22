@@ -1,7 +1,11 @@
 import os
 from pathlib import Path
 from urllib.parse import urlparse, quote
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 # Connection URL construction.
 # Priority:
@@ -50,6 +54,14 @@ AsyncSessionLocal = async_sessionmaker(
     engine,
     expire_on_commit=False,
 )
+
+
+async def release_connection(db: AsyncSession) -> None:
+    """Give the session's connection back before a slow call to another service: a few
+    requests holding theirs meanwhile would leave every other page waiting for one.
+    The session takes another at its next query. For reads only: this commits, a
+    rollback would expire the objects already loaded."""
+    await db.commit()
 
 
 async def get_db():

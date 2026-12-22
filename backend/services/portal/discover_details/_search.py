@@ -2,6 +2,7 @@
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.discover_lists import _normalize
@@ -20,6 +21,7 @@ async def search_tmdb_multi(
 ) -> list[dict]:
     """Search movies + TV shows together."""
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     languages = _search_languages(language)
     try:
         client = get_external_client()

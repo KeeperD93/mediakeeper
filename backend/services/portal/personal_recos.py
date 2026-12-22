@@ -13,6 +13,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from models.user import User
 from models.portal.profile import UserProfile
 from services.portal.discover import _fetch_list_params
@@ -82,7 +83,11 @@ async def get_recommendations_for_user(
         "vote_count.gte": "300",
     }
 
-    movies, tv, indexed_movies, indexed_tv = await asyncio.gather(
+    indexed_movies = await _get_indexed_tmdb_ids(db, "movie")
+    indexed_tv = await _get_indexed_tmdb_ids(db, "tv")
+    # Before the two calls at once: neither may touch the session once they run.
+    await release_connection(db)
+    movies, tv = await asyncio.gather(
         _fetch_list_params(
             db, "/discover/movie", 1, discover_params,
             include_adult=include_adult, hide_genreless=hide_genreless,
@@ -93,8 +98,6 @@ async def get_recommendations_for_user(
             include_adult=include_adult, hide_genreless=hide_genreless,
             language=locale,
         ),
-        _get_indexed_tmdb_ids(db, "movie"),
-        _get_indexed_tmdb_ids(db, "tv"),
     )
 
     movies = [m for m in movies if m.get("tmdb_id") not in indexed_movies]

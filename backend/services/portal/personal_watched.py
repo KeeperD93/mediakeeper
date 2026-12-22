@@ -14,6 +14,7 @@ import logging
 from sqlalchemy import select, desc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from models.user import User
 from models.playback_stats import PlaybackSession
@@ -183,6 +184,7 @@ async def _fetch_recommendations(
     api_key = await _get_tmdb_key(db)
     if not api_key:
         return []
+    await release_connection(db)
     try:
         client = get_external_client()
         res = await client.get(

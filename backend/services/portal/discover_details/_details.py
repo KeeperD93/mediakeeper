@@ -1,6 +1,7 @@
 """Full media details, person filmography, and collection retrieval from TMDB."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from services.portal.discover_details_enrich import (
     extract_key_crew,
@@ -31,6 +32,7 @@ async def get_full_details(
     same canonical helper the rest of the per-viewer i18n path uses.
     """
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     lang = tmdb_language(language)
     try:
         client = get_external_client()
@@ -206,6 +208,7 @@ async def get_person_filmography(
     ``media_filter`` = "movie" | "tv" | "all"
     """
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     try:
         client = get_external_client()
         res_info = await client.get(
@@ -259,6 +262,7 @@ async def get_collection(
 ) -> dict:
     """Return the parts of a TMDB collection (franchise)."""
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     try:
         client = get_external_client()
         res = await client.get(

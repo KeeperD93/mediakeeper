@@ -12,6 +12,7 @@ import os
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, TMDB_BASE
 from services.portal.runtime_cache import resolve_runtimes
@@ -98,9 +99,10 @@ async def discover_paginated(
     if not include_adult:
         base_params["without_keywords"] = ADULT_KEYWORDS_CSV
     marked = frozenset() if include_adult else await confirmed_marks()
+    api_key = await _get_tmdb_key(db)
+    await release_connection(db)
 
     async def _query(mt: str, mt_extra: dict | None = None) -> tuple[list[dict], bool]:
-        api_key = await _get_tmdb_key(db)
         try:
             # Rebuild sort param per-endpoint for asymmetric sorts.
             per_mt_sort = sort_param

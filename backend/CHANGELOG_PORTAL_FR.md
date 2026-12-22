@@ -103,7 +103,7 @@ utilisateurs.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
-- Accueil — une rangée vidée par une coupure de TMDB revient en une minute.
+- Accueil — pendant une coupure de TMDB, chaque rangée garde sa dernière liste.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».
