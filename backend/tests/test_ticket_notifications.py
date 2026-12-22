@@ -21,6 +21,7 @@ from models.portal.push_subscription import PushSubscription
 from models.portal.ticket import Ticket, TicketReply
 from models.user import User
 from services.portal import notifications as notifs
+from services.portal.notification_prefs import save_choices
 from services.portal.push import _dispatch, ensure_keys
 from services.portal.tickets import add_reply, create_ticket, update_ticket_status
 from services.settings._kv import set_settings_map
@@ -298,6 +299,18 @@ async def test_the_phone_gets_one_message_for_both(
 
     assert await _titles(send, running) == titles
     assert send.await_args.kwargs["payload"]["url"] == f"/portal/tickets/{ticket}"
+
+
+@pytest.mark.asyncio
+async def test_what_its_reader_turned_off_meanwhile_does_not_ring(
+    db_session, people, ticket, phone
+):
+    send, running = phone
+    await _answer(db_session, ticket, people)
+    await save_choices(db_session, people["alice"], {NOTIF_TICKET_REPLIED: False})
+
+    assert await _titles(send, running) == []
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)]
 
 
 @pytest.mark.asyncio

@@ -23,6 +23,7 @@ from core.database import AsyncSessionLocal
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from services.portal.admin_settings import get_portal_flag
+from services.portal.notification_prefs import readers_of
 from services.portal.push._destinations import HELD_BACK
 from services.portal.push._keys import VapidKeys, read_keys
 from services.portal.push._lanes import place_for
@@ -139,8 +140,8 @@ class _Letter:
 
 
 async def _deliver_later(queued: list[_Queued]) -> None:
-    """Send what nothing took the place of meanwhile: the lines still on the bell,
-    and not read there since."""
+    """Send what nothing took the place of meanwhile: the lines still on the bell, not
+    read there since, and that their reader did not turn off either."""
     await asyncio.sleep(TICKET_NEWS_WINDOW_SECONDS)
     async with AsyncSessionLocal() as db:
         waiting = set(await db.scalars(
@@ -149,7 +150,11 @@ async def _deliver_later(queued: list[_Queued]) -> None:
                 MKNotification.read.is_(False),
             )
         ))
-    if still := [q for q in queued if q.row_id in waiting]:
+        still = [
+            q for q in queued
+            if q.row_id in waiting and await readers_of(db, [q.user_id], q.kind)
+        ]
+    if still:
         await _deliver(still)
 
 
