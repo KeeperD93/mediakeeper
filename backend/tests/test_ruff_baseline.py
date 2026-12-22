@@ -163,10 +163,13 @@ def test_update_refuses_a_partial_rewrite(baseline, fake_ruff):
     assert fake_ruff.commands == []
 
 
-def test_the_commit_hook_only_compares_with_the_baseline():
+def test_the_commit_hook_rewrites_no_python_file():
     # A hook task that rewrites files lets lint-staged reapply unstaged edits at the wrong lines.
     package = json.loads((ruff_baseline.REPO_ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))
-    assert package["lint-staged"]["../backend/**/*.py"] == ["python ../backend/scripts/ruff_baseline.py"]
+    assert package["lint-staged"]["../backend/**/*.py"] == [
+        "python ../backend/scripts/ruff_baseline.py",
+        "node scripts/check-file-sizes.mjs",
+    ]
 
 
 def test_unreadable_files_and_bare_noqa_fail_the_check():
