@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.notifications import NOTIF_TICKET_REPLIED, NOTIF_TICKET_RESOLVED
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.profile import UserProfile
 from models.portal.ticket import Ticket, TicketReply
@@ -17,11 +16,21 @@ from services.portal._display_name import (
     staff_badge,
 )
 from services.portal._rank_tiers import tier_for_level
-from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_VIEWER
+from services.portal.admin_users_constants import ROLE_VIEWER
 from services.portal.avatars import avatar_public_url
 from services.portal.media_title_localize import localize_titles
+from services.portal.ticket_notifications import (
+    tell_new_ticket,
+    tell_ticket_answer,
+    tell_ticket_reopened,
+    tell_ticket_reply,
+    tell_ticket_settled,
+)
 
 logger = logging.getLogger("mediakeeper.portal.tickets")
+
+# The statuses its author hears about: the ticket is over.
+_SETTLED = frozenset({"resolved", "closed"})
 
 
 async def create_ticket(
@@ -40,49 +49,10 @@ async def create_ticket(
         description=strip_tags_and_trim(data["description"], 2000),
     )
     db.add(ticket)
+    await tell_new_ticket(db, ticket)
     await db.commit()
-    await db.refresh(ticket)
     logger.info("[TICKET] #%s by user_id=%s", ticket.id, user_id)
-
-    await _notify_admins_new_ticket(db, ticket, requester_id=user_id)
     return {"success": True, "id": ticket.id}
-
-
-async def _notify_admins_new_ticket(
-    db: AsyncSession, ticket: Ticket, *, requester_id: int
-) -> None:
-    """Bell every active admin when a new ticket lands.
-
-    The author is excluded so an admin who files their own ticket does
-    not self-ping. Failures are swallowed — the ticket creation must
-    not fail because of a notification side-effect.
-    """
-    from services.portal import notifications as notif_svc
-    try:
-        result = await db.execute(
-            select(UserProfile.user_id)
-            .where(UserProfile.role == ROLE_ADMIN)
-            .where(UserProfile.account_active.is_(True))
-            .where(UserProfile.user_id != requester_id)
-        )
-        admin_ids = [row for row in result.scalars().all()]
-        if not admin_ids:
-            return
-        await notif_svc.create_many(
-            db, admin_ids, "ticket_created",
-            {
-                "ticket_id": ticket.id,
-                "title": ticket.media_title,
-                "tmdb_id": ticket.tmdb_id,
-                "media_type": ticket.media_type,
-                "issue_type": ticket.issue_type,
-                "priority": ticket.priority,
-                "requester_id": requester_id,
-            },
-        )
-        await db.commit()
-    except Exception as e:
-        logger.warning("[TICKETS] notif new ticket failed: %s", e)
 
 
 async def list_tickets(
@@ -181,26 +151,12 @@ async def add_reply(
         content=strip_tags_and_trim(content, 2000),
     )
     db.add(reply)
+    if user_id == ticket.user_id:
+        await tell_ticket_answer(db, ticket)
+    # A purged owner (FK ``SET NULL``) has no bell left.
+    elif ticket.user_id is not None:
+        await tell_ticket_reply(db, ticket)
     await db.commit()
-    await db.refresh(reply)
-
-    # Notify the ticket owner only when someone else answered. The
-    # owner's own replies don't trigger a bell for themselves. Skip if
-    # the owner has been purged (FK ``SET NULL``); ``mk_notifications``
-    # forbids ``user_id=NULL``.
-    if ticket.user_id is not None and user_id != ticket.user_id:
-        from services.portal import notifications as notif_svc
-        try:
-            await notif_svc.create(db, ticket.user_id, NOTIF_TICKET_REPLIED, {
-                "ticket_id": ticket.id,
-                "title": ticket.media_title,
-                "tmdb_id": ticket.tmdb_id,
-                "media_type": ticket.media_type,
-            })
-            await db.commit()
-        except Exception as e:
-            logger.warning("[TICKETS] notif reply failed: %s", e)
-
     return {"success": True, "id": reply.id}
 
 
@@ -241,7 +197,6 @@ async def update_ticket_status(
     previous_status = ticket.status
     ticket.status = new_status
     db.add(ticket)
-    await db.commit()
 
     # Only ping the user when the ticket moves into a terminal state —
     # intermediate changes (e.g. open → in_progress) would be noise.
@@ -249,24 +204,12 @@ async def update_ticket_status(
     # been GDPR-purged (FK ``SET NULL`` since migration 041); inserting
     # into ``mk_notifications`` with ``user_id=None`` would violate the
     # NOT NULL constraint there.
-    if (
-        new_status in ("resolved", "closed")
-        and previous_status != new_status
-        and ticket.user_id is not None
-    ):
-        from services.portal import notifications as notif_svc
-        try:
-            await notif_svc.create(db, ticket.user_id, NOTIF_TICKET_RESOLVED, {
-                "ticket_id": ticket.id,
-                "title": ticket.media_title,
-                "tmdb_id": ticket.tmdb_id,
-                "media_type": ticket.media_type,
-                "status": new_status,
-            })
-            await db.commit()
-        except Exception as e:
-            logger.warning("[TICKETS] notif status failed: %s", e)
+    # From resolved to closed, its author was told already: the news is the same.
+    settled = new_status in _SETTLED
+    if ticket.user_id is not None and settled != (previous_status in _SETTLED):
+        await (tell_ticket_settled if settled else tell_ticket_reopened)(db, ticket)
 
+    await db.commit()
     return {"success": True}
 
 

@@ -15,6 +15,7 @@ __all__ = [
     "MAX_PAYLOAD_BYTES",
     "VAPID_TOKEN_TTL_SECONDS",
     "PUSH_TTL_SECONDS",
+    "TITLES_CHECK_SECONDS",
     "SEND_TIMEOUT_SECONDS",
     "SENDS_AT_ONCE",
     "SENDS_AT_ONCE_PER_ACCOUNT",
@@ -53,6 +54,9 @@ MAX_PAYLOAD_BYTES: Final[int] = RECORD_SIZE - _HEADER_BYTES - 16 - 1
 VAPID_TOKEN_TTL_SECONDS: Final[int] = 12 * 3600
 # How long a push service keeps the message for a device that is offline.
 PUSH_TTL_SECONDS: Final[int] = 24 * 3600
+# What asking TMDB about every title of one batch may take. The messages wait for it,
+# a room about to open included; a title still unchecked by then is left out.
+TITLES_CHECK_SECONDS: Final[float] = 10.0
 # The whole of one send, from its address check to its last retry.
 SEND_TIMEOUT_SECONDS: Final[float] = 10.0
 

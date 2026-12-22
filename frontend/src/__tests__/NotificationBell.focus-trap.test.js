@@ -13,13 +13,11 @@ vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
   useI18n: () => ({ t: key => key }),
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPost }) }))
-vi.mock('@/utils/portal/notificationLabel', () => ({
-  iconComponentForNotification: () => ({ name: 'IconStub', template: '<i />' }),
-  labelForNotification: () => 'label',
-  timeAgoForNotification: () => 'now',
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  useRouter: () => ({ push: vi.fn() }),
 }))
+vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPost }) }))
 
 import NotificationBell from '@/components/portal/NotificationBell.vue'
 

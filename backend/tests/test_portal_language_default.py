@@ -124,3 +124,17 @@ async def test_auth_me_exposes_effective_language(client, db_session):
     await update_portal_settings(db_session, {"portal.default_language": "en"})
     r2 = await client.get("/api/portal/auth/me")
     assert r2.json()["profile"]["effective_language"] == "en"
+
+
+@pytest.mark.asyncio
+async def test_the_instance_language_is_told_whatever_the_account_chose(client, db_session):
+    # The first sign-in guide names it behind « Default », even for an account that
+    # already has a language of its own.
+    user, profile = await make_portal_user(db_session, username="grace", display_name="Grace")
+    profile.language = "en"
+    await db_session.commit()
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+
+    told = (await client.get("/api/portal/auth/me")).json()["profile"]
+
+    assert (told["instance_language"], told["effective_language"]) == ("fr", "en")

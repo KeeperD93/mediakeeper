@@ -27,7 +27,7 @@ const chatHandlers = unread => [
 
 async function openTickets(page, profile = {}, unread = 0) {
   const tracker = await mockAuthenticatedPortal(page, {
-    profile: { ...DEFAULT_VIEWER_PROFILE, effective_language: 'en', ...profile },
+    profile: { ...DEFAULT_VIEWER_PROFILE, ...profile },
     pageHandlers: [...portalTicketsHandlers(), ...chatHandlers(unread)],
   })
   await page.goto('/portal/tickets')

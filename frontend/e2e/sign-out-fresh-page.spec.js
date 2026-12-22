@@ -5,9 +5,11 @@
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import {
+  ADMIN_SIGN_IN_ANSWER,
   DEFAULT_VIEWER_PROFILE,
   portalLayoutHandlers,
   portalListsHandlers,
+  signInAnswer,
 } from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 
@@ -15,18 +17,10 @@ const member = (id, name) => ({
   ...DEFAULT_VIEWER_PROFILE,
   id,
   user_id: id,
-  username: name.toLowerCase(),
   display_name: name,
 })
 const ALICE = member(101, 'Alice')
 const BOB = member(102, 'Bob')
-const ADMIN = {
-  scope: 'admin',
-  id: 1,
-  username: 'alice',
-  role: 'admin',
-  must_change_password: false,
-}
 
 const on = (pathname, handler) => ({
   name: pathname,
@@ -58,7 +52,7 @@ test('a member who signs in after another finds their own account', async ({ pag
       }),
       on('/api/auth/portal-login', route => {
         profile = BOB
-        return jsonResponse({ scope: 'portal', profile })(route)
+        return jsonResponse(signInAnswer(profile))(route)
       }),
       ...portalLayoutHandlers(),
       ...portalListsHandlers(),
@@ -120,7 +114,9 @@ test('an admin gets a fresh sign-in page too', async ({ page }) => {
   let signedIn = true
   await mockApi(page, {
     overrides: [
-      on('/api/auth/me', route => (signedIn ? jsonResponse(ADMIN)(route) : REFUSED(route))),
+      on('/api/auth/me', route =>
+        signedIn ? jsonResponse(ADMIN_SIGN_IN_ANSWER)(route) : REFUSED(route),
+      ),
       on('/api/auth/logout', route => {
         signedIn = false
         return jsonResponse({ success: true })(route)

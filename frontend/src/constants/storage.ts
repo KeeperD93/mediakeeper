@@ -12,6 +12,8 @@ export const STORAGE_KEYS = Object.freeze({
   SESSION_EXPIRED: 'mk_session_expired',
   /** localStorage — username remembered for the "remember me" prefill. */
   SAVED_USERNAME: 'mediakeeper_saved_username',
+  /** localStorage — who signed out here with their notifications on, as opaque marks. */
+  PUSH_PAUSED: 'mk_push_paused',
   /** localStorage — the requests queue's "hide available" switch, per browser. */
   ADMIN_REQUESTS_HIDE_AVAILABLE: 'mk_admin_requests_hide_available',
 } as const)
