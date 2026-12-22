@@ -247,8 +247,22 @@ async def _letters(
             crossing.append(item)
         elif rule is Rule.GROUPED:
             grouped.append(item)
-    leaving, to_close = await admit(db, grouped, now)
+    leaving, to_close = await _admitted(db, grouped, now)
     return await _written(db, audience, crossing + leaving), to_close
+
+
+async def _admitted(
+    db: AsyncSession, grouped: list[_Queued], now: datetime,
+) -> tuple[list[_Queued], dict[int, datetime]]:
+    """What the windows let leave now. All of it when they fail, an account deleted right
+    then being enough: a few messages too many are better than none."""
+    try:
+        # Undone alone: a whole rollback would expire the devices already read.
+        async with db.begin_nested():
+            return await admit(db, grouped, now)
+    except Exception as exc:
+        logger.error("[PUSH] %d notification(s) sent without grouping: %s", len(grouped), exc)
+        return grouped, {}
 
 
 async def _group_letters(db: AsyncSession, groups: list[Group], now: datetime) -> list[_Letter]:
