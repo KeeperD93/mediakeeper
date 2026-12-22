@@ -102,7 +102,7 @@ async def test_the_rest_of_a_series_follows_once_most_of_it_is_back(db_session):
     await _store(db_session, [_play(f"play-{n}", f"old-{n}", 1, n, "series-old") for n in range(1, 6)])
 
     await _run(db_session, _recreated((1, 2)), apply=True)
-    assert list((await _series(db_session)).values()) == ["series-new"] * 2 + ["series-old"] * 3
+    assert await _series(db_session) == {f"play-{n}": "series-new" if n <= 2 else "series-old" for n in range(1, 6)}
 
     await _run(db_session, _recreated((1, 2, 3, 4)), apply=True)
     assert set((await _series(db_session)).values()) == {"series-new"}
