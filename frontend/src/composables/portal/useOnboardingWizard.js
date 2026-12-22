@@ -1,7 +1,8 @@
 /**
  * The first-login wizard's state, shared with its steps (provide/inject): the steps,
  * the choices kept in memory until the end, the moves between steps and the texts of
- * each step's head. Nothing is written before the last button (see useOnboardingSave).
+ * each step's head. Nothing is written before the last button (see useOnboardingSave),
+ * except by the notifications step, which works as the settings tab does.
  */
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -18,7 +19,6 @@ import {
   WIZARD_STEP as S,
 } from '@/constants/portalOnboarding'
 import { useApi } from '@/composables/useApi'
-import { useBrowserNotifications } from '@/composables/portal/useBrowserNotifications'
 import { useOnboardingName } from '@/composables/portal/useOnboardingName'
 import { useOnboardingSave } from '@/composables/portal/useOnboardingSave'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
@@ -31,8 +31,12 @@ export const ONBOARDING_WIZARD_KEY = Symbol('onboarding-wizard')
 export const ONBOARDING_HEADING_KEY = Symbol('onboarding-heading')
 
 const W = 'portal.wizard'
-// Notifications that need no « are you sure? »: on, or impossible here.
-const NOTIFY_SETTLED = [NOTIFY_STATE.GRANTED, NOTIFY_STATE.INSECURE, NOTIFY_STATE.UNSUPPORTED]
+// What the person can do nothing about on this device.
+const NOTIFY_IMPOSSIBLE = [
+  NOTIFY_STATE.INSTANCE_OFF,
+  NOTIFY_STATE.INSECURE,
+  NOTIFY_STATE.UNSUPPORTED,
+]
 // The name step's subtitle, by account (a reset one reads as the reset alone does).
 const NAME_SUB = {
   [WIZARD_ACCOUNT.NEW]: 'subNew',
@@ -84,8 +88,17 @@ export function useOnboardingWizard(mode, onDone) {
     current: me.display_name || '',
     reset: !full,
   })
-  const notify = useBrowserNotifications()
-  const { registerCurrentDevice } = usePushDevice()
+  const push = usePushDevice()
+  // The server's switch comes first: nothing the browser allows gets past it.
+  const notifyState = computed(() =>
+    push.instanceReady.value === false ? NOTIFY_STATE.INSTANCE_OFF : push.state.value,
+  )
+  const notifyImpossible = computed(() => NOTIFY_IMPOSSIBLE.includes(notifyState.value))
+  // Allowed by the browser is not enough: it may be so for whoever used it before.
+  const notifyOn = computed(
+    () => notifyState.value === NOTIFY_STATE.GRANTED && push.registered.value,
+  )
+  const notifyFailed = ref(false)
   const notifyConfirm = ref(false)
 
   const save = useOnboardingSave({
@@ -105,6 +118,13 @@ export function useOnboardingWizard(mode, onDone) {
     },
     onDone,
   })
+
+  if (full) {
+    // Unread, the step offers to turn them on, and says so if that fails.
+    Promise.all([push.checkInstance(), push.refresh()]).catch(err =>
+      console.error('[useOnboardingWizard.notify]', err),
+    )
+  }
 
   if (lockPending.value) {
     apiGet('/api/portal/profiles/me/username-state')
@@ -143,24 +163,21 @@ export function useOnboardingWizard(mode, onDone) {
 
   // « Next » on notifications not turned on: an « are you sure? » first, inside the step.
   function notifyNeedsConfirm() {
-    if (NOTIFY_SETTLED.includes(notify.state.value) || notifyConfirm.value) return false
+    if (notifyOn.value || notifyImpossible.value || notifyConfirm.value) return false
     notifyConfirm.value = true
     return true
   }
 
   async function askNotifications() {
-    const granted = (await notify.request()) === NOTIFY_STATE.GRANTED
-    notifyConfirm.value = !granted
-    if (!granted) return
+    let on = false
     try {
-      // The permission alone reaches nobody: the device has to be handed over
-      // as well, through the very code the settings tab uses.
-      await registerCurrentDevice()
-    } catch {
-      // A network hiccup must not hold the wizard: the step says notifications
-      // are on for this browser, and the person can hand the device over again
-      // from their settings, which the step tells them about.
+      on = await push.enable()
+    } catch (err) {
+      console.error('[useOnboardingWizard.askNotifications]', err)
     }
+    // The browser said yes and the portal did not follow: not the person's refusal.
+    notifyFailed.value = !on && push.state.value === NOTIFY_STATE.GRANTED
+    notifyConfirm.value = !on && !notifyFailed.value
   }
 
   function next() {
@@ -254,7 +271,14 @@ export function useOnboardingWizard(mode, onDone) {
     choices,
     instanceLanguage,
     name,
-    notify: { state: notify.state, confirm: notifyConfirm, ask: askNotifications },
+    notify: {
+      state: notifyState,
+      on: notifyOn,
+      impossible: notifyImpossible,
+      failed: notifyFailed,
+      confirm: notifyConfirm,
+      ask: askNotifications,
+    },
     initial,
     avatarSrc,
     head,

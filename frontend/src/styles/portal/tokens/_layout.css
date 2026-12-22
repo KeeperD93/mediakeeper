@@ -130,6 +130,7 @@
 
   /* Accessibility — minimum tap target (WCAG 2.5.5), mirrors the admin one. */
   --portal-touch-target: 44px;
+  --portal-checkbox-size: 18px; /* a checkbox beside its label */
   /* Keyboard focus ring — mirrors admin --focus-ring, in the portal accent. */
   --portal-focus-ring: 2px solid var(--portal-accent-500);
   --portal-focus-ring-offset: 2px; /* mirrors admin --focus-ring-offset */
@@ -155,7 +156,6 @@
   --portal-wizard-input-height: 50px;
   --portal-wizard-progress-height: 6px;
   --portal-wizard-icon-tile: 40px; /* tinted square behind a feature icon */
-  --portal-wizard-icon-tile-sm: 30px; /* the same, small: uses of the notifications */
   --portal-wizard-counter-size: 26px; /* number of a step in the welcome list */
   --portal-wizard-radio-size: 18px;
   --portal-wizard-radio-ring: 2px;

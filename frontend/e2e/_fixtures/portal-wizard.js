@@ -8,6 +8,7 @@ import {
   mockAuthenticatedPortal,
   portalListsHandlers,
 } from './portal-auth-mocks.js'
+import { notificationHandlers } from './portal-notifications.js'
 
 const pathHandler = (name, pathname, body) => ({
   name,
@@ -36,7 +37,7 @@ export async function openWizard(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const tracker = await mockAuthenticatedPortal(page, {
     profile: { ...DEFAULT_VIEWER_PROFILE, onboarding_pending: true },
-    pageHandlers: [...portalListsHandlers(), ...WIZARD_HANDLERS],
+    pageHandlers: [...portalListsHandlers(), ...WIZARD_HANDLERS, ...notificationHandlers()],
   })
   await page.goto('/portal/lists')
   await expect(page.locator('.wz-step--welcome')).toBeVisible()
