@@ -108,6 +108,18 @@ async def _pending_count(db: AsyncSession, user_id: int) -> int:
     )).scalar_one()
 
 
+async def has_pending_report(
+    db: AsyncSession, user_id: int, tmdb_id: int, media_type: str,
+) -> bool:
+    """Their own report only: somebody else's is not theirs to know about."""
+    return (await db.execute(
+        select(AdultMark.id).where(
+            AdultMark.tmdb_id == tmdb_id, AdultMark.media_type == media_type,
+            AdultMark.reporter_user_id == user_id, AdultMark.status == MARK_PENDING,
+        )
+    )).first() is not None
+
+
 async def _record_report(
     db: AsyncSession, user_id: int, tmdb_id: int, media_type: str, title: dict | None,
 ) -> dict:

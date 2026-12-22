@@ -117,6 +117,13 @@
             <Bookmark :size="18" />
           </button>
         </div>
+
+        <ReportAdultButton
+          v-if="!media.is_adult"
+          :media="media"
+          :is-admin="isAdmin"
+          @confirmed="$emit('adult-confirmed')"
+        />
       </div>
     </div>
   </section>
@@ -129,6 +136,7 @@ import { AVAILABILITY, POSTER_STATUS_RIBBON } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
+import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
 import { formatCountry, formatLanguage } from '@/utils/formatIntlLabel'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { safeHref } from '@/utils/safeUrl'
@@ -147,9 +155,10 @@ const props = defineProps({
   // while the admin disallows adult requests): disables the button + shows why.
   requestBlockedReason: { type: String, default: '' },
   trailerKey: { type: String, default: null },
+  isAdmin: { type: Boolean, default: false },
 })
 
-defineEmits(['request', 'open-trailer', 'add-to-list'])
+defineEmits(['request', 'open-trailer', 'add-to-list', 'adult-confirmed'])
 
 const { t, locale } = useI18n()
 

@@ -5050,6 +5050,28 @@
       "daysAgo": "{n}d ago"
     },
     "detail": {
+      "adultReport": {
+        "action": "Report as adult",
+        "waiting": "Reported, waiting for review",
+        "reviewed": "Already reviewed by the administrator",
+        "confirm": {
+          "title": "Report this title as adult?",
+          "member": "The administrator will review \"{title}\". If they confirm, it will be hidden from everyone who hides adult content.",
+          "admin": "\"{title}\" will be hidden at once from everyone who hides adult content. You can undo this from the admin area.",
+          "send": "Report",
+          "hide": "Hide the title"
+        },
+        "done": {
+          "received": "Thank you! The administrator will review this title.",
+          "already_reviewed": "The administrator has already reviewed this title.",
+          "confirmed": "Title hidden from those who hide adult content."
+        },
+        "errors": {
+          "too_many_pending_reports": "Too many of your reports are still waiting for review. Try again once the administrator has gone through some.",
+          "title_unavailable": "This title's page could not be read. Try again in a moment.",
+          "failed": "The report could not be sent."
+        }
+      },
       "request": "Request",
       "reRequest": "Request again",
       "addToList": "Add to list",

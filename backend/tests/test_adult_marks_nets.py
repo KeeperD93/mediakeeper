@@ -186,6 +186,27 @@ async def test_the_page_of_a_confirmed_title_says_so(db_session, tmdb_detail):
 
 
 @pytest.mark.asyncio
+async def test_the_page_tells_a_member_about_their_own_waiting_report_only(
+    client, db_session, make_user, tmdb_detail,
+):
+    alice, bob = await make_user("alice", role="viewer"), await make_user("bob", role="viewer")
+    film = await add_mark(db_session, 1, status=MARK_PENDING, reporter_user_id=alice.id)
+    await add_mark(db_session, 1, "tv", status=MARK_PENDING, reporter_user_id=bob.id)
+
+    async def reported(name: str) -> list[bool]:
+        sign_in(client, name)
+        pages = [await client.get(f"/api/portal/catalog/detail/{kind}/1") for kind in ("movie", "tv")]
+        return [page.json()["adult_reported"] for page in pages]
+
+    assert await reported("alice") == [True, False]
+    assert await reported("bob") == [False, True]
+
+    film.status = MARK_REJECTED
+    await db_session.commit()
+    assert await reported("alice") == [False, False]
+
+
+@pytest.mark.asyncio
 async def test_suggestions_and_search_drop_a_confirmed_title(client, db_session, make_user, tmdb_detail):
     await make_user("alice", role="viewer")
     sign_in(client, "alice")

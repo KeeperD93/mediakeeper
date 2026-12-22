@@ -28,6 +28,7 @@ utilisateurs.
 - Notifications — une demande devenue disponible prévient aussi ton téléphone, portail fermé.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
+- Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

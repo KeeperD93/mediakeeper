@@ -10,6 +10,7 @@ from models.user import User
 from services.portal import discover as disc_svc
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 from services.portal.adult_filter import drop_adult
+from services.portal.adult_marks import has_pending_report
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_details import get_person_filmography, get_collection
 from services.portal.tmdb_search import search_with_cache
@@ -44,8 +45,9 @@ async def media_detail(
     """Full details: cast, crew, budget, videos, recommendations.
 
     Metadata language follows the viewer's active locale (X-MK-Locale).
+    ``adult_reported`` says the viewer's own report on the title still waits.
     """
-    _, profile = up
+    user, profile = up
     hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
     result = await disc_svc.get_full_details(
         db, media_type, tmdb_id, language=locale, hide_genreless=hide_genreless,
@@ -56,6 +58,7 @@ async def media_detail(
         result.get("recommendations"), bool(profile.hide_adult),
         marked=await confirmed_marks(), hide_genreless=hide_genreless,
     )
+    result["adult_reported"] = await has_pending_report(db, user.id, tmdb_id, media_type)
     return result
 
 

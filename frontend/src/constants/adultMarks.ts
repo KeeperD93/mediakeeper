@@ -10,6 +10,15 @@ export const ADULT_MARK_STATUS = Object.freeze({
 
 export type AdultMarkStatus = (typeof ADULT_MARK_STATUS)[keyof typeof ADULT_MARK_STATUS]
 
+/** What the server answers to a report. A member never gets `confirmed`. */
+export const ADULT_REPORT = Object.freeze({
+  RECEIVED: 'received',
+  ALREADY_REVIEWED: 'already_reviewed',
+  CONFIRMED: 'confirmed',
+} as const)
+
+export type AdultReport = (typeof ADULT_REPORT)[keyof typeof ADULT_REPORT]
+
 /** Refusals that mean the list on screen is out of date: it is loaded again. */
 export const ADULT_MARK_STALE_CODES: readonly string[] = [
   'adult_mark_already_reviewed',
