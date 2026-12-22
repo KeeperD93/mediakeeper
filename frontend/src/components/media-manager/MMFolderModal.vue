@@ -32,7 +32,12 @@
           <div class="mf-section-label">{{ $t('mediaManager.existingFolders') }}</div>
 
           <div class="mf-folder-list">
-            <div v-for="(d, i) in folderExistingDirs" :key="d.path" class="mf-folder-card">
+            <div
+              v-for="(d, i) in folderExistingDirs"
+              :key="d.path"
+              class="mf-folder-card"
+              :class="{ clash: folderNameClashes.has(d.path) }"
+            >
               <span class="mf-folder-icon"><Folder :size="14" /></span>
               <span class="mf-folder-old" :title="d.name">{{ d.name }}</span>
               <ArrowRight :size="11" class="mf-folder-arrow" />
@@ -40,9 +45,15 @@
                 v-model="folderExistingDirs[i].newName"
                 class="mf-folder-input"
                 :class="{ dirty: d.newName !== d.name }"
+                :aria-label="$t('mediaManager.newNameOf', { name: d.name })"
+                :aria-invalid="folderNameClashes.has(d.path)"
+                :aria-describedby="folderNameClashes.has(d.path) ? clashId : null"
               />
             </div>
           </div>
+          <p v-if="folderNameClashes.size" :id="clashId" class="mf-clash" role="alert">
+            {{ $t('mediaManager.folderNamesClash') }}
+          </p>
 
           <div class="mf-section-label">{{ $t('mediaManager.audioTag') }}</div>
           <div class="mf-tag-row">
@@ -64,7 +75,7 @@
             </button>
             <button
               class="mf-btn-accent"
-              :disabled="!hasFolderChanges"
+              :disabled="!hasFolderChanges || folderNameClashes.size > 0"
               @click="execRenameAllFolders"
             >
               <Check :size="12" />
@@ -149,6 +160,7 @@ import '@/assets/styles/folder-modal.css'
 const {
   modalFolders,
   folderExistingDirs,
+  folderNameClashes,
   folderSeriesName,
   folderAudioTags,
   folderBatchAudioTags,
@@ -190,6 +202,7 @@ function close() {
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
 const titleId = useId()
+const clashId = useId()
 const folderModalActive = computed(() => modalFolders.value.show)
 
 useFocusTrap({

@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { useRectLasso } from '@/composables/useRectLasso'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useMediaManager } from '@/composables/useMediaManager'
+import { toastFolderMerged } from '@/composables/mediaManagerFolderModal'
 import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import { rootZoom } from '@/utils/zoom'
 
@@ -131,7 +132,8 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
         console.error('[useMMFileListUI.submitInlineRename] backend error', data.error)
         showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       } else {
-        showToast(t('mediaManager.renamed', { name: newName }), TOAST_TYPE.OK)
+        if (data.merged) toastFolderMerged(newName)
+        else showToast(t('mediaManager.renamed', { name: newName }), TOAST_TYPE.OK)
         applyRenameInPlace(file.path, newName, data.new_path)
         // Resync from disk so a subsequent move/drag picks up the new path
         // even if the in-place update missed an edge case.

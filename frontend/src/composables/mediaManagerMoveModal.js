@@ -27,6 +27,7 @@ import {
 import { loadFiles, checkedFiles, shownPlace } from './mediaManagerNavigation'
 import { fetchListing } from './mediaManagerListing'
 import { _checkAndMove } from './mediaManagerMove'
+import { toastFolderMerged } from './mediaManagerFolderModal'
 import { sanitize } from './mediaManagerHelpers'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -370,7 +371,8 @@ export async function execRenameFolder() {
     } else {
       if (shownPlace.value === place)
         subPath.value = [...subPath.value.split('/').slice(0, -1), newName].join('/')
-      showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
+      if (d.merged) toastFolderMerged(newName)
+      else showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
     }
     loadFiles()
   } catch {

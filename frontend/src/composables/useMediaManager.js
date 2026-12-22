@@ -183,6 +183,7 @@ import {
 } from './mediaManagerMoveModal'
 import {
   canFolders,
+  folderNameClashes,
   openFolderModal,
   toggleAudioTag,
   toggleBatchAudioTag,
@@ -274,6 +275,7 @@ export function useMediaManager() {
     folderSeasonTags,
     folderPreview,
     folderExistingDirs,
+    folderNameClashes,
     dragOverCat,
     breadcrumbs,
     fileCount,
