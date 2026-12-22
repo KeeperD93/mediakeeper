@@ -10,7 +10,7 @@ from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
-from services.scheduler import init_scheduler
+from services.scheduler import forget_interrupted_runs, init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
 from services.stats_aggregator import repair_episode_genres
 from services.stats_aggregator.recreated import repair_recreated_items
@@ -265,6 +265,12 @@ class BackgroundTaskManager:
         wl_engine_ref[0] = self._engine
         # Before Emby is asked anything: the days just spent down are paused without waiting for it.
         self._tasks = [asyncio.create_task(self._supervised("heartbeat", self._periodic_heartbeat))]
+
+        try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                await forget_interrupted_runs(session)
+        except Exception as e:
+            logger.error("Error clearing the interrupted task runs: %s", e)
 
         try:
             async with AsyncSession(self._engine, expire_on_commit=False) as session:

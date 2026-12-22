@@ -2,7 +2,7 @@
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.scheduler_task import SchedulerTask, TaskStatus
@@ -18,9 +18,8 @@ async def _ensure_tasks_exist(db: AsyncSession) -> None:
     Without the purge the orphan row keeps surfacing in the admin UI
     and any ``/run`` call returns 404 because the handler is gone.
 
-    A held back task also forgets the click and the run in progress its row may
-    have been copied with: nobody asked this instance for them, and with no
-    schedule to run it again the row would read as running for good."""
+    A held back task also forgets the click its row may have been copied with:
+    nobody asked this instance for it."""
     existing = (await db.execute(select(SchedulerTask))).scalars().all()
     existing_by_key = {row.key: row for row in existing}
 
@@ -32,10 +31,7 @@ async def _ensure_tasks_exist(db: AsyncSession) -> None:
             )
             await db.delete(existing_by_key[key])
         elif held_back(key):
-            row = existing_by_key[key]
-            row.force_run_requested_at = None
-            if row.last_status == TaskStatus.RUNNING.value:
-                row.last_status = None
+            existing_by_key[key].force_run_requested_at = None
 
     for key, defn in TASK_DEFINITIONS.items():
         if key not in existing_by_key:
@@ -45,6 +41,22 @@ async def _ensure_tasks_exist(db: AsyncSession) -> None:
                 enabled      = defn["default_on"],
                 interval_sec = defn["default_sec"],
             ))
+    await db.commit()
+
+
+async def forget_interrupted_runs(db: AsyncSession) -> None:
+    """Clear the runs a stop cut short, or a copy of the database brought along:
+    their row would refuse every new launch, and a task switched off would never
+    leave that state.
+
+    To be called as the process that runs the tasks starts, before its scheduler:
+    a scheduler restarted later in the same process may still have runs going.
+    """
+    await db.execute(
+        update(SchedulerTask)
+        .where(SchedulerTask.last_status == TaskStatus.RUNNING.value)
+        .values(last_status=None)
+    )
     await db.commit()
 
 

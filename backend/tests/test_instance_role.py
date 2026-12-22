@@ -28,7 +28,7 @@ from core.security import hash_password
 from models.base import Base
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
-from models.scheduler_task import SchedulerTask, TaskStatus
+from models.scheduler_task import SchedulerTask
 from models.user import User
 from services.background_tasks import BackgroundTaskManager
 from services.portal import admin_users_expiration
@@ -158,11 +158,11 @@ async def test_a_test_instance_runs_what_stays_inside_only(role, shared_engine):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name, kept", [("production", True), ("preprod", False)])
-async def test_a_click_and_a_run_copied_from_the_real_one_are_forgotten(role, db_session, name, kept):
+async def test_a_click_copied_from_the_real_one_is_forgotten(role, db_session, name, kept):
     role(name)
     db_session.add(SchedulerTask(
         key="expire_users", label="Expire", enabled=True, interval_sec=900,
-        last_status=TaskStatus.RUNNING.value, force_run_requested_at=datetime.now(UTC),
+        force_run_requested_at=datetime.now(UTC),
     ))
     await db_session.commit()
 
@@ -170,7 +170,6 @@ async def test_a_click_and_a_run_copied_from_the_real_one_are_forgotten(role, db
 
     row = await db_session.scalar(select(SchedulerTask).where(SchedulerTask.key == "expire_users"))
     assert (row.force_run_requested_at is not None) is kept
-    assert (row.last_status == TaskStatus.RUNNING.value) is kept
     assert row.enabled is True
 
 
