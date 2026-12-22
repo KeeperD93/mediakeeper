@@ -14,9 +14,13 @@ async def _handler_watchlist(db: AsyncSession) -> None:
     await full_scan(db, progress_cb=lambda c, t, label: update_progress("watchlist_scan", c, t, label))
 
 
-async def _handler_duplicates(db: AsyncSession) -> None:
-    from services.emby import get_duplicates
-    await get_duplicates(db, progress_cb=lambda c, t, label: update_progress("duplicates_scan", c, t, label))
+async def _handler_duplicates(db: AsyncSession) -> dict:
+    from services.emby import scan_duplicates
+    from services.portal.staff_notifications import tell_new_duplicates
+    found = await scan_duplicates(
+        db, progress_cb=lambda c, t, label: update_progress("duplicates_scan", c, t, label),
+    )
+    return {"new": await tell_new_duplicates(db, found)}
 
 
 async def _handler_emby_refresh(db: AsyncSession) -> None:
@@ -118,6 +122,22 @@ async def _handler_library_notifications(db: AsyncSession) -> dict:
     """
     from services.portal.library_notifications import announce_library_arrivals
     return {"told": await announce_library_arrivals(db)}
+
+
+async def _handler_portal_announcements(db: AsyncSession) -> dict:
+    """Tell the members what is owed to them at a date rather than on an action."""
+    from api.portal_changelog import PORTAL_VERSION
+    from services.portal.account_notifications import warn_of_ending_access
+    from services.portal.server_notifications import (
+        announce_live_news,
+        announce_new_version,
+    )
+
+    return {
+        "news": await announce_live_news(db),
+        "version": await announce_new_version(db, PORTAL_VERSION),
+        "endings": await warn_of_ending_access(db),
+    }
 
 
 async def _handler_event_room_opening(db: AsyncSession) -> dict:

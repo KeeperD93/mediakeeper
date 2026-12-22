@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_PASSWORD_CHANGED
 from constants.security import UNKNOWN_CLIENT_IP
 from core.database import get_db
 from core.proxy import get_client_ip
@@ -14,6 +15,7 @@ from core.rate_limit import admin_user_or_ip_key, limiter
 from core.security import create_access_token, hash_password, verify_password
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal import notifications as notifs
 from services.security import ensure_not_blocked, record_failure, record_success
 
 from ._cookies import PORTAL_COOKIE_NAME, _clear_jwt_cookie, _set_jwt_cookie
@@ -104,6 +106,8 @@ async def change_password(
         .execution_options(synchronize_session="fetch")
     )
     db.add(user)
+    async with notifs.best_effort(db, "an account change"):
+        await notifs.create(db, user.id, NOTIF_PASSWORD_CHANGED)
     await db.commit()
     await db.refresh(user)
 

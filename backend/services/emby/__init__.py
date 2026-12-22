@@ -13,7 +13,14 @@ from .config import (
     invalidate_emby_config_cache,
 )
 from .images import proxy_image, proxy_user_image
-from .library import fetch_item_by_id, get_duplicates, get_latest_items, refresh_library, search_series_id
+from .library import (
+    fetch_item_by_id,
+    get_duplicates,
+    get_latest_items,
+    refresh_library,
+    scan_duplicates,
+    search_series_id,
+)
 from .sessions import get_raw_sessions, get_sessions, get_streams_count
 
 __all__ = [
@@ -31,5 +38,6 @@ __all__ = [
     "proxy_image",
     "proxy_user_image",
     "refresh_library",
+    "scan_duplicates",
     "search_series_id",
 ]

@@ -42,12 +42,15 @@ vi.mock('@/composables/useConfirm', () => ({
   useConfirm: () => confirmMock,
 }))
 
-// This screen words the codes it knows; anything else names the action that failed.
+// This screen words the codes it knows, an ended session has no text (the page is
+// leaving), anything else names the action that failed.
 vi.mock('@/composables/useApi', () => ({
-  resolveScopedError: (scope, code, fallbackKey) =>
-    ['start_at_must_precede_end_at', 'validation_failed', 'not_found'].includes(code)
+  resolveScopedError: (scope, code, fallbackKey) => {
+    if (code === 'session_ended') return ''
+    return ['start_at_must_precede_end_at', 'validation_failed', 'not_found'].includes(code)
       ? `${scope}.${code}`
-      : fallbackKey,
+      : fallbackKey
+  },
 }))
 
 import AdminNews from '../AdminNews.vue'
@@ -121,7 +124,8 @@ describe('AdminNews.vue — a refused save', () => {
   })
 
   it('stays quiet when the session ended mid-save', async () => {
-    createNews.mockResolvedValueOnce(null)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    createNews.mockRejectedValueOnce(new Error('session_ended'))
     const wrapper = await mountWithForm()
 
     wrapper.findComponent(AdminNewsForm).vm.$emit('submit', payload)
@@ -223,13 +227,14 @@ describe('AdminNews.vue — a refused deletion', () => {
   })
 
   it('stays quiet when the session ended mid-deletion', async () => {
-    deleteNews.mockResolvedValueOnce(null)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    deleteNews.mockRejectedValueOnce(new Error('session_ended'))
     const wrapper = mount(AdminNews, { global: { stubs: { PortalLoadMore: true } } })
 
     await wrapper.find('.pt-icon-btn--danger').trigger('click')
     await flushPromises()
 
-    expect(showToast).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledExactlyOnceWith('', TOAST_TYPE.ERR)
     expect(fetchNews).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })

@@ -22,6 +22,11 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — switch: hide titles with no genre at all.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
+- Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
+- Maintenance — turning it on tells the members; editing its text tells nobody.
+- Moderation — handling a member's report (feedback, chat message) tells them.
+- Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
+- Phone — administrators are told of a request to settle and of a Health problem.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -79,6 +84,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
 - Portal — Events: replying to an invitation from a deleted host no longer fails.
+- Portal — trailers, pictures and downloads read slowly no longer block the app.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
@@ -86,6 +92,15 @@ This section intentionally has no date so it is not shown to users.
 - Users — import: a name already taken is skipped, no more duplicate account.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
+- Expired session — something that was not sent is no longer announced as done.
+- Sign-out — the page reloads: its bell and counters are those of the next account.
+- Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
+- Updates — from the next one on, the new version shows on the first page load.
+- Password — a refused change says which rule is not met.
+- Browser's Back — an account's page no longer returns once it is signed out.
+- Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
+- Sign-in — also works when the browser's storage is full.
+- Session — a server busy for a moment no longer makes you sign in again.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

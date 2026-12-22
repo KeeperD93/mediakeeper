@@ -239,14 +239,22 @@ function scrollBottom() {
 
 watch(messages, scrollBottom, { deep: true })
 
+// Opened by a link, the panel can be there before the rooms: it then enters as
+// soon as the layout knows them.
+async function enterRoom() {
+  if (roomSel.value) return
+  roomSel.value = currentRoomId.value || (rooms.value[0]?.id ?? null)
+  if (roomSel.value) await switchRoom()
+}
+watch([currentRoomId, rooms], enterRoom)
+
 onMounted(async () => {
   ownUserId.value = profile.value?.user_id || profile.value?.id || null
   setPanelOpen(true)
   // Rooms and the realtime websocket are already wired up by the portal
   // layout (initGlobalChat). We just pick the active room and pull the
   // full history into the panel.
-  roomSel.value = currentRoomId.value || (rooms.value[0]?.id ?? null)
-  if (roomSel.value) await switchRoom()
+  await enterRoom()
   // Refresh the countdown every second while the panel is open.
   tickTimer = setInterval(() => {
     nowTick.value = Date.now()

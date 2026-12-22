@@ -1,3 +1,4 @@
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.audit import AdminAuditLog
 from models.portal.chat import ChatMessage, ChatMute, ChatReport, ChatRoom
@@ -37,6 +38,7 @@ from models.portal.xp_ledger import XpLedger
 
 __all__ = [
     "UserProfile", "FeedbackReport", "AdminAuditLog", "UserLoginHistory", "EmbyTmdbIndex",
+    "AccountSignIn",
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",
     "News", "NewsRead",

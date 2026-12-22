@@ -13,6 +13,10 @@ CASES = [
     ("Mozilla/5.0 (X11; Linux x86_64) Firefox/131.0", "Firefox · Linux"),
     ("Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36 OPR/90.0", "Opera · Android"),
     ("Mozilla/5.0 (Linux; Android 15) SamsungBrowser/27.0 Chrome/140.0", "Samsung Internet · Android"),
+    ("Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36 EdgA/140.0", "Edge · Android"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/140.0 Safari/604.1", "Chrome · iPhone"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) FxiOS/131.0 Safari/605.1", "Firefox · iPhone"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) EdgiOS/140.0 Safari/604.1", "Edge · iPhone"),
 ]
 
 

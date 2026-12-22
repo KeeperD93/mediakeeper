@@ -1,8 +1,10 @@
 """Pydantic schemas for the authentication endpoints."""
 import re
 import unicodedata
+from typing import LiteralString
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic_core import PydanticCustomError
 
 from core.security import MAX_BCRYPT_PASSWORD_BYTES, password_byte_length
 
@@ -31,6 +33,11 @@ class LoginRequest(BaseModel):
         return value
 
 
+def _broken_rule(code: LiteralString) -> PydanticCustomError:
+    """The code is the entry's ``type`` in the 422; the interface words it."""
+    return PydanticCustomError(code, code)
+
+
 class ChangePasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -42,19 +49,17 @@ class ChangePasswordRequest(BaseModel):
     @classmethod
     def password_strength(cls, v):
         if len(v) < 12:
-            raise ValueError("Le mot de passe doit contenir au moins 12 caracteres")
+            raise _broken_rule("password_too_short")
         if password_byte_length(v) > MAX_BCRYPT_PASSWORD_BYTES:
-            raise ValueError(
-                f"Le mot de passe ne doit pas depasser {MAX_BCRYPT_PASSWORD_BYTES} octets UTF-8"
-            )
+            raise _broken_rule("password_too_long")
         if not re.search(r'[A-Z]', v):
-            raise ValueError("Le mot de passe doit contenir au moins une majuscule")
+            raise _broken_rule("password_no_upper")
         if not re.search(r'[0-9]', v):
-            raise ValueError("Le mot de passe doit contenir au moins un chiffre")
+            raise _broken_rule("password_no_digit")
         if not re.search(r'[^A-Za-z0-9]', v):
-            raise ValueError("Le mot de passe doit contenir au moins un caractere special")
+            raise _broken_rule("password_no_special")
         if len(set(v)) < 12:
-            raise ValueError("Le mot de passe doit contenir au moins 12 caracteres differents")
+            raise _broken_rule("password_few_unique")
         return v
 
 

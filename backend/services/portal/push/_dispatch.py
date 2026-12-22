@@ -3,30 +3,29 @@
 One graft point, the bell itself: whatever writes a notification queues it here,
 and nothing else in the project knows about sending. The send waits for the
 transaction that wrote the row — a notification the database refuses must never
-reach a phone — so it rides on the session's commit, then runs detached on a
-session of its own, the request's session closing with its response.
+reach a phone — so it rides on the session's commit, then runs detached: read
+what to send on a session of its own, close it, send, and open another to write
+down what came of it. No database connection waits on a push service, of which
+there are as many as the members care to name.
 """
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
-from constants.push import GONE, PUSH_ENABLED_SETTING, SENT
+from constants.push import PUSH_ENABLED_SETTING
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
 from models.portal.profile import UserProfile
 from services.portal.admin_settings import get_portal_flag
 from services.portal.push._keys import VapidKeys, read_keys
+from services.portal.push._lanes import place_for
 from services.portal.push._messages import is_pushed, payload_for, seconds_left
 from services.portal.push._send import send_to_device
-from services.portal.push._store import (
-    devices_of,
-    drop_gone_device,
-    stamp_failed,
-    stamp_reached,
-)
+from services.portal.push._store import ready_devices, record_outcomes
 from services.settings import get_portal_default_language
 
 logger = logging.getLogger("mediakeeper.portal.push")
@@ -37,11 +36,16 @@ _PENDING_KEY = "portal_push_pending"
 
 @dataclass(frozen=True)
 class _Queued:
-    """One bell notification waiting for its transaction to land."""
+    """One bell notification waiting for its transaction to land.
+
+    ``depth`` counts the savepoints it was written under: undoing one of them
+    undoes the row, hence the message.
+    """
 
     user_id: int
     kind: str
     payload: dict
+    depth: int = 0
 
 
 def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) -> None:
@@ -59,26 +63,41 @@ def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) 
         # a second queue on the same session must not pile a second handler.
         event.listen(db.sync_session, "after_commit", _on_commit)
         event.listen(db.sync_session, "after_rollback", _on_rollback)
-    pending.append(_Queued(user_id=user_id, kind=kind, payload=payload))
+    pending.append(_Queued(user_id, kind, payload, depth=_savepoints(db.sync_session)))
 
 
-def _take(session) -> list[_Queued]:
-    """Empty the session's queue, in place, and hand over what it held."""
-    pending: list[_Queued] = session.info.get(_PENDING_KEY) or []
-    taken = list(pending)
+def _savepoints(session: Session) -> int:
+    """How many savepoints the session stands in, the one ending included."""
+    count, transaction = 0, session.get_nested_transaction()
+    while transaction is not None:
+        count += transaction.nested
+        transaction = transaction.parent
+    return count
+
+
+def _on_commit(session: Session) -> None:
+    """Send what waits, once the whole transaction landed.
+
+    The signal also fires for a savepoint that is released: what was written
+    under it now hangs on the transaction around it.
+    """
+    pending: list[_Queued] = session.info[_PENDING_KEY]
+    depth = _savepoints(session)
+    if depth:
+        pending[:] = [replace(q, depth=min(q.depth, depth - 1)) for q in pending]
+        return
+    queued = list(pending)
     pending.clear()
-    return taken
-
-
-def _on_commit(session) -> None:
-    queued = _take(session)
     if queued:
         safe_create_task(_deliver(queued), name="portal.push.deliver", logger=logger)
 
 
-def _on_rollback(session) -> None:
-    # The bell row went away with the transaction: so does its notification.
-    _take(session)
+def _on_rollback(session: Session) -> None:
+    """Drop the notifications whose bell row just went away: all of them, or those
+    of the one savepoint that was undone."""
+    pending: list[_Queued] = session.info[_PENDING_KEY]
+    depth = _savepoints(session)
+    pending[:] = [q for q in pending if q.depth < depth]
 
 
 async def ready_keys(db: AsyncSession) -> VapidKeys | None:
@@ -100,69 +119,80 @@ async def ready_keys(db: AsyncSession) -> VapidKeys | None:
     return keys
 
 
-async def _deliver(queued: list[_Queued]) -> None:
-    """Push every queued notification, on a session of this task's own.
+@dataclass(frozen=True)
+class _Letter:
+    """One message to one device, everything it takes to send it read already."""
 
-    One reader whose send breaks — an unreadable instance key, a database that
-    went away — must not take the rest of the batch with it: a public event
-    writes one notification per member.
-    """
+    queued: _Queued
+    endpoint: str
+    p256dh: str
+    auth: str
+    message: dict[str, str]
+
+
+async def _deliver(queued: list[_Queued]) -> None:
+    """Push every queued notification to every device of its reader."""
     async with AsyncSessionLocal() as db:
         keys = await ready_keys(db)
-        if keys is None:
-            return
-        for item in queued:
-            try:
-                await _deliver_one(db, item, keys)
-            except Exception as exc:
-                logger.error("[PUSH] Could not send a %s notification: %s", item.kind, exc)
-                # Whatever it had written stays out of the next reader's commit.
-                await db.rollback()
+        letters = await _letters(db, queued) if keys else []
+    if not letters:
+        return
+
+    outcomes = await asyncio.gather(*(_send(letter, keys) for letter in letters))
+    came_of = [
+        (letter.endpoint, outcome)
+        for letter, outcome in zip(letters, outcomes, strict=True) if outcome
+    ]
+    async with AsyncSessionLocal() as db:
+        await record_outcomes(db, came_of)
+        await db.commit()
 
 
-async def _language_of(db: AsyncSession, user_id: int) -> str:
-    """The reader's own language, the instance default standing in for a blank."""
-    chosen = (await db.execute(
-        select(UserProfile.language).where(UserProfile.user_id == user_id)
-    )).scalar_one_or_none()
-    return chosen or await get_portal_default_language(db)
-
-
-async def _deliver_one(db: AsyncSession, item: _Queued, keys: VapidKeys) -> None:
-    """Push one notification to every device of its reader, then record what came
-    of each: a device its service reported gone is forgotten, one that took the
-    message has its date moved on, and a failure is kept for the admin screen."""
-    devices = await devices_of(db, item.user_id)
+async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
+    """What there is to send, read in one go however many readers there are."""
+    readers = {item.user_id for item in queued}
+    devices = await ready_devices(db, readers)
     if not devices:
-        return
-    payload = payload_for(item.kind, await _language_of(db, item.user_id), item.payload)
-    if payload is None:
-        logger.warning("[PUSH] A %s notification carries too little to be sent", item.kind)
-        return
+        return []
+    languages = await _languages_of(db, readers)
+    letters: list[_Letter] = []
+    for item in queued:
+        boxes = devices.get(item.user_id)
+        if not boxes:
+            continue
+        message = payload_for(item.kind, languages[item.user_id], item.payload)
+        if message is None:
+            logger.warning("[PUSH] A %s notification carries too little to be sent", item.kind)
+            continue
+        letters += [_Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in boxes]
+    return letters
 
-    expires_in = seconds_left(item.kind, item.payload)
-    if expires_in is not None and expires_in <= 0:
-        return
-    # Read the columns before any write below, and send side by side: one slow
-    # push service must not hold the others behind its own timeout.
-    boxes = [(d.endpoint, d.p256dh, d.auth) for d in devices]
-    outcomes = await asyncio.gather(*(
-        send_to_device(
-            endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys,
-            expires_in=expires_in,
-        )
-        for endpoint, p256dh, auth in boxes
-    ))
 
-    reached: list[str] = []
-    failed: list[str] = []
-    for (endpoint, _p256dh, _auth), outcome in zip(boxes, outcomes, strict=True):
-        if outcome == SENT:
-            reached.append(endpoint)
-        elif outcome == GONE:
-            await drop_gone_device(db, endpoint=endpoint)
-        else:
-            failed.append(endpoint)
-    await stamp_reached(db, reached)
-    await stamp_failed(db, failed)
-    await db.commit()
+async def _languages_of(db: AsyncSession, user_ids: set[int]) -> dict[int, str]:
+    """Each reader's own language, the instance default standing in for a blank."""
+    default = await get_portal_default_language(db)
+    chosen = (await db.execute(
+        select(UserProfile.user_id, UserProfile.language).where(UserProfile.user_id.in_(user_ids))
+    )).all()
+    return dict.fromkeys(user_ids, default) | {
+        user_id: language for user_id, language in chosen if language
+    }
+
+
+async def _send(letter: _Letter, keys: VapidKeys) -> str | None:
+    """Send one letter when its turn comes. ``None`` when there is nothing to
+    write down: it no longer meant anything by then, or the fault is ours, which
+    must not take the other letters along."""
+    item = letter.queued
+    async with place_for(item.user_id):
+        try:
+            expires_in = seconds_left(item.kind, item.payload)
+            if expires_in is not None and expires_in <= 0:
+                return None
+            return await send_to_device(
+                letter.endpoint, p256dh=letter.p256dh, auth=letter.auth,
+                payload=letter.message, keys=keys, expires_in=expires_in,
+            )
+        except Exception as exc:
+            logger.error("[PUSH] Could not send a %s notification: %s", item.kind, exc)
+            return None

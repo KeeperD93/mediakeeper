@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from sqlalchemy import select
 
+from constants import notifications as notification_constants
 from models.user import User
 from services import tmdb
 from services.backup import restore as restore_module
@@ -101,6 +102,18 @@ def test_how_long_things_are_kept_stays_out_of_a_restore():
 def test_the_pause_days_stay_with_the_watch_history():
     """A ZIP brings no plays back: older pauses would break runs, an older beat pause played days."""
     assert {STREAK_PAUSES_KEY, LAST_ALIVE_KEY} <= SETTINGS_KEPT_ON_RESTORE
+
+
+def test_every_mark_of_what_was_announced_survives_a_restore():
+    """Add a mark to the notification constants, whatever its name, and this asks for its
+    place here: a dot is what tells the key of a setting from the slugs around it."""
+    marks = {
+        value for name, value in vars(notification_constants).items()
+        if not name.startswith("_") and isinstance(value, str) and "." in value
+    }
+
+    assert len(marks) >= 5
+    assert marks <= SETTINGS_KEPT_ON_RESTORE
 
 
 async def _add_overdue_deletion(db_session) -> int:

@@ -18,12 +18,15 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — trophies, levels, XP boosts, the month's ranking and a run of days at stake announced in the bell.
 - Notifications — library arrivals: a requested season, your lists, your genres.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
+- Notifications — your account: new device, refused sign-ins, password, username, end of access.
+- Notifications — the server: maintenance, a news item coming out, a new portal version.
+- Notifications — someone writes your name in the chat; one of your reports was handled.
 - Help — starter articles also in English.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
-- Notifications — a request that became available now reaches your phone too, portal closed.
+- Notifications — on your phone too, portal closed: request available, progress, library, account, server, chat.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 
@@ -85,6 +88,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
+- Trailers — several playing at the same time no longer block the portal.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
@@ -100,6 +104,16 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
+- Expired session — something that was not sent is no longer announced as done.
+- Sign-out — the page reloads: its bell and counters are those of the next account.
+- Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
+- Updates — from the next one on, the new version shows on the first page load.
+- Browser's Back — an account's page no longer returns once it is signed out.
+- Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
+- Requests — the window also opens for a portal administrator without dashboard access.
+- Installed app — offline, it keeps the version last opened.
+- Sign-in — also works when the browser's storage is full.
+- Session — a server busy for a moment no longer makes you sign in again.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

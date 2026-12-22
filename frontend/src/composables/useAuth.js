@@ -1,7 +1,9 @@
 import { ref, readonly } from 'vue'
 import { fetchApiResponse } from '@/composables/useApi'
-import { extractDetailCode } from '@/composables/apiClient'
+import { extractDetailCode, isTemporaryFailure } from '@/composables/apiClient'
 import { parseRetryAfter, rateLimitCode } from '@/composables/handle429'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { PASSWORD_RULE_ERRORS } from '@/constants/auth'
 import { STORAGE_KEYS } from '@/constants/storage'
 
 const user = ref(null)
@@ -16,11 +18,12 @@ let refreshInterval = null
  */
 export function useAuth() {
   /**
-   * Check the JWT cookie via /api/auth/me
+   * Check the JWT cookie via /api/auth/me. Null when the server could not say.
    */
   async function checkAuth() {
     try {
       const res = await fetchApiResponse('/api/auth/me', { redirectOn401: false })
+      if (isTemporaryFailure(res.status)) return null
       if (!res.ok) {
         user.value = null
         isAuthenticated.value = false
@@ -32,14 +35,13 @@ export function useAuth() {
       mustChangePassword.value = !!data.must_change_password
       return true
     } catch {
-      user.value = null
-      isAuthenticated.value = false
-      return false
+      return null
     }
   }
 
   /**
-   * Login
+   * Login. Loads no code of its own once the server has accepted: after an update the
+   * files this page would ask for are gone, and that must not read as a refusal.
    */
   async function login(username, password) {
     const res = await fetchApiResponse('/api/auth/portal-login', {
@@ -85,7 +87,6 @@ export function useAuth() {
       isAuthenticated.value = false
       mustChangePassword.value = false
       stopTokenRefresh()
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
       usePortalAuth().setPortalAuth(data.profile, data.unread_news_count || 0, data.ui)
     }
 
@@ -93,17 +94,22 @@ export function useAuth() {
   }
 
   /**
-   * Logout
+   * Logout. True once the server has confirmed it. Until then the session may still be
+   * open: nothing changes here, so nobody leaves the device thinking otherwise.
    */
   async function logout() {
     try {
-      await fetchApiResponse('/api/auth/logout', {
+      const res = await fetchApiResponse('/api/auth/logout', {
         method: 'POST',
         retryOn401: false,
         redirectOn401: false,
       })
-    } catch {
-      /* ignore */
+      // A proxy page sent in the server's place is not JSON, and confirms nothing.
+      const data = await res.json()
+      if (!data.success) throw new Error(extractDetailCode(data, `http_${res.status}`))
+    } catch (e) {
+      console.error('[useAuth.logout]', e)
+      return false
     }
     try {
       sessionStorage.setItem(STORAGE_KEYS.JUST_LOGGED_OUT, '1')
@@ -116,12 +122,8 @@ export function useAuth() {
     // Also wipe the in-memory Portal state — the backend logout
     // already clears rq_token server-side, but the composable keeps
     // a module-scoped ref that survives page transitions.
-    try {
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
-      usePortalAuth().clearPortalAuth()
-    } catch {
-      /* composable may not be loaded yet */
-    }
+    usePortalAuth().clearPortalAuth()
+    return true
   }
 
   /**
@@ -190,7 +192,11 @@ export function useAuth() {
     // as a "success" it proves nothing, so it is not one.
     const data = await res.json().catch(() => null)
     if (res.status === 429) throw new Error(rateLimitCode(res, data))
-    if (!res.ok) throw new Error(extractDetailCode(data, `http_${res.status}`))
+    if (!res.ok) {
+      // A refused input comes as a list, where a broken password rule gives its name.
+      const rule = data?.detail?.find?.(entry => PASSWORD_RULE_ERRORS.includes(entry?.type))
+      throw new Error(rule?.type ?? extractDetailCode(data, `http_${res.status}`))
+    }
     if (!data) throw new Error('unexpected')
 
     mustChangePassword.value = false

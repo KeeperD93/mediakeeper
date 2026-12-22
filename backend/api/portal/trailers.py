@@ -8,14 +8,16 @@
 """
 import asyncio
 import logging
+from collections import Counter
+from collections.abc import AsyncIterator
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_db
-from core.http_client import get_internal_client
+from core.database import get_db, release_connection
+from core.http_client import get_media_stream_client
 from core.i18n import get_request_locale
 from models.user import User
 from models.portal.profile import UserProfile
@@ -30,6 +32,25 @@ logger = logging.getLogger("mediakeeper.portal.trailers")
 # already restricts this proxy to real trailers (short clips), so this
 # only guards against a pathologically large upstream file.
 _MAX_TRAILER_BYTES = 1024 * 1024 * 1024  # 1 GiB
+
+# The player shows one trailer at a time; the others are those just left, which a
+# browser may keep open for a moment.
+_MAX_TRAILERS_PER_MEMBER = 5
+_being_read: Counter[int] = Counter()
+
+
+async def _place_to_read(
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+) -> AsyncIterator[None]:
+    """Hold one of the member's places until the answer is over, however it ends."""
+    member = up[0].id
+    if _being_read[member] >= _MAX_TRAILERS_PER_MEMBER:
+        raise HTTPException(status_code=429, detail="too_many_trailers")
+    _being_read[member] += 1
+    try:
+        yield
+    finally:
+        _being_read[member] -= 1
 
 
 @router.get("/random")
@@ -113,10 +134,9 @@ async def resolve(
     return {"trailer": candidates[0] if candidates else None, "candidates": candidates}
 
 
-@router.get("/emby/{trailer_id}")
+@router.get("/emby/{trailer_id}", dependencies=[Depends(_place_to_read)])
 async def proxy_emby_trailer(
     trailer_id: str,
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -129,9 +149,10 @@ async def proxy_emby_trailer(
     info = await stream_emby_trailer(db, trailer_id)
     if not info or not info.get("url"):
         raise HTTPException(status_code=404, detail="trailer_not_available")
+    await release_connection(db)
 
     upstream_url = info["url"]
-    client = get_internal_client()
+    client = get_media_stream_client()
     try:
         resp = await client.send(
             client.build_request("GET", upstream_url, timeout=30.0), stream=True

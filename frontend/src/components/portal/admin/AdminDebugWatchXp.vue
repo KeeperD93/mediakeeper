@@ -195,7 +195,6 @@ async function apply() {
   applying.value = true
   try {
     const result = await debugApi.applyWatchXp(plan.as_of, plan.plan)
-    if (!result) return // on its way to the login page: the session had ended
     applied.value = result
     summary.value = null
     showToast(resultText(result), TOAST_TYPE.OK)

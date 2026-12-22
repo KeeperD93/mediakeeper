@@ -118,6 +118,11 @@ def latest_release(lang: str) -> dict | None:
     return versions[0] if versions and versions[0]["version"] == PORTAL_VERSION else None
 
 
+def has_release_notes(version: str) -> bool:
+    """Whether the changelog page has anything to show for ``version``."""
+    return any(entry["version"] == version for entry in _parse_changelog("fr"))
+
+
 @router.get("/")
 async def get_portal_changelog(
     limit: int = 0,
