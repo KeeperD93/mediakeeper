@@ -2777,7 +2777,7 @@
         "choose": "Which Emby account opens {name}'s account?",
         "current": "Current link",
         "heldBy": "Already linked to {name}",
-        "leftOn": "Linked to {name}, who no longer uses it",
+        "linkedTo": "Linked to {name}",
         "submit": "Link",
         "confirm": "Link {name} to the Emby account “{emby}”?",
         "opens": "Whoever uses this Emby account will enter this account, and what they watch will count here.",
@@ -2786,13 +2786,13 @@
       },
       "embyChanges": {
         "title": "Emby links to check",
-        "intro": "These members are not linked to the Emby account that bears their name. Link them only if it really is the same person.",
+        "intro": "Tick a member only if the Emby account shown really is theirs.",
         "effect": "A member whose link is replaced is signed out of their devices, which stop getting their notifications.",
         "gone": "Their former Emby account no longer exists.",
-        "linkedTo": "Linked today to “{emby}”, still on Emby.",
+        "linkedTo": "Linked today to “{emby}”.",
         "none": "No link today.",
-        "held": "The Emby account “{emby}” is already linked to {name}.",
-        "releases": "The Emby account “{emby}” is linked to {name}, who no longer uses it and will lose this link.",
+        "target": "To be linked to “{emby}”.",
+        "held": "“{emby}” is already linked to {name}.",
         "apply": "Link ({count})"
       },
       "drawerLocal": {

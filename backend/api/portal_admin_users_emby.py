@@ -5,7 +5,7 @@ Routes mounted at ``/api/portal/admin/users``:
 - ``GET    /emby/unimported``         — list every Emby user without a MK account yet
 - ``POST   /emby/import``             — import a selection of Emby user ids, then check their trophies
 - ``POST   /emby/sync-ids``           — fill the empty Emby links, report those to change
-- ``GET    /emby/accounts``           — list the Emby users an account can be linked to
+- ``GET    /emby/accounts``           — list the Emby users ``?profile_id=`` can be linked to
 - ``POST   /emby/links``              — link accounts to the Emby users chosen for them
 - ``POST   /local``                   — provision an administrator's local account
 """
@@ -96,10 +96,11 @@ async def post_emby_import(
 
 @router.get("/emby/accounts")
 async def get_emby_accounts(
+    profile_id: int | None = None,
     _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await list_emby_accounts(db)
+    return await list_emby_accounts(db, profile_id)
 
 
 class EmbyLink(BaseModel):

@@ -144,12 +144,16 @@ describe('RuTabIdentity', () => {
     const linkButton = w =>
       w.findAll('button').find(b => b.text() === 'requestsAdmin.users.embyLink.title')
 
-    it('is never offered on a local account', () => {
-      expect(linkButton(mount(RuTabIdentity, { props: { user: mkUser() } }))).toBeUndefined()
+    it('is offered on a local account too, unless its own password opens it', () => {
+      const offered = over =>
+        linkButton(mount(RuTabIdentity, { props: { user: mkUser(over) } })) !== undefined
+
+      expect(offered({ emby_linkable: true })).toBe(true)
+      expect(offered({ emby_linkable: false })).toBe(false)
     })
 
     it('opens the choice of a member, then has the drawer read them again', async () => {
-      const w = mount(RuTabIdentity, { props: { user: mkUser({ source: 'emby' }) } })
+      const w = mount(RuTabIdentity, { props: { user: mkUser({ emby_linkable: true }) } })
       await linkButton(w).trigger('click')
       const choice = w.getComponent(RuEmbyLinkModal)
       expect(choice.props('open')).toBe(true)
@@ -162,10 +166,10 @@ describe('RuTabIdentity', () => {
     })
 
     it('says when there is none', async () => {
-      const w = mount(RuTabIdentity, { props: { user: mkUser({ source: 'emby' }) } })
+      const w = mount(RuTabIdentity, { props: { user: mkUser({ emby_linkable: true }) } })
       expect(w.text()).toContain('requestsAdmin.users.embyLink.none')
 
-      await w.setProps({ user: mkUser({ source: 'emby', emby_user_id: 'emby-a' }) })
+      await w.setProps({ user: mkUser({ emby_linkable: true, emby_user_id: 'emby-a' }) })
       expect(w.text()).not.toContain('requestsAdmin.users.embyLink.none')
     })
   })

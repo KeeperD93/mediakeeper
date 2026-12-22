@@ -1,0 +1,106 @@
+"""Who holds each media-server user, and how one changes hands."""
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from models.portal.profile import UserProfile
+from models.portal.push_subscription import PushSubscription
+from models.user import User
+from services.emby.users import email_from_emby_user, emby_avatar_url
+from services.portal.account_state import in_service, opens_by_link
+
+from .admin_users_audit import record_audit
+from .admin_users_constants import ACTION_USER_EMBY_LINK_CHANGED, SOURCE_EMBY
+from .admin_users_serialize import now_utc
+
+
+@dataclass(frozen=True, slots=True)
+class Account:
+    profile: UserProfile
+    user: User
+
+    @property
+    def keeps_its_link(self) -> bool:
+        """An account switched off gives it up."""
+        return self.user.is_active and opens_by_link(self.profile, self.user.username)
+
+    def described(self) -> dict[str, Any]:
+        return {"profile_id": self.profile.id, "username": self.user.username}
+
+
+async def load_accounts(db: AsyncSession) -> list[Account]:
+    rows = await db.execute(
+        select(UserProfile, User).join(User, User.id == UserProfile.user_id).order_by(User.username)
+    )
+    return [Account(profile, user) for profile, user in rows]
+
+
+def others_on(accounts: list[Account], emby_user_id: str, account: Account | None) -> list[Account]:
+    """Who else is linked to this media-server user."""
+    return [
+        other for other in accounts
+        if other.profile.emby_user_id == emby_user_id and (account is None or other.user.id != account.user.id)
+    ]
+
+
+def is_disabled(emby_user: dict[str, Any]) -> bool:
+    return bool((emby_user.get("Policy") or {}).get("IsDisabled"))
+
+
+def mirror(profile: UserProfile, emby_user: dict[str, Any]) -> Counter:
+    """Bring the account in line with the media-server user who opens it: where it comes from,
+    whether they are blocked there, and their email when it has none. Counts what changed."""
+    changed = Counter()
+    if profile.source != SOURCE_EMBY:
+        profile.source = SOURCE_EMBY
+        changed["relabelled"] += 1
+    if profile.emby_is_disabled != is_disabled(emby_user):
+        profile.emby_is_disabled = is_disabled(emby_user)
+        changed["disabled_synced"] += 1
+    if not profile.email and (email := email_from_emby_user(emby_user)):
+        profile.email = email
+        changed["emails_synced"] += 1
+    return changed
+
+
+async def _close_access(db: AsyncSession, account: Account) -> None:
+    """Whoever came in through the former link is signed out, and their devices stop getting
+    the notifications of the account."""
+    await db.execute(delete(PushSubscription).where(PushSubscription.user_id == account.user.id))
+    # Only on an account in service: on one never let in, the date would have the sign-in
+    # page confirm its password (``never_let_in``).
+    if in_service(account.profile, account.user):
+        account.profile.tokens_invalidated_at = account.user.tokens_invalidated_at = now_utc()
+
+
+async def take_link(db: AsyncSession, account: Account, trace: dict[str, Any]) -> None:
+    """Leave the account without a link, before its media-server user goes to another: left on
+    one switched off, it would still refuse that person at sign-in."""
+    account.profile.emby_user_id = None
+    await record_audit(
+        db, target_user_id=account.user.id, action=ACTION_USER_EMBY_LINK_CHANGED, commit=False, **trace,
+    )
+
+
+async def give_link(
+    db: AsyncSession, account: Account, emby_user: dict[str, Any], trace: dict[str, Any],
+) -> Counter:
+    """Link the account to this media-server user. It may change hands."""
+    profile, emby_user_id = account.profile, emby_user["Id"]
+    previous = profile.emby_user_id
+    replaced = bool(previous and previous != emby_user_id)
+    if not profile.avatar_url or profile.avatar_url == emby_avatar_url(previous):
+        profile.avatar_url = emby_avatar_url(emby_user_id)
+    profile.emby_user_id = emby_user_id
+    changed = mirror(profile, emby_user)
+    if replaced:
+        await _close_access(db, account)
+    await record_audit(
+        db, target_user_id=account.user.id, action=ACTION_USER_EMBY_LINK_CHANGED,
+        payload={"emby_user_id": emby_user_id, "emby_username": emby_user["Name"], "replaced": replaced},
+        commit=False, **trace,
+    )
+    return changed

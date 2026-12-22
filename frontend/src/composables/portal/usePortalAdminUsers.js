@@ -162,8 +162,9 @@ export function usePortalAdminUsers() {
     return await apiPost(`${BASE}/emby/import`, { emby_user_ids })
   }
 
-  async function fetchEmbyAccounts() {
-    return await apiGet(`${BASE}/emby/accounts`)
+  /** The Emby accounts this member can be linked to, and who stands in the way. */
+  async function fetchEmbyAccounts(id) {
+    return await apiGet(`${BASE}/emby/accounts${buildQuery({ profile_id: id })}`)
   }
 
   /** Each link is ``{ profile_id, emby_user_id }``. */

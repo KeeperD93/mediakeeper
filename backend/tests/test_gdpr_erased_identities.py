@@ -186,7 +186,7 @@ async def test_an_id_left_on_a_local_account_does_not_keep_its_person_on_record(
     # An older version linked an administrator's account to the Emby user of the same name.
     await gdpr_on(db_session)
     await member(db_session, "alice")
-    await member(db_session, "admin-b", source=SOURCE_LOCAL, overdue=False)
+    await member(db_session, "admin", source=SOURCE_LOCAL, overdue=False)
     assert await purge_pending_deletions(db_session) == 1
     assert is_erased(await load_erased_identities(db_session), GUID, None)
 

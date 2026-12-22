@@ -12,8 +12,13 @@ from models.user import User
 from models.user_preferences import UserPreference
 from models.portal.profile import UserProfile
 from services.emby.users import email_from_emby_user, emby_avatar_url
-from services.portal.admin_users_constants import SOURCE_LOCAL
-from services.portal.emby_links import link_refusal
+from services.portal.account_state import in_service, never_let_in, opens_by_link
+from services.portal.admin_users_constants import SOURCE_EMBY
+from services.portal.emby_links import (
+    fill_empty_link,
+    links_seen_changing,
+    name_is_enough,
+)
 from services.portal.gdpr_erased import load_erased_identities
 from services.settings import get_active_media_source
 
@@ -54,29 +59,22 @@ def _authenticated_user(res: httpx.Response) -> dict | None:
     return emby_user if emby_user_id and isinstance(emby_user_id, str) else None
 
 
-def _never_let_in(user: User, profile: UserProfile) -> bool:
-    """Seen watching or imported, but never activated: told apart, the page would
-    confirm the password of anyone on the media server. Switching an account off
-    stamps this date."""
-    return profile.tokens_invalidated_at is None and not (user.is_active and profile.account_active)
-
-
 async def _imported_account(
-    db: AsyncSession, emby_user_id: str, username: str
+    db: AsyncSession, emby_user_id: str, emby_name: str, username: str
 ) -> tuple[User, UserProfile] | None:
     """The MediaKeeper account of this media-server user, by the server's own id
     first: a name can change there, and not every database lower-cases an accented
-    capital the way Python does. An older profile only has the name: it opens it the
-    first time, and links it. Raises AccountNotLinked for the name of an account that
-    is not theirs."""
-    by_id = (await db.execute(
+    capital the way Python does. An account never linked only has the name, the one the
+    server gives them and not the one typed (``name_is_enough``). Raises
+    AccountNotLinked for the name of an account that is not theirs."""
+    rows = await db.execute(
         select(User, UserProfile)
         .join(UserProfile, UserProfile.user_id == User.id)
-        # Local accounts once took the id of a namesake: it opens nothing.
-        .where(UserProfile.emby_user_id == emby_user_id, UserProfile.source != SOURCE_LOCAL)
-    )).all()
+        .where(UserProfile.emby_user_id == emby_user_id)
+    )
+    by_id = [(user, profile) for user, profile in rows if opens_by_link(profile, user.username)]
     if len(by_id) == 1:
-        return by_id[0][0], by_id[0][1]
+        return by_id[0]
     if by_id:
         # A rename followed by the id sync of older versions left two profiles on one
         # server account: only the name typed can tell which, never a guess.
@@ -86,11 +84,9 @@ async def _imported_account(
         logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", username)
         return None
 
-    # Lookup case-insensitive so a user typing any casing matches the
-    # canonical username stored in the DB (Emby itself is case-insensitive
-    # on login, so the lookup here must follow suit).
+    # Whatever its case: Emby itself is case-insensitive on login.
     result = await db.execute(
-        select(User).where(func.lower(User.username) == username.lower())
+        select(User).where(func.lower(User.username) == emby_name.lower())
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -105,16 +101,17 @@ async def _imported_account(
         logger.warning("[EMBY_AUTH] Login refused: %r has no profile", username)
         return None
 
-    refusal = link_refusal(profile, await load_erased_identities(db), emby_user_id, username)
-    if refusal or profile.emby_user_id:
-        logger.warning(
-            "[EMBY_AUTH] Login refused: %r is not linked to this media-server user (%s)",
-            username, refusal or "linked to another",
-        )
-        if _never_let_in(user, profile):
-            return None
-        raise AccountNotLinked
-    return user, profile
+    if name_is_enough(
+        profile, user, await links_seen_changing(db, user.id), await load_erased_identities(db),
+        emby_user_id, emby_name,
+    ):
+        return user, profile
+    logger.warning("[EMBY_AUTH] Login refused: %r is not linked to this media-server user", username)
+    # Told apart from a wrong password, an account never let in would confirm the
+    # password of anyone on the media server.
+    if never_let_in(profile, user):
+        return None
+    raise AccountNotLinked
 
 
 async def authenticate_emby_user(
@@ -161,6 +158,7 @@ async def authenticate_emby_user(
         logger.error("[EMBY_AUTH] A 200 answer named no user")
         raise MediaServerUnavailable(MEDIA_SERVER_UNREACHABLE)
     emby_user_id = emby_user["Id"]
+    emby_name = str(emby_user.get("Name") or username).strip()
 
     # --- Security gate --------------------------------------------------
     # Users MUST be pre-imported by an admin before they can log in.
@@ -168,14 +166,14 @@ async def authenticate_emby_user(
     # that was the old "just-in-time" provisioning flow and it let
     # any Emby user self-provision a Portal account, which is not what
     # we want. Import first, activate, then login.
-    account = await _imported_account(db, emby_user_id, username)
+    account = await _imported_account(db, emby_user_id, emby_name, username)
     if account is None:
         return None
     user, profile = account
 
     # Emby may still accept the password of an account disabled here.
-    if not user.is_active or not profile.account_active:
-        if _never_let_in(user, profile):
+    if not in_service(profile, user):
+        if never_let_in(profile, user):
             logger.warning("[EMBY_AUTH] Login refused: %r never activated", username)
             return None
         logger.warning("[EMBY_AUTH] Disabled account: %r", username)
@@ -190,17 +188,18 @@ async def authenticate_emby_user(
         logger.warning("[EMBY_AUTH] Expired account: %r", username)
         raise AccountInactive
 
+    needs_commit = False
+    if not profile.emby_user_id:
+        await fill_empty_link(db, profile, user, emby_user_id, emby_name)
+        needs_commit = True
+    elif profile.source != SOURCE_EMBY:
+        # A member's account made by hand in an older version: the media server opens it.
+        profile.source = SOURCE_EMBY
+        needs_commit = True
     # Keep the avatar in sync with Emby on every successful login so
     # admins see the right picture when browsing the user list.
-    needs_commit = False
     if not profile.avatar_url:
         profile.avatar_url = emby_avatar_url(emby_user_id)
-        db.add(profile)
-        needs_commit = True
-    # Backfill the Emby GUID on profiles that pre-date migration 035, so
-    # the admin enable/disable toggle has a target.
-    if not profile.emby_user_id:
-        profile.emby_user_id = emby_user_id
         db.add(profile)
         needs_commit = True
     # Fill the email from Emby Connect on first sight; never clobber an

@@ -29,19 +29,27 @@ import RuEmbyLinkModal from '@/components/portal/admin/users/RuEmbyLinkModal.vue
 
 const TEXTS = 'requestsAdmin.users.embyLink'
 const ERRORS = 'requestsAdmin.users.errors'
-const ALICE = { emby_user_id: 'emby-a', username: 'alice', is_disabled: false, holder: null }
-const BOB = {
-  emby_user_id: 'emby-b',
-  username: 'bob',
+const account = (name, over = {}) => ({
+  emby_user_id: `emby-${name}`,
+  username: name,
   is_disabled: false,
-  holder: { profile_id: 7, username: 'bob', live: true },
-}
-const CAROL = {
-  emby_user_id: 'emby-c',
-  username: 'carol',
+  current: false,
+  holder: null,
+  releases: [],
+  ...over,
+})
+const other = (id, name, state = 'active') => ({
+  profile_id: id,
+  username: name,
+  state,
+  administrator: false,
+})
+const ALICE = account('alice')
+const BOB = account('bob', { holder: other(7, 'bob') })
+const CAROL = account('carol', {
   is_disabled: true,
-  holder: { profile_id: 8, username: 'old-carol', live: false },
-}
+  releases: [other(8, 'old-carol', 'never_activated')],
+})
 
 let wrapper
 
@@ -73,12 +81,13 @@ beforeEach(() => {
 afterEach(() => wrapper.unmount())
 
 describe('what can be picked', () => {
-  it('offers the free accounts, and those their former owner no longer uses', async () => {
+  it('offers the free accounts, and those left on an account nobody can enter', async () => {
     await openFor()
 
+    expect(fetchEmbyAccounts).toHaveBeenCalledExactlyOnceWith(42)
     expect(radio(ALICE).element.disabled).toBe(false)
     expect(radio(CAROL).element.disabled).toBe(false)
-    expect(wrapper.text()).toContain(`${TEXTS}.leftOn:{"name":"old-carol"}`)
+    expect(wrapper.text()).toContain(`${TEXTS}.linkedTo:{"name":"old-carol"}`)
     expect(submitButton().element.disabled).toBe(true)
   })
 
@@ -90,11 +99,12 @@ describe('what can be picked', () => {
   })
 
   it('marks the current link, with nothing to change there', async () => {
-    await openFor({ id: 7, emby_user_id: 'emby-b' })
+    const mine = account('jane', { current: true })
+    fetchEmbyAccounts.mockResolvedValue({ items: [mine] })
+    await openFor({ emby_user_id: 'emby-jane' })
 
-    expect(radio(BOB).element.disabled).toBe(true)
+    expect(radio(mine).element.disabled).toBe(true)
     expect(wrapper.text()).toContain(`${TEXTS}.current`)
-    expect(wrapper.text()).not.toContain(`${TEXTS}.heldBy`)
   })
 
   it('says why the list is empty', async () => {
@@ -157,7 +167,7 @@ describe('linking', () => {
     await pick(ALICE)
 
     expect(linkEmbyAccounts).toHaveBeenCalledExactlyOnceWith([
-      { profile_id: 42, emby_user_id: 'emby-a' },
+      { profile_id: 42, emby_user_id: 'emby-alice' },
     ])
     expect(showToast).toHaveBeenCalledWith('requestsAdmin.users.toasts.embyLinked', 'ok')
     expect(wrapper.emitted('linked')).toHaveLength(1)

@@ -31,12 +31,15 @@ def emby(monkeypatch):
     return lists
 
 
-async def _member(db, name: str, emby_user_id: str | None = None, *, source: str = "emby", **profile) -> UserProfile:
+async def _member(
+    db, name: str, emby_user_id: str | None = None, *, source: str = "emby", role: str = "viewer",
+    account_active: bool = True, **profile,
+) -> UserProfile:
     user = User(username=name, hashed_password="x", is_active=True, must_change_password=False)
     db.add(user)
     await db.flush()
     created = UserProfile(
-        user_id=user.id, display_name=name, role="viewer", account_active=True, source=source,
+        user_id=user.id, display_name=name, role=role, account_active=account_active, source=source,
         emby_user_id=emby_user_id, **profile,
     )
     db.add(created)
@@ -62,8 +65,12 @@ def _shown(result: dict) -> list[tuple]:
     ]
 
 
-async def test_a_local_account_bearing_an_emby_name_is_never_linked(db_session, emby):
-    admin = await _member(db_session, "Admin", source="local")
+def _releases(result: dict) -> list[tuple]:
+    return [(row["username"], [other["username"] for other in row["releases"]]) for row in result["changes"]]
+
+
+async def test_an_account_its_own_password_opens_is_never_linked(db_session, emby):
+    admin = await _member(db_session, "admin", source="local", role="admin")
     alice = await _member(db_session, "alice")
     admin_id, alice_id = admin.user_id, alice.user_id
     emby(ADMIN, ALICE)
@@ -71,9 +78,52 @@ async def test_a_local_account_bearing_an_emby_name_is_never_linked(db_session, 
     result = await _sync(db_session)
 
     assert (result["updated"], result["already_linked"], result["unmatched"], result["changes"]) == (1, 0, 0, [])
-    assert await _links(db_session) == {"Admin": None, "alice": "emby-67890"}
+    assert await _links(db_session) == {"admin": None, "alice": "emby-67890"}
     assert await account_earns(db_session, admin_id) is False
     assert await account_earns(db_session, alice_id) is True
+
+
+@pytest.mark.parametrize("written_since", [None, "emby-67890"])
+async def test_a_member_s_account_made_by_hand_is_an_emby_one_from_then_on(db_session, emby, written_since):
+    alice = await _member(db_session, "alice", written_since, source="local")
+    user_id = alice.user_id
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    await db_session.refresh(alice)
+    assert (result["updated"], result["changes"], alice.emby_user_id, alice.source) == (1, [], "emby-67890", "emby")
+    assert await account_earns(db_session, user_id) is True
+
+
+@pytest.mark.parametrize("account", [
+    {}, {"source": "local"}, {"source": "local", "emby_user_id": "emby-67890"},
+])
+async def test_an_administrator_is_never_linked_by_name_alone(db_session, emby, account):
+    await _member(db_session, "alice", role="admin", **account)
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    row = result["changes"][0]
+    assert (row["emby_user_id"], row["gone"], row["linked_to"]) == ("emby-67890", False, None)
+    assert await _links(db_session) == {"alice": account.get("emby_user_id")}
+
+
+async def test_an_account_whose_link_was_taken_away_is_not_given_another_by_name(db_session, emby):
+    alice = await _member(db_session, "alice", "emby-67890")
+    (await db_session.get(User, alice.user_id)).is_active = False
+    alice_m = await _member(db_session, "alice.m")
+    emby(ALICE)
+    assert (await link_emby_accounts(db_session, [(alice_m.id, "emby-67890")], admin_user_id=1))["linked"] == 1
+    db_session.expire_all()
+    emby({**ALICE, "Name": "alice.m"}, {"Id": "emby-newcomer", "Name": "alice"})
+
+    result = await _sync(db_session)
+
+    assert _shown(result) == [("alice", "emby-newcomer", False, None, None)]
+    await db_session.refresh(alice)
+    assert alice.emby_user_id is None
 
 
 async def test_an_empty_link_is_filled_and_leaves_a_trace(db_session, emby):
@@ -131,7 +181,6 @@ async def test_a_name_given_to_somebody_else_changes_nobody(db_session, emby):
     assert _shown(result) == [
         ("Alice", "emby-bob", True, None, "Bob"), ("Bob", "emby-newcomer", False, "Alice", None),
     ]
-    assert [row["holder"] and row["holder"]["live"] for row in result["changes"]] == [True, None]
 
 
 async def test_a_member_renamed_on_emby_keeps_their_link_in_line(db_session, emby):
@@ -173,8 +222,8 @@ async def test_an_empty_link_never_takes_an_emby_user_from_another_account(db_se
 
     result = await _sync(db_session)
 
-    assert _shown(result) == [("alice", "emby-67890", False, None, "old-alice")]
-    assert result["changes"][0]["holder"]["live"] is False
+    assert _shown(result) == [("alice", "emby-67890", False, None, None)]
+    assert _releases(result) == [("alice", ["old-alice"])]
     assert await _links(db_session) == {"alice": None, "old-alice": "emby-67890"}
 
 
@@ -209,8 +258,8 @@ async def test_two_accounts_a_capital_apart_do_not_share_the_one_they_both_match
 
     result = await _sync(db_session)
 
-    assert sorted((await _links(db_session)).values(), key=str) == [None, "emby-67890"]
-    assert result["changes"][0]["holder"]["live"] is True
+    assert await _links(db_session) == {"Alice": "emby-67890", "alice": None}
+    assert _shown(result) == [("alice", "emby-67890", False, None, "Alice")]
 
 
 async def test_the_route_signs_the_trail_with_the_administrator(client, admin_user, db_session, emby):

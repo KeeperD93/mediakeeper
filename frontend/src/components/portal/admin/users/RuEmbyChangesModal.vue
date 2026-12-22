@@ -32,15 +32,22 @@
               <li v-for="change in changes" :key="change.profile_id" class="ru-import-row">
                 <label>
                   <input
-                    v-model="chosen"
                     type="checkbox"
-                    :value="change.profile_id"
-                    :disabled="change.holder?.live"
+                    :checked="chosen.includes(change)"
+                    :disabled="!!change.holder"
+                    @change="toggle(change)"
                   />
                   <div class="ru-import-info">
                     <span class="ru-import-name">{{ change.username }}</span>
                     <span v-for="line in describe(change)" :key="line" class="ru-import-meta">
                       {{ line }}
+                    </span>
+                    <span
+                      v-for="other in change.releases"
+                      :key="other.profile_id"
+                      class="ru-import-meta"
+                    >
+                      {{ loses(other) }}
                     </span>
                   </div>
                 </label>
@@ -68,7 +75,7 @@
 </template>
 
 <script setup>
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 import { useFocusTrap } from '@/composables/useFocusTrap'
@@ -82,7 +89,7 @@ const emit = defineEmits(['close', 'apply'])
 
 const { t } = useI18n()
 const titleId = useId()
-const chosen = ref([])
+const chosen = shallowRef([])
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
 const open = computed(() => props.changes.length > 0)
@@ -92,25 +99,33 @@ const open = computed(() => props.changes.length > 0)
 watch(
   () => props.changes,
   changes => {
-    chosen.value = changes.filter(c => c.gone && !c.holder).map(c => c.profile_id)
+    chosen.value = changes.filter(c => c.gone && !c.holder && !c.releases.length)
   },
   { immediate: true },
 )
 
-/** Today's link, then who holds the Emby account that bears the member's name. */
-function describe({ gone, linked_to: linkedTo, emby_username: emby, holder }) {
-  const text = (key, params) => t(`requestsAdmin.users.embyChanges.${key}`, params)
-  const lines = [linkedTo ? text('linkedTo', { emby: linkedTo }) : text(gone ? 'gone' : 'none')]
-  if (holder) lines.push(text(holder.live ? 'held' : 'releases', { emby, name: holder.username }))
-  return lines
+function toggle(change) {
+  chosen.value = chosen.value.includes(change)
+    ? chosen.value.filter(other => other !== change)
+    : [...chosen.value, change]
 }
+
+const text = (key, params) => t(`requestsAdmin.users.embyChanges.${key}`, params)
+
+/** Today's link, then the Emby account the member would get, or who keeps it. */
+function describe({ gone, linked_to: linkedTo, emby_username: emby, holder }) {
+  return [
+    linkedTo ? text('linkedTo', { emby: linkedTo }) : text(gone ? 'gone' : 'none'),
+    holder ? text('held', { emby, name: holder.username }) : text('target', { emby }),
+  ]
+}
+
+const loses = ({ username }) => t('requestsAdmin.users.embyLink.releases', { name: username })
 
 function apply() {
   emit(
     'apply',
-    props.changes
-      .filter(c => chosen.value.includes(c.profile_id))
-      .map(({ profile_id, emby_user_id }) => ({ profile_id, emby_user_id })),
+    chosen.value.map(({ profile_id, emby_user_id }) => ({ profile_id, emby_user_id })),
   )
 }
 

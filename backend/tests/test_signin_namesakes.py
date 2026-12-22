@@ -1,12 +1,19 @@
 """A media-server user never enters an account that is not linked to them, even under its
-name: they are told so once their password is accepted, and the collector opens no way round."""
+name: they are told so once their password is accepted, and the collector opens no way round.
+An account that never was anybody's opens to the user who bears its name, once."""
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 from sqlalchemy import select
 
 from core.rate_limit import limiter
+from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.security import SecurityBlock
+from services.portal.admin_users_actions import set_account_active
+from services.portal.admin_users_links import link_emby_accounts
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
 from services.portal.gdpr_erased import _identity_keys
 from services.portal.user_import import ensure_user_for_emby_session
@@ -35,6 +42,20 @@ async def _link(db_session, user) -> str | None:
     )).scalar_one()
 
 
+async def _profile(db_session, user) -> UserProfile:
+    return (await db_session.execute(
+        select(UserProfile).where(UserProfile.user_id == user.id).execution_options(populate_existing=True)
+    )).scalar_one()
+
+
+async def _give_their_id_to(db_session, monkeypatch, user) -> None:
+    """What an administrator does from the member's panel."""
+    listed = AsyncMock(return_value=[{"Id": THEIR_ID, "Name": "member-a"}])
+    monkeypatch.setattr("services.portal.admin_users_links.list_emby_users", listed)
+    profile = await _profile(db_session, user)
+    assert (await link_emby_accounts(db_session, [(profile.id, THEIR_ID)], admin_user_id=None))["linked"] == 1
+
+
 async def _erase(db_session, emby_id, name) -> None:
     for key in _identity_keys(emby_id, name):
         await set_setting(db_session, key, "1")
@@ -51,17 +72,69 @@ async def test_a_namesake_does_not_enter_an_account_linked_to_somebody_else(db_s
 
 
 @pytest.mark.parametrize("left_by_the_former_rule", [None, THEIR_ID])
-async def test_a_local_account_is_never_opened_by_the_media_server(db_session, left_by_the_former_rule):
-    local = await add_member(db_session, "member-a", emby_id=left_by_the_former_rule, source="local")
+@pytest.mark.parametrize(("name", "role"), [("admin", "viewer"), ("member-a", "admin")])
+async def test_an_administrator_s_local_account_is_never_opened_by_the_media_server(
+    db_session, name, role, left_by_the_former_rule,
+):
+    """Listed in the configuration, or given the role: the name proves nothing."""
+    local = await add_member(db_session, name, emby_id=left_by_the_former_rule, source="local", role=role)
 
     with media_server(ACCEPTED), pytest.raises(AccountNotLinked):
-        await authenticate_emby_user(db_session, "member-a", "any")
+        await authenticate_emby_user(db_session, name, "any")
 
     assert await _link(db_session, local) == left_by_the_former_rule
 
 
-async def test_an_id_left_on_a_local_account_does_not_hide_the_member_who_holds_it(db_session):
-    await add_member(db_session, "member-a", emby_id=THEIR_ID, source="local")
+@pytest.mark.parametrize("written_since", [None, THEIR_ID])
+async def test_a_member_s_account_made_by_hand_opens_and_is_an_emby_one_from_then_on(db_session, written_since):
+    """Earlier versions called it local, yet only the media-server password ever opened it."""
+    await add_member(db_session, "member-a", emby_id=written_since, source="local")
+
+    with media_server(ACCEPTED):
+        session = await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert (session["profile"].emby_user_id, session["profile"].source) == (THEIR_ID, "emby")
+
+
+async def test_the_first_sign_in_that_links_an_account_is_noted_in_its_trail(db_session):
+    user = await add_member(db_session, "member-a")
+
+    with media_server(httpx.Response(200, json={"User": {"Id": THEIR_ID, "Name": "Member-A"}})):
+        await authenticate_emby_user(db_session, "member-a", "any")
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    row = (await db_session.scalars(select(AdminAuditLog))).one()
+    assert (row.target_user_id, row.admin_user_id, row.action, row.payload) == (
+        user.id, None, "user.emby_link_changed",
+        {"emby_user_id": THEIR_ID, "emby_username": "Member-A", "replaced": False},
+    )
+
+
+async def test_the_name_is_the_one_the_media_server_gives_not_the_one_typed(db_session):
+    older = await add_member(db_session, "member-a")
+
+    with media_server(httpx.Response(200, json={"User": {"Id": THEIR_ID, "Name": "member-b"}})):
+        assert await authenticate_emby_user(db_session, "member-a", "any") is None
+
+    assert await _link(db_session, older) is None
+
+
+async def test_an_account_whose_link_was_taken_away_no_longer_opens_to_a_name(db_session, monkeypatch):
+    """It was somebody's: switched on again, it waits for an administrator."""
+    left = await add_member(db_session, "member-a", emby_id=THEIR_ID, active=False, switched_off=True)
+    await _give_their_id_to(db_session, monkeypatch, await add_member(db_session, "member-b"))
+    await set_account_active(db_session, await _profile(db_session, left), left, active=True, admin_user_id=None)
+    namesake = httpx.Response(200, json={"User": {"Id": "emby-id-newcomer", "Name": "member-a"}})
+
+    await ensure_user_for_emby_session(db_session, emby_username="member-a", emby_user_id="emby-id-newcomer")
+    with media_server(namesake), pytest.raises(AccountNotLinked):
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert await _link(db_session, left) is None
+
+
+async def test_an_id_left_on_an_administrator_does_not_hide_the_member_who_holds_it(db_session):
+    await add_member(db_session, "admin", emby_id=THEIR_ID, source="local")
     await add_member(db_session, "member-b", emby_id=THEIR_ID)
 
     with media_server(ACCEPTED):
@@ -198,9 +271,12 @@ async def test_an_administrator_linked_to_the_media_server_may_use_that_password
     assert await failures(db_session) == []
 
 
-async def test_watching_as_a_namesake_does_not_open_a_local_account(db_session):
+@pytest.mark.parametrize("account", [
+    {"source": "local", "role": "admin"}, {"role": "admin"}, {"active": False, "deleted_at": datetime.now(UTC)},
+])
+async def test_watching_as_a_namesake_opens_neither_an_administrator_s_account_nor_a_deleted_one(db_session, account):
     """The play is still found under the name, as before: only the link is refused."""
-    local = await add_member(db_session, "member-a", source="local")
+    local = await add_member(db_session, "member-a", **account)
 
     seen = await ensure_user_for_emby_session(db_session, emby_username="member-a", emby_user_id=THEIR_ID)
 

@@ -84,25 +84,23 @@ async def _erase(db, emby_id, name) -> None:
         await set_setting(db, key, "1")
 
 
-async def test_the_emby_users_are_listed_with_the_account_each_one_opens(admin_client, db_session):
-    bob = await _profile(db_session, await add_member(db_session, "bob", emby_id="emby-id-b"))
-    left = await _profile(db_session, await add_member(db_session, "old-carol", emby_id="emby-id-c", active=False))
+def _in_the_way(item: dict) -> tuple:
+    return (
+        item["username"], item["current"], item["holder"] and item["holder"]["username"],
+        [other["username"] for other in item["releases"]],
+    )
+
+
+async def test_the_emby_users_are_listed_with_who_stands_in_the_way(admin_client, db_session):
+    await add_member(db_session, "bob", emby_id="emby-id-b")
+    await add_member(db_session, "old-carol", emby_id="emby-id-c", active=False, switched_off=True)
 
     items = (await admin_client.get(ACCOUNTS)).json()["items"]
 
-    assert [(item["username"], item["is_disabled"], item["holder"]) for item in items] == [
-        ("alice", True, None),
-        ("bob", False, {"profile_id": bob.id, "username": "bob", "live": True}),
-        ("Carol", False, {"profile_id": left.id, "username": "old-carol", "live": False}),
+    assert [item["is_disabled"] for item in items] == [True, False, False]
+    assert [_in_the_way(item) for item in items] == [
+        ("alice", False, None, []), ("bob", False, "bob", []), ("Carol", False, None, ["old-carol"]),
     ]
-
-
-async def test_someone_erased_at_their_request_is_not_listed(admin_client, db_session):
-    await _erase(db_session, "emby-id-b", "bob")
-
-    items = (await admin_client.get(ACCOUNTS)).json()["items"]
-
-    assert [item["username"] for item in items] == ["alice", "Carol"]
 
 
 async def test_no_answer_from_the_media_server_is_said(admin_client, db_session, emby_users):
@@ -182,23 +180,46 @@ async def test_the_new_emby_user_enters_and_the_former_one_no_longer_does(admin_
         await authenticate_emby_user(db_session, "member-a", "any")
 
 
-@pytest.mark.parametrize("member", [
-    {"source": "local"},
-    {"source": "local", "emby_id": "emby-gone"},
+async def _is_offered(client, profile) -> bool:
+    return (await client.get(f"/api/portal/admin/users/{profile.id}")).json()["emby_linkable"]
+
+
+@pytest.mark.parametrize("emby_id", [None, "emby-gone"])
+async def test_an_account_its_own_password_opens_is_never_linked(admin_client, admin_user, db_session, emby_id):
+    db_session.add(UserProfile(
+        user_id=admin_user.id, display_name="Admin", role="admin", account_active=True, source="local",
+        emby_user_id=emby_id,
+    ))
+    await db_session.commit()
+    profile = await _profile(db_session, admin_user)
+
+    answer = await _link(admin_client, (profile.id, "emby-id-a"))
+
+    assert await _is_offered(admin_client, profile) is False
+    assert answer == {"ok": True, "linked": 0, "refused": [{"profile_id": profile.id, "error": "link_local_account"}]}
+    assert (await _profile(db_session, admin_user)).emby_user_id == emby_id
+    assert await _trail(db_session, admin_user) == []
+
+
+@pytest.mark.parametrize(("role", "emby_id"), [
+    ("viewer", None), ("viewer", "emby-gone"), ("admin", None), ("admin", "emby-id-a"),
 ])
-async def test_a_local_account_is_never_linked(admin_client, db_session, member):
-    user = await add_member(db_session, **member)
-    profile_id = (await _profile(db_session, user)).id
+async def test_any_other_local_account_is_an_emby_one_once_linked(admin_client, db_session, role, emby_id):
+    """Made by hand in an earlier version: its password never opened anything."""
+    user = await add_member(db_session, source="local", role=role, emby_id=emby_id)
+    profile = await _profile(db_session, user)
 
-    answer = await _link(admin_client, (profile_id, "emby-id-a"))
+    assert await _is_offered(admin_client, profile) is True
+    assert (await _link(admin_client, (profile.id, "emby-id-a")))["linked"] == 1
 
-    assert answer == {"ok": True, "linked": 0, "refused": [{"profile_id": profile_id, "error": "link_local_account"}]}
-    assert (await _profile(db_session, user)).emby_user_id == member.get("emby_id")
-    assert await _trail(db_session, user) == []
+    profile = await _profile(db_session, user)
+    assert (profile.emby_user_id, profile.source) == ("emby-id-a", "emby")
+    with media_server(ACCEPTED):
+        assert (await authenticate_emby_user(db_session, "alice", "any"))["user"].id == user.id
 
 
 async def test_a_member_keeps_their_emby_user_to_themselves(admin_client, db_session):
-    bob = await add_member(db_session, "bob", emby_id="emby-id-b", account_active=False)
+    bob = await add_member(db_session, "bob", emby_id="emby-id-b")
     user = await add_member(db_session)
     profile_id = (await _profile(db_session, user)).id
 
@@ -249,10 +270,10 @@ async def test_the_link_already_there_changes_nothing(admin_client, db_session):
     assert await _trail(db_session, user) == []
 
 
-@pytest.mark.parametrize("left_on", [{"active": False, "switched_off": True}, {"source": "local"}])
-async def test_an_account_no_longer_opened_by_it_gives_it_up(admin_client, admin_user, db_session, left_on):
-    """Left there, a switched-off account of the same name would go on refusing the person."""
-    left = await add_member(db_session, "alice", emby_id="emby-id-a", **left_on)
+async def test_a_switched_off_account_of_the_same_name_no_longer_refuses_the_person(
+    admin_client, admin_user, db_session,
+):
+    left = await add_member(db_session, "alice", emby_id="emby-id-a", active=False, switched_off=True)
     user = await add_member(db_session, "member-b")
 
     assert (await _link(admin_client, ((await _profile(db_session, user)).id, "emby-id-a")))["linked"] == 1
@@ -281,9 +302,9 @@ async def test_only_an_administrator_reaches_them(client, db_session):
     assert refused.status_code == 401
 
 
-async def test_an_id_left_on_a_local_account_no_longer_keeps_the_person_out_of_the_import(db_session):
+async def test_an_id_left_on_an_administrator_no_longer_keeps_the_person_out_of_the_import(db_session):
     """Renamed on the media server since, they had no way to an account of their own."""
-    local = await add_member(db_session, "admin-b", emby_id="emby-id-b", source="local")
+    local = await add_member(db_session, "admin", emby_id="emby-id-b", source="local")
 
     listed = await list_unimported_emby_users(db_session)
     result = await import_selected_emby_users(db_session, emby_user_ids=["emby-id-b"], admin_user_id=None)
@@ -293,8 +314,9 @@ async def test_an_id_left_on_a_local_account_no_longer_keeps_the_person_out_of_t
     assert (await _profile(db_session, local)).emby_user_id is None
 
 
-async def test_a_member_renamed_on_emby_is_not_imported_twice(db_session):
-    await add_member(db_session, "robert", emby_id="emby-id-b")
+@pytest.mark.parametrize("source", ["emby", "local"])
+async def test_a_member_renamed_on_emby_is_not_imported_twice(db_session, source):
+    await add_member(db_session, "robert", emby_id="emby-id-b", source=source)
 
     result = await import_selected_emby_users(db_session, emby_user_ids=["emby-id-b"], admin_user_id=None)
 

@@ -25,7 +25,11 @@ from models.user_preferences import UserPreference
 from services.emby.users import emby_avatar_url
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
-from services.portal.emby_links import link_refusal
+from services.portal.emby_links import (
+    fill_empty_link,
+    links_seen_changing,
+    name_is_enough,
+)
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.portal.playback_owner import Holding, holding_of
 from services.portal.profiles import resolve_unique_display_name
@@ -115,17 +119,14 @@ async def ensure_user_for_emby_session(
             profile = (await db.execute(
                 select(UserProfile).where(UserProfile.user_id == existing.id)
             )).scalar_one_or_none()
-            # The link opens the account: only an empty one is filled, by the rule sign-in
-            # follows. The play itself stays where ``played_by`` reads it.
-            if profile and not profile.emby_user_id and not link_refusal(
-                profile, await load_erased_identities(db), emby_user_id, emby_username,
+            # The link opens the account: an empty one is filled by the rule sign-in follows.
+            # The play itself stays where ``played_by`` reads it.
+            if profile and not profile.emby_user_id and not profile.deleted_at and name_is_enough(
+                profile, existing, await links_seen_changing(db, existing.id),
+                await load_erased_identities(db), emby_user_id, emby_username,
             ):
-                profile.emby_user_id = emby_user_id
-                if not profile.avatar_url:
-                    profile.avatar_url = emby_avatar_url(emby_user_id)
-                if not profile.source:
-                    profile.source = SOURCE_EMBY
-                db.add(profile)
+                await fill_empty_link(db, profile, existing, emby_user_id, emby_username)
+                profile.avatar_url = profile.avatar_url or emby_avatar_url(emby_user_id)
                 await db.commit()
         return existing
 

@@ -38,7 +38,7 @@
                       type="radio"
                       :name="groupName"
                       :value="account.emby_user_id"
-                      :disabled="isCurrent(account) || isHeld(account)"
+                      :disabled="!!account.holder || account.current"
                     />
                     <MkAvatar
                       :src="account.avatar_url"
@@ -52,19 +52,23 @@
                         <RuUserBadge v-if="account.is_disabled" variant="muted">
                           {{ $t('requestsAdmin.users.drawerEmby.disabledBadge') }}
                         </RuUserBadge>
-                        <RuUserBadge v-if="isCurrent(account)" variant="info">
+                        <RuUserBadge v-if="account.current" variant="info">
                           {{ $t('requestsAdmin.users.embyLink.current') }}
                         </RuUserBadge>
-                        <span v-else-if="account.holder">
+                        <span v-if="account.holder">
                           {{
-                            $t(
-                              isHeld(account)
-                                ? 'requestsAdmin.users.embyLink.heldBy'
-                                : 'requestsAdmin.users.embyLink.leftOn',
-                              { name: account.holder.username },
-                            )
+                            $t('requestsAdmin.users.embyLink.heldBy', {
+                              name: account.holder.username,
+                            })
                           }}
                         </span>
+                      </span>
+                      <span
+                        v-for="other in account.releases"
+                        :key="other.profile_id"
+                        class="ru-import-meta"
+                      >
+                        {{ $t('requestsAdmin.users.embyLink.linkedTo', { name: other.username }) }}
                       </span>
                     </div>
                   </label>
@@ -128,10 +132,6 @@ const busy = ref(false)
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
 
-const isCurrent = account => account.emby_user_id === props.user.emby_user_id
-// A member in use keeps their Emby account; an account nobody opens with it gives it up.
-const isHeld = account => !!account.holder?.live && account.holder.profile_id !== props.user.id
-
 const reason = code => resolveScopedError('requestsAdmin.users.errors', code, 'common.error')
 
 watch(
@@ -143,7 +143,7 @@ watch(
     loadError.value = ''
     loading.value = true
     try {
-      const res = await api.fetchEmbyAccounts()
+      const res = await api.fetchEmbyAccounts(props.user.id)
       if (res.error) loadError.value = reason(res.error)
       else accounts.value = res.items
     } catch (e) {
@@ -156,11 +156,10 @@ watch(
 )
 
 function consequences(account) {
-  const lines = [t('requestsAdmin.users.embyLink.opens')]
-  if (props.user.emby_user_id) lines.push(t('requestsAdmin.users.embyLink.signsOut'))
-  if (account.holder) {
-    lines.push(t('requestsAdmin.users.embyLink.releases', { name: account.holder.username }))
-  }
+  const text = (key, params) => t(`requestsAdmin.users.embyLink.${key}`, params)
+  const lines = [text('opens')]
+  if (props.user.emby_user_id) lines.push(text('signsOut'))
+  for (const { username } of account.releases) lines.push(text('releases', { name: username }))
   return lines
 }
 

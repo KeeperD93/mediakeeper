@@ -31,6 +31,7 @@ from models.user import User
 from models.user_preferences import UserPreference
 from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.account_state import opens_by_link
 from services.portal.emby_links import lock_emby_links
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.portal.profiles import resolve_unique_display_name
@@ -45,7 +46,7 @@ from .admin_users_constants import (
     SOURCE_EMBY,
     SOURCE_LOCAL,
 )
-from .admin_users_links import release_emby_id
+from .emby_link_holders import Account, load_accounts, others_on, take_link
 
 
 async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
@@ -93,13 +94,13 @@ async def _names_already_held(db: AsyncSession) -> set[str]:
     }
 
 
-async def _emby_ids_of_members(db: AsyncSession) -> set[str]:
-    """The Emby ids that already have an account. One an older version left on a local
-    account does not count: it opens nothing there."""
-    return set(await db.scalars(
-        select(UserProfile.emby_user_id)
-        .where(UserProfile.emby_user_id.is_not(None), UserProfile.source != SOURCE_LOCAL)
-    ))
+def _emby_ids_with_an_account(accounts: list[Account]) -> set[str]:
+    """One an older version left on an administrator's local account does not count: it
+    opens nothing there."""
+    return {
+        account.profile.emby_user_id for account in accounts
+        if opens_by_link(account.profile, account.user.username)
+    }
 
 
 async def _insert_profile_or_skip(db: AsyncSession, **values: Any) -> bool:
@@ -143,7 +144,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
         return {"items": [], "total_emby": 0}
 
     existing_usernames = await _names_already_held(db)
-    existing_emby_ids = await _emby_ids_of_members(db)
+    existing_emby_ids = _emby_ids_with_an_account(await load_accounts(db))
     erased = await load_erased_identities(db)
 
     items = []
@@ -193,7 +194,8 @@ async def import_selected_emby_users(
     await lock_emby_links(db)
     erased = await load_erased_identities(db)
     held = await _names_already_held(db)
-    linked = await _emby_ids_of_members(db)
+    accounts = await load_accounts(db)
+    linked = _emby_ids_with_an_account(accounts)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     for eu in selected:
         emby_id = eu.get("Id") or ""
@@ -214,7 +216,8 @@ async def import_selected_emby_users(
         if emby_id in linked:
             skipped += 1
             continue
-        await release_emby_id(db, emby_id, trace)
+        for holder in others_on(accounts, emby_id, None):
+            await take_link(db, holder, trace)
 
         # Idempotent insert — survives a parallel import on the same name.
         user = await _insert_user_or_fetch(db, emby_name)

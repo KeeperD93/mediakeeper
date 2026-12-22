@@ -2777,7 +2777,7 @@
         "choose": "Quel compte Emby ouvre le compte de {name} ?",
         "current": "Lien actuel",
         "heldBy": "Déjà relié à {name}",
-        "leftOn": "Relié à {name}, qui ne s'en sert plus",
+        "linkedTo": "Relié à {name}",
         "submit": "Relier",
         "confirm": "Relier {name} au compte Emby « {emby} » ?",
         "opens": "La personne qui utilise ce compte Emby entrera dans ce compte, et ses lectures y compteront.",
@@ -2786,13 +2786,13 @@
       },
       "embyChanges": {
         "title": "Liens Emby à vérifier",
-        "intro": "Ces membres ne sont pas reliés au compte Emby qui porte leur nom. Reliez-les seulement s'il s'agit bien de la même personne.",
+        "intro": "Cochez un membre seulement si le compte Emby indiqué est bien le sien.",
         "effect": "Un membre dont le lien est remplacé est déconnecté de ses appareils, qui ne reçoivent plus ses notifications.",
         "gone": "Son ancien compte Emby n'existe plus.",
-        "linkedTo": "Relié aujourd'hui à « {emby} », toujours présent sur Emby.",
+        "linkedTo": "Relié aujourd'hui à « {emby} ».",
         "none": "Aucun lien aujourd'hui.",
-        "held": "Le compte Emby « {emby} » est déjà relié à {name}.",
-        "releases": "Le compte Emby « {emby} » est relié à {name}, qui ne s'en sert plus et perdra ce lien.",
+        "target": "À relier à « {emby} ».",
+        "held": "« {emby} » est déjà relié à {name}.",
         "apply": "Relier ({count})"
       },
       "drawerLocal": {

@@ -60,7 +60,7 @@
       </dl>
     </div>
 
-    <section v-if="user.source === USER_SOURCE.EMBY" class="ru-tab-section">
+    <section v-if="user.emby_linkable" class="ru-tab-section">
       <h3>{{ $t('requestsAdmin.users.embyLink.section') }}</h3>
       <p class="ru-help">
         {{ $t('requestsAdmin.users.embyLink.help') }}
