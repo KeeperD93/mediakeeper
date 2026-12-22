@@ -11,7 +11,7 @@ their photos are deleted.
 import asyncio
 import hashlib
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
@@ -144,17 +144,28 @@ async def _lock_trophies(db: AsyncSession, user_id: int) -> None:
     )
 
 
-async def _remove_person_from_audit(db: AsyncSession, user_id: int) -> None:
-    """The trail outlives the account, what it copied about the person does not. The
+async def _remove_person_from_audit(db: AsyncSession, user: User) -> None:
+    """The trail outlives the account, what it copied about the person does not, somebody
+    else's trail included: their Emby user may have been linked to another account. The
     profile lock makes a correction writing their trace finish first, or find nobody."""
-    await db.execute(select(UserProfile.id).where(UserProfile.user_id == user_id).with_for_update())
+    emby_user_id = (await db.execute(
+        select(UserProfile.emby_user_id).where(UserProfile.user_id == user.id).with_for_update()
+    )).scalar_one_or_none()
+    them = _identity_keys(emby_user_id, user.username)
     rows = await db.execute(
         select(AdminAuditLog).where(
-            AdminAuditLog.target_user_id == user_id,
             AdminAuditLog.action.in_(_PERSONAL_AUDIT_KEYS),
+            or_(
+                AdminAuditLog.target_user_id == user.id,
+                AdminAuditLog.action == ACTION_USER_EMBY_LINK_CHANGED,
+            ),
         )
     )
     for row in rows.scalars():
+        if row.target_user_id != user.id:
+            named = row.payload or {}
+            if them.isdisjoint(_identity_keys(named.get("emby_user_id"), named.get("emby_username"))):
+                continue
         personal = _PERSONAL_AUDIT_KEYS[row.action]
         if personal & (row.payload or {}).keys():
             # A new dict: a JSON value changed in place would not be written.
@@ -172,5 +183,5 @@ async def prepare_erasure(db: AsyncSession, user: User) -> None:
     await _lock_trophies(db, user.id)
     await _remember_identity(db, user)
     await _remove_name_from_kept_rows(db, user.id)
-    await _remove_person_from_audit(db, user.id)
+    await _remove_person_from_audit(db, user)
     await asyncio.to_thread(delete_all_avatars, user.id)

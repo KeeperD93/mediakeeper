@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from models.portal.audit import AdminAuditLog
+from models.user import User
 from services.portal import admin_users_constants as constants
 from services.portal import gdpr_erased
 from services.portal.admin_users_audit import record_audit
@@ -130,6 +131,32 @@ async def test_the_trail_keeps_each_action_but_no_longer_who_they_were(db_sessio
     ]
 
 
+@pytest.mark.parametrize(("linked_to", "left"), [
+    ({"emby_user_id": "EMBY-ALICE", "emby_username": "Alicia"}, {"replaced": True}),
+    ({"emby_user_id": "EMBY-FORMER", "emby_username": "Alice"}, {"replaced": True}),
+    ({"emby_user_id": "EMBY-CAROL", "emby_username": "carol"}, None),
+])
+async def test_the_trail_of_someone_else_forgets_them_too(db_session, linked_to, left):
+    """Bob was linked to Alice's Emby user by mistake: his trail named her."""
+    await gdpr_on(db_session)
+    await member(db_session, guid="EMBY-ALICE")
+    bob = await member(db_session, "bob", guid="EMBY-BOB", overdue=False)
+    row = {**linked_to, "replaced": True}
+    await record_audit(
+        db_session, admin_user_id=None, target_user_id=bob.id, action=ACTION_USER_EMBY_LINK_CHANGED, payload=row,
+    )
+    await record_audit(
+        db_session, admin_user_id=None, target_user_id=bob.id, action=ACTION_USER_EMBY_LINK_CHANGED,
+    )
+    bob_id = bob.id
+
+    assert await purge_pending_deletions(db_session) == 1
+
+    assert await _payloads(db_session, bob_id) == [
+        (ACTION_USER_EMBY_LINK_CHANGED, left or row), (ACTION_USER_EMBY_LINK_CHANGED, None),
+    ]
+
+
 async def test_the_trail_of_someone_else_is_left_whole(db_session):
     await gdpr_on(db_session)
     await _trail(db_session, await member(db_session), "EMBY-ALICE")
@@ -187,7 +214,7 @@ async def test_the_profile_is_locked_before_the_trail_is_read(db_session):
         return await real(statement, *args, **kwargs)
 
     with patch.object(db_session, "execute", new=spying):
-        await gdpr_erased._remove_person_from_audit(db_session, 1)
+        await gdpr_erased._remove_person_from_audit(db_session, User(id=1, username="alice"))
 
     lock, trail = statements
     assert "user_profiles" in lock and lock.rstrip().endswith("FOR UPDATE")
