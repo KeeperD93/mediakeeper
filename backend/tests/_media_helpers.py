@@ -46,6 +46,25 @@ def link_folder(link: Path, folder: Path) -> None:
         link.symlink_to(folder, target_is_directory=True)
 
 
+def link_file(monkeypatch, link: Path, original: Path, *, played: bool) -> None:
+    """Make ``link`` lead to a file. ``played``, for where a real link is refused: a file
+    of its own, that the code takes for a link."""
+    if not played:
+        try:
+            link.symlink_to(original)
+        except OSError as exc:
+            pytest.skip(f"no right to create a link here: {exc}")
+        return
+    link.write_text("the link itself")
+    realpath, is_link = os.path.realpath, media_manager._paths._is_link
+
+    def follow(path, **kwargs):
+        return realpath(original if Path(path) == link else path, **kwargs)
+
+    monkeypatch.setattr(os.path, "realpath", follow)
+    monkeypatch.setattr(media_manager._paths, "_is_link", lambda path: path == link or is_link(path))
+
+
 def start_again() -> None:
     """What the start of the application does of the copies cut short, seen through to the end."""
     for thread in media_manager.clear_interrupted_copies():

@@ -16,6 +16,8 @@ from constants.video_files import VIDEO_SUFFIXES
 from services.duplicate_versions import sort_versions, why_not_copies
 from services.emby import get_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
+from services.media_manager._claims import claim, in_use
+from services.media_manager._paths import _entry_within_media_roots
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
@@ -80,22 +82,49 @@ async def delete_copy(target: dict, kept: list[dict], despite_difference: bool =
 
     Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``.
     ``despite_difference``: the user was told that they are not the same programme."""
-    path = target["path"]
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
-            refusal = await _on_disk(_why_it_stays, target, kept, despite_difference)
+            result = await _delete_alone(target, kept, despite_difference)
         except TimeoutError:
-            refusal = errs.COPY_NOT_VERIFIED
-        try:
-            if refusal:
-                logger.warning("[DUPLICATES] Kept (%s): %r", refusal, path)
-                return {"error": refusal}
-            result = await delete_file(path)
-            logger.info("[DUPLICATES] Deleted %r: %s", path, result.get("error") or "OK")
-            return result
+            result = {"error": errs.COPY_NOT_VERIFIED}
         finally:
             _forget_list()
+    if "error" in result:
+        logger.warning("[DUPLICATES] Not deleted (%s): %r", result["error"], target["path"])
+    else:
+        logger.info("[DUPLICATES] Deleted: %r", target["path"])
+    return result
+
+
+async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool) -> dict:
+    """Check then delete, while no move, rename or track removal works on any of these files."""
+    copy, versions = await _on_disk(_places, target, kept)
+    if copy is None:
+        return {"error": errs.PATH_NOT_ALLOWED}
+    if in_use(copy, *versions):
+        return {"error": errs.ITEM_BUSY}
+    # One that holds the copy, or is in it, vouches for nothing: claimed, it would refuse the deletion.
+    with claim(*(version for version in versions if not _overlap(version, copy))):
+        with claim(copy):
+            refusal = await _on_disk(_why_it_stays, target, kept, despite_difference)
+        if refusal:
+            return {"error": refusal}
+        # Claims the copy again before anything else can run.
+        return await delete_file(target["path"])
+
+
+def _places(target: dict, kept: list[dict]) -> tuple[Path | None, set[Path]]:
+    """Where a deletion works: the copy, then the versions kept, a link both by itself and where it leads."""
+    versions = {
+        place(other["path"]) for other in kept
+        for place in (_entry_within_media_roots, _ensure_within_media_roots)
+    }
+    return _entry_within_media_roots(target["path"]), versions - {None}
+
+
+def _overlap(a: Path, b: Path) -> bool:
+    return a == b or a in b.parents or b in a.parents
 
 
 def _look_up(path: str) -> _Copy:
@@ -153,11 +182,7 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
         return errs.NO_OTHER_COPY
     if copy.stat is None:
         return errs.COPY_NOT_VERIFIED
-    if (
-        _same_file(copy.stat, target.stat)
-        or target.path in copy.path.parents
-        or copy.path in target.path.parents
-    ):
+    if _same_file(copy.stat, target.stat) or _overlap(copy.path, target.path):
         return errs.NO_OTHER_COPY
     try:
         return _why_not_whole(copy, shown_size, target)

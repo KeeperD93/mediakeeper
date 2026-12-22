@@ -934,6 +934,7 @@
       "copy_changed": "The version to keep no longer has the size shown: run the detection again once the library is scanned.",
       "copy_recent": "The version to keep was changed a moment ago, it may still be copying: try again in a few minutes.",
       "different_version": "It is not a copy of the version to keep.",
+      "item_busy": "Another operation is under way on this file or on the version to keep: try again in a moment.",
       "kept_elsewhere": "This file is kept for another title.",
       "not_found": "No longer on the disk: run the detection again.",
       "path_not_allowed": "Outside MediaKeeper's media folders.",

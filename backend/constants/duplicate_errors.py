@@ -6,6 +6,7 @@ __all__ = [
     "COPY_NOT_VERIFIED",
     "COPY_RECENT",
     "DIFFERENT_VERSION",
+    "ITEM_BUSY",
     "KEPT_ELSEWHERE",
     "NOT_FOUND",
     "NO_OTHER_COPY",
@@ -21,6 +22,8 @@ COPY_CHANGED: Final[str] = "copy_changed"
 COPY_RECENT: Final[str] = "copy_recent"
 #: Another episode or another length than the version that stays.
 DIFFERENT_VERSION: Final[str] = "different_version"
+#: A move, a rename or a track removal works on the copy or on a version that stays.
+ITEM_BUSY: Final[str] = "item_busy"
 #: The same request keeps this file for another title.
 KEPT_ELSEWHERE: Final[str] = "kept_elsewhere"
 NOT_FOUND: Final[str] = "not_found"

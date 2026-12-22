@@ -934,6 +934,7 @@
       "copy_changed": "La version à garder n'a plus la taille affichée : relancez la détection une fois la bibliothèque analysée.",
       "copy_recent": "La version à garder vient d'être modifiée, elle est peut-être encore en cours de copie : réessayez dans quelques minutes.",
       "different_version": "Ce n'est pas une copie de la version à garder.",
+      "item_busy": "Une autre opération est en cours sur ce fichier ou sur la version à garder : réessayez dans un instant.",
       "kept_elsewhere": "Ce fichier est gardé pour un autre titre.",
       "not_found": "Plus présent sur le disque : relancez la détection.",
       "path_not_allowed": "Hors des dossiers de médias de MediaKeeper.",
