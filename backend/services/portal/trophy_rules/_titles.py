@@ -128,8 +128,8 @@ RULES = {
     "secret_butterfly": Rule(butterfly),
     "library_explorer": Rule(explorer, frozenset({Need.PLAYS, Need.LIBRARIES})),
     "secret_4k": Rule(uhd),
-    "secret_classic": Rule(classic, _WITH_TITLES),
-    "decades_watched": Rule(decades, _WITH_TITLES),
-    "secret_purist": Rule(purist, _WITH_TITLES),
-    "secret_late": Rule(late, _WITH_TITLES),
+    "secret_classic": Rule(classic, _WITH_TITLES, title_field="production_year"),
+    "decades_watched": Rule(decades, _WITH_TITLES, title_field="production_year"),
+    "secret_purist": Rule(purist, _WITH_TITLES, title_field="original_language"),
+    "secret_late": Rule(late, _WITH_TITLES, title_field="date_created"),
 }

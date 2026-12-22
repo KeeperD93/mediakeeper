@@ -151,8 +151,12 @@ Add it to the `RULES` of its module, under its `condition_type`, with what
 it needs loaded:
 
 ```python
-"secret_classic": Rule(classic, frozenset({Need.PLAYS, Need.TITLES})),
+"secret_classic": Rule(classic, frozenset({Need.PLAYS, Need.TITLES}), title_field="production_year"),
 ```
+
+`title_field` is what the rule reads of a title: no date is given after a
+film for which it is not known. What else may have been lost since a play,
+whatever the rule, is looked for in `_doubts.py`.
 
 Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test

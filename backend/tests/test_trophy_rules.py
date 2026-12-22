@@ -19,6 +19,7 @@ from services.portal.trophy_rules import (
     rule_key,
 )
 from services.portal.trophy_rules._counters import COUNTERS
+from services.portal.trophy_rules._player import Title
 from services.settings import set_setting
 from tests._trophy_account_helpers import make_accounts
 from tests._trophy_history_helpers import EXCLUDED, make_history
@@ -108,6 +109,12 @@ async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, hi
             if key not in DAY_RULES | LATER_THAN_A_START:
                 assert not rule.read(_played_until(player, at, included=False)).met(threshold), (key, threshold, at)
     assert dates > 30
+
+
+def test_a_rule_on_the_titles_says_what_it_reads_of_them():
+    """Without it, a film whose year or language nobody knows would leave no doubt."""
+    for key, rule in RULES.items():
+        assert (rule.title_field in Title._fields) == (Need.TITLES in rule.needs), key
 
 
 @pytest.mark.asyncio

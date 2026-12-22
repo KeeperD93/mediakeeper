@@ -104,5 +104,5 @@ RULES = {
     "secret_lonely": Rule(lonely, _WITH_OTHERS),
     "secret_sync": Rule(synchronized, _WITH_OTHERS),
     "secret_king": Rule(king, _WITH_OTHERS),
-    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}),
+    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created"),
 }

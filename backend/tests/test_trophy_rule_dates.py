@@ -92,7 +92,7 @@ def test_a_play_without_a_start_leaves_no_date_at_all():
     assert (with_one_more.value, with_one_more.reached(1), with_one_more.reached(4)) == (4, None, None)
 
 
-@pytest.mark.parametrize("lost", ["removed", "never known"])
+@pytest.mark.parametrize("lost", ["removed", "never known", "not asked yet"])
 def test_a_film_the_library_no_longer_holds_leaves_no_date_after_it(lost):
     """It may have been the first classic of all: the trophy was given on what was known then."""
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre") for n in range(3)]
@@ -100,10 +100,11 @@ def test_a_film_the_library_no_longer_holds_leaves_no_date_after_it(lost):
 
     def dates(key: str, first: Title, gone: str | None = None) -> list:
         titles = {"item-0": first, "item-1": first, "item-2": first._replace(production_year=1950)}
-        if gone and lost == "removed":
-            titles[gone] = titles[gone]._replace(removed=True)
-        elif gone:
+        if gone and lost == "never known":
             del titles[gone]
+        elif gone:
+            unsaid = {"production_year": None, "original_language": None, "date_created": None}
+            titles[gone] = titles[gone]._replace(**{"removed": True} if lost == "removed" else unsaid)
         return list(RULES[key].read(player_of(plays, others=bob, titles=titles)).steps)
 
     old = Title(1960, "fr", NOON - DAY * 400, None, removed=False)
@@ -115,6 +116,24 @@ def test_a_film_the_library_no_longer_holds_leaves_no_date_after_it(lost):
     assert dates("decades_watched", old) == [NOON, NOON + DAY * 2]
     assert dates("decades_watched", old, "item-1") == [NOON, None]
     assert dates("secret_purist", old, "item-0") == [None, None]
+
+
+@pytest.mark.parametrize(("key", "added"), [("secret_late", NOON - DAY * 900), ("secret_pilot", NOON - DAY)])
+def test_a_film_the_server_recreated_leaves_no_date(key, added):
+    """Its folder was renamed two days after it was played, and it now looks added that day."""
+    later = NOON + DAY * 60
+    plays = [a_play(NOON), a_play(later, item_id="item-2")]
+    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+
+    def dates(first_added: datetime) -> list:
+        titles = {
+            "item-1": Title(None, None, first_added, None, removed=False),
+            "item-2": Title(None, None, added + DAY * 60, None, removed=False),
+        }
+        return list(RULES[key].read(player_of(plays, others=bob, titles=titles)).steps)
+
+    assert dates(added) == [NOON]
+    assert dates(NOON + DAY * 2) == [None]
 
 
 def test_an_episode_is_no_film_lost():
