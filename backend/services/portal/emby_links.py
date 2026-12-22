@@ -3,9 +3,10 @@
 Whoever signs in as that user opens the linked account, so every path that writes the
 link asks here first.
 """
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_EMBY_LINKS
+from core.database import lock_until_commit
 from models.portal.profile import UserProfile
 from services.portal.admin_users_constants import (
     ERR_LINK_ERASED_IDENTITY,
@@ -14,17 +15,11 @@ from services.portal.admin_users_constants import (
 )
 from services.portal.gdpr_erased import is_erased
 
-_LINKS_LOCK_NS = 403
-
 
 async def lock_emby_links(db: AsyncSession) -> None:
     """Administrators change links one at a time, until the commit: two at once would each
     find the same Emby user free, and two members would share it."""
-    if db.get_bind().dialect.name != "postgresql":
-        return
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(:classid, :objid)"), {"classid": _LINKS_LOCK_NS, "objid": 0},
-    )
+    await lock_until_commit(db, LOCK_EMBY_LINKS)
 
 
 def link_refusal(

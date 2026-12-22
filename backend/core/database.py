@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from urllib.parse import urlparse, quote
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 # Connection URL construction.
@@ -69,3 +70,12 @@ async def release_connection(db: AsyncSession) -> None:
     The session takes another at its next query. For reads only: this commits. A rollback
     would expire the objects already loaded, a close would detach them."""
     await db.commit()
+
+
+async def lock_until_commit(db: AsyncSession, kind: int, key: int = 0) -> None:
+    """Wait for whoever holds this lock, then hold it until the transaction ends: what is
+    read next cannot change before this session has acted on it. ``kind`` comes from
+    ``constants/db_locks.py``. PostgreSQL only: the SQLite of the tests has one writer."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    await db.execute(text("SELECT pg_advisory_xact_lock(:kind, :key)"), {"kind": kind, "key": key})

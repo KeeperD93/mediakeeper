@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
@@ -14,6 +14,7 @@ from services.portal.admin_users_emby import (
     import_selected_emby_users,
     list_unimported_emby_users,
 )
+from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
 from services.portal.gdpr_erased import _identity_keys
 from services.settings import set_setting
@@ -298,3 +299,24 @@ async def test_a_member_renamed_on_emby_is_not_imported_twice(db_session):
     result = await import_selected_emby_users(db_session, emby_user_ids=["emby-id-b"], admin_user_id=None)
 
     assert result == {"ok": True, "created": 0, "skipped": 1, "skipped_name_taken": 0}
+
+
+@pytest.mark.parametrize("change", [
+    lambda db: link_emby_accounts(db, [(1, "emby-id-a")], admin_user_id=None),
+    lambda db: sync_emby_links(db, admin_user_id=None),
+    lambda db: import_selected_emby_users(db, emby_user_ids=["emby-id-a"], admin_user_id=None),
+], ids=["link", "sync", "import"])
+async def test_who_holds_what_is_read_once_nobody_else_can_change_it(db_session, monkeypatch, change):
+    asked, engine = [], db_session.bind.sync_engine
+    monkeypatch.setattr("services.portal.emby_links.lock_until_commit", AsyncMock(side_effect=lambda *_: asked.append("lock")))
+
+    def note(_conn, _cursor, statement, *_):
+        asked.append(statement)
+
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        await change(db_session)
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+
+    assert asked.index("lock") < next(i for i, said in enumerate(asked) if "user_profiles" in said)

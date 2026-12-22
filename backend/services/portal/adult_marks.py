@@ -6,7 +6,7 @@ A report hides nothing: ``adult_filter`` only reads the titles an admin confirme
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import Select, func, select, text
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,8 @@ from constants.adult_marks import (
     REPORT_CONFIRMED,
     REPORT_RECEIVED,
 )
-from core.database import release_connection
+from constants.db_locks import LOCK_MEMBER_ADULT_REPORTS
+from core.database import lock_until_commit, release_connection
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
@@ -38,8 +39,6 @@ from services.portal.image_urls import safe_image_url
 from services.tmdb import get_media_detail
 
 logger = logging.getLogger("mediakeeper.portal.adult_marks")
-
-_REPORTER_LOCK_NS = 402
 
 _ACTION_OF_STATUS = {
     MARK_CONFIRMED: ACTION_ADULT_MARK_CONFIRMED,
@@ -100,16 +99,6 @@ async def _sign(db: AsyncSession, mark: AdultMark, user_id: int) -> None:
         await db.flush()
 
 
-async def _lock_reports_of(db: AsyncSession, user_id: int) -> None:
-    """One report at a time per member, or two at once could both fit under the cap."""
-    if db.get_bind().dialect.name != "postgresql":
-        return
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(:classid, :objid)"),
-        {"classid": _REPORTER_LOCK_NS, "objid": user_id},
-    )
-
-
 def _waiting_reports_of(user_id: int) -> Select:
     """Their own reports only: somebody else's is not theirs to know about."""
     return (
@@ -164,7 +153,8 @@ async def report_title(
     title = await _title_from_tmdb(db, tmdb_id, media_type)
     if title is None:
         return {"error": ERR_TITLE_UNAVAILABLE}
-    await _lock_reports_of(db, user_id)
+    # One report at a time per member, or two at once could both fit under the cap.
+    await lock_until_commit(db, LOCK_MEMBER_ADULT_REPORTS, user_id)
     result = await _record_report(db, user_id, tmdb_id, media_type, title)
     await db.commit()
     return result
