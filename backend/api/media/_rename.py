@@ -14,6 +14,7 @@ from services.media_manager import (
     build_movie_name,
     build_episode_name,
     MEDIA_FOLDERS,
+    _ensure_within_media_roots,
     _validate_path,
 )
 
@@ -146,6 +147,12 @@ async def rename_folder(req: RenameFolderRequest, _: User = Depends(get_current_
     err = _validate_path(abs_path)
     if err:
         return {"error": err}
+
+    # "", "." or "a/..": the tab's own folder, which another tab may hold.
+    target = _ensure_within_media_roots(abs_path)
+    if target is not None and target == _ensure_within_media_roots(base):
+        logger.error("[RENAME-FOLDER] The root of a tab is not renamed: %s", req.cat)
+        return {"error": "empty_path"}
 
     result = await apply_rename_batch([{"old_path": abs_path, "new_name": req.new_name}])
     return result[0] if result else {"error": "no_result"}

@@ -147,7 +147,7 @@ describe('media manager — what stayed in place', () => {
   })
 
   it('a folder merged in part is listed again', async () => {
-    state.subPath.value = 'Old'
+    state.folderTarget.value = { cat: 'films', sub: 'Old' }
     state.folderSeriesName.value = 'New'
     server(route => (route === 'rename-folder' ? { error: 'merge_kept_same_names' } : []))
 

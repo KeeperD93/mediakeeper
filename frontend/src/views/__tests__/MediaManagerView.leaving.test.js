@@ -6,7 +6,19 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import * as state from '@/composables/mediaManagerState'
 import { setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
-import { enter, file, folder, hold, listed, mountMediaManager, row, tick } from './mediaManagerPage'
+import { openFolderModal } from '@/composables/mediaManagerFolderModal'
+import { openRenameFolderModal } from '@/composables/mediaManagerRenameFolder'
+import {
+  click,
+  enter,
+  file,
+  folder,
+  hold,
+  listed,
+  mountMediaManager,
+  row,
+  tick,
+} from './mediaManagerPage'
 
 const TABS = [
   { key: 'dl', label: 'Downloads', path: '/media/dl' },
@@ -55,6 +67,58 @@ describe('MediaManagerView — left before its tabs were known', () => {
 
     expect(state.activeCat.value).toBe('series')
     expect(listed()).toEqual(['Test Show'])
+  })
+})
+
+describe('MediaManagerView — left with a window about its folder', () => {
+  beforeEach(async () => {
+    page = await mountMediaManager(answers)
+    setCat('series')
+    await flushPromises()
+    await enter('Test Show')
+  })
+
+  it.each([
+    ['"Rename folder"', openRenameFolderModal, '.mr-overlay.show'],
+    ['"Organize folders"', openFolderModal, '.mf-overlay.show'],
+  ])('%s is closed when the page opens again, elsewhere', async (_name, open, shown) => {
+    open()
+    await flushPromises()
+    expect(document.querySelector(shown)).not.toBeNull()
+
+    page.leave()
+    await page.comeBack()
+
+    expect(document.querySelector(shown)).toBeNull()
+  })
+
+  it('"Rename folder" keeps the folder it was opened on', async () => {
+    openRenameFolderModal()
+    state.renameFolderValue.value = 'New Show'
+    setCat('dl')
+    await flushPromises()
+    expect(document.querySelector('.mr-current-name').title).toBe('Test Show')
+
+    await click('.mr-btn-primary')
+
+    expect(page.asked).toEqual([
+      ['rename-folder', { cat: 'series', subpath: 'Test Show', new_name: 'New Show' }],
+    ])
+    expect(state.subPath.value).toBe('')
+  })
+
+  it('"Organize folders" keeps the folder it was opened on', async () => {
+    answers['rename-folder'] = { success: true, new_path: '/media/series/New Show' }
+    openFolderModal()
+    state.folderSeriesName.value = 'New Show'
+    setCat('dl')
+    await flushPromises()
+
+    await click('.mf-btn-primary')
+
+    expect(page.asked).toEqual([
+      ['rename-folder', { cat: 'series', subpath: 'Test Show', new_name: 'New Show' }],
+    ])
   })
 })
 

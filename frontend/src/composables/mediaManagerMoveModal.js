@@ -6,7 +6,6 @@ import {
   _t,
   CATS,
   activeCat,
-  subPath,
   moveSources,
   modalMoveShow,
   moveCat,
@@ -18,16 +17,12 @@ import {
   moveManualPath,
   moveHistory,
   _saveMoveHistory,
-  modalRenameFolderShow,
-  renameFolderCurrent,
-  renameFolderValue,
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { loadFiles, checkedFiles, shownPlace } from './mediaManagerNavigation'
+import { loadFiles, checkedFiles } from './mediaManagerNavigation'
 import { fetchListing } from './mediaManagerListing'
 import { _checkAndMove } from './mediaManagerMove'
-import { toastFolderMerged } from './mediaManagerFolderModal'
 import { sanitize } from './mediaManagerHelpers'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -340,43 +335,4 @@ export function clearMoveHistory() {
   moveHistory.value = []
   _saveMoveHistory()
   showToast(_t('mediaManager.historyCleared'), TOAST_TYPE.OK)
-}
-
-// ─── RENOMMER DOSSIER (simple) ───
-export function openRenameFolderModal() {
-  if (!subPath.value) return
-  renameFolderCurrent.value = subPath.value.split('/').pop()
-  renameFolderValue.value = renameFolderCurrent.value
-  modalRenameFolderShow.value = true
-}
-export async function execRenameFolder() {
-  const newName = renameFolderValue.value.trim()
-  if (!newName || newName === renameFolderCurrent.value) {
-    modalRenameFolderShow.value = false
-    return
-  }
-  modalRenameFolderShow.value = false
-  setProgress(40)
-  const place = shownPlace.value
-  try {
-    const res = await apiFetch('/api/media/rename-folder', {
-      method: 'POST',
-      body: JSON.stringify({ cat: activeCat.value, subpath: subPath.value, new_name: newName }),
-    })
-    const d = await res.json()
-    endProgress()
-    if (d.error) {
-      console.error('[mediaManagerMoveModal.execRenameFolder] backend error', d.error)
-      showToast(mediaManagerErrorMessage(d.error), TOAST_TYPE.ERR)
-    } else {
-      if (shownPlace.value === place)
-        subPath.value = [...subPath.value.split('/').slice(0, -1), newName].join('/')
-      if (d.merged) toastFolderMerged(newName)
-      else showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
-    }
-    loadFiles()
-  } catch {
-    endProgress()
-    showToast(_t('mediaManager.renameError'), TOAST_TYPE.ERR)
-  }
 }

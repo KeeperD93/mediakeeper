@@ -79,10 +79,11 @@ export const modalConfirm = ref({ show: false, lines: [] })
 export const modalFolders = ref({ show: false })
 export const modalMoveShow = ref(false)
 export const modalRenameFolderShow = ref(false)
-export const renameFolderCurrent = ref('')
+export const renameFolderTarget = ref({ cat: '', sub: '' })
 export const renameFolderValue = ref('')
 
-// Modal folders
+// Modal folders, about the place it was opened on
+export const folderTarget = ref({ cat: '', sub: '' })
 export const folderSeriesName = ref('')
 export const folderAudioTags = ref(new Set())
 export const folderBatchAudioTags = ref(new Set())

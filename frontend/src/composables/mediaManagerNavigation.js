@@ -26,6 +26,8 @@ import {
   namingIssues,
   analysisActive,
   newFileThresholdMs,
+  modalRenameFolderShow,
+  modalFolders,
   _autoSearchState,
 } from './mediaManagerState'
 import { fetchListing } from './mediaManagerListing'
@@ -143,6 +145,14 @@ export const newFilesCount = computed(() => {
 export const shownPlace = computed(() =>
   [multiCatMode.value, activeCat.value, subPath.value].join('/'),
 )
+export const isOpen = (cat, sub) =>
+  !multiCatMode.value && activeCat.value === cat && subPath.value === sub
+
+/** The windows about the place shown close with the page: it opens elsewhere next time. */
+export function leavePage() {
+  modalRenameFolderShow.value = false
+  modalFolders.value.show = false
+}
 
 function _open(sub) {
   subPath.value = sub

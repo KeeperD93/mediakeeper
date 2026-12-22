@@ -8,6 +8,7 @@ import {
   subPath,
   files,
   modalFolders,
+  folderTarget,
   folderSeriesName,
   folderAudioTags,
   folderBatchAudioTags,
@@ -21,7 +22,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { sanitize, detectSeasonNum } from './mediaManagerHelpers'
-import { loadFiles, shownPlace } from './mediaManagerNavigation'
+import { loadFiles, isOpen } from './mediaManagerNavigation'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -46,6 +47,7 @@ function _applyBatchAudioTagsToAll() {
 }
 
 export function openFolderModal() {
+  folderTarget.value = { cat: activeCat.value, sub: subPath.value }
   const item = selectedTmdb.value
   if (item) {
     folderSeriesName.value = item.year ? `${item.title} (${item.year})` : item.title || ''
@@ -76,7 +78,7 @@ export function autoDetectFolders() {
   folderExistingDirs.value = folderExistingDirs.value.map(d => {
     // At the root of a tab, the folders are those of different series: a season
     // alone would lose the series, and give two of them the same name.
-    const sNum = subPath.value ? detectSeasonNum(d.name) : null
+    const sNum = folderTarget.value.sub ? detectSeasonNum(d.name) : null
     return { ...d, newName: sNum !== null ? `Saison ${String(sNum).padStart(2, '0')}` : d.name }
   })
 }
@@ -137,17 +139,15 @@ export async function execFolderOrganize() {
   const active = folderSeasonTags.value.filter(s => s.active)
   modalFolders.value.show = false
   setProgress(15)
-  // Read once: the user may open another place before the server has answered.
-  const place = shownPlace.value
-  const sub = subPath.value
-  const root = (CATS.value.find(c => c.key === activeCat.value)?.path ?? '').replace(/\/$/, '')
+  const { cat, sub } = folderTarget.value
+  const root = (CATS.value.find(c => c.key === cat)?.path ?? '').replace(/\/$/, '')
   const toRename = sub && sub.split('/').pop() !== seriesName
   let seriesPath = `${root}/${sub || seriesName}`
   if (toRename) {
     try {
       const rfRes = await apiFetch('/api/media/rename-folder', {
         method: 'POST',
-        body: JSON.stringify({ cat: activeCat.value, subpath: sub, new_name: seriesName }),
+        body: JSON.stringify({ cat, subpath: sub, new_name: seriesName }),
       })
       const rfData = await rfRes.json()
       if (rfData.error) {
@@ -189,7 +189,7 @@ export async function execFolderOrganize() {
           ? _t('mediaManager.seasonsCreated', { count: active.length })
           : _t('mediaManager.done')
   showToast(msg, TOAST_TYPE.OK)
-  if (toRename && shownPlace.value === place)
+  if (toRename && isOpen(cat, sub))
     subPath.value = [...sub.split('/').slice(0, -1), seriesName].join('/')
   loadFiles()
 }

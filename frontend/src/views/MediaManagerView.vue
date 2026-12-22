@@ -37,6 +37,7 @@ const {
   setCat,
   navRoot,
   navBack,
+  leavePage,
   loadFiles,
   deleteSelected,
   autoSearch,
@@ -135,5 +136,6 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown)
+  leavePage()
 })
 </script>

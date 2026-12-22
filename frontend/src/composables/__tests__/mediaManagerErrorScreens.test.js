@@ -17,7 +17,8 @@ import {
 } from '@/composables/mediaManagerNavigation'
 import { deleteFile } from '@/composables/mediaManagerDelete'
 import { _execMoveFiles, dropOnCat } from '@/composables/mediaManagerMove'
-import { createMoveFolder, execRenameFolder } from '@/composables/mediaManagerMoveModal'
+import { createMoveFolder } from '@/composables/mediaManagerMoveModal'
+import { execRenameFolder } from '@/composables/mediaManagerRenameFolder'
 import { execFolderOrganize } from '@/composables/mediaManagerFolderModal'
 import { execRename } from '@/composables/mediaManagerRename'
 import { useMMFileListUI } from '@/composables/useMMFileListUI'
@@ -174,8 +175,7 @@ describe('media manager — a failure the server explains', () => {
       { error: 'destination_exists' },
       TEXTS.destination_exists,
       () => {
-        state.subPath.value = 'Test Folder'
-        state.renameFolderCurrent.value = 'Test Folder'
+        state.renameFolderTarget.value = { cat: 'films', sub: 'Test Folder' }
         state.renameFolderValue.value = 'Other Folder'
         return execRenameFolder()
       },
@@ -186,7 +186,7 @@ describe('media manager — a failure the server explains', () => {
       { error: 'destination_exists_merge_failed', merge_error: 'partial_merge_failed' },
       TEXTS.destination_exists_merge_failed,
       () => {
-        state.subPath.value = 'Test Folder'
+        state.folderTarget.value = { cat: 'films', sub: 'Test Folder' }
         state.folderSeriesName.value = 'Other Folder'
         return execFolderOrganize()
       },

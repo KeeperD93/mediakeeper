@@ -8,7 +8,7 @@ import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
 import { loadFiles, setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import { _checkAndMove } from '@/composables/mediaManagerMove'
-import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerMoveModal'
+import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerRenameFolder'
 import { execRename } from '@/composables/mediaManagerRename'
 import {
   click,
