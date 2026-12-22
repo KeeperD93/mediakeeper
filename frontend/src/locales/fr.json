@@ -3821,7 +3821,6 @@
         "event_invitation": "Invitation à une soirée ciné",
         "event_accepted": "Quelqu’un accepte votre invitation",
         "event_declined": "Quelqu’un décline votre invitation",
-        "event_modified": "Une soirée change de date ou de titre",
         "event_cancelled": "Une soirée est annulée",
         "event_removed": "On vous retire d’une soirée",
         "event_room_open": "Votre soirée commence dans 15 minutes",

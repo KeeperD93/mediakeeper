@@ -118,7 +118,9 @@ def _sent(way: str, language: str) -> dict[str, str]:
 
 def test_every_wording_is_covered_here_and_belongs_to_a_situation():
     assert kinds() - {TEST} == set(PAYLOADS)
-    assert {way.removesuffix(OTHERWISE) for way in PAYLOADS} <= set(SITUATIONS)
+    # No choice about an event being edited: no screen does it yet.
+    no_line = {kinds_of.NOTIF_EVENT_MODIFIED}
+    assert {way.removesuffix(OTHERWISE) for way in PAYLOADS} - set(SITUATIONS) == no_line
     assert set(DESTINATIONS) <= set(PAYLOADS)
     assert set(EXPIRES_AT) <= set(PAYLOADS)
 

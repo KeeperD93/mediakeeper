@@ -3821,7 +3821,6 @@
         "event_invitation": "Movie night invitation",
         "event_accepted": "Someone accepts your invitation",
         "event_declined": "Someone declines your invitation",
-        "event_modified": "A movie night changes its date or title",
         "event_cancelled": "A movie night is cancelled",
         "event_removed": "You are taken off a movie night",
         "event_room_open": "Your movie night starts in 15 minutes",

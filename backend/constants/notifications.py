@@ -202,6 +202,7 @@ class Situation:
 
 
 # Every situation a member can be told about today, in the order they read.
+# NOTIF_EVENT_MODIFIED has no line until a screen lets somebody edit an event.
 SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_APPROVED: Situation(FAMILY_REQUESTS),
     NOTIF_REQUEST_AVAILABLE: Situation(FAMILY_REQUESTS),
@@ -213,7 +214,6 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_INVITATION: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_ACCEPTED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_DECLINED: Situation(FAMILY_PARTIES),
-    NOTIF_EVENT_MODIFIED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_CANCELLED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES),
