@@ -1,14 +1,11 @@
 import { computed } from 'vue'
 import {
-  apiGet,
   apiFetch,
   showToast,
   _t,
   CATS,
   activeCat,
-  subPath,
-  filtered,
-  modalMoveSrc,
+  moveSources,
   modalMoveShow,
   moveCat,
   movePath,
@@ -17,17 +14,15 @@ import {
   moveSelectedPath,
   moveLoading,
   moveManualPath,
-  dragFileIdx,
   moveHistory,
   _saveMoveHistory,
-  modalRenameFolderShow,
-  renameFolderCurrent,
-  renameFolderValue,
   setProgress,
   endProgress,
 } from './mediaManagerState'
 import { loadFiles, checkedFiles } from './mediaManagerNavigation'
+import { fetchListing } from './mediaManagerListing'
 import { _checkAndMove } from './mediaManagerMove'
+import { takeTurn } from './mediaManagerTurns'
 import { sanitize } from './mediaManagerHelpers'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -39,11 +34,7 @@ const mkConfirm = useConfirm()
 // Nom du dossier parent du fichier/dossier en cours de déplacement.
 // Sert à suggérer un dossier homonyme au niveau de la cat de destination.
 export const suggestedParentName = computed(() => {
-  let f = null
-  if (modalMoveSrc.value === 'multi') f = checkedFiles.value[0]
-  else if (dragFileIdx.value !== null) f = filtered.value[dragFileIdx.value]
-  if (!f?.path) return ''
-  const segs = f.path.split('/').filter(Boolean)
+  const segs = (moveSources.value[0]?.path ?? '').split('/').filter(Boolean)
   return segs.length >= 2 ? segs[segs.length - 2] : ''
 })
 
@@ -81,23 +72,31 @@ export const moveBreadcrumbs = computed(() =>
 )
 export const canMoveMulti = computed(() => checkedFiles.value.length > 0)
 
-export function openMoveModal(idx) {
-  modalMoveSrc.value = 'single'
-  dragFileIdx.value = idx
-  _openMoveCommon()
+export function openMoveModal(f) {
+  _openMoveCommon([f])
 }
 export function openMoveModalMulti() {
-  modalMoveSrc.value = 'multi'
-  _openMoveCommon()
+  _openMoveCommon(checkedFiles.value)
 }
 
-async function _openMoveCommon() {
-  moveCat.value = activeCat.value
-  movePath.value = ''
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
+async function _openMoveCommon(sources) {
+  moveSources.value = sources
   moveManualPath.value = ''
   modalMoveShow.value = true
+  await _openMoveFolder(activeCat.value, '')
+}
+
+// The last choice wins over any other still waiting for the server.
+function _choose(path) {
+  takeTurn('destination')
+  moveSelectedPath.value = path
+}
+
+async function _openMoveFolder(cat, sub, chosen = null) {
+  moveCat.value = cat
+  movePath.value = sub
+  moveSearchQ.value = ''
+  _choose(chosen)
   await _loadMoveFolders()
 }
 
@@ -108,10 +107,7 @@ export const moveTargetPreview = computed(() => moveSelectedPath.value || '')
 
 // Nombre de fichiers à déplacer pour cette ouverture de modale.
 // Sert à afficher un chip d'indication dans le header.
-export const moveSourcesCount = computed(() => {
-  if (modalMoveSrc.value === 'multi') return checkedFiles.value.length
-  return dragFileIdx.value !== null ? 1 : 0
-})
+export const moveSourcesCount = computed(() => moveSources.value.length)
 
 // Destinations utilisées récemment (max 5, dédupliquées). Affichées en
 // tête de liste pour accélérer les déplacements répétés.
@@ -136,25 +132,13 @@ export async function jumpToAbsolutePath(absPath) {
   for (const cat of CATS.value) {
     if (!cat.path) continue
     const root = cat.path.replace(/\/+$/, '')
-    if (trimmed === root) {
-      moveCat.value = cat.key
-      movePath.value = ''
-      moveSelectedPath.value = trimmed
-      moveSearchQ.value = ''
-      await _loadMoveFolders()
-      return
-    }
-    if (trimmed.startsWith(root + '/')) {
-      moveCat.value = cat.key
-      movePath.value = trimmed.slice(root.length + 1)
-      moveSelectedPath.value = trimmed
-      moveSearchQ.value = ''
-      await _loadMoveFolders()
+    if (trimmed === root || trimmed.startsWith(root + '/')) {
+      await _openMoveFolder(cat.key, trimmed.slice(root.length + 1), trimmed)
       return
     }
   }
   // Pas de catégorie correspondante — on accepte tel quel.
-  moveSelectedPath.value = trimmed
+  _choose(trimmed)
 }
 
 // Saisie manuelle d'un chemin absolu : on tente de naviguer dessus
@@ -168,98 +152,43 @@ export async function applyManualPath() {
   await jumpToAbsolutePath(raw)
   moveManualPath.value = ''
 }
+// As in the main list, only the last folder opened may show its content.
+let _lastRequest = 0
 async function _loadMoveFolders() {
+  const request = ++_lastRequest
   moveLoading.value = true
+  let folders = []
   try {
-    const url =
-      `/api/media/files/${moveCat.value}` +
-      (movePath.value ? `?subpath=${encodeURIComponent(movePath.value)}` : '')
-    const data = await apiGet(url)
-    moveFolders.value = Array.isArray(data) ? data.filter(f => f.type === FILE_TYPE.FOLDER) : []
-  } catch {
-    moveFolders.value = []
+    const { items } = await fetchListing(moveCat.value, movePath.value)
+    folders = items.filter(f => f.type === FILE_TYPE.FOLDER)
+  } catch (e) {
+    console.error('[mediaManagerMoveModal.loadMoveFolders] folder not listed', e)
+    if (request === _lastRequest) showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
   }
+  if (request !== _lastRequest) return
+  moveFolders.value = folders
   moveLoading.value = false
 }
-export async function moveChangeCat(key) {
-  moveCat.value = key
-  movePath.value = ''
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export async function moveEnterFolder(path, name) {
-  movePath.value = path ? `${path}/${name}` : name
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export async function moveNavTo(idx) {
-  movePath.value = moveBreadcrumbs.value.slice(0, idx + 1).join('/')
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export async function moveNavRoot() {
-  movePath.value = ''
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export function movePickFolder(pathOrAbsolute, name) {
-  if (pathOrAbsolute && pathOrAbsolute.startsWith('/')) moveSelectedPath.value = pathOrAbsolute
-  else moveSelectedPath.value = pathOrAbsolute ? `${pathOrAbsolute}/${name}` : name
-}
-export async function movePickCurrent() {
-  if (movePath.value) {
-    try {
-      const rootData = await apiGet(`/api/media/rootpath/${moveCat.value}`)
-      if (rootData?.path) {
-        moveSelectedPath.value =
-          rootData.path.replace(/\/$/, '') + '/' + movePath.value.replace(/^\//, '')
-        return
-      }
-    } catch {
-      /* silent: fallback to movePath below */
-    }
-    moveSelectedPath.value = movePath.value
-  } else {
-    try {
-      const rootData = await apiGet(`/api/media/rootpath/${moveCat.value}`)
-      if (rootData?.path) {
-        moveSelectedPath.value = rootData.path
-        return
-      }
-    } catch {
-      /* silent: fallback to local CATS.path */
-    }
-    const cat = CATS.value.find(c => c.key === moveCat.value)
-    moveSelectedPath.value = cat?.path ?? ''
-  }
-}
+export const moveChangeCat = key => _openMoveFolder(key, '')
+export const moveEnterFolder = (path, name) =>
+  _openMoveFolder(moveCat.value, path ? `${path}/${name}` : name)
+export const moveNavTo = idx =>
+  _openMoveFolder(moveCat.value, moveBreadcrumbs.value.slice(0, idx + 1).join('/'))
+export const moveNavRoot = () => _openMoveFolder(moveCat.value, '')
+export const movePickFolder = _choose
+export const movePickCurrent = () => _choose(openedMovePath.value)
 export function closeMoveModal() {
   modalMoveShow.value = false
-  dragFileIdx.value = null
+  moveSources.value = []
+  _choose(null)
 }
 
-// Resolve the absolute path of the folder currently shown in the move modal.
-// Reused by the in-modal "create folder" action so the new folder lands at
-// the right place regardless of category root.
-async function _resolveMoveAbsolutePath() {
-  try {
-    const rootData = await apiGet(`/api/media/rootpath/${moveCat.value}`)
-    if (rootData?.path) {
-      const root = rootData.path.replace(/\/$/, '')
-      return movePath.value ? `${root}/${movePath.value.replace(/^\//, '')}` : root
-    }
-  } catch {
-    /* silent: fall back to local CATS metadata */
-  }
-  const cat = CATS.value.find(c => c.key === moveCat.value)
-  const root = (cat?.path ?? '').replace(/\/$/, '')
-  if (!root) return ''
-  return movePath.value ? `${root}/${movePath.value.replace(/^\//, '')}` : root
-}
+// Absolute path of the folder the move modal shows: where "Drop here" and the
+// in-modal "create folder" action land.
+export const openedMovePath = computed(() => {
+  const root = CATS.value.find(c => c.key === moveCat.value)?.path.replace(/\/$/, '') ?? ''
+  return root && movePath.value ? `${root}/${movePath.value}` : root
+})
 
 // Create a folder at the location currently navigated in the move modal,
 // then refresh the listing and auto-select the new folder as destination so
@@ -274,11 +203,12 @@ export async function createMoveFolder(rawName) {
     showToast(_t('mediaManager.folderAlreadyExists', { name }), TOAST_TYPE.ERR)
     return false
   }
-  const parentPath = await _resolveMoveAbsolutePath()
+  const parentPath = openedMovePath.value
   if (!parentPath) {
     showToast(mediaManagerErrorMessage(), TOAST_TYPE.ERR)
     return false
   }
+  const wanted = takeTurn('destination')
   try {
     const res = await apiFetch('/api/media/create-folders', {
       method: 'POST',
@@ -296,7 +226,7 @@ export async function createMoveFolder(rawName) {
       return false
     }
     await _loadMoveFolders()
-    moveSelectedPath.value = entry.path || `${parentPath.replace(/\/$/, '')}/${name}`
+    if (wanted()) moveSelectedPath.value = entry.path
     showToast(_t('mediaManager.folderCreated', { name }), TOAST_TYPE.OK)
     return true
   } catch (e) {
@@ -308,15 +238,9 @@ export async function createMoveFolder(rawName) {
 
 export async function execMove() {
   const dest = moveSelectedPath.value
-  if (!dest) return
-  const filesToMove = []
-  if (modalMoveSrc.value === 'multi') checkedFiles.value.forEach(f => filesToMove.push(f))
-  else if (dragFileIdx.value !== null) {
-    const f = filtered.value[dragFileIdx.value]
-    if (f) filesToMove.push(f)
-  }
+  const filesToMove = moveSources.value
+  if (!dest || !filesToMove.length) return
   closeMoveModal()
-  if (!filesToMove.length) return
   await _checkAndMove(filesToMove, dest)
 }
 
@@ -339,7 +263,11 @@ export async function undoMove(histIdx) {
       const oldDir = item.oldPath.split('/').slice(0, -1).join('/')
       return apiFetch('/api/media/move', {
         method: 'POST',
-        body: JSON.stringify({ src_path: item.newPath, dest_folder: oldDir }),
+        body: JSON.stringify({
+          src_path: item.newPath,
+          dest_folder: oldDir,
+          expected: item.state,
+        }),
       }).then(r => r.json())
     }),
   )
@@ -358,7 +286,8 @@ export async function undoMove(histIdx) {
   if (ok > 0) {
     // What could not go back stays in the history, to be undone later.
     if (left.length) entry.items = left
-    else moveHistory.value.splice(histIdx, 1)
+    // By entry: a move recorded meanwhile has shifted the positions.
+    else moveHistory.value = moveHistory.value.filter(e => e !== entry)
     _saveMoveHistory()
   }
   reasons.forEach(reason => reason && showToast(reason, TOAST_TYPE.ERR, 8000))
@@ -374,42 +303,4 @@ export function clearMoveHistory() {
   moveHistory.value = []
   _saveMoveHistory()
   showToast(_t('mediaManager.historyCleared'), TOAST_TYPE.OK)
-}
-
-// ─── RENOMMER DOSSIER (simple) ───
-export function openRenameFolderModal() {
-  if (!subPath.value) return
-  renameFolderCurrent.value = subPath.value.split('/').pop()
-  renameFolderValue.value = renameFolderCurrent.value
-  modalRenameFolderShow.value = true
-}
-export async function execRenameFolder() {
-  const newName = renameFolderValue.value.trim()
-  if (!newName || newName === renameFolderCurrent.value) {
-    modalRenameFolderShow.value = false
-    return
-  }
-  modalRenameFolderShow.value = false
-  setProgress(40)
-  try {
-    const res = await apiFetch('/api/media/rename-folder', {
-      method: 'POST',
-      body: JSON.stringify({ cat: activeCat.value, subpath: subPath.value, new_name: newName }),
-    })
-    const d = await res.json()
-    endProgress()
-    if (d.error) {
-      console.error('[mediaManagerMoveModal.execRenameFolder] backend error', d.error)
-      showToast(mediaManagerErrorMessage(d.error), TOAST_TYPE.ERR)
-    } else {
-      const parts = subPath.value.split('/')
-      parts[parts.length - 1] = newName
-      subPath.value = parts.join('/')
-      showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
-    }
-    loadFiles()
-  } catch {
-    endProgress()
-    showToast(_t('mediaManager.renameError'), TOAST_TYPE.ERR)
-  }
 }

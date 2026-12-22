@@ -39,7 +39,7 @@ def original(root) -> Path:
 
 
 async def test_deleting_a_folder_link_leaves_its_content(root, original):
-    (listed,) = await media_manager.list_files("media", "Series")
+    (listed,) = (await media_manager.list_files("media", "Series"))["items"]
 
     assert await media_manager.delete_file(listed["path"]) == {"success": True}
 
@@ -189,10 +189,11 @@ async def test_renaming_a_folder_link_renames_the_link_alone(root, original):
     assert files_left(original) == {"E01.mkv": "episode 1, only copy"}
 
 
-async def test_a_link_is_not_merged_into_the_folder_that_has_the_name(root, original):
+@pytest.mark.parametrize("merge", [False, True])
+async def test_a_link_is_not_merged_into_the_folder_that_has_the_name(root, original, merge):
     write_file(root / "Series" / "Other Show" / "E02.mkv", "episode 2")
 
-    result = await media_manager.apply_rename(str(root / "Series" / "Test Show"), "Other Show")
+    result = await media_manager.apply_rename(str(root / "Series" / "Test Show"), "Other Show", merge=merge)
 
     assert result == {"error": "destination_exists"}
     assert files_left(original) == {"E01.mkv": "episode 1, only copy"}
@@ -202,7 +203,7 @@ async def test_a_link_is_not_merged_into_the_folder_that_has_the_name(root, orig
 async def test_a_merge_moves_a_link_as_a_link(root, original):
     (root / "All").mkdir()
 
-    result = await media_manager.apply_rename(str(root / "Series"), "All")
+    result = await media_manager.apply_rename(str(root / "Series"), "All", merge=True)
 
     assert result["merged"] is True
     assert (root / "All" / "Test Show").samefile(original)
@@ -212,7 +213,7 @@ async def test_a_merge_moves_a_link_as_a_link(root, original):
 async def test_a_merge_never_empties_what_a_link_leads_to(root, original):
     write_file(root / "All" / "Test Show" / "E02.mkv", "episode 2")
 
-    result = await media_manager.apply_rename(str(root / "Series"), "All")
+    result = await media_manager.apply_rename(str(root / "Series"), "All", merge=True)
 
     assert result == {"error": "merge_kept_same_names"}
     assert os.listdir(root / "Series") == ["Test Show"]
@@ -244,7 +245,7 @@ async def test_a_merge_keeps_a_link_to_the_file_beside_it(root):
     (root / "Old" / "latest.mkv").symlink_to("E01.mkv")
     (root / "New").mkdir()
 
-    assert (await media_manager.apply_rename(str(root / "Old"), "New"))["merged"] is True
+    assert (await media_manager.apply_rename(str(root / "Old"), "New", merge=True))["merged"] is True
 
     assert (root / "New" / "latest.mkv").samefile(root / "New" / "E01.mkv")
 

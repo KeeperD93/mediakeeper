@@ -50,6 +50,21 @@ describe('useConfirm', () => {
     expect(state.value.open).toBe(false)
   })
 
+  it('cannot be accepted before the line it waits for is there', async () => {
+    let give
+    const text = new Promise(resolve => (give = resolve))
+    const answer = confirm({ title: 'Delete?', detail: { pending: 'Counting…', text } })
+    accept()
+    expect(state.value).toMatchObject({ open: true, detail: 'Counting…', pending: true })
+
+    give('3 files')
+    await text
+    expect(state.value).toMatchObject({ detail: '3 files', pending: false })
+
+    accept()
+    expect(await answer).toBe(true)
+  })
+
   it('answers "no" at once to the same prompt asked twice', async () => {
     const first = confirm({ title: 'Delete?', variant: 'danger' })
     expect(await confirm({ title: 'Delete?', variant: 'danger' })).toBe(false)

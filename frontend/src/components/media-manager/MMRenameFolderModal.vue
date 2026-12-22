@@ -36,8 +36,8 @@
           <div class="mr-section-label">{{ $t('mediaManager.currentFolder') }}</div>
           <div class="mr-current-card">
             <span class="mr-current-icon"><Folder :size="16" /></span>
-            <span class="mr-current-name" :title="renameFolderCurrent">
-              {{ renameFolderCurrent }}
+            <span class="mr-current-name" :title="currentName">
+              {{ currentName }}
             </span>
           </div>
         </div>
@@ -85,30 +85,22 @@ import { useFocusTrap } from '@/composables/useFocusTrap'
 import { Check, ChevronRight, Folder, Pencil, X } from 'lucide-vue-next'
 import '@/assets/styles/rename-folder-modal.css'
 
-const {
-  modalRenameFolderShow,
-  renameFolderCurrent,
-  renameFolderValue,
-  activeCat,
-  subPath,
-  execRenameFolder,
-} = useMediaManager()
+const { modalRenameFolderShow, renameFolderTarget, renameFolderValue, execRenameFolder } =
+  useMediaManager()
 
 const inputRef = ref(null)
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
 
-const categoryLabel = computed(() => CATS.value.find(c => c.key === activeCat.value)?.label || '')
-
-const parentSegments = computed(() => {
-  const all = (subPath.value || '').split('/').filter(Boolean)
-  return all.slice(0, -1)
-})
+const categoryLabel = computed(
+  () => CATS.value.find(c => c.key === renameFolderTarget.value.cat)?.label || '',
+)
+const segments = computed(() => renameFolderTarget.value.sub.split('/').filter(Boolean))
+const parentSegments = computed(() => segments.value.slice(0, -1))
+const currentName = computed(() => segments.value.at(-1) ?? '')
 
 const trimmedValue = computed(() => (renameFolderValue.value || '').trim())
-const hasChange = computed(
-  () => trimmedValue.value && trimmedValue.value !== renameFolderCurrent.value,
-)
+const hasChange = computed(() => trimmedValue.value && trimmedValue.value !== currentName.value)
 
 const previewText = computed(() => {
   if (!trimmedValue.value) return '—'

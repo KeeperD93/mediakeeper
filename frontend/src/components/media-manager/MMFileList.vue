@@ -50,6 +50,7 @@
         <span class="mm-count">
           {{ $t('mediaManager.files_n', { dirs: fileCount.dirs || 0, vids: fileCount.vids }) }}
         </span>
+        <MMHiddenCount v-if="hiddenCount" :count="hiddenCount" />
       </div>
     </div>
 
@@ -82,13 +83,14 @@
 
     <div ref="fileListRef" class="mm-file-list" @scroll="onScroll">
       <div v-if="lassoDragging" class="mm-lasso" :style="lassoStyle" />
-      <div v-if="loading" class="mm-state">
-        <MkSpinner size="sm" />
-        <span>{{ $t('mediaManager.loading') }}</span>
-      </div>
-      <div v-else-if="!filtered.length" class="mm-state">
-        <span>{{ $t('mediaManager.noFiles') }}</span>
-      </div>
+      <MMListState
+        v-if="loading || !filtered.length"
+        :loading="loading"
+        :error="listError"
+        :hidden="hiddenCount"
+        :no-match="files.length > 0"
+        @retry="loadFiles"
+      />
       <template v-else>
         <div v-if="!newNames.length" :style="{ height: vsTop + 'px' }" />
         <MMFileRow
@@ -107,17 +109,17 @@
           :compute-quality-score="computeQualityScore"
           :get-quality-color="getQualityColor"
           @row-click="rowClick($event, newNames.length ? vi : vi + vsStart, f)"
-          @row-ctx="openCtxMenu($event, newNames.length ? vi : vi + vsStart, f)"
+          @row-ctx="openCtxMenu($event, f)"
           @drag-start="fileDragStart(newNames.length ? vi : vi + vsStart)"
           @drag-end="fileDragEnd"
           @drag-over="dragOverFolder = newNames.length ? vi : vi + vsStart"
           @drag-leave="dragOverFolder = null"
-          @drop="(dropOnFolder(newNames.length ? vi : vi + vsStart), (dragOverFolder = null))"
+          @drop="(dropOnFolder(f), (dragOverFolder = null))"
           @quality-enter="showQualityPopup($event, f)"
           @quality-leave="hideQualityPopup"
           @open-meta="openFileMeta(f)"
-          @open-move="openMoveModal(newNames.length ? vi : vi + vsStart)"
-          @delete-file="deleteFile(newNames.length ? vi : vi + vsStart)"
+          @open-move="openMoveModal(f)"
+          @delete-file="deleteFile(f)"
         />
         <div v-if="!newNames.length" :style="{ height: vsBottom + 'px' }" />
       </template>
@@ -128,7 +130,6 @@
     <MMCtxMenu
       :ctx-menu="ctxMenu"
       :inline-rename="inlineRename"
-      :set-rename-input="setRenameInput"
       @ctx-rename="ctxRename"
       @ctx-move="ctxMove"
       @ctx-info="ctxInfo"
@@ -141,13 +142,14 @@
 </template>
 
 <script setup>
-import { ref, computed, inject } from 'vue'
+import { ref, computed, inject, watch } from 'vue'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
 import { useMMFileListUI } from '@/composables/useMMFileListUI'
 import { useBreadcrumbCollapse } from '@/composables/useBreadcrumbCollapse'
 import { Folder, Pencil } from 'lucide-vue-next'
 import { FILE_TYPE } from '@/constants/mediaManager'
-import MkSpinner from '@/components/common/MkSpinner.vue'
+import MMHiddenCount from './MMFileList/MMHiddenCount.vue'
+import MMListState from './MMFileList/MMListState.vue'
 import MMToolbar from './MMFileList/MMToolbar.vue'
 import MMFileRow from './MMFileList/MMFileRow.vue'
 import MMQualityPopup from './MMFileList/MMQualityPopup.vue'
@@ -156,9 +158,12 @@ import MMCtxMenu from './MMFileList/MMCtxMenu.vue'
 const {
   activeCat,
   subPath,
+  files,
   filtered,
   checked,
   loading,
+  hiddenCount,
+  listError,
   filterQuery,
   sortMode,
   expandedMode,
@@ -212,6 +217,8 @@ const hiddenCrumbsPath = computed(() => breadcrumbs.value.slice(0, -1).join(' / 
 const dragOverFolder = ref(null)
 const showQualityScore = ref(false)
 const lastCheckedIdx = ref(null)
+// A range starts from a row of the list on screen, not of the one before.
+watch(filtered, () => (lastCheckedIdx.value = null))
 const fileListRef = ref(null)
 
 const ROW_H = 36
@@ -236,16 +243,11 @@ const {
   ctxInfo,
   ctxDelete,
   inlineRename,
-  renameInputRef,
   submitInlineRename,
   qualityPopup,
   showQualityPopup,
   hideQualityPopup,
 } = useMMFileListUI({ fileListRef, filtered, checked })
-
-function setRenameInput(el) {
-  renameInputRef.value = el
-}
 
 defineExpose({ fileListRef, vsScrollTop, newNames })
 
@@ -270,7 +272,7 @@ function cycleSortSize() {
 function rowClick(e, i, f) {
   if (e.target.closest('.mm-row-btn')) return
   if (f.type === FILE_TYPE.FOLDER && e.detail === 2) {
-    enterDir(f.name)
+    enterDir(f)
     return
   }
   if (e.shiftKey && lastCheckedIdx.value !== null) {

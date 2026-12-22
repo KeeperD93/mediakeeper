@@ -82,7 +82,7 @@
 
             <button
               class="mv-card mv-card-here"
-              :class="{ selected: moveSelectedPath === currentFolderPath }"
+              :class="{ selected: moveSelectedPath === openedMovePath }"
               @click="movePickCurrent"
             >
               <span class="mv-card-icon"><Target :size="18" /></span>
@@ -124,7 +124,7 @@
               tabindex="0"
               :class="{
                 'mv-card-suggested--approx': !suggestedMoveFolder.exact,
-                selected: moveSelectedPath === suggestedAbsPath,
+                selected: moveSelectedPath === suggestedMoveFolder.folder.path,
               }"
               @click="moveEnterFolder(movePath, suggestedMoveFolder.folder.name)"
               @keydown.enter="moveEnterFolder(movePath, suggestedMoveFolder.folder.name)"
@@ -144,9 +144,7 @@
               <button
                 class="mv-card-action"
                 :title="$t('mediaManager.selectThisFolder')"
-                @click.stop="
-                  movePickFolder(suggestedMoveFolder.folder.path, suggestedMoveFolder.folder.name)
-                "
+                @click.stop="movePickFolder(suggestedMoveFolder.folder.path)"
               >
                 <Check :size="13" />
               </button>
@@ -189,7 +187,7 @@
               class="mv-card"
               role="button"
               tabindex="0"
-              :class="{ selected: moveSelectedPath === folderAbsPath(f) }"
+              :class="{ selected: moveSelectedPath === f.path }"
               @click="moveEnterFolder(movePath, f.name)"
               @keydown.enter="moveEnterFolder(movePath, f.name)"
               @keydown.space.prevent="moveEnterFolder(movePath, f.name)"
@@ -201,7 +199,7 @@
               <button
                 class="mv-card-action"
                 :title="$t('mediaManager.selectThisFolder')"
-                @click.stop="movePickFolder(f.path, f.name)"
+                @click.stop="movePickFolder(f.path)"
               >
                 <Check :size="13" />
               </button>
@@ -238,7 +236,7 @@
 </template>
 
 <script setup>
-import { ref, computed, useId } from 'vue'
+import { ref, useId } from 'vue'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import {
@@ -274,6 +272,7 @@ const {
   moveTargetPreview,
   recentMoveDestinations,
   moveSourcesCount,
+  openedMovePath,
   closeMoveModal,
   execMove,
   moveChangeCat,
@@ -299,22 +298,6 @@ async function onConfirmCreateFolder() {
   const ok = await createMoveFolder(newFolderName.value)
   creatingFolder.value = false
   if (ok) newFolderName.value = ''
-}
-
-const currentFolderPath = computed(() => {
-  if (movePath.value) return movePath.value
-  const cat = CATS.value.find(c => c.key === moveCat.value)
-  return cat?.path || ''
-})
-
-const suggestedAbsPath = computed(() => {
-  const s = suggestedMoveFolder.value
-  if (!s?.folder) return ''
-  return movePath.value ? `${movePath.value}/${s.folder.name}` : s.folder.name
-})
-
-function folderAbsPath(f) {
-  return movePath.value ? `${movePath.value}/${f.name}` : f.name
 }
 
 const titleId = useId()

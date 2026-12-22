@@ -13,12 +13,12 @@ import {
   currentSeason,
   searchType,
   newNames,
+  naming,
   anomalyRules,
-  savedFiltered,
-  savedChecked,
   expandedMode,
   moveHistory,
   _saveMoveHistory,
+  dragSources,
   extractionRunning,
   setExtractionCancelled,
   setProgress,
@@ -26,37 +26,43 @@ import {
 } from './mediaManagerState'
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
+import { collectFiles } from './mediaManagerListing'
+import { fileDragEnd, moveRecord } from './mediaManagerMove'
+import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
-// ─── EXPAND CHECKED FOLDERS ───
-export async function expandCheckedFolders() {
-  const dirs = checkedDirs.value
-  if (!dirs.length) return null
-  const allFiles = []
-  async function listRecursive(sp) {
-    try {
-      const data = await apiGet(
-        `/api/media/files/${activeCat.value}?subpath=${encodeURIComponent(sp)}`,
-      )
-      if (!Array.isArray(data)) return
-      for (const item of data) {
-        if (item.type === FILE_TYPE.FILE) allFiles.push(item)
-        else if (item.type === FILE_TYPE.FOLDER) await listRecursive(`${sp}/${item.name}`)
-      }
-    } catch (e) {
-      console.error('[mediaManagerMatch.listRecursive] failed to expand folder', e)
-    }
+// ─── FILES OF THE CHOSEN FOLDERS ───
+// The place is read once, at the start: the user may open another tab meanwhile.
+async function _listFolders(dirs, stopped) {
+  const inFolder = subPath.value ? `${subPath.value}/` : ''
+  // From "All", each folder is that of its own tab.
+  const folders = dirs.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
+  const found = { files: [], hidden: 0, unreadable: 0 }
+  for (const [cat, sub] of folders) await collectFiles(found, cat, sub, stopped)
+  return found
+}
+
+const _foldersUnreadable = n => _t('mediaManager.foldersUnreadable', { count: n }, n)
+
+// "No file" is only said of folders that were read and hold nothing.
+function _whyNoFile({ hidden, unreadable }, emptyKey) {
+  if (unreadable) return _foldersUnreadable(unreadable)
+  if (hidden) return _t('mediaManager.onlyHiddenInFolders', { count: hidden }, hidden)
+  return _t(emptyKey)
+}
+
+async function _expandFolders(dirs, wanted) {
+  const found = await _listFolders(dirs)
+  const allFiles = found.files
+  if (!wanted()) return null
+  if (!allFiles.length) {
+    showToast(_whyNoFile(found, 'mediaManager.noFilesInSelectedFolders'), TOAST_TYPE.ERR)
+    return null
   }
-  for (const dir of dirs) {
-    const sp = subPath.value ? `${subPath.value}/${dir.name}` : dir.name
-    await listRecursive(sp)
-  }
-  if (!allFiles.length) return null
-  savedFiltered.value = [...filtered.value]
-  savedChecked.value = new Set(checked.value)
+  if (found.unreadable) showToast(_foldersUnreadable(found.unreadable), TOAST_TYPE.WARN, 8000)
   expandedMode.value = true
   filtered.value = allFiles
   checked.value = new Set(allFiles.map((_, i) => i))
@@ -69,53 +75,19 @@ export function cancelExtraction() {
 }
 
 export async function extractFromSubfolders() {
+  if (extractionRunning.value) return
   const dirs = checkedDirs.value
   if (!dirs.length) {
     showToast(_t('mediaManager.selectFoldersToExtract'), TOAST_TYPE.ERR)
     return
   }
+  // The folder on screen now, where the files go up to, whatever is opened meanwhile.
+  const destPath = dirs[0].path.slice(0, dirs[0].path.lastIndexOf('/'))
   extractionRunning.value = true
   setExtractionCancelled(false)
-  let destPath
-  try {
-    const rootData = await apiGet(`/api/media/rootpath/${activeCat.value}`)
-    if (!rootData?.path) {
-      showToast(_t('mediaManager.rootPathError'), TOAST_TYPE.ERR)
-      extractionRunning.value = false
-      return
-    }
-    destPath = subPath.value
-      ? rootData.path.replace(/\/$/, '') + '/' + subPath.value.replace(/^\//, '')
-      : rootData.path
-  } catch {
-    showToast(_t('common.networkError'), TOAST_TYPE.ERR)
-    extractionRunning.value = false
-    return
-  }
-
-  const filesToMove = []
-  async function listRecursive(sp) {
-    if (mmState.extractionCancelled) return
-    try {
-      const data = await apiGet(
-        `/api/media/files/${activeCat.value}?subpath=${encodeURIComponent(sp)}`,
-      )
-      if (!Array.isArray(data)) return
-      for (const item of data) {
-        if (mmState.extractionCancelled) return
-        if (item.type === FILE_TYPE.FILE) filesToMove.push(item)
-        else if (item.type === FILE_TYPE.FOLDER) await listRecursive(`${sp}/${item.name}`)
-      }
-    } catch {
-      /* silent: skip unreadable subfolder, continue traversal */
-    }
-  }
   setProgress(5)
-  for (const dir of dirs) {
-    if (mmState.extractionCancelled) break
-    const sp = subPath.value ? `${subPath.value}/${dir.name}` : dir.name
-    await listRecursive(sp)
-  }
+  const found = await _listFolders(dirs, () => mmState.extractionCancelled)
+  const filesToMove = found.files
   if (mmState.extractionCancelled) {
     endProgress()
     extractionRunning.value = false
@@ -127,7 +99,7 @@ export async function extractFromSubfolders() {
   if (!filesToMove.length) {
     endProgress()
     extractionRunning.value = false
-    showToast(_t('mediaManager.noFilesInSubfolders'), TOAST_TYPE.ERR)
+    showToast(_whyNoFile(found, 'mediaManager.noFilesInSubfolders'), TOAST_TYPE.ERR)
     return
   }
   let ok = 0,
@@ -148,11 +120,7 @@ export async function extractFromSubfolders() {
         reasons.add(mediaManagerErrorMessage(data.error))
       } else {
         ok++
-        movedItems.push({
-          name: filesToMove[i].name,
-          oldPath: filesToMove[i].path,
-          newPath: destPath + '/' + filesToMove[i].name,
-        })
+        movedItems.push(moveRecord(filesToMove[i], destPath, data.state))
       }
     } catch (e) {
       errCount++
@@ -176,28 +144,49 @@ export async function extractFromSubfolders() {
       _t('mediaManager.partialResult', { ok, errors: errCount }),
       errCount > 0 && ok === 0 ? TOAST_TYPE.ERR : TOAST_TYPE.WARN,
     )
+  if (found.unreadable) showToast(_foldersUnreadable(found.unreadable), TOAST_TYPE.WARN, 8000)
+  if (found.hidden)
+    showToast(
+      _t('mediaManager.leftInFolders', { count: found.hidden }, found.hidden),
+      TOAST_TYPE.WARN,
+      8000,
+    )
   checked.value = new Set()
   loadFiles()
 }
 
 // ─── NAME GENERATION ───
+// Another place, "Clear" or another request ends the one under way.
+async function _whileNaming(forFiles, generate) {
+  const wanted = takeTurn('names')
+  naming.value = { forFiles }
+  try {
+    await generate(wanted)
+  } finally {
+    if (wanted()) naming.value = null
+  }
+}
+
 export async function doMatch(addMode = false) {
   if (!selectedTmdb.value) return
+  const chosen = [...checkedDirs.value, ...checkedFiles.value]
+  await _whileNaming(!addMode, wanted => _generate(wanted, chosen, addMode))
+}
+
+async function _generate(wanted, chosen, addMode = false) {
   const item = selectedTmdb.value
   const fr = item.title || ''
   const year = item.year || ''
   if (addMode) {
-    await _doMatchFromTMDB(item, fr)
+    await _doMatchFromTMDB(item, fr, wanted)
   } else {
     let matchFiles
-    if (checkedDirs.value.length > 0) {
-      matchFiles = await expandCheckedFolders()
-      if (!matchFiles?.length) {
-        showToast(_t('mediaManager.noFilesInSelectedFolders'), TOAST_TYPE.ERR)
-        return
-      }
-    } else if (checkedFiles.value.length > 0) {
-      matchFiles = checkedFiles.value
+    const dirs = chosen.filter(f => f.type === FILE_TYPE.FOLDER)
+    if (dirs.length) {
+      matchFiles = await _expandFolders(dirs, wanted)
+      if (!matchFiles) return
+    } else if (chosen.length) {
+      matchFiles = chosen
     } else {
       filtered.value.forEach((f, i) => {
         if (f.type === FILE_TYPE.FILE) checked.value.add(i)
@@ -212,7 +201,8 @@ export async function doMatch(addMode = false) {
       return
     }
     newNames.value = []
-    await _doMatchFromFiles(item, fr, year, matchFiles)
+    await _doMatchFromFiles(item, fr, year, matchFiles, wanted)
+    if (!wanted()) return
     const tagsToSave = {}
     newNames.value.forEach(n => {
       if (n.category) {
@@ -243,7 +233,7 @@ export async function doMatch(addMode = false) {
   })
 }
 
-async function _doMatchFromTMDB(item, fr) {
+async function _doMatchFromTMDB(item, fr, wanted) {
   const lang = anomalyRules.value._tmdbLang || 'fr-FR'
   const langParam = `?language=${encodeURIComponent(lang)}`
   const seasonsToLoad = []
@@ -253,6 +243,7 @@ async function _doMatchFromTMDB(item, fr) {
   } else seasonsToLoad.push(currentSeason.value)
   for (const sNum of seasonsToLoad) {
     const eps = await apiGet(`/api/media/tmdb/tv/${item.id}/season/${sNum}${langParam}`)
+    if (!wanted()) return
     const sn = String(sNum).padStart(2, '0')
     if (!Array.isArray(eps)) continue
     eps.forEach(ep => {
@@ -273,7 +264,7 @@ async function _doMatchFromTMDB(item, fr) {
   }
 }
 
-async function _doMatchFromFiles(item, fr, year, matchFiles) {
+async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   if (searchType.value === 'movie') {
     for (const f of matchFiles) {
       const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
@@ -311,6 +302,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles) {
         body: JSON.stringify({ title, year: movieYear, ext }),
       })
       const d = await res.json()
+      if (!wanted()) return
       newNames.value.push({
         name: d.name,
         ext: ext.replace('.', ''),
@@ -341,6 +333,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles) {
       allEps[sNum] = []
     }
   }
+  if (!wanted()) return
   matchFiles.forEach(f => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
     let fileSeason = null,
@@ -383,10 +376,18 @@ async function _doMatchFromFiles(item, fr, year, matchFiles) {
   })
 }
 
+// The files let go on a result are the ones to name, whatever was ticked before
+// or is by the time the seasons are known.
 export async function dropOnTmdb(tmdbIdx) {
   const item = tmdbResults.value[tmdbIdx]
-  if (!item) return
-  pickTMDB(tmdbIdx)
-  if (item.type === 'tv') await new Promise(r => setTimeout(r, 500))
-  doMatch(false)
+  const dropped = new Set(dragSources.value.map(f => f.path))
+  fileDragEnd()
+  const rows = filtered.value.flatMap((f, i) => (dropped.has(f.path) ? [i] : []))
+  if (!item || !rows.length) return
+  checked.value = new Set(rows)
+  const chosen = rows.map(i => filtered.value[i])
+  await _whileNaming(true, async wanted => {
+    await pickTMDB(tmdbIdx)
+    if (wanted() && selectedTmdb.value?.id === item.id) await _generate(wanted, chosen)
+  })
 }

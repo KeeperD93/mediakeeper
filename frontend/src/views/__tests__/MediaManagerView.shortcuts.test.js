@@ -36,10 +36,10 @@ beforeEach(async () => {
       let body = []
       if (route === 'delete-batch') {
         deleted.push(JSON.parse(options.body).paths)
-        body = { deleted: 2, errors: 0 }
+        body = { results: [{ success: true }, { success: true }] }
       } else if (route.startsWith('categories')) body = TABS
-      else if (route.startsWith('files/movies')) body = MOVIES
-      else if (route.startsWith('files/shows')) body = SHOWS
+      else if (route.startsWith('files/movies')) body = { items: MOVIES, hidden: 0 }
+      else if (route.startsWith('files/shows')) body = { items: SHOWS, hidden: 0 }
       return new Response(JSON.stringify(body))
     }),
   )

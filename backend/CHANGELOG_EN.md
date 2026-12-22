@@ -45,7 +45,13 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — an item being moved can no longer be renamed, replaced or deleted.
 - Media Manager — deleting, moving or renaming a shortcut no longer touches the original.
 - Media Manager — a whole tab or the folder of the backups can no longer be deleted, moved or renamed.
-- Media Manager — confirming a deletion only deletes the chosen files.
+- Media Manager — deleting, moving, extracting or renaming only touches what was chosen, even if the list changes.
+- Media Manager — while names are proposed, Delete deletes no file and Backspace keeps the folder.
+- Media Manager — names proposed for files go away with their folder, and those shown are those sent.
+- Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
+- Media Manager — a full or unreadable folder is no longer called empty.
+- Media Manager — the deletion question names what goes away and counts the files of the folders.
+- Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.

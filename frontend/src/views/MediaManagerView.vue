@@ -15,7 +15,10 @@
 
 <script setup>
 import { ref, provide, onMounted, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import MMCatTabs from '@/components/media-manager/MMCatTabs.vue'
 import MMFileList from '@/components/media-manager/MMFileList.vue'
@@ -29,13 +32,14 @@ const {
   checked,
   subPath,
   newNames,
+  naming,
   checkedFiles,
   checkedDirs,
   setCat,
   navRoot,
   navBack,
+  leavePage,
   loadFiles,
-  deleteFile,
   deleteSelected,
   autoSearch,
   renameHistory,
@@ -43,6 +47,8 @@ const {
   loadReleaseTags,
 } = useMediaManager()
 
+const { t } = useI18n()
+const { showToast } = useToast()
 const showHistoryModal = ref(false)
 provide('mmCtx', { showHistoryModal })
 
@@ -76,18 +82,26 @@ function onRightScroll(scrollTop) {
   }
 }
 
+// The "New names" column has its own keys: pressed there, none may reach the files.
+const inNamesColumn = e => renamePanelComp.value?.$el.contains(e.target)
+
 function onKeyDown(e) {
-  if (isKeyboardTrapped()) return
+  if (isKeyboardTrapped() || inNamesColumn(e)) return
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
-  if (e.key === 'Delete') {
-    const sel = [...checked.value]
-    if (sel.length === 1) deleteFile(sel[0])
-    else if (sel.length > 1) deleteSelected()
-  } else if (e.key === 'Backspace') {
-    if (subPath.value) {
-      e.preventDefault()
-      navBack()
-    }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault()
+    const deletes = e.key === 'Delete'
+    // Held down, the key would do, or say, the same again and again.
+    if (e.repeat || (deletes ? !checked.value.size : !subPath.value)) return
+    // Beside names, there or on their way, it may be meant for them, and the
+    // application ticks the files by itself.
+    if (newNames.value.length || naming.value)
+      showToast(
+        t(deletes ? 'mediaManager.deleteKeyBesideNames' : 'mediaManager.backspaceBesideNames'),
+        TOAST_TYPE.INFO,
+      )
+    else if (deletes) deleteSelected()
+    else navBack()
   } else if (e.key === 'Escape') {
     if (subPath.value) navRoot()
     else checked.value = new Set()
@@ -117,13 +131,16 @@ function purgeOldHistory() {
 }
 
 onMounted(async () => {
-  await loadCategories()
-  loadFiles()
-  loadReleaseTags()
+  // Before any wait: added after the page is left, it would stay for good and act
+  // on the files of the media manager from every other page.
   document.addEventListener('keydown', onKeyDown)
   purgeOldHistory()
+  loadReleaseTags()
+  await loadCategories()
+  loadFiles()
 })
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown)
+  leavePage()
 })
 </script>

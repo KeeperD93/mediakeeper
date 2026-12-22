@@ -16,6 +16,15 @@
           {{ state.message }}
         </p>
 
+        <ul v-if="state.items.length" class="mk-confirm-items" tabindex="0">
+          <li v-for="(line, i) in state.items" :key="i">{{ line }}</li>
+        </ul>
+
+        <div v-if="state.detail" class="mk-confirm-detail" role="status">
+          <MkSpinner v-if="state.pending" size="sm" inline aria-hidden="true" />
+          {{ state.detail }}
+        </div>
+
         <div class="mk-confirm-actions">
           <button
             ref="cancelBtn"
@@ -29,6 +38,7 @@
             type="button"
             class="mk-confirm-btn mk-confirm-btn-confirm"
             :class="'mk-confirm-btn-' + state.variant"
+            :disabled="state.pending"
             @click="accept"
           >
             {{ confirmLabel }}
@@ -44,6 +54,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { _useConfirmState } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import MkSpinner from './MkSpinner.vue'
 
 const { t } = useI18n()
 const { state, accept, cancel } = _useConfirmState()
@@ -112,6 +123,25 @@ useFocusTrap({
   line-height: 1.5;
 }
 
+.mk-confirm-items {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mk-confirm-detail {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
 .mk-confirm-actions {
   display: flex;
   gap: 8px;
@@ -133,6 +163,10 @@ useFocusTrap({
     color var(--duration-base),
     border-color var(--duration-base);
   min-width: 96px;
+}
+.mk-confirm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .mk-confirm-btn-cancel {

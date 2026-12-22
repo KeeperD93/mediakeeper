@@ -169,7 +169,7 @@ async def test_nothing_is_merged_through_a_link_into_a_folder_being_deleted(root
 
     deleted, merged = await meanwhile(
         move_mod, "_force_delete", media_manager.delete_file(str(root / "Old")),
-        lambda: media_manager.apply_rename(str(root / "Show"), "Linked"),
+        lambda: media_manager.apply_rename(str(root / "Show"), "Linked", merge=True),
     )
 
     assert deleted == {"success": True}
@@ -186,7 +186,7 @@ async def test_nothing_enters_through_a_link_inside_the_merged_folder(root, mean
 
     deleted, merged = await meanwhile(
         move_mod, "_force_delete", media_manager.delete_file(str(root / "Old")),
-        lambda: media_manager.apply_rename(str(root / "Series"), "All"),
+        lambda: media_manager.apply_rename(str(root / "Series"), "All", merge=True),
     )
 
     assert deleted == {"success": True}
@@ -199,7 +199,7 @@ async def test_a_merge_still_goes_through_a_link_inside_its_own_folder(root):
     write_file(root / "New" / "Season 1" / "E01.mkv", "episode 1")
     link_folder(root / "New" / "S01", root / "New" / "Season 1")
 
-    result = await media_manager.apply_rename(str(root / "Old"), "New")
+    result = await media_manager.apply_rename(str(root / "Old"), "New", merge=True)
 
     assert result["merged"] is True
     assert files_left(root / "New" / "Season 1") == {"E01.mkv": "episode 1", "E02.mkv": "episode 2"}
