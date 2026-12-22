@@ -92,6 +92,32 @@ async def test_a_full_disk_leaves_no_half_file(root, two_volumes, monkeypatch, m
     assert not [name for name in os.listdir(root / "Movies") if name.startswith(".")]
 
 
+@pytest.fixture
+def rights_refused(root, monkeypatch) -> None:
+    """``Movies`` is a share whose files belong to another account: written to, never given other rights."""
+    share = root / "Movies"
+
+    def refused_there(change):
+        def call(path, *args, **options):
+            if share in Path(path).parents:
+                raise PermissionError(errno.EPERM, "Operation not permitted")
+            return change(path, *args, **options)
+        return call
+
+    monkeypatch.setattr(os, "chmod", refused_there(os.chmod))
+    monkeypatch.setattr(os, "utime", refused_there(os.utime))
+
+
+async def test_a_share_that_refuses_rights_keeps_no_scratch_folder(root, two_volumes, rights_refused):
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "only copy")
+
+    assert (await media_manager.move_file(str(movie), str(root / "Movies")))["success"] is True
+
+    assert files_left(root) == {"Movies/Test Movie.mkv": "only copy"}
+    assert os.listdir(root / "Movies") == ["Test Movie.mkv"]
+    assert os.listdir(_scratch._NOTES_DIR) == []
+
+
 async def test_a_copy_shorter_than_its_source_is_thrown_away(root, two_volumes, monkeypatch):
     new = write_file(root / "Downloads" / "Test Movie.mkv", "new, forty characters long or something")
     write_file(root / "Movies" / "Test Movie.mkv", "old")

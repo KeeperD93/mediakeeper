@@ -1,11 +1,11 @@
 """Scratch folders of the copies between volumes: kept from library scans, never left behind."""
+import contextlib
 import json
 import logging
 import os
 import re
 import shutil
 from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
@@ -46,7 +46,7 @@ class _Copy:
         return _NOTES_DIR / self.scratch.name
 
 
-@contextmanager
+@contextlib.contextmanager
 def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
     """Where to copy ``source``: in a folder of its own, on the volume of ``target``.
 
@@ -155,9 +155,11 @@ def _discard(copy: _Copy) -> None:
         return
     try:
         if scratch.is_dir():
-            # The copy of a read-only folder would not let its content go.
+            # The copy of a read-only folder would not let its content go. A share
+            # that refuses to change rights has none of its own to lift.
             for folder, _, _ in os.walk(scratch):
-                os.chmod(folder, 0o700)
+                with contextlib.suppress(OSError):
+                    os.chmod(folder, 0o700)
             shutil.rmtree(scratch)
         copy.note.unlink(missing_ok=True)
     except OSError:
