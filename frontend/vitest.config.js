@@ -2,6 +2,12 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
+// They replace ``window.location``, which a vm context does not allow.
+const REPLACES_LOCATION = [
+  'src/__tests__/apiClient.sessionRenewal.test.js',
+  'src/__tests__/LoginView.navigation.test.js',
+]
+
 export default defineConfig({
   plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } })],
   resolve: {
@@ -16,8 +22,24 @@ export default defineConfig({
     },
     globals: true,
     setupFiles: ['./src/__tests__/setup.js'],
-    include: ['src/**/*.{test,spec}.{js,mjs,ts}'],
     exclude: ['**/node_modules/**', '**/dist/**'],
+    // Each file still gets its own page. In a vm context building one is nearly
+    // free, where a worker per file spends nine tenths of the run on it.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          pool: 'vmThreads',
+          include: ['src/**/*.{test,spec}.{js,mjs,ts}'],
+          exclude: REPLACES_LOCATION,
+        },
+      },
+      {
+        extends: true,
+        test: { name: 'location', include: REPLACES_LOCATION },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
