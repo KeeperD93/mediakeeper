@@ -183,6 +183,21 @@
   );
 }
 
+/* What the tab bar of a phone takes at the bottom of the screen, iPhone's home indicator
+   included: a page ends above it, and what sticks to the bottom sits on it. */
+:root {
+  /* stylelint-disable-next-line length-zero-no-unit -- added up in calc(), which refuses a bare 0 */
+  --portal-bottom-nav-space: 0px;
+  /* Same for the "+" button at the right of every page (HomeFab), a little air included. */
+  --portal-fab-space: 88px;
+}
+@media (max-width: 767px) {
+  :root {
+    --portal-bottom-nav-space: calc(72px + env(safe-area-inset-bottom, 0px));
+    --portal-fab-space: 78px;
+  }
+}
+
 /* First-login wizard: help demos — portal screens reduced to a desktop view. */
 :root {
   /* Size of a reduced screen before it is scaled down to the card. */

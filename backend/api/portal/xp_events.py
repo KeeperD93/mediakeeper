@@ -18,6 +18,9 @@ MAX_BOOST_LIBRARIES = 50
 # The actions a library bonus can pay: a sign-in or a request has no library.
 WATCH_ACTIONS = frozenset(WATCH_XP_ACTIONS.values())
 
+# Worded by the bonus screen (portal.admin.xpEvents.errors).
+ENDS_BEFORE_START = "ends_before_start"
+
 LibraryId = Annotated[str, StringConstraints(min_length=1, max_length=100)]
 
 
@@ -80,7 +83,7 @@ async def create_xp_event(
     _=Depends(require_admin),
 ):
     if body.ends_at <= body.starts_at:
-        raise HTTPException(400, "ends_at must be after starts_at")
+        raise HTTPException(400, ENDS_BEFORE_START)
     _check_watchable(body.action_filter, body.title_criteria.libraries if body.title_criteria else None)
     return await svc.create_event(db, body.model_dump())
 
@@ -114,7 +117,7 @@ async def update_xp_event(
     try:
         result = await svc.update_event(db, event_id, payload)
     except ValueError as e:
-        raise HTTPException(400, "ends_at must be after starts_at") from e
+        raise HTTPException(400, ENDS_BEFORE_START) from e
     if result is None:
         raise HTTPException(404, "Event not found")
     return result

@@ -21,6 +21,13 @@ HELP_GENERAL: list[dict] = [
   <li>Les lignes marquées <strong>« Toujours activé »</strong> ne se décochent pas : la sécurité de ton compte et la fin de ton accès, la maintenance, les actualités et les messages de l'administration.</li>
   <li>Deux lignes sont décochées au départ : les nouveaux titres dans tes genres préférés, et ta série de jours qui s'arrête ce soir.</li>
 </ul>
+<p><strong>Choisir quand :</strong> juste en dessous, la partie <strong>« Quand vous prévenir »</strong> règle ce qui arrive sur tes appareils. La cloche, elle, garde toujours tout.</p>
+<ul>
+  <li><strong>« Ne pas déranger »</strong> : rien n'arrive entre les deux heures choisies, 23 h et 7 h au départ. Tu retrouves tout dans la cloche.</li>
+  <li><strong>« Un seul résumé par jour »</strong> : une seule notification, à l'heure de ton choix, à la place de toutes les autres. S'il n'y a rien de neuf, rien n'est envoyé.</li>
+  <li>Une maintenance, la sécurité de ton compte et le rappel d'une soirée ciné à laquelle tu participes arrivent <strong>toujours aussitôt</strong>.</li>
+  <li>Quand plusieurs notifications du même genre se suivent, la première arrive tout de suite et les autres sont <strong>réunies en une seule</strong>, cinq minutes plus tard.</li>
+</ul>
 <p><strong>Sur ton téléphone ou ton navigateur :</strong> toujours dans <strong>Paramètres → Notifications</strong>, le bouton <strong>« Activer les notifications »</strong> demande l'autorisation à l'appareil que tu utilises, puis l'ajoute à la liste de tes appareils. Le bouton <strong>« Envoyer un essai »</strong> vérifie qu'elles arrivent vraiment, portail fermé.</p>
 <ul>
   <li>À refaire sur <strong>chaque appareil</strong> : l'autorisation ne vaut que pour celui que tu utilises.</li>

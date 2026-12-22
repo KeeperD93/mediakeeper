@@ -13,6 +13,7 @@ vi.mock('@/composables/portal/useTrailer', () => ({
 }))
 
 import EmbyRecentHero from '@/components/portal/EmbyRecentHero.vue'
+import { openWindow } from './_openWindow'
 
 function mountHero(...items) {
   return mount(EmbyRecentHero, {
@@ -110,6 +111,27 @@ describe('EmbyRecentHero — Play button', () => {
     mql.addEventListener.mock.calls[0][1]({ matches: true })
     await nextTick()
     vi.advanceTimersByTime(30000)
+    await nextTick()
+    expect(playHref()).toBe('http://emby.invalid/second')
+    w.unmount()
+  })
+
+  it('holds still behind a window and goes on once it is closed', async () => {
+    const w = mountHero(
+      { emby_url: 'http://emby.invalid/first' },
+      { emby_url: 'http://emby.invalid/second' },
+    )
+    const playHref = () => w.get('a.pt-eh-btn--play').attributes('href')
+
+    const close = openWindow()
+    await nextTick()
+    vi.advanceTimersByTime(30000)
+    await nextTick()
+    expect(playHref()).toBe('http://emby.invalid/first')
+
+    close()
+    await nextTick()
+    vi.advanceTimersByTime(10000)
     await nextTick()
     expect(playHref()).toBe('http://emby.invalid/second')
     w.unmount()

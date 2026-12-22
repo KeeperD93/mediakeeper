@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.event import InvitationStatus, MKEvent, MKEventInvitation
-from services.portal.mk_events_utils import is_event_terminated
+from services.portal.mk_events_utils import closed_reason, room_refusal
 
 
 class PresenceError(Exception):
@@ -47,29 +47,37 @@ async def _locked_membership(
     if not event:
         await db.rollback()
         raise PresenceError(404, "not_found")
-    if is_event_terminated(event):
+    closed = closed_reason(event)
+    if closed:
         await db.rollback()
-        raise PresenceError(410, "event_ended")
+        raise PresenceError(410, closed)
     inv = (await db.execute(
         select(MKEventInvitation)
         .where(
             MKEventInvitation.event_id == event_id,
             MKEventInvitation.user_id == user_id,
-            MKEventInvitation.status == InvitationStatus.ACCEPTED.value,
         )
         .with_for_update()
     )).scalar_one_or_none()
-    if not inv:
+    refusal = room_refusal(inv)
+    if refusal:
         await db.rollback()
-        raise PresenceError(403, "not_member")
+        raise PresenceError(403, refusal)
     return event, inv
 
 
 async def heartbeat(
     db: AsyncSession, event_id: int, user_id: int,
 ) -> dict:
-    """Stamp the viewer's ``last_seen_at`` to the current UTC instant."""
+    """Stamp the viewer's ``last_seen_at`` to the current UTC instant.
+
+    Only a seated viewer is present: before the doors open, or past the last seat,
+    nobody is to see them there.
+    """
     _, inv = await _locked_membership(db, event_id, user_id)
+    if inv.seat_index is None:
+        await db.rollback()
+        raise PresenceError(409, "not_seated")
     inv.last_seen_at = datetime.now(timezone.utc)
     db.add(inv)
     await db.commit()

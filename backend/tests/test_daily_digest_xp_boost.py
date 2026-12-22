@@ -104,6 +104,16 @@ async def test_a_filter_of_separators_only_counts_for_nothing(db_session):
 
 
 @pytest.mark.asyncio
+async def test_a_boost_shows_only_the_actions_that_still_earn(db_session):
+    await _boost(db_session, "Test Boost Old", action_filter="complete_series,request_approved")
+    await _boost(db_session, "Test Boost Mixed", action_filter="complete_series,watch_movie")
+
+    boosts = await xp_boost.active_boosts(db_session, datetime.now(UTC), UTC)
+
+    assert [(b["name"], b["actions"]) for b in boosts] == [("Test Boost Mixed", ["watch_movie"])]
+
+
+@pytest.mark.asyncio
 async def test_the_grants_still_multiply_the_boosts_their_action_matches(db_session):
     await _boost(db_session, "Test Boost All", multiplier=2.0)
     await _boost(db_session, "Test Boost Movies", multiplier=1.5, action_filter="watch_movie")

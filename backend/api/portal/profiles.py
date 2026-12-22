@@ -1,7 +1,7 @@
 """Portal profile endpoints."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang
@@ -9,11 +9,9 @@ from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import daily_digest as dd_svc
-from services.portal._display_name import resolve_display_name
-from services.portal._rank_tiers import tier_for_level
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS, TITLE_REWARDS
 from services.portal.admin_users_constants import ROLE_ADMIN
-from services.portal.avatars import resolve_avatar_url
+from services.portal.member_search import search_members
 from services.portal.profile_decorations import (
     avatar_effects_from,
     stale_decoration_updates,
@@ -164,61 +162,9 @@ async def search_users(
     db: AsyncSession = Depends(get_db),
     lang: str = Depends(get_request_lang),
 ):
-    """
-    Lightweight user picker used by the event creation modal. Returns
-    every active user matching `q` against username/display_name. We
-    exclude the requesting user themselves so they can't invite their
-    own account.
-
-    The raw Emby ``User.username`` is used internally for matching but
-    is never returned to the caller — accounts that haven't picked a
-    portal pseudo render as the localized anonymous alias instead.
-    """
+    """Whom the caller can invite to an event, found by the name they see."""
     me, _ = up
-    needle = (q or "").strip().lower()
-    # Inner-join on UserProfile so soft-deleted accounts can never leak
-    # via a NULL-profile drift. The picker must mirror the visibility
-    # rules of the public profile endpoint and the leaderboard.
-    stmt = (
-        select(
-            User.id,
-            User.username,
-            UserProfile.display_name,
-            UserProfile.display_name_must_set,
-            UserProfile.avatar_url,
-            UserProfile.avatar_custom_path,
-            UserProfile.level,
-        )
-        .select_from(User)
-        .join(UserProfile, UserProfile.user_id == User.id)
-        .where(User.id != me.id)
-        .where(User.is_active.is_(True))
-        .where(UserProfile.account_active.is_(True))
-        .where(UserProfile.deleted_at.is_(None))
-        .where(UserProfile.is_public.is_(True))
-        .where(UserProfile.role != ROLE_ADMIN)
-    )
-    if needle:
-        stmt = stmt.where(or_(
-            User.username.icontains(needle, autoescape=True),
-            UserProfile.display_name.icontains(needle, autoescape=True),
-        ))
-    stmt = stmt.limit(limit)
-    rows = (await db.execute(stmt)).all()
-    return {
-        "items": [
-            {
-                "id": r[0],
-                "display_name": resolve_display_name(
-                    None if r[3] else r[2], r[0], lang
-                ),
-                "avatar_url": resolve_avatar_url(r[4], r[5]),
-                "level": r[6] or 1,
-                "tier": tier_for_level(r[6] or 1),
-            }
-            for r in rows
-        ]
-    }
+    return {"items": await search_members(db, q, viewer_id=me.id, limit=limit, lang=lang)}
 
 
 @router.get("/{profile_id}")

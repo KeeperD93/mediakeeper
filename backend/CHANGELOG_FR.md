@@ -23,8 +23,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
+- Planificateur — tâche « Résumé du jour des notifications », envoyé à l'heure choisie par chaque membre.
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
-- Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
+- Modération — traiter un signalement d'un membre (remontée, message du chat, titre adulte) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
@@ -67,6 +68,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
+- Bonus d'XP — seules les actions qui rapportent sont proposées.
+- Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.
+- Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
+- Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.

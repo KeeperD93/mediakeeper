@@ -49,7 +49,7 @@ _TICKET_PAGE: Final[str] = "/portal/tickets/{ticket_id}"
 _EVENT_WINDOW: Final[str] = "/portal?open=event&event={event_id}"
 _ACCOUNT_TAB: Final[str] = "/portal/settings#account"
 # Read in full in the bell, and nowhere else.
-_BELL: Final[str] = "/portal?open=notifications"
+BELL_PAGE: Final[str] = "/portal?open=notifications"
 
 # The bell types a push follows, each with the page it opens. A type missing here
 # stays on the bell.
@@ -88,9 +88,9 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_MAINTENANCE_STARTED: "/portal",
     NOTIF_NEWS_PUBLISHED: "/portal?open=digest",
     NOTIF_PORTAL_VERSION: "/portal/changelog",
-    NOTIF_ADMIN_MESSAGE: _BELL,
+    NOTIF_ADMIN_MESSAGE: BELL_PAGE,
     NOTIF_CHAT_MENTION: "/portal?open=chat",
-    NOTIF_CHAT_MESSAGE_REPORTED: _BELL,
+    NOTIF_CHAT_MESSAGE_REPORTED: BELL_PAGE,
     NOTIF_REPORT_HANDLED: "/portal",
     NOTIF_NEW_REQUEST: "/portal/requests",
     NOTIF_HEALTH_PROBLEM: "/health",

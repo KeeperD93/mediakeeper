@@ -22,6 +22,7 @@ from models.portal.news import News, NewsRead
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
+from models.portal.push_window import PushWindow
 from models.portal.removed_title import RemovedTitle
 from models.portal.request import MediaRequest, RequestBlacklist, RequestQuota
 from models.portal.social import (
@@ -57,5 +58,6 @@ __all__ = [
     "HelpArticle", "HelpArticleTranslation",
     "UserNotificationSettings",
     "PushSubscription",
+    "PushWindow",
     "TmdbRuntimeCache",
 ]

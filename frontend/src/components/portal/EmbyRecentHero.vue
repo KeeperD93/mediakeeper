@@ -114,6 +114,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import MediaCard from './MediaCard.vue'
 import TrailerLightbox from './TrailerLightbox.vue'
 import { useTrailer } from '@/composables/portal/useTrailer'
+import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
 import { safeHref } from '@/utils/safeUrl'
 import { ChevronLeft, ChevronRight, Info, Video } from 'lucide-vue-next'
@@ -140,6 +141,8 @@ const canScrollRight = ref(false)
 const isVisible = ref(false)
 const lightboxOpen = ref(false)
 const reducedMotion = usePrefersReducedMotion()
+// Nothing turns behind a window either: nobody sees it, and a blurred backdrop pays for it.
+const mayMove = computed(() => !reducedMotion.value && !isKeyboardTrapped())
 
 // Trailer-URL resolution only — never mounts a YouTube IFrame in the
 // hero itself. ``resolve`` populates ``trailer`` so the trailer
@@ -166,7 +169,7 @@ function nextItem() {
 }
 function startTimer() {
   stopTimer()
-  if (reducedMotion.value) return
+  if (!mayMove.value) return
   rotateTimer = setInterval(() => {
     if (heroPool.value.length > 1 && !lightboxOpen.value) nextItem()
   }, ROTATE_MS)
@@ -247,11 +250,16 @@ watch(
     nextTick(updateArrows)
   },
 )
-// The reduced-motion setting can change while the page is open.
-watch(reducedMotion, reduced => {
-  if (reduced) stopTimer()
-  else if (isVisible.value && !lightboxOpen.value) startTimer()
-})
+// A window opens and closes, the setting can change: the page stays there meanwhile.
+// Sync: a change undone before a pending flush would leave the timer as it was.
+watch(
+  mayMove,
+  may => {
+    if (!may) stopTimer()
+    else if (isVisible.value && !lightboxOpen.value) startTimer()
+  },
+  { flush: 'sync' },
+)
 
 let resizeObs = null
 let visibilityObs = null

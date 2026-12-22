@@ -119,7 +119,9 @@ async def get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
     return [_serialize(n) for n in result.scalars().all()]
 
 
-async def list_active_for_user(db: AsyncSession, user_id: int, *, limit: int) -> list[dict]:
+async def list_active_for_user(
+    db: AsyncSession, user_id: int, *, limit: int | None,
+) -> list[dict]:
     """Live news, pinned first then newest; ``is_new`` until the user has a read row."""
     rows = await db.execute(
         select(News, NewsRead.id)
