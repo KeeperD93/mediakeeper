@@ -3,6 +3,7 @@ import { fetchApiResponse } from '@/composables/useApi'
 import { extractDetailCode } from '@/composables/apiClient'
 import { parseRetryAfter, rateLimitCode } from '@/composables/handle429'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { PASSWORD_RULE_ERRORS } from '@/constants/auth'
 import { STORAGE_KEYS } from '@/constants/storage'
 
 const user = ref(null)
@@ -186,7 +187,11 @@ export function useAuth() {
     // as a "success" it proves nothing, so it is not one.
     const data = await res.json().catch(() => null)
     if (res.status === 429) throw new Error(rateLimitCode(res, data))
-    if (!res.ok) throw new Error(extractDetailCode(data, `http_${res.status}`))
+    if (!res.ok) {
+      // A refused input comes as a list, where a broken password rule gives its name.
+      const rule = data?.detail?.find?.(entry => PASSWORD_RULE_ERRORS.includes(entry?.type))
+      throw new Error(rule?.type ?? extractDetailCode(data, `http_${res.status}`))
+    }
     if (!data) throw new Error('unexpected')
 
     mustChangePassword.value = false

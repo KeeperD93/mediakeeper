@@ -83,6 +83,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — the page reloads: the previous account's notifications and counters no longer linger.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — the new version shows on the next page load.
+- Password — a refused change says which rule is not met.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

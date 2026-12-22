@@ -83,6 +83,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Déconnexion — la page se recharge : notifications et compteurs du compte précédent ne restent plus.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — la nouvelle version s'affiche dès le prochain chargement de la page.
+- Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

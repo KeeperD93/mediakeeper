@@ -98,6 +98,19 @@ describe('useAuth — failures', () => {
     expect(rateLimitCode).toHaveBeenCalledWith(res, { error: 'Rate limit exceeded' })
   })
 
+  it('a refused new password throws the rule it breaks, else a refused request', async () => {
+    const refusal = type => answer(422, { detail: [{ type, loc: ['body', 'new_password'] }] })
+
+    fetchApiResponse.mockResolvedValueOnce(refusal('password_no_upper'))
+    await expect(useAuth().changePassword('old-one', 'new-one')).rejects.toThrow(
+      'password_no_upper',
+    )
+    fetchApiResponse.mockResolvedValueOnce(refusal('missing'))
+    await expect(useAuth().changePassword('old-one', 'new-one')).rejects.toThrow(
+      'validation_failed',
+    )
+  })
+
   it('a password change answered by a page that is not JSON is not a success', async () => {
     fetchApiResponse.mockResolvedValue({
       ok: true,
