@@ -75,6 +75,7 @@ async def shared_engine():
 
 @pytest.mark.parametrize("value", [
     None, "", "  ", '""', "production", "PRODUCTION", " prod ", '"production"', "'prod'", '" Production "',
+    "production\u00a0", '\u202f"prod\u00a0"',
 ])
 def test_an_instance_is_the_real_one_unless_told_otherwise(role, value):
     if value is not None:

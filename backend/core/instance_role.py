@@ -17,7 +17,7 @@ PRODUCTION: Final[str] = "production"
 _PRODUCTION_NAMES: Final[frozenset[str]] = frozenset({"", "prod", PRODUCTION})
 TEST_ROLES: Final[tuple[str, ...]] = ("dev", "preprod", "test")
 # The list form of a compose file hands the quotes over with the value.
-_AROUND_THE_WORD: Final[str] = " \t\r\n\"'"
+_QUOTES: Final[str] = "\"'"
 
 # True for work nobody asked for. A task takes a copy of it as it is created,
 # so whatever that work starts in turn carries it too.
@@ -30,7 +30,7 @@ def instance_role() -> str:
     Any other word is returned as it is and never counts as production: a
     misspelt test instance must not act for real.
     """
-    role = os.getenv(env_vars.MK_INSTANCE_ROLE, "").strip(_AROUND_THE_WORD).lower()
+    role = os.getenv(env_vars.MK_INSTANCE_ROLE, "").strip().strip(_QUOTES).strip().lower()
     return PRODUCTION if role in _PRODUCTION_NAMES else role
 
 
