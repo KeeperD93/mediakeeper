@@ -173,7 +173,11 @@ async def get_unread(
 
 
 @router.post("/mark-read")
+# The open panel reports each message it shows: counted by address, a family that
+# chats together would pass the default. Same number, per member.
+@limiter.limit("120/minute", key_func=portal_user_or_ip_key)
 async def mark_read(
+    request: Request,
     data: MarkRead | None = None,
     up: tuple[User, UserProfile] = Depends(require_permission("can_chat")),
     db: AsyncSession = Depends(get_db),
@@ -201,7 +205,7 @@ async def get_messages(
 
 
 @router.post("/rooms/{room_id}/messages")
-@limiter.limit("30/minute", key_func=portal_user_or_ip_key)
+@limiter.shared_limit("30/minute", scope="chat-send", key_func=portal_user_or_ip_key)
 async def send_message(
     room_id: int,
     data: SendMessage,
