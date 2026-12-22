@@ -64,6 +64,50 @@ jobs:
           path: coverage.xml
           retention-days: 14
 
+  postgresql:
+    name: pytest on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: tests
+          # Thrown away after the run: nothing here needs to survive a power cut.
+          POSTGRES_INITDB_ARGS: -c fsync=off
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Run pytest on PostgreSQL
+        run: pytest -n logical --durations=15
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          MK_TEST_POSTGRES_URL: postgresql://postgres:tests@localhost:5432/postgres
+          # The backup and restore round trip, off by default.
+          MK_DRILL_ENABLED: '1'
+
   migration-drift:
     name: alembic replay + model drift
     runs-on: ubuntu-latest
