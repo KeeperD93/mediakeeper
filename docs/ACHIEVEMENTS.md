@@ -3,7 +3,7 @@
 This document is the step-by-step guide for adding, removing or modifying a
 trophy. It does not describe the existing implementation in detail (the code
 is short and readable) — it exists so a contributor can extend the catalogue
-**without** introducing drift between definitions, checks, triggers, i18n
+**without** introducing drift between definitions, rules, triggers, i18n
 and the frontend.
 
 > Every change to the catalogue must pass the guardrails described below
@@ -22,9 +22,9 @@ and the frontend.
            │                                │
            ▼                                ▼
 ┌─────────────────────────┐    ┌────────────────────────────┐
-│ achievements_checks_*.py│ ◄─►│ check_all_achievements     │
-│  (conditional logic per │    │ orchestrator, 6 passes,    │
-│  condition_type)        │    │ try/except per pass        │
+│ trophy_rules/           │ ◄─►│ check_all_achievements     │
+│  (one pure rule per     │    │ asks every rule, unlocks,  │
+│  condition_type)        │    │ pays and announces         │
 └─────────────────────────┘    └────────────┬───────────────┘
                                             │
                                             ▼
@@ -42,18 +42,20 @@ and the frontend.
 ```
 
 - **Definitions** (`achievement_defs_*.py`): pure data, no cross-imports with
-  the checks. A trophy = a unique `id` + a `condition_type` + tiers.
-- **Checks** (`achievements_checks_*.py`): the logic that turns raw data
-  (Emby sessions, user lists, pending requests, …) into `progress`. One
-  check function per major domain.
-- **Orchestrator** (`check_all_achievements`): runs the 6 check passes in
-  order (standard, local time, progression, secrets A, secrets B, then meta)
-  and commits once at the end. Each pass is isolated with try/except: a pass
-  that raises is logged and the others still run. Its unlocks are left out
-  of the returned list, but what it already wrote is committed with the
-  rest. A failure that breaks the session (a failed flush, for instance)
-  also makes the final commit raise; the wrapper then rolls back, and
-  nothing from that run is saved.
+  the rules. A trophy = a unique `id` + a `condition_type` + tiers.
+- **Rules** (`trophy_rules/`): one pure function per `condition_type`. It
+  takes a `Player`, everything known of one player, and answers a
+  `Progress`, a value and the date of each step. It awaits nothing and
+  writes nothing.
+- **Loader** (`load_player`): reads what the rules asked for need, once per
+  table, whatever their number.
+- **Orchestrator** (`check_all_achievements`): loads the player once, asks
+  every rule a trophy still depends on, and stores the answers. Apart from
+  the debug tools, nothing else unlocks a trophy. A rule that raises is
+  logged and the others are still asked. A failure that breaks the session
+  (a failed write, for instance) makes the run raise: the wrapper rolls
+  back, and only the trophies already given, each committed with its XP,
+  are kept.
 - **Wrapper** (`safe_check_all_achievements`): the single entry point for
   every business service. Logs `{user_id, source, duration_ms, unlocks}`
   per call. The variant `safe_check_all_achievements_in_new_session` is for
@@ -96,22 +98,26 @@ Conventions:
 
 ### 2.2 Implement the `condition_type`
 
-Pick the right check module depending on the domain:
+Pick the right module of `backend/services/portal/trophy_rules/` depending
+on the domain:
 
-| Module                                  | Domain                                              |
-|-----------------------------------------|-----------------------------------------------------|
-| `achievements_checks_standard.py`       | Emby sessions (movies, series, languages). |
-| `achievements_local_time.py`            | Anything that reads an hour, a day or a weekday: a pure rule, listed in `LOCAL_TIME_RULES`. |
-| `achievements_checks_progression.py`    | Leaderboard, level, profile, community, lists.      |
-| `achievements_checks_secrets_a/b.py`    | Secrets tied to specific conditions.                |
-| `achievements_checks_meta.py`           | Special case `condition_type="meta"` only.          |
+| Module           | Domain                                                          |
+|------------------|-----------------------------------------------------------------|
+| `_viewing.py`    | Films, series and episodes started, by title, by day or in a row. |
+| `_series.py`     | Whole seasons and whole series.                                 |
+| `_titles.py`     | Year, language, genres, library and picture of a title.         |
+| `_calendar.py`   | Anything that reads an hour, a day or a weekday.                |
+| `_endurance.py`  | Time watched.                                                   |
+| `_company.py`    | What the other players did.                                     |
+| `_account.py`    | Leaderboard, profile, requests, tickets, chat, evenings, lists. |
+| `_held.py`       | Trophies earned by holding others, the level, the masteries.    |
 
 A rule that unlocks a trophy on the calendar never reads `started_at` in SQL: it follows
 the time zone of the instance, which only the Python side knows. The finished months behind Competitor
 are cut the same way, so changing the zone can reorder a past month.
 
 A run of days in a row (the day streak, the gourmet) also skips the pause days, when the server
-was down. It is not a pure rule: the pass and the judge of the zone fix call it with those days.
+was down: `Player.paused_days`.
 
 Saving a zone does not take back what the UTC clock gave. On an instance that ran without one,
 the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
@@ -119,28 +125,38 @@ simulate, then apply. Only the trophies of the hour unlocked before the zone was
 judged, and a backup is made just before. The UTC clock is judged without pause days: there, they
 could only take a trophy back.
 
-Elsewhere, add a branch like:
+Write the rule as a function that returns one moment per step, oldest
+first. The value is their number, so it can never disagree with the dates:
 
 ```python
-if "lists_public_created" in by_type:
-    val = (await db.execute(
-        select(func.count(UserList.id)).where(
-            UserList.user_id == user_id,
-            UserList.is_deleted.is_(False),
-            UserList.privacy.in_((PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE)),
-        )
-    )).scalar() or 0
-    await _apply("lists_public_created", val)
+def classic(player: Player) -> Progress:
+    return once(
+        play.started_at for play in player.plays
+        if (title := player.title_of(play)) and title.production_year is not None
+        and title.production_year < _CLASSIC_BEFORE
+    )
 ```
 
-`_apply` (already provided in the module) handles idempotency and the XP
-grant.
+- `once` serves a yes-or-no rule; `_progress.py` holds the other helpers.
+- A step whose date is not known for certain is `None`, never a close date:
+  a recalculation would write it for good.
+- For something counted outside of watching (`lists_public_created`,
+  `requests_created`, …), add its query to `_counters.py`: the rule comes
+  with it.
+- Idempotency, the unlock and the XP grant belong to the orchestrator.
 
-### 2.3 Register the `condition_type` in the known list
+### 2.3 Register the rule
 
-Edit `backend/services/portal/achievements_validation.py` to add the new
-`condition_type` to `KNOWN_CONDITION_TYPES`. Without this step, the
-meta-test `find_orphan_condition_types` turns red.
+Add it to the `RULES` of its module, under its `condition_type`, with what
+it needs loaded:
+
+```python
+"secret_classic": Rule(classic, frozenset({Need.PLAYS, Need.TITLES})),
+```
+
+Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
+check are announced in that order. Without a rule, the meta-test
+`test_every_condition_type_has_a_check_implementation` turns red.
 
 ### 2.4 Wire the trigger
 
@@ -183,13 +199,22 @@ under `portal.achievements`:
 
 ### 2.6 pytest test
 
-Add a test in `backend/tests/test_achievements_phase1.py` (or a dedicated
-file if the family has several special cases):
+Ask the rule itself first, without a database: `_trophy_rule_helpers.py`
+makes the plays and the player.
+
+```python
+def test_an_old_film_is_a_classic():
+    titles = {"item-1": Title(1950, "en", None, None, removed=False)}
+    assert value_of("secret_classic", [a_play(NOON)], titles=titles) == 1
+```
+
+Then add one test that goes through the trigger, in
+`backend/tests/test_achievements_account.py` or in a dedicated file:
 
 ```python
 @pytest.mark.asyncio
 async def test_first_public_list_unlocks_curator_bronze(db_session):
-    user, _ = await _make_user_and_profile(db_session)
+    user, _ = await make_user_and_profile(db_session)
     await seed_achievements(db_session)
 
     await lists_svc.create_list(
@@ -197,8 +222,13 @@ async def test_first_public_list_unlocks_curator_bronze(db_session):
         {"name": "Best of 2025", "privacy": PRIVACY_PUBLIC_READONLY},
     )
 
-    assert await _ach_unlocked(db_session, user.id, "curator_1")
+    assert await ach_unlocked(db_session, user.id, "curator_1")
 ```
+
+`backend/tests/data/trophy_reference.csv` pins what every trophy gives on
+made-up histories. Add the line of a new trophy; for a rule changed on
+purpose, the failure of `test_trophy_reference.py` prints the lines to
+change, and no other line may move.
 
 ### 2.7 Portal changelog (FR + EN)
 
@@ -280,13 +310,14 @@ Delete the corresponding entry from `*_DEFS`. At the next boot:
 | `backend/tests/test_achievements_integrity.py`                  | CI / `pytest`         | Fail-loud on drift.     |
 | `_validate_definitions()` in `achievements_seed.py`             | Dev / test boot       | Refuses to seed.        |
 | `_validate_definitions()` in prod (`ENV=production`)            | Prod boot             | Log + continue.         |
-| `_safe_pass` in `check_all_achievements`                        | Runtime               | One failed pass does not stop the others. A pass that breaks the session voids the whole run. |
+| `backend/tests/test_trophy_reference.py`                        | CI / `pytest`         | Fails when a trophy changes on the pinned histories. |
+| `_answer` in `achievements.py`                                  | Runtime               | A rule that raises is logged and does not stop the others. |
 | `safe_check_all_achievements` (silent by default)               | Business triggers     | A runner regression does not break the origin endpoint. |
 
 The meta-test covers:
 
 - no duplicated `id` across the three `*_DEFS`;
-- every declared `condition_type` is implemented;
+- every declared `condition_type` has a rule, and every rule a trophy;
 - every `next_tier_id` points to an existing `id`;
 - strictly increasing thresholds per chain (except whitelist);
 - every secret has its `SECRET_THEMES` entry;
@@ -302,10 +333,8 @@ consistent.
 
 ## 8. Placeholders
 
-Some trophies have a check branch that always returns `0` because the
-required data is not yet available (e.g. TMDB production year, real-time
-concurrent sessions, `XpLedger` aggregate not yet wired). They are listed
-in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
+Some trophies have no rule because the required data is not yet available.
+They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
 
 Consequences:
 
@@ -319,7 +348,7 @@ Consequences:
 When a placeholder is implemented for real:
 
 1. Remove its `id` from `PLACEHOLDER_IDS`.
-2. Replace the `await _apply(..., 0)` branch with the real logic.
+2. Write and register its rule (2.2 and 2.3).
 3. Update this document (this section).
 4. The meta-test passes automatically (no specific change required for
    this `id`).
