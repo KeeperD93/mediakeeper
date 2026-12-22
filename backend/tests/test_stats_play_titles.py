@@ -161,8 +161,11 @@ async def test_an_imported_episode_is_described_whatever_its_entry_names(db_sess
         "SeriesName": "Test Series", "NowPlayingItemName": "Test Series - S01E02 - An episode",
     }]})
     listing = {"SERIES-1": [{"Name": "An episode", "ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR}]}
+    server = a_server([named], episodes=listing)
 
-    await repair(db_session, a_server([named], episodes=listing))
+    await repair(db_session, server)
 
+    for call in server.get.await_args_list:
+        assert {"ParentIndexNumber", "IndexNumber", "RunTimeTicks"} <= set(call.kwargs["params"]["Fields"].split(","))
     assert await by_key(db_session, PlaybackSession.series_id) == {"js_1": "SERIES-1"}
     assert await by_key(db_session, PlaybackSession.runtime_ticks) == {"js_1": HOUR}

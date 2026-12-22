@@ -39,6 +39,8 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 _EPISODE = "Episode"
 _SERIES = "Series"
 _EMBY_TIMEOUT_SECONDS = 30.0
+# The place and the length of an episode prove it when its title does not.
+_PROOF = "ParentIndexNumber,IndexNumber,RunTimeTicks"
 # Ids asked for in one call: well under the length of a query a reverse proxy may refuse.
 _BATCH_SIZE = 100
 _MAX_EPISODES = 5000
@@ -100,7 +102,7 @@ class _Server:
         found: dict[str, dict] = {}
         for start in range(0, len(item_ids), _BATCH_SIZE):
             batch = item_ids[start:start + _BATCH_SIZE]
-            items = await self._items("/Items", {"Ids": ",".join(batch), "Fields": "SeriesId,SeriesName,RunTimeTicks"})
+            items = await self._items("/Items", {"Ids": ",".join(batch), "Fields": f"SeriesId,SeriesName,{_PROOF}"})
             if items is not None:
                 found |= dict.fromkeys(batch, {}) | {str(item.get("Id") or ""): item for item in items}
         return found
@@ -109,7 +111,7 @@ class _Server:
         """The episodes of a series, read once."""
         if series_id not in self._episodes:
             self._episodes[series_id] = await self._items(
-                f"/Shows/{series_id}/Episodes", {"Fields": "RunTimeTicks", "Limit": str(_MAX_EPISODES)},
+                f"/Shows/{series_id}/Episodes", {"Fields": _PROOF, "Limit": str(_MAX_EPISODES)},
             ) or []
         return self._episodes[series_id]
 
