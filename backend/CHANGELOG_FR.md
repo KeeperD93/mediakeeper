@@ -40,6 +40,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
+- Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.

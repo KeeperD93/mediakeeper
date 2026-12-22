@@ -8,13 +8,15 @@ from api.auth import get_current_user
 from constants.media_manager_errors import HARD_FAIL_CODES
 from models.user import User
 from services.media_manager import (
+    MEDIA_FOLDERS,
+    check_move_conflicts,
+    create_folders_batch,
+    delete_file,
     move_file,
     move_file_overwrite,
-    check_move_conflicts,
-    delete_file,
-    create_folders_batch,
-    MEDIA_FOLDERS,
 )
+
+from ._helpers import FileState, is_replaced
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -116,11 +118,15 @@ class MoveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     src_path:    str
     dest_folder: str
+    expected:    FileState | None = None
 
 
 @router.post("/move")
 async def move(req: MoveRequest, _: User = Depends(get_current_user)):
     logger.info("[MOVE] %s → %s", req.src_path, req.dest_folder)
+    if await is_replaced(req.src_path, req.expected):
+        logger.warning("[MOVE] Another file is there now: %s", req.src_path)
+        return {"error": "file_replaced"}
     result = await move_file(req.src_path, req.dest_folder)
     _raise_if_hard_fail(result)
     if result.get("error"):

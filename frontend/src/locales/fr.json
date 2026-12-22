@@ -1523,6 +1523,7 @@
       "name_not_allowed": "Ce nom est refusé : retirez les barres obliques et n'utilisez pas que des points.",
       "empty_path": "Aucun emplacement n'a été indiqué.",
       "destination_exists": "Un fichier ou un dossier porte déjà ce nom à cet endroit : rien n'a été remplacé.",
+      "file_replaced": "Ce fichier a été remplacé ou modifié depuis : il n'a pas été touché.",
       "merge_not_agreed": "Un dossier porte déjà ce nom à cet endroit : les deux n'ont pas été réunis.",
       "already_in_folder": "Cet élément est déjà dans ce dossier.",
       "folder_not_replaced": "Un dossier porte déjà ce nom à cet endroit : un dossier entier n'est jamais remplacé.",

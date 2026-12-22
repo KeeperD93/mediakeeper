@@ -1523,6 +1523,7 @@
       "name_not_allowed": "This name is refused: remove the slashes and use more than just dots.",
       "empty_path": "No location was given.",
       "destination_exists": "A file or folder already has this name in this place: nothing was replaced.",
+      "file_replaced": "This file was replaced or changed since: it was left as it is.",
       "merge_not_agreed": "A folder already has this name there: the two were not merged.",
       "already_in_folder": "This item is already in this folder.",
       "folder_not_replaced": "A folder already has this name in this place: a whole folder is never replaced.",

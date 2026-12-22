@@ -37,15 +37,9 @@
   "backend/api/media/__init__.py": {
     "I001": 1
   },
-  "backend/api/media/_move.py": {
-    "I001": 1
-  },
   "backend/api/media/_release_tags.py": {
     "UP006": 1,
     "UP035": 1
-  },
-  "backend/api/media/_rename.py": {
-    "I001": 1
   },
   "backend/api/notifications.py": {
     "I001": 1

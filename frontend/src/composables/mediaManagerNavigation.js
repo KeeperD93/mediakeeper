@@ -277,11 +277,10 @@ export async function loadTags() {
 // renamed file to the top whenever its new (cleaner) name compares
 // lower than its messy siblings — surprising the user mid-batch.
 export function applyRenameInPlace(oldPath, newName, newPath) {
-  const now = Date.now() / 1000
   const target = newPath || oldPath.replace(/[^/]+$/, newName)
   // New arrays, so that the row on screen follows: its old name may already be
   // that of another file of the batch.
-  const renamed = f => (f.path === oldPath ? { ...f, name: newName, path: target, mtime: now } : f)
+  const renamed = f => (f.path === oldPath ? { ...f, name: newName, path: target } : f)
   files.value = files.value.map(renamed)
   filtered.value = filtered.value.map(renamed)
   if (namingIssues.value[oldPath]) {

@@ -8,15 +8,17 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.auth import get_current_user
 from models.user import User
 from services.media_manager import (
-    preview_rename,
-    apply_rename,
-    apply_rename_batch,
-    build_movie_name,
-    build_episode_name,
     MEDIA_FOLDERS,
     _ensure_within_media_roots,
     _validate_path,
+    apply_rename,
+    apply_rename_batch,
+    build_episode_name,
+    build_movie_name,
+    preview_rename,
 )
+
+from ._helpers import FileState, is_replaced
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -40,6 +42,7 @@ class RenameRequest(BaseModel):
     old_path: str = Field(..., max_length=_MAX_PATH_LEN)
     new_name: str = Field(..., min_length=1, max_length=_MAX_NAME_LEN)
     merge: bool = False  # join the folder that has this name already
+    expected: FileState | None = None
 
 
 class RenameBatchRequest(BaseModel):
@@ -56,6 +59,9 @@ async def preview(req: RenameRequest, _: User = Depends(get_current_user)):
 @router.post("/rename")
 async def rename(req: RenameRequest, _: User = Depends(get_current_user)):
     logger.info("[RENAME] %s → %s", req.old_path, req.new_name)
+    if await is_replaced(req.old_path, req.expected):
+        logger.warning("[RENAME] Another file is there now: %s", req.old_path)
+        return {"error": "file_replaced"}
     try:
         result = await apply_rename(req.old_path, req.new_name, merge=req.merge)
         if result.get("error"):
@@ -71,14 +77,19 @@ async def rename(req: RenameRequest, _: User = Depends(get_current_user)):
 @router.post("/rename-batch")
 async def rename_batch(req: RenameBatchRequest, _: User = Depends(get_current_user)):
     logger.info("[RENAME-BATCH] %s files, cat=%r", len(req.items), req.cat)
-    items = [r.model_dump() for r in req.items]
+    replaced = [await is_replaced(r.old_path, r.expected) for r in req.items]
+    items = [r.model_dump() for r, gone in zip(req.items, replaced, strict=True) if not gone]
     if items:
         logger.info(
             "[RENAME-BATCH] First item: old_path=%r new_name=%r",
             items[0]["old_path"], items[0]["new_name"],
         )
     try:
-        result = await apply_rename_batch(items, cat=req.cat)
+        renamed = iter(await apply_rename_batch(items, cat=req.cat))
+        result = [
+            {"old_path": r.old_path, "error": "file_replaced"} if gone else next(renamed)
+            for r, gone in zip(req.items, replaced, strict=True)
+        ]
         errors = [r for r in result if r.get("error")]
         if errors:
             logger.warning(

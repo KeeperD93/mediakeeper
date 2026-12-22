@@ -299,7 +299,11 @@ export async function undoMove(histIdx) {
       const oldDir = item.oldPath.split('/').slice(0, -1).join('/')
       return apiFetch('/api/media/move', {
         method: 'POST',
-        body: JSON.stringify({ src_path: item.newPath, dest_folder: oldDir }),
+        body: JSON.stringify({
+          src_path: item.newPath,
+          dest_folder: oldDir,
+          expected: item.state,
+        }),
       }).then(r => r.json())
     }),
   )

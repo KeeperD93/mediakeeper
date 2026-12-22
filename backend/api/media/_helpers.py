@@ -1,13 +1,42 @@
 """Shared helpers for the media router (navigation roots + validation)."""
+import asyncio
 import os
 from pathlib import Path
 
-from services.media_manager import MEDIA_FOLDERS
+from pydantic import BaseModel, ConfigDict, Field
+
+from services.media_manager import MEDIA_FOLDERS, _ensure_within_media_roots
 from services.path_config import (
     get_existing_media_path_roots,
     is_path_within_backup_dir,
     validate_path_in_roots,
 )
+
+# Some network shares round the dates they keep.
+_SAME_DATE_SECONDS = 2
+
+
+class FileState(BaseModel):
+    """A file as the list showed it, to tell it from one that took its place since."""
+    model_config = ConfigDict(extra="forbid")
+    size: int = Field(..., ge=0)
+    mtime: float
+
+
+async def is_replaced(path: str, expected: FileState | None) -> bool:
+    """Whether another file is now at ``path``. One that is missing is not replaced:
+    the operation itself says that better."""
+    target = _ensure_within_media_roots(path) if expected else None
+    if target is None:
+        return False
+    try:
+        found = await asyncio.to_thread(target.stat)
+    except OSError:
+        return False
+    return (
+        found.st_size != expected.size
+        or abs(found.st_mtime - expected.mtime) > _SAME_DATE_SECONDS
+    )
 
 
 def _get_browse_roots() -> list[dict]:

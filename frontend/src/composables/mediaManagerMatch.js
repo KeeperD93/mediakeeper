@@ -25,6 +25,7 @@ import {
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
+import { moveRecord } from './mediaManagerMove'
 import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
@@ -116,11 +117,7 @@ export async function extractFromSubfolders() {
         reasons.add(mediaManagerErrorMessage(data.error))
       } else {
         ok++
-        movedItems.push({
-          name: filesToMove[i].name,
-          oldPath: filesToMove[i].path,
-          newPath: destPath + '/' + filesToMove[i].name,
-        })
+        movedItems.push(moveRecord(filesToMove[i], destPath))
       }
     } catch (e) {
       errCount++

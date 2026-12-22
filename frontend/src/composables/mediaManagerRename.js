@@ -43,10 +43,15 @@ function _pairNames() {
   const free = (ticked.length ? ticked : filtered.value).filter(
     f => f?.type === FILE_TYPE.FILE && !taken.has(f.path),
   )
+  const listed = new Map(filtered.value.map(f => [f.path, f]))
   return newNames.value
     .map(n => (n.path || !free.length ? { ...n } : _givenTo(n, free.shift())))
     .filter(n => n.path)
+    .map(n => ({ ...n, state: _stateOf(listed.get(n.path)) }))
 }
+
+// What tells a file from another one of the same name, if the rename is undone.
+const _stateOf = f => f && { size: f.size, mtime: f.mtime }
 
 // ─── RENOMMAGE BATCH ───
 // The window shows a copy, and that copy is what is sent: names may still be
@@ -97,6 +102,7 @@ export async function execRename() {
           newName: n.name,
           path: n.path,
           newPath: results[0].new_path || '',
+          state: n.state,
         })
         applyRenameInPlace(n.path, n.name, results[0].new_path)
         ok++
@@ -168,6 +174,7 @@ export async function undoRename(historyIdx) {
   const items = entry.items.map(it => ({
     old_path: it.newPath || it.path.replace(/[^/]+$/, it.newName),
     new_name: it.oldName,
+    expected: it.state,
   }))
   let results = []
   try {
@@ -189,6 +196,9 @@ export async function undoRename(historyIdx) {
   // By entry: a rename recorded meanwhile has shifted the positions.
   else renameHistory.value = renameHistory.value.filter(e => e !== entry)
   _saveRenameHistory()
+  new Set(results.filter(r => r.error).map(r => mediaManagerErrorMessage(r.error))).forEach(
+    reason => showToast(reason, TOAST_TYPE.ERR, 8000),
+  )
   showToast(
     failed.length === 0
       ? _t('mediaManager.filesRestored', { count: ok })

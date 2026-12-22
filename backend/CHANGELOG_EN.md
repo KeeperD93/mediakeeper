@@ -40,6 +40,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
+- Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
