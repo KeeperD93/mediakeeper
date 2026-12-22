@@ -34,7 +34,6 @@ from services.settings import set_setting
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
 
-
 # An account is locked but for its key, which every row that points at it shares: two
 # messages of one author hold it already, and would each wait for the other to let go.
 ACCOUNT = "users, its key shared"
