@@ -232,6 +232,7 @@ async def test_a_missing_profile_takes_the_admin_role_from_the_configuration(
     ("Administrateur", True),  # reserved for admins
     ("Olivia", True),  # the sign-in name, as stored for an admin
     ("0livia", True),  # reads as the sign-in name
+    ("Support", True),  # passes for the team
     ("Captain Nemo", False),
 ])
 async def test_a_former_admin_keeps_only_a_name_a_member_may_wear(db_session, admin_name, owes_a_name):

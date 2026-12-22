@@ -29,7 +29,9 @@ from services.portal.display_name_text import (
 from services.portal.profile_serializers import display_name_locked_until
 
 # Names that pass for the team: no member may pick one, alone. Who has one already keeps it.
-TEAM_DISPLAY_NAMES = frozenset({"MediaKeeper", "Mod\u00e9rateur", "Moderator", "Support", "Staff"})
+TEAM_DISPLAY_NAMES = frozenset({
+    "MediaKeeper", "Mod\u00e9rateur", "Mod\u00e9ratrice", "Moderator", "Support", "Staff",
+})
 
 _TEAM_SKELETONS = frozenset(display_name_skeleton(n) for n in TEAM_DISPLAY_NAMES)
 _DIGITS = "0123456789"
