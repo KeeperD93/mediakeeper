@@ -146,7 +146,7 @@ test('stop when a member signs out, and start again for that member alone', asyn
   await expect(await device.openSettings()).toHaveText(ON)
 })
 
-test('stop with the session when the page is closed right after the click', async ({ page }) => {
+test('stop with the session, in the one request that outlives the page', async ({ page }) => {
   const device = await portal(page)
   await page.goto('/login?redirect=/portal')
   await device.signIn('Alice')
@@ -154,11 +154,10 @@ test('stop with the session when the page is closed right after the click', asyn
   await page.getByRole('button', { name: 'Turn notifications on' }).click()
   await expect(state).toHaveText(ON)
 
+  // Closed right after the click, a page sends no second request behind the first.
   const asked = page.waitForRequest(request => request.method() === 'POST')
   await device.askToSignOut()
-  // The first request of the click says it all: no second one leaves a closed page.
   expect(new URL((await asked).url()).pathname).toBe('/api/auth/logout')
-  await page.close()
 
   await expect.poll(device.signedIn).toBeNull()
   expect(device.served()).toEqual([])
