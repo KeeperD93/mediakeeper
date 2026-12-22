@@ -62,11 +62,19 @@ async def _starter_copies(db: AsyncSession, entry: dict) -> list[HelpArticle]:
     return list(rows.scalars().unique())
 
 
+def _untouched(article: HelpArticle, entry: dict) -> bool:
+    return all(_is_starter(t, entry) for t in article.translations)
+
+
 def _trash_spares(entry: dict, shown: list[HelpArticle]) -> list[HelpArticle]:
     """The copies of a starter article the readers keep. Older versions moved its slug
-    at each save, then made it again at the next start: the copies nobody wrote in go
-    to the trash, a text the admin edited never does."""
-    kept = [a for a in shown if not all(_is_starter(t, entry) for t in a.translations)]
+    at each save, then made it again at the next start. Of copies nobody wrote in, one
+    is enough: the one the admin gave a place or an icon, else the first. A single other
+    text, and all stay: it may be the admin's, outdated, or another article's."""
+    if not all(_untouched(a, entry) for a in shown):
+        return shown
+    starter = (entry["category"], entry.get("icon"), entry.get("sort_order", 0))
+    kept = [a for a in shown if (a.category, a.icon, a.sort_order) != starter]
     kept = kept or [min(shown, key=lambda a: a.id)]
     for article in shown:
         if article not in kept:
@@ -79,8 +87,8 @@ async def _give_address_back(
     db: AsyncSession, entry: dict, copies: list[HelpArticle], *, first_pass: bool,
 ) -> bool:
     """The first-login wizard finds a starter article by its slug: one the readers can
-    open holds it, rather than a draft, an article in the trash or nobody. Returns
-    whether something changed."""
+    open holds it, rather than a draft, an article in the trash or nobody, and first
+    one that is up to date. Returns whether something changed."""
     before = [a for a in copies if a.deleted_at is None and not a.is_draft]
     if not before:
         return False
@@ -91,7 +99,7 @@ async def _give_address_back(
         if article.slug == entry["slug"]:
             article.slug = await resolve_unique_slug(db, article.slug)
             await db.flush()
-    heir = max(shown, key=lambda a: max(t.updated_at for t in a.translations))
+    heir = max(shown, key=lambda a: (_untouched(a, entry), max(t.updated_at for t in a.translations)))
     heir.slug = entry["slug"]
     await db.flush()
     return True

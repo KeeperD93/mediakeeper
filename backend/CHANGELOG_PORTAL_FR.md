@@ -53,7 +53,7 @@ utilisateurs.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
-- Aide — un article modifié par l'administrateur n'apparaît plus en double.
+- Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.

@@ -17,6 +17,8 @@ from services.portal.help_content import HELP_SEED
 ENTRY = next(e for e in HELP_SEED if e["slug"] == "le-calendrier-et-les-evenements")
 SLUG, TITLE, BODY = ENTRY["slug"], ENTRY["fr"]["title"], ENTRY["fr"]["body_html"]
 OURS = "<p>Our own rules.</p>"
+# The same words, with the paragraph the editor puts in each line of a list.
+RESAVED = BODY.replace("<li>", "<li><p>").replace("</li>", "</p></li>")
 
 
 async def _named(db, title: str = TITLE) -> list[HelpArticle]:
@@ -38,16 +40,18 @@ async def _save(db, article: HelpArticle, title: str, body: str) -> None:
     await db.commit()
 
 
-async def _left_by_an_older_version(db, *copies: tuple[str, str]) -> None:
+async def _left_by_an_older_version(db, *copies: tuple[str, str], **placed: dict) -> None:
     """The starter articles, those of ``ENTRY`` replaced by ``(slug, body)`` copies
-    edited one day apart, and no memory of what was given."""
+    edited one day apart, and no memory of what was given. ``placed`` gives a copy, by
+    its slug, another category, icon or order."""
     await help_seed.ensure_seed(db)
     await db.execute(delete(Setting).where(Setting.key == HELP_STARTERS_GIVEN_SETTING))
     for article in await _named(db):
         await db.delete(article)
     await db.flush()
     for day, (slug, body) in enumerate(copies):
-        db.add(HelpArticle(slug=slug, category="general", is_draft=False, translations=[
+        place = {key: ENTRY[key] for key in ("category", "icon", "sort_order")} | placed.get(slug, {})
+        db.add(HelpArticle(slug=slug, is_draft=False, **place, translations=[
             HelpArticleTranslation(
                 lang="fr", title=TITLE, body_html=body,
                 updated_at=datetime(2026, 11, 1, tzinfo=UTC) + timedelta(days=day),
@@ -92,21 +96,37 @@ async def test_a_starter_article_of_a_later_version_is_still_given(db_session, m
 
 
 @pytest.mark.asyncio
-async def test_the_text_the_admin_wrote_takes_the_address_and_the_spare_goes_to_the_trash(db_session):
-    await _left_by_an_older_version(db_session, ("moved-by-a-save", OURS), (SLUG, BODY))
+@pytest.mark.parametrize("text", [OURS, RESAVED], ids=["rewritten", "saved unchanged by the editor"])
+async def test_beside_another_text_nothing_goes_and_the_up_to_date_one_keeps_the_address(db_session, text):
+    # An outdated text the editor only saved again looks like the admin's own.
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", text), (SLUG, BODY))
 
     assert await help_seed.ensure_seed(db_session) == 0
 
-    ours, spare = await _named(db_session)
-    assert (ours.slug, ours.deleted_at, _body(ours)) == (SLUG, None, OURS)
-    assert spare.deleted_at is not None and spare.slug != SLUG
-    shown = [a["body_html"] for a in await help_service.list_published(db_session) if a["title"] == TITLE]
-    assert shown == [OURS]
+    first, starter = await _named(db_session)
+    assert (first.slug, first.deleted_at, _body(first)) == ("moved-by-a-save", None, text)
+    assert (starter.slug, starter.deleted_at) == (SLUG, None)
+    assert {t.lang for t in starter.translations} == {"fr", "en"}
+
+
+@pytest.mark.asyncio
+async def test_an_article_on_another_subject_under_the_address_costs_nobody_a_text(db_session):
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", BODY), (SLUG, OURS))
+    _, other = await _named(db_session)
+    other.translations[0].title = "Our evenings"
+    await db_session.commit()
+
+    await help_seed.ensure_seed(db_session)
+
+    [starter] = await _named(db_session)
+    assert starter.deleted_at is None
+    [other] = await _named(db_session, "Our evenings")
+    assert (other.slug, other.deleted_at, _body(other)) == (SLUG, None, OURS)
 
 
 @pytest.mark.asyncio
 async def test_a_spare_taken_out_of_the_trash_stays_out(db_session):
-    await _left_by_an_older_version(db_session, ("moved-by-a-save", OURS), (SLUG, BODY))
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", BODY), (SLUG, BODY))
     await help_seed.ensure_seed(db_session)
     _, spare = await _named(db_session)
     await help_service.restore(db_session, spare)
@@ -114,9 +134,9 @@ async def test_a_spare_taken_out_of_the_trash_stays_out(db_session):
 
     await help_seed.ensure_seed(db_session)
 
-    ours, spare = await _named(db_session)
+    first, spare = await _named(db_session)
     assert spare.deleted_at is None
-    assert (ours.slug, _body(ours)) == (SLUG, OURS)
+    assert first.slug == SLUG
 
 
 @pytest.mark.asyncio
@@ -131,16 +151,34 @@ async def test_of_two_untouched_copies_the_first_one_stays(db_session):
 
 
 @pytest.mark.asyncio
-async def test_two_texts_written_by_hand_both_stay(db_session):
-    await _left_by_an_older_version(
-        db_session, ("first-move", OURS), ("second-move", "<p>Later rules.</p>"), (SLUG, BODY),
-    )
+@pytest.mark.parametrize("place", [{"category": "general"}, {"icon": "Star"}, {"sort_order": 99}])
+async def test_of_two_untouched_copies_the_one_the_admin_placed_stays(db_session, place):
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", BODY), (SLUG, BODY), **{SLUG: place})
     await help_seed.ensure_seed(db_session)
 
-    first, latest, spare = await _named(db_session)
-    assert (first.deleted_at, _body(first)) == (None, OURS)
-    assert (latest.deleted_at, _body(latest), latest.slug) == (None, "<p>Later rules.</p>", SLUG)
-    assert spare.deleted_at is not None
+    first, placed = await _named(db_session)
+    assert first.deleted_at is not None
+    assert (placed.slug, placed.deleted_at) == (SLUG, None)
+
+
+@pytest.mark.asyncio
+async def test_two_copies_the_admin_placed_both_stay(db_session):
+    await _left_by_an_older_version(
+        db_session, ("moved-by-a-save", BODY), (SLUG, BODY),
+        **{SLUG: {"icon": "Star"}, "moved-by-a-save": {"sort_order": 99}},
+    )
+    await help_seed.ensure_seed(db_session)
+    assert [a.deleted_at for a in await _named(db_session)] == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_without_a_holder_the_up_to_date_copy_gets_the_address(db_session):
+    await _left_by_an_older_version(db_session, ("first-move", BODY), ("second-move", OURS))
+    await help_seed.ensure_seed(db_session)
+
+    starter, ours = await _named(db_session)
+    assert (starter.slug, starter.deleted_at) == (SLUG, None)
+    assert (ours.slug, ours.deleted_at, _body(ours)) == ("second-move", None, OURS)
 
 
 @pytest.mark.asyncio

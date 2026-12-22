@@ -51,7 +51,7 @@ This section intentionally has no date so it is not shown to users.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
-- Help — an article edited by the administrator no longer shows twice.
+- Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
 - Issues — ticket dates: colons placed right in English and French.
