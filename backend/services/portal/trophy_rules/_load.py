@@ -26,6 +26,7 @@ from services.portal.played_ids import played_ids
 from services.portal.streak_pauses import load_paused_days
 
 from ._counters import COUNTERS, count_counters, date_counters
+from ._doubts import find_doubts
 from ._player import Break, Need, OtherPlay, Others, Play, Player, Title
 from ._registry import RULES
 
@@ -67,7 +68,8 @@ async def load_player(
     """What the rules ``keys`` need of this player, ``None`` when no play can be theirs.
 
     ``dated`` also reads the moments a check has no use for: when each request was made, each
-    list shared, each level reached. Trophies held and the catalogue are the caller's to add.
+    list shared, each level reached, and what tells that some are lost. Trophies held and the
+    catalogue are the caller's to add.
     """
     identity = await _player_identity(db, user_id)
     played = played_by(PlaybackSession, *identity)
@@ -82,6 +84,8 @@ async def load_player(
     for need, read in _READERS.items():
         if need in needs:
             fields |= await read(asked)
+    if dated:
+        fields["doubts"] = await find_doubts(db, user_id, identity, needs)
     return Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
 
 

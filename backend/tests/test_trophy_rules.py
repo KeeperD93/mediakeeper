@@ -84,7 +84,11 @@ def test_a_tier_a_past_run_reached_stays_earned():
 async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, history, name):
     """Cut the history at that date: the rule is met with the last play, and not without it."""
     player = await load_player(db_session, history[name], RULES, dated=True)
-    player = replace(player, plays=player.dated, every_play=[play for play in player.every_play if play.started_at])
+    # Whatever leaves a doubt in this history is set aside: the rules alone are looked at.
+    player = replace(
+        player, plays=player.dated, every_play=[play for play in player.every_play if play.started_at], doubts={},
+        others=replace(player.others, plays=[play for play in player.others.plays if play.started_at]),
+    )
     dates = 0
     for key, rule in RULES.items():
         if not {Need.PLAYS} <= rule.needs:
@@ -151,8 +155,8 @@ async def test_a_player_is_read_once_and_nothing_is_written(db_session, history)
 
     assert {statement.split()[0] for statement in statements} == {"SELECT"}
     # The player's plays and those of the others; the titles, in the library and removed, look
-    # up which ones the player played.
-    assert sum("FROM playback_sessions" in statement for statement in statements) == 4
+    # up which ones the player played; and what is left to compare with the XP already paid.
+    assert sum("FROM playback_sessions" in statement for statement in statements) == 5
 
 
 @pytest.mark.asyncio

@@ -24,9 +24,6 @@ class Progress:
     def value(self) -> int:
         return len(self.steps)
 
-    def undated(self) -> "Progress":
-        return Progress((None,) * len(self.steps), (None,) * len(self.record))
-
     def known_until(self, doubt: datetime) -> "Progress":
         """Without the dates after ``doubt``, when something unknown may have counted."""
         return Progress(*(

@@ -4,9 +4,9 @@ A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited,
 written. The same rule serves the check that follows a play and a whole recalculation.
 """
 from collections import defaultdict
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, tzinfo
+from datetime import UTC, date, datetime, tzinfo
 from enum import Enum, auto
 from functools import cached_property
 from typing import NamedTuple
@@ -19,6 +19,8 @@ type Month = tuple[int, int]
 
 MOVIE = "Movie"
 EPISODE = "Episode"
+# A doubt that spares no date.
+ALWAYS = datetime.min.replace(tzinfo=UTC)
 
 
 def month_end(month: Month, zone: tzinfo) -> datetime:
@@ -98,6 +100,10 @@ class Others:
     # From ``playback_owner.single_holder_ids``, to tell two players apart.
     single_holder: Collection[str] = frozenset()
 
+    @cached_property
+    def has_undated_plays(self) -> bool:
+        return any(play.started_at is None for play in self.plays)
+
 
 class Break(NamedTuple):
     """A pause that ended."""
@@ -137,6 +143,8 @@ class Player:
     # Trophies held, with the date of each, and every trophy that can be earned.
     held: Mapping[str, datetime | None] = field(default_factory=dict)
     catalogue: Collection[str] = frozenset()
+    # From ``_doubts``: the moment each thing read stops being all that counted in its time.
+    doubts: "Mapping[Need, datetime]" = field(default_factory=dict)
 
     def title_of(self, play: Play) -> Title | None:
         """What is known of the title played, while it is in the library.
@@ -200,10 +208,17 @@ class Rule:
     at_its_turn: bool = False
 
     def read(self, player: Player) -> Progress:
+        """The progress, without the dates that something lost, or never known, could move."""
         progress = self.judge(player)
-        # A play without a start may have come first, or last: no step then has a certain date.
+        doubt = min(self._doubts(player), default=None)
+        return progress if doubt is None else progress.known_until(doubt)
+
+    def _doubts(self, player: Player) -> Iterator[datetime]:
+        yield from (moment for need, moment in player.doubts.items() if need in self.needs)
+        # A play without a start may have come first, or last.
         if Need.PLAYS in self.needs and player.has_undated_plays:
-            return progress.undated()
+            yield ALWAYS
+        if Need.OTHERS in self.needs and player.others.has_undated_plays:
+            yield ALWAYS
         if Need.TITLES in self.needs and player.lost_title_at:
-            return progress.known_until(player.lost_title_at)
-        return progress
+            yield player.lost_title_at
