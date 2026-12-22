@@ -108,6 +108,8 @@ export async function mountMediaManager(answers) {
   state.newNames.value = []
   state.selectedTmdb.value = null
   state.modalMoveShow.value = false
+  state.modalConfirm.value = { show: false, lines: [] }
+  state.sortMode.value = 'name-asc'
   // The page's own texts and its menus on <body>, where the test setup stubs both.
   const global = {
     plugins: [i18n],

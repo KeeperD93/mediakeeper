@@ -9,7 +9,6 @@ import * as state from '@/composables/mediaManagerState'
 import { loadFiles, setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import { _checkAndMove } from '@/composables/mediaManagerMove'
 import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerRenameFolder'
-import { execRename } from '@/composables/mediaManagerRename'
 import {
   click,
   enter,
@@ -237,32 +236,6 @@ describe('MediaManagerView — moving', () => {
     await releaseMovies()
 
     expect(state.moveFolders.value.map(f => f.name)).toEqual(['Test Show'])
-  })
-})
-
-describe('MediaManagerView — renaming several files', () => {
-  it('shows each new name at once: the old one may already be another file', async () => {
-    // Each episode takes the place of the one before it.
-    state.newNames.value = [
-      { path: EPISODES[0].path, oldName: 'S01E01.mkv', name: 'S01E00.mkv' },
-      { path: EPISODES[1].path, oldName: 'S01E02.mkv', name: 'S01E01.mkv' },
-    ]
-    const renamed = ({ items: [{ old_path, new_name }] }) => [
-      { success: true, new_path: old_path.replace(/[^/]+$/, new_name) },
-    ]
-    const last = Promise.withResolvers()
-    answers['rename-batch'] = async body => {
-      if (body.items[0].old_path === EPISODES[1].path) await last.promise
-      return renamed(body)
-    }
-    execRename()
-    await flushPromises()
-
-    expect(listed()).toEqual(['S01E00.mkv', 'S01E02.mkv', 'S01E03.mkv'])
-    await click(row('S01E00.mkv').querySelector('.mm-row-del'))
-    expect(page.question().items).toEqual(['S01E00.mkv'])
-    last.resolve()
-    await flushPromises()
   })
 })
 

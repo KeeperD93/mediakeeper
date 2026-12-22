@@ -52,7 +52,7 @@ vi.mock('@/composables/mediaManagerErrors', () => ({
 }))
 
 import { _execMoveFiles } from '@/composables/mediaManagerMove'
-import { execRename } from '@/composables/mediaManagerRename'
+import { execRename, startRename } from '@/composables/mediaManagerRename'
 
 const ok = { json: async () => ({ success: true }) }
 const file = name => ({ name, path: `/media/${name}` })
@@ -85,6 +85,7 @@ describe('media manager — failures', () => {
       .mockRejectedValueOnce(new Error('rate_limited_notified'))
       .mockRejectedValueOnce(new Error('http_500'))
 
+    startRename()
     await execRename()
 
     expect(h.renameErrors.value.map(e => e.reason)).toEqual([

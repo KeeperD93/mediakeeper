@@ -26,46 +26,37 @@ import { useConfirm } from '@/composables/useConfirm'
 
 const mkConfirm = useConfirm()
 
-// Lie les newNames orphelins (sans path, ex. issus d'« Ajouter saison »)
-// aux fichiers source position par position, en préservant l'extension
-// d'origine. Priorité aux fichiers cochés ; sinon on prend l'ordre visuel
-// de la liste filtrée (alignement 1-à-1 avec la colonne de droite).
-// Idempotent (les non-orphelins sont ignorés).
-function _linkOrphansToCheckedSources() {
-  const orphans = []
-  newNames.value.forEach((n, i) => {
-    if (!n.path) orphans.push(i)
-  })
-  if (!orphans.length) return
-  const usedPaths = new Set(newNames.value.map(n => n.path).filter(Boolean))
-  let sources
-  if (checked.value.size) {
-    sources = [...checked.value]
-      .sort((a, b) => a - b)
-      .map(i => filtered.value[i])
-      .filter(f => f?.type === FILE_TYPE.FILE)
-  } else {
-    sources = filtered.value.filter(f => f?.type === FILE_TYPE.FILE && !usedPaths.has(f.path))
-  }
-  if (!sources.length) return
-  const count = Math.min(orphans.length, sources.length)
-  for (let k = 0; k < count; k++) {
-    const f = sources[k]
-    const n = newNames.value[orphans[k]]
-    const fExt = f.name.includes('.') ? f.name.split('.').pop() : ''
-    if (n.ext && fExt && n.ext !== fExt) {
-      n.name = n.name.slice(0, -(n.ext.length + 1)) + '.' + fExt
-      n.ext = fExt
-    }
-    n.path = f.path
-    n.oldName = f.name
-  }
+// The name given to that file, whose own extension it keeps.
+function _givenTo(n, { path, name }) {
+  const ext = name.includes('.') ? name.split('.').pop() : ''
+  if (!n.ext || !ext || n.ext === ext) return { ...n, path, oldName: name }
+  return { ...n, path, oldName: name, name: `${n.name.slice(0, -n.ext.length)}${ext}`, ext }
+}
+
+// Each name with its file. One made without a file ("Add season") takes
+// the next one free, among the ticked ones or else down the list, as the two
+// columns show them side by side.
+function _pairNames() {
+  const taken = new Set(newNames.value.map(n => n.path))
+  const ticked = [...checked.value].sort((a, b) => a - b).map(i => filtered.value[i])
+  const free = (ticked.length ? ticked : filtered.value).filter(
+    f => f?.type === FILE_TYPE.FILE && !taken.has(f.path),
+  )
+  return newNames.value
+    .map(n => (n.path || !free.length ? { ...n } : _givenTo(n, free.shift())))
+    .filter(n => n.path)
 }
 
 // ─── RENOMMAGE BATCH ───
+// The window shows a copy, and that copy is what is sent: names may still be
+// generated behind it, and saying no must leave them as they were.
 export function startRename() {
-  _linkOrphansToCheckedSources()
-  modalConfirm.value = { show: true, lines: newNames.value }
+  const lines = _pairNames()
+  if (!lines.length) {
+    showToast(_t('mediaManager.noFilesToRename'), TOAST_TYPE.ERR)
+    return
+  }
+  modalConfirm.value = { show: true, lines }
 }
 export function clearRenameErrors() {
   renameErrors.value = []
@@ -74,11 +65,7 @@ export function clearRenameErrors() {
 
 export async function execRename() {
   modalConfirm.value.show = false
-  const toRename = newNames.value.filter(n => n.path && n.path !== '')
-  if (!toRename.length) {
-    showToast(_t('mediaManager.noFilesToRename'), TOAST_TYPE.ERR)
-    return
-  }
+  const toRename = modalConfirm.value.lines
   const statusMap = {}
   toRename.forEach(n => {
     statusMap[n.path] = 'pending'
@@ -146,7 +133,9 @@ export async function execRename() {
   setTimeout(() => {
     fileRenameStatus.value = {}
   }, 2000)
-  newNames.value = []
+  // Those for other files were generated meanwhile.
+  const done = new Set(toRename.map(n => n.path))
+  newNames.value = newNames.value.filter(n => n.path && !done.has(n.path))
   expandedMode.value = false
   if (errCount > 0) {
     renameErrors.value = errors
@@ -217,14 +206,19 @@ export function clearRenameHistory() {
 export function dStart(i) {
   dragSrc.value = i
 }
+// The names move, the files stay: each one is shown, and renamed, as the file on its row.
 export function dDrop(toI) {
-  if (dragSrc.value === null || dragSrc.value === toI) {
-    dragSrc.value = null
-    return
-  }
-  const m = newNames.value.splice(dragSrc.value, 1)[0]
-  newNames.value.splice(toI, 0, m)
+  const from = dragSrc.value
   dragSrc.value = null
+  if (from === null || from === toI) return
+  const rows = newNames.value.map(n => ({ path: n.path, name: n.oldName }))
+  const names = [...newNames.value]
+  names.splice(toI, 0, ...names.splice(from, 1))
+  newNames.value = names.map((n, i) => ({
+    ...(rows[i].path ? _givenTo(n, rows[i]) : { ...n, path: '', oldName: '' }),
+    mismatch: false,
+    mismatchStrong: false,
+  }))
 }
 export function removeRight(i) {
   newNames.value.splice(i, 1)

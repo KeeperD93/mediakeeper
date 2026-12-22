@@ -19,7 +19,7 @@
         {{ $t('mediaManager.confirmRenameTitle') }}
       </h3>
       <div class="mm-modal-body">
-        <div v-for="n in modalConfirm.lines" :key="n.oldName" class="mm-confirm-line">
+        <div v-for="n in modalConfirm.lines" :key="n.path" class="mm-confirm-line">
           <div class="mm-line-old">
             {{ n.oldName.length > 48 ? '…' + n.oldName.slice(-46) : n.oldName }}
           </div>

@@ -20,7 +20,7 @@ import { _execMoveFiles, dropOnCat } from '@/composables/mediaManagerMove'
 import { createMoveFolder } from '@/composables/mediaManagerMoveModal'
 import { execRenameFolder } from '@/composables/mediaManagerRenameFolder'
 import { execFolderOrganize } from '@/composables/mediaManagerFolderModal'
-import { execRename } from '@/composables/mediaManagerRename'
+import { execRename, startRename } from '@/composables/mediaManagerRename'
 import { useMMFileListUI } from '@/composables/useMMFileListUI'
 import { useToast } from '@/composables/useToast'
 
@@ -201,6 +201,7 @@ describe('media manager — a failure the server explains', () => {
   it('a batch rename, in the list of errors', async () => {
     answer('rename-batch', [{ error: 'destination_exists' }])
     state.newNames.value = [{ path: FILE.path, oldName: FILE.name, name: 'Test Movie (2024).mkv' }]
+    startRename()
     await execRename()
     expect(state.renameErrors.value.map(e => e.reason)).toEqual([TEXTS.destination_exists])
   })
