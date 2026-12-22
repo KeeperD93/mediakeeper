@@ -126,7 +126,7 @@ async def test_a_merge_leaves_the_files_both_folders_have(root):
     _write(root / "Old" / "S01" / "E02.mkv", "only here")
     _write(root / "New" / "S01" / "E01.mkv", "new")
 
-    result = await media_manager.apply_rename(str(root / "Old"), "New")
+    result = await media_manager.apply_rename(str(root / "Old"), "New", merge=True)
 
     assert result == {"error": "merge_kept_same_names"}
     assert _files(root) == {
@@ -141,7 +141,7 @@ async def test_a_merge_does_not_stop_at_what_the_system_writes_again(root):
         _write(root / folder / ".DS_Store", folder)
     _write(root / "Old" / "E01.mkv", "episode")
 
-    result = await media_manager.apply_rename(str(root / "Old"), "New")
+    result = await media_manager.apply_rename(str(root / "Old"), "New", merge=True)
 
     assert result["merged"] is True
     assert not (root / "Old").exists()
@@ -159,7 +159,7 @@ async def test_a_file_landing_during_a_merge_is_not_deleted_with_the_folder(root
 
     monkeypatch.setattr(rename_mod, "_fast_move", move_while_another_lands)
 
-    result = await media_manager.apply_rename(str(root / "Old"), "New")
+    result = await media_manager.apply_rename(str(root / "Old"), "New", merge=True)
 
     assert result == {"error": "merge_kept_same_names"}
     assert _files(root) == {"New/E01.mkv": "episode 1", "Old/E02.mkv": "just landed"}

@@ -122,7 +122,7 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
         return {"error": "merge_failed"}
 
 
-async def apply_rename(old_path: str, new_name: str) -> dict:
+async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dict:
     src = _ensure_within_media_roots(old_path)
     if src is None:
         logger.error("[RENAME] Containment rejected: old=%s", old_path)
@@ -183,6 +183,9 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
                         return {"error": "self_merge_refused"}
                 except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
                     pass
+                # Nothing takes two merged folders apart again: only on request.
+                if not merge and src.is_dir() and dest.is_dir():
+                    return {"error": "merge_not_agreed", "source_path": str(src), "existing_path": str(dest)}
 
                 if src.is_dir() and dest.is_dir():
                     merge_result = await _merge_folder_into(str(src), str(dest))
@@ -235,7 +238,7 @@ async def apply_rename_batch(items: list[dict], cat: str = "") -> list[dict]:
             continue
 
         clean_name = _sanitize_name(item["new_name"])
-        r = await apply_rename(abs_path, clean_name)
+        r = await apply_rename(abs_path, clean_name, merge=item.get("merge", False))
         r["old_path"] = item["old_path"]
         results.append(r)
 

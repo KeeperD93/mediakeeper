@@ -39,6 +39,7 @@ class RenameRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     old_path: str = Field(..., max_length=_MAX_PATH_LEN)
     new_name: str = Field(..., min_length=1, max_length=_MAX_NAME_LEN)
+    merge: bool = False  # join the folder that has this name already
 
 
 class RenameBatchRequest(BaseModel):
@@ -56,7 +57,7 @@ async def preview(req: RenameRequest, _: User = Depends(get_current_user)):
 async def rename(req: RenameRequest, _: User = Depends(get_current_user)):
     logger.info("[RENAME] %s → %s", req.old_path, req.new_name)
     try:
-        result = await apply_rename(req.old_path, req.new_name)
+        result = await apply_rename(req.old_path, req.new_name, merge=req.merge)
         if result.get("error"):
             logger.error("[RENAME] Failed: %s", result["error"])
         else:
@@ -70,7 +71,7 @@ async def rename(req: RenameRequest, _: User = Depends(get_current_user)):
 @router.post("/rename-batch")
 async def rename_batch(req: RenameBatchRequest, _: User = Depends(get_current_user)):
     logger.info("[RENAME-BATCH] %s files, cat=%r", len(req.items), req.cat)
-    items = [{"old_path": r.old_path, "new_name": r.new_name} for r in req.items]
+    items = [r.model_dump() for r in req.items]
     if items:
         logger.info(
             "[RENAME-BATCH] First item: old_path=%r new_name=%r",
@@ -128,6 +129,7 @@ class RenameFolderRequest(BaseModel):
     cat:      str = Field(..., max_length=_MAX_CATEGORY_LEN)   # category key (e.g. "telechargement")
     subpath:  str = Field(..., max_length=_MAX_PATH_LEN)        # current relative path
     new_name: str = Field(..., min_length=1, max_length=_MAX_NAME_LEN)  # new folder name
+    merge:    bool = False                                      # join the folder that has this name already
 
 
 @router.post("/rename-folder")
@@ -154,5 +156,7 @@ async def rename_folder(req: RenameFolderRequest, _: User = Depends(get_current_
         logger.error("[RENAME-FOLDER] The root of a tab is not renamed: %s", req.cat)
         return {"error": "empty_path"}
 
-    result = await apply_rename_batch([{"old_path": abs_path, "new_name": req.new_name}])
+    result = await apply_rename_batch(
+        [{"old_path": abs_path, "new_name": req.new_name, "merge": req.merge}],
+    )
     return result[0] if result else {"error": "no_result"}

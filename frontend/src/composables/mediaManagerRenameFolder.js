@@ -1,5 +1,4 @@
 import {
-  apiPost,
   showToast,
   _t,
   activeCat,
@@ -11,7 +10,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles, isOpen } from './mediaManagerNavigation'
-import { toastFolderMerged } from './mediaManagerFolderModal'
+import { renameOrAsk } from './mediaManagerMerge'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 
@@ -31,14 +30,14 @@ export async function execRenameFolder() {
   if (!newName || newName === sub.split('/').pop()) return
   setProgress(40)
   try {
-    const data = await apiPost('/api/media/rename-folder', { cat, subpath: sub, new_name: newName })
-    if (data.error) {
+    const data = await renameOrAsk('rename-folder', { cat, subpath: sub, new_name: newName })
+    if (data?.error) {
       console.error('[mediaManagerRenameFolder.execRenameFolder] backend error', data.error)
       showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
-    } else {
+    } else if (data) {
       if (isOpen(cat, sub)) subPath.value = [...sub.split('/').slice(0, -1), newName].join('/')
-      if (data.merged) toastFolderMerged(newName)
-      else showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
+      if (!data.merged)
+        showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
     }
   } catch (e) {
     console.error('[mediaManagerRenameFolder.execRenameFolder] request failed', e)

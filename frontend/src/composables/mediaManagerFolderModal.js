@@ -23,6 +23,7 @@ import {
 } from './mediaManagerState'
 import { sanitize, detectSeasonNum } from './mediaManagerHelpers'
 import { loadFiles, isOpen } from './mediaManagerNavigation'
+import { renameOrAsk } from './mediaManagerMerge'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -104,10 +105,6 @@ export const folderNameClashes = computed(() => {
   return new Set(renamed.filter(r => holders.get(r.next) > 1).map(r => r.path))
 })
 
-export function toastFolderMerged(name) {
-  showToast(_t('mediaManager.folderMerged', { name }), TOAST_TYPE.WARN, 8000)
-}
-
 export function updateFolderPreview() {
   const name = sanitize(folderSeriesName.value.trim() || 'Series name')
   const audioArr = [...folderAudioTags.value]
@@ -145,11 +142,11 @@ export async function execFolderOrganize() {
   let seriesPath = `${root}/${sub || seriesName}`
   if (toRename) {
     try {
-      const rfRes = await apiFetch('/api/media/rename-folder', {
-        method: 'POST',
-        body: JSON.stringify({ cat, subpath: sub, new_name: seriesName }),
-      })
-      const rfData = await rfRes.json()
+      const rfData = await renameOrAsk('rename-folder', { cat, subpath: sub, new_name: seriesName })
+      if (!rfData) {
+        endProgress()
+        return
+      }
       if (rfData.error) {
         console.error('[mediaManagerFolderModal] backend rename-folder error', rfData.error)
         showToast(mediaManagerErrorMessage(rfData.error), TOAST_TYPE.ERR)
@@ -159,7 +156,6 @@ export async function execFolderOrganize() {
         return
       }
       seriesPath = rfData.new_path
-      if (rfData.merged) toastFolderMerged(seriesName)
     } catch (e) {
       console.error('[mediaManagerFolderModal] failed to rename folder', e)
       showToast(_t('common.networkError'), TOAST_TYPE.ERR)
@@ -211,29 +207,26 @@ export async function execRenameAllFolders() {
   // Old path → new one, of the folders that did take their new name.
   const renamed = new Map()
   const reasons = new Set()
+  let declined = 0
   for (let i = 0; i < toRename.length; i++) {
     const { path, newName } = toRename[i]
     setProgress(5 + 90 * ((i + 1) / toRename.length))
     try {
-      const res = await apiFetch('/api/media/rename', {
-        method: 'POST',
-        body: JSON.stringify({ old_path: path, new_name: newName }),
-      })
-      const data = await res.json()
-      if (data.error) reasons.add(mediaManagerErrorMessage(data.error))
+      const data = await renameOrAsk('rename', { old_path: path, new_name: newName })
+      if (!data) declined++
+      else if (data.error) reasons.add(mediaManagerErrorMessage(data.error))
       else renamed.set(path, data.new_path)
-      if (data.merged) toastFolderMerged(newName)
     } catch (e) {
       console.error('[mediaManagerFolderModal.execRenameAllFolders] request failed', e)
       reasons.add(mediaManagerErrorMessage(e?.message))
     }
   }
   endProgress()
-  const err = toRename.length - renamed.size
+  const err = toRename.length - renamed.size - declined
   reasons.forEach(reason => reason && showToast(reason, TOAST_TYPE.ERR, 8000))
   let msg = _t('mediaManager.foldersRenamed', { count: renamed.size })
   if (err > 0) msg += ' · ' + _t('mediaManager.errorsCount', { count: err })
-  showToast(msg, err === 0 ? TOAST_TYPE.OK : TOAST_TYPE.ERR)
+  if (renamed.size || err) showToast(msg, err === 0 ? TOAST_TYPE.OK : TOAST_TYPE.ERR)
   // A folder that kept its name keeps its path: the next try must still mean that one.
   folderExistingDirs.value = folderExistingDirs.value.map(d => {
     const path = renamed.get(d.path)

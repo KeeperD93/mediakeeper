@@ -1,18 +1,16 @@
 /**
- * Renaming folders never mixes two of them unseen: no name that loses its
- * series, no name that another folder has, and a merge is told.
+ * "Organize folders" proposes no name that loses its series, and sends none
+ * that another folder has.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
-import { useToast } from '@/composables/useToast'
 import { setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import { openFolderModal } from '@/composables/mediaManagerFolderModal'
-import { folder, mountMediaManager } from './mediaManagerPage'
+import { click, enter, folder, hold, messages, mountMediaManager } from './mediaManagerPage'
 
 const TEXTS = fr.mediaManager
-const MERGED = TEXTS.folderMerged.replace('{name}', 'Saison 01')
 
 let answers
 let page
@@ -35,7 +33,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const messages = () => useToast().toasts.value.map(toast => toast.message)
 const inputs = () => [...document.querySelectorAll('.mf-folder-input')]
 const proposed = () => inputs().map(input => input.value)
 const flagged = () =>
@@ -43,10 +40,6 @@ const flagged = () =>
 const renameAll = () => document.querySelector('.mf-btn-accent')
 const renamed = () => page.asked.map(([route, body]) => [route, body.old_path, body.new_name])
 
-async function click(element) {
-  element.click()
-  await flushPromises()
-}
 async function type(i, value) {
   inputs()[i].value = value
   inputs()[i].dispatchEvent(new Event('input'))
@@ -57,10 +50,7 @@ async function organize(...names) {
   answers['files/series?subpath=Test Show'] = names.map(n => folder(n, '/media/series/Test Show'))
   setCat('series')
   await flushPromises()
-  document
-    .querySelector('.mm-file-row')
-    .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
-  await flushPromises()
+  await enter('Test Show')
   openFolderModal()
   await flushPromises()
 }
@@ -158,84 +148,14 @@ describe('MediaManagerView — "Organize folders"', () => {
   })
 
   it('sends the names that were checked, not one edited meanwhile', async () => {
-    const accept = answers.rename
-    let release
-    const released = new Promise(resolve => (release = resolve))
-    answers.rename = async body => {
-      await released
-      return accept(body)
-    }
+    const release = hold(answers, 'rename', answers.rename)
     await organize('Show S01', 'Show S02')
     await click(renameAll())
 
     await type(1, 'Saison 01')
-    release()
-    await flushPromises()
+    await release()
 
     expect(renamed().map(([, , name]) => name)).toEqual(['Saison 01', 'Saison 02'])
-  })
-
-  it('tells that a folder joined one the list did not show yet', async () => {
-    await organize('Show S01')
-    answers.rename = {
-      success: true,
-      merged: true,
-      new_path: '/media/series/Test Show/Saison 01',
-    }
-
-    await click(renameAll())
-
-    expect(messages()).toContain(MERGED)
-  })
-})
-
-describe('MediaManagerView — a folder that takes a name already there', () => {
-  const merge = { success: true, merged: true, new_path: '/media/series/Test Show/Saison 01' }
-
-  it('is told by the main button of "Organize folders"', async () => {
-    await organize('Show S01')
-    answers['rename-folder'] = { ...merge, new_path: '/media/series/Saison 01' }
-    await click(document.querySelector('.mf-modal .mf-input-wrap input'))
-    state.folderSeriesName.value = 'Saison 01'
-    await flushPromises()
-
-    await click(document.querySelector('.mf-btn-primary'))
-
-    expect(page.asked).toEqual([
-      ['rename-folder', { cat: 'series', subpath: 'Test Show', new_name: 'Saison 01' }],
-    ])
-    expect(messages()).toContain(MERGED)
-    expect(state.subPath.value).toBe('Saison 01')
-  })
-
-  it('is told by the "Rename folder" window', async () => {
-    await organize('Show S01')
-    state.modalFolders.value.show = false
-    answers['rename-folder'] = merge
-    await click(document.querySelector('.mm-header-actions button'))
-    state.renameFolderValue.value = 'Saison 01'
-    await flushPromises()
-
-    await click(document.querySelector('.mr-btn-primary'))
-
-    expect(messages()).toEqual([MERGED])
-  })
-
-  it('is told by the right-click menu', async () => {
-    answers.rename = merge
-    document
-      .querySelector('.mm-file-row')
-      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
-    await flushPromises()
-    await click(document.querySelector('.mm-ctx-item'))
-    const input = document.querySelector('.mm-inline-rename-body input')
-    input.value = 'Saison 01'
-    input.dispatchEvent(new Event('input'))
-    await flushPromises()
-
-    await click(document.querySelector('.mm-ctx-rename-modal .mm-btn-accent'))
-
-    expect(messages()).toEqual([MERGED])
   })
 })
 
@@ -243,17 +163,14 @@ it('creates the seasons in the series that was open, though another tab is by no
   await organize('Show S01')
   state.folderSeriesName.value = 'New Show'
   state.folderSeasonTags.value = [{ season: 2, active: true }]
-  let release
-  const released = new Promise(resolve => (release = resolve))
-  answers['rename-folder'] = async () => {
-    await released
-    return { success: true, new_path: '/media/series/New Show' }
-  }
+  const release = hold(answers, 'rename-folder', {
+    success: true,
+    new_path: '/media/series/New Show',
+  })
   await click(document.querySelector('.mf-btn-primary'))
 
   setCat('dl')
-  release()
-  await flushPromises()
+  await release()
 
   expect(page.asked.at(-1)).toEqual([
     'create-folders',

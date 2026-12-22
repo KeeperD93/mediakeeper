@@ -8,6 +8,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
+import { describeContents } from './mediaManagerListing'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -21,25 +22,6 @@ function _label(f) {
   return f.type === FILE_TYPE.FOLDER ? _t('mediaManager.folderNamed', { name }) : name
 }
 
-// What these folders hold, in a sentence: the list shows neither their inside
-// nor every kind of file.
-async function _contentsOf(folders) {
-  try {
-    const { files, hidden, complete } = await apiPost('/api/media/folder-contents', {
-      paths: folders.map(f => f.path),
-    })
-    const counted = _t(
-      hidden ? 'mediaManager.folderContentsHidden' : 'mediaManager.folderContents',
-      { count: files, hidden },
-      files,
-    )
-    return complete ? counted : `${counted} ${_t('mediaManager.folderContentsPartial')}`
-  } catch (e) {
-    console.error('[mediaManagerDelete.contentsOf] folders not counted', e)
-    return _t('mediaManager.folderContentsUnknown')
-  }
-}
-
 // ``targets`` are the entries themselves: whatever the list becomes while the
 // question is on screen, what it names is what goes away.
 async function _askAndDelete(targets) {
@@ -49,7 +31,10 @@ async function _askAndDelete(targets) {
     message: _t('mediaManager.confirmDelete', { count: targets.length }, targets.length),
     items: targets.map(_label),
     detail: folders.length
-      ? { pending: _t('mediaManager.countingFiles'), text: _contentsOf(folders) }
+      ? {
+          pending: _t('mediaManager.countingFiles'),
+          text: describeContents(folders.map(f => f.path)),
+        }
       : undefined,
     variant: 'danger',
     confirmLabel: _t('common.delete'),

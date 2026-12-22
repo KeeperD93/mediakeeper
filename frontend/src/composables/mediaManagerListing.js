@@ -1,4 +1,4 @@
-import { apiGet } from './mediaManagerState'
+import { apiGet, apiPost, _t } from './mediaManagerState'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
 /**
@@ -30,5 +30,24 @@ export async function collectFiles(found, cat, sub, stopped = () => false) {
   } catch (e) {
     console.error('[mediaManagerListing.collectFiles] failed to read a folder', e)
     found.unreadable++
+  }
+}
+
+/**
+ * What these folders hold, in a sentence for a question about them: the list
+ * shows neither their inside nor every kind of file. Never fails.
+ */
+export async function describeContents(paths) {
+  try {
+    const { files, hidden, complete } = await apiPost('/api/media/folder-contents', { paths })
+    const counted = _t(
+      hidden ? 'mediaManager.folderContentsHidden' : 'mediaManager.folderContents',
+      { count: files, hidden },
+      files,
+    )
+    return complete ? counted : `${counted} ${_t('mediaManager.folderContentsPartial')}`
+  } catch (e) {
+    console.error('[mediaManagerListing.describeContents] folders not counted', e)
+    return _t('mediaManager.folderContentsUnknown')
   }
 }

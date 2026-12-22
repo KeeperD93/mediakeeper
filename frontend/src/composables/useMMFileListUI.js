@@ -1,11 +1,10 @@
 import { onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useRectLasso } from '@/composables/useRectLasso'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useMediaManager } from '@/composables/useMediaManager'
-import { toastFolderMerged } from '@/composables/mediaManagerFolderModal'
+import { renameOrAsk } from '@/composables/mediaManagerMerge'
 import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import { rootZoom } from '@/utils/zoom'
 
@@ -20,7 +19,6 @@ import { rootZoom } from '@/utils/zoom'
  */
 export function useMMFileListUI({ fileListRef, filtered, checked }) {
   const { t } = useI18n()
-  const { apiFetch } = useApi()
   const { showToast } = useToast()
   const {
     loadFiles,
@@ -130,17 +128,13 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
     }
     inlineRename.value.show = false
     try {
-      const res = await apiFetch('/api/media/rename', {
-        method: 'POST',
-        body: JSON.stringify({ old_path: file.path, new_name: newName }),
-      })
-      const data = await res.json()
+      const data = await renameOrAsk('rename', { old_path: file.path, new_name: newName })
+      if (!data) return
       if (data.error) {
         console.error('[useMMFileListUI.submitInlineRename] backend error', data.error)
         showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       } else {
-        if (data.merged) toastFolderMerged(newName)
-        else showToast(t('mediaManager.renamed', { name: newName }), TOAST_TYPE.OK)
+        if (!data.merged) showToast(t('mediaManager.renamed', { name: newName }), TOAST_TYPE.OK)
         applyRenameInPlace(file.path, newName, data.new_path)
         // Resync from disk so a subsequent move/drag picks up the new path
         // even if the in-place update missed an edge case.

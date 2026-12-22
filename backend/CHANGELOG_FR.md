@@ -36,7 +36,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — supprimer, déplacer, extraire ou renommer ne touche que ce qui a été choisi, même si la liste change.
 - Gestionnaire — la touche Suppr ne supprime aucun fichier tant que des noms sont proposés.
-- Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; une fusion de dossiers est annoncée.
+- Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.

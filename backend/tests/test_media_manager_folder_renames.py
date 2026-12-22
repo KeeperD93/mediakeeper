@@ -52,3 +52,47 @@ async def test_a_folder_inside_a_tab_is_renamed(authed_client, media):
 
     assert r.json()["success"] is True
     assert _files(media) == {"Downloads/New Show/E01.mkv": "episode"}
+
+
+def _two_shows(media: Path) -> dict[str, str]:
+    _write(media / "Downloads" / "Other" / "E02.mkv", "another series")
+    return {"Downloads/Show/E01.mkv": "episode", "Downloads/Other/E02.mkv": "another series"}
+
+
+def _requests(media: Path) -> list[tuple[str, dict]]:
+    """The three ways to ask for "Show" to become "Other"."""
+    show = {"old_path": str(media / "Downloads" / "Show"), "new_name": "Other"}
+    return [
+        ("rename", show),
+        ("rename-batch", {"items": [show]}),
+        ("rename-folder", {"cat": "dl", "subpath": "Show", "new_name": "Other"}),
+    ]
+
+
+@pytest.mark.parametrize("way", [0, 1, 2])
+async def test_two_folders_are_not_merged_unless_agreed(authed_client, media, way):
+    before = _two_shows(media)
+    route, body = _requests(media)[way]
+
+    answer = (await authed_client.post(f"/api/media/{route}", json=body)).json()
+
+    answer = answer[0] if isinstance(answer, list) else answer
+    assert answer["error"] == "merge_not_agreed"
+    assert Path(answer["source_path"]).name == "Show"
+    assert Path(answer["existing_path"]).name == "Other"
+    assert _files(media) == before
+
+
+@pytest.mark.parametrize("way", [0, 1, 2])
+async def test_two_folders_are_merged_once_agreed(authed_client, media, way):
+    _two_shows(media)
+    route, body = _requests(media)[way]
+    (body["items"][0] if "items" in body else body)["merge"] = True
+
+    answer = (await authed_client.post(f"/api/media/{route}", json=body)).json()
+
+    answer = answer[0] if isinstance(answer, list) else answer
+    assert answer["merged"] is True
+    assert _files(media) == {
+        "Downloads/Other/E01.mkv": "episode", "Downloads/Other/E02.mkv": "another series",
+    }
