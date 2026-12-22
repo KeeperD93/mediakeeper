@@ -183,7 +183,8 @@ async def create_request(
         quota.month = current_month
         quota.used = 0
 
-    if not is_admin and not quota.unlimited and quota.used >= quota.max_allowed:
+    counted = not is_admin and not quota.unlimited
+    if counted and quota.used >= quota.max_allowed:
         # Release the quota row lock + advisory locks so concurrent
         # users aren't serialised behind this caller.
         await db.rollback()
@@ -219,7 +220,7 @@ async def create_request(
         )
         db.add(req)
 
-    if not is_admin and not quota.unlimited:
+    if counted:
         quota.used += 1
     db.add(quota)
 
@@ -234,13 +235,10 @@ async def create_request(
         "[REQUEST] #%s by user_id=%s (auto=%s, retry=%s)",
         req.id, user_id, auto, req.retry_count,
     )
-    quota_info = None
-    if not is_admin and not quota.unlimited:
-        quota_info = {"used": quota.used, "max": quota.max_allowed}
     return {
         "success": True,
         "id": req.id,
         "auto_approved": auto,
         "retry_count": req.retry_count,
-        "quota": quota_info,
+        "quota": {"used": quota.used, "max": quota.max_allowed} if counted else None,
     }
