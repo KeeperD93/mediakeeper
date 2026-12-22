@@ -235,6 +235,17 @@ async def test_a_rename_never_goes_through_a_link_leading_nowhere(root, original
 
 
 @needs_symlinks
+async def test_a_merge_keeps_a_link_to_the_file_beside_it(root):
+    write_file(root / "Old" / "E01.mkv", "episode 1")
+    (root / "Old" / "latest.mkv").symlink_to("E01.mkv")
+    (root / "New").mkdir()
+
+    assert (await media_manager.apply_rename(str(root / "Old"), "New"))["merged"] is True
+
+    assert (root / "New" / "latest.mkv").samefile(root / "New" / "E01.mkv")
+
+
+@needs_symlinks
 async def test_deleting_a_file_link_leaves_the_file(root):
     movie = write_file(root / "Downloads" / "Test Movie.mkv", "only copy")
     (root / "Movies" / "Test Movie.mkv").symlink_to(movie)

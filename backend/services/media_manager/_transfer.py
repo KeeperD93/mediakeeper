@@ -25,15 +25,22 @@ from ._scratch import scratch_beside
 logger = logging.getLogger("mediakeeper.media_manager")
 
 
-async def _fast_move(src: str, target: str, *, replace: bool = False) -> None:
-    """Async move — non-blocking for uvicorn."""
-    await asyncio.to_thread(_sync_move, Path(src), Path(target), replace=replace)
+async def _fast_move(src: str, target: str, *, replace: bool = False, with_neighbours: bool = False) -> None:
+    """Async move — non-blocking for uvicorn.
+
+    ``with_neighbours``: all the folder moves the same way, a relative link
+    keeps its text to go on leading to the file beside it.
+    """
+    await asyncio.to_thread(
+        _sync_move, Path(src), Path(target), replace=replace, with_neighbours=with_neighbours,
+    )
 
 
-def _sync_move(src: Path, target: Path, *, replace: bool) -> None:
+def _sync_move(src: Path, target: Path, *, replace: bool, with_neighbours: bool = False) -> None:
+    aim = None if with_neighbours else _aimed_from(src, target.parent)
     # What the user agreed to lose is this file, not one that would land meanwhile.
     replaced = state_of(target) if replace and _name_taken(target) else None
-    if _aimed_from(src, target.parent) is None:
+    if aim is None:
         try:
             _put_in_place(src, target, replace=replaced is not None)
             return
@@ -43,7 +50,7 @@ def _sync_move(src: Path, target: Path, *, replace: bool) -> None:
             if exc.errno != errno.EXDEV:
                 raise
         logger.info("[MOVE] Between two volumes, copying: %r → %r", src, target)
-    _move_by_copy(src, target, replaced)
+    _move_by_copy(src, target, replaced, aim)
 
 
 def _aimed_from(src: Path, folder: Path) -> str | None:
@@ -54,12 +61,12 @@ def _aimed_from(src: Path, folder: Path) -> str | None:
     return os.path.relpath(os.path.realpath(src), folder)
 
 
-def _move_by_copy(src: Path, target: Path, replaced: State | None) -> None:
+def _move_by_copy(src: Path, target: Path, replaced: State | None, aim: str | None) -> None:
     if not _is_link(src) and any(folder.samefile(src) for folder in target.parents):
         raise OSError(errno.EINVAL, "A folder cannot move into itself")
     before = state_of(src)
     with scratch_beside(target, src, before) as copy:
-        if aim := _aimed_from(src, target.parent):
+        if aim is not None:
             os.symlink(aim, copy)
         else:
             _copy(src, copy)

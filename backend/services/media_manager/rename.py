@@ -99,7 +99,7 @@ async def _merge_folder_into(src_path: str, dest_path: str, claimed: tuple[Path,
                 logger.warning("[MERGE] Name already taken, left in place: %s", item)
             else:
                 try:
-                    await _fast_move(str(item), str(target))
+                    await _fast_move(str(item), str(target), with_neighbours=True)
                     moved += 1
                 except MoveStopped as stopped:
                     # A name taken meanwhile is no failure: the file stays in the source.

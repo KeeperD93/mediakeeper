@@ -143,9 +143,9 @@ async def test_a_file_landing_during_a_merge_is_not_deleted_with_the_folder(root
     (root / "New").mkdir()
     real_move = rename_mod._fast_move
 
-    async def move_while_another_lands(src: str, target: str) -> None:
+    async def move_while_another_lands(src: str, target: str, **how: bool) -> None:
         _write(root / "Old" / "E02.mkv", "just landed")
-        await real_move(src, target)
+        await real_move(src, target, **how)
 
     monkeypatch.setattr(rename_mod, "_fast_move", move_while_another_lands)
 

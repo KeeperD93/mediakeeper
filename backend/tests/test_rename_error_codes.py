@@ -193,7 +193,7 @@ async def test_merge_partial_failure_returns_stable_error_with_count_field(monke
         from services.media_manager import categories as cat_mod
         monkeypatch.setattr(cat_mod, "MEDIA_FOLDERS", {"movies": str(media_root)})
 
-        async def boom_move(_src, _target):
+        async def boom_move(_src, _target, **_how):
             raise OSError("move denied")
 
         monkeypatch.setattr(rename_mod, "_fast_move", boom_move)
@@ -254,7 +254,7 @@ async def test_apply_rename_dest_exists_merge_failed_returns_stable_code(monkeyp
         from services.media_manager import categories as cat_mod
         monkeypatch.setattr(cat_mod, "MEDIA_FOLDERS", {"movies": str(media_root)})
 
-        async def boom_move(_src, _target):
+        async def boom_move(_src, _target, **_how):
             raise OSError("move denied")
 
         monkeypatch.setattr(rename_mod, "_fast_move", boom_move)
