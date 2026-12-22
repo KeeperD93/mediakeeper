@@ -1,14 +1,16 @@
 """The general limit: 120 calls a minute for each address and each URL, on every route.
 
 A route may carry its own limit instead (sign-in, chat, images…), covered by its own
-test file. The limit once covered ``/api/health`` alone for weeks while these tests
-stayed green: they now go through every declared route.
+test file: the general one then counts the calls refused before that limit runs. It
+once covered ``/api/health`` alone for weeks while these tests stayed green: they now
+go through every declared route.
 """
 from __future__ import annotations
 
 import ast
 import logging
 import re
+from collections import Counter
 
 import pytest
 from fastapi import FastAPI, Response
@@ -23,7 +25,6 @@ from core.rate_limit import GeneralRateLimitMiddleware, limiter
 from main import app
 from tests.conftest import BACKEND_ROOT
 
-_GENERAL_LIMIT = limiter._default_limits[0]
 _CLIENT_IP = "192.0.2.10"
 _HTTP_VERBS = {"get", "post", "put", "patch", "delete"}
 
@@ -61,25 +62,24 @@ def _scope(method: str, path: str) -> dict:
     }
 
 
-def _general_calls_counted(path: str) -> int:
-    item = next(iter(_GENERAL_LIMIT)).limit
-    return item.amount - limiter.limiter.get_window_stats(item, _CLIENT_IP, path).remaining
-
-
 def _calls_counted() -> int:
     """All that the limiter holds, whatever it counted by."""
     return sum(limiter._storage.storage.values())
 
 
+def _routes_with_own_limit():
+    return [route for route in iter_route_contexts(app.routes) if _name(route.endpoint) in limiter._route_limits]
+
+
 def test_general_limit_is_120_per_minute():
     """Tightening it without surveying the callers would refuse ordinary screens."""
-    rate = next(iter(_GENERAL_LIMIT)).limit
+    rate = next(iter(limiter._default_limits[0])).limit
     assert (rate.amount, rate.GRANULARITY.seconds) == (120, 60)
 
 
 @pytest.mark.asyncio
 async def test_every_declared_route_is_limited():
-    """One call to each route: counted by the general limit, or by the route's own."""
+    """One call to each route leaves one count, even when it stops before the handler."""
     async def answer(scope, receive, send):
         await Response()(scope, receive, send)
 
@@ -95,11 +95,12 @@ async def test_every_declared_route_is_limited():
         for method in route.methods or ():
             limiter.reset()
             await middleware(_scope(method, path), ignore, ignore)
-            # The wrapper is what counts a route's own limit: declared above the
-            # route decorator instead of under it, the limit would never run.
-            own = name in limiter._route_limits and hasattr(route.endpoint, "__wrapped__")
-            if _general_calls_counted(path) != (0 if own or name in _UNLIMITED else 1):
+            if _calls_counted() != (0 if name in _UNLIMITED else 1):
                 uncovered.append(f"{method} {route.path}")
+        # The wrapper is what counts a route's own limit: declared above the route
+        # decorator instead of under it, the limit would never run.
+        if name in limiter._route_limits and not hasattr(route.endpoint, "__wrapped__"):
+            uncovered.append(f"own limit of {route.path}")
         if route.methods is None and name not in _UNLIMITED:
             uncovered.append(route.path)
 
@@ -158,6 +159,23 @@ async def test_another_spelling_of_the_path_does_not_start_a_new_count(client, m
         assert (await client.request(method, path)).status_code != 429
     for spelling in (path + "%0A", path + "%0A%0A", path.replace("api", "%61pi"), path + "?again=1"):
         assert (await client.request(method, spelling)).status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_a_call_refused_before_the_own_limit_counts_too(client):
+    """Without a session, or with a body that does not fit, that limit never runs."""
+    uncounted = []
+    for route in _routes_with_own_limit():
+        limiter.reset()
+        [method] = route.methods
+        await client.request(method, re.sub(r"\{[^}]*\}", "1", route.path))
+        if _calls_counted() != 1:
+            uncounted.append(route.path)
+    assert not uncounted
+
+    limiter.reset()
+    codes = Counter([(await client.post("/api/media/move", json={})).status_code for _ in range(130)])
+    assert codes == {401: 120, 429: 10}
 
 
 @pytest.mark.asyncio

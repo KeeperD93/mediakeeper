@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import iter_route_contexts
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import _should_exempt, sync_check_limits
+from slowapi.middleware import _get_route_name, sync_check_limits
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.routing import Match
 
@@ -31,6 +31,8 @@ from core.log_redaction import LogRedactor
 from core.log_text import one_line
 from core.proxy import get_client_ip
 from core.security import decode_access_token
+
+logger = logging.getLogger("mediakeeper.rate_limit")
 
 # The longest real path holds a series name: a few hundred characters. A longer one
 # only fills the memory, where each counted path stays for a minute, and the log.
@@ -75,6 +77,7 @@ def portal_user_or_ip_key(request: Request) -> str:
 
 
 limiter = Limiter(key_func=ip_key, default_limits=["120/minute"])
+_GENERAL_LIMIT = next(iter(limiter._default_limits[0]))
 
 # For the admin routes a screen calls once per selected item, back to back: a season
 # to rename or a batch of duplicates to delete passes the default long before its end.
@@ -107,7 +110,7 @@ def _find_endpoint(request: Request) -> Callable | None:
 
 
 class GeneralRateLimitMiddleware(BaseHTTPMiddleware):
-    """Apply the default limit to every route without a limit of its own.
+    """Count every API call: against the route's own limit, or the general one.
 
     An ``/api/`` call whose handler is not found is counted too: a lookup that an
     upgrade breaks must not lift the limit in silence."""
@@ -119,15 +122,31 @@ class GeneralRateLimitMiddleware(BaseHTTPMiddleware):
         if len(path) > _MAX_PATH_CHARS:
             return JSONResponse({"detail": "uri_too_long"}, status_code=414)
         endpoint = _find_endpoint(request)
-        if endpoint is None:
-            counted = path.startswith("/api/")
-        else:
-            counted = not _should_exempt(limiter, endpoint)
-        if counted:
+        if endpoint is not None and limiter.enabled:
+            name = _get_route_name(endpoint)
+            if own_limits := limiter._route_limits.get(name):
+                key = (own_limits[0].key_func(request), name)
+                return await self._call_with_own_limit(request, call_next, key)
+        if endpoint is not None or path.startswith("/api/"):
             refusal, _ = sync_check_limits(limiter, request, endpoint, request.app)
             if refusal is not None:
                 return refusal
         return await call_next(request)
+
+    async def _call_with_own_limit(self, request: Request, call_next, key: tuple[str, str]) -> Response:
+        """A route's own limit only runs once the call is accepted. One refused before
+        it (no session, a body that does not fit) counts against the general limit, for
+        whoever the route counts: a stranger never uses up the calls of a member."""
+        if not limiter.limiter.test(_GENERAL_LIMIT.limit, *key):
+            logger.warning("[RATE-LIMIT] %s: too many refused calls to %s", *key)
+            request.state.view_rate_limit = (_GENERAL_LIMIT.limit, key)
+            return rate_limit_exceeded_handler(request, RateLimitExceeded(_GENERAL_LIMIT))
+        try:
+            return await call_next(request)
+        finally:
+            # slowapi sets it as soon as it looks at a limit.
+            if not hasattr(request.state, "view_rate_limit"):
+                limiter.limiter.hit(_GENERAL_LIMIT.limit, *key)
 
 
 def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> Response:
