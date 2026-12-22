@@ -1,12 +1,13 @@
-"""Which title of today an old id was: the name to find it, and one clue more to believe it.
+"""Which title of today an old id was: the name to find it, then proof that it is the same work.
 
-Two titles can bear one name, a remake and the film it replaced, and rewriting the history
-of one onto the other cannot be undone. The name of the played file is that clue, or else
-the runtime; a file that names another year, or a runtime that differs, speaks against it.
-Without a clue, or with two that disagree, the history stays as it is and the title is
+Rewriting the history of one title onto another of the same name is worse than leaving it:
+``title_evidence`` says what proves two titles are one. Everything the history kept of an id is
+compared, and the id moves only if all of it agrees; what is not certain stays as it is and is
 reported.
 """
 import logging
+from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from constants.stats_repair import (
@@ -23,19 +24,9 @@ from services.stats_aggregator.recreated._lookup import (
     _episode_ids,
     _search,
 )
-from services.title_evidence import other_year, same_cut
+from services.title_evidence import Clues, compare_series, plain, same_film
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
-
-
-@dataclass(frozen=True)
-class _Verdict:
-    new_id: str | None = None
-    reason: str = ""
-    # Paired on its number and its runtime, not on its file: believed as long as no other
-    # episode of the series disagrees.
-    by_number: bool = False
-    disagrees: bool = False
 
 
 @dataclass
@@ -43,107 +34,166 @@ class Pairing:
     pairs: dict[str, str] = field(default_factory=dict)
     skipped: list[dict] = field(default_factory=list)
     details: list[dict] = field(default_factory=list)
-    # ``{old series name: id}`` of the series nothing speaks against.
+    # ``{old series name: id}`` of the series proved to be the same.
     series: dict[str, str] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class _Past:
+    """An id the server dropped, with every row the history holds under it."""
+
+    item_id: str
+    rows: list
+
+    def values(self, name: str) -> set:
+        return {getattr(row, name) for row in self.rows}
+
+    @property
+    def title(self) -> str | None:
+        return self.rows[-1].series_name or self.rows[-1].item_name
+
+    @property
+    def doubt(self) -> str:
+        """Why the id cannot even be searched for, or ``""``."""
+        if not self.values("item_type") <= {"Movie", "Episode"}:
+            return NOTHING_TO_MATCH_ON
+        # An id given to another title since, by a server installed again.
+        if len({(row.item_type, plain(row.series_name)) for row in self.rows}) > 1:
+            return TITLE_UNCERTAIN
+        return "" if all(self.values("series_name" if self.is_episode else "item_name")) else NOTHING_TO_MATCH_ON
+
+    @property
+    def is_episode(self) -> bool:
+        return self.rows[0].item_type == "Episode"
+
+
+def _clues(rows: list) -> Clues:
+    return Clues.of(
+        (row.item_name for row in rows), (row.runtime_ticks for row in rows), (row.file_name for row in rows),
+    )
+
+
 class _Server:
-    """The media server, asked once about a title however many rows it has."""
+    """The media server, asked once about a title, a failure included: ``None``."""
 
     def __init__(self, client, url: str, api_key: str) -> None:
         self._access = (client, url, api_key)
-        self._series: dict[str, list[Found]] = {}
-        self._episodes: dict[str, Episodes] = {}
-        self._movies: dict[str, list[Found]] = {}
+        self._answers: dict = {}
 
-    async def series(self, name: str) -> list[Found]:
-        if name not in self._series:
-            self._series[name] = await _search(*self._access, name, "Series")
-        return self._series[name]
+    async def _once(self, ask: Callable[..., Awaitable], *question):
+        key = (ask, *question)
+        if key not in self._answers:
+            try:
+                self._answers[key] = await ask(*self._access, *question)
+            except Exception as exc:  # noqa: BLE001 -- best-effort per title, keep pairing the rest
+                logger.warning("[RECREATED] lookup failed for %s: %s", question[0], exc)
+                self._answers[key] = None
+        return self._answers[key]
 
-    async def movies(self, name: str) -> list[Found]:
-        if name not in self._movies:
-            self._movies[name] = await _search(*self._access, name, "Movie")
-        return self._movies[name]
+    async def titles(self, name: str, item_type: str) -> list[Found] | None:
+        return await self._once(_search, name, item_type)
 
-    async def episodes(self, series_id: str) -> Episodes:
-        if series_id not in self._episodes:
-            self._episodes[series_id] = await _episode_ids(*self._access, series_id)
-        return self._episodes[series_id]
-
-
-def _runtime_differs(row, found: Found) -> bool:
-    return bool(row.runtime_ticks and found.runtime_ticks) and not same_cut(row.runtime_ticks, [found.runtime_ticks])
+    async def episodes(self, series_id: str) -> Episodes | None:
+        return await self._once(_episode_ids, series_id)
 
 
-def _year_differs(row, found: Found) -> bool:
-    return other_year(row.file_name, [found.year] if found.year else [])
-
-
-async def _judge_episode(server: _Server, row) -> _Verdict:
-    series = await server.series(row.series_name)
-    if len(series) != 1:
-        return _Verdict(reason=SERIES_NOT_FOUND)
-    episodes = await server.episodes(series[0].id)
-    by_file = episodes.by_file.get(row.file_name)
-    found = by_file or episodes.by_number.get((row.season_number, row.episode_number))
+async def _judge_film(server: _Server, past: _Past) -> tuple[str | None, str]:
+    """The id of the film, or why it is left aside."""
+    found = {}
+    for name in past.values("item_name"):
+        films = await server.titles(name, "Movie")
+        if films is None:
+            return None, LOOKUP_FAILED
+        found.update({film.id: film for film in films})
     if not found:
-        return _Verdict(reason=EPISODE_NOT_FOUND)
-    # A bare « S01E01.mkv » is the name of many files.
-    if _runtime_differs(row, found) or (not by_file and _year_differs(row, series[0])):
-        return _Verdict(reason=TITLE_UNCERTAIN, disagrees=True)
-    if by_file:
-        return _Verdict(found.id)
-    if row.runtime_ticks and found.runtime_ticks:
-        return _Verdict(found.id, by_number=True)
-    return _Verdict(reason=TITLE_UNCERTAIN)
+        return None, MOVIE_NOT_FOUND
+    # A film renamed keeps its id, but so does another film on a server installed again: what
+    # was played under each name has to be this one.
+    by_name = defaultdict(list)
+    for row in past.rows:
+        by_name[plain(row.item_name)].append(row)
+    same = [
+        film for film in found.values()
+        if all(same_film(_clues(rows), film.clues, film.year) for rows in by_name.values())
+    ]
+    # Two copies of it, each listed on its own: the file says which was played.
+    played = past.values("file_name")
+    same = [film for film in same if not film.clues.files.isdisjoint(played)] or same
+    if len(same) > 1:
+        return None, MOVIE_NOT_FOUND
+    return (same[0].id, "") if same else (None, TITLE_UNCERTAIN)
 
 
-async def _judge_movie(server: _Server, row) -> _Verdict:
-    movies = await server.movies(row.item_name)
-    by_file = [found for found in movies if found.file_name and found.file_name == row.file_name]
-    if len(by_file) == 1 and not _runtime_differs(row, by_file[0]):
-        return _Verdict(by_file[0].id)
-    if len(movies) != 1:
-        return _Verdict(reason=MOVIE_NOT_FOUND)
-    found = movies[0]
-    if same_cut(row.runtime_ticks, [found.runtime_ticks]) and not _year_differs(row, found):
-        return _Verdict(found.id)
-    return _Verdict(reason=TITLE_UNCERTAIN)
+def _listed(episodes: Episodes, past: _Past) -> list[Found]:
+    """The episodes listed under the file played, else under its number: several when the id
+    had several numbers."""
+    by_file = {episodes.by_file[name] for name in past.values("file_name") if name in episodes.by_file}
+    numbers = {(row.season_number, row.episode_number) for row in past.rows}
+    by_number = {episodes.by_number[number] for number in numbers if number in episodes.by_number}
+    return list(by_file or by_number)
 
 
-async def _judge(server: _Server, row) -> _Verdict:
-    if row.item_type == "Episode" and row.series_name:
-        return await _judge_episode(server, row)
-    if row.item_type == "Movie" and row.item_name:
-        return await _judge_movie(server, row)
-    return _Verdict(reason=NOTHING_TO_MATCH_ON)
+async def _judge_series(server: _Server, pasts: list[_Past]) -> tuple[str | None, dict[str, tuple[str | None, str]]]:
+    """The id of the series when it is the same, then the verdict on each of its episodes."""
+
+    def all_left(reason: str) -> tuple[None, dict]:
+        return None, {past.item_id: (None, reason) for past in pasts}
+
+    series = await server.titles(pasts[0].rows[0].series_name, "Series")
+    if series is None:
+        return all_left(LOOKUP_FAILED)
+    if len(series) != 1:
+        return all_left(SERIES_NOT_FOUND)
+    episodes = await server.episodes(series[0].id)
+    if episodes is None:
+        return all_left(LOOKUP_FAILED)
+
+    listed = {past.item_id: _listed(episodes, past) for past in pasts}
+    clues = {past.item_id: _clues(past.rows) for past in pasts}
+    proof = compare_series([
+        (clues[item_id], found[0].clues) for item_id, found in listed.items() if len(found) == 1
+    ])
+    verdicts = {}
+    for item_id, found in listed.items():
+        if not found:
+            verdicts[item_id] = None, EPISODE_NOT_FOUND
+        elif len(found) == 1 and proof.covers(clues[item_id], found[0].clues):
+            verdicts[item_id] = found[0].id, ""
+        else:
+            verdicts[item_id] = None, TITLE_UNCERTAIN
+    return series[0].id if proof.same else None, verdicts
 
 
 async def pair_orphans(client, url: str, api_key: str, orphans: list) -> Pairing:
     """Pair what is certain among the rows whose id the server no longer knows."""
     server = _Server(client, url, api_key)
-    judged = []
+    rows_of = defaultdict(list)
     for row in orphans:
-        try:
-            verdict = await _judge(server, row)
-        except Exception as exc:  # noqa: BLE001 -- best-effort per row, keep pairing the rest
-            logger.warning("[RECREATED] lookup failed for %s: %s", row.item_id, exc)
-            verdict = _Verdict(reason=LOOKUP_FAILED)
-        judged.append((row, verdict))
+        rows_of[row.item_id].append(row)
+    pasts = [_Past(item_id, rows) for item_id, rows in rows_of.items()]
 
-    # One runtime can agree by chance: with another that does not, two series share the name.
-    doubted = {row.series_name for row, verdict in judged if verdict.disagrees}
     result = Pairing()
-    for row, verdict in judged:
-        title = row.series_name or row.item_name
-        if verdict.by_number and row.series_name in doubted:
-            verdict = _Verdict(reason=TITLE_UNCERTAIN)
-        if not verdict.new_id:
-            result.skipped.append({"item_id": row.item_id, "title": title, "reason": verdict.reason})
-            continue
-        result.pairs[row.item_id] = verdict.new_id
-        result.details.append({"item_id": row.item_id, "new_item_id": verdict.new_id, "title": title})
-        if row.series_name and row.series_name not in doubted:
-            result.series[row.series_name] = (await server.series(row.series_name))[0].id
+    verdicts: dict[str, tuple[str | None, str]] = {}
+    by_series = defaultdict(list)
+    for past in pasts:
+        if past.doubt:
+            verdicts[past.item_id] = None, past.doubt
+        elif past.is_episode:
+            by_series[plain(past.rows[0].series_name)].append(past)
+        else:
+            verdicts[past.item_id] = await _judge_film(server, past)
+    for group in by_series.values():
+        series_id, judged = await _judge_series(server, group)
+        verdicts.update(judged)
+        if series_id:
+            result.series.update({name: series_id for past in group for name in past.values("series_name")})
+
+    for past in pasts:
+        new_id, reason = verdicts[past.item_id]
+        entry = {"item_id": past.item_id, "title": past.title}
+        if new_id:
+            result.pairs[past.item_id] = new_id
+            result.details.append({**entry, "new_item_id": new_id})
+        else:
+            result.skipped.append({**entry, "reason": reason})
     return result

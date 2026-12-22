@@ -1,26 +1,14 @@
 """What the media server answers about a title: which ids are still live, which
 titles now carry a given name, and which episodes a series now holds."""
-import re
 from dataclasses import dataclass, field
 
 from services.emby.paths import item_file_name
+from services.title_evidence import Clues, plain
 
 # Emby caps the ids it accepts on one /Items call; 200 keeps us well under it.
 ID_CHUNK = 200
 # Searching by name returns near-matches too: look at a few, keep the exact one.
 SEARCH_LIMIT = 20
-
-_PUNCTUATION = re.compile(r"[^a-z0-9]+")
-
-
-def _normalised(name: str | None) -> str:
-    """A title stripped to its letters and digits.
-
-    ``Test Series`` and ``Test-Series`` are the same title under two
-    spellings: the hyphen arrives with the server's own identification, not
-    with the folder, and must not stop the pairing.
-    """
-    return _PUNCTUATION.sub("", (name or "").lower())
 
 
 async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> set[str]:
@@ -45,23 +33,21 @@ class Found:
     """A title the server holds now, with what tells it from another of the same name."""
 
     id: str
-    file_name: str
-    # 0 when the server does not say.
-    runtime_ticks: int
+    clues: Clues
     year: int | None
 
     @classmethod
     def of(cls, item: dict) -> "Found":
-        return cls(
-            str(item.get("Id")), item_file_name(item), item.get("RunTimeTicks") or 0, item.get("ProductionYear"),
-        )
+        clues = Clues.of([item.get("Name")], [item.get("RunTimeTicks")], [item_file_name(item)])
+        return cls(str(item.get("Id")), clues, item.get("ProductionYear"))
 
 
 async def _search(client, url: str, api_key: str, name: str, item_type: str) -> list[Found]:
-    """The titles whose name matches ``name``, punctuation aside.
+    """The titles whose name matches ``name``, spelling aside.
 
-    Several is no failure, but a doubt the caller has to settle: none of them is
-    better placed than the others by its name alone.
+    ``Test Series`` and ``Test-Series`` are one: the hyphen arrives with the server's own
+    identification, not with the folder. Several is no failure, but a doubt the caller has to
+    settle: none is better placed than the others by its name alone.
     """
     res = await client.get(
         f"{url}/Items",
@@ -76,11 +62,11 @@ async def _search(client, url: str, api_key: str, name: str, item_type: str) -> 
     )
     if res.status_code != 200:
         raise RuntimeError(f"search_http_{res.status_code}")
-    wanted = _normalised(name)
+    wanted = plain(name)
     return [
         Found.of(item)
         for item in (res.json() or {}).get("Items", [])
-        if _normalised(item.get("Name")) == wanted
+        if plain(item.get("Name")) == wanted
     ]
 
 
@@ -121,12 +107,11 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
             twice_numbered.add(number)
         else:
             episodes.by_number[number] = found
-        if not found.file_name:
-            continue
-        if found.file_name in episodes.by_file:
-            twice_named.add(found.file_name)
-        else:
-            episodes.by_file[found.file_name] = found
+        for file_name in found.clues.files:
+            if file_name in episodes.by_file:
+                twice_named.add(file_name)
+            else:
+                episodes.by_file[file_name] = found
     _drop_duplicates(episodes.by_number, twice_numbered)
     _drop_duplicates(episodes.by_file, twice_named)
     return episodes

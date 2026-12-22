@@ -1,18 +1,21 @@
 """Two titles can bear one name: the history of the one that left is not given to the other.
 
-Rewriting it cannot be undone, so the name of a title is only where to look. Its file or its
-runtime has to agree, and the history stays as it is whenever they do not.
+The name of a title is only where to look. What was played has to be what is there now, and
+the history stays as it is whenever that is not certain.
 """
+from unittest.mock import AsyncMock
+
 import pytest
 from sqlalchemy import select
 
 from models.healthcheck import HealthCheckResult
 from models.playback_stats import PlaybackSession
-from tests._stats_recreated_helpers import RUNTIME, _client, _episode, _movie, _run
+from tests._stats_recreated_helpers import RUNTIME, _client, _episode, _movie, _run, _title
 
 pytestmark = pytest.mark.asyncio
 
 SERIES = ({"Id": "series-new", "Name": "Test-Series", "ProductionYear": 2023},)
+SECOND = 10_000_000
 
 
 def _film(item_id="film-2021", *, file_name=None, **values):
@@ -39,8 +42,9 @@ async def _history(db) -> dict[str, tuple[str, str | None]]:
 
 
 @pytest.mark.parametrize(("play", "film"), [
-    # A remake, longer or shorter than the film it replaced.
+    # A remake, however close its length.
     ({"runtime": RUNTIME * 88 // 100}, {}),
+    ({"runtime": RUNTIME * 99 // 100}, {}),
     # As long, but the file played says which one it was.
     ({"file_name": "Test Movie (1984).mkv"}, {}),
     # Nothing to compare: imported from another tool, or a server that does not say.
@@ -48,6 +52,7 @@ async def _history(db) -> dict[str, tuple[str, str | None]]:
     ({}, {"RunTimeTicks": None}),
     # A name many files bear.
     ({"file_name": "movie.mkv", "runtime": RUNTIME // 2}, {"file_name": "movie.mkv"}),
+    ({"file_name": "movie.mkv"}, {"file_name": "movie.mkv", "RunTimeTicks": None}),
 ])
 async def test_a_film_that_left_keeps_its_history(db_session, play, film):
     out = await _relink(db_session, _movie("k1", "film-1984", **play), movies=[_film(**film)])
@@ -59,9 +64,10 @@ async def test_a_film_that_left_keeps_its_history(db_session, play, film):
 
 @pytest.mark.parametrize(("play", "film"), [
     ({}, {}),
-    ({"runtime": RUNTIME * 99 // 100}, {}),  # another copy
-    ({"file_name": "Test Movie (2021).mkv"}, {}),
-    ({"file_name": "Test.Movie.mkv"}, {"file_name": "Test.Movie.mkv", "RunTimeTicks": None}),
+    ({"runtime": RUNTIME - SECOND}, {}),
+    ({"file_name": "Test Movie (2021).mkv", "runtime": RUNTIME // 2}, {}),  # a longer cut now
+    ({"file_name": "Test Movie (2021).mkv"}, {"RunTimeTicks": None}),
+    ({"file_name": "Test.Movie.mkv"}, {"file_name": "Test.Movie.mkv"}),
 ])
 async def test_a_film_recreated_takes_its_history_back(db_session, play, film):
     out = await _relink(db_session, _movie("k1", "old", **play), movies=[_film(**film)])
@@ -70,54 +76,113 @@ async def test_a_film_recreated_takes_its_history_back(db_session, play, film):
     assert await _history(db_session) == {"k1": ("film-2021", None)}
 
 
-async def test_between_two_films_of_the_name_only_the_file_decides(db_session):
-    films = [_film(file_name="Test.Movie.mkv"), _film("film-1984", file_name="Old.Movie.mkv")]
+async def test_between_two_copies_of_a_film_only_the_file_decides(db_session):
+    films = [_film("copy-hd", file_name="Test.Movie.HD.mkv"), _film("copy-4k", file_name="Test.Movie.4K.mkv")]
     out = await _relink(
-        db_session, _movie("k1", "old-1", file_name="Old.Movie.mkv"), _movie("k2", "old-2"), movies=films,
+        db_session, _movie("k1", "old-1", file_name="Test.Movie.4K.mkv"), _movie("k2", "old-2"), movies=films,
     )
 
     assert out["skipped_titles"][0]["reason"] == "movie_not_found"
-    assert await _history(db_session) == {"k1": ("film-1984", None), "k2": ("old-2", None)}
+    assert await _history(db_session) == {"k1": ("copy-4k", None), "k2": ("old-2", None)}
+
+
+async def test_an_id_that_was_two_films_moves_to_neither(db_session):
+    """A server installed again gave the id of one film to another."""
+    out = await _relink(
+        db_session,
+        _movie("before", "4521", name="Other Movie", runtime=RUNTIME // 2), _movie("since", "4521"),
+        movies=[_film()],
+    )
+
+    assert out["skipped_titles"][0]["reason"] == "title_uncertain"
+    assert {item_id for item_id, _ in (await _history(db_session)).values()} == {"4521"}
+
+
+@pytest.mark.parametrize("before", [
+    lambda: _movie("before", "4521"),
+    lambda: _episode("before", "4521", 1, 1, series_name=None),
+    lambda: _episode("before", "4521", 1, 1, series_name="Other Series"),
+    lambda: _episode("before", "4521", 2, 1),
+], ids=["a film", "an unknown series", "another series", "another number"])
+async def test_an_id_that_was_two_titles_moves_to_neither(db_session, before):
+    out = await _relink(
+        db_session, before(), _episode("since", "4521", 1, 1), _episode("next", "old-2", 1, 2),
+        movies=[_film()],
+        episodes=[_listed("new-1", 1), _listed("new-2", 2), {**_listed("new-s2", 1), "ParentIndexNumber": 2}],
+    )
+
+    assert [title["reason"] for title in out["skipped_titles"]] == ["title_uncertain"]
+    history = await _history(db_session)
+    assert (history["before"][0], history["since"][0], history["next"][0]) == ("4521", "4521", "new-2")
 
 
 async def test_a_series_that_left_keeps_its_history_and_its_name(db_session):
-    """One episode lasts as long as that of the remake: the others tell it was chance."""
+    """The remake holds to the same length: its stories are not the same."""
     db_session.add(HealthCheckResult(
         item_id="gone", item_name="Episode 1", item_type="Episode",
         series_id="series-old", series_name="Test Series", severity="warning",
     ))
-    plays = [_episode(f"k{n}", f"old-{n}", 1, n, runtime=RUNTIME if n == 2 else RUNTIME // 2) for n in (1, 2, 3)]
-    out = await _relink(db_session, *plays, episodes=[_listed(f"new-{n}", n) for n in (1, 2, 3)])
+    plays = [_episode(f"k{n}", f"old-{n}", 1, n) for n in range(1, 25)]
+    out = await _relink(
+        db_session, *plays,
+        episodes=[_listed(f"new-{n}", n, Name=_title(n) if n < 5 else f"Another Story {n}") for n in range(1, 25)],
+    )
 
     assert (out["paired"], out["applied"], out["renamed_series"]) == (0, False, {})
     assert {title["reason"] for title in out["skipped_titles"]} == {"title_uncertain"}
-    assert await _history(db_session) == {f"k{n}": (f"old-{n}", "Test Series") for n in (1, 2, 3)}
+    assert await _history(db_session) == {f"k{n}": (f"old-{n}", "Test Series") for n in range(1, 25)}
     assert (await db_session.execute(select(HealthCheckResult.series_id))).scalar_one() == "series-old"
 
 
-async def test_the_file_still_speaks_for_an_episode_among_doubtful_ones(db_session):
+async def test_an_episode_that_differs_neither_holds_nor_splits_its_series(db_session):
+    """Its number was given to another: it stays on its id, under the name of the others."""
+    plays = [_episode(f"k{n}", f"old-{n}", 1, n) for n in range(1, 13)]
     out = await _relink(
-        db_session,
-        _episode("known", "old-1", 1, 1, file_name="Test.Series.S01E01.mkv"),
-        _episode("as-long", "old-2", 1, 2),
-        _episode("other", "old-3", 1, 3, runtime=RUNTIME // 2),
-        episodes=[_listed("new-1", 1, file_name="Test.Series.S01E01.mkv"), _listed("new-2", 2), _listed("new-3", 3)],
+        db_session, *plays,
+        episodes=[_listed(f"new-{n}", n, **({"Name": "Another Story"} if n == 3 else {})) for n in range(1, 13)],
     )
 
-    assert out["applied"] is True
+    assert (out["paired"], out["skipped"]) == (11, 1)
     assert await _history(db_session) == {
-        "known": ("new-1", "Test Series"), "as-long": ("old-2", "Test Series"), "other": ("old-3", "Test Series"),
+        f"k{n}": ("old-3" if n == 3 else f"new-{n}", "Test-Series") for n in range(1, 13)
     }
+
+
+async def test_an_episode_whose_file_was_replaced_follows_with_all_its_plays(db_session):
+    """Two runtimes under one id, whichever the library holds now."""
+    out = await _relink(
+        db_session,
+        _episode("first", "old-1", 1, 1, title="Episode 1", runtime=RUNTIME),
+        _episode("again", "old-1", 1, 1, title="Episode 1", runtime=RUNTIME // 2),
+        _episode("next", "old-2", 1, 2),
+        episodes=[_listed("new-1", 1, RunTimeTicks=RUNTIME // 2), _listed("new-2", 2)],
+    )
+
+    assert out["paired"] == 2
+    assert {item_id for item_id, _ in (await _history(db_session)).values()} == {"new-1", "new-2"}
+
+
+async def test_a_series_without_titles_is_known_by_the_runtimes_of_its_files(db_session):
+    def listing(gap):
+        return [_listed(f"new-{n}", n, Name=f"Épisode {n}", RunTimeTicks=RUNTIME + (30 * n + gap) * SECOND) for n in (1, 2, 3)]
+
+    plays = [_episode(f"k{n}", f"old-{n}", 1, n, title=f"Episode {n}", runtime=RUNTIME + 30 * n * SECOND) for n in (1, 2, 3)]
+    out = await _relink(db_session, *plays, episodes=listing(gap=5))
+    assert (out["paired"], {title["reason"] for title in out["skipped_titles"]}) == (0, {"title_uncertain"})
+
+    out = await _relink(db_session, episodes=listing(gap=0))
+    assert out["paired"] == 3
 
 
 @pytest.mark.parametrize("play", [
     {"file_name": "S01E01.mkv", "runtime": RUNTIME // 2},  # a name many files bear
-    {"file_name": "Test Series (1999) - S01E01.mkv"},
+    {"file_name": "Test Series - S01E01.mkv"},
     {"runtime": 0},
 ])
 async def test_an_episode_nothing_speaks_for_stays(db_session, play):
     out = await _relink(
-        db_session, _episode("k1", "old-1", 1, 1, **play), episodes=[_listed("new-1", 1, file_name="S01E01.mkv")],
+        db_session, _episode("k1", "old-1", 1, 1, title="Episode 1", **play),
+        episodes=[_listed("new-1", 1, file_name="S01E01.mkv")],
     )
 
     assert out["skipped_titles"][0]["reason"] == "title_uncertain"
@@ -131,3 +196,28 @@ async def test_a_series_of_more_than_five_hundred_episodes_is_read_whole(db_sess
 
     assert out["applied"] is True
     assert await _history(db_session) == {"k1": ("new-600", "Test-Series")}
+
+
+async def test_a_title_the_server_fails_on_is_asked_once_and_left_as_it_is(db_session):
+    """Every id of it would otherwise wait for its own time out."""
+    db_session.add_all([
+        *(_episode(f"k{n}", f"old-{n}", 1, n) for n in range(1, 41)),
+        _movie("film", "film-1"), _movie("film again", "film-2"),
+    ])
+    await db_session.commit()
+    before = await _history(db_session)
+    client, asked = _client(series=SERIES), []
+    answer = client.get.side_effect
+
+    async def get(url, params=None, headers=None):
+        if "/Episodes" in url or params.get("IncludeItemTypes") == "Movie":
+            asked.append(url)
+            raise TimeoutError
+        return await answer(url, params=params, headers=headers)
+
+    client.get = AsyncMock(side_effect=get)
+    out = await _run(db_session, client, apply=True)
+
+    assert len(asked) == 2
+    assert (out["skipped"], {title["reason"] for title in out["skipped_titles"]}) == (42, {"lookup_failed"})
+    assert await _history(db_session) == before

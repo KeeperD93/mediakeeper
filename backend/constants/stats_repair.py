@@ -25,8 +25,8 @@ EPISODE_NOT_FOUND: Final[str] = "episode_not_found"
 #: No single film carries that name any more — none at all, or several.
 MOVIE_NOT_FOUND: Final[str] = "movie_not_found"
 
-#: One title carries that name, but nothing proves it is the one that was played:
-#: neither its file nor its runtime is known, or one of them says otherwise.
+#: One title carries that name, but nothing proves it is the one that was played,
+#: or something says otherwise; the id may also have served two titles.
 TITLE_UNCERTAIN: Final[str] = "title_uncertain"
 
 #: The row holds neither a series name nor a title: nothing to search on.

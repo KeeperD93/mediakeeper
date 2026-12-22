@@ -7,8 +7,8 @@ reach: the same series shows up twice in the charts and the watched counters
 start over for it.
 
 The pairing leans on what a rename never changes, ``_pairing`` says how: the title
-once stripped to its letters and digits, then the name of the played file, or the
-runtime. A title whose pairing is not certain is reported and never rewritten.
+once stripped to its letters and digits, then what proves it is the same work. A
+title whose pairing is not certain is reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
@@ -19,7 +19,7 @@ periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
 
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -40,7 +40,8 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 
 async def _history_rows(db: AsyncSession) -> list:
-    """One representative row per item id in the playback history."""
+    """Everything the playback history knows of each item id: several rows for an id whose
+    file was replaced, whose title was corrected, or that some plays name better."""
     return (await db.execute(
         select(
             PlaybackSession.item_id,
@@ -49,19 +50,9 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.series_name,
             PlaybackSession.season_number,
             PlaybackSession.episode_number,
-            # Aggregated, not grouped on: the plays of one title recorded before
-            # the file name was kept have none, and must not split the group.
-            func.max(PlaybackSession.file_name).label("file_name"),
-            # Same for the runtime, which imported plays come without.
-            func.max(PlaybackSession.duration_ticks).label("runtime_ticks"),
-        ).group_by(
-            PlaybackSession.item_id,
-            PlaybackSession.item_type,
-            PlaybackSession.item_name,
-            PlaybackSession.series_name,
-            PlaybackSession.season_number,
-            PlaybackSession.episode_number,
-        )
+            PlaybackSession.file_name,
+            PlaybackSession.duration_ticks.label("runtime_ticks"),
+        ).distinct()
     )).all()
 
 
@@ -145,7 +136,7 @@ async def repair_recreated_items(
 
     client = get_internal_client()
     try:
-        alive = await _known_ids(client, url, api_key, [r.item_id for r in rows])
+        alive = await _known_ids(client, url, api_key, sorted({r.item_id for r in rows}))
     except Exception as exc:  # noqa: BLE001 -- nothing was written, say so plainly
         logger.warning("[RECREATED] could not list the live ids: %s", exc)
         return {"error": "lookup_failed"}
@@ -156,7 +147,7 @@ async def repair_recreated_items(
     names = await _renamed_series(client, url, api_key, pairing.series)
 
     result = {
-        "candidates": len(orphans),
+        "candidates": len(pairs) + len(skipped),
         "paired": len(pairs),
         "skipped": len(skipped),
         "skipped_titles": skipped[:50],

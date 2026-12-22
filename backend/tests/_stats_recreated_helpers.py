@@ -23,6 +23,11 @@ def _loose(name):
     return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
 
 
+def _title(number):
+    """The title an episode bears on both sides, unless a test says otherwise."""
+    return f"Test Story {number}"
+
+
 def _answer(payload, status=200):
     return SimpleNamespace(status_code=status, json=lambda: payload)
 
@@ -32,10 +37,12 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
 
     ``alive`` are the ids it still knows, ``series``/``movies`` what a search by
     name returns, ``episodes`` the episode list of a series, ``names`` the title
-    it reports for a series id. What it lists lasts ``RUNTIME`` by default.
+    it reports for a series id. What it lists lasts ``RUNTIME`` by default, and an
+    episode bears the title of its number.
     """
     names = names or {}
-    movies, episodes = ([{"RunTimeTicks": RUNTIME, **item} for item in items] for items in (movies, episodes))
+    movies = [{"RunTimeTicks": RUNTIME, **item} for item in movies]
+    episodes = [{"RunTimeTicks": RUNTIME, "Name": _title(item["IndexNumber"]), **item} for item in episodes]
 
     async def get(endpoint, params=None, headers=None):
         params = params or {}
@@ -62,7 +69,9 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
     return SimpleNamespace(get=AsyncMock(side_effect=get))
 
 
-def _episode(session_key, item_id, season, number, series_name="Test Series", file_name=None, runtime=RUNTIME):
+def _episode(
+    session_key, item_id, season, number, series_name="Test Series", file_name=None, runtime=RUNTIME, title=None,
+):
     """One play of an episode. ``file_name`` is None on the plays recorded before
     the collector kept it, ``runtime`` 0 on those imported from another tool."""
     return PlaybackSession(
@@ -70,7 +79,7 @@ def _episode(session_key, item_id, season, number, series_name="Test Series", fi
         user_id="u1",
         user_name="User One",
         item_id=item_id,
-        item_name=f"Episode {number}",
+        item_name=title or _title(number),
         item_type="Episode",
         series_name=series_name,
         season_number=season,
