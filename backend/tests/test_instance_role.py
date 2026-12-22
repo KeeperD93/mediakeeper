@@ -18,7 +18,12 @@ from sqlalchemy.pool import StaticPool
 
 from constants.env_vars import MK_INSTANCE_ROLE
 from constants.notifications import NOTIF_REQUEST_AVAILABLE
-from core.instance_role import instance_role, is_production_instance, may_reach_outside, unattended_work
+from core.instance_role import (
+    instance_role,
+    is_production_instance,
+    may_reach_outside,
+    unattended_work,
+)
 from core.security import hash_password
 from models.base import Base
 from models.portal.event import MKNotification
