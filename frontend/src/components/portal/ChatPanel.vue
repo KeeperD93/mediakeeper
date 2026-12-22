@@ -34,9 +34,7 @@
         <div class="pt-chat-meta">
           <span class="pt-chat-date">{{ formatMeta(msg.created_at) }}</span>
           <span class="pt-chat-pseudo">
-            {{
-              msg.user_deleted ? $t('portal.chatDeletedUser') : msg.user_name || '#' + msg.user_id
-            }}
+            {{ msg.user_deleted ? $t('portal.chatDeletedUser') : chatAuthorName(msg) }}
             <StaffBadge :badge="msg.badge" />
           </span>
         </div>
@@ -117,6 +115,7 @@ import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { Flag, FlagOff, Send, Smile, Trash2, X } from 'lucide-vue-next'
 import StaffBadge from '@/components/common/StaffBadge.vue'
 import { CHAT_EMOJIS } from '@/constants/chatEmojis'
+import { chatAuthorName } from '@/utils/portal/chatAuthor'
 
 import '@/assets/styles/portal/chat-panel.css'
 

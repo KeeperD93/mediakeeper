@@ -13,12 +13,9 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import notifications as notifs
 from services.portal._display_name import public_display_name
+from services.portal._pseudo_words import PSEUDO_LANGUAGES
 from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.admin_users_constants import ROLE_ADMIN
-
-# A member who has not picked a name shows a provisional one, which each viewer
-# reads in their own language: either form is them.
-_NAME_LANGUAGES = ("fr", "en")
 
 
 def _fold(text: str) -> str:
@@ -57,7 +54,8 @@ async def _names_shown(db: AsyncSession, author_id: int) -> dict[str, set[int]]:
     )
     names: dict[str, set[int]] = {}
     for user_id, display_name, must_set, told in rows:
-        for lang in _NAME_LANGUAGES:
+        # A provisional name reads in the language of each viewer: either form is them.
+        for lang in PSEUDO_LANGUAGES:
             name = _fold(public_display_name(display_name, must_set, user_id, lang))
             if name:
                 names.setdefault(name, set()).update({user_id} if told else ())

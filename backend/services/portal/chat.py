@@ -15,7 +15,7 @@ from services.portal import strip_tags_and_trim
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 from services.portal.chat_mentions import mark_mentions_read, tell_the_named
 from services.portal.chat_mutes import is_muted
-from services.portal.chat_presenters import chat_authors, serialize_message
+from services.portal.chat_presenters import ChatAuthor, chat_authors, serialize_message
 
 logger = logging.getLogger("mediakeeper.portal.chat")
 
@@ -195,14 +195,14 @@ async def send_message(
     # Eagerly resolve the author's display name and badge so the websocket
     # broadcast already carries them — clients don't have to do a second
     # lookup per message.
-    name, badge = (await chat_authors(db, [user_id], lang))[user_id]
+    author = (await chat_authors(db, [user_id], lang))[user_id]
     async with notifs.best_effort(db, "a chat mention"):
-        await tell_the_named(db, msg, author_name=name, may_read=user_can_access_room)
+        await tell_the_named(db, msg, author_name=author.user_name, may_read=user_can_access_room)
     await db.commit()
     await db.refresh(msg)
     return {
         "success": True,
-        "message": serialize_message(msg, user_name=name, badge=badge),
+        "message": serialize_message(msg, *author),
     }
 
 
@@ -241,7 +241,7 @@ async def get_messages(
         db, (m.user_id for m in raw if m.user_id is not None), lang
     )
     items = [
-        serialize_message(m, *authors.get(m.user_id, (None, None))) for m in raw
+        serialize_message(m, *authors.get(m.user_id, ChatAuthor())) for m in raw
     ]
     return build_cursor_response(items, total, limit)
 
