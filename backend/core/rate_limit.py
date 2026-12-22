@@ -82,8 +82,8 @@ _GENERAL_LIMIT = next(iter(limiter._default_limits[0]))
 # slowapi counts by path, where ``/rooms/1``, ``/rooms/01`` and ``/rooms/+1`` differ: a
 # route with a number in its path takes ``shared_limit`` and a fixed scope instead.
 
-# For the admin routes a screen calls once per selected item, back to back: a season
-# to rename or a batch of duplicates to delete passes the default long before its end.
+# For the admin routes a screen calls back to back, for each selected item or few of
+# them: a season to rename, or thousands of duplicates sent by twenties, passes the default.
 PER_ITEM_LIMIT = "3600/minute"
 
 

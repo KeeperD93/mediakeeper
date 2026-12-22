@@ -46,7 +46,8 @@ class DeleteCopiesRequest(BaseModel):
 
 
 @router.post("/delete")
-async def delete_copies(req: DeleteCopiesRequest, _: User = Depends(get_current_user)):
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = Depends(get_current_user)):
     """Delete copies one by one, each only if another version of the title remains.
 
     One result per copy, in the order received: ``success`` or an ``error`` code."""

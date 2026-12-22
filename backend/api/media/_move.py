@@ -63,8 +63,7 @@ async def move_cat(req: MoveCatRequest, _: User = Depends(get_current_user)):
 
 
 @router.post("/delete")
-@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def delete(req: DeleteRequest, request: Request, _: User = Depends(get_current_user)):
+async def delete(req: DeleteRequest, _: User = Depends(get_current_user)):
     logger.info("[DELETE] %s", req.path)
     result = await delete_file(req.path)
     _raise_if_hard_fail(result)
