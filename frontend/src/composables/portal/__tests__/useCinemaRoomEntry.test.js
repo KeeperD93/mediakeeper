@@ -234,6 +234,22 @@ describe('the door of the cinema room', () => {
     expect(entry.event.value.id).toBe(3)
   })
 
+  it('puts nobody out of it either in a full room, where they follow without a seat', async () => {
+    answers['/rooms/3/enter'] = [refusal(400, 'room_full'), refusal(400, 'event_ended')]
+    await arrive()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(turnedAway).not.toHaveBeenCalled()
+    expect(entry.event.value.id).toBe(3)
+    expect(calls('/enter')).toBe(2)
+  })
+
+  it('shows the visitor of a full room out of a cancelled event', async () => {
+    answers['/rooms/3/enter'] = [refusal(400, 'room_full'), refusal(400, 'event_cancelled')]
+    await arrive()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(turnedAway.mock.calls).toEqual([['event_cancelled']])
+  })
+
   it('turns away once, whatever the heartbeats refused together', async () => {
     await arrive()
     const refused = []

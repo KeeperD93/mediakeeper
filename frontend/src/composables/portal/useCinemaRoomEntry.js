@@ -113,6 +113,8 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
       if (!hasSeat) tryAgainLater()
     } catch (err) {
       if (gone) return
+      // Whoever follows without a seat stays too: the time limit only ends their wait.
+      if (full.value && err.message === EVENT_ERROR.ENDED) return
       if (TURNED_AWAY[err.message]) return turnAway(err.message)
       console.error('[useCinemaRoomEntry.enter]', err)
       if (event.value) tryAgainLater()
