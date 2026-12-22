@@ -383,46 +383,6 @@ async def get_media_detail(media_type: str, tmdb_id: int, db: AsyncSession | Non
         return {"error": "tmdb_detail_failed"}
 
 
-async def get_media_details(
-    db: AsyncSession,
-    tmdb_id: int,
-    media_type: str,
-) -> dict | None:
-    """Fetch the TMDB-canonical metadata used by the achievements runner.
-
-    Distinct from :func:`get_media_detail` (singular) which is the
-    UI-facing detail page — this variant skips the ``language`` param
-    so the response carries the neutral ``original_language`` field.
-
-    Returns ``{"original_language": str | None}`` on success, or ``None``
-    on any failure (no key, network error, unknown ``media_type``). The
-    short timeout keeps a slow TMDB instance from stalling the sync.
-    """
-    if media_type not in TMDB_MEDIA_TYPES:
-        return None
-    api_key = await _get_tmdb_key(db)
-    if not api_key:
-        return None
-    try:
-        client = get_external_client()
-        res = await client.get(
-            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
-            headers=_tmdb_headers_sync(api_key),
-            timeout=5.0,
-        )
-        if res.status_code != 200:
-            logger.warning(
-                "[tmdb] get_media_details: HTTP %s for %s/%s",
-                res.status_code, media_type, tmdb_id,
-            )
-            return None
-        data = res.json()
-        return {"original_language": data.get("original_language") or None}
-    except Exception:
-        logger.exception("[tmdb] get_media_details %s/%s failed", media_type, tmdb_id)
-        return None
-
-
 async def get_meta_cached(
     tmdb_id: int,
     media_type: str,

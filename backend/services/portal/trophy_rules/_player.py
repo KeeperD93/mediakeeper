@@ -72,6 +72,8 @@ class Title(NamedTuple):
     production_year: int | None
     original_language: str | None
     date_created: datetime | None
+    # The TMDB collection of a film, ``None`` as well while TMDB has not been asked.
+    collection_id: int | None
 
 
 class OtherPlay(NamedTuple):

@@ -29,6 +29,9 @@ async def _upsert_index(
     )
     entry = result.scalar_one_or_none()
     if entry:
+        if entry.tmdb_id != tmdb_id:
+            # Identified again: what TMDB said was about another title.
+            entry.collection_id = entry.enriched_at = None
         entry.tmdb_id = tmdb_id
         entry.media_type = media_type
         entry.title = title

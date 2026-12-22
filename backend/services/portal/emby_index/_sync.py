@@ -9,8 +9,9 @@ from core.datetimes import to_utc
 from core.http_client import get_internal_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.settings import get_active_media_source
-from services.tmdb import _get_tmdb_key, get_media_details
+from services.tmdb import _get_tmdb_key
 
+from ._enrich import enrich_index
 from ._index_ops import _upsert_index
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
 
@@ -57,13 +58,6 @@ def _parse_emby_date_created(value: object) -> datetime | None:
     return to_utc(parsed)
 
 
-# Cap TMDB language fetches per sync run. The enrichment is best-effort
-# — anything the cap defers will be picked up next time the sync is
-# triggered. Keeps a fresh install from blasting hundreds of requests
-# at TMDB on the first crawl.
-MAX_TMDB_LANG_FETCHES_PER_SYNC = 250
-
-
 async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = None) -> dict:
     """
     Fetch Emby library items and store their TMDB IDs.
@@ -75,7 +69,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
     ``recent_limit`` switches to the cheap "recently added" mode: only the N
     newest items per type are fetched (``SortBy=DateCreated``) and neither the
-    orphan purge nor the language enrichment runs — both need the full library
+    orphan purge nor the TMDB enrichment runs — both need the full library
     view. Meant to run every few minutes so freshly-added content shows up
     fast; the periodic full scan handles removals and enrichment.
 
@@ -95,7 +89,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
     client = get_internal_client()
     headers = {"X-Emby-Token": api_key}
-    counters = {"tmdb": 0, "imdb": 0, "search": 0, "skipped": 0, "lang_enriched": 0}
+    counters = {"tmdb": 0, "imdb": 0, "search": 0, "skipped": 0}
     # Track seen ids per media_type so a category that returns zero items
     # (Emby quirk, permission issue) can never trigger a wipe of the
     # other category's index rows.
@@ -207,52 +201,16 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
             res = await db.execute(delete(EmbyTmdbIndex).where(EmbyTmdbIndex.id.in_(chunk)))
             purged += res.rowcount or 0
 
-    # ── Lazy enrichment: original_language from TMDB ────────────────────
-    # Only rows with a resolved tmdb_id but no cached language yet.
-    # Capped per-run to keep the sync bounded; remaining rows resume next time.
     if recent_limit is None and tmdb_key:
-        missing = (await db.execute(
-            select(EmbyTmdbIndex.id, EmbyTmdbIndex.tmdb_id, EmbyTmdbIndex.media_type)
-            .where(EmbyTmdbIndex.original_language.is_(None))
-            .limit(MAX_TMDB_LANG_FETCHES_PER_SYNC + 1)
-        )).all()
-        cap_hit = len(missing) > MAX_TMDB_LANG_FETCHES_PER_SYNC
-        for row in missing[:MAX_TMDB_LANG_FETCHES_PER_SYNC]:
-            try:
-                details = await get_media_details(db, row.tmdb_id, row.media_type)
-            except Exception as e:  # noqa: S110 -- best-effort; never block sync on TMDB
-                logger.debug(
-                    "[EMBY_INDEX] lang fetch failed for %s/%s: %s",
-                    row.media_type, row.tmdb_id, e,
-                )
-                continue
-            if not details:
-                continue
-            lang = details.get("original_language")
-            if not lang:
-                continue
-            await db.execute(
-                EmbyTmdbIndex.__table__.update()
-                .where(
-                    EmbyTmdbIndex.id == row.id,
-                    EmbyTmdbIndex.original_language.is_(None),
-                )
-                .values(original_language=lang[:2].lower())
-            )
-            counters["lang_enriched"] += 1
-        if cap_hit:
-            logger.warning(
-                "[EMBY_INDEX] TMDB lang enrichment hit cap (%s); remaining rows resume next sync",
-                MAX_TMDB_LANG_FETCHES_PER_SYNC,
-            )
+        counters |= await enrich_index(db, tmdb_key)
 
     await db.commit()
     synced = counters["tmdb"] + counters["imdb"] + counters["search"]
     mode = "Recent sync" if recent_limit else "Sync"
     logger.info(
         "[EMBY_INDEX] %s done: %s synced (tmdb=%s, imdb=%s, search=%s), "
-        "%s skipped, %s purged, lang_enriched=%s",
+        "%s skipped, %s purged",
         mode, synced, counters["tmdb"], counters["imdb"], counters["search"],
-        counters["skipped"], purged, counters["lang_enriched"],
+        counters["skipped"], purged,
     )
     return {"synced": synced, "skipped": counters["skipped"], "purged": purged, **counters}

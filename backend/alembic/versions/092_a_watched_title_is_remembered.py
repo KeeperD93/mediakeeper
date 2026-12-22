@@ -1,4 +1,4 @@
-"""A play remembers its series by its id, and an imported one how long its title lasts
+"""What a watched title is, remembered: its series, its length, its collection
 
 An episode only kept the name of its series, which a rename moves and two series
 can share: nothing could tell for sure which episodes belong together. The plays
@@ -9,8 +9,12 @@ and not how long the title lasts, so nothing tells whether it was watched to the
 end. ``runtime_ticks`` holds that length, read from the media server. It stays
 apart from ``duration_ticks``, whose 0 is how every screen tells an imported play.
 
-Nullable with no backfill: only the media server knows, and a migration cannot
-depend on it. The periodic library pass fills them in for the plays already here.
+The index of the library learns the TMDB collection a film is part of, and when
+TMDB answered: a film of no collection is not one still to ask about. A series has
+no collection, so one whose language is known has nothing left to ask.
+
+Nullable with no backfill beyond that: only the media server and TMDB know, and a
+migration cannot depend on them. The periodic passes fill in what is already here.
 
 Revision ID: 092_a_watched_title_is_remembered
 Revises: 090_a_title_can_be_marked_adult_by_hand
@@ -31,6 +35,8 @@ def _new_columns() -> list[tuple[str, sa.Column]]:
         ("playback_sessions", sa.Column("series_id", sa.String(length=100), nullable=True)),
         ("playback_sessions", sa.Column("runtime_ticks", sa.BigInteger(), nullable=True)),
         ("playback_completions", sa.Column("series_id", sa.String(length=100), nullable=True)),
+        ("emby_tmdb_index", sa.Column("collection_id", sa.Integer(), nullable=True)),
+        ("emby_tmdb_index", sa.Column("enriched_at", sa.DateTime(timezone=True), nullable=True)),
     ]
 
 
@@ -43,6 +49,10 @@ def upgrade() -> None:
     for table, column in _new_columns():
         if not _has_column(table, column.name):
             op.add_column(table, column)
+    op.execute(
+        "UPDATE emby_tmdb_index SET enriched_at = CURRENT_TIMESTAMP "
+        "WHERE media_type = 'tv' AND original_language IS NOT NULL"
+    )
 
 
 def downgrade() -> None:

@@ -170,10 +170,11 @@ async def _plays(asked: _Asked) -> dict:
 async def _titles(asked: _Asked) -> dict:
     rows = (await asked.db.execute(select(
         EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.production_year,
-        EmbyTmdbIndex.original_language, EmbyTmdbIndex.date_created,
+        EmbyTmdbIndex.original_language, EmbyTmdbIndex.date_created, EmbyTmdbIndex.collection_id,
     ).where(EmbyTmdbIndex.emby_item_id.in_(select(PlaybackSession.item_id).where(asked.played))))).all()
     return {"titles": {
-        item_id: Title(year, language, to_utc(created)) for item_id, year, language, created in rows
+        item_id: Title(year, language, to_utc(created), collection)
+        for item_id, year, language, created, collection in rows
     }}
 
 

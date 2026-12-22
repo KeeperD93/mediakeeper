@@ -1,4 +1,4 @@
-"""Migration 092: what the plays now remember of their titles.
+"""Migration 092: what is now remembered of a watched title.
 
 The database is built from the current models, which already hold everything:
 the round trip downgrade → upgrade is what proves the migration adds it back.
@@ -14,6 +14,7 @@ PREVIOUS = "090_a_title_can_be_marked_adult_by_hand"
 ADDED = {
     "playback_sessions": {"series_id", "runtime_ticks"},
     "playback_completions": {"series_id"},
+    "emby_tmdb_index": {"collection_id", "enriched_at"},
 }
 
 
@@ -56,3 +57,19 @@ def test_the_plays_already_recorded_are_untouched(alembic_db):
             "SELECT series_name, duration_ticks, series_id, runtime_ticks FROM playback_sessions"
         )).one()
     assert tuple(play) == ("Test Series", 0, None, None)
+
+
+def test_only_the_films_and_the_unknown_are_left_to_ask_about(alembic_db):
+    cfg, engine = alembic_db
+    command.downgrade(cfg, PREVIOUS)
+    with engine.begin() as conn:
+        conn.execute(sa.text(
+            "INSERT INTO emby_tmdb_index (emby_item_id, tmdb_id, media_type, original_language) VALUES "
+            "('film', 1, 'movie', 'fr'), ('series', 2, 'tv', 'en'), ('new-series', 3, 'tv', NULL)"
+        ))
+
+    command.upgrade(cfg, REVISION)
+
+    with engine.connect() as conn:
+        left = conn.execute(sa.text("SELECT emby_item_id FROM emby_tmdb_index WHERE enriched_at IS NULL")).scalars()
+        assert set(left) == {"film", "new-series"}
