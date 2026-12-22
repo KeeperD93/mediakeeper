@@ -136,6 +136,7 @@ import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
 import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
 import TitleViewers from '@/components/portal/detail/viewers/TitleViewers.vue'
+import { formatRuntime } from '@/utils/format'
 import { formatCountry, formatLanguage } from '@/utils/formatIntlLabel'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { safeHref } from '@/utils/safeUrl'
@@ -171,13 +172,7 @@ const tmdbPct = computed(() => {
   return v ? Math.round(v * 10) : 0
 })
 
-const runtimeLabel = computed(() => {
-  const r = props.media.runtime
-  if (!r) return ''
-  const h = Math.floor(r / 60)
-  const m = r % 60
-  return h > 0 ? `${h}h${m > 0 ? m : ''}` : `${m}min`
-})
+const runtimeLabel = computed(() => formatRuntime(props.media.runtime))
 
 const languageLabel = computed(() => formatLanguage(props.media.original_language, locale.value))
 const countryLabel = computed(() => formatCountry(props.media.country_codes?.[0], locale.value))

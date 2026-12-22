@@ -83,3 +83,14 @@ describe('DetailHero status ribbon', () => {
     expect(ribbon(withPoster({})).exists()).toBe(false)
   })
 })
+
+describe('DetailHero runtime', () => {
+  it.each([
+    [128, '• 2h08'],
+    [120, '• 2h'],
+    [45, '• 45min'],
+  ])('writes %i minutes « %s »', (runtime, label) => {
+    const w = mountHero({ media: { title: 'Film', media_type: 'movie', runtime } })
+    expect(w.find('.vmd2-facts').text()).toBe(label)
+  })
+})
