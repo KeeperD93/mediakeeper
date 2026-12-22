@@ -11,7 +11,8 @@ type Moments = Sequence[datetime | None]
 class Progress:
     """One moment per step, so a value and the date of a threshold can never disagree.
 
-    ``None`` stands for a step whose date nothing kept. ``record`` serves a value that can
+    ``None`` stands for a step whose date is not known for certain: a date close to the true one
+    would stay for good once written. ``record`` serves a value that can
     fall back, like a run of days: the moment each length was first reached, for a tier to
     stay earned once the run is over. Left empty, only today's value counts.
     """
@@ -22,6 +23,16 @@ class Progress:
     @property
     def value(self) -> int:
         return len(self.steps)
+
+    def undated(self) -> "Progress":
+        return Progress((None,) * len(self.steps), (None,) * len(self.record))
+
+    def known_until(self, doubt: datetime) -> "Progress":
+        """Without the dates after ``doubt``, when something unknown may have counted."""
+        return Progress(*(
+            [moment if moment and moment <= doubt else None for moment in moments]
+            for moments in (self.steps, self.record)
+        ))
 
     def toward(self, threshold: int) -> int:
         """The progress to store for a tier: the best run when it reached it, else today's value."""
@@ -40,11 +51,9 @@ class Progress:
 
 
 def in_order(moments: Iterable[datetime | None]) -> list[datetime | None]:
-    """Oldest first, the unknown dates last."""
-    known, unknown = [], []
-    for moment in moments:
-        (unknown if moment is None else known).append(moment)
-    return sorted(known) + unknown
+    """Oldest first. One unknown date could come anywhere, and then none has a certain place."""
+    moments = list(moments)
+    return [None] * len(moments) if None in moments else sorted(moments)
 
 
 def once(moments: Iterable[datetime | None], steps: int = 1) -> Progress:

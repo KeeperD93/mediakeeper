@@ -9,10 +9,9 @@ from services.instance_time import to_local, zone_is_chosen
 from services.portal.play_streak import current_run, record_days
 from services.portal.watch_days import watch_days
 
-from ._player import Need, Player, Rule
+from ._player import MOVIE, Need, Player, Rule
 from ._progress import Progress, once
 from ._titles import genres_of
-from ._viewing import MOVIE
 
 _FRIDAY, _SATURDAY, _SUNDAY = 4, 5, 6
 _HORROR_GENRES = frozenset({"horror", "horreur"})

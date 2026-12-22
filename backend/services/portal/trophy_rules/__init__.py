@@ -5,7 +5,7 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 
   - ``_progress``   the answer: a value and the date of each step
   - ``_player``     the question: everything known of one player, and ``Rule``
-  - ``_load``, ``_counters``   the database side of it, read only
+  - ``_load``, ``_counters``, ``_lists``   the database side of it, read only
   - ``_registry``   ``RULES``, and the order they are asked in
   - ``_viewing``    films, series and episodes started; ``_series`` whole seasons and series
   - ``_titles``     year, language, genres, library and picture of a title

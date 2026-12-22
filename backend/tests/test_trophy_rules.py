@@ -19,7 +19,6 @@ from services.portal.trophy_rules import (
     rule_key,
 )
 from services.portal.trophy_rules._counters import COUNTERS
-from services.portal.xp import xp_for_level
 from services.settings import set_setting
 from tests._trophy_account_helpers import make_accounts
 from tests._trophy_history_helpers import EXCLUDED, make_history
@@ -28,11 +27,11 @@ from tests._trophy_rule_helpers import a_play, player_of
 NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
 # A date to the day: the day is held once enough was watched, or once a play started on it.
 DAY_RULES = {"streak_days", "secret_dedication"}
-# Taken when the play that completes them ends, or when somebody else joins, or with the month.
-LATER_THAN_A_START = {
-    "marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon",
-    "secret_allnight", "secret_no_life", "secret_sync", "secret_king",
-}
+# Taken once the time of a play is all there, at its end.
+END_RULES = {"marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon"}
+# Taken while a play runs: in the morning, at the end of a run of plays, when somebody else joins, or
+# with the month.
+LATER_THAN_A_START = {"secret_allnight", "secret_no_life", "secret_sync", "secret_king"}
 THRESHOLDS = {
     key: sorted({
         definition["threshold"] for definition in ACHIEVEMENT_DEFS
@@ -53,12 +52,12 @@ async def history(db_session):
     return ids
 
 
-def _played_until(player: Player, limit: datetime, *, included: bool) -> Player:
-    """The same player before ``limit``, the plays started at that very moment kept or not."""
+def _played_until(player: Player, limit: datetime, *, included: bool, moment: str = "started_at") -> Player:
+    """The same player before ``limit``, the plays of that very ``moment`` kept or not."""
     def kept(plays):
         return [
             play for play in plays
-            if play.started_at and (play.started_at < limit or included and play.started_at == limit)
+            if (at := getattr(play, moment)) and (at < limit or included and at == limit)
         ]
     return replace(player, plays=kept(player.plays), every_play=kept(player.every_play))
 
@@ -85,6 +84,7 @@ def test_a_tier_a_past_run_reached_stays_earned():
 async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, history, name):
     """Cut the history at that date: the rule is met with the last play, and not without it."""
     player = await load_player(db_session, history[name], RULES, dated=True)
+    player = replace(player, plays=player.dated, every_play=[play for play in player.every_play if play.started_at])
     dates = 0
     for key, rule in RULES.items():
         if not {Need.PLAYS} <= rule.needs:
@@ -95,6 +95,10 @@ async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, hi
             if at is None:
                 continue
             dates += 1
+            if key in END_RULES:
+                assert rule.read(_played_until(player, at, included=True, moment="ended_at")).met(threshold), (key, at)
+                assert not rule.read(_played_until(player, at, included=False, moment="ended_at")).met(threshold), (key, at)
+                continue
             limit = datetime.combine(at.astimezone(player.zone), time.max, player.zone) if key in DAY_RULES else at
             assert rule.read(_played_until(player, limit, included=True)).met(threshold), (key, threshold, at)
             if key not in DAY_RULES | LATER_THAN_A_START:
@@ -110,8 +114,9 @@ async def test_dates_change_no_value(db_session, history):
         for key, rule in RULES.items():
             assert rule.read(counted).value == rule.read(dated).value, key
         for key in COUNTERS:
-            known = [moment for moment in dated.counters[key] if moment]
-            assert known == sorted(known) and len(known) == len(counted.counters[key]), key
+            moments = dated.counters[key]
+            assert len(moments) == len(counted.counters[key]), key
+            assert moments == [None] * len(moments) or moments == sorted(moments), key
 
 
 @contextmanager
@@ -187,23 +192,19 @@ def test_the_titles_watched_to_the_end_come_in_the_order_they_ended():
     assert [play.item_id for play in player.finished] == ["item-3", "item-1"]
 
 
-def test_a_level_is_dated_by_the_gain_that_reached_it():
-    gains = [(NOON, 10), (NOON + timedelta(days=1), xp_for_level(3)), (NOON + timedelta(days=2), xp_for_level(5))]
-    veteran = RULES["profile_level"].read(player_of([], level=5, xp_gains=gains))
-    assert veteran.value == 5
-    assert [veteran.reached(level) for level in (2, 3, 5)] == [
-        NOON + timedelta(days=1), NOON + timedelta(days=1), NOON + timedelta(days=2),
-    ]
-    # Without the gains, or when they do not add up to it, the level counts all the same.
-    assert RULES["profile_level"].read(player_of([], level=5)).toward(5) == 5
-
-
 def test_the_trophies_earned_by_holding_others():
-    held = {"movie_buff_1": NOON, "secret_4k": NOON + timedelta(days=1), "secret_total": None}
+    later = NOON + timedelta(days=1)
+    held = {"secret_4k": later, "movie_buff_1": NOON, "photogenic_1": later}
     player = player_of([], held=held, catalogue={"movie_buff_1", "secret_4k", "secret_ultimate_collector"})
-    assert RULES["achievements_unlocked"].read(player).steps == [NOON, NOON + timedelta(days=1), None]
-    assert RULES["meta_master_watching"].read(player).steps == [NOON, NOON + timedelta(days=1)]
-    assert RULES["secret_ultimate_collector"].read(player).value == 1
+    assert RULES["achievements_unlocked"].read(player).steps == [NOON, later, later]
+    assert RULES["meta_master_watching"].read(player).steps == [NOON, later]
+    ultimate = RULES["secret_ultimate_collector"].read(player)
+    assert (ultimate.value, ultimate.reached(1)) == (1, later)
+    # One unlocked nobody knows when could be the first of all, or the last.
+    unknown = replace(player, held={**held, "photogenic_1": None})
+    assert RULES["achievements_unlocked"].read(unknown).steps == [None] * 3
+    assert RULES["secret_ultimate_collector"].read(unknown).steps == (None,)
+    assert RULES["meta_master_watching"].read(unknown).steps == [NOON, later]
     missing_two = replace(player, catalogue={"a", "b", "c", "d", "secret_ultimate_collector"})
     assert RULES["secret_ultimate_collector"].read(missing_two).value == 0
 

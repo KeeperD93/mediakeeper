@@ -68,13 +68,16 @@ def butterfly(player: Player) -> Progress:
 
 
 def explorer(player: Player) -> Progress:
-    """A play in every library of the server, or in any at all while none is known."""
+    """A play in every library of the server, or in any at all while none is known.
+
+    Not dated: nothing says which libraries there were by then.
+    """
     left = set(player.libraries)
     for play in player.plays:
         library = _normalize_library_name(play.library_name)
         left.discard(library)
         if library and not left:
-            return once([play.started_at])
+            return once([None])
     return Progress()
 
 

@@ -29,6 +29,7 @@ from core.datetimes import to_utc
 from services.instance_time import to_local
 
 __all__ = [
+    "NO_LIFE_WINDOW",
     "OPEN_SESSION_FALLBACK",
     "all_night_end",
     "day_in_two_days_end",

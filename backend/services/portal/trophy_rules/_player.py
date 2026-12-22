@@ -17,6 +17,9 @@ from ._progress import Moments, Progress
 
 type Month = tuple[int, int]
 
+MOVIE = "Movie"
+EPISODE = "Episode"
+
 
 def month_end(month: Month, zone: tzinfo) -> datetime:
     """The first moment after ``month`` on the clock of ``zone``."""
@@ -128,7 +131,8 @@ class Player:
     has_picture: bool = False
     wears_title: bool = False
     level: int = 0
-    # ``(moment, xp)`` of every gain, oldest first: only what dates a level.
+    xp: int = 0
+    # ``(moment, xp)`` of every gain, oldest first. They date a level when they add up to ``xp``.
     xp_gains: Sequence[tuple[datetime, int]] = ()
     # Trophies held, with the date of each, and every trophy that can be earned.
     held: Mapping[str, datetime | None] = field(default_factory=dict)
@@ -142,6 +146,18 @@ class Player:
         """
         title = self.titles.get(play.item_id)
         return None if title is None or title.removed else title
+
+    @cached_property
+    def has_undated_plays(self) -> bool:
+        return any(play.started_at is None for play in self.every_play)
+
+    @cached_property
+    def lost_title_at(self) -> datetime | None:
+        """When a film the library no longer holds was first played: what the rules on the titles
+        now find in a later play, they may have found in that one."""
+        return next((
+            play.started_at for play in self.every_play if play.item_type == MOVIE and self.title_of(play) is None
+        ), None)
 
     @cached_property
     def dated(self) -> list[Play]:
@@ -178,7 +194,16 @@ class Need(Enum):
 
 @dataclass(frozen=True)
 class Rule:
-    read: Callable[[Player], Progress]
+    judge: Callable[[Player], Progress]
     needs: frozenset[Need] = frozenset({Need.PLAYS})
     # Reads what the player holds at its turn, with what the same check has just given.
     at_its_turn: bool = False
+
+    def read(self, player: Player) -> Progress:
+        progress = self.judge(player)
+        # A play without a start may have come first, or last: no step then has a certain date.
+        if Need.PLAYS in self.needs and player.has_undated_plays:
+            return progress.undated()
+        if Need.TITLES in self.needs and player.lost_title_at:
+            return progress.known_until(player.lost_title_at)
+        return progress

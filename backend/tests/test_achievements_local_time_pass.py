@@ -137,7 +137,7 @@ async def test_a_rule_that_breaks_costs_the_others_nothing(db_session, monkeypat
     def read_fails(_player):
         raise RuntimeError("Test read failure")
 
-    monkeypatch.setitem(RULES, "secret_lonely", replace(RULES["secret_lonely"], read=read_fails))
+    monkeypatch.setitem(RULES, "secret_lonely", replace(RULES["secret_lonely"], judge=read_fails))
     with caplog.at_level(logging.ERROR, logger="mediakeeper.portal.achievements"):
         unlocks = await check_all_achievements(db_session, alice.id)
 

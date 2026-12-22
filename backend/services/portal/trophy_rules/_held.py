@@ -20,10 +20,12 @@ def collector(player: Player) -> Progress:
 
 
 def veteran(player: Player) -> Progress:
-    """The level, each one dated from the gains when they are there."""
+    """The level. Its dates come from the gains, as long as they explain all of the XP: some can be
+    older than the ledger, or have left it, and nothing says when it counted."""
     reached = [None] * player.level
+    gains = player.xp_gains if sum(xp for _, xp in player.xp_gains) == player.xp else ()
     total, level = 0, MIN_LEVEL
-    for moment, xp in player.xp_gains:
+    for moment, xp in gains:
         total += xp
         while level < min(player.level, level_from_xp(total)):
             reached[level] = moment

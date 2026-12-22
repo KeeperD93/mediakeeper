@@ -24,7 +24,7 @@ from services.portal.monthly_ranking import contested_ranks, finished_month_rank
 from services.portal.playback_owner import single_holder_ids
 from services.portal.streak_pauses import load_paused_days
 
-from ._counters import COUNTERS, load_counter
+from ._counters import COUNTERS, count_counters, date_counters
 from ._player import Break, Need, OtherPlay, Others, Play, Player, Title
 from ._registry import RULES
 
@@ -66,7 +66,7 @@ async def load_player(
     """What the rules ``keys`` need of this player, ``None`` when no play can be theirs.
 
     ``dated`` also reads the moments a check has no use for: when each request was made, each
-    message sent, each level reached. Trophies held and the catalogue are the caller's to add.
+    list shared, each level reached. Trophies held and the catalogue are the caller's to add.
     """
     played = await _build_playback_user_filter(db, user_id)
     if played is None:
@@ -217,10 +217,8 @@ async def _libraries(asked: _Asked) -> dict:
 
 
 async def _counters(asked: _Asked) -> dict:
-    return {"counters": {
-        key: await load_counter(asked.db, key, asked.user_id, dated=asked.dated)
-        for key in asked.keys if key in COUNTERS
-    }}
+    load = date_counters if asked.dated else count_counters
+    return {"counters": await load(asked.db, asked.user_id, [key for key in asked.keys if key in COUNTERS])}
 
 
 async def _podiums(asked: _Asked) -> dict:
@@ -230,7 +228,8 @@ async def _podiums(asked: _Asked) -> dict:
 async def _profile(asked: _Asked) -> dict:
     # An uploaded picture only: the one of the media server is synced, not chosen.
     row = (await asked.db.execute(select(
-        UserProfile.avatar_custom_path, UserProfile.selected_title, UserProfile.created_at, UserProfile.level,
+        UserProfile.avatar_custom_path, UserProfile.selected_title, UserProfile.created_at,
+        UserProfile.level, UserProfile.xp,
     ).where(UserProfile.user_id == asked.user_id))).one()
     gains = (await asked.db.execute(
         select(XpLedger.created_at, XpLedger.xp).where(XpLedger.user_id == asked.user_id)
@@ -241,6 +240,7 @@ async def _profile(asked: _Asked) -> dict:
         "wears_title": row.selected_title is not None,
         "joined_at": to_utc(row.created_at),
         "level": row.level,
+        "xp": row.xp,
         "xp_gains": [(to_utc(moment), xp) for moment, xp in gains],
     }
 

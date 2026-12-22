@@ -94,7 +94,8 @@ def king(player: Player) -> Progress:
     month = king_month(leaders, own_keys)
     if month is None:
         return Progress()
-    return once([min(month_end(month, player.zone), player.now)], steps=KING_REQUIRED_CONSECUTIVE_MONTHS)
+    finished = month_end(month, player.zone)
+    return once([finished if finished <= player.now else None], steps=KING_REQUIRED_CONSECUTIVE_MONTHS)
 
 
 _WITH_OTHERS = frozenset({Need.PLAYS, Need.OTHERS})

@@ -1,7 +1,8 @@
 """What a player did beside watching, read as moments: requests, messages, evenings, lists."""
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from datetime import timedelta
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, String, and_, case, cast, func, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.requests import ACCEPTED_REQUEST_STATUSES
@@ -9,18 +10,20 @@ from core.datetimes import to_utc
 from models.portal.chat import ChatMessage
 from models.portal.event import EventStatus, MKEvent, MKEventInvitation
 from models.portal.request import MediaRequest
-from models.portal.social import (
-    PRIVACY_COLLABORATIVE,
-    PRIVACY_PUBLIC_READONLY,
-    UserList,
-    UserListItem,
-)
+from models.portal.social import UserList, UserListItem
 from models.portal.ticket import Ticket
 from models.portal.xp_ledger import XpLedger
+from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 
+from ._lists import SHARED, list_moments
 from ._progress import Moments, in_order
 
+REQUESTS = "requests_created"
+ACCEPTED_REQUESTS = "requests_approved"
+EVENINGS = "events_created"
+SHARED_LISTS = "lists_public_created"
 FULLEST_LIST = "lists_max_items"
+_ROOM_OPENS_BEFORE = timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
 
 
 def _evenings(user_id: int) -> Select:
@@ -37,61 +40,89 @@ def _evenings(user_id: int) -> Select:
         )
         .exists()
     )
-    return select(MKEvent.scheduled_at).where(
+    return select(MKEvent.scheduled_at, MKEvent.room_opened_at).where(
         MKEvent.creator_user_id == user_id,
         MKEvent.status != EventStatus.CANCELLED.value,
         a_guest_took_a_seat,
     )
 
 
-# One row per step, holding its moment. A request counts from the day it was made, accepted or
-# not: nothing keeps the day it was accepted.
+# One row per step, holding its moment, or nothing when it is not known for certain. Evenings and
+# lists are only counted here, and dated apart.
 _STEPS: dict[str, Callable[[int], Select]] = {
-    "requests_created": lambda user_id: select(MediaRequest.created_at).where(MediaRequest.user_id == user_id),
-    "requests_approved": lambda user_id: select(MediaRequest.created_at).where(
-        MediaRequest.user_id == user_id, MediaRequest.status.in_(ACCEPTED_REQUEST_STATUSES),
-    ),
-    "chat_messages": lambda user_id: select(ChatMessage.created_at).where(ChatMessage.user_id == user_id),
+    REQUESTS: lambda user_id: select(MediaRequest.created_at).where(MediaRequest.user_id == user_id),
+    # Nothing keeps the day a request was accepted, except when it was at once.
+    ACCEPTED_REQUESTS: lambda user_id: select(
+        case((and_(MediaRequest.auto_approved.is_(True), MediaRequest.retry_count == 0), MediaRequest.created_at)),
+    ).where(MediaRequest.user_id == user_id, MediaRequest.status.in_(ACCEPTED_REQUEST_STATUSES)),
+    # Erased as they get old: the first one there is not the first one sent.
+    "chat_messages": lambda user_id: select(null().label("unknown")).where(ChatMessage.user_id == user_id),
     "tickets_created": lambda user_id: select(Ticket.created_at).where(Ticket.user_id == user_id),
-    "events_created": _evenings,
+    EVENINGS: _evenings,
     # The openings of the Surprise overlay, which its endpoint records in the ledger.
     "surprise_used": lambda user_id: select(XpLedger.created_at).where(
         XpLedger.user_id == user_id, XpLedger.action == "surprise_used",
     ),
-    "lists_public_created": lambda user_id: select(UserList.created_at).where(
-        UserList.user_id == user_id,
-        UserList.is_deleted.is_(False),
-        UserList.privacy.in_((PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE)),
+    SHARED_LISTS: lambda user_id: select(UserList.id).where(
+        UserList.user_id == user_id, UserList.is_deleted.is_(False), UserList.privacy.in_(SHARED),
     ),
 }
 COUNTERS = (*_STEPS, FULLEST_LIST)
 
 
-async def load_counter(db: AsyncSession, key: str, user_id: int, *, dated: bool) -> Moments:
-    """One moment per step. Without ``dated`` they are only counted, which is all a check needs."""
-    if key == FULLEST_LIST:
-        return await _fullest_list(db, user_id, dated=dated)
-    steps = _STEPS[key](user_id)
-    if dated:
-        return in_order(to_utc(moment) for moment in (await db.execute(steps)).scalars())
-    return (None,) * (await db.scalar(select(func.count()).select_from(steps.subquery())) or 0)
+async def count_counters(db: AsyncSession, user_id: int, keys: Collection[str]) -> dict[str, Moments]:
+    """As many undated steps as each counter holds: all a check needs."""
+    return {
+        key: (None,) * (
+            await _fullest_list(db, user_id) if key == FULLEST_LIST
+            else await db.scalar(select(func.count()).select_from(_STEPS[key](user_id).subquery())) or 0
+        )
+        for key in keys
+    }
 
 
-async def _fullest_list(db: AsyncSession, user_id: int, *, dated: bool) -> Moments:
+async def date_counters(db: AsyncSession, user_id: int, keys: Collection[str]) -> dict[str, Moments]:
+    """One moment per step."""
+    moments = {
+        key: in_order(to_utc(moment) for moment in (await db.execute(_STEPS[key](user_id))).scalars())
+        for key in keys if key not in (EVENINGS, SHARED_LISTS, FULLEST_LIST)
+    }
+    if EVENINGS in keys:
+        moments[EVENINGS] = await _evening_moments(db, user_id)
+    if not moments.keys().isdisjoint((REQUESTS, ACCEPTED_REQUESTS)) and await _lost_a_request(db, user_id):
+        moments |= {key: [None] * len(moments[key]) for key in (REQUESTS, ACCEPTED_REQUESTS) if key in keys}
+    if not {SHARED_LISTS, FULLEST_LIST}.isdisjoint(keys):
+        shared, fullest = await list_moments(db, user_id)
+        moments |= {key: found for key, found in ((SHARED_LISTS, shared), (FULLEST_LIST, fullest)) if key in keys}
+    return moments
+
+
+async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
+    """The opening of each room. An evening moved after that keeps the guests it had seated:
+    nothing says which of its dates they came to."""
+    evenings = (await db.execute(_evenings(user_id))).all()
+    return in_order(
+        to_utc(opened) if opened and to_utc(planned) - to_utc(opened) <= _ROOM_OPENS_BEFORE else None
+        for planned, opened in evenings
+    )
+
+
+async def _lost_a_request(db: AsyncSession, user_id: int) -> bool:
+    """Whether an admin deleted one for good. It counted in its time, and only its XP still says so."""
+    return await db.scalar(
+        select(XpLedger.id).where(
+            XpLedger.user_id == user_id, XpLedger.action == "request_created",
+            XpLedger.reference.not_in(select(cast(MediaRequest.id, String)).where(MediaRequest.user_id == user_id)),
+        ).limit(1)
+    ) is not None
+
+
+async def _fullest_list(db: AsyncSession, user_id: int) -> int:
     """The most items one list holds, whatever its privacy: the curation, not the sharing."""
-    items = (
-        select(UserListItem.list_id, UserListItem.added_at)
+    sizes = (
+        select(func.count().label("size")).select_from(UserListItem)
         .join(UserList, UserList.id == UserListItem.list_id)
         .where(UserList.user_id == user_id, UserList.is_deleted.is_(False))
+        .group_by(UserListItem.list_id).subquery()
     )
-    if not dated:
-        held = items.subquery()
-        sizes = select(func.count().label("size")).select_from(held).group_by(held.c.list_id).subquery()
-        return (None,) * (await db.scalar(select(func.max(sizes.c.size))) or 0)
-    sizes_so_far: dict[int, int] = {}
-    fullest = []
-    for list_id, added_at in (await db.execute(items.order_by(UserListItem.added_at, UserListItem.id))).all():
-        sizes_so_far[list_id] = sizes_so_far.get(list_id, 0) + 1
-        if sizes_so_far[list_id] > len(fullest):
-            fullest.append(to_utc(added_at))
-    return fullest
+    return await db.scalar(select(func.max(sizes.c.size))) or 0

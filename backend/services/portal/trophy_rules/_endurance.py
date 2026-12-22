@@ -1,8 +1,11 @@
 """Trophies of time spent watching: in all, in a day, in one sitting, through a night."""
 from collections.abc import Iterable
 from datetime import datetime
+from itertools import pairwise
+from operator import itemgetter
 
 from services.portal.playback_algorithms import (
+    NO_LIFE_WINDOW,
     all_night_end,
     day_in_two_days_end,
     session_spans,
@@ -20,21 +23,36 @@ _ULTRAMARATHON_HOURS = 24
 
 
 def _end(play: Play) -> datetime | None:
-    return play.ended_at or play.started_at
+    if play.ended_at is None or play.started_at is None:
+        return None
+    return max(play.started_at, play.ended_at)
+
+
+def _as_they_ended(plays: Iterable[Play]) -> list[tuple[int, datetime | None]]:
+    """The seconds of each play with the moment they surely all counted, its end, in that order.
+
+    A play that never closed may have counted any time from its start: no moment after it is known.
+    """
+    counted = [play for play in plays if play.counted_seconds]
+    never_closed = [play.started_at for play in counted if play.started_at and play.ended_at is None]
+    doubt = min(never_closed, default=None)
+    ended = sorted(((_end(play), play.counted_seconds) for play in counted if _end(play)), key=itemgetter(0))
+    dated = [(seconds, end if doubt is None or end <= doubt else None) for end, seconds in ended]
+    return dated + [(play.counted_seconds, None) for play in counted if not _end(play)]
 
 
 def total_hours(player: Player) -> Progress:
     """One step per hour watched, taken at the end of the play that completes it."""
-    hours, seconds = [], 0
-    for play in player.plays:
-        seconds += play.counted_seconds
-        hours += [_end(play)] * (seconds // _HOUR - len(hours))
+    hours, total = [], 0
+    for seconds, end in _as_they_ended(player.plays):
+        total += seconds
+        hours += [end] * (total // _HOUR - len(hours))
     return Progress(hours)
 
 
 def _hours_in(plays: Iterable[Play], hours: int) -> list[datetime | None]:
     """When ``plays`` add up to ``hours``, if they ever do."""
-    return adds_up_to(((play.counted_seconds, _end(play)) for play in plays), hours * _HOUR)
+    return adds_up_to(_as_they_ended(plays), hours * _HOUR)
 
 
 def marathon_days(player: Player) -> Progress:
@@ -62,20 +80,34 @@ def ultramarathon(player: Player) -> Progress:
     return _one_sitting(player, _ULTRAMARATHON_HOURS)
 
 
-def _spans(player: Player) -> list[tuple[datetime, datetime]]:
-    return session_spans((play.started_at, play.ended_at) for play in player.every_play)
+def _spans(plays: Iterable[Play]) -> list[tuple[datetime, datetime]]:
+    return session_spans((play.started_at, play.ended_at) for play in plays)
+
+
+def _closed(player: Player) -> list[tuple[datetime, datetime]]:
+    """Without the plays that never closed: they are given an end, which is no date."""
+    return _spans(play for play in player.every_play if play.ended_at)
 
 
 def all_nighter(player: Player) -> Progress:
     """Plays in a chain from ten in the evening to six in the morning, excluded titles included."""
-    end = all_night_end(_spans(player), player.zone)
-    return Progress() if end is None else once([end])
+    end = all_night_end(_spans(player.every_play), player.zone)
+    if end is None:
+        return Progress()
+    return once([end if all_night_end(_closed(player), player.zone) == end else None])
 
 
 def no_life(player: Player) -> Progress:
     """A day of plays within two days, by the clock, excluded titles included."""
-    end = day_in_two_days_end(_spans(player))
-    return Progress() if end is None else once([end])
+    end = day_in_two_days_end(_spans(player.every_play))
+    if end is None:
+        return Progress()
+    closed = _closed(player)
+    last = max((start for start, until in closed if until == end), default=end)
+    around = [span for span in closed if last - NO_LIFE_WINDOW <= span[0] < end]
+    # Side by side, plays do not add up in the order they started: the last one is not the moment.
+    one_by_one = all(until <= start for (_, until), (start, _) in pairwise(around))
+    return once([end if one_by_one and day_in_two_days_end(around) == end else None])
 
 
 RULES = {

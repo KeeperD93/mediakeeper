@@ -3,11 +3,8 @@ from bisect import bisect_left
 from collections import Counter, deque
 from datetime import date, datetime, timedelta
 
-from ._player import Need, Play, Player, Rule
+from ._player import EPISODE, MOVIE, Need, Play, Player, Rule
 from ._progress import Progress, first_times, in_order, nth_times, once
-
-MOVIE = "Movie"
-EPISODE = "Episode"
 
 _REWATCHED_PLAYS = 5
 _NOSTALGIA_DAYS = 180
