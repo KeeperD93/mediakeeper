@@ -118,7 +118,9 @@ async def release_device(
     )
     if holder is None or holder == unless_held_by:
         return None
-    await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == endpoint))
+    # Of this account alone: another one may take the address over meanwhile.
+    if not await forget_device(db, holder, endpoint=endpoint):
+        return None
     keys = await read_keys(db)
     return account_mark(keys, holder) if keys else None
 
