@@ -2,6 +2,7 @@
 becomes of the copies an older version left behind."""
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -13,6 +14,7 @@ from models.settings import Setting
 from services.portal import help as help_service
 from services.portal import help_seed
 from services.portal.help_content import HELP_SEED
+from services.settings import get_setting, set_setting
 
 ENTRY = next(e for e in HELP_SEED if e["slug"] == "le-calendrier-et-les-evenements")
 SLUG, TITLE, BODY = ENTRY["slug"], ENTRY["fr"]["title"], ENTRY["fr"]["body_html"]
@@ -137,6 +139,22 @@ async def test_a_spare_taken_out_of_the_trash_stays_out(db_session):
     first, spare = await _named(db_session)
     assert spare.deleted_at is None
     assert first.slug == SLUG
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", "null", "[", "{}", '"x"', "[]", "[1]"])
+async def test_a_damaged_memory_neither_stops_the_start_nor_sorts_the_copies_again(db_session, value):
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", BODY), (SLUG, BODY))
+    await help_seed.ensure_seed(db_session)
+    _, spare = await _named(db_session)
+    await help_service.restore(db_session, spare)
+    await set_setting(db_session, HELP_STARTERS_GIVEN_SETTING, value)
+
+    assert await help_seed.ensure_seed(db_session) == 0
+
+    assert [a.deleted_at for a in await _named(db_session)] == [None, None]
+    given = json.loads(await get_setting(db_session, HELP_STARTERS_GIVEN_SETTING))
+    assert set(given) == help_seed.STARTER_SLUGS
 
 
 @pytest.mark.asyncio

@@ -16,13 +16,14 @@ from constants.portal_content import (
     HELP_STARTERS_GIVEN_SETTING,
 )
 from models.portal.help import HelpArticle, HelpArticleTranslation
+from models.settings import Setting
 from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import (
     resolve_unique_slug,
     sanitize_html,
     seeded_as_is,
 )
-from services.settings import get_setting, set_setting
+from services.settings import set_setting
 
 logger = logging.getLogger("mediakeeper.portal.help")
 
@@ -105,19 +106,39 @@ async def _give_address_back(
     return True
 
 
+async def _given_starters(db: AsyncSession) -> set[str] | None:
+    """Slugs of the starter articles already given, None before the first count. An
+    unreadable list counts as empty: what is missing is given again, no copy is sorted
+    out a second time."""
+    row = (await db.execute(
+        select(Setting.value).where(Setting.key == HELP_STARTERS_GIVEN_SETTING)
+    )).first()
+    if row is None:
+        return None
+    try:
+        slugs = json.loads(row.value or "[]")
+    except ValueError:
+        slugs = None
+    if not isinstance(slugs, list):
+        logger.warning("[HELP] Unreadable list of the starter articles given, counted again")
+        return set()
+    return {slug for slug in slugs if isinstance(slug, str)}
+
+
 async def ensure_seed(db: AsyncSession) -> int:
     """Create the starter articles this instance never had, and give each copy of a
     starter article the languages it lacks while its French text is untouched. One the
     admin removed for good stays removed. Never rewrites a translation: an article the
     admin edited, or put in the trash, stays as it is. Returns the number of articles
     created."""
-    given = set(json.loads(await get_setting(db, HELP_STARTERS_GIVEN_SETTING) or "[]"))
+    known = await _given_starters(db)
+    given = known or set()
     created = 0
     changed = False
     for entry in HELP_SEED:
         copies = await _starter_copies(db, entry)
         if copies:
-            changed |= await _give_address_back(db, entry, copies, first_pass=not given)
+            changed |= await _give_address_back(db, entry, copies, first_pass=known is None)
         elif entry["slug"] in given:
             continue
         else:
