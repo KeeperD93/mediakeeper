@@ -12,7 +12,7 @@ from services.tmdb import _get_tmdb_key
 from ._enrich import enrich_index
 from ._index_ops import _upsert_index
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
-from ._purge import purge_removed
+from ._purge import purge_removed, recall_returned
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
 
@@ -177,6 +177,8 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
         except Exception as e:
             logger.error("[EMBY_INDEX] Error syncing %s: %s", item_type, e)
+
+    await recall_returned(db)
 
     # Scoped per media type, and only after a listing both complete and not empty:
     # a quiet category never wipes the other.

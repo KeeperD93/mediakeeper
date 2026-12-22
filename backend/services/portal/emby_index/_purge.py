@@ -1,7 +1,8 @@
-"""Titles that left the library: out of the index, and remembered apart when somebody watched them."""
+"""Titles that left the library: out of the index, and remembered apart when somebody watched them,
+until they come back."""
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -55,3 +56,27 @@ async def _remember_watched(db: AsyncSession, index_ids: list[int]) -> None:
             if value is not None or not same_title:
                 setattr(removed, field, value)
     await db.flush()
+
+
+async def recall_returned(db: AsyncSession) -> None:
+    """Give a title back in the library what was kept of it, unless it is identified as another one.
+
+    TMDB is not asked again, and nothing remembers as removed what is there.
+    """
+    returned = (await db.execute(
+        select(EmbyTmdbIndex, RemovedTitle)
+        .join(RemovedTitle, and_(
+            RemovedTitle.emby_item_id == EmbyTmdbIndex.emby_item_id,
+            RemovedTitle.tmdb_id == EmbyTmdbIndex.tmdb_id,
+            RemovedTitle.media_type == EmbyTmdbIndex.media_type,
+        ))
+        .execution_options(populate_existing=True)
+    )).all()
+    for title, kept in returned:
+        if title.original_language is None:
+            title.original_language = kept.original_language
+        if title.enriched_at is None:
+            title.collection_id, title.enriched_at = kept.collection_id, kept.enriched_at
+    back = [kept.id for _, kept in returned]
+    for start in range(0, len(back), _CHUNK):
+        await db.execute(delete(RemovedTitle).where(RemovedTitle.id.in_(back[start:start + _CHUNK])))

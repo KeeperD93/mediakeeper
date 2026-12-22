@@ -19,7 +19,7 @@ from services.portal.emby_index import (
     is_available_on_emby,
     sync_emby_tmdb_index,
 )
-from services.portal.emby_index._purge import purge_removed
+from services.portal.emby_index._purge import purge_removed, recall_returned
 from services.portal.trophy_rules import RULES, load_player
 from tests._portal_profile_helpers import make_portal_user
 
@@ -109,9 +109,10 @@ async def test_a_title_removed_twice_keeps_the_most_known_of_it(db_session):
     assert (kept.tmdb_id, kept.original_language, kept.collection_id) == (2, None, None)
 
 
-@pytest.mark.asyncio
-async def test_a_full_scan_remembers_and_a_broken_one_removes_nothing(db_session, monkeypatch):
-    listed = {"Movie": [{"Id": "still-here", "Name": "Test Movie", "ProviderIds": {"Tmdb": "3"}}], "Series": []}
+@pytest.fixture
+def emby(monkeypatch):
+    """A media server listing the films it is told to, and no series."""
+    listed = {"Movie": [], "Series": []}
 
     async def get(_url, params=None, **_kwargs):
         found = listed[params["IncludeItemTypes"]]
@@ -121,6 +122,52 @@ async def test_a_full_scan_remembers_and_a_broken_one_removes_nothing(db_session
     monkeypatch.setattr(_sync, "get_active_media_source", AsyncMock(
         return_value={"source": "emby", "url": "http://emby.test", "api_key": "k"},
     ))
+    return lambda **films: listed.update(Movie=[
+        {"Id": item_id, "Name": "Test Movie", "ProviderIds": {"Tmdb": str(tmdb_id)}} for item_id, tmdb_id in films.items()
+    ])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recent_limit", [None, 50])
+async def test_a_title_that_comes_back_takes_what_was_kept_of_it(db_session, emby, recent_limit):
+    """A disk unplugged for one scan: TMDB is not asked again about the whole library."""
+    db_session.add_all([_title("seen", 1), _title("changed", 2), _title("known", 4, original_language="en")])
+    db_session.add_all([_play("seen"), _play("changed"), _play("known")])
+    await db_session.commit()
+    emby(other=3)
+    await sync_emby_tmdb_index(db_session)
+    assert set(await _removed(db_session)) == {"seen", "changed", "known"}
+
+    emby(other=3, seen=1, changed=9)
+    await sync_emby_tmdb_index(db_session, recent_limit=recent_limit)
+
+    back = {row.emby_item_id: row for row in (await db_session.execute(
+        select(EmbyTmdbIndex).execution_options(populate_existing=True)
+    )).scalars()}
+    assert (back["seen"].original_language, back["seen"].collection_id, to_utc(back["seen"].enriched_at)) == ("fr", 77, ADDED)
+    # Under the same id but identified as another title: nothing of it is taken.
+    assert (back["changed"].original_language, back["changed"].collection_id, back["changed"].enriched_at) == (None, None, None)
+    assert set(await _removed(db_session)) == {"changed", "known"}
+
+
+@pytest.mark.asyncio
+async def test_a_title_that_comes_back_keeps_what_was_learnt_since(db_session):
+    db_session.add_all([
+        _title("seen", 1, original_language="ja", collection_id=None),
+        RemovedTitle(emby_item_id="seen", tmdb_id=1, media_type="movie", original_language="fr", collection_id=77),
+    ])
+    await db_session.commit()
+    await recall_returned(db_session)
+    await db_session.commit()
+
+    title = (await db_session.execute(select(EmbyTmdbIndex).execution_options(populate_existing=True))).scalar_one()
+    assert (title.original_language, title.collection_id) == ("ja", None)
+    assert await _removed(db_session) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_full_scan_remembers_and_a_broken_one_removes_nothing(db_session, emby):
+    emby(**{"still-here": 3})
     db_session.add_all([
         _title("seen", 1), _title("still-here", 3), _title("show", 4, "tv"), _play("seen"), _play("episode-1", "show"),
     ])
