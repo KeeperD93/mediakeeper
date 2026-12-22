@@ -5,7 +5,7 @@ from pathlib import Path
 from services.path_config import holds_backup_dir
 
 from ._claims import claim, in_use, is_claimed
-from ._io import _force_delete, _name_taken
+from ._io import _force_delete, _is_link, _name_taken
 from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
@@ -122,7 +122,7 @@ def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) ->
     if target.is_dir():
         return "folder_not_replaced"
     # Nor does a folder take the place of a file: no single step does both.
-    if name_taken and src.is_dir():
+    if name_taken and src.is_dir() and not _is_link(src):
         return "destination_exists"
     # A link and what it leads to: one replaced by the other, both would be gone.
     if target.exists() and src.exists() and target.samefile(src):

@@ -1509,6 +1509,7 @@
       "already_in_folder": "Cet élément est déjà dans ce dossier.",
       "item_busy": "Une autre opération est en cours sur cet élément ou son dossier : réessayez quand elle sera finie.",
       "folder_not_replaced": "Un dossier porte déjà ce nom à cet endroit : un dossier entier n'est jamais remplacé.",
+      "link_over_file": "Un raccourci ne prend jamais la place d'un vrai fichier : rien n'a été remplacé.",
       "merge_kept_same_names": "Certains fichiers existent dans les deux dossiers : rien n'a été écrasé, ils sont restés dans le dossier d'origine.",
       "destination_exists_merge_failed": "Un dossier porte déjà ce nom et la fusion a échoué : vérifiez le contenu des deux dossiers.",
       "self_merge_refused": "Ce nom désigne déjà le même fichier ou dossier : rien n'a été renommé.",

@@ -1509,6 +1509,7 @@
       "already_in_folder": "This item is already in this folder.",
       "item_busy": "Another operation is under way on this item or its folder: try again once it is over.",
       "folder_not_replaced": "A folder already has this name in this place: a whole folder is never replaced.",
+      "link_over_file": "A shortcut never takes the place of a real file: nothing was replaced.",
       "merge_kept_same_names": "Some files exist in both folders: nothing was overwritten, they stayed in the original folder.",
       "destination_exists_merge_failed": "A folder already has this name and the merge failed: check the contents of both folders.",
       "self_merge_refused": "This name already points to the same file or folder: nothing was renamed.",

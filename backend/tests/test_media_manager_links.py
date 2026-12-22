@@ -98,6 +98,36 @@ async def test_moving_a_folder_link_moves_the_link_alone(root, original):
     assert moved.is_symlink() or moved.is_junction()
 
 
+@pytest.mark.parametrize("apart", [False, True], ids=["one volume", "two volumes"])
+@pytest.mark.parametrize("alive", [False, True], ids=["dead", "alive"])
+async def test_a_link_never_takes_the_place_of_a_real_file(root, original, monkeypatch, alive, apart):
+    """A link leading nowhere would leave nothing at all; one that leads somewhere, a shortcut for a film."""
+    write_file(root / "Movies" / "Test Show", "only copy")
+    link = root / "Series" / "Test Show"
+    if not alive:
+        original.rename(root / "Downloads" / "Renamed")
+    if apart:
+        rename = os.replace
+
+        def between_volumes(src, dst):
+            if Path(src) == link:
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            rename(src, dst)
+
+        monkeypatch.setattr(os, "replace", between_volumes)
+        # Stands for the link Windows refuses to make: the real one is only made elsewhere.
+        if os.name == "nt":
+            monkeypatch.setattr(os, "symlink", lambda _aim, at: link_folder(at, root / "Downloads"))
+    before = files_left(root)
+
+    result = await media_manager.move_file_overwrite(str(link), str(root / "Movies"))
+
+    assert result == {"error": "link_over_file"}
+    assert files_left(root) == before
+    assert os.path.lexists(link)
+    assert os.listdir(root / "Movies") == ["Test Show"]
+
+
 async def test_renaming_a_folder_link_renames_the_link_alone(root, original):
     result = await media_manager.apply_rename(str(root / "Series" / "Test Show"), "Test Show (2020)")
 

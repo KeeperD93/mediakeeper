@@ -58,6 +58,9 @@ def _aimed_from(src: Path, folder: Path) -> str | None:
 
 def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
     """Rename at once: ``target`` is the old one or the new one, never half of either."""
+    # A link holds nothing: the file it replaced would be nowhere.
+    if replace and _is_link(src) and _name_taken(target) and not _is_link(target):
+        raise MoveStopped("link_over_file")
     if not replace and _name_taken(target):
         raise MoveStopped("destination_exists")
     os.replace(src, target)
