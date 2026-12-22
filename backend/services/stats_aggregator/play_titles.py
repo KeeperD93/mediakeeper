@@ -7,7 +7,9 @@ time played and nothing else, so nothing tells whether such a play went to the e
 What is written stays for good, as only what is missing is ever asked about. So a title is
 believed when the server holds it under that very id and it is still the one played: an id
 counts from one on a server installed again, and the name of a series is no proof, since a
-remake bears the name of the one it replaced. Whatever is in doubt stays empty.
+remake bears the name of the one it replaced. Whatever is in doubt stays empty. A title the
+server recreated is not for here either: ``recreated`` runs just before, and moves the plays it
+proves to be of a series onto its id.
 
 One question answers both for a whole batch of titles, with the periodic library-cache pass.
 No XP and no trophy comes out of it: the length stays apart from ``duration_ticks``, and no play
@@ -15,21 +17,17 @@ is declared watched to the end.
 """
 import logging
 import time
-import unicodedata
 from collections.abc import Iterable, Mapping
 
 from sqlalchemy import Row, and_, bindparam, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import (
-    IMPORTED_SESSION_KEY_PREFIXES,
-    TICKS_PER_SECOND,
-    WATCH_ITEM_TYPES,
-)
+from constants.playback import IMPORTED_SESSION_KEY_PREFIXES, WATCH_ITEM_TYPES
 from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from services.settings import get_active_media_source
+from services.title_evidence import Clues, plain, same_runtime
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -118,12 +116,8 @@ class _Server:
 
 
 def _same_name(said: str | None, held: str | None) -> bool:
-    """Case, accents and punctuation aside, in any alphabet. Two empty names are no match."""
-    said, held = (
-        "".join(char for char in unicodedata.normalize("NFKD", (name or "").casefold()) if char.isalnum())
-        for name in (said, held)
-    )
-    return bool(said) and said == held
+    """Two empty names are no match."""
+    return plain(said) != "" and plain(said) == plain(held)
 
 
 def _same_numbers(play: Row, title: Mapping) -> bool:
@@ -147,8 +141,8 @@ def _is_the_one_played(play: Row, title: Mapping) -> bool:
     if _same_name(play.series_name, title.get("SeriesName")):
         return True
     # A series renamed since: the same place in it, and the same length.
-    length = title.get("RunTimeTicks") or 0
-    return _same_numbers(play, title) and 0 < length and abs((play.duration_ticks or 0) - length) <= TICKS_PER_SECOND
+    played, held = (Clues.of(runtimes=[ticks]) for ticks in (play.duration_ticks, title.get("RunTimeTicks")))
+    return _same_numbers(play, title) and same_runtime(played, held)
 
 
 async def _length(play: Row, title: Mapping, server: _Server) -> int | None:
