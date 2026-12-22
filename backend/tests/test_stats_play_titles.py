@@ -14,6 +14,7 @@ from tests._play_titles_helpers import (
     EPISODE,
     HOUR,
     TICK,
+    a_known_film,
     a_server,
     an_episode,
     an_import,
@@ -54,12 +55,13 @@ async def test_only_an_imported_play_learns_how_long_its_title_lasts(db_session)
         an_import("opened", "MOVIE-1", seconds=0),
         an_import("song", "SONG-1", item_type="Audio"),
         an_import("collected", "MOVIE-1", session_key="collected"),
-        an_import("unknown", "MOVIE-2"),
+        an_import("unknown", "MOVIE-2", item_name="Test Movie"),
+        a_known_film("MOVIE-1"), a_known_film("MOVIE-2", "Test Movie", 2),
     ])
     await db_session.commit()
     server = a_server([
         {"Id": "MOVIE-1", "Type": "Movie", "Name": "An Episode", "RunTimeTicks": 2 * HOUR},
-        {"Id": "MOVIE-2", "Type": "Movie", "Name": "An episode"},
+        {"Id": "MOVIE-2", "Type": "Movie", "Name": "Test Movie"},
         {"Id": "SONG-1", "Type": "Audio", "Name": "An episode", "RunTimeTicks": HOUR},
     ])
 
@@ -75,6 +77,7 @@ async def test_only_an_imported_play_learns_how_long_its_title_lasts(db_session)
 async def test_every_imported_title_learns_its_length_in_one_pass(db_session):
     """Several are written at once, and what comes after them is still reached."""
     db_session.add_all([an_import(f"film-{n}", f"MOVIE-{n}", item_name=f"Test Movie {n}") for n in range(3)])
+    db_session.add_all([a_known_film(f"MOVIE-{n}", f"Test Movie {n}", n) for n in range(3)])
     await db_session.commit()
 
     result = await repair(db_session, a_server([
@@ -110,7 +113,7 @@ async def test_what_is_written_is_looked_up_by_the_index_of_the_items(db_session
 @pytest.mark.asyncio
 async def test_a_length_changes_nothing_a_player_sees_or_earns(db_session):
     """No XP, no trophy, no title counted as watched, and the screens still see an imported play."""
-    db_session.add(an_import("film", "MOVIE-1", seconds=2 * 3600))
+    db_session.add_all([an_import("film", "MOVIE-1", seconds=2 * 3600), a_known_film("MOVIE-1")])
     await db_session.commit()
 
     await repair(db_session, a_server([{"Id": "MOVIE-1", "Type": "Movie", "Name": "An episode", "RunTimeTicks": 2 * HOUR}]))

@@ -9,9 +9,9 @@ believed when the server holds it under that very id and it is still the one pla
 counts from one on a server installed again, and lands on another episode, often of the series
 next to it. The name of a series is no proof, since a remake bears the name of the one it
 replaced: the episode itself has to be the same. Whatever is in doubt stays empty, and is asked
-about again. An import says nothing of a film but its name: one that another film bears tells
-nothing. A title the server recreated is not for here either: ``recreated`` runs just before, and
-moves the plays it proves to be of a series onto its id.
+about again. An import says nothing of a film but its name: the title index has to know that film,
+and no other under the same name. A title the server recreated is not for here either:
+``recreated`` runs just before, and moves the plays it proves to be of a series onto its id.
 
 One question answers both for a whole batch of titles, with the periodic library-cache pass.
 No XP and no trophy comes out of it: the length stays apart from ``duration_ticks``, and no play
@@ -140,22 +140,28 @@ def _is_the_episode(play: Row, episode: Mapping, *, same_series: bool) -> bool:
     return in_place and (titled is None if same_series else bool(titled))
 
 
-async def _shared_film_names(db: AsyncSession) -> set[str]:
-    """The names two different films bear, one gone from the library included."""
+async def _films_by_name_alone(db: AsyncSession) -> dict[str, str]:
+    """The films of the library whose name is enough to tell them, by id: no other bears it, one
+    gone from the library included."""
+    names: dict[str, str] = {}
     films: dict[str, set[int]] = defaultdict(set)
-    for model in (EmbyTmdbIndex, RemovedTitle):
-        for name, tmdb_id in await db.execute(select(model.title, model.tmdb_id).where(model.media_type == "movie")):
+    for model in (RemovedTitle, EmbyTmdbIndex):
+        for item_id, name, tmdb_id in await db.execute(
+            select(model.emby_item_id, model.title, model.tmdb_id).where(model.media_type == "movie"),
+        ):
             films[plain(name)].add(tmdb_id)
-    return {name for name, tmdb_ids in films.items() if len(tmdb_ids) > 1}
+            if model is EmbyTmdbIndex:
+                names[item_id] = plain(name)
+    return {item_id: name for item_id, name in names.items() if len(films[name]) == 1}
 
 
-async def _described(play: Row, title: Mapping, server: _Server, shared_names: set[str]) -> tuple[str, int]:
+async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[str, str]) -> tuple[str, int]:
     """The series and the length of what was played, each empty when in doubt: ``title`` is what
     the server holds under that id today."""
     if play.item_type != _EPISODE:
         known = (
             title.get("Type") == play.item_type and _same_name(play.item_name, title.get("Name"))
-            and plain(play.item_name) not in shared_names
+            and films.get(play.item_id) == plain(play.item_name)
         )
         return "", (title.get("RunTimeTicks") or 0) if known else 0
     if title.get("Type") == _SERIES:
@@ -242,7 +248,7 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             *_SAID, _WITHOUT_SERIES.label("no_series"), _WITHOUT_LENGTH.label("no_length"),
         ).where(or_(_WITHOUT_SERIES, _WITHOUT_LENGTH)).distinct()
     )).all()
-    shared_names = await _shared_film_names(db) if any(play.no_length for play in plays) else set()
+    films = await _films_by_name_alone(db) if any(play.no_length for play in plays) else {}
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     server = _Server(url, api_key)
@@ -252,7 +258,7 @@ async def repair_play_titles(db: AsyncSession) -> dict:
         title = titles.get(play.item_id)
         if title is None:
             continue
-        series_id, length = await _described(play, title, server, shared_names)
+        series_id, length = await _described(play, title, server, films)
         if play.no_series:
             series.append((play, series_id)) if series_id else still_missing.add(play.item_id)
         if play.no_length:

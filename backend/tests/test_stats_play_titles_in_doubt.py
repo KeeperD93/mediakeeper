@@ -5,13 +5,13 @@ import pytest
 from sqlalchemy import delete
 
 from models.playback_stats import PlaybackSession
-from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from services.stats_aggregator import play_titles
 from tests._play_titles_helpers import (
     EPISODE,
     HOUR,
     TICK,
+    a_known_film,
     a_server,
     an_episode,
     an_import,
@@ -167,7 +167,7 @@ async def test_a_play_does_not_answer_for_another_under_its_id(db_session):
     {"Type": "Series", "Name": "Test Movie"},
 ])
 async def test_no_imported_film_takes_the_length_of_another_title(db_session, title):
-    db_session.add(an_import("film", "513", item_name="Test Movie"))
+    db_session.add_all([an_import("film", "513", item_name="Test Movie"), a_known_film("513", "Test Movie")])
     await db_session.commit()
 
     await repair(db_session, a_server([{"Id": "513", "RunTimeTicks": HOUR, **title}]))
@@ -176,16 +176,31 @@ async def test_no_imported_film_takes_the_length_of_another_title(db_session, ti
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("model", "tmdb_id", "media_type", "length"), [
-    (EmbyTmdbIndex, 2, "movie", None), (RemovedTitle, 2, "movie", None),
-    (EmbyTmdbIndex, 1, "movie", HOUR), (EmbyTmdbIndex, 2, "tv", HOUR),
-], ids=["remake", "remake gone", "second copy", "series"])
-async def test_an_imported_film_whose_name_another_bears_learns_no_length(db_session, model, tmdb_id, media_type, length):
-    """The import kept its name alone, and its id can be the one of the other film now."""
+@pytest.mark.parametrize(("known", "length"), [
+    ([], None),
+    ([("513", 1, "Another Movie")], None),
+    ([("513", 1, "Test Movie")], HOUR),
+    ([("513", 1, "Test Movie"), ("514", 2, "TEST-MOVIE")], None),
+    # Two copies of one film.
+    ([("513", 1, "Test Movie"), ("514", 1, "Test Movie")], HOUR),
+])
+async def test_the_name_of_an_imported_film_has_to_be_its_own(db_session, known, length):
+    """The import kept nothing else, and its id can be the one of another film of that name now."""
+    db_session.add(an_import("film", "513", item_name="Test Movie"))
+    db_session.add_all([a_known_film(item_id, name, tmdb_id) for item_id, tmdb_id, name in known])
+    await db_session.commit()
+
+    await repair(db_session, a_server([{"Id": "513", "Type": "Movie", "Name": "Test Movie", "RunTimeTicks": HOUR}]))
+
+    assert await by_key(db_session, PlaybackSession.runtime_ticks) == {"js_film": length}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("media_type", "length"), [("movie", None), ("tv", HOUR)])
+async def test_a_film_gone_from_the_library_still_bore_its_name(db_session, media_type, length):
     db_session.add_all([
-        an_import("film", "513", item_name="Test Movie"),
-        EmbyTmdbIndex(emby_item_id="513", tmdb_id=1, media_type="movie", title="Test Movie"),
-        model(emby_item_id="514", tmdb_id=tmdb_id, media_type=media_type, title="TEST-MOVIE"),
+        an_import("film", "513", item_name="Test Movie"), a_known_film("513", "Test Movie"),
+        RemovedTitle(emby_item_id="400", tmdb_id=2, media_type=media_type, title="Test Movie"),
     ])
     await db_session.commit()
 

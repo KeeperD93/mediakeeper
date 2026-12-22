@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 from sqlalchemy import select
 
 from models.playback_stats import PlaybackSession
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.stats_aggregator import play_titles, repair_play_titles
 
 EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "k"}
@@ -51,6 +52,11 @@ def an_import(key: str, item_id: str, seconds: int = 3600, **fields) -> Playback
         "duration_ticks": 0, "position_ticks": seconds * TICK, "watched_seconds": seconds,
         "exclusive_seconds": seconds, **fields,
     })
+
+
+def a_known_film(item_id: str, name: str = "An episode", tmdb_id: int = 1, **fields) -> EmbyTmdbIndex:
+    """A film as the title index of the library holds it."""
+    return EmbyTmdbIndex(**{"emby_item_id": item_id, "tmdb_id": tmdb_id, "media_type": "movie", "title": name, **fields})
 
 
 async def repair(db, server) -> dict:
