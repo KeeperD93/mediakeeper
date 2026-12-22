@@ -97,6 +97,24 @@ async def forget_device(db: AsyncSession, user_id: int, *, endpoint: str) -> boo
     return bool(result.rowcount)
 
 
+async def holds_device(db: AsyncSession, user_id: int, *, endpoint: str) -> bool:
+    """Whether the device at this address is this account's."""
+    return await db.scalar(
+        select(PushSubscription.id).where(
+            PushSubscription.user_id == user_id, PushSubscription.endpoint == endpoint,
+        )
+    ) is not None
+
+
+async def release_device(db: AsyncSession, *, endpoint: str) -> int | None:
+    """Drop the device at this address whoever holds it, and say who did."""
+    holder = await db.scalar(
+        select(PushSubscription.user_id).where(PushSubscription.endpoint == endpoint)
+    )
+    await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == endpoint))
+    return holder
+
+
 async def devices_of(db: AsyncSession, user_id: int) -> list[PushSubscription]:
     """Every device this account turned notifications on for, oldest first."""
     result = await db.execute(

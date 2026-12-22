@@ -1,0 +1,115 @@
+"""What a browser asks about itself around a sign-out: whether its notifications are
+this account's, to get none any more, and the mark it knows the account by later."""
+import pytest
+from sqlalchemy import select
+
+from models.portal.push_subscription import PushSubscription
+from services.portal.push import account_mark, ensure_keys
+from services.portal.push._keys import VapidKeys
+from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+
+HELD = "/api/portal/push/held"
+RELEASE = "/api/portal/push/release"
+BROWSER = {"endpoint": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"}
+OTHER_BROWSER = {"endpoint": "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"}
+
+
+@pytest.fixture
+async def household(client, db_session):
+    """Alice's notifications reach the browser, and those of another one too. Signing
+    somebody in there is up to each test."""
+    ids = {}
+    for name in ("alice", "bob"):
+        ids[name] = (await make_portal_user(db_session, username=name))[0].id
+    for browser in (BROWSER, OTHER_BROWSER):
+        db_session.add(PushSubscription(user_id=ids["alice"], p256dh="k", auth="a", **browser))
+    await ensure_keys(db_session)
+    await db_session.commit()
+    return ids
+
+
+def _sign_in(client, name: str) -> None:
+    client.cookies.set(PORTAL_COOKIE, portal_token(name))
+
+
+async def _mark(client) -> str:
+    return (await client.get("/api/portal/push/key")).json()["mark"]
+
+
+async def _addresses(db_session) -> list[str]:
+    return list(await db_session.scalars(select(PushSubscription.endpoint)))
+
+
+@pytest.mark.asyncio
+async def test_a_browser_is_told_whose_notifications_it_gets(client, household):
+    _sign_in(client, "alice")
+    assert (await client.post(HELD, json=BROWSER)).json() == {"held": True}
+    unknown = {"endpoint": "https://push.example.net/push/unknown"}
+    assert (await client.post(HELD, json=unknown)).json() == {"held": False}
+
+    _sign_in(client, "bob")
+    assert (await client.post(HELD, json=BROWSER)).json() == {"held": False}
+
+
+@pytest.mark.asyncio
+async def test_signing_out_stops_this_browser_alone(client, db_session, household):
+    _sign_in(client, "alice")
+    mark = await _mark(client)
+
+    r = await client.post(RELEASE, json=BROWSER)
+
+    assert (r.status_code, r.json()) == (200, {"mark": mark})
+    assert await _addresses(db_session) == [OTHER_BROWSER["endpoint"]]
+
+
+@pytest.mark.asyncio
+async def test_what_was_left_of_somebody_else_stops_too_and_stays_theirs(
+    client, db_session, household
+):
+    """Alice's session ran out here, then Bob signed in, and now signs out."""
+    _sign_in(client, "alice")
+    alice = await _mark(client)
+    _sign_in(client, "bob")
+
+    released = (await client.post(RELEASE, json=BROWSER)).json()["mark"]
+
+    assert released == alice != await _mark(client)
+    assert BROWSER["endpoint"] not in await _addresses(db_session)
+
+
+@pytest.mark.asyncio
+async def test_a_browser_nobody_turned_them_on_for_has_no_mark_to_keep(client, household):
+    _sign_in(client, "bob")
+    await client.post(RELEASE, json=BROWSER)
+
+    r = await client.post(RELEASE, json=BROWSER)
+
+    assert (r.status_code, r.json()) == (200, {"mark": None})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route", [HELD, RELEASE])
+async def test_a_visitor_learns_and_stops_nothing(client, db_session, household, route):
+    assert (await client.post(route, json=BROWSER)).status_code == 401
+    assert len(await _addresses(db_session)) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route", [HELD, RELEASE])
+async def test_a_malformed_address_is_refused(client, household, route):
+    _sign_in(client, "alice")
+    for body in ({}, {"endpoint": ""}, {"endpoint": "x" * 501}, {**BROWSER, "user_id": 1}):
+        assert (await client.post(route, json=body)).status_code == 422
+
+
+def test_a_mark_is_steady_and_says_nothing_of_the_account():
+    keys = VapidKeys(private_pem="test-private-half", public_raw="p", subject="s")
+    other_instance = VapidKeys(private_pem="another-private-half", public_raw="p", subject="s")
+
+    marks = [account_mark(keys, user_id) for user_id in range(1, 200)]
+
+    assert account_mark(keys, 1) == marks[0]
+    assert len(set(marks)) == len(marks)
+    # Numbers are few: without the instance's own secret, each could be tried in turn.
+    assert account_mark(other_instance, 1) not in marks
+    assert {len(mark) for mark in marks} == {22}

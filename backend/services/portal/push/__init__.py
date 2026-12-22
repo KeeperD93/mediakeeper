@@ -16,7 +16,7 @@ from services.portal.push._crypto import (
     vapid_authorization,
 )
 from services.portal.push._dispatch import queue_for_devices, ready_keys
-from services.portal.push._keys import VapidKeys, ensure_keys, read_keys
+from services.portal.push._keys import VapidKeys, account_mark, ensure_keys, read_keys
 from services.portal.push._label import device_label
 from services.portal.push._lanes import place_for
 from services.portal.push._messages import TEST, message_for
@@ -26,7 +26,9 @@ from services.portal.push._store import (
     fleet_overview,
     forget_device,
     forget_device_by_id,
+    holds_device,
     record_outcomes,
+    release_device,
     save_device,
 )
 
@@ -34,6 +36,7 @@ __all__ = [
     "TEST",
     "InvalidSubscription",
     "VapidKeys",
+    "account_mark",
     "b64url_decode",
     "b64url_encode",
     "device_label",
@@ -44,12 +47,14 @@ __all__ = [
     "forget_device",
     "forget_device_by_id",
     "generate_key_pair",
+    "holds_device",
     "message_for",
     "place_for",
     "queue_for_devices",
     "read_keys",
     "ready_keys",
     "record_outcomes",
+    "release_device",
     "save_device",
     "seal",
     "send_to_device",
