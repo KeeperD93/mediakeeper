@@ -54,6 +54,28 @@ def test_look_alikes_of_any_alphabet_are_reserved(name):
     assert is_reserved_display_name(name)
 
 
+@pytest.mark.parametrize("name", [
+    chr(0x0394) + "DMIN", "a" + chr(0x03B4) + "min", "ad" + chr(0x03BC) + "in", "admi" + chr(0x03C0),  # Greek
+    "a" + chr(0x03B4) + "mi" + chr(0x03C0),  # two of them, apart
+    "R" + chr(0x03A6) * 2 + "T", "R" + chr(0x03A9) * 2 + "T",
+    "Super" + chr(0x0394) + "dmin", "MediaKeeper " + chr(0x0394) + "dmin", chr(0x0394) + "dministrateur",
+    chr(0x16B1) + "OOT", "AD" + chr(0x16D7) + "IN",  # runes
+    "admi" + chr(0x0E01), "admi" + chr(0x05D7), "ad" + chr(0x1320) + "in",  # Thai, Hebrew, Ethiopic
+    chr(0x5344) + "DMIN", chr(0x2D37) + "DMIN", chr(0x10300) + "DMIN",
+])
+def test_a_letter_nobody_reads_does_not_disguise_a_reserved_word(name):
+    assert is_reserved_display_name(name)
+
+
+@pytest.mark.parametrize("name", [
+    "\u667a\u654fMin", "\uc9c0\ubbfcMin", "\u3055\u304f\u3089Min",  # a name, then « Min »
+    "Adam\u674e", "\u5c0fAdmir", "\u10e6Admir\u10e6", "\u0394Amin", "Robot\u30c4", "\u674eRooth",
+    "Ad\u02bcin", "\u0410\u0434\u043c\u0438\u0440",
+])
+def test_a_name_with_letters_of_another_script_is_no_disguise(name):
+    assert not is_reserved_display_name(name)
+
+
 def test_a_name_that_reads_much_longer_is_judged_as_fast():
     # Fifty squared units read as three hundred characters, in a hundred and fifty pieces.
     # The best of five runs: a busy machine slows one down, not all of them.

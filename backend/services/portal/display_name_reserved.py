@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from services.portal.display_name_text import (
+    UNREAD_LETTER,
     display_name_skeleton,
     latin_reading,
     plain_letters,
@@ -18,11 +19,13 @@ _RESERVED_SKELETONS = frozenset(display_name_skeleton(n) for n in RESERVED_DISPL
 _DIGITS = "0123456789"
 
 
-def _spelled(word: str) -> str:
+def _spelled(word: str, *, disguised: bool = False) -> str:
     """Pattern of ``word`` in plain letters cut into pieces by bars: a cut may fall
-    anywhere, and the shapes ``display_name_skeleton`` makes one are the same letter."""
-    shapes = {"m": r"(?:m|r\|?n)", "i": "[il1]", "o": "[o0]"}
-    return r"\|?".join(shapes.get(letter, letter) for letter in word)
+    anywhere, and the shapes ``display_name_skeleton`` makes one are the same letter.
+    ``disguised``, any letter may be one nobody reads."""
+    shapes = {"m": r"m|r\|?n", "i": "[il1]", "o": "[o0]"}
+    unread = f"|{UNREAD_LETTER}" if disguised else ""
+    return r"\|?".join(f"(?:{shapes.get(letter, letter)}{unread})" for letter in word)
 
 
 # « admin » opens every admin title and closes their compounds (sysadmin, SUPERADMIN):
@@ -34,6 +37,14 @@ _RESERVED_RUN = re.compile("|".join((
     rf"\|{_spelled('admin')}", rf"{_spelled('admin')}\|",
     _spelled("administr"), rf"\|{_spelled('root')}\|",
 )))
+# The same runs with letters nobody reads in them (a Greek Delta for a D), how many must be
+# read for the word to show through, and whether two unread ones may stand side by side.
+_DISGUISED_ADMIN = _spelled("admin", disguised=True)
+_DISGUISED_RUNS = (
+    (re.compile(rf"(?=\|({_DISGUISED_ADMIN}))"), 3, False),
+    (re.compile(rf"(?=({_DISGUISED_ADMIN})\|)"), 3, False),
+    (re.compile(rf"(?=\|({_spelled('root', disguised=True)})\|)"), 2, True),
+)
 # Spaces narrower than the one between two words: six-per-em, punctuation, thin, hair,
 # narrow no-break and mathematical.
 _THIN_SPACES = str.maketrans("", "", "\u2006\u2008\u2009\u200a\u202f\u205f")
@@ -78,14 +89,33 @@ def _pieces(word: str) -> list[str]:
     return [*pieces, current] if current else pieces
 
 
+def _in_pieces(chunk: str) -> str:
+    """The pieces of a chunk in plain letters, each between two bars."""
+    pieces = [plain_letters(piece) for word in words_of(chunk) for piece in _pieces(word)]
+    return "|".join(["", *filter(None, pieces), ""])
+
+
 def _holds_reserved(name: str) -> bool:
     # Digits only pad a word: dropped before 0 and 1 could read as o and i.
     if display_name_skeleton(name.strip(_DIGITS)) in _RESERVED_SKELETONS:
         return True
+    return any(_RESERVED_RUN.search(_in_pieces(chunk)) for chunk in name.split())
+
+
+def _holds_disguised(name: str) -> bool:
+    """A reserved word whose missing letters are drawn by letters of another script, in a
+    chunk that also has Latin ones. In « admin », two of those side by side are a name of
+    their own, not a disguise: Zhimin written with two ideographs, then « Min »."""
     for chunk in name.split():
-        pieces = [plain_letters(piece) for word in words_of(chunk) for piece in _pieces(word)]
-        if _RESERVED_RUN.search("|".join(["", *filter(None, pieces), ""])):
-            return True
+        if sum(ch.isascii() and ch.isalpha() for ch in unicodedata.normalize("NFKD", chunk)) < 2:
+            continue
+        run = _in_pieces(latin_reading(chunk))
+        for pattern, needed, side_by_side in _DISGUISED_RUNS:
+            for match in pattern.finditer(run):
+                word = match[1].replace("|", "").replace("rn", "m")
+                shows = len(word.replace(UNREAD_LETTER, "")) >= needed
+                if shows and (side_by_side or UNREAD_LETTER * 2 not in word):
+                    return True
     return False
 
 
@@ -93,9 +123,10 @@ def is_reserved_display_name(name: str) -> bool:
     """A reserved name or a look-alike of one, alone or inside the name: any run of
     neighbouring pieces between two spaces, as a sign or an emoji does not part
     words (« Admin MediaKeeper », « ITAdmin », « Root1 », « AdMinistratrice »,
-    « SUPERADMIN », « Bob Ad-min »), in Latin letters or in any drawn like them. A space
-    too thin to be seen parts nothing either."""
+    « SUPERADMIN », « Bob Ad-min »), in Latin letters or in any drawn like them, or with a
+    letter of another script in the place of one. A space too thin to be seen parts
+    nothing either."""
     return any(
-        _holds_reserved(text) or _holds_reserved(latin_reading(text))
+        _holds_reserved(text) or _holds_reserved(latin_reading(text)) or _holds_disguised(text)
         for text in {name, name.translate(_THIN_SPACES)}
     )

@@ -46,6 +46,9 @@ _DRAWN_ALIKE = {
     for cp in cps.split()
 }
 _RESERVED_SHAPES = {**_LATIN_SHAPES, **_DRAWN_ALIKE}
+# What ``latin_reading`` puts for a letter it cannot read. The wynn reads as a p, so a
+# name never leaves one of its own there.
+UNREAD_LETTER = "\u01bf"
 
 # Blank fillers with no ink of their own (the null notehead is drawn empty): a name
 # could hide behind them.
@@ -101,8 +104,9 @@ def _folded(name: str) -> str:
 
 
 def plain_letters(name: str) -> str:
-    """The Latin letters and digits a name reads as, everything else dropped."""
-    return "".join(ch for ch in _folded(name) if "a" <= ch <= "z" or "0" <= ch <= "9")
+    """The Latin letters and digits a name reads as, and ``UNREAD_LETTER``: everything
+    else is dropped."""
+    return "".join(ch for ch in _folded(name) if "a" <= ch <= "z" or "0" <= ch <= "9" or ch == UNREAD_LETTER)
 
 
 def _tells_names_apart(ch: str) -> bool:
@@ -141,11 +145,14 @@ def display_name_readings(name: str) -> set[str]:
 
 def latin_reading(name: str) -> str:
     """``name`` as a reader looking for a reserved name sees it: what is drawn like a
-    Latin letter becomes it, any other letter becomes « x », so it still parts what
-    surrounds it. Wider than ``display_name_skeleton``, whose own table cannot grow
-    alone: its results are stored."""
+    Latin letter becomes it, any other letter becomes ``UNREAD_LETTER``, so it still
+    parts what surrounds it. Wider than ``display_name_skeleton``, whose own table cannot
+    grow alone: its results are stored."""
     folded = _in_latin(name, _RESERVED_SHAPES)
-    return "".join("x" if ch.isalpha() and not ch.isascii() else ch for ch in folded)
+    return "".join(
+        UNREAD_LETTER if ch.isalpha() and not ch.isascii() else ch
+        for ch in folded if ord(ch) not in _MODIFIER_LETTERS
+    )
 
 
 def _visible(ch: str) -> bool:
