@@ -85,7 +85,7 @@ def uhd(player: Player) -> Progress:
 def classic(player: Player) -> Progress:
     return once(
         play.started_at for play in player.plays
-        if (title := player.titles.get(play.item_id)) and title.production_year is not None
+        if (title := player.title_of(play)) and title.production_year is not None
         and title.production_year < _CLASSIC_BEFORE
     )
 
@@ -94,7 +94,7 @@ def decades(player: Player) -> Progress:
     """Different years: the decades its text promises were never what was counted."""
     return Progress(first_times(
         (title.production_year, play.started_at) for play in player.plays
-        if (title := player.titles.get(play.item_id)) and title.production_year is not None
+        if (title := player.title_of(play)) and title.production_year is not None
     ))
 
 
@@ -102,7 +102,7 @@ def purist(player: Player) -> Progress:
     """Plays in the original language of the title."""
     return Progress([
         play.started_at for play in player.plays
-        if (title := player.titles.get(play.item_id))
+        if (title := player.title_of(play))
         and audio_matches_original(play.audio_language, title.original_language)
     ])
 
@@ -111,7 +111,7 @@ def late(player: Player) -> Progress:
     """A title started a year after it joined the library."""
     return once(
         play.started_at for play in player.dated
-        if (title := player.titles.get(play.item_id)) and title.date_created is not None
+        if (title := player.title_of(play)) and title.date_created is not None
         and play.started_at - title.date_created >= _LATE_AFTER
     )
 

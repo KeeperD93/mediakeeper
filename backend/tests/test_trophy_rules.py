@@ -129,8 +129,9 @@ async def test_a_player_is_read_once_and_nothing_is_written(db_session, history)
         event.remove(db_session.get_bind(), "before_cursor_execute", note)
 
     assert {statement.split()[0] for statement in statements} == {"SELECT"}
-    # The player's plays, the titles they are about, the plays of the others.
-    assert sum("FROM playback_sessions" in statement for statement in statements) == 3
+    # The player's plays and those of the others; the titles, in the library and removed, look
+    # up which ones the player played.
+    assert sum("FROM playback_sessions" in statement for statement in statements) == 4
 
 
 @pytest.mark.asyncio

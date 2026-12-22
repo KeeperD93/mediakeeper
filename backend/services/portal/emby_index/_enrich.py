@@ -8,13 +8,14 @@ of no collection is not asked about again.
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, desc, func, or_, select, update
+from sqlalchemy import ColumnElement, Row, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from core.http_client import get_external_client
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.removed_title import RemovedTitle
 from services.tmdb import TMDB_BASE, _tmdb_headers_sync
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
@@ -52,19 +53,21 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
     return None
 
 
+async def _waiting(db: AsyncSession, model: type[EmbyTmdbIndex | RemovedTitle]) -> list[Row]:
+    return (await db.execute(
+        select(model.id, model.tmdb_id, model.media_type, watched(model.emby_item_id).label("watched"))
+        .where(model.enriched_at.is_(None))
+        # Then those whose language is missing: a trophy already reads it.
+        .order_by(desc("watched"), model.original_language.is_not(None), model.id)
+    )).all()
+
+
 async def enrich_index(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
     """Ask TMDB about the next titles, and count those left for the next scans. The caller commits."""
-    waiting = (await db.execute(
-        select(
-            EmbyTmdbIndex.id, EmbyTmdbIndex.tmdb_id, EmbyTmdbIndex.media_type,
-            watched(EmbyTmdbIndex.emby_item_id).label("watched"),
-        )
-        .where(EmbyTmdbIndex.enriched_at.is_(None))
-        # Then those whose language is missing: a trophy already reads it.
-        .order_by(desc("watched"), EmbyTmdbIndex.original_language.is_not(None), EmbyTmdbIndex.id)
-    )).all()
+    # A watched title can leave the library before its turn comes.
+    waiting = [(model, title) for model in (RemovedTitle, EmbyTmdbIndex) for title in await _waiting(db, model)]
     answered = []
-    for title in waiting[:MAX_TMDB_FETCHES_PER_SYNC]:
+    for model, title in waiting[:MAX_TMDB_FETCHES_PER_SYNC]:
         details = await _ask_tmdb(tmdb_key, title.tmdb_id, title.media_type)
         if details is None:
             continue
@@ -74,16 +77,16 @@ async def enrich_index(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
         }
         if language := details.get("original_language"):
             # A language already there is never overwritten.
-            values["original_language"] = func.coalesce(EmbyTmdbIndex.original_language, language[:2].lower())
+            values["original_language"] = func.coalesce(model.original_language, language[:2].lower())
         await db.execute(
-            update(EmbyTmdbIndex).where(EmbyTmdbIndex.id == title.id).values(values)
+            update(model).where(model.id == title.id).values(values)
             .execution_options(synchronize_session=False)
         )
         answered.append(title)
     counts = {
         "enriched": len(answered),
         "left_to_enrich": len(waiting) - len(answered),
-        "left_watched": sum(title.watched for title in waiting) - sum(title.watched for title in answered),
+        "left_watched": sum(title.watched for _, title in waiting) - sum(title.watched for title in answered),
     }
     if waiting:
         logger.info(

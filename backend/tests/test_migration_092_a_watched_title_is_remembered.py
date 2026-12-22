@@ -24,6 +24,18 @@ def alembic_db(workspace_tmp_path, monkeypatch):
         yield db
 
 
+def _go_back(cfg) -> None:
+    """To the database as it was before: stamped there, it has nothing to undo by itself."""
+    command.upgrade(cfg, REVISION)
+    command.downgrade(cfg, PREVIOUS)
+
+
+def _removed_titles(engine) -> tuple[dict, list]:
+    inspector = sa.inspect(engine)
+    columns = {column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns("removed_titles")}
+    return columns, [(index["name"], index["unique"]) for index in inspector.get_indexes("removed_titles")]
+
+
 def _columns(engine, table: str) -> set[str]:
     return {column["name"] for column in sa.inspect(engine).get_columns(table)}
 
@@ -40,8 +52,20 @@ def test_the_columns_go_and_come_back(alembic_db):
     assert all(columns <= _columns(engine, table) for table, columns in ADDED.items())
 
 
+def test_the_table_comes_back_as_the_model_describes_it(alembic_db):
+    cfg, engine = alembic_db
+    described = _removed_titles(engine)
+    _go_back(cfg)
+    assert not sa.inspect(engine).has_table("removed_titles")
+
+    command.upgrade(cfg, REVISION)
+
+    assert _removed_titles(engine) == described
+
+
 def test_the_plays_already_recorded_are_untouched(alembic_db):
     cfg, engine = alembic_db
+    _go_back(cfg)
     with engine.begin() as conn:
         conn.execute(sa.text(
             "INSERT INTO playback_sessions "
@@ -49,7 +73,6 @@ def test_the_plays_already_recorded_are_untouched(alembic_db):
             "VALUES ('js_1', 'EMBY-1', 'Alice', 'EP-1', 'An episode', 'Episode', 'Test Series', 0)"
         ))
 
-    command.downgrade(cfg, PREVIOUS)
     command.upgrade(cfg, REVISION)
 
     with engine.connect() as conn:
@@ -61,7 +84,7 @@ def test_the_plays_already_recorded_are_untouched(alembic_db):
 
 def test_only_the_films_and_the_unknown_are_left_to_ask_about(alembic_db):
     cfg, engine = alembic_db
-    command.downgrade(cfg, PREVIOUS)
+    _go_back(cfg)
     with engine.begin() as conn:
         conn.execute(sa.text(
             "INSERT INTO emby_tmdb_index (emby_item_id, tmdb_id, media_type, original_language) VALUES "

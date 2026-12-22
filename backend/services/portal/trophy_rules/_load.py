@@ -3,13 +3,14 @@ from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import ColumnElement, and_, func, select, true
+from sqlalchemy import ColumnElement, and_, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
+from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import get_instance_zone, to_local
 from services.portal.achievements_utils import (
@@ -168,14 +169,23 @@ async def _plays(asked: _Asked) -> dict:
 
 
 async def _titles(asked: _Asked) -> dict:
-    rows = (await asked.db.execute(select(
-        EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.production_year,
-        EmbyTmdbIndex.original_language, EmbyTmdbIndex.date_created, EmbyTmdbIndex.collection_id,
-    ).where(EmbyTmdbIndex.emby_item_id.in_(select(PlaybackSession.item_id).where(asked.played))))).all()
-    return {"titles": {
-        item_id: Title(year, language, to_utc(created), collection)
-        for item_id, year, language, created, collection in rows
-    }}
+    titles: dict[str, Title] = {}
+    # The index last: a title back in the library is no longer a removed one.
+    for model in (RemovedTitle, EmbyTmdbIndex):
+        rows = (await asked.db.execute(select(
+            model.emby_item_id, model.production_year, model.original_language, model.date_created,
+            model.collection_id,
+        ).where(or_(
+            model.emby_item_id.in_(select(PlaybackSession.item_id).where(asked.played)),
+            model.emby_item_id.in_(
+                select(PlaybackSession.series_id).where(asked.played, PlaybackSession.series_id.is_not(None)),
+            ),
+        )))).all()
+        titles |= {
+            item_id: Title(year, language, to_utc(created), collection, removed=model is RemovedTitle)
+            for item_id, year, language, created, collection in rows
+        }
+    return {"titles": titles}
 
 
 async def _others(asked: _Asked) -> dict:

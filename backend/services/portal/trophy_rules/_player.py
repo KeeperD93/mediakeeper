@@ -67,13 +67,14 @@ class Play(NamedTuple):
 
 
 class Title(NamedTuple):
-    """What the library index knows of a title."""
+    """What the library index knows of a title, or knew when the title was removed."""
 
     production_year: int | None
     original_language: str | None
     date_created: datetime | None
     # The TMDB collection of a film, ``None`` as well while TMDB has not been asked.
     collection_id: int | None
+    removed: bool
 
 
 class OtherPlay(NamedTuple):
@@ -112,6 +113,7 @@ class Player:
     # ``every_play`` keeps them, for the rules that never applied that list.
     plays: Sequence[Play] = ()
     every_play: Sequence[Play] = ()
+    # By item id: the titles played, and the series of the episodes.
     titles: Mapping[str, Title] = field(default_factory=dict)
     paused_days: Collection[date] = frozenset()
     breaks: Sequence[Break] = ()
@@ -131,6 +133,15 @@ class Player:
     # Trophies held, with the date of each, and every trophy that can be earned.
     held: Mapping[str, datetime | None] = field(default_factory=dict)
     catalogue: Collection[str] = frozenset()
+
+    def title_of(self, play: Play) -> Title | None:
+        """What is known of the title played, while it is in the library.
+
+        The rules still follow the index alone: the series of an episode (``series_id``) and a
+        removed title are both in ``titles``, and count for nothing until a rule asks them.
+        """
+        title = self.titles.get(play.item_id)
+        return None if title is None or title.removed else title
 
     @cached_property
     def dated(self) -> list[Play]:

@@ -74,7 +74,7 @@ def pilot(player: Player) -> Progress:
     return once(
         play.started_at for play in player.every_play
         if play.started_at is not None
-        and (title := player.titles.get(play.item_id)) and title.date_created is not None
+        and (title := player.title_of(play)) and title.date_created is not None
         and timedelta(0) <= play.started_at - title.date_created <= PILOT_FRESHNESS
         and not (play.item_id in theirs and theirs[play.item_id] < play.started_at)
     )

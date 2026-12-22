@@ -2,18 +2,17 @@
 import logging
 from datetime import datetime
 
-from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
-from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.settings import get_active_media_source
 from services.tmdb import _get_tmdb_key
 
 from ._enrich import enrich_index
 from ._index_ops import _upsert_index
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
+from ._purge import purge_removed
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
 
@@ -179,27 +178,12 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
         except Exception as e:
             logger.error("[EMBY_INDEX] Error syncing %s: %s", item_type, e)
 
-    # Purge orphan rows (their Emby item no longer exists) so a
-    # re-imported title doesn't leave a dead row that fakes a "partial"
-    # availability pill. Strategy:
-    #  - scoped per media_type (a quiet category never wipes the other)
-    #  - only when the listing was complete and non-empty for that type
-    #  - delete by primary key in chunks to dodge SQL IN-clause caps
+    # Scoped per media type, and only after a listing both complete and not empty:
+    # a quiet category never wipes the other.
     purged = 0
-    CHUNK = 500
-    for mt, can_purge in purge_ok_by_type.items():
-        if not can_purge:
-            continue
-        seen = seen_by_type[mt]
-        existing = await db.execute(
-            select(EmbyTmdbIndex.id, EmbyTmdbIndex.emby_item_id)
-            .where(EmbyTmdbIndex.media_type == mt)
-        )
-        orphan_ids = [row.id for row in existing if row.emby_item_id not in seen]
-        for i in range(0, len(orphan_ids), CHUNK):
-            chunk = orphan_ids[i:i + CHUNK]
-            res = await db.execute(delete(EmbyTmdbIndex).where(EmbyTmdbIndex.id.in_(chunk)))
-            purged += res.rowcount or 0
+    for media_type, can_purge in purge_ok_by_type.items():
+        if can_purge:
+            purged += await purge_removed(db, media_type, seen_by_type[media_type])
 
     if recent_limit is None and tmdb_key:
         counters |= await enrich_index(db, tmdb_key)
