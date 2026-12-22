@@ -183,6 +183,8 @@
       "archive_compression_ratio_suspicious": "Taux de compression anormal (archive suspecte).",
       "image_not_available": "Image non disponible.",
       "task_unknown": "Tâche inconnue.",
+      "task_held_back": "Instance de test : le réglage de cette tâche ne se change pas ici.",
+      "task_run_unconfirmed": "Instance de test : cette tâche demande une confirmation. Rechargez la page, puis relancez-la.",
       "interval_min_10_seconds": "Intervalle minimum : 10 secondes.",
       "scheduler_not_initialized": "Planificateur non initialisé.",
       "profile_not_found": "Profil introuvable.",
@@ -438,6 +440,10 @@
       "title": "Clé de chiffrement indisponible",
       "text": "MediaKeeper n'a pas pu lire sa clé de chiffrement et utilise une clé temporaire : les secrets enregistrés (jetons, webhooks) paraissent vides. N'enregistrez aucun réglage qui contient un secret avant d'avoir corrigé : la valeur enregistrée serait écrasée. Vérifiez que /data/.encryption_key existe et que le compte de l'appli (PUID) peut le lire, ou définissez MEDIAKEEPER_ENCRYPTION_KEY, puis redémarrez le conteneur."
     }
+  },
+  "instanceBanner": {
+    "title": "Instance de test ({role})",
+    "text": "D'elle-même, elle ne modifie rien sur Emby, n'écrit aucune sauvegarde et n'annonce rien aux membres."
   },
   "search": {
     "placeholder": "Rechercher...",
@@ -1887,6 +1893,12 @@
       "off": "Statut : désactivée"
     },
     "launched": "{label} lancée",
+    "heldBack": "Instance de test : ne part pas toute seule",
+    "confirmRun": {
+      "title": "Lancer cette tâche pour de vrai ?",
+      "message": "« {label} » sort de cette instance de test : elle agit sur le vrai serveur Emby, les vrais fichiers ou les vrais membres, d'après une copie des données. Elle ne partira que cette fois.",
+      "confirm": "Lancer quand même"
+    },
     "intervalSaved": "Intervalle enregistré",
     "minInterval": "Intervalle minimum : 10 secondes",
     "categories": {
