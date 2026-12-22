@@ -1,13 +1,17 @@
 """Titles that left the library: out of the index, and remembered apart when somebody watched them,
 until they come back."""
+import logging
 from datetime import UTC, datetime
 
 from sqlalchemy import and_, delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from services.portal.played_ids import played_ids
+
+logger = logging.getLogger("mediakeeper.portal.emby_index")
 
 # Rows deleted at once, to stay clear of the limits on a SQL IN clause.
 _CHUNK = 500
@@ -23,7 +27,9 @@ async def purge_removed(db: AsyncSession, media_type: str, seen: set[str]) -> in
     A row left behind by a title imported again would fake a "partial" availability.
     """
     rows = (await db.execute(
-        select(EmbyTmdbIndex.id, EmbyTmdbIndex.emby_item_id).where(EmbyTmdbIndex.media_type == media_type)
+        select(EmbyTmdbIndex.id, EmbyTmdbIndex.emby_item_id)
+        # Two scans at once go through the titles in one order, or each could wait for the other.
+        .where(EmbyTmdbIndex.media_type == media_type).order_by(EmbyTmdbIndex.id)
     )).all()
     gone = [row.id for row in rows if row.emby_item_id not in seen]
     for start in range(0, len(gone), _CHUNK):
@@ -38,23 +44,26 @@ async def _remember_watched(db: AsyncSession, index_ids: list[int]) -> None:
     titles = (await db.execute(
         select(EmbyTmdbIndex).where(
             EmbyTmdbIndex.id.in_(index_ids), EmbyTmdbIndex.emby_item_id.in_(select(played_ids().c.item_id)),
-        )
+        ).order_by(EmbyTmdbIndex.id)
     )).scalars().all()
     known = {title.emby_item_id: title for title in (await db.execute(
         select(RemovedTitle).where(RemovedTitle.emby_item_id.in_([title.emby_item_id for title in titles]))
     )).scalars()}
     for title in titles:
-        removed = known.get(title.emby_item_id)
-        if removed is None:
-            removed = RemovedTitle(emby_item_id=title.emby_item_id)
-            db.add(removed)
-        removed.removed_at = datetime.now(UTC)
-        # Removed twice, a title may leave less known of it than the first time.
-        same_title = removed.tmdb_id == title.tmdb_id
-        for field in _KEPT:
-            value = getattr(title, field)
-            if value is not None or not same_title:
-                setattr(removed, field, value)
+        kept = {field: getattr(title, field) for field in _KEPT}
+        if removed := known.get(title.emby_item_id):
+            removed.removed_at = datetime.now(UTC)
+            # Removed twice, a title may leave less known of it than the first time.
+            same_title = removed.tmdb_id == title.tmdb_id
+            for field, value in kept.items():
+                if value is not None or not same_title:
+                    setattr(removed, field, value)
+            continue
+        try:
+            async with db.begin_nested():
+                db.add(RemovedTitle(emby_item_id=title.emby_item_id, **kept))
+        except IntegrityError:
+            logger.debug("[EMBY_INDEX] %s was kept by another scan meanwhile", title.emby_item_id)
     await db.flush()
 
 

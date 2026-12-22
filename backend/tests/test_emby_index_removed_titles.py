@@ -1,10 +1,12 @@
 """A watched title that leaves the library: remembered for the trophies, available to nobody."""
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
@@ -21,6 +23,7 @@ from services.portal.emby_index import (
 )
 from services.portal.emby_index._purge import purge_removed, recall_returned
 from services.portal.trophy_rules import RULES, load_player
+from tests._empty_schema import empty_schema
 from tests._portal_profile_helpers import make_portal_user
 
 ADDED = datetime(2025, 1, 1, 12, tzinfo=UTC)
@@ -107,6 +110,35 @@ async def test_a_title_removed_twice_keeps_the_most_known_of_it(db_session):
     await db_session.commit()
     kept = (await _removed(db_session))["seen"]
     assert (kept.tmdb_id, kept.original_language, kept.collection_id) == (2, None, None)
+
+
+@pytest.mark.asyncio
+async def test_two_scans_at_once_both_end_well(workspace_tmp_path):
+    """The hourly one and the admin's: the other keeps the title once this one has seen it was not."""
+    path = workspace_tmp_path / "scans.sqlite"
+    path.write_bytes(empty_schema())
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path.as_posix()}")
+    async with AsyncSession(engine, expire_on_commit=False) as this_one, AsyncSession(engine) as the_other:
+        this_one.add_all([_title("seen", 1), _title("seen-too", 2), _play("seen"), _play("seen-too")])
+        await this_one.commit()
+        execute = this_one.execute
+
+        async def overtaken(statement, *args, **kwargs):
+            answer = await execute(statement, *args, **kwargs)
+            if "FROM removed_titles" in str(statement):
+                this_one.execute = execute
+                the_other.add(RemovedTitle(emby_item_id="seen", tmdb_id=1, media_type="movie", title="Test Movie"))
+                await the_other.commit()
+            return answer
+
+        this_one.execute = overtaken
+        async with asyncio.timeout(30):
+            assert await purge_removed(this_one, "movie", {"another"}) == 2
+            await this_one.commit()
+
+        assert set(await _removed(this_one)) == {"seen", "seen-too"}
+        assert await _indexed(this_one) == set()
+    await engine.dispose()
 
 
 @pytest.fixture
