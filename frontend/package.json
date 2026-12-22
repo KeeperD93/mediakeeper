@@ -10,6 +10,7 @@
   "scripts": {
     "check": "node scripts/check-integrity.mjs && vite build",
     "i18n:check": "node scripts/check-i18n.mjs",
+    "sizes:check": "node scripts/check-file-sizes.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -33,16 +34,22 @@
   "lint-staged": {
     "*.{js,ts,vue}": [
       "eslint --fix",
-      "prettier --write"
+      "prettier --write",
+      "node scripts/check-file-sizes.mjs"
     ],
     "*.{css,vue}": [
-      "stylelint --fix"
+      "stylelint --fix",
+      "node scripts/check-file-sizes.mjs"
+    ],
+    "*.{cjs,mjs}": [
+      "node scripts/check-file-sizes.mjs"
     ],
     "*.{json,md}": [
       "prettier --write"
     ],
     "../backend/**/*.py": [
-      "python ../backend/scripts/ruff_baseline.py"
+      "python ../backend/scripts/ruff_baseline.py",
+      "node scripts/check-file-sizes.mjs"
     ]
   },
   "overrides": {

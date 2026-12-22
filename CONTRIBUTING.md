@@ -122,7 +122,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 
 ### Cross-cutting
 
-- **File size** — every applicative file (Vue, JS/TS, Python, CSS, tests included) targets **300 lines or less** as the soft limit. A file may legitimately reach **up to 400 lines** when it covers a tightly coupled widget or test scenario that cannot be split cleanly — flag the exception explicitly in the PR description. **500 lines is the hard ceiling**: beyond that, the file must be split before adding any new feature.
+- **File size** — every applicative file (Vue, JS/TS, Python, CSS, tests included) targets **300 lines or less** as the soft limit. A file may legitimately reach **up to 400 lines** when it covers a tightly coupled widget or test scenario that cannot be split cleanly — flag the exception explicitly in the PR description. **500 lines is the hard ceiling**, checked by the commit hook and CI; migrations are the only exception. The files that were already longer are listed with their size in `file-size-baseline.json`: they may shrink, never grow. After splitting one, run `npm run sizes:check -- --update` from `frontend/` and commit the baseline.
 - **Code language** — comments, docstrings, log messages, identifiers are written in English. The `*.fr.json` locales and the `CHANGELOG_FR.md` files are the only French-by-design surfaces.
 - **Dates / timezones** — store UTC with timezone, transmit ISO 8601, format on the frontend with `Intl.DateTimeFormat` and the user locale. Never hardcode a timezone or `'fr-FR'`.
 
@@ -233,7 +233,7 @@ In the PR description:
 - **Screenshots** if UI changes
 - **Breaking changes** if any
 
-CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `commitlint.yml`, `security.yml`). Every PR must pass before review.
+CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Every PR must pass before review.
 
 ---
 

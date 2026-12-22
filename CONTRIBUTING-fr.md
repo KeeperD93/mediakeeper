@@ -122,7 +122,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 
 ### Transverse
 
-- **Taille des fichiers** — chaque fichier applicatif (Vue, JS/TS, Python, CSS, tests inclus) vise **300 lignes ou moins** comme limite souple. Un fichier peut légitimement atteindre **jusqu'à 400 lignes** quand il couvre un widget fortement couplé ou un scénario de test qui ne peut pas être splitté proprement — signalez l'exception explicitement dans la description de la PR. **500 lignes est le plafond dur** : au-delà, le fichier doit être splitté avant d'ajouter toute nouvelle feature.
+- **Taille des fichiers** — chaque fichier applicatif (Vue, JS/TS, Python, CSS, tests inclus) vise **300 lignes ou moins** comme limite souple. Un fichier peut légitimement atteindre **jusqu'à 400 lignes** quand il couvre un widget fortement couplé ou un scénario de test qui ne peut pas être splitté proprement — signalez l'exception explicitement dans la description de la PR. **500 lignes est le plafond dur**, vérifié par le hook de commit et la CI ; seules les migrations en sont exclues. Les fichiers qui étaient déjà plus longs sont listés avec leur taille dans `file-size-baseline.json` : ils peuvent raccourcir, jamais grossir. Après en avoir découpé un, lancez `npm run sizes:check -- --update` depuis `frontend/` et committez la base.
 - **Langue du code** — les commentaires, docstrings, messages de log, identifiants sont écrits en anglais. Les locales `*.fr.json` et les fichiers `CHANGELOG_FR.md` sont les seules surfaces françaises par design.
 - **Dates / fuseaux horaires** — stockez en UTC avec timezone, transmettez en ISO 8601, formatez côté frontend avec `Intl.DateTimeFormat` et la locale utilisateur. Ne jamais hardcoder un fuseau horaire ou `'fr-FR'`.
 
@@ -233,7 +233,7 @@ Dans la description de la PR :
 - **Captures d'écran** si changements UI
 - **Breaking changes** s'il y en a
 
-La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `commitlint.yml`, `security.yml`). Chaque PR doit passer avant relecture.
+La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Chaque PR doit passer avant relecture.
 
 ---
 

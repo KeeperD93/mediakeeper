@@ -1,0 +1,22 @@
+{
+  "backend/tests/test_backend_events_atomicity.py": 539,
+  "backend/tests/test_backend_mk_events_atomicity.py": 1039,
+  "backend/tests/test_data_lifecycle_hardening.py": 527,
+  "backend/tests/test_lists.py": 577,
+  "backend/tests/test_path_safety_attacks.py": 587,
+  "backend/tests/test_portal_admin_users.py": 788,
+  "frontend/src/assets/mediamanager.css": 2246,
+  "frontend/src/assets/styles/move-modal.css": 664,
+  "frontend/src/assets/styles/notifications-view.css": 1142,
+  "frontend/src/assets/styles/onboarding-wizard.css": 1181,
+  "frontend/src/assets/styles/portal/rank-card.css": 1143,
+  "frontend/src/assets/styles/portal/settings-premium.css": 926,
+  "frontend/src/assets/styles/portal/stats-card.css": 558,
+  "frontend/src/assets/styles/portal/trophy-grid.css": 1066,
+  "frontend/src/assets/styles/portal/trophy-master-avatar-fx.css": 670,
+  "frontend/src/assets/styles/portal/trophy-overlay.css": 508,
+  "frontend/src/assets/styles/portal/trophy-secret-fx-base.css": 603,
+  "frontend/src/assets/styles/portal/trophy-secret-fx-extra-a.css": 1472,
+  "frontend/src/assets/styles/portal/trophy-secret-fx-extra-b.css": 1772,
+  "frontend/src/components/common/DesignTokens.stories.ts": 1068
+}
