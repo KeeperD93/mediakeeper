@@ -2,8 +2,9 @@
 
 Modules group the chain by responsibility: ``_crypto`` holds the two standards,
 ``_keys`` the instance's pair, ``_store`` the rows, ``_wordings`` what is said,
-``_messages`` one message made from it, ``_send`` the request itself, ``_lanes``
-how many of them run at once, ``_dispatch`` the bell's own graft point.
+``_destinations`` the page it opens and until when, ``_messages`` one message made
+from both, ``_send`` the request itself, ``_lanes`` how many of them run at once,
+``_dispatch`` the bell's own graft point.
 """
 from services.portal.push._crypto import (
     InvalidSubscription,

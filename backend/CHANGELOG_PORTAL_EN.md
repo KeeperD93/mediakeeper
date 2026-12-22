@@ -26,7 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
-- Notifications — on your phone too, portal closed: request available, progress, library, account, server, chat.
+- Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden.
@@ -54,6 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
 - Bell — a message from the administration shows in full, no longer its title alone.
+- Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
 - Issues — ticket dates: colons placed right in English and French.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).

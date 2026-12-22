@@ -5,13 +5,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-const mocks = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  route: { path: '/portal', query: {}, hash: '' },
+}))
 
 vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
   useI18n: () => ({ t: key => key }),
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => mocks.route,
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}))
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiGet: mocks.apiGet, apiPost: mocks.apiPost }),
 }))
@@ -66,6 +75,41 @@ describe('NotificationBell — request notifications', () => {
       w.unmount()
     },
   )
+})
+
+describe('NotificationBell — opened by a notification of the phone', () => {
+  const arriveOn = async query => {
+    mocks.apiGet.mockResolvedValue({ items: [] })
+    mocks.route.query = query
+    const w = buildBell()
+    await flushPromises()
+    mocks.route.query = {}
+    return w
+  }
+
+  it('opens itself for what is read there and nowhere else', async () => {
+    const w = await arriveOn({ open: 'notifications' })
+
+    const panel = document.querySelector('.pt-bell-popup')
+    expect(panel).not.toBeNull()
+    // Placed under its button, though it opened as the page was still being built.
+    expect(panel.style.top).toMatch(/px$/)
+    expect(document.activeElement).toBe(panel)
+    w.unmount()
+  })
+
+  it('opens the event the address names, and none without a number', async () => {
+    const event = w => w.findComponent({ name: 'EventDetailModal' })
+
+    const named = await arriveOn({ open: 'event', event: '3' })
+    expect(event(named).props('eventId')).toBe(3)
+    expect(document.querySelector('.pt-bell-popup')).toBeNull()
+    named.unmount()
+
+    const broken = await arriveOn({ open: 'event', event: 'x' })
+    expect(event(broken).exists()).toBe(false)
+    broken.unmount()
+  })
 })
 
 describe('NotificationBell — a message from the administration', () => {

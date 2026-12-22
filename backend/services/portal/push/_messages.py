@@ -6,18 +6,17 @@ themselves are in :mod:`._wordings`, one entry per language for every type, and
 the parity test holds the pair together.
 
 A pushed type also says where its notification leads and, for one that expires,
-which field tells when. The fields it cannot go without are the ones its wording
-and its destination name, so the sender itself holds no per-type knowledge.
+which field tells when (:mod:`._destinations`). The fields it cannot go without are
+the ones its wording and its destination name, so the sender itself holds no
+per-type knowledge.
 """
 from datetime import UTC, datetime
 from string import Formatter
 from typing import Final
 
 from core.datetimes import assume_utc
+from services.portal.push._destinations import DESTINATIONS, EXPIRES_AT, LASTS
 from services.portal.push._wordings import (
-    DESTINATIONS,
-    EXPIRES_AT,
-    LASTS,
     OTHERWISE,
     SECOND_WAY,
     TEST,

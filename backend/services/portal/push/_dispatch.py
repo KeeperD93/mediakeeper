@@ -16,11 +16,14 @@ from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from constants.notifications import TICKET_NEWS_WINDOW_SECONDS
 from constants.push import PUSH_ENABLED_SETTING
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
+from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from services.portal.admin_settings import get_portal_flag
+from services.portal.push._destinations import HELD_BACK
 from services.portal.push._keys import VapidKeys, read_keys
 from services.portal.push._lanes import place_for
 from services.portal.push._messages import is_pushed, payload_for, seconds_left
@@ -38,22 +41,23 @@ _PENDING_KEY = "portal_push_pending"
 class _Queued:
     """One bell notification waiting for its transaction to land.
 
-    ``depth`` counts the savepoints it was written under: undoing one of them
-    undoes the row, hence the message.
+    ``row_id`` is its line on the bell. ``depth`` counts the savepoints it was
+    written under: undoing one of them undoes the row, hence the message.
     """
 
     user_id: int
     kind: str
     payload: dict
+    row_id: int | None = None
     depth: int = 0
 
 
-def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) -> None:
-    """Send this notification to the account's devices once ``db`` commits.
+def queue_for_devices(db: AsyncSession, line: MKNotification) -> None:
+    """Send this line of the bell to its reader's devices once ``db`` commits.
 
     Does nothing for a type no device is told about.
     """
-    if not is_pushed(kind):
+    if not is_pushed(line.type):
         return
     pending: list[_Queued] | None = db.info.get(_PENDING_KEY)
     if pending is None:
@@ -63,7 +67,9 @@ def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) 
         # a second queue on the same session must not pile a second handler.
         event.listen(db.sync_session, "after_commit", _on_commit)
         event.listen(db.sync_session, "after_rollback", _on_rollback)
-    pending.append(_Queued(user_id, kind, payload, depth=_savepoints(db.sync_session)))
+    pending.append(_Queued(
+        line.user_id, line.type, line.payload, line.id, depth=_savepoints(db.sync_session),
+    ))
 
 
 def _savepoints(session: Session) -> int:
@@ -86,10 +92,13 @@ def _on_commit(session: Session) -> None:
     if depth:
         pending[:] = [replace(q, depth=min(q.depth, depth - 1)) for q in pending]
         return
-    queued = list(pending)
+    at_once = [q for q in pending if q.kind not in HELD_BACK]
+    held = [q for q in pending if q.kind in HELD_BACK]
     pending.clear()
-    if queued:
-        safe_create_task(_deliver(queued), name="portal.push.deliver", logger=logger)
+    if at_once:
+        safe_create_task(_deliver(at_once), name="portal.push.deliver", logger=logger)
+    if held:
+        safe_create_task(_deliver_later(held), name="portal.push.deliver_later", logger=logger)
 
 
 def _on_rollback(session: Session) -> None:
@@ -128,6 +137,21 @@ class _Letter:
     p256dh: str
     auth: str
     message: dict[str, str]
+
+
+async def _deliver_later(queued: list[_Queued]) -> None:
+    """Send what nothing took the place of meanwhile: the lines still on the bell,
+    and not read there since."""
+    await asyncio.sleep(TICKET_NEWS_WINDOW_SECONDS)
+    async with AsyncSessionLocal() as db:
+        waiting = set(await db.scalars(
+            select(MKNotification.id).where(
+                MKNotification.id.in_([q.row_id for q in queued]),
+                MKNotification.read.is_(False),
+            )
+        ))
+    if still := [q for q in queued if q.row_id in waiting]:
+        await _deliver(still)
 
 
 async def _deliver(queued: list[_Queued]) -> None:

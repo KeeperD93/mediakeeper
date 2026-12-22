@@ -14,8 +14,10 @@ from sqlalchemy.orm import sessionmaker
 
 from constants.notifications import (
     NOTIF_EVENT_ROOM_OPEN,
+    NOTIF_LIST_COPIED,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_TICKET_REPLIED,
+    TICKET_NEWS_WINDOW_SECONDS,
 )
 from constants.push import FAILED, GONE, SENT, VAPID_SUBJECT_SETTING
 from models.portal.profile import UserProfile
@@ -139,10 +141,36 @@ async def test_a_savepoint_undone_takes_back_its_own_notifications_only(db_sessi
 @pytest.mark.asyncio
 async def test_a_type_no_device_is_told_about_queues_nothing(db_session, reader):
     with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
-        await bell.create(db_session, reader.id, NOTIF_TICKET_REPLIED, {"ticket_id": 3})
+        await bell.create(db_session, reader.id, NOTIF_LIST_COPIED, {"source_list_id": 3})
         await db_session.commit()
 
     deliver.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_what_another_may_replace_waits_that_long_and_holds_up_nothing_else(
+    db_session, reader, monkeypatch
+):
+    with (
+        patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver,
+        patch.object(_dispatch, "_deliver_later", new=AsyncMock()) as later,
+    ):
+        await bell.create(db_session, reader.id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+        line = await bell.create(db_session, reader.id, NOTIF_TICKET_REPLIED, {"ticket_id": 3})
+        await db_session.commit()
+
+    assert [q.kind for q in deliver.call_args.args[0]] == [NOTIF_REQUEST_AVAILABLE]
+    held = later.call_args.args[0]
+    assert [(q.kind, q.row_id) for q in held] == [(NOTIF_TICKET_REPLIED, line.id)]
+
+    monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
+    waits = AsyncMock()
+    monkeypatch.setattr(_dispatch.asyncio, "sleep", waits)
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        await _dispatch._deliver_later(held)
+
+    assert waits.await_args_list[0].args == (TICKET_NEWS_WINDOW_SECONDS,)
+    deliver.assert_awaited_once_with(held)
 
 
 @pytest.mark.asyncio

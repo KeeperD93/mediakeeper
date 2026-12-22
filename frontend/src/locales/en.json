@@ -2632,7 +2632,7 @@
           "export": "GDPR export",
           "exportHelp": "Downloads every record we keep on this user (profile + counts).",
           "notify": "Send a notification",
-          "notifyHelp": "Pushes a targeted notification to the user's bell.",
+          "notifyHelp": "Sends this user a message: in their bell, and on the devices where they turned notifications on.",
           "sessions": "Active sessions",
           "sessionsHelp": "Invalidates this user's MediaKeeper tokens. They will need to sign back into MediaKeeper. Emby sessions are not affected.",
           "forceLogout": "Force logout",

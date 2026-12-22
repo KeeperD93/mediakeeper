@@ -2632,7 +2632,7 @@
           "export": "Export RGPD",
           "exportHelp": "Télécharge toutes les données conservées sur cet utilisateur (profil + compteurs).",
           "notify": "Envoyer une notification",
-          "notifyHelp": "Envoie une notification ciblée qui apparaîtra dans la cloche de l'utilisateur.",
+          "notifyHelp": "Envoie un message à cet utilisateur : dans sa cloche, et sur les appareils où il a activé les notifications.",
           "sessions": "Sessions actives",
           "sessionsHelp": "Invalide les jetons MediaKeeper de cet utilisateur. Il devra se reconnecter à MediaKeeper. Les sessions Emby ne sont pas affectées.",
           "forceLogout": "Forcer la déconnexion",
