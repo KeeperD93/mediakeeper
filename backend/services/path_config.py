@@ -79,6 +79,12 @@ def is_path_within_backup_dir(path: str | Path) -> bool:
     return resolved == backup_dir or backup_dir in resolved.parents
 
 
+def holds_backup_dir(folder: Path) -> bool:
+    """Whether the backups are somewhere below a (resolved) folder: they would go with it."""
+    backup_dir = _safe_resolve_backup_dir()
+    return backup_dir is not None and folder in backup_dir.parents
+
+
 def get_existing_media_path_roots() -> list[Path]:
     """Configured roots that are safe to expose as media surfaces.
 

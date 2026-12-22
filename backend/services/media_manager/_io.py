@@ -1,20 +1,47 @@
-"""Asynchronous filesystem operations — portable move / delete."""
-import os
-import stat
+"""Filesystem operations — portable delete, rename at once."""
 import asyncio
-import shutil
+import errno
 import logging
+import os
+import shutil
+import stat
+from collections.abc import Callable
 from pathlib import Path
+
+from ._free_name import rename_unless_taken
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
+# What a NAS or a desktop writes in every folder and writes again on its own:
+# never worth keeping an emptied folder for.
+_REBUILT_BY_THE_SYSTEM = frozenset({"@eaDir", ".DS_Store", "Thumbs.db", "desktop.ini"})
 
-def _same_device(p1: Path, p2: Path) -> bool:
-    """Check whether two paths share the same filesystem device."""
+
+class MoveStopped(OSError):
+    """A move that stopped by itself, with the error code to answer."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+# The answers of a system that cannot flush a folder; Windows does not even open one.
+_NO_FOLDER_FLUSH = frozenset(
+    {errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP} | ({errno.EACCES} if os.name == "nt" else set())
+)
+
+
+def _flush_folder(folder: Path) -> None:
+    """Have the names a folder holds reach the disk, on a system that can: a real failure is raised."""
     try:
-        return os.stat(p1).st_dev == os.stat(p2).st_dev
-    except OSError:
-        return False
+        handle = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+    except OSError as exc:
+        if exc.errno not in _NO_FOLDER_FLUSH:
+            raise
 
 
 def _name_taken(path: Path) -> bool:
@@ -22,44 +49,62 @@ def _name_taken(path: Path) -> bool:
     return os.path.lexists(path)
 
 
-def _sync_move(src: str, target: str) -> None:
-    """Portable move.
+def _is_link(path: Path) -> bool:
+    """Whether a path is only a way to another place (a Windows junction included)."""
+    return path.is_symlink() or path.is_junction()
 
-    - Same device -> ``os.replace()``: atomic, instant (kernel-level rename).
-    - Different devices -> ``shutil.move()`` (physical copy unavoidable).
 
-    ``os.replace()`` works on Linux, macOS and Windows.
-    """
-    src_p = Path(src)
-    target_p = Path(target)
-    dest_ref = target_p.parent if not target_p.exists() else target_p
-    if _same_device(src_p, dest_ref):
-        logger.debug("[MOVE] os.replace : %r → %r", src, target)
+def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
+    """Rename at once: ``target`` is the old one or the new one, never half of either."""
+    if replace:
+        # A link holds nothing: the file it replaced would be nowhere.
+        if _is_link(src) and _name_taken(target) and not _is_link(target):
+            raise MoveStopped("link_over_file")
         os.replace(src, target)
-    else:
-        logger.debug("[MOVE] shutil.move (cross-device) : %r → %r", src, target)
-        shutil.move(src, target)
+        return
+    try:
+        if rename_unless_taken(src, target):
+            return
+    except FileExistsError as exc:
+        raise MoveStopped("destination_exists") from exc
+    # No such call there. Left open: a file another program drops under that name
+    # between this look and the rename, a few microseconds, is still replaced.
+    if _name_taken(target):
+        raise MoveStopped("destination_exists")
+    os.replace(src, target)
 
 
-async def _fast_move(src: str, target: str) -> None:
-    """Async move — non-blocking for uvicorn."""
-    await asyncio.to_thread(_sync_move, src, target)
+def _delete_read_only(path: Path, delete: Callable[[], object]) -> None:
+    """Try again what Windows refuses for a read-only file, its rights given back if it still refuses."""
+    rights = stat.S_IMODE(path.lstat().st_mode)
+    logger.warning("[DELETE] Refused, trying again as writable: %r", path)
+    os.chmod(path, rights | stat.S_IWRITE)
+    try:
+        delete()
+    except Exception:
+        os.chmod(path, rights)
+        raise
 
 
 def _sync_delete(path: Path) -> None:
     """Portable deletion with read-only permission handling.
 
-    Works on Linux, macOS and Windows.
+    Works on Linux, macOS and Windows. A link goes alone, what it leads to stays.
     """
-    def _onexc(func, fpath, _exc):
+    def _onexc(func, fpath, exc):
+        # Only what deletes is tried again: on Linux a refusal comes back for the
+        # folder around, whose listing would succeed and leave it with other rights.
+        # Never through a link: the rights changed would be those of the original.
+        if func not in (os.unlink, os.rmdir) or _is_link(Path(fpath)):
+            raise exc
         try:
-            logger.warning("[DELETE] Permission denied on %r, attempting chmod", fpath)
-            os.chmod(fpath, stat.S_IWRITE | stat.S_IREAD)
-            func(fpath)
+            _delete_read_only(Path(fpath), lambda: func(fpath))
         except Exception as e:
             raise OSError(f"Unable to delete {fpath}") from e
 
-    if path.is_dir():
+    if _is_link(path):
+        path.unlink()
+    elif path.is_dir():
         logger.debug("[DELETE] rmtree : %r", path)
         shutil.rmtree(str(path), onexc=_onexc)
     else:
@@ -67,11 +112,32 @@ def _sync_delete(path: Path) -> None:
         try:
             path.unlink()
         except PermissionError:
-            logger.warning("[DELETE] Permission denied on %r, attempting chmod", path)
-            os.chmod(str(path), stat.S_IWRITE | stat.S_IREAD)
-            path.unlink()
+            _delete_read_only(path, path.unlink)
 
 
 async def _force_delete(path: Path) -> None:
     """Async deletion — non-blocking for uvicorn."""
     await asyncio.to_thread(_sync_delete, path)
+
+
+def _sync_remove_emptied(folder: Path) -> bool:
+    """Remove a folder everything left; ``False`` when it holds something after all."""
+    if any(p.name not in _REBUILT_BY_THE_SYSTEM for p in folder.iterdir()):
+        return False
+    for name in _REBUILT_BY_THE_SYSTEM:
+        leftover = folder / name
+        if _name_taken(leftover):
+            _sync_delete(leftover)
+    try:
+        # Never ``rmtree``: ``rmdir`` refuses when something landed there since.
+        folder.rmdir()
+    except OSError as exc:
+        if exc.errno != errno.ENOTEMPTY:
+            raise
+        return False
+    return True
+
+
+async def _remove_emptied(folder: Path) -> bool:
+    """Async removal of an emptied folder — non-blocking for uvicorn."""
+    return await asyncio.to_thread(_sync_remove_emptied, folder)
