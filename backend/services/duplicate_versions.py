@@ -24,15 +24,15 @@ _SEASON_EPISODE_RE = re.compile(
     r"(?P<more>(?:[ ._-]{0,3}(?:s\d{1,4}[ ._-]?)?e\d{1,4}|-\d{1,3}(?![a-z0-9]))*)",
     re.IGNORECASE,
 )
-# 1x01, 1x01-1x02, 1x01-02, but not 1920x1080.
+# 1x01, 1x01-1x02, 1x01-02, but not 1920x1080 nor the codec of "DDP5.1x264".
 _CROSS_RE = re.compile(
-    r"(?<!\d)(?P<season>\d{1,2})x(?P<first>\d{2,3})(?!\d)"
+    r"(?<!\d)(?P<season>\d{1,2})x(?!26[456])(?P<first>\d{2,3})(?!\d)"
     r"(?P<more>(?:-(?:\d{1,2}x)?\d{2,3}(?![a-z0-9]))*)",
     re.IGNORECASE,
 )
-# Ep 01, Episode 01, E01, E01a, without a season, but not "Wall-E 2008" nor E5.1.
+# Ep 01, Episode 01, Épisode 01, E01, E01a, without a season, but not "Wall-E 2008" nor E5.1.
 _EPISODE_RE = re.compile(
-    r"(?<![a-z0-9])(?:ep(?:isode)?[ ._-]?|e(?=\d{2,3}(?!\d)))(?P<first>\d{1,4})"
+    r"(?<![a-z0-9])(?:[eé]p(?:isode)?[ ._-]?|e(?=\d{2,3}(?!\d)))(?P<first>\d{1,4})"
     r"(?P<more>(?:-e?\d{1,3}(?![a-z0-9]))*)[a-d]?(?![a-z0-9])",
     re.IGNORECASE,
 )

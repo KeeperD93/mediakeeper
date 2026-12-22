@@ -32,6 +32,12 @@ async def test_a_stub_is_never_the_version_that_stays(authed_client, media, leav
     assert await delete(authed_client, whole, small, kept_size=30 * known) == {"success": True}
 
 
+async def test_a_3d_film_may_be_the_version_that_stays(authed_client, media):
+    movie_file, in_3d = copy(media, "A"), copy(media, "B", name="Test Movie.mk3d")
+
+    assert await delete(authed_client, movie_file, in_3d) == {"success": True}
+
+
 @pytest.mark.parametrize("name, parts", [
     ("Test Movie (2000) CD1.avi", (1,)),
     ("Test.Movie.cd.2.avi", (2,)),
