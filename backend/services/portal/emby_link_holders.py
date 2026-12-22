@@ -116,9 +116,9 @@ async def _close_access(db: AsyncSession, account: Account) -> None:
     """Whoever came in through the former link is signed out, and their devices stop getting
     the notifications of the account."""
     await db.execute(delete(PushSubscription).where(PushSubscription.user_id == account.user.id))
-    # Only on an account in service: on one never let in, the date would have the sign-in
-    # page confirm its password (``never_let_in``).
-    if in_service(account.profile, account.user):
+    # Switched off or not: a sign-in that crossed the switch-off left a session dated after it.
+    # Never on an account never let in: the date would have the sign-in page confirm its password.
+    if not never_let_in(account.profile, account.user):
         account.profile.tokens_invalidated_at = account.user.tokens_invalidated_at = now_utc()
 
 
@@ -128,7 +128,7 @@ async def free_emby_user(
     """Take this media-server user back from every other account, before they go to this one:
     left on one switched off, the link would still refuse them at sign-in."""
     for other in others_on(accounts, emby_user_id, account):
-        if other.keeps_its_link:
+        if opens_by_link(other.profile, other.user.username):
             await _close_access(db, other)
         other.profile.emby_user_id = None
         await record_audit(

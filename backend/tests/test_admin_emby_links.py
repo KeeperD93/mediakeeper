@@ -10,6 +10,7 @@ from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
+from services.portal.admin_users_actions import set_account_active
 from services.portal.admin_users_emby import (
     import_selected_emby_users,
     list_unimported_emby_users,
@@ -137,7 +138,10 @@ async def test_an_account_nobody_enters_by_it_gives_its_emby_user_up_and_says_wh
     assert item["holder"] is None
     assert [(other["state"], other["administrator"]) for other in item["releases"]] == [(state, administrator)]
     assert answer["linked"] == 1
-    assert (await _profile(db_session, left)).emby_user_id is None
+    former = await _profile(db_session, left)
+    assert former.emby_user_id is None
+    # Dated, one never let in would read as switched off; the administrator's own password still opens theirs.
+    assert (former.tokens_invalidated_at is None) == (state in ("never_activated", "active"))
     assert (await _profile(db_session, alice)).emby_user_id == "emby-id-a"
 
 
@@ -194,6 +198,24 @@ async def test_whoever_came_in_under_the_former_link_is_out(admin_client, db_ses
     assert await _phones(db_session) == [other.id]
     assert (profile.avatar_url, profile.email) == ("/api/emby/user-image/emby-id-a", "kept@example.com")
     assert (await _trail(db_session, user))[0][1]["replaced"] is True
+
+
+@pytest.mark.parametrize("given_away", [True, False], ids=["to another account", "for another Emby user"])
+async def test_a_session_opened_as_the_account_was_switched_off_ends_with_the_link(
+    admin_client, db_session, given_away,
+):
+    """Dated after the switch-off, it waited for the account to be switched on again."""
+    left = await add_member(db_session, "bob", emby_id="emby-id-b", active=False, switched_off=True)
+    await _phone(db_session, left)
+    admin_client.cookies.set("rq_token", create_access_token({"sub": "bob", "scope": "portal"}))
+    other = await add_member(db_session, "member-b")
+    chosen = (other, "emby-id-b") if given_away else (left, "emby-id-a")
+
+    assert (await _link(admin_client, ((await _profile(db_session, chosen[0])).id, chosen[1])))["linked"] == 1
+    await set_account_active(db_session, await _profile(db_session, left), left, active=True, admin_user_id=None)
+
+    assert (await admin_client.get("/api/portal/auth/me")).status_code == 401
+    assert await _phones(db_session) == []
 
 
 async def test_a_picture_the_member_chose_stays(admin_client, db_session):
