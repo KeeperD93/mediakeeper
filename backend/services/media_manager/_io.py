@@ -8,6 +8,8 @@ import stat
 from collections.abc import Callable
 from pathlib import Path
 
+from ._free_name import rename_unless_taken
+
 logger = logging.getLogger("mediakeeper.media_manager")
 
 # What a NAS or a desktop writes in every folder and writes again on its own:
@@ -60,31 +62,16 @@ def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
             raise MoveStopped("link_over_file")
         os.replace(src, target)
         return
-    if _name_taken(target):
-        raise MoveStopped("destination_exists")
-    # Landed since that look, a file would be replaced by another one; a folder
-    # takes at most the place of an empty one.
-    if (src.is_dir() and not _is_link(src)) or not _take_free_name(src, target):
-        os.replace(src, target)
-
-
-def _take_free_name(src: Path, target: Path) -> bool:
-    """Rename a file or a link in the one way that refuses a taken name; ``False`` where there is none."""
     try:
-        if _is_link(src):
-            os.symlink(os.readlink(src), target)
-        else:
-            os.link(src, target)
+        if rename_unless_taken(src, target):
+            return
     except FileExistsError as exc:
         raise MoveStopped("destination_exists") from exc
-    except OSError:  # a volume without hard links, or a file of another account
-        return False
-    try:
-        os.unlink(src)
-    except OSError:
-        os.unlink(target)
-        raise
-    return True
+    # No such call there. Left open: a file another program drops under that name
+    # between this look and the rename, a few microseconds, is still replaced.
+    if _name_taken(target):
+        raise MoveStopped("destination_exists")
+    os.replace(src, target)
 
 
 def _delete_read_only(path: Path, delete: Callable[[], object]) -> None:

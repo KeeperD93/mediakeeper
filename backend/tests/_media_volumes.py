@@ -9,10 +9,16 @@ from pathlib import Path
 import pytest
 
 from services import media_manager
-from services.media_manager import _scratch
+from services.media_manager import _io, _scratch
 from tests._media_helpers import single_media_root
 
 MOVES = [media_manager.move_file, media_manager.move_file_overwrite]
+
+
+def wrap_renames(monkeypatch, wrap) -> None:
+    """Wrap the two ways a name is given: over the file agreed upon, or only when it is free."""
+    for place, name in ((os, "replace"), (_io, "rename_unless_taken")):
+        monkeypatch.setattr(place, name, wrap(getattr(place, name)))
 
 
 @pytest.fixture
@@ -33,11 +39,10 @@ def two_volumes(monkeypatch, root) -> None:
         def checked(src, dst):
             if (downloads in Path(src).parents) != (downloads in Path(dst).parents):
                 raise OSError(errno.EXDEV, "Invalid cross-device link", str(src))
-            call(src, dst)
+            return call(src, dst)
         return checked
 
-    for name in ("replace", "link"):
-        monkeypatch.setattr(os, name, on_one_volume(getattr(os, name)))
+    wrap_renames(monkeypatch, on_one_volume)
 
 
 @pytest.fixture

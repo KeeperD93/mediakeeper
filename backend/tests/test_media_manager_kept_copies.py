@@ -16,7 +16,7 @@ from services import media_manager
 from services.media_manager import _scratch, _transfer
 from services.media_manager._copies import is_unchanged, state_of
 from tests._media_helpers import files_left, start_again, write_file
-from tests._media_volumes import MOVES, during_the_copy, root, two_volumes  # noqa: F401 -- fixtures
+from tests._media_volumes import MOVES, during_the_copy, root, two_volumes, wrap_renames  # noqa: F401 -- fixtures
 
 pytestmark = pytest.mark.asyncio
 
@@ -192,13 +192,15 @@ async def test_a_source_changed_once_its_copy_is_in_place_stays(root, two_volume
 async def test_what_lands_after_the_copy_is_not_removed_with_the_source(root, two_volumes, monkeypatch):
     show = root / "Downloads" / "Test Show"
     write_file(show / "E01.mkv", "episode 1")
-    rename = os.replace
 
-    def rename_then_land(src, dst):
-        rename(src, dst)
-        write_file(show / "E02.mkv", "episode 2, only copy")
+    def before_a_landing(rename):
+        def rename_then_land(src, dst):
+            done = rename(src, dst)
+            write_file(show / "E02.mkv", "episode 2, only copy")
+            return done
+        return rename_then_land
 
-    monkeypatch.setattr(os, "replace", rename_then_land)
+    wrap_renames(monkeypatch, before_a_landing)
     result = await media_manager.move_file(str(show), str(root / "Movies"))
 
     assert result == {"error": "source_kept"}

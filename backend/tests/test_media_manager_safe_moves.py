@@ -14,17 +14,12 @@ from pathlib import Path
 import pytest
 
 from services import media_manager
-from services.media_manager import _scratch
+from services.media_manager import _io, _scratch
 from services.media_manager._copies import is_whole
 from tests._media_helpers import files_left, write_file
-from tests._media_volumes import MOVES, during_the_copy, root, two_volumes  # noqa: F401 -- fixtures
+from tests._media_volumes import MOVES, during_the_copy, root, two_volumes, wrap_renames  # noqa: F401 -- fixtures
 
 pytestmark = pytest.mark.asyncio
-
-
-def _no_hard_link(_src, _dst):
-    """What a volume without hard links answers."""
-    raise PermissionError(errno.EPERM, "Operation not permitted")
 
 
 async def test_the_old_file_survives_a_replacement_that_cannot_happen(root, monkeypatch):
@@ -224,42 +219,13 @@ async def test_a_file_landing_as_the_name_is_taken_is_not_replaced(root, monkeyp
         def land_then_rename(src, dst):
             if Path(dst) == target:
                 target.write_text("just landed")
-            rename(src, dst)
+            return rename(src, dst)
         return land_then_rename
 
-    for name in ("replace", "link"):
-        monkeypatch.setattr(os, name, after_a_landing(getattr(os, name)))
+    wrap_renames(monkeypatch, after_a_landing)
 
     assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "destination_exists"}
     assert files_left(root) == {"Downloads/Test Movie.mkv": "moved", "Movies/Test Movie.mkv": "just landed"}
-
-
-async def test_a_volume_without_hard_links_still_moves(root, monkeypatch):
-    movie = write_file(root / "Downloads" / "Test Movie.mkv", "only copy")
-
-    monkeypatch.setattr(os, "link", _no_hard_link)
-
-    assert (await media_manager.move_file(str(movie), str(root / "Movies")))["success"] is True
-    assert files_left(root) == {"Movies/Test Movie.mkv": "only copy"}
-
-
-@pytest.mark.parametrize("move", MOVES)
-async def test_a_file_that_cannot_leave_its_folder_keeps_one_name(root, monkeypatch, move):
-    movie = write_file(root / "Downloads" / "Test Movie.mkv", "only copy")
-    unlink, replace = os.unlink, os.replace
-
-    def refused_there(call):
-        def checked(path, *args, **options):
-            if Path(path) == movie:
-                raise PermissionError(errno.EACCES, "Permission denied")
-            call(path, *args, **options)
-        return checked
-
-    monkeypatch.setattr(os, "unlink", refused_there(unlink))
-    monkeypatch.setattr(os, "replace", refused_there(replace))
-
-    assert (await move(str(movie), str(root / "Movies")))["error"] in {"move_failed", "move_overwrite_failed"}
-    assert files_left(root) == {"Downloads/Test Movie.mkv": "only copy"}
 
 
 @pytest.mark.parametrize("there_at_first", [True, False])
@@ -278,12 +244,16 @@ async def test_only_the_file_agreed_upon_is_replaced(root, two_volumes, during_t
     }
 
 
-@pytest.mark.parametrize("hard_links", [True, False])
-async def test_a_name_taken_during_the_copy_is_not_replaced(root, two_volumes, during_the_copy, monkeypatch, hard_links):
-    if not hard_links:
-        monkeypatch.setattr(os, "link", _no_hard_link)
+@pytest.mark.parametrize("known", [True, False], ids=["one call", "look then rename"])
+async def test_a_name_taken_during_the_copy_is_not_replaced(root, two_volumes, during_the_copy, monkeypatch, known):
     movie = write_file(root / "Downloads" / "Test Movie.mkv", "moved")
-    during_the_copy(lambda: write_file(root / "Movies" / "Test Movie.mkv", "landed meanwhile"))
+
+    def land():
+        write_file(root / "Movies" / "Test Movie.mkv", "landed meanwhile")
+        if not known:  # a volume that has no call for it, as NFS
+            monkeypatch.setattr(_io, "rename_unless_taken", lambda _src, _target: False)
+
+    during_the_copy(land)
 
     result = await media_manager.move_file(str(movie), str(root / "Movies"))
 
@@ -329,10 +299,12 @@ async def test_a_folder_is_never_copied_into_itself(root, monkeypatch):
     show = root / "Movies" / "Test Show"
     write_file(show / "S01" / "E01.mkv", "episode 1")
 
-    def other_volume(src, _dst):
-        raise OSError(errno.EXDEV, "Invalid cross-device link", str(src))
+    def other_volume(_rename):
+        def refused(src, _dst):
+            raise OSError(errno.EXDEV, "Invalid cross-device link", str(src))
+        return refused
 
-    monkeypatch.setattr(os, "replace", other_volume)
+    wrap_renames(monkeypatch, other_volume)
     result = await media_manager.move_file(str(show), str(show / "S01"))
 
     assert result == {"error": "move_failed"}

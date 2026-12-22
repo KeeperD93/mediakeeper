@@ -15,6 +15,7 @@ import pytest
 from services import media_manager
 from services.media_manager import _scratch
 from tests._media_helpers import files_left, link_folder, needs_symlinks, single_media_root, write_file
+from tests._media_volumes import wrap_renames
 
 pytestmark = pytest.mark.asyncio
 
@@ -295,14 +296,15 @@ async def test_a_moved_link_still_leads_to_its_file(root, monkeypatch, relative,
     link = root / "Movies" / "Test Movie.mkv"
     link.symlink_to(Path("..", "Downloads", "Test Movie.mkv") if relative else movie)
     (root / "Series" / "Deeper").mkdir(parents=True)
-    rename = os.replace
 
-    def between_volumes(src, dst):
-        if apart and Path(src) == link:
-            raise OSError(errno.EXDEV, "Invalid cross-device link")
-        rename(src, dst)
+    def between_volumes(rename):
+        def checked(src, dst):
+            if apart and Path(src) == link:
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            return rename(src, dst)
+        return checked
 
-    monkeypatch.setattr(os, "replace", between_volumes)
+    wrap_renames(monkeypatch, between_volumes)
     result = await media_manager.move_file(str(link), str(root / "Series" / "Deeper"))
 
     moved = root / "Series" / "Deeper" / "Test Movie.mkv"
