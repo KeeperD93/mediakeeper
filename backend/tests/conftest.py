@@ -1,6 +1,7 @@
 """
 Pytest fixtures for MediaKeeper.
-Uses an async in-memory SQLite DB for tests (no PostgreSQL required).
+Uses an async in-memory SQLite DB for tests (no PostgreSQL required), or the
+PostgreSQL server ``tests/_postgres_database.py`` is told about.
 """
 
 import asyncio
@@ -14,14 +15,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 import pytest_asyncio
 
-# Set the environment BEFORE any application import.
-os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-pytest-only-012345"
-os.environ["JWT_EXPIRE_MINUTES"] = "60"
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
-
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
+
+from tests._postgres_database import POSTGRES  # noqa: E402
+
+# Set the environment BEFORE any application import.
+os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-pytest-only-012345"
+os.environ["JWT_EXPIRE_MINUTES"] = "60"
+os.environ["DATABASE_URL"] = POSTGRES.url if POSTGRES else "sqlite+aiosqlite:///:memory:"
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import event as _sa_event  # noqa: E402
@@ -34,7 +37,9 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 # test runs (``pytest -k single_test``) hit ``no such table`` errors
 # because ``models/__init__.py`` only re-exports the portal submodule.
 import main  # noqa: E402
+from core.database import engine as _app_engine  # noqa: E402
 from core.security import hash_password  # noqa: E402
+from models.base import Base  # noqa: E402
 from models.portal.profile import UserProfile  # noqa: E402
 from models.user import User  # noqa: E402
 
@@ -62,25 +67,30 @@ def pytest_report_to_serializable():
     return _without_lone_surrogates((yield))
 
 
-# Async in-memory SQLite engine for tests.
-_test_engine = create_async_engine(
-    "sqlite+aiosqlite:///:memory:",
-    echo=False,
-    connect_args={"check_same_thread": False, "factory": ConnectionWithTables},
-)
-
-
 # SQLite ignores foreign-key constraints unless told otherwise. Enabling
 # the pragma on every connection lets ``ON DELETE CASCADE`` /
 # ``ON DELETE SET NULL`` behave like Postgres in production and exposes
 # missing-FK bugs early.
-@_sa_event.listens_for(_test_engine.sync_engine, "connect")
 def _sqlite_enable_foreign_keys(dbapi_conn, _record):
     cursor = dbapi_conn.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys = ON")
     finally:
         cursor.close()
+
+
+if POSTGRES:
+    _test_engine = create_async_engine(POSTGRES.url)
+    # The code that opens its own sessions goes through the engine of the application.
+    for _engine in (_test_engine, _app_engine):
+        POSTGRES.watch(_engine)
+else:
+    _test_engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        echo=False,
+        connect_args={"check_same_thread": False, "factory": ConnectionWithTables},
+    )
+    _sa_event.listen(_test_engine.sync_engine, "connect", _sqlite_enable_foreign_keys)
 
 
 _TestSession = sessionmaker(
@@ -104,14 +114,19 @@ def workspace_tmp_path():
 
 @pytest_asyncio.fixture(autouse=True)
 async def setup_db():
-    """Leave each test a database of its own, gone with its connection.
+    """Leave each test a database of its own, gone with its connection
+    (PostgreSQL: replaced before the next test).
 
     A new connection is needed anyway: SQLAlchemy's async adapter lock binds to
     the first event loop that waits on it, which breaks any later test with
     concurrent queries.
     """
+    if POSTGRES:
+        await POSTGRES.make_fresh(Base.metadata)
     yield
     await _test_engine.dispose()
+    if POSTGRES:
+        await _app_engine.dispose()
 
 
 @pytest.fixture(autouse=True)

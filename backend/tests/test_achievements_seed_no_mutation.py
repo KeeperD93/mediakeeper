@@ -39,3 +39,11 @@ async def test_seed_applies_computed_meta_threshold_to_db(db_session):
     row = await db_session.get(Achievement, meta["id"])
     assert row is not None
     assert row.threshold == expected
+
+
+@pytest.mark.asyncio
+async def test_seed_leaves_nothing_unsaved(db_session):
+    """Its last step removes duplicates and creates an index: on PostgreSQL, both are lost and
+    the table stays locked for as long as the transaction is left open."""
+    await seed_achievements(db_session)
+    assert not db_session.in_transaction()
