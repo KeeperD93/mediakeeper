@@ -86,7 +86,7 @@ EN_ADDED = """<p><strong>Choosing when:</strong> right below, the <strong>“Whe
 </ul>
 """
 
-# (title, old, new)
+# The title of each, the body it is found by, and the one it gets.
 FRENCH = (
     "Les notifications — à quoi servent-elles ?", FR_OLD,
     FR_OLD.replace(FR_AFTER, FR_AFTER + FR_ADDED),

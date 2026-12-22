@@ -13,9 +13,14 @@ from services.portal import notification_timing
 from services.settings import set_setting
 from services.settings._kv import set_settings_map
 from tests._postgres_database import needs_postgres
-from tests._push_bench import bench, january, summary_reader  # noqa: F401
+from tests._push_bench import PushBench, january, summary_reader
 
 BY_BOB = {"from": "Bob"}
+
+
+@pytest.fixture
+async def bench(db_session, monkeypatch) -> PushBench:
+    return await PushBench(db_session, monkeypatch).open()
 
 
 @pytest.fixture

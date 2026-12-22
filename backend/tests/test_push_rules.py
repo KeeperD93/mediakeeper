@@ -27,7 +27,7 @@ from services.portal.notification_timing import Timing
 from services.portal.push import close_windows
 from services.portal.push._rules import Reader, Rule, rule_for
 from services.settings import set_setting
-from tests._push_bench import bench  # noqa: F401
+from tests._push_bench import PushBench
 
 BY_BOB = {"from": "Bob"}
 DAY = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -74,6 +74,11 @@ def test_a_locked_line_is_never_off_whatever_the_account_holds():
 
 def test_a_situation_the_catalogue_does_not_know_yet_is_told():
     assert rule_for("test_situation", Reader(), DAY) is Rule.GROUPED
+
+
+@pytest.fixture
+async def bench(db_session, monkeypatch) -> PushBench:
+    return await PushBench(db_session, monkeypatch).open()
 
 
 async def _on_the_bell(bench) -> int:

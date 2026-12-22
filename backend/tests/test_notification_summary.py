@@ -37,10 +37,15 @@ from services.portal._summary_texts import (
 from services.scheduler import TASK_DEFINITIONS
 from services.scheduler._handlers import _handler_notification_summary
 from services.scheduler._scheduler import Scheduler
-from tests._push_bench import bench, january, summary_reader  # noqa: F401
+from tests._push_bench import PushBench, january, summary_reader
 
 BY_BOB = {"from": "Bob"}
 LOCALES = Path(__file__).resolve().parents[2] / "frontend/src/locales"
+
+
+@pytest.fixture
+async def bench(db_session, monkeypatch) -> PushBench:
+    return await PushBench(db_session, monkeypatch).open()
 
 
 @pytest.fixture

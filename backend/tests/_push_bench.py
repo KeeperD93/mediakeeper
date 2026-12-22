@@ -3,7 +3,6 @@ line of the bell and the push service is the real code."""
 from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from constants.push import SENT, VAPID_SUBJECT_SETTING
@@ -52,10 +51,11 @@ class PushBench:
     def _start(self, coro: Coroutine, *, name: str, **_) -> None:
         (self._leaving if name == "portal.push.deliver" else self._waiting).append(coro)
 
-    async def open(self) -> None:
+    async def open(self) -> "PushBench":
         await ensure_keys(self.db)
         await set_settings_map(self.db, {VAPID_SUBJECT_SETTING: "mailto:admin@example.invalid"})
         await self.db.commit()
+        return self
 
     async def give_phone(self, user_id: int, name: str, **settings) -> None:
         """One device for this member, and their notification settings if any is named."""
@@ -107,13 +107,6 @@ class PushBench:
     @property
     def bodies(self) -> list[str]:
         return [payload["body"] for _, payload in self.got]
-
-
-@pytest.fixture
-async def bench(db_session, monkeypatch) -> PushBench:
-    bench = PushBench(db_session, monkeypatch)
-    await bench.open()
-    return bench
 
 
 def january(day: int, hour: int, minute: int = 0) -> datetime:
