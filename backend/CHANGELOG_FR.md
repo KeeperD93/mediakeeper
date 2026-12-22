@@ -39,6 +39,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Fixed
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
+- Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.
+- Gestionnaire — un élément en cours de déplacement ne peut plus être renommé, remplacé ni supprimé.
+- Gestionnaire — supprimer, déplacer ou renommer un raccourci ne touche plus à l'original.
+- Gestionnaire — un onglet entier ou le dossier des sauvegardes ne peut plus être supprimé, déplacé ni renommé.
 - Gestionnaire — confirmer une suppression n'efface que les fichiers choisis.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.

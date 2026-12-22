@@ -60,7 +60,7 @@ def _codes_of(node: ast.AST) -> set[str]:
             return set().union(*map(_strings, errors))
         case ast.Assign(targets=[ast.Name(id="error")], value=value):
             return _strings(value)
-        case ast.Call(func=ast.Name(id="HTTPException")):
+        case ast.Call(func=ast.Name(id="HTTPException" | "MoveStopped")):
             return _strings(node)
         # A helper hands its code back as ``str | None``, alone or in a tuple.
         case ast.FunctionDef(returns=ast.AST()) | ast.AsyncFunctionDef(returns=ast.AST()):
