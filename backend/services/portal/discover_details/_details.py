@@ -1,6 +1,7 @@
 """Full media details, person filmography, and collection retrieval from TMDB."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from services.portal.discover_details_enrich import (
     extract_key_crew,
@@ -12,6 +13,7 @@ from services.portal.discover_details_enrich import (
     pick_watch_providers,
 )
 from services.portal.adult_filter import has_adult_keyword, is_adult_item
+from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_lists import _IMG_BASE, _normalize
 from services.portal.runtime_cache import resolve_runtimes
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
@@ -30,6 +32,7 @@ async def get_full_details(
     same canonical helper the rest of the per-viewer i18n path uses.
     """
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     lang = tmdb_language(language)
     try:
         client = get_external_client()
@@ -106,6 +109,8 @@ async def get_full_details(
         is_adult = has_adult_keyword(
             {k.get("id") for k in raw_kw if isinstance(k.get("id"), int)}
         ) or is_adult_item({
+            "tmdb_id": tmdb_id,
+            "media_type": media_type,
             "adult": d.get("adult"),
             "title": title,
             "original_title": d.get("original_title") or d.get("original_name"),
@@ -114,7 +119,7 @@ async def get_full_details(
                 g["id"] for g in d.get("genres") or []
                 if isinstance(g, dict) and isinstance(g.get("id"), int)
             ],
-        }, hide_genreless=hide_genreless)
+        }, marked=await confirmed_marks(db), hide_genreless=hide_genreless)
 
         reviews = extract_reviews(d.get("reviews", {}))
         studios = extract_studios(d.get("production_companies", []))
@@ -203,6 +208,7 @@ async def get_person_filmography(
     ``media_filter`` = "movie" | "tv" | "all"
     """
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     try:
         client = get_external_client()
         res_info = await client.get(
@@ -256,6 +262,7 @@ async def get_collection(
 ) -> dict:
     """Return the parts of a TMDB collection (franchise)."""
     api_key = await _get_tmdb_key(db)
+    await release_connection(db)
     try:
         client = get_external_client()
         res = await client.get(

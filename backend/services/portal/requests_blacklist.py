@@ -49,15 +49,11 @@ async def is_media_blacklisted(
     return row.scalar_one_or_none() is not None
 
 
-async def blacklisted_tmdb_ids(
-    db: AsyncSession, media_type: str | None = None,
-) -> set[int]:
-    """Bulk lookup — used to filter discover/genre feeds in one DB round-trip."""
-    stmt = select(RequestBlacklist.tmdb_id)
-    if media_type:
-        stmt = stmt.where(RequestBlacklist.media_type == media_type)
-    rows = await db.execute(stmt)
-    return {int(r[0]) for r in rows.all() if r[0] is not None}
+async def blocked_titles(db: AsyncSession) -> frozenset[tuple[int, str]]:
+    """Every blocked title, by TMDB id and media type: a film and a series can carry the
+    same id."""
+    rows = await db.execute(select(RequestBlacklist.tmdb_id, RequestBlacklist.media_type))
+    return frozenset((row.tmdb_id, row.media_type) for row in rows)
 
 
 async def reject_count(

@@ -12,6 +12,7 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 from services.portal.adult_filter import drop_adult
+from services.portal.adult_marks_cache import confirmed_marks
 
 logger = logging.getLogger("mediakeeper.portal.discover")
 router = APIRouter()
@@ -187,6 +188,7 @@ async def because_you_watched(
         result = await get_because_you_watched(db, user, profile, media_type_filter=media_type)
         result["items"] = drop_adult(
             result.get("items"), bool(profile.hide_adult),
+            marked=await confirmed_marks(db),
             hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
         )
         return result

@@ -6,36 +6,55 @@ Intended for short-lived caching of expensive, server-global read paths
 
 Key design points:
   - Per-instance TTL, one instance per logical dataset.
-  - Lock is only taken on miss, so hot reads stay lock-free.
+  - A source that fails costs nothing already known: the last good value stays,
+    and the source is left alone for a few minutes.
+  - One caller at a time asks the source for a key. The others get the last good
+    value meanwhile, and only wait when there is none.
   - The decorator variant ignores the first positional argument (assumed
     to be the DB session) when building the cache key, so sessions from
     different requests don't fragment the cache.
 """
 import asyncio
 import time
+from collections import defaultdict
 from functools import wraps
 from typing import Any, Awaitable, Callable
+
+from core.database import release_connection
+
+# How long a source that failed is left alone.
+_RETRY_SEC = 5 * 60
+
+
+class SourceUnavailable(Exception):
+    """Raised by the function computing a list whose source did not answer: nothing it
+    has is worth keeping, a partial list included."""
 
 
 class TTLCache:
     def __init__(self, ttl_seconds: float):
         self.ttl = float(ttl_seconds)
-        self._data: dict[str, tuple[float, Any]] = {}
-        self._lock = asyncio.Lock()
+        self._data: dict[str, tuple[float, Any]] = {}  # key -> (good until, value)
+        self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+    def is_fresh(self, key: str) -> bool:
+        entry = self._data.get(key)
+        return entry is not None and time.monotonic() < entry[0]
 
     async def get_or_set(
-        self, key: str, factory: Callable[[], Awaitable[Any]],
-    ) -> Any:
-        now = time.monotonic()
-        entry = self._data.get(key)
-        if entry is not None and (now - entry[0]) < self.ttl:
-            return entry[1]
-        async with self._lock:
-            entry = self._data.get(key)
-            if entry is not None and (time.monotonic() - entry[0]) < self.ttl:
-                return entry[1]
-            value = await factory()
-            self._data[key] = (time.monotonic(), value)
+        self, key: str, factory: Callable[[], Awaitable[list]],
+    ) -> list:
+        lock = self._locks[key]
+        if self.is_fresh(key) or (key in self._data and lock.locked()):
+            return self._data[key][1]
+        async with lock:
+            if self.is_fresh(key):
+                return self._data[key][1]
+            try:
+                value, ttl = await factory(), self.ttl
+            except SourceUnavailable:
+                value, ttl = self._data.get(key, (0, []))[1], _RETRY_SEC
+            self._data[key] = (time.monotonic() + ttl, value)
             return value
 
     def invalidate(self, key: str | None = None) -> None:
@@ -52,6 +71,9 @@ def cached_tmdb_list(ttl_seconds: float = 900):
     The first positional argument (the DB session) is excluded from the
     cache key — only the remaining args/kwargs and the function's qualified
     name contribute. Each decorated function gets its own isolated cache.
+
+    The session's connection is released before the function runs, which must
+    not query through it: it may fetch two halves of a list at once.
 
     Typical use: TMDB list endpoints where the output depends on page /
     provider_id / media_type but not on the calling user or session.
@@ -70,6 +92,8 @@ def cached_tmdb_list(ttl_seconds: float = 900):
             async def factory():
                 return await fn(db, *args, **kwargs)
 
+            if not cache.is_fresh(key):
+                await release_connection(db)
             return await cache.get_or_set(key, factory)
 
         wrapper._cache = cache  # exposed for tests / manual invalidation

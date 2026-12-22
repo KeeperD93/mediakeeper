@@ -40,7 +40,9 @@ import {
   Slash,
   Bug,
   Network,
+  EyeOff,
 } from 'lucide-vue-next'
+import { ADULT_MARKS_TAB } from '@/constants/adultMarks'
 
 export const SIDEBAR_SUB_TABS = {
   '/stats': [
@@ -97,6 +99,7 @@ export const SIDEBAR_SUB_TABS = {
     { id: 'settings', labelKey: 'portal.admin.tabs.settings', icon: markRaw(Settings) },
     { id: 'notifications', labelKey: 'portal.admin.tabs.notifications', icon: markRaw(Bell) },
     { id: 'blacklist', labelKey: 'portal.admin.tabs.blacklist', icon: markRaw(Slash) },
+    { id: ADULT_MARKS_TAB, labelKey: 'portal.admin.tabs.adultMarks', icon: markRaw(EyeOff) },
     { id: 'news', labelKey: 'portal.admin.tabs.news', icon: markRaw(Newspaper) },
     { id: 'featured', labelKey: 'portal.admin.tabs.featured', icon: markRaw(Star) },
     { id: 'xpEvents', labelKey: 'portal.admin.tabs.xpEvents', icon: markRaw(Sparkles) },

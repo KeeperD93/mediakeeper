@@ -3,6 +3,7 @@ Pytest fixtures for MediaKeeper.
 Uses an async in-memory SQLite DB for tests (no PostgreSQL required).
 """
 
+import asyncio
 import os
 import shutil
 import sys
@@ -162,6 +163,32 @@ def _reset_top20_caches():
     yield
     _top20._series_id_cache.clear()
     _top20._top20_result_cache.update({"payload": None, "at": None})
+
+
+@pytest.fixture(autouse=True)
+def _isolate_confirmed_marks(monkeypatch):
+    """The titles confirmed as adult and the TMDB lists read the database on a session of
+    their own: point it at the test one, and forget what an earlier test left in memory."""
+    from core.ttl_cache import TTLCache
+    from services.portal import adult_marks_cache as _marks
+    from services.portal import discover_lists as _lists
+    monkeypatch.setattr(_marks, "AsyncSessionLocal", _TestSession)
+    monkeypatch.setattr(_marks, "_first_read", asyncio.Lock())
+    monkeypatch.setattr(_lists, "AsyncSessionLocal", _TestSession)
+    kept_lists = [
+        fn._cache for fn in vars(_lists).values()
+        if isinstance(getattr(fn, "_cache", None), TTLCache)
+    ]
+
+    def forget() -> None:
+        _marks.forget_confirmed_marks()
+        for cache in kept_lists:
+            cache.invalidate()
+            cache._locks.clear()  # a lock two visitors waited for belongs to its test's loop
+
+    forget()
+    yield
+    forget()
 
 
 @pytest.fixture(autouse=True)

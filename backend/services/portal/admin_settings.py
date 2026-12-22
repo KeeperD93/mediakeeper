@@ -33,9 +33,9 @@ PORTAL_SETTING_FLAGS: dict[str, bool] = {
     # When True, request responses strip `requested_by` for non-admin users
     # so nobody can tell who filed which request. Date stays visible.
     "portal.anonymize_requests": False,
-    # When True, non-admin users may request pornographic content (TMDB
-    # adult keywords) once they disable hide_adult. Default False: even a
-    # viewer who unhides adult content cannot file such a request.
+    # Main switch. When True, a member who disabled hide_adult may request
+    # adult titles, whatever net caught them. Default False: even a viewer who
+    # unhides adult content cannot file such a request.
     "portal.allow_adult_requests": False,
     # When True, a title TMDB knows no genre for counts as adult for the
     # viewers who hide adult content: it leaves their lists and they cannot

@@ -27,6 +27,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Téléphone — administrateurs prévenus d'une demande à valider et d'un problème de Santé.
+- Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -36,6 +37,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
+- Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 
 ### Fixed
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
@@ -107,6 +109,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
+- Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

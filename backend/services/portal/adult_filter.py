@@ -9,7 +9,9 @@ not enough on their own, so several nets are combined:
    animated adult content;
 2. pornographic keyword IDs — only attached to titles someone tagged;
 3. explicit wording in the title or overview, and the absence of any
-   genre, which together catch the untagged leftovers.
+   genre, which together catch the untagged leftovers;
+4. the titles an admin confirmed by hand (``adult_marks``), for what the
+   first three miss.
 
 Emby-sourced rows (recently added, Top 20) carry no adult metadata and
 are filtered elsewhere.
@@ -64,6 +66,10 @@ _ADULT_WORD_RE = re.compile(
     re.IGNORECASE,
 )
 
+# (TMDB id, media type) of the titles confirmed by hand. The type is part of the
+# key: a film and a series can carry the same id.
+type MarkedTitles = frozenset[tuple[int, str]]
+
 # Tells "this source does not carry genres" apart from "TMDB knows no genre
 # for this title". Only the latter is a signal; the former must never empty
 # a whole list.
@@ -80,7 +86,18 @@ def has_adult_wording(*texts: str | None) -> bool:
     return any(_ADULT_WORD_RE.search(t) for t in texts if t)
 
 
-def is_adult_item(item: dict, *, hide_genreless: bool = True) -> bool:
+def _is_marked(item: dict, marked: MarkedTitles) -> bool:
+    return (item.get("tmdb_id"), item.get("media_type")) in marked
+
+
+def drop_titles(items: list[dict], titles: frozenset[tuple[int, str]]) -> list[dict]:
+    """Remove these titles, for a list the automatic nets already went through."""
+    return [it for it in items if not _is_marked(it, titles)]
+
+
+def is_adult_item(
+    item: dict, *, marked: MarkedTitles, hide_genreless: bool = True,
+) -> bool:
     """True if a normalized catalog item must be hidden from a viewer who
     hides adult content.
 
@@ -88,11 +105,13 @@ def is_adult_item(item: dict, *, hide_genreless: bool = True) -> bool:
     ``title``, ``overview`` and ``genres`` (TMDB genre IDs). ``original_title``
     is read when the source carries it: TMDB localises ``title`` and
     ``overview``, so the original title is the one text that stays explicit
-    whatever language the viewer reads. ``hide_genreless`` carries the admin
+    whatever language the viewer reads. ``marked`` holds the titles confirmed by
+    hand, matched on ``tmdb_id`` and ``media_type``; it has no default so that a
+    caller cannot forget it. ``hide_genreless`` carries the admin
     flag for the "no genre at all" net — the one that can hide an obscure,
     poorly filled-in title by mistake.
     """
-    if item.get("adult"):
+    if item.get("adult") or _is_marked(item, marked):
         return True
     if has_adult_wording(
         item.get("title"), item.get("original_title"), item.get("overview"),
@@ -105,11 +124,15 @@ def is_adult_item(item: dict, *, hide_genreless: bool = True) -> bool:
 
 
 def drop_adult(
-    items: list[dict] | None, hide_adult: bool, *, hide_genreless: bool = True,
+    items: list[dict] | None, hide_adult: bool,
+    *, marked: MarkedTitles, hide_genreless: bool = True,
 ) -> list[dict]:
     """Remove pornographic items when the viewer hides adult content."""
     if not items:
         return items or []
     if not hide_adult:
         return items
-    return [it for it in items if not is_adult_item(it, hide_genreless=hide_genreless)]
+    return [
+        it for it in items
+        if not is_adult_item(it, marked=marked, hide_genreless=hide_genreless)
+    ]

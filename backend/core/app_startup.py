@@ -278,6 +278,15 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("[STARTUP] Image cache flag prime FAILED")
 
+    # Every catalog list reads these: loaded now, no visitor waits for them.
+    try:
+        from core.database import AsyncSessionLocal
+        from services.portal.adult_marks_cache import refresh_confirmed_marks
+        async with AsyncSessionLocal() as seed_db:
+            await refresh_confirmed_marks(seed_db)
+    except Exception:
+        logger.exception("[STARTUP] Titles confirmed as adult not loaded")
+
     # Apply the DNS cache toggle right at startup so every outbound
     # call (TMDB, OpenSubtitles, Emby, …) inherits the resolver wrap
     # from the first request onwards.
