@@ -5164,7 +5164,7 @@
         "title": "Who watched this title?",
         "seenBy": "Watched by",
         "people": "{n} person, see the details | {n} people, see the details",
-        "startedBy": "Started by {n} person | Started by {n} people",
+        "startedBy": "Launched by {n} person | Launched by {n} people",
         "legend": {
           "movie": "“Watched”: played to the end. “Launched”: every start.",
           "tv": "“Watched”: episodes played to the end, rewatches included. “Launched”: every start."
@@ -5174,6 +5174,7 @@
         "episodes": "{seen} / {available} episodes watched",
         "episodesUnknown": "No episode watched | {n} episode watched | {n} episodes watched",
         "seen": "Never watched to the end | Watched {n} time | Watched {n} times",
+        "imported": "{n} imported viewing, end unknown | {n} imported viewings, end unknown",
         "launched": "Launched {n} time | Launched {n} times",
         "watched": "Time watched: {time}",
         "last": "Last watched: {date}",

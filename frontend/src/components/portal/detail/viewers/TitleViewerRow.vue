@@ -32,7 +32,10 @@
         <span class="tvr-reached">{{ reached }}</span>
       </div>
       <ul class="tvr-figures">
-        <li>{{ counted('seen', viewer.completions) }}</li>
+        <li v-if="viewer.completions || !viewer.imported">
+          {{ counted('seen', viewer.completions) }}
+        </li>
+        <li v-if="viewer.imported">{{ counted('imported', viewer.imported) }}</li>
         <li>{{ counted('launched', viewer.launches) }}</li>
         <li>{{ t('portal.detail.viewers.watched', { time }) }}</li>
         <li>

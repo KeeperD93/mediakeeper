@@ -48,7 +48,7 @@ async def test_an_administrator_reads_who_watched_the_film(client, db_session):
     assert answer.status_code == 200
     assert answer.json() == {"episodes_available": None, "viewers": [{
         "user_id": alice.id, "display_name": "Alice", "badge": None, "avatar_url": None, "tier": "bronze",
-        "progress": 100, "episodes_seen": None, "completions": 1, "launches": 2,
+        "progress": 100, "episodes_seen": None, "completions": 1, "imported": 0, "launches": 2,
         "watched_seconds": 7500, "last_watched_at": "2026-03-05T20:00:00+00:00",
     }]}
     assert "alice-login" not in answer.text
@@ -110,6 +110,23 @@ async def test_started_is_not_watched_and_the_latest_comes_first(db_session):
     assert [(v["completions"], v["launches"], v["progress"]) for v in found.values()] == [
         (0, 2, 62), (0, 1, 99), (1, 1, 100),
     ]
+
+
+async def test_an_imported_play_has_no_known_end(db_session):
+    """Watched whole or not, the other tool did not say: the page does not either."""
+    await index(db_session, "film-1")
+    await make_portal_user(db_session, username="alice")
+    await play(db_session, "alice", imported=True)
+
+    alice = (await film_viewers(db_session))["alice"]
+    assert (alice["progress"], alice["completions"], alice["imported"], alice["launches"]) == (None, 0, 1, 1)
+    assert alice["watched_seconds"] == 6000
+
+    await play(db_session, "alice", days=1, share=0.4)
+    assert (await film_viewers(db_session))["alice"]["progress"] == 40
+    await play(db_session, "alice", days=2)
+    alice = (await film_viewers(db_session))["alice"]
+    assert (alice["progress"], alice["completions"], alice["imported"], alice["launches"]) == (100, 1, 1, 3)
 
 
 async def test_what_statistics_leaves_out_is_left_out(db_session):

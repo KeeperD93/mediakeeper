@@ -40,6 +40,7 @@ const VIEWERS = Array.from({ length: 30 }, (_, i) => ({
   progress: i % 4 === 3 ? 37 : 100,
   episodes_seen: null,
   completions: i % 4 === 3 ? 0 : 2,
+  imported: 0,
   launches: 3,
   watched_seconds: 13200,
   last_watched_at: '2026-03-05T20:00:00+00:00',

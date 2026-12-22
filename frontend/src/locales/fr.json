@@ -5164,7 +5164,7 @@
         "title": "Qui a vu ce titre ?",
         "seenBy": "Vu par",
         "people": "{n} personne, voir le détail | {n} personnes, voir le détail",
-        "startedBy": "Commencé par {n} personne | Commencé par {n} personnes",
+        "startedBy": "Lancé par {n} personne | Lancé par {n} personnes",
         "legend": {
           "movie": "« Vu » : regardé jusqu'au bout. « Lancé » : chaque démarrage.",
           "tv": "« Vu » : épisodes regardés jusqu'au bout, revisionnages compris. « Lancé » : chaque démarrage."
@@ -5174,6 +5174,7 @@
         "episodes": "{seen} / {available} épisodes vus",
         "episodesUnknown": "Aucun épisode vu | {n} épisode vu | {n} épisodes vus",
         "seen": "Jamais vu en entier | Vu {n} fois | Vu {n} fois",
+        "imported": "{n} visionnage importé, fin inconnue | {n} visionnages importés, fin inconnue",
         "launched": "Lancé {n} fois | Lancé {n} fois",
         "watched": "Temps regardé : {time}",
         "last": "Dernier visionnage : {date}",

@@ -32,6 +32,7 @@ const viewer = (id, values = {}) => ({
   progress: 100,
   episodes_seen: null,
   completions: 1,
+  imported: 0,
   launches: 1,
   watched_seconds: 6000,
   last_watched_at: '2026-03-05T20:00:00+00:00',
@@ -117,7 +118,7 @@ describe('TitleViewers — the banner', () => {
   it('says how many started it when nobody finished', async () => {
     h.apiGet.mockResolvedValue(answer([started(1), started(2)]))
     await open()
-    expect(text(pile())).toBe('Commencé par 2 personnes')
+    expect(text(pile())).toBe('Lancé par 2 personnes')
     expect(pile().find('.tvp-avatar').exists()).toBe(false)
   })
 
@@ -177,6 +178,28 @@ describe('TitleViewers — the window', () => {
     h.apiGet.mockResolvedValue(answer([started(1, { progress: null })]))
     await openWindow()
     expect(text(dialog().find('.tvr-progress'))).toBe('Avancement inconnu')
+  })
+
+  it('says an imported viewing has no known end, never that it was not finished', async () => {
+    h.apiGet.mockResolvedValue(
+      answer([
+        started(1, { imported: 1, progress: null }),
+        viewer(2, { imported: 3, completions: 1, launches: 4 }),
+      ]),
+    )
+    await openWindow()
+
+    const [first, second] = dialog().findAll('.tvr')
+    expect(text(first.find('.tvr-progress'))).toBe('Avancement inconnu')
+    expect(first.findAll('.tvr-figures li').map(text).slice(0, 2)).toEqual([
+      '1 visionnage importé, fin inconnue',
+      'Lancé 1 fois',
+    ])
+    expect(second.findAll('.tvr-figures li').map(text).slice(0, 3)).toEqual([
+      'Vu 1 fois',
+      '3 visionnages importés, fin inconnue',
+      'Lancé 4 fois',
+    ])
   })
 
   it('reads in English too', async () => {

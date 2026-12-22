@@ -129,7 +129,9 @@ async def test_an_import_kept_under_the_id_of_the_series_is_not_lost_to_a_namesa
     await watch_episode(db_session, "alice", 1, 1, item="show-1", imported=True)
 
     viewer, available = await _alice(db_session)
-    assert (viewer["launches"], available) == (1, 4)
+    assert (viewer["launches"], viewer["imported"], available) == (1, 1, 4)
+    # None finished as far as anyone knows, which is not « none ».
+    assert (viewer["episodes_seen"], viewer["progress"]) == (None, None)
 
 
 async def test_a_renumbered_episode_counts_under_its_new_number(db_session, monkeypatch, alice):

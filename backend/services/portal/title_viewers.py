@@ -11,6 +11,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, Float, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 from constants.tmdb_media import TMDB_MEDIA_TV
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
@@ -39,6 +40,7 @@ class _Viewer:
     last_watched_at: datetime
     launches: int = 0
     completions: int = 0
+    imported: int = 0
     watched_seconds: int = 0
     # Furthest point of a play, as a share of its runtime.
     reached: float | None = None
@@ -48,9 +50,15 @@ class _Viewer:
         self.last_watched_at = max(self.last_watched_at, to_utc(row.last_started_at))
         self.launches += row.launches
         self.completions += row.completions
+        self.imported += row.imported
         self.watched_seconds += row.watched_seconds
         if row.reached is not None:
             self.reached = max(self.reached or 0, row.reached)
+
+    @property
+    def end_unknown(self) -> bool:
+        """Imported plays come without a runtime: nothing tells one watched to its end."""
+        return self.imported > 0 and self.completions == 0
 
     def film_progress(self) -> int | None:
         """100 only for a film finished: the end can be reached by skipping to it."""
@@ -61,6 +69,10 @@ class _Viewer:
 
 async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> list:
     """The plays ``clause`` selects, added up per account, file and runtime, in one query."""
+    imported = or_(*(
+        PlaybackSession.session_key.startswith(prefix, autoescape=True)
+        for prefix in IMPORTED_SESSION_KEY_PREFIXES
+    ))
     lowered_name = func.lower(PlaybackSession.user_name)
     named = lowered_name == func.lower(User.username)
     keys = (
@@ -76,6 +88,7 @@ async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> li
             *keys,
             func.count(PlaybackSession.id).label("launches"),
             func.count(PlaybackCompletion.id).label("completions"),
+            func.sum(case((imported, 1), else_=0)).label("imported"),
             func.sum(PlaybackSession.watched_seconds).label("watched_seconds"),
             func.max(PlaybackSession.started_at).label("last_started_at"),
             func.max(case((PlaybackSession.duration_ticks > 0, reached))).label("reached"),
@@ -150,11 +163,12 @@ async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lan
 
     def entry(profile: UserProfile) -> dict:
         viewer = viewers[profile.user_id]
-        if is_series:
+        seen = progress = None
+        if not is_series:
+            progress = viewer.film_progress()
+        elif not viewer.end_unknown:
             seen = len(viewer.episodes & available)
             progress = seen * 100 // len(available) if available else None
-        else:
-            seen, progress = None, viewer.film_progress()
         return {
             "user_id": profile.user_id,
             "display_name": public_display_name(
@@ -166,6 +180,7 @@ async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lan
             "progress": progress,
             "episodes_seen": seen,
             "completions": viewer.completions,
+            "imported": viewer.imported,
             "launches": viewer.launches,
             "watched_seconds": viewer.watched_seconds,
             "last_watched_at": viewer.last_watched_at.isoformat(),
