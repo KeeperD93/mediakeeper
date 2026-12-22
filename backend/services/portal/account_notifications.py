@@ -24,6 +24,7 @@ from core.account_names import fold_account_name
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
 from core.datetimes import assume_utc
+from core.instance_role import unattended_work
 from models.portal.account_sign_in import AccountSignIn
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
@@ -64,7 +65,9 @@ def _detach(tell: Callable[..., Awaitable[bool]], *args: int | str | None) -> No
         async with AsyncSessionLocal() as db:
             await tell(db, *args)
 
-    safe_create_task(run(), name=f"portal.{tell.__name__}", logger=logger)
+    # Trying to sign in asks for no notification: a test instance keeps it on the bell.
+    with unattended_work():
+        safe_create_task(run(), name=f"portal.{tell.__name__}", logger=logger)
 
 
 def _device(agent: str | None) -> str:

@@ -1,4 +1,4 @@
-"""Admin system API: new-version check and time zone of the instance."""
+"""Admin system API: role, new-version check and time zone of the instance."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,6 +9,7 @@ from api._portal_admin_users_helpers import client_ip, client_ua
 from api.auth import get_current_user
 from api.changelog import APP_VERSION
 from core.database import get_db
+from core.instance_role import instance_role, is_production_instance
 from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY, get_timezone_status, is_known_zone
 from services.portal.admin_users_audit import record_audit
@@ -29,6 +30,12 @@ class TimezoneUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timezone: str = Field(max_length=64)
+
+
+@router.get("/instance")
+async def get_instance(_: User = Depends(get_current_user)):
+    """The role of this instance, and whether it acts as the real one."""
+    return {"role": instance_role(), "production": is_production_instance()}
 
 
 @router.get("/update-check")

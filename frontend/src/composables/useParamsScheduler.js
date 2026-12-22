@@ -1,5 +1,6 @@
 import { ref, reactive } from 'vue'
 import { resolveApiError, useApi } from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { TASK_STATUS } from '@/constants/scheduler'
@@ -62,6 +63,7 @@ function schedIsDirty(task) {
 export function useParamsScheduler() {
   const { apiGet, apiFetch } = useApi()
   const { showToast } = useToast()
+  const confirm = useConfirm()
   const { t } = useI18n()
 
   function formatSeconds(sec) {
@@ -76,6 +78,8 @@ export function useParamsScheduler() {
       if (Array.isArray(data)) {
         schedTasks.value = data.map(task => ({
           ...task,
+          // On a test instance the schedule of a held back task counts for nothing.
+          enabled: task.enabled && !task.held_back,
           _running: task.last_status === TASK_STATUS.RUNNING,
         }))
         schedTasks.value.forEach(task => {
@@ -190,12 +194,23 @@ export function useParamsScheduler() {
   }
 
   async function schedRunNow(task) {
+    const label = task.label_key ? t(task.label_key, task.label) : task.label
+    const request = { method: 'POST' }
+    if (task.held_back) {
+      const confirmed = await confirm({
+        title: t('scheduler.confirmRun.title'),
+        message: t('scheduler.confirmRun.message', { label }),
+        variant: 'warn',
+        confirmLabel: t('scheduler.confirmRun.confirm'),
+      })
+      if (!confirmed) return
+      request.body = JSON.stringify({ confirmed })
+    }
     task._running = true
     try {
-      const res = await apiFetch(`/api/scheduler/tasks/${task.key}/run`, { method: 'POST' })
+      const res = await apiFetch(`/api/scheduler/tasks/${task.key}/run`, request)
       const data = await res.json()
       if (data.success) {
-        const label = task.label_key ? t(task.label_key, task.label) : task.label
         showToast(t('scheduler.launched', { label }), TOAST_TYPE.OK)
         setTimeout(() => {
           loadSched()
@@ -204,7 +219,8 @@ export function useParamsScheduler() {
       }
     } catch (e) {
       console.error('[useParamsScheduler.schedRunNow] failed to trigger task', e)
-      showToast(t('common.apiError.submitFailed'), TOAST_TYPE.ERR)
+      const text = resolveApiError(e?.message, 'common.apiError.submitFailed')
+      if (text) showToast(text, TOAST_TYPE.ERR)
     }
     setTimeout(() => {
       task._running = false
