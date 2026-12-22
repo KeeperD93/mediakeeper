@@ -119,10 +119,11 @@ it('says of each its link today, the one it would get, and who would lose it', (
 })
 
 it('shows who administers, and whose access has ended', () => {
-  const names = open([{ ...GONE, administrator: true }, RENAMED])
-    .findAll('.ru-import-name')
-    .map(name => name.text())
+  const w = open([{ ...GONE, administrator: true }, RENAMED])
+  const names = w.findAll('.ru-import-name').map(name => name.text())
 
+  // In the accent colour, like the role in the list, it could not be read here.
+  expect(w.get('.ru-badge').classes()).toContain('ru-badge--danger')
   expect(names).toEqual(['alice requestsAdmin.users.filters.role.admin', `bob ${LABELS}.expired`])
 })
 

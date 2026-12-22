@@ -1,6 +1,6 @@
 <template>
   <span v-if="account.administrator || label" class="ru-account-badges">
-    <RuUserBadge v-if="account.administrator" variant="premium">
+    <RuUserBadge v-if="account.administrator" variant="danger">
       {{ $t('requestsAdmin.users.filters.role.admin') }}
     </RuUserBadge>
     <RuUserBadge v-if="label" variant="muted">
