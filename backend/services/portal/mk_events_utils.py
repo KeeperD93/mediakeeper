@@ -91,6 +91,17 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
     return reference > scheduled + timedelta(hours=ROOM_CLOSE_AFTER_HOURS)
 
 
+def closed_reason(event: MKEvent, now: datetime | None = None) -> str | None:
+    """Why the room of this event is closed, None while it is not.
+
+    Told apart because a page acts on it: whoever is seated leaves a cancelled event,
+    while the time limit puts nobody out in the middle of a long marathon.
+    """
+    if event.status == EventStatus.CANCELLED.value:
+        return "event_cancelled"
+    return "event_ended" if is_event_terminated(event, now) else None
+
+
 async def _user_label(
     db: AsyncSession, user_id: int | None, lang: str | None = None,
 ) -> str | None:
@@ -124,7 +135,7 @@ async def is_invitable(db: AsyncSession, user_id: int) -> bool:
     """True iff ``user_id`` may be added as an event guest: an active,
     public, non-admin portal profile.
 
-    Mirrors the invite picker's visibility filter (``search_users``) so a
+    Mirrors the invite picker's visibility filter (``search_members``) so a
     private profile or the admin account can never be invited — even via a
     direct API call or a crafted ``invitees`` payload — honouring the
     "private profile = not invitable" contract.
@@ -237,6 +248,15 @@ async def _serialize_event(
         "created_at": event.created_at.isoformat() if event.created_at else None,
         "updated_at": event.updated_at.isoformat() if event.updated_at else None,
     }
+
+
+def room_refusal(inv: MKEventInvitation | None) -> str | None:
+    """Why this invitation does not open the cinema room, None when it does. A guest the
+    host removed is told so, not that they never accepted."""
+    status = inv.status if inv else None
+    if status == InvitationStatus.ACCEPTED.value:
+        return None
+    return "removed_user" if status == InvitationStatus.REMOVED.value else "not_member"
 
 
 async def _count_seated(db: AsyncSession, event_id: int) -> int:

@@ -25,12 +25,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
 - Planificateur — tâche « Résumé du jour des notifications », envoyé à l'heure choisie par chaque membre.
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
-- Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
+- Modération — traiter un signalement d'un membre (remontée, message du chat, titre adulte) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 - Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
+- Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -67,11 +68,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
+- Bonus d'XP — seules les actions qui rapportent sont proposées.
+- Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.
+- Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
+- Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
+- Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
+- Aide — un article de départ supprimé définitivement ne revient plus au redémarrage.
 - Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
 - Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.
 - Actualités — une suppression qui échoue le dit, au lieu d'annoncer une réussite.

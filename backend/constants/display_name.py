@@ -9,6 +9,7 @@ MAX_LENGTH: Final[int] = 50
 
 INVALID: Final[str] = "invalid"
 TOO_SHORT: Final[str] = "too_short"
+MIXED_SCRIPTS: Final[str] = "mixed_scripts"
 GENERATED: Final[str] = "generated"
 PREVIOUS: Final[str] = "previous"
 RESERVED: Final[str] = "reserved"
@@ -23,6 +24,7 @@ ACCEPTED: Final[frozenset[str]] = frozenset({CURRENT, FREE})
 REFUSAL_STATUS: Final[dict[str, int]] = {
     INVALID: 422,
     TOO_SHORT: 422,
+    MIXED_SCRIPTS: 422,
     GENERATED: 409,
     PREVIOUS: 409,
     RESERVED: 409,

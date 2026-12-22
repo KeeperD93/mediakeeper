@@ -97,7 +97,8 @@ export function usePortalAuth() {
     return res
   }
 
-  // A save answered with the whole profile: the rest of /auth/me stays as it is.
+  // The profile alone changed (a save, a photo, a pinned trophy): the rest of
+  // /auth/me stays as it is.
   function replaceProfile(nextProfile) {
     profile.value = nextProfile
   }

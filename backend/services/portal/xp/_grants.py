@@ -46,14 +46,6 @@ XP_TABLE = {
     "request_created": 5,
 }
 
-# What ranks a player on the monthly leaderboard: what they did, not what they
-# were rewarded. Listed by hand so a future reward never joins the ranking by
-# default; trophy and admin XP still count towards the level.
-ACTIVITY_XP_ACTIONS = ("watch_movie", "watch_episode", "daily_login", "request_created")
-
-# A trophy adds one ledger row, found again under this action and its reference.
-ACHIEVEMENT_XP_ACTION = "achievement_unlocked"
-
 # What carries the XP a clamped removal could not take (``record_floor_adjustment``).
 # Not earnable, so it is absent from XP_TABLE and from the boostable actions.
 FLOOR_ADJUSTMENT_ACTION = "xp_floor_adjustment"

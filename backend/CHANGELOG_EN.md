@@ -25,12 +25,13 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
 - Scheduler — "Daily notification summary" task, sent at the hour each member picked.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
-- Moderation — handling a member's report (feedback, chat message) tells them.
+- Moderation — handling a member's report (feedback, chat message, adult title) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Issues — a member's reply on their ticket lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 - Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
+- Portal — title page: see who watched it, how far and how often (administrators).
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -67,11 +68,17 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a download out of step shows its warning and correction again.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
+- XP bonus — only the actions that pay are offered.
+- XP bonus — a bonus that pays nothing is no longer announced to members.
+- XP bonus, Featured, Configuration — a failed save is announced, the screen goes back as it was.
+- News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
+- Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
+- Help — a starter article deleted for good no longer comes back at the next start.
 - Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.
 - News — a failed deletion says so instead of announcing success.

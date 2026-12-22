@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from constants.notifications import ANNOUNCEMENT_MARKS
+from constants.portal_content import HELP_STARTERS_GIVEN_SETTING
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
@@ -24,7 +25,8 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # Not the configuration a backup carries: an old announcement date, or an older mark of
 # what the members were told, would announce it all again; an old retention would delete
 # what today's one keeps.
-# The pause days and the last sign of life go with the watch history, which stays.
+# The pause days and the last sign of life go with the watch history, which stays, and
+# the starter articles given go with the help articles, which stay too.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -35,6 +37,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "setup.onboarding_done",
     "subtitle_auto.last_check",
     "system.last_alive_at",
+    HELP_STARTERS_GIVEN_SETTING,
     *ANNOUNCEMENT_MARKS,
 })
 

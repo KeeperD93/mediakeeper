@@ -39,6 +39,7 @@ from services.portal.play_streak import current_streak
 from services.portal.streak_pauses import load_paused_days
 from services.portal.watch_days import load_watch_days
 from services.portal.xp import EARNING_ACCOUNT
+from services.portal.xp_boost import paying_boosts
 from services.settings import get_setting, set_setting
 
 logger = logging.getLogger("mediakeeper.portal.progress_notifications")
@@ -103,7 +104,8 @@ async def announce_started_boosts(db: AsyncSession) -> int:
     ``announced_at`` is what keeps the next pass quiet: the window stays open
     for days, and the boost is news only once. A boost whose window closed
     before anyone looked is left alone — announcing it would say a bonus is
-    running when it is over.
+    running when it is over. So is one that pays nothing: not marked either, it
+    is announced the day the admin gives it something to pay.
     """
     now = datetime.now(timezone.utc)
     boosts = (
@@ -116,6 +118,7 @@ async def announce_started_boosts(db: AsyncSession) -> int:
             )
         )
     ).scalars().all()
+    boosts = [boost for boost, _, _ in await paying_boosts(db, boosts)]
     if not boosts:
         return 0
 

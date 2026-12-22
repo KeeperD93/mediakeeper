@@ -36,7 +36,7 @@ This section intentionally has no date so it is not shown to users.
 - Personal data — the export includes your notification choices.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
-- Title page — "Report as adult": the administrator reviews it before it is hidden.
+- Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -48,7 +48,7 @@ This section intentionally has no date so it is not shown to users.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
-- Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 
@@ -58,6 +58,7 @@ This section intentionally has no date so it is not shown to users.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
+- Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
 - Settings — checkboxes keep their full size on a phone.
@@ -74,12 +75,15 @@ This section intentionally has no date so it is not shown to users.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
 - Pinned badges — two pins in quick succession no longer overwrite each other.
+- Settings — a new photo no longer clears the news badge, the Privacy tab or unsaved text.
+- Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
 - Phone tab bar — full labels on small screens.
+- Settings — "Save" is no longer hidden by the tabs of a phone, nor by the "+" button.
 - "+" button and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
@@ -93,8 +97,12 @@ This section intentionally has no date so it is not shown to users.
 - Events — replying to an invitation from a deleted host no longer fails.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
-- Usernames — "taken" spots accents, capitals and look-alikes; an existing duplicate or refused username is chosen again.
+- Usernames — "taken" spots accents, capitals, look-alikes and rare letters; an existing duplicate or refused username is chosen again.
 - Usernames — trying a username no longer reveals an administrator's sign-in name.
+- Settings — Identity: a refused photo says why (too large, format, empty file).
+- Settings — Identity: the message by the username always matches the last text typed.
+- Usernames — an emptied username is refused with a message, no longer ignored.
+- Usernames — "MediaKeeper", "Modérateur", "Modératrice", "Moderator", "Support" and "Staff" can no longer be picked.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
@@ -103,6 +111,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
+- Portal home — its animations stop while a window is open over it.
 - Trailers — several playing at the same time no longer block the portal.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
@@ -117,6 +126,19 @@ This section intentionally has no date so it is not shown to users.
 - Privacy — an account erased on request is no longer re-created.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
+- Movie nights — the windows (creation, detail) work entirely from the keyboard.
+- Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
+- Movie nights — cancelled while you are seated: the room says so and closes.
+- Movie nights — a full room tells you so, then seats you once a place frees up.
+- Movie nights — room chat: your message carries your username at once.
+- Movie nights — room chat: messages keep showing past the 200th.
+- Movie nights — the strip announces each event in turn, and stops behind an open window.
+- Movie nights — removed from a private event, you no longer see it in the calendar; the bell tells you.
+- Movie nights — opening the room before accepting shows the event, with its "Accept" button.
+- Movie nights — when you arrive early, you are seated as the room opens, if its page is in front of you.
+- Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
+- Chat — a moderator no longer sees the sign-in name of whoever reports a message.
+- Chat — a provisional username keeps the same name, in your language, live as after a reload.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
@@ -130,6 +152,8 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — also works when the browser's storage is full.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.
+- Title page — runtime written properly: "2h08" instead of "2h8".
+- Title page — always the right title, even when going back while another one loads.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

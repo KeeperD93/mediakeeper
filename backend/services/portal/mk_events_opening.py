@@ -28,8 +28,8 @@ logger = logging.getLogger("mediakeeper.portal.mk_events_opening")
 async def _guests_outside(db: AsyncSession, event_id: int, now: datetime) -> list[int]:
     """The guests who said yes and have not walked into the room already.
 
-    Only a seat tells they have: the page of a room still closed reports a
-    presence too, and whoever left it open is waiting to hear about it.
+    Only a seat tells they have: whoever looks at a room still closed has none
+    yet, and is waiting to hear about it.
     """
     rows = (await db.execute(
         select(

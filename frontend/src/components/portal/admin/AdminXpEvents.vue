@@ -2,7 +2,7 @@
   <div>
     <div class="pt-xp-header">
       <p class="pt-xp-hint">{{ $t('portal.admin.xpEvents.hint') }}</p>
-      <button class="pt-btn pt-btn--primary" @click="openCreate">
+      <button type="button" class="pt-btn pt-btn--primary mk-touch-mobile" @click="openCreate">
         + {{ $t('portal.admin.xpEvents.create') }}
       </button>
     </div>
@@ -17,7 +17,9 @@
         @edit="openEdit"
         @remove="remove"
       />
-      <div v-if="!events.length" class="pt-empty">{{ $t('portal.admin.xpEvents.empty') }}</div>
+      <div v-if="!events.length" class="pt-empty">
+        {{ loadFailed ? $t('common.apiError.loadFailed') : $t('portal.admin.xpEvents.empty') }}
+      </div>
     </div>
 
     <XpEventForm
@@ -25,11 +27,10 @@
       v-model:selected-actions="selectedActions"
       v-model:selected-libraries="selectedLibraries"
       :form="form"
-      :available-actions="availableActions"
       :libraries="libraries"
-      :watch-actions="WATCH_ACTIONS"
       :can-save="canSave"
       :is-edit="!!editingId"
+      :busy="saving"
       @close="showForm = false"
       @submit="submit"
     />
@@ -38,7 +39,8 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, resolveScopedError } from '@/composables/useApi'
+import { useXpEvents } from '@/composables/portal/useXpEvents'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useI18n } from 'vue-i18n'
@@ -46,16 +48,17 @@ import { useConfirm } from '@/composables/useConfirm'
 import XpEventRow from './AdminXpEvents/XpEventRow.vue'
 import XpEventForm from './AdminXpEvents/XpEventForm.vue'
 import { localizedDateTime } from '@/utils/datetime'
+import { actionsOfXpEvent } from '@/utils/portal/xpEventActions'
 
 const mkConfirm = useConfirm()
 
-const { apiGet, apiPost, apiPut, apiDelete } = useApi()
+const { events, libraries, fetchEvents, fetchLibraries, saveEvent, deleteEvent } = useXpEvents()
 const { showToast } = useToast()
 const { t } = useI18n()
 
-const events = ref([])
-const libraries = ref([])
+const loadFailed = ref(false)
 const showForm = ref(false)
+const saving = ref(false)
 const editingId = ref(null)
 const selectedActions = ref([])
 const selectedLibraries = ref([])
@@ -67,24 +70,6 @@ const form = reactive({
   ends_at: '',
   enabled: true,
 })
-
-// A bonus limited to libraries only pays watched titles, so only these two actions
-// stay available next to one.
-const WATCH_ACTIONS = ['watch_movie', 'watch_episode']
-
-const availableActions = [
-  'achievement_unlocked',
-  'watch_movie',
-  'watch_episode',
-  'complete_series',
-  'daily_login',
-  'request_created',
-  'request_approved',
-  'event_created',
-  'event_joined',
-  'streak_7',
-  'streak_30',
-]
 
 const canSave = computed(
   () => form.name.trim() && form.starts_at && form.ends_at && form.multiplier > 0,
@@ -129,12 +114,7 @@ function openEdit(ev) {
   form.multiplier = ev.multiplier
   form.starts_at = toLocalISO(new Date(ev.starts_at))
   form.ends_at = toLocalISO(new Date(ev.ends_at))
-  selectedActions.value = ev.action_filter
-    ? ev.action_filter
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-    : []
+  selectedActions.value = actionsOfXpEvent(ev)
   selectedLibraries.value = [...(ev.title_criteria?.libraries || [])]
   form.enabled = ev.enabled
   showForm.value = true
@@ -145,14 +125,16 @@ function toLocalISO(d) {
   return new Date(d - tz).toISOString().slice(0, 16)
 }
 
-async function fetchEvents() {
-  const r = await apiGet('/api/portal/admin/xp-events').catch(() => null)
-  events.value = r?.items || []
-}
-
-async function fetchLibraries() {
-  const r = await apiGet('/api/portal/admin/xp-events/libraries').catch(() => null)
-  libraries.value = r?.items || []
+// The list on screen survives a failed reload: only the message says it may be behind.
+async function load(...fetches) {
+  loadFailed.value = false
+  try {
+    await Promise.all(fetches.map(fetchList => fetchList()))
+  } catch (e) {
+    console.error('[AdminXpEvents.load]', e)
+    loadFailed.value = true
+    showToast(resolveApiError(e.message, 'common.apiError.loadFailed'), TOAST_TYPE.ERR)
+  }
 }
 
 async function submit() {
@@ -166,19 +148,22 @@ async function submit() {
     title_criteria: { libraries: selectedLibraries.value },
     enabled: form.enabled,
   }
+  saving.value = true
   try {
-    if (editingId.value) {
-      await apiPut(`/api/portal/admin/xp-events/${editingId.value}`, payload)
-    } else {
-      await apiPost('/api/portal/admin/xp-events', payload)
-    }
-    showToast(t('common.saved'), TOAST_TYPE.OK)
-    showForm.value = false
-    await fetchEvents()
+    await saveEvent(editingId.value, payload)
   } catch (e) {
-    console.error('[AdminXpEvents.save] failed to save xp event', e)
-    showToast(t('common.apiError.saveFailed'), TOAST_TYPE.ERR)
+    console.error('[AdminXpEvents.submit]', e)
+    showToast(
+      resolveScopedError('portal.admin.xpEvents.errors', e.message, 'common.apiError.saveFailed'),
+      TOAST_TYPE.ERR,
+    )
+    return
+  } finally {
+    saving.value = false
   }
+  showToast(t('common.saved'), TOAST_TYPE.OK)
+  showForm.value = false
+  await load(fetchEvents)
 }
 
 async function remove(id) {
@@ -189,12 +174,18 @@ async function remove(id) {
     confirmLabel: t('common.delete'),
   })
   if (!ok) return
-  await apiDelete(`/api/portal/admin/xp-events/${id}`)
+  try {
+    await deleteEvent(id)
+  } catch (e) {
+    console.error('[AdminXpEvents.remove]', e)
+    showToast(resolveApiError(e.message, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
+    return
+  }
   showToast(t('common.success'), TOAST_TYPE.OK)
-  await fetchEvents()
+  await load(fetchEvents)
 }
 
-onMounted(() => Promise.all([fetchEvents(), fetchLibraries()]))
+onMounted(() => load(fetchEvents, fetchLibraries))
 </script>
 
 <style scoped>

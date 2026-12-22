@@ -201,6 +201,7 @@
       "trailer_not_available": "Trailer not available.",
       "profile_visibility_locked": "Profile visibility locked by admin.",
       "chat_disabled": "Chat disabled.",
+      "invalid_url_scheme": "The address must start with http:// or https://.",
       "submitFailed": "Submission failed.",
       "saveFailed": "Save failed.",
       "deleteFailed": "Delete failed.",
@@ -3502,6 +3503,7 @@
         "lockedAccount": "You changed your username less than 6 months ago: you can change it from {date}.",
         "reason": {
           "too_short": "3 characters minimum",
+          "mixed_scripts": "One word can't mix two alphabets that look alike (Latin and Cyrillic, for example): a space between them is enough.",
           "previous": "This is your former username: an administrator reset it, choose a new one.",
           "generated": "This is the temporary name drawn at random: choose your own.",
           "current": "This is your current username: you can keep it.",
@@ -3976,7 +3978,11 @@
       "nextFilm": "Next film",
       "errors": {
         "event_ended": "Event ended — the cinema room is closed.",
-        "not_member": "You haven't accepted this room's invitation.",
+        "event_cancelled": "This event has been cancelled.",
+        "room_full": "The room is full: you follow the evening without a seat, until one frees up.",
+        "removed_user": "The host removed you from this event.",
+        "not_found": "This event no longer exists.",
+        "load_failed": "The room could not open. Check your connection, then try again.",
         "launch_unavailable": "Launch temporarily unavailable, please retry."
       },
       "marathon": {
@@ -4008,7 +4014,7 @@
         "date": "Date",
         "time": "Time",
         "invitees": "Invitees",
-        "inviteesPlaceholder": "Search a user...",
+        "inviteesPlaceholder": "Search a username...",
         "comment": "Comment",
         "commentPlaceholder": "Bring your popcorn!",
         "capacity": "Seats",
@@ -4024,7 +4030,11 @@
         "invalid_kind": "Invalid type",
         "max_participants_required": "Pick a capacity",
         "max_participants_step_violation": "Capacity must be a multiple of 5",
-        "max_participants_out_of_range": "Capacity outside the allowed bounds"
+        "max_participants_out_of_range": "Capacity outside the allowed bounds",
+        "event_full": "The evening is full: the last seat has just been taken.",
+        "event_ended": "This event is over.",
+        "removed_user": "The host removed you from this event.",
+        "not_found": "This event no longer exists."
       },
       "detail": {
         "scheduled": "Scheduled for",
@@ -4047,7 +4057,6 @@
         "cancel": "Cancel event",
         "cancelConfirm": "Cancel this event?",
         "loadFailed": "This event cannot be opened.",
-        "fullRefused": "The evening is full: the last seat has just been taken.",
         "removeMember": "Remove this participant",
         "conflictWarning": "You already have another event at this time",
         "enterRoom": "Enter the room",
@@ -4667,8 +4676,14 @@
         "avatarOverride": "This avatar overrides the Emby one.",
         "avatarEmby": "Avatar synced from Emby.",
         "avatarUploading": "Uploading…",
-        "avatarTooLarge": "Image too large (5 MB max).",
-        "avatarBadFormat": "Unsupported format.",
+        "avatarErrors": {
+          "avatar_too_large": "Image too large (5 MB max).",
+          "avatar_too_large_to_send": "Image too heavy to be sent: try a lighter one.",
+          "avatar_extension_not_allowed": "Unsupported format: choose a JPG, PNG, WebP or GIF image.",
+          "avatar_mime_not_allowed": "Unsupported format: choose a JPG, PNG, WebP or GIF image.",
+          "avatar_invalid_image": "This file isn't the image its name says: choose another one.",
+          "avatar_empty": "This file is empty: choose another one."
+        },
         "usernameLabel": "Username",
         "usernameHint": "Visible publicly. Editable once every 6 months.",
         "usernameAvailable": "Available",
@@ -4679,6 +4694,7 @@
         "usernameLockedShort": "Locked for {days} more day(s)",
         "usernameReserved": "Reserved username",
         "usernameTooShort": "3 characters minimum",
+        "usernameMixedScripts": "Put a space between the two alphabets",
         "usernameGenerated": "Temporary username: choose your own",
         "usernamePrevious": "Reset username: choose another one",
         "usernameTakenSuggestion": "Already taken. Suggestions:",
@@ -5228,6 +5244,10 @@
         "scheduled": "Scheduled",
         "disabled": "Disabled",
         "empty": "No XP events. Create one to boost player XP.",
+        "paysNothing": "pays nothing",
+        "errors": {
+          "ends_before_start": "The end must come after the start."
+        },
         "confirmDelete": "Delete this XP event?",
         "actions": {
           "achievement_unlocked": "Trophy unlocked",
@@ -5255,6 +5275,27 @@
       "daysAgo": "{n}d ago"
     },
     "detail": {
+      "viewers": {
+        "title": "Who watched this title?",
+        "seenBy": "Watched by",
+        "people": "{n} person, see the details | {n} people, see the details",
+        "startedBy": "Launched by {n} person | Launched by {n} people",
+        "legend": {
+          "movie": "“Watched”: played to the end. “Launched”: every start.",
+          "tv": "“Watched”: episodes played to the end, rewatches included. “Launched”: every start."
+        },
+        "progress": "Progress",
+        "progressUnknown": "Progress unknown",
+        "episodes": "{seen} / {available} episodes watched",
+        "episodesUnknown": "No episode watched | {n} episode watched | {n} episodes watched",
+        "seen": "Never watched to the end | Watched {n} time | Watched {n} times",
+        "imported": "{n} imported viewing, end unknown | {n} imported viewings, end unknown",
+        "launched": "Launched {n} time | Launched {n} times",
+        "watched": "Time watched: {time}",
+        "last": "Last watched: {date}",
+        "empty": "Nobody has started this title yet.",
+        "error": "The plays of this title could not be read."
+      },
       "adultReport": {
         "action": "Report as adult",
         "waiting": "Reported, waiting for review",
