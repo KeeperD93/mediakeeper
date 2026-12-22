@@ -8,7 +8,12 @@ from sqlalchemy import select
 
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from services.portal.emby_index import _enrich, _sync, _upsert_index, sync_emby_tmdb_index
+from services.portal.emby_index import (
+    _enrich,
+    _sync,
+    _upsert_index,
+    sync_emby_tmdb_index,
+)
 
 SAGA = {"original_language": "en", "belongs_to_collection": {"id": 77, "name": "Test Saga"}}
 ALONE = {"original_language": "fr", "belongs_to_collection": None}
