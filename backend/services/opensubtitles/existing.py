@@ -1,6 +1,7 @@
 """Playback des sous-titres et pistes audio existants (ffprobe + Emby + externes)."""
 import asyncio
 import json as _json
+import os
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,7 +93,10 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
     audio_streams = []
     analysis_source = "ffprobe"
     data = None
+    file_size = 0
     try:
+        # Before the tracks: a file replaced meanwhile then no longer has this size.
+        file_size = await asyncio.to_thread(os.path.getsize, local_path)
         proc = await asyncio.create_subprocess_exec(
             "ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", local_path,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -127,6 +131,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         "streams": streams,
         "audio_streams": audio_streams,
         "file_path": local_path,
+        "file_size": file_size,
         "media_duration_sec": round(media_duration_sec, 1),
         "analysis_source": analysis_source,
     }

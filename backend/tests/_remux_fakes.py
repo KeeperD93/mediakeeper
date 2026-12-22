@@ -1,7 +1,13 @@
-"""A movie in a media folder, its media server, and fake ffmpeg / ffprobe."""
+"""A movie in a media folder, its media server, and fake ffmpeg / ffprobe.
+
+The movie is a text file, one track per line (``audio eng Commentary``), that the
+fakes read and write as the real tools do a container: what is left on the disk
+says which tracks were removed.
+"""
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 from pathlib import Path
@@ -9,13 +15,10 @@ from types import SimpleNamespace
 
 from _subtitle_fakes import _FakeProc, _FakeResponse
 
-from services.opensubtitles import remove as remove_mod
+from services import opensubtitles
+from services.opensubtitles import existing, remove
 
-ORIGINAL_BYTES = b"original-bytes"
-REMUXED_BYTES = b"fake-remuxed-bytes"
-
-VIDEO = {"Index": 0, "Type": "Video"}
-AUDIO_ENG = {"Index": 1, "Type": "Audio", "Language": "eng", "IsExternal": False}
+TRACKS = ["video", "audio eng", "audio ger", "audio fre", "subtitle eng", "subtitle fre Full"]
 
 
 class _TrackingFakeProc(_FakeProc):
@@ -37,7 +40,8 @@ class RemuxState:
         self.commands: list[list[str]] = []
         self.ffmpeg_rc: int = 0
         self.ffmpeg_stderr: bytes = b""
-        self.ffmpeg_writes_output: bool = True
+        # What happens to the disk while ffmpeg works.
+        self.during_ffmpeg = lambda: None
         self.ffprobe_rc: int = 0
         self.ffprobe_stderr: bytes = b""
         # The program whose next call times out ("ffmpeg" / "ffprobe").
@@ -50,8 +54,26 @@ class RemuxState:
         return [cmd[0] for cmd in self.commands]
 
 
-def _write_remuxed(output: str) -> None:
-    Path(output).write_bytes(REMUXED_BYTES)
+def read_tracks(path: Path) -> list[str]:
+    return path.read_text().split("\n")
+
+
+def _write_tracks(path: Path, tracks: list[str]) -> None:
+    path.write_text("\n".join(tracks), newline="\n")
+
+
+def _remux(source: str, dropped: set[int], output: str) -> None:
+    """``-map 0`` keeps every track, ``-map -0:N`` leaves out the N-th of the source."""
+    _write_tracks(Path(output), [t for i, t in enumerate(read_tracks(Path(source))) if i not in dropped])
+
+
+def _probe(path: str) -> bytes:
+    streams = []
+    for index, track in enumerate(read_tracks(Path(path))):
+        codec_type, language, title = (*track.split(" ", 2), "", "")[:3]
+        tags = {key: value for key, value in (("language", language), ("title", title)) if value}
+        streams.append({"index": index, "codec_type": codec_type, "tags": tags})
+    return json.dumps({"streams": streams}).encode()
 
 
 def install_subprocess_fakes(monkeypatch, state: RemuxState) -> None:
@@ -59,11 +81,14 @@ def install_subprocess_fakes(monkeypatch, state: RemuxState) -> None:
         state.commands.append(list(cmd))
         binary = cmd[0]
         if binary == "ffmpeg":
-            if state.ffmpeg_writes_output and state.times_out != "ffmpeg":
-                _write_remuxed(cmd[-1])
+            if state.ffmpeg_rc == 0 and state.times_out != "ffmpeg":
+                _remux(cmd[2], {int(arg[3:]) for arg in cmd if arg.startswith("-0:")}, cmd[-1])
+            state.during_ffmpeg()
             proc = _TrackingFakeProc(stderr=state.ffmpeg_stderr, returncode=state.ffmpeg_rc)
         else:
-            proc = _TrackingFakeProc(stderr=state.ffprobe_stderr, returncode=state.ffprobe_rc)
+            proc = _TrackingFakeProc(
+                stdout=_probe(cmd[-1]), stderr=state.ffprobe_stderr, returncode=state.ffprobe_rc,
+            )
         state.procs[binary] = proc
         return proc
 
@@ -99,13 +124,43 @@ def wait_for_readers(monkeypatch) -> None:
     monkeypatch.setattr(os, "replace", patient_replace)
 
 
-def remux_bench(monkeypatch, tmp_path: Path, media_streams: list[dict] | None = None) -> SimpleNamespace:
+def shown(*indices: int, tracks: list[str] | None = None) -> list[dict]:
+    """These tracks as a screen that read the file sends them back."""
+    listed = []
+    for index in indices:
+        codec_type, language, title = (*(tracks or TRACKS)[index].split(" ", 2), "", "")[:3]
+        listed.append({"index": index, "type": codec_type, "language": language or "?", "title": title})
+    return listed
+
+
+class RemuxBench(SimpleNamespace):
     """One movie known to the media server, with everything the remux needs faked."""
+
+    state: RemuxState
+    movie: Path
+    size: int
+
+    async def remove(self, *indices: int, **kwargs) -> dict:
+        """Ask for these tracks of the movie, as listed before anything happened to it."""
+        return await opensubtitles.remove_streams(
+            object(), "item-1", kwargs.get("streams") or shown(*indices), kwargs.get("size", self.size),
+        )
+
+    @property
+    def rollbacks(self) -> list[Path]:
+        return [c for c in self.movie.parent.iterdir() if c.name.startswith(".movie.rollback-")]
+
+    def assert_only(self, content: list[str]) -> None:
+        """The movie holds these tracks, nothing is left beside it, no refresh was asked."""
+        assert {c.name: read_tracks(c) for c in self.movie.parent.iterdir()} == {"movie.mkv": content}
+        assert self.state.refresh_calls == []
+
+
+def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
     media_root = tmp_path / "local-media"
-    movie_dir = media_root / "Films"
-    movie_dir.mkdir(parents=True)
-    movie_file = movie_dir / "movie.mkv"
-    movie_file.write_bytes(ORIGINAL_BYTES)
+    movie = media_root / "Films" / "movie.mkv"
+    movie.parent.mkdir(parents=True)
+    _write_tracks(movie, TRACKS)
     state = RemuxState()
 
     async def fake_cfg(_db):
@@ -116,12 +171,7 @@ def remux_bench(monkeypatch, tmp_path: Path, media_streams: list[dict] | None = 
 
     class FakeClient:
         async def get(self, url, params=None, headers=None, timeout=None):
-            return _FakeResponse(200, {
-                "MediaSources": [{
-                    "Path": "/media/Films/movie.mkv",
-                    "MediaStreams": media_streams or [VIDEO, AUDIO_ENG],
-                }],
-            })
+            return _FakeResponse(200, {"MediaSources": [{"Path": "/media/Films/movie.mkv"}]})
 
         async def post(self, url, headers=None, timeout=None):
             state.refresh_calls.append(url)
@@ -130,31 +180,8 @@ def remux_bench(monkeypatch, tmp_path: Path, media_streams: list[dict] | None = 
     monkeypatch.delenv("MEDIAKEEPER_PATH_ROOTS", raising=False)
     monkeypatch.setattr("services.emby._get_emby_config", fake_cfg)
     monkeypatch.setattr("services.media_manager.get_categories", fake_get_categories)
-    monkeypatch.setattr(remove_mod, "get_internal_client", lambda: FakeClient())
+    for module in (existing, remove):
+        monkeypatch.setattr(module, "get_internal_client", lambda: FakeClient())
     install_subprocess_fakes(monkeypatch, state)
     wait_for_readers(monkeypatch)
-    return SimpleNamespace(state=state, movie_file=movie_file, movie_dir=movie_dir)
-
-
-def tmp_leftovers(movie_dir: Path) -> list[Path]:
-    return [c for c in movie_dir.iterdir() if c.name.startswith(".movie.remux-")]
-
-
-def rollback_artifacts(movie_dir: Path) -> list[Path]:
-    return [c for c in movie_dir.iterdir() if c.name.startswith(".movie.rollback-")]
-
-
-def assert_movie_untouched(bench: SimpleNamespace) -> None:
-    """The source is intact, nothing is left beside it, the media server was not called."""
-    assert bench.movie_file.read_bytes() == ORIGINAL_BYTES
-    assert tmp_leftovers(bench.movie_dir) == []
-    assert rollback_artifacts(bench.movie_dir) == []
-    assert bench.state.refresh_calls == []
-
-
-def assert_no_path_leak(result: dict, movie_dir: Path) -> None:
-    """An API answer never carries the server-side location of the rollback."""
-    for value in result.values():
-        if isinstance(value, str):
-            assert "rollback-" not in value
-            assert str(movie_dir) not in value
+    return RemuxBench(state=state, movie=movie, size=movie.stat().st_size)

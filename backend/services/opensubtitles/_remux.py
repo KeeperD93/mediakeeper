@@ -1,13 +1,8 @@
-"""Internal remux machinery: subprocess plumbing + safe atomic remux.
+"""The safe remux: tracks leave a file only if it still is the one that was shown.
 
 Kept private (leading underscore) and separated from the public orchestration
-layer in :mod:`services.opensubtitles.remove` so each module stays small and
-each concern is testable in isolation:
-
-* low-level subprocess wrappers (``_run_subprocess``, ``_cleanup_path``) ;
-* pre-flight disk-space guard (``_check_remux_disk_space``) ;
-* the atomic remux flow (``_safe_remux``) that owns rollback creation, FFmpeg
-  invocation, ffprobe validation and atomic replacement.
+layer in :mod:`services.opensubtitles.remove`; the child processes live in
+:mod:`._ffmpeg` and the comparison of tracks in :mod:`._tracks`.
 """
 import asyncio
 import os
@@ -16,46 +11,18 @@ import uuid
 from pathlib import Path
 
 from ._constants import logger
+from ._ffmpeg import RemuxError, copy_without, probe_streams
+from ._tracks import find_moved_track, lost_a_track
 from .rollback_retention import purge_rollback_artifacts
 
-_FFMPEG_TIMEOUT_S = 300
-_FFPROBE_TIMEOUT_S = 30
 # Free space margin requested on top of "source size * 2" before starting
 # a remux. The factor 2 covers the rollback copy + the FFmpeg tmp output
 # living alongside the source on the same filesystem; the margin absorbs
 # small container overhead and FFmpeg muxer growth.
 _REMUX_DISK_MARGIN_BYTES = 64 * 1024 * 1024
 
-
-async def _run_subprocess(cmd: list[str], timeout: int) -> tuple[int, bytes]:
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except asyncio.TimeoutError:
-        # Always reap the child: a timed-out FFmpeg/ffprobe must not survive
-        # the call. We kill, then wait (best-effort guarded) before re-raising.
-        try:
-            proc.kill()
-        except ProcessLookupError:
-            pass
-        except Exception as exc:  # noqa: BLE001 -- best-effort, never mask the timeout
-            logger.debug("[opensubtitles] proc.kill() failed for %s: %s", cmd[0], exc)
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=5)
-        except (asyncio.TimeoutError, Exception) as exc:  # noqa: BLE001
-            logger.debug("[opensubtitles] proc.wait() after kill failed for %s: %s", cmd[0], exc)
-        raise
-
-    rc = proc.returncode
-    if rc is None:
-        # communicate() returned without setting returncode: treat as failure
-        # rather than a silent success.
-        return 1, stderr or b""
-    return rc, stderr or b""
+# The files being remuxed: a second remux would work on a file about to be replaced.
+_in_progress: set[Path] = set()
 
 
 def _cleanup_path(path: Path) -> None:
@@ -94,55 +61,22 @@ def _check_remux_disk_space(source: Path) -> str | None:
     return None
 
 
-async def _safe_remux(
-    source: Path,
-    drop_indices: list[int],
-) -> tuple[str | None, Path | None]:
-    """Remux *source* dropping *drop_indices*, validating with ffprobe before atomic replace.
+def _version(source: Path) -> tuple[int, int, int] | None:
+    """What tells one version of a file from the next, ``None`` once it is gone."""
+    try:
+        info = source.stat()
+    except OSError:
+        return None
+    return info.st_ino, info.st_size, info.st_mtime_ns
 
-    Steps:
-      1. Pre-create a sibling rollback copy of *source* before invoking FFmpeg.
-      2. Run FFmpeg into a sibling tmp file (same dir → same filesystem).
-      3. Validate the tmp file with ffprobe.
-      4. Atomically replace *source* via os.replace only after validation.
-      5. Always clean up the tmp file. On failure, also clean up the rollback
-         copy (source was never touched, so it would only waste disk). On
-         success the rollback copy is kept on disk so the original bytes can
-         still be recovered after the destructive remux.
 
-    Returns a ``(error, rollback_path)`` tuple. On success ``error`` is ``None``
-    and ``rollback_path`` points at the kept rollback artifact. On failure
-    ``error`` is a short technical code and ``rollback_path`` is ``None``.
-
-    The rollback path is intentionally returned for internal/log use only and
-    must not be exposed in API responses (it is a server-side filesystem path).
-    """
-    if not source.is_file():
-        return "local_file_not_found", None
-    if not drop_indices:
-        return "no_streams_specified", None
-
-    # Pre-flight: refuse the remux before touching the disk if free space on
-    # the source filesystem cannot host (rollback copy + FFmpeg tmp output).
-    disk_error = _check_remux_disk_space(source)
-    if disk_error is not None:
-        return disk_error, None
-
-    parent = source.parent
-    stem = source.stem
-    suffix = source.suffix
-    nonce = uuid.uuid4().hex[:12]
-    tmp_path = parent / f".{stem}.remux-{nonce}{suffix}"
-    rollback_path = parent / f".{stem}.rollback-{nonce}{suffix}"
-
-    # 1) Rollback copy created BEFORE FFmpeg. Refuse the operation if it fails:
-    #    we must not run FFmpeg without a recoverable copy of the source.
+async def _copy_aside(source: Path, rollback_path: Path) -> None:
+    """Copy *source* before FFmpeg runs: without it, nothing is attempted."""
     try:
         await asyncio.to_thread(shutil.copy2, str(source), str(rollback_path))
-    except Exception as exc:  # noqa: BLE001 -- log and refuse, source untouched
+    except Exception as exc:
         logger.error("[opensubtitles] Rollback copy failed for %s: %s", source, exc)
-        _cleanup_path(rollback_path)
-        return "backup_failed", None
+        raise RemuxError("backup_failed") from exc
 
     # ``shutil.copy2`` preserves the source mtime, which would lie about when
     # the rollback was actually produced. The retention purge buckets rollbacks
@@ -155,104 +89,107 @@ async def _safe_remux(
     except OSError as exc:
         # Best-effort: failing to touch the timestamps does not invalidate the
         # rollback bytes. The retention helper will then fall back to whatever
-        # the filesystem reports — same behaviour as before this fix.
+        # the filesystem reports.
         logger.debug(
             "[opensubtitles] Failed to refresh rollback mtime for %s: %s",
             rollback_path, exc,
         )
 
-    cmd: list[str] = ["ffmpeg", "-i", str(source), "-map", "0"]
-    for idx in drop_indices:
-        cmd.extend(["-map", f"-0:{idx}"])
-    cmd.extend(["-c", "copy", "-y", str(tmp_path)])
 
-    error: str | None = None
+async def _purge_old_rollbacks(rollback_path: Path) -> None:
+    """Opportunistic, best-effort retention purge of the rollbacks beside this one.
+
+    Defence in depth: the rollback just produced is excluded even if the
+    earlier ``os.utime`` succeeded. ``shutil.copy2`` preserved the source
+    mtime, and the touch may silently fail on some filesystems (FAT, RO
+    mount, restrictive SMB): the safety net promised to the caller must not
+    depend on it.
+    """
+    try:
+        await asyncio.to_thread(
+            purge_rollback_artifacts, rollback_path.parent, exclude_paths={rollback_path},
+        )
+    except Exception as exc:  # noqa: BLE001 -- purge must never fail the remux
+        logger.debug(
+            "[opensubtitles] Rollback retention purge skipped for %s: %s",
+            rollback_path.parent, exc,
+        )
+
+
+async def _safe_remux(
+    source: Path, streams: list[dict], file_size: int,
+) -> tuple[str | None, Path | None]:
+    """Take *streams* out of *source*, or leave it exactly as it was.
+
+    ``streams`` are the tracks as the screen showed them (``index``, ``type``,
+    ``language``, ``title``) and ``file_size`` the size the file had then.
+
+    Returns a ``(error, rollback_path)`` tuple. On success ``error`` is ``None``
+    and ``rollback_path`` points at the copy of the original, kept beside it.
+    On failure ``error`` is a short technical code and nothing is left behind.
+    """
+    if source in _in_progress:
+        return "file_busy", None
+    _in_progress.add(source)
+    try:
+        return None, await _remux(source, streams, file_size)
+    except RemuxError as exc:
+        return exc.code, None
+    except Exception:  # noqa: BLE001 -- last resort, the source was not replaced
+        logger.exception("[opensubtitles] Remux unexpected error for %s", source)
+        return "remux_error", None
+    finally:
+        _in_progress.discard(source)
+
+
+async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:
+    version = _version(source)
+    if version is None:
+        raise RemuxError("local_file_not_found")
+    _, size, _ = version
+    # Numbers read on another version of the file may now be those of other tracks.
+    if size != file_size:
+        logger.warning("[opensubtitles] Not the size shown, nothing removed from %s", source)
+        raise RemuxError("file_changed")
+    disk_error = _check_remux_disk_space(source)
+    if disk_error is not None:
+        raise RemuxError(disk_error)
+
+    before = await probe_streams(source)
+    moved = find_moved_track(streams, before)
+    if moved is not None:
+        logger.warning("[opensubtitles] Track %s is not the one shown in %s", moved["index"], source)
+        raise RemuxError("stream_changed")
+    dropped = sorted({track["index"] for track in streams})
+
+    # Same directory → same filesystem, so that the replacement is atomic.
+    nonce = uuid.uuid4().hex[:12]
+    tmp_path = source.parent / f".{source.stem}.remux-{nonce}{source.suffix}"
+    rollback_path = source.parent / f".{source.stem}.rollback-{nonce}{source.suffix}"
     replaced = False
     try:
-        # 2) FFmpeg → tmp
+        await _copy_aside(source, rollback_path)
+        await copy_without(source, dropped, tmp_path)
+        if lost_a_track(before, await probe_streams(tmp_path), dropped):
+            logger.error("[opensubtitles] More tracks lost than asked, %s left as it was", source)
+            raise RemuxError("remux_incomplete")
+        # No await from here to the replacement: a file that took this place
+        # meanwhile (new version, move) must not be overwritten.
+        if _version(source) != version:
+            logger.warning("[opensubtitles] Changed during the remux, left as it is: %s", source)
+            raise RemuxError("file_changed")
         try:
-            rc, stderr = await _run_subprocess(cmd, _FFMPEG_TIMEOUT_S)
-        except asyncio.TimeoutError:
-            logger.error(
-                "[opensubtitles] FFmpeg timeout (>%ss) removing %s from %s",
-                _FFMPEG_TIMEOUT_S, drop_indices, source,
-            )
-            error = "ffmpeg_timeout"
-        else:
-            if rc != 0:
-                full_err = stderr.decode(errors="replace")
-                logger.error(
-                    "[opensubtitles] FFmpeg failed (rc=%s) for %s\nstderr:\n%s",
-                    rc, source, full_err,
-                )
-                error = "ffmpeg_failed"
-            elif not tmp_path.is_file():
-                logger.error("[opensubtitles] FFmpeg returned 0 but tmp missing: %s", tmp_path)
-                error = "ffmpeg_no_output"
-            else:
-                # 3) ffprobe validation on tmp before touching source
-                probe_cmd = [
-                    "ffprobe", "-v", "error",
-                    "-show_entries", "format=duration",
-                    "-of", "default=noprint_wrappers=1:nokey=1",
-                    str(tmp_path),
-                ]
-                try:
-                    probe_rc, probe_err = await _run_subprocess(probe_cmd, _FFPROBE_TIMEOUT_S)
-                except asyncio.TimeoutError:
-                    logger.error("[opensubtitles] ffprobe timeout for %s", tmp_path)
-                    error = "ffprobe_timeout"
-                else:
-                    if probe_rc != 0:
-                        full_err = probe_err.decode(errors="replace")
-                        logger.error(
-                            "[opensubtitles] ffprobe rejected remux for %s\nstderr:\n%s",
-                            source, full_err,
-                        )
-                        error = "ffprobe_failed"
-                    else:
-                        # 4) Atomic replacement only after successful validation.
-                        try:
-                            os.replace(str(tmp_path), str(source))
-                            replaced = True
-                        except OSError as exc:
-                            logger.error("[opensubtitles] os.replace failed for %s: %s", source, exc)
-                            error = "replace_failed"
-
-    except Exception:  # noqa: BLE001 -- catch-all so cleanup runs
-        logger.exception("[opensubtitles] Remux unexpected error for %s", source)
-        error = "remux_error"
+            os.replace(tmp_path, source)
+        except OSError as exc:
+            logger.error("[opensubtitles] os.replace failed for %s: %s", source, exc)
+            raise RemuxError("replace_failed") from exc
+        replaced = True
     finally:
-        # tmp may have been consumed by os.replace; missing_ok handles that.
         _cleanup_path(tmp_path)
-        # On failure, the source was never touched so the rollback copy
-        # would only waste disk. On success it is kept as the rollback artifact.
+        # The source was not replaced: its copy would only waste disk.
         if not replaced:
             _cleanup_path(rollback_path)
 
-    if replaced:
-        logger.info("[opensubtitles] Rollback artifact kept for %s at %s", source, rollback_path)
-        # Opportunistic, best-effort retention purge of stale rollback siblings
-        # in the same directory. Bounded (single iterdir, strict pattern) and
-        # tolerant: any failure is swallowed by the helper so a successful
-        # remux is never reported as a failure because of cleanup.
-        #
-        # Defence in depth: exclude the rollback we just produced even if the
-        # earlier ``os.utime`` succeeded. ``shutil.copy2`` preserved the source
-        # mtime, and the touch may silently fail on some filesystems (FAT, RO
-        # mount, restrictive SMB). The exclusion guarantees the current
-        # rollback survives this sweep regardless of mtime, so the safety net
-        # promised to the caller is real, not best-effort.
-        try:
-            await asyncio.to_thread(
-                purge_rollback_artifacts,
-                parent,
-                exclude_paths={rollback_path},
-            )
-        except Exception as exc:  # noqa: BLE001 -- purge must never fail the remux
-            logger.debug(
-                "[opensubtitles] Rollback retention purge skipped for %s: %s",
-                parent, exc,
-            )
-        return None, rollback_path
-    return error or "remux_error", None
+    logger.info("[opensubtitles] Rollback artifact kept for %s at %s", source, rollback_path)
+    await _purge_old_rollbacks(rollback_path)
+    return rollback_path

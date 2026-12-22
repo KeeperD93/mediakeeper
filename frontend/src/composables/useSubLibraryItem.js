@@ -1,17 +1,18 @@
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { STREAM_TYPE } from '@/constants/subtitles'
 import { useSubtitles } from '@/composables/useSubtitles'
-import { useConfirm } from '@/composables/useConfirm'
+import { useStreamRemoval } from '@/composables/useStreamRemoval'
 
 export function useSubLibraryItem(state) {
   const { t } = useI18n()
   const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
   const { defaultLanguagesParam, loadQuota, translateError } = useSubtitles()
-  const mkConfirm = useConfirm()
+  const { removing, backups, streamLabel, removeStreams } = useStreamRemoval()
+  const itemFileSize = ref(0)
 
   const {
     expandedId,
@@ -35,16 +36,18 @@ export function useSubLibraryItem(state) {
     itemResults.value = []
     itemFilePath.value = ''
     lastDownloadResult.value = null
-    try {
-      const d = await apiGet(`/api/subtitles/existing/${item.item_id}`)
-      if (d) {
-        itemSubs.value = d.streams || []
-        itemAudio.value = d.audio_streams || []
-        itemFilePath.value = d.file_path || item.file_path || ''
-      }
-    } catch {
-      itemSubs.value = []
-    }
+    backups.value = []
+    await loadTracks(item)
+  }
+
+  async function loadTracks(item) {
+    const d = await apiGet(`/api/subtitles/existing/${item.item_id}`).catch(() => null)
+    // Another title was opened meanwhile: these tracks are not its own.
+    if (expandedId.value !== item.item_id) return
+    itemSubs.value = d?.streams || []
+    itemAudio.value = d?.audio_streams || []
+    itemFilePath.value = d?.file_path || item.file_path || ''
+    itemFileSize.value = d?.file_size || 0
   }
 
   async function searchForItem(item) {
@@ -108,8 +111,7 @@ export function useSubLibraryItem(state) {
         showToast(t('subtitles.downloaded'), TOAST_TYPE.OK)
         lastDownloadResult.value = d
         loadQuota()
-        const existing = await apiGet(`/api/subtitles/existing/${item.item_id}`)
-        if (existing) itemSubs.value = existing.streams || []
+        await loadTracks(item)
       } else if (d && d.error) {
         showToast(translateError(d.error), TOAST_TYPE.ERR)
       }
@@ -131,31 +133,19 @@ export function useSubLibraryItem(state) {
     }
   }
 
-  async function removeStream({ item_id, stream_index, type, language }) {
-    const label = `${type === STREAM_TYPE.AUDIO ? 'Audio' : 'Subtitle'} ${language.toUpperCase()}`
-    const ok = await mkConfirm({
-      title: t('common.confirmTitle.remove'),
-      message: t('subtitles.removeStreamConfirm', { stream: label }),
-      variant: 'danger',
-    })
-    if (!ok) return
-    try {
-      showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
-      const d = await apiPost('/api/subtitles/remove-stream', { item_id, stream_index })
-      if (d && d.success) {
-        showToast(t('subtitles.streamRemoved'), TOAST_TYPE.OK)
-        const existing = await apiGet(`/api/subtitles/existing/${item_id}`)
-        if (existing) {
-          itemSubs.value = existing.streams || []
-          itemAudio.value = existing.audio_streams || []
-        }
-      } else if (d && d.error) {
-        showToast(translateError(d.error), TOAST_TYPE.ERR)
-      }
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
-    }
+  function removeStream(item, stream) {
+    const file = { itemId: item.item_id, fileSize: itemFileSize.value, streams: [stream] }
+    const message = t('subtitles.removeStreamConfirm', { stream: streamLabel(stream) })
+    return removeStreams([file], message, () => loadTracks(item))
   }
 
-  return { toggleExpand, searchForItem, downloadForItem, deleteSubtitle, removeStream }
+  return {
+    removing,
+    backups,
+    toggleExpand,
+    searchForItem,
+    downloadForItem,
+    deleteSubtitle,
+    removeStream,
+  }
 }

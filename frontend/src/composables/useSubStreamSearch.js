@@ -3,9 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { STREAM_TYPE } from '@/constants/subtitles'
-import { useSubtitles } from '@/composables/useSubtitles'
-import { useConfirm } from '@/composables/useConfirm'
+import { useStreamRemoval } from '@/composables/useStreamRemoval'
 
 /**
  * Library-side stream search: find existing audio/subtitle tracks
@@ -15,10 +13,9 @@ import { useConfirm } from '@/composables/useConfirm'
  */
 export function useSubStreamSearch() {
   const { t } = useI18n()
-  const { apiGet, apiPost } = useApi()
+  const { apiGet } = useApi()
   const { showToast } = useToast()
-  const { translateError } = useSubtitles()
-  const mkConfirm = useConfirm()
+  const { removing, backups, streamLabel, removeStreams } = useStreamRemoval()
 
   const streamQuery = ref('')
   const streamTypeFilter = ref('all')
@@ -27,7 +24,6 @@ export function useSubStreamSearch() {
   const streamSearching = ref(false)
   const streamSearched = ref(false)
   const selectedStreams = ref([])
-  const batchRemoving = ref(false)
   let _streamOffset = 0
 
   async function doStreamSearch() {
@@ -36,6 +32,7 @@ export function useSubStreamSearch() {
     streamResults.value = []
     streamTotal.value = 0
     selectedStreams.value = []
+    backups.value = []
     _streamOffset = 0
     streamSearched.value = true
     try {
@@ -90,103 +87,81 @@ export function useSubStreamSearch() {
       selectedStreams.value.push({ item_id: itemId, stream_index: index, name: item.name, stream })
   }
 
+  // An external subtitle is a file of its own, not a track to take out of one.
+  const removable = item => item.matching_streams.filter(s => !s.is_external)
+  const removableCount = computed(() =>
+    streamResults.value.reduce((sum, item) => sum + removable(item).length, 0),
+  )
   const allSelected = computed(
-    () =>
-      streamResults.value.length > 0 &&
-      streamResults.value.every(item =>
-        item.matching_streams.every(s => isStreamSelected(item.item_id, s.index)),
-      ),
+    () => removableCount.value > 0 && selectedStreams.value.length === removableCount.value,
   )
 
   function toggleSelectAll() {
-    if (allSelected.value) {
-      selectedStreams.value = []
-    } else {
-      selectedStreams.value = []
-      for (const item of streamResults.value) {
-        for (const s of item.matching_streams) {
-          selectedStreams.value.push({
+    selectedStreams.value = allSelected.value
+      ? []
+      : streamResults.value.flatMap(item =>
+          removable(item).map(stream => ({
             item_id: item.item_id,
-            stream_index: s.index,
+            stream_index: stream.index,
             name: item.name,
-            stream: s,
-          })
-        }
-      }
-    }
+            stream,
+          })),
+        )
   }
 
-  async function removeSingleStream(itemId, index, stream) {
-    const label = `${stream.type === STREAM_TYPE.AUDIO ? 'Audio' : 'Subtitle'} ${stream.language?.toUpperCase()} ${stream.title || ''}`
-    const ok = await mkConfirm({
-      title: t('common.confirmTitle.remove'),
-      message: t('subtitles.removeStreamConfirm', { stream: label }),
-      variant: 'danger',
+  /**
+   * The tracks after a removed one take another number: read the file again to
+   * know it, and stop listing what it does not hold there.
+   */
+  async function renumber(item, removed) {
+    const left = item.matching_streams.filter(s => !removed.includes(s))
+    if (!left.some(s => !s.is_external)) return left
+    const d = await apiGet(`/api/subtitles/existing/${item.item_id}`).catch(() => null)
+    const held = [...(d?.streams || []), ...(d?.audio_streams || [])]
+    item.file_size = d?.file_size || 0
+    return left.flatMap(s => {
+      if (s.is_external) return [s]
+      const index = s.index - removed.filter(r => r.index < s.index).length
+      const track = held.find(h => h.index === index && h.type === s.type)
+      return track ? [{ ...s, index, language: track.language, track_title: track.title }] : []
     })
-    if (!ok) return
-    showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
-    try {
-      const d = await apiPost('/api/subtitles/remove-stream', {
-        item_id: itemId,
-        stream_index: index,
-      })
-      if (d && d.success) {
-        showToast(t('subtitles.streamRemoved'), TOAST_TYPE.OK)
-        // Drop the stream locally instead of re-running the full search.
-        const item = streamResults.value.find(i => i.item_id === itemId)
-        if (item) {
-          item.matching_streams = item.matching_streams.filter(s => s.index !== index)
-          if (!item.matching_streams.length)
-            streamResults.value = streamResults.value.filter(i => i.item_id !== itemId)
-        }
-        selectedStreams.value = selectedStreams.value.filter(
-          s => !(s.item_id === itemId && s.stream_index === index),
-        )
-      } else if (d && d.error) showToast(translateError(d.error), TOAST_TYPE.ERR)
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
-    }
   }
 
-  async function batchRemove() {
-    const count = selectedStreams.value.length
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.remove'),
-      message: t('subtitles.batchRemoveConfirm', { count }),
-      variant: 'danger',
-    })
-    if (!confirmed) return
-    batchRemoving.value = true
-    showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
-    try {
-      const d = await apiPost('/api/subtitles/batch-remove-streams', {
-        operations: selectedStreams.value.map(s => ({
-          item_id: s.item_id,
-          stream_index: s.stream_index,
-        })),
-      })
-      if (d) {
-        const ok = d.success?.length || 0
-        const fail = d.failed?.length || 0
-        showToast(
-          `${ok} ${t('subtitles.streamRemoved').toLowerCase()}${fail ? `, ${fail} ${t('common.error').toLowerCase()}` : ''}`,
-          ok ? TOAST_TYPE.OK : TOAST_TYPE.ERR,
-        )
-        const removed = new Set((d.success || []).map(s => `${s.item_id}:${s.stream_index}`))
-        for (const item of streamResults.value) {
-          item.matching_streams = item.matching_streams.filter(
-            s => !removed.has(`${item.item_id}:${s.index}`),
-          )
-        }
-        streamResults.value = streamResults.value.filter(i => i.matching_streams.length > 0)
-        selectedStreams.value = selectedStreams.value.filter(
-          s => !removed.has(`${s.item_id}:${s.stream_index}`),
-        )
+  function removeFrom(files, message) {
+    return removeStreams(files, message, async results => {
+      for (const [n, { item, streams }] of files.entries()) {
+        if (!results[n]?.success) continue
+        item.matching_streams = await renumber(item, streams)
+        selectedStreams.value = selectedStreams.value.filter(s => s.item_id !== item.item_id)
       }
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
-    }
-    batchRemoving.value = false
+      streamResults.value = streamResults.value.filter(i => i.matching_streams.length > 0)
+    })
+  }
+
+  const fileOf = (item, streams) => ({
+    item,
+    itemId: item.item_id,
+    fileSize: item.file_size,
+    streams,
+  })
+
+  function removeSingleStream(item, stream) {
+    const message = t('subtitles.removeStreamConfirm', { stream: streamLabel(stream) })
+    return removeFrom([fileOf(item, [stream])], message)
+  }
+
+  function batchRemove() {
+    const files = streamResults.value
+      .map(item =>
+        fileOf(
+          item,
+          removable(item).filter(s => isStreamSelected(item.item_id, s.index)),
+        ),
+      )
+      .filter(({ streams }) => streams.length)
+    if (!files.length) return
+    const count = files.reduce((sum, { streams }) => sum + streams.length, 0)
+    return removeFrom(files, t('subtitles.batchRemoveConfirm', { count }))
   }
 
   return {
@@ -197,7 +172,8 @@ export function useSubStreamSearch() {
     streamSearching,
     streamSearched,
     selectedStreams,
-    batchRemoving,
+    removing,
+    backups,
     allSelected,
     doStreamSearch,
     loadMoreStreams,

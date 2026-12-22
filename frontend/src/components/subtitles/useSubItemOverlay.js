@@ -4,25 +4,25 @@ import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useSubtitles } from '@/composables/useSubtitles'
-import { useConfirm } from '@/composables/useConfirm'
+import { useStreamRemoval } from '@/composables/useStreamRemoval'
 
 export function useSubItemOverlay(props, emit) {
   const { t } = useI18n()
   const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
   const { defaultLanguagesParam, loadQuota, translateError } = useSubtitles()
-  const mkConfirm = useConfirm()
+  const { removing, backups, removeStreams } = useStreamRemoval()
 
   const subs = ref(null)
   const audio = ref([])
   const filePath = ref('')
+  const fileSize = ref(0)
   const mediaDuration = ref(0)
   const results = ref([])
   const searching = ref(false)
   const downloading = ref(null)
   const lastDlResult = ref(null)
   const shiftMs = ref(0)
-  const removing = ref(false)
   const removeSelection = ref([])
   const compareSelection = ref([])
   const showComparator = ref(false)
@@ -47,12 +47,14 @@ export function useSubItemOverlay(props, emit) {
     results.value = []
     filePath.value = ''
     lastDlResult.value = null
+    removeSelection.value = [] // track numbers, those of the list it was made on
     try {
       const d = await apiGet(`/api/subtitles/existing/${props.item.item_id}`)
       if (d) {
         subs.value = d.streams || []
         audio.value = d.audio_streams || []
         filePath.value = d.file_path || props.item.file_path || ''
+        fileSize.value = d.file_size || 0
         mediaDuration.value = d.media_duration_sec || 0
       } else {
         subs.value = []
@@ -160,33 +162,14 @@ export function useSubItemOverlay(props, emit) {
     else removeSelection.value.push(index)
   }
 
-  async function batchRemove() {
-    if (removing.value || !removeSelection.value.length) return
-    const count = removeSelection.value.length
-    const ok = await mkConfirm({
-      title: t('common.confirmTitle.remove'),
-      message: t('subtitles.removeBatchConfirm', { count }),
-      variant: 'danger',
-    })
-    if (!ok) return
-    removing.value = true
-    showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
-    try {
-      const d = await apiPost('/api/subtitles/remove-streams-batch', {
-        item_id: props.item.item_id,
-        stream_indices: removeSelection.value,
-      })
-      if (d && d.success) {
-        showToast(t('subtitles.streamsRemoved', { count: d.removed_count }), TOAST_TYPE.OK)
-        removeSelection.value = []
-        await loadDetails()
-      } else if (d && d.error) {
-        showToast(translateError(d.error), TOAST_TYPE.ERR)
-      }
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
-    }
-    removing.value = false
+  function batchRemove() {
+    const streams = [...(subs.value || []), ...audio.value].filter(
+      s => !s.is_external && removeSelection.value.includes(s.index),
+    )
+    if (!streams.length) return
+    const message = t('subtitles.removeBatchConfirm', { count: streams.length })
+    const file = { itemId: props.item.item_id, fileSize: fileSize.value, streams }
+    return removeStreams([file], message, loadDetails)
   }
 
   async function doShift() {
@@ -227,6 +210,7 @@ export function useSubItemOverlay(props, emit) {
     shiftMs,
     removing,
     removeSelection,
+    backups,
     compareSelection,
     showComparator,
     toggleCompareSelect,

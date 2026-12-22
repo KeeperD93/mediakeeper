@@ -1,7 +1,7 @@
 """Public API: delete embedded audio/subtitle streams via a safe FFmpeg remux.
 
-The low-level remux flow (subprocess plumbing, disk-space guard, atomic
-replacement, rollback creation) lives in :mod:`._remux`. This module owns the
+The remux itself (checks of the tracks and of the file, copy kept aside,
+atomic replacement) lives in :mod:`._remux`. This module owns the
 orchestration: resolving the local file from Emby metadata, calling the safe
 remux, and refreshing Emby on success.
 """
@@ -14,17 +14,14 @@ from core.http_client import get_internal_client
 from ._constants import logger
 from ._remux import _safe_remux
 from .paths import _resolve_local_path
+from .rollback_retention import DEFAULT_RETENTION_SECONDS
 from .streams import _extract_first_emby_item
 
+_DAY_S = 24 * 3600
 
-async def _resolve_remove_target(
-    db: AsyncSession,
-    item_id: str,
-    *,
-    require_indices: list[int] | None = None,
-    require_single: int | None = None,
-) -> tuple[dict, dict | None]:
-    """Resolve the local file + target streams. Returns (ctx, error_dict)."""
+
+async def _resolve_remove_target(db: AsyncSession, item_id: str) -> tuple[dict, dict | None]:
+    """Resolve the local file of an item. Returns (ctx, error_dict)."""
     # Imported lazily so a test-patched ``services.emby._get_emby_config`` is
     # resolved at call time rather than bound once at module import.
     from services.emby import _get_emby_config
@@ -60,38 +57,7 @@ async def _resolve_remove_target(
         if not local_path or not Path(local_path).exists():
             return {}, {"error": "local_file_not_found"}
 
-        media_streams = sources[0].get("MediaStreams", [])
-
-        ctx = {
-            "url": url,
-            "headers": headers,
-            "client": client,
-            "local_path": local_path,
-            "media_streams": media_streams,
-        }
-
-        if require_single is not None:
-            target_stream = next(
-                (s for s in media_streams if s.get("Index") == require_single),
-                None,
-            )
-            if not target_stream:
-                return {}, {"error": "stream_not_found"}
-            stream_type = target_stream.get("Type", "")
-            if stream_type not in ("Audio", "Subtitle"):
-                return {}, {"error": "invalid_stream_type"}
-            if target_stream.get("IsExternal"):
-                return {}, {"error": "use_delete_external_for_external_subs"}
-            ctx["target_stream"] = target_stream
-
-        if require_indices is not None:
-            valid_indices = {
-                s.get("Index") for s in media_streams
-                if s.get("Type") in ("Audio", "Subtitle") and not s.get("IsExternal")
-            }
-            ctx["to_remove"] = [i for i in require_indices if i in valid_indices]
-
-        return ctx, None
+        return {"url": url, "headers": headers, "client": client, "local_path": local_path}, None
     except Exception:
         logger.exception("[opensubtitles] Resolve remove target failed")
         return {}, {"error": "resolve_target_failed"}
@@ -107,79 +73,35 @@ async def _refresh_emby(client: httpx.AsyncClient, url: str, headers: dict, item
         logger.debug("[opensubtitles] Emby refresh failed for %s: %s", item_id, exc)
 
 
-async def remove_stream(
-    db: AsyncSession,
-    item_id: str,
-    stream_index: int,
+async def remove_streams(
+    db: AsyncSession, item_id: str, streams: list[dict], file_size: int,
 ) -> dict:
-    """Delete a single embedded stream (audio or subtitle) via a safe FFmpeg remux."""
-    ctx, err = await _resolve_remove_target(db, item_id, require_single=stream_index)
+    """Delete embedded tracks of one file, all in a single safe FFmpeg remux.
+
+    ``streams`` and ``file_size`` are what the screen showed: see
+    :func:`._remux._safe_remux`, which refuses to touch anything else."""
+    ctx, err = await _resolve_remove_target(db, item_id)
     if err:
         return err
 
     local_path = ctx["local_path"]
-    target_stream = ctx["target_stream"]
-    stream_type = target_stream.get("Type", "")
-
     logger.info(
-        "[opensubtitles] Removing stream %s (%s) from %s",
-        stream_index, stream_type, local_path,
+        "[opensubtitles] Removing streams %s from %s",
+        [stream["index"] for stream in streams], local_path,
     )
-
-    failure, rollback_path = await _safe_remux(Path(local_path), [stream_index])
+    failure, rollback_path = await _safe_remux(Path(local_path), streams, file_size)
     if failure is not None:
         return {"error": failure}
-
-    logger.info("[opensubtitles] Stream %s removed successfully", stream_index)
 
     await _refresh_emby(ctx["client"], ctx["url"], ctx["headers"], item_id)
 
     return {
         "success": True,
-        "removed_stream": stream_index,
-        "stream_type": stream_type.lower(),
-        "language": target_stream.get("Language", "?"),
-        # Non-sensitive flag: signals a rollback artifact exists server-side.
-        # The actual filesystem path is intentionally not exposed here.
-        "rollback_kept": rollback_path is not None,
-    }
-
-
-async def remove_streams_batch(
-    db: AsyncSession,
-    item_id: str,
-    stream_indices: list[int],
-) -> dict:
-    """Delete several embedded streams in a single safe FFmpeg remux."""
-    if not stream_indices:
-        return {"error": "no_streams_specified"}
-
-    ctx, err = await _resolve_remove_target(db, item_id, require_indices=stream_indices)
-    if err:
-        return err
-
-    to_remove = ctx.get("to_remove") or []
-    if not to_remove:
-        return {"error": "no_valid_streams"}
-
-    local_path = ctx["local_path"]
-    logger.info(
-        "[opensubtitles] Batch removing streams %s from %s", to_remove, local_path,
-    )
-
-    failure, rollback_path = await _safe_remux(Path(local_path), to_remove)
-    if failure is not None:
-        return {"error": failure}
-
-    logger.info("[opensubtitles] %s streams removed successfully", len(to_remove))
-
-    await _refresh_emby(ctx["client"], ctx["url"], ctx["headers"], item_id)
-
-    return {
-        "success": True,
-        "removed_count": len(to_remove),
-        "removed_streams": to_remove,
-        # Non-sensitive flag: signals a rollback artifact exists server-side.
-        # The actual filesystem path is intentionally not exposed here.
-        "rollback_kept": rollback_path is not None,
+        "removed_count": len(streams),
+        # The name alone: the copy is in the folder of its file, and server
+        # paths stay on the server.
+        "backup": {
+            "file_name": rollback_path.name,
+            "kept_days": DEFAULT_RETENTION_SECONDS // _DAY_S,
+        },
     }

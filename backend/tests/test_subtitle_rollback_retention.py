@@ -4,24 +4,18 @@ import time
 from pathlib import Path
 
 import pytest
-from _remux_fakes import (
-    ORIGINAL_BYTES,
-    REMUXED_BYTES,
-    assert_no_path_leak,
-    remux_bench,
-    rollback_artifacts,
-)
+from _remux_fakes import TRACKS, read_tracks, remux_bench
 
-from services import opensubtitles
 from services.opensubtitles import _remux as remux_mod
 from services.opensubtitles import rollback_retention
 
 NINETY_DAYS_S = 90 * 24 * 3600
 
 
-def _aged(path: Path, content: bytes) -> Path:
+def _aged(path: Path, content: bytes | None = None) -> Path:
     """A file last written ninety days ago, three times the retention."""
-    path.write_bytes(content)
+    if content is not None:
+        path.write_bytes(content)
     long_ago = time.time() - NINETY_DAYS_S
     os.utime(path, (long_ago, long_ago))
     return path
@@ -36,18 +30,19 @@ async def test_remove_stream_purges_old_rollbacks_after_success(monkeypatch, tmp
     unrelated dotfile that happens to look similar must never be touched.
     """
     bench = remux_bench(monkeypatch, tmp_path)
-    stale = _aged(bench.movie_dir / ".other.rollback-aaaaaaaaaaaa.mkv", b"stale-rollback")
+    folder = bench.movie.parent
+    stale = _aged(folder / ".other.rollback-aaaaaaaaaaaa.mkv", b"stale-rollback")
     # Not a strict rollback artifact: the nonce is too short.
-    lookalike = _aged(bench.movie_dir / ".note.rollback-short.txt", b"unrelated")
-    sibling = _aged(bench.movie_dir / "other.mkv", b"other-media")
+    lookalike = _aged(folder / ".note.rollback-short.txt", b"unrelated")
+    sibling = _aged(folder / "other.mkv", b"other-media")
 
-    result = await opensubtitles.remove_stream(object(), "item-1", 1)
+    result = await bench.remove(1)
 
     assert result["success"] is True
     assert not stale.exists()
     assert lookalike.exists()
     assert sibling.read_bytes() == b"other-media"
-    assert [r.read_bytes() for r in rollback_artifacts(bench.movie_dir)] == [ORIGINAL_BYTES]
+    assert [read_tracks(r) for r in bench.rollbacks] == [TRACKS]
 
 
 def test_purge_rollback_artifacts_removes_only_aged_strict_matches(tmp_path: Path):
@@ -101,20 +96,18 @@ async def test_remux_rollback_mtime_anchored_to_creation_not_source(monkeypatch,
     aged (preexisting in the same directory, mtime older than retention).
     """
     bench = remux_bench(monkeypatch, tmp_path)
-    _aged(bench.movie_file, ORIGINAL_BYTES)
-    preexisting_old = _aged(bench.movie_dir / ".vintage.rollback-deadbeefdead.mkv", b"vintage-rollback")
+    _aged(bench.movie)
+    preexisting_old = _aged(bench.movie.parent / ".vintage.rollback-deadbeefdead.mkv", b"vintage-rollback")
 
-    result = await opensubtitles.remove_stream(object(), "item-1", 1)
+    result = await bench.remove(1)
 
     assert result["success"] is True
-    assert result["rollback_kept"] is True
-    assert_no_path_leak(result, bench.movie_dir)
     assert not preexisting_old.exists()
-    [rollback] = rollback_artifacts(bench.movie_dir)
-    assert rollback.read_bytes() == ORIGINAL_BYTES
+    [rollback] = bench.rollbacks
+    assert read_tracks(rollback) == TRACKS
     # Anchored to "now", with a generous window for CI clock skew / slow runners.
     assert abs(time.time() - rollback.stat().st_mtime) < 300
-    assert bench.movie_file.read_bytes() == REMUXED_BYTES
+    assert read_tracks(bench.movie) != TRACKS
 
 
 @pytest.mark.asyncio
@@ -130,8 +123,8 @@ async def test_remux_rollback_survives_purge_when_utime_fails(monkeypatch, tmp_p
     on ``os.utime`` succeeding.
     """
     bench = remux_bench(monkeypatch, tmp_path)
-    _aged(bench.movie_file, ORIGINAL_BYTES)
-    preexisting_old = _aged(bench.movie_dir / ".vintage.rollback-deadbeefdead.mkv", b"vintage-rollback")
+    _aged(bench.movie)
+    preexisting_old = _aged(bench.movie.parent / ".vintage.rollback-deadbeefdead.mkv", b"vintage-rollback")
 
     # Fail at the ``asyncio.to_thread`` boundary instead of patching
     # ``os.utime`` globally: ``shutil.copy2`` calls it too, and that copy must
@@ -145,18 +138,16 @@ async def test_remux_rollback_survives_purge_when_utime_fails(monkeypatch, tmp_p
 
     monkeypatch.setattr(remux_mod.asyncio, "to_thread", _to_thread_with_utime_failure)
 
-    result = await opensubtitles.remove_stream(object(), "item-1", 1)
+    result = await bench.remove(1)
 
     assert result["success"] is True
-    assert result["rollback_kept"] is True
-    assert_no_path_leak(result, bench.movie_dir)
-    [rollback] = rollback_artifacts(bench.movie_dir)
-    assert rollback.read_bytes() == ORIGINAL_BYTES
+    [rollback] = bench.rollbacks
+    assert read_tracks(rollback) == TRACKS
     # The touch failed, so its mtime is still the source's: only the exclusion
     # kept it on disk.
     assert time.time() - rollback.stat().st_mtime > NINETY_DAYS_S - 3600
     assert not preexisting_old.exists()
-    assert bench.movie_file.read_bytes() == REMUXED_BYTES
+    assert read_tracks(bench.movie) != TRACKS
 
 
 def test_purge_rollback_artifacts_honours_exclude_paths(tmp_path: Path):

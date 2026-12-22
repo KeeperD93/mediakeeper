@@ -3,12 +3,12 @@
 ``operations`` / ``items`` were ``list[dict]`` (free-form, no inner
 validation). They are now ``list[<typed sub-model>]`` so a malformed inner
 object (unknown key, wrong type) is rejected up front. The routes still hand
-plain dicts to the unchanged services: batch-remove reads scalars by
-attribute, batch-download / available-count ``model_dump()`` at the boundary.
+plain dicts to the services, through ``model_dump()`` at the boundary.
 """
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+import asyncio
+from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
@@ -16,18 +16,23 @@ from pydantic import ValidationError
 from api.subtitles._schemas import (
     AvailableCountRequest,
     BatchDownloadRequest,
-    BatchRemoveStreamRequest,
+    BatchRemoveStreamsRequest,
 )
+
+TRACK = {"index": 1, "type": "audio", "language": "eng", "title": ""}
+OPERATION = {"item_id": "i", "file_size": 9, "streams": [TRACK]}
 
 
 def test_batch_remove_operation_validates_inner_object():
-    BatchRemoveStreamRequest(operations=[{"item_id": "i", "stream_index": 1}])
-    with pytest.raises(ValidationError):  # unknown inner key
-        BatchRemoveStreamRequest(operations=[{"item_id": "i", "stream_index": 1, "evil": True}])
-    with pytest.raises(ValidationError):  # wrong inner type
-        BatchRemoveStreamRequest(operations=[{"item_id": "i", "stream_index": "abc"}])
-    with pytest.raises(ValidationError):  # missing required inner field
-        BatchRemoveStreamRequest(operations=[{"item_id": "i"}])
+    BatchRemoveStreamsRequest(operations=[OPERATION])
+    for operation in (
+        OPERATION | {"evil": True},  # unknown inner key
+        OPERATION | {"streams": [TRACK | {"evil": True}]},
+        OPERATION | {"streams": [TRACK | {"index": "abc"}]},  # wrong inner type
+        {"item_id": "i"},  # missing required inner field
+    ):
+        with pytest.raises(ValidationError):
+            BatchRemoveStreamsRequest(operations=[operation])
 
 
 def test_batch_download_item_validates_inner_object():
@@ -47,50 +52,25 @@ def test_available_count_item_validates_inner_object():
 
 
 @pytest.mark.asyncio
-async def test_batch_remove_streams_route_reads_operations_by_attribute(authed_client):
-    """The route migrated from op.get(...) to op.item_id / op.stream_index;
-    a valid typed operation must still flow through to remove_stream."""
-    with patch(
-        "api.subtitles._discovery.remove_stream",
-        new=AsyncMock(return_value={"success": True}),
-    ):
-        r = await authed_client.post(
-            "/api/subtitles/batch-remove-streams",
-            json={"operations": [{"item_id": "abc", "stream_index": 2}]},
-        )
-    assert r.status_code == 200
-    body = r.json()
-    assert body["success"] == [{"item_id": "abc", "stream_index": 2}]
-    assert body["failed"] == []
-
-
-@pytest.mark.asyncio
-async def test_batch_remove_streams_groups_by_item(authed_client):
-    """Ops run grouped by item (groups concurrent, same-item ops serialised);
-    every op is reported once and same-item ops keep their submitted order."""
-    calls = []
-
-    async def fake_remove(db, item_id, stream_index):
-        calls.append((item_id, stream_index))
+async def test_batch_remove_streams_answers_in_the_order_received(authed_client):
+    """One call per operation, whichever ends first, each with its own outcome."""
+    async def fake_remove(db, item_id, streams, file_size):
+        assert (streams, file_size) == ([TRACK], 9)
+        if item_id == "slow":
+            await asyncio.sleep(0.02)
+            return {"error": "stream_changed"}
         return {"success": True}
 
-    with patch("api.subtitles._discovery.remove_stream", new=fake_remove):
+    with patch("api.subtitles._discovery.remove_streams", new=fake_remove):
         r = await authed_client.post(
             "/api/subtitles/batch-remove-streams",
-            json={"operations": [
-                {"item_id": "a", "stream_index": 1},
-                {"item_id": "b", "stream_index": 2},
-                {"item_id": "a", "stream_index": 3},
-            ]},
+            json={"operations": [OPERATION | {"item_id": "slow"}, OPERATION | {"item_id": "fast"}]},
         )
     assert r.status_code == 200
-    body = r.json()
-    assert body["failed"] == []
-    assert {(s["item_id"], s["stream_index"]) for s in body["success"]} == {
-        ("a", 1), ("b", 2), ("a", 3),
-    }
-    # Same-item ops stay serialised in submitted order within their group.
-    assert [idx for (iid, idx) in calls if iid == "a"] == [1, 3]
+    assert r.json() == {"results": [
+        {"item_id": "slow", "error": "stream_changed"},
+        {"item_id": "fast", "success": True},
+    ]}
 
 
 @pytest.mark.asyncio

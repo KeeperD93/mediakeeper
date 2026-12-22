@@ -30,11 +30,12 @@
 
           <!-- Existing subtitles -->
           <div class="sd-section">
+            <SubBackupNotice :backups="backups" />
             <div class="sd-title-row">
               <h4 class="sd-title">{{ $t('subtitles.existingSubs') }}</h4>
               <button
                 v-if="removeSelection.length"
-                class="sd-batch-del"
+                class="sd-batch-del mk-touch-mobile"
                 :disabled="removing"
                 @click="batchRemove"
               >
@@ -48,14 +49,15 @@
             <div v-else-if="!subs.length" class="sd-empty">{{ $t('subtitles.noSubs') }}</div>
             <div v-else class="sd-sub-list">
               <div v-for="s in subs" :key="s.index" class="sd-sub-row">
-                <input
-                  v-if="!s.is_external"
-                  type="checkbox"
-                  class="sd-sub-check"
-                  :checked="removeSelection.includes(s.index)"
-                  :disabled="removing"
-                  @change="toggleRemove(s.index)"
-                />
+                <label v-if="!s.is_external" class="sub-track-check mk-touch-mobile">
+                  <input
+                    type="checkbox"
+                    class="sd-sub-check"
+                    :checked="removeSelection.includes(s.index)"
+                    :disabled="removing"
+                    @change="toggleRemove(s.index)"
+                  />
+                </label>
                 <span class="sd-sub-lang">{{ s.language.toUpperCase() }}</span>
                 <span v-if="s.title" class="sd-sub-title">{{ s.title }}</span>
                 <span class="sd-sub-codec">{{ s.codec }}</span>
@@ -68,7 +70,7 @@
                 <span v-if="s.is_image_based" class="sd-sub-badge badge-pgs">PGS</span>
                 <button
                   v-if="s.is_external && s.path"
-                  class="sd-sub-del"
+                  class="sd-sub-del mk-touch-mobile"
                   :disabled="removing"
                   :title="$t('common.delete')"
                   @click="deleteSub(s)"
@@ -84,13 +86,15 @@
             <h4 class="sd-title">{{ $t('subtitles.audioTracks') }}</h4>
             <div class="sd-sub-list">
               <div v-for="a in audio" :key="a.index" class="sd-sub-row">
-                <input
-                  type="checkbox"
-                  class="sd-sub-check"
-                  :checked="removeSelection.includes(a.index)"
-                  :disabled="removing"
-                  @change="toggleRemove(a.index)"
-                />
+                <label class="sub-track-check mk-touch-mobile">
+                  <input
+                    type="checkbox"
+                    class="sd-sub-check"
+                    :checked="removeSelection.includes(a.index)"
+                    :disabled="removing"
+                    @change="toggleRemove(a.index)"
+                  />
+                </label>
                 <span class="sd-sub-lang">{{ a.language.toUpperCase() }}</span>
                 <span v-if="a.title" class="sd-sub-title">{{ a.title }}</span>
                 <span class="sd-sub-codec">{{ a.codec }}</span>
@@ -177,12 +181,14 @@
 
 <script setup>
 import SubOsResultRow from './SubOsResultRow.vue'
+import SubBackupNotice from './SubBackupNotice.vue'
 import SubDesyncBanner from './SubDesyncBanner.vue'
 import SubComparatorModal from './SubComparatorModal.vue'
 import { useSubItemOverlay } from './useSubItemOverlay.js'
 import { Trash2, X } from 'lucide-vue-next'
 
 import '@/assets/styles/subtitles/item-overlay.css'
+import '@/assets/styles/subtitles/track-check.css'
 
 const props = defineProps({
   visible: Boolean,
@@ -200,6 +206,7 @@ const {
   shiftMs,
   removing,
   removeSelection,
+  backups,
   compareSelection,
   showComparator,
   toggleCompareSelect,

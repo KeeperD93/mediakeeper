@@ -4,7 +4,7 @@ import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useSubtitles } from '@/composables/useSubtitles'
-import { useConfirm } from '@/composables/useConfirm'
+import { useStreamRemoval } from '@/composables/useStreamRemoval'
 
 /**
  * Per-episode subtitle/audio management used inside SubSeriesOverlay:
@@ -18,17 +18,17 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
   const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
   const { defaultLanguagesParam, loadQuota, translateError } = useSubtitles()
-  const mkConfirm = useConfirm()
+  const { removing, backups, removeStreams } = useStreamRemoval()
 
   const selectedEp = ref(null)
   const epSubs = ref(null)
   const epAudio = ref([])
   const epFilePath = ref('')
+  const epFileSize = ref(0)
   const epResults = ref([])
   const epSearching = ref(false)
   const downloading = ref(null)
   const lastDlResult = ref(null)
-  const removing = ref(false)
   const removeSelection = ref([])
   const compareSelection = ref([])
   const showComparator = ref(false)
@@ -56,18 +56,20 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
     epResults.value = []
     epFilePath.value = ''
     lastDlResult.value = null
-    removeSelection.value = []
-    try {
-      const d = await apiGet(`/api/subtitles/existing/${ep.item_id}`)
-      if (d) {
-        epSubs.value = d.streams || []
-        epAudio.value = d.audio_streams || []
-        epFilePath.value = d.file_path || ep.file_path || ''
-      }
-    } catch {
-      epSubs.value = []
-    }
+    backups.value = []
+    await loadTracks(ep)
   })
+
+  async function loadTracks(ep) {
+    const d = await apiGet(`/api/subtitles/existing/${ep.item_id}`).catch(() => null)
+    // Another episode was opened meanwhile: these tracks are not its own.
+    if (selectedEp.value !== ep) return
+    removeSelection.value = [] // track numbers, those of the list it was made on
+    epSubs.value = d?.streams || []
+    epAudio.value = d?.audio_streams || []
+    epFilePath.value = d?.file_path || ep.file_path || ''
+    epFileSize.value = d?.file_size || 0
+  }
 
   async function searchEp() {
     if (!selectedEp.value) return
@@ -127,8 +129,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
         lastDlResult.value = d
         loadQuota()
         onDownloaded?.()
-        const existing = await apiGet(`/api/subtitles/existing/${ep.item_id}`)
-        if (existing) epSubs.value = existing.streams || []
+        await loadTracks(ep)
       } else if (d && d.error) {
         showToast(translateError(d.error), TOAST_TYPE.ERR)
       }
@@ -159,37 +160,15 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
     else removeSelection.value.push(index)
   }
 
-  async function batchRemove() {
-    if (removing.value || !removeSelection.value.length || !selectedEp.value) return
-    const count = removeSelection.value.length
-    const ok = await mkConfirm({
-      title: t('common.confirmTitle.remove'),
-      message: t('subtitles.removeBatchConfirm', { count }),
-      variant: 'danger',
-    })
-    if (!ok) return
-    removing.value = true
-    showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
-    try {
-      const d = await apiPost('/api/subtitles/remove-streams-batch', {
-        item_id: selectedEp.value.item_id,
-        stream_indices: removeSelection.value,
-      })
-      if (d && d.success) {
-        showToast(t('subtitles.streamsRemoved', { count: d.removed_count }), TOAST_TYPE.OK)
-        removeSelection.value = []
-        const existing = await apiGet(`/api/subtitles/existing/${selectedEp.value.item_id}`)
-        if (existing) {
-          epSubs.value = existing.streams || []
-          epAudio.value = existing.audio_streams || []
-        }
-      } else if (d && d.error) {
-        showToast(translateError(d.error), TOAST_TYPE.ERR)
-      }
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
-    }
-    removing.value = false
+  function batchRemove() {
+    const ep = selectedEp.value
+    const streams = [...(epSubs.value || []), ...epAudio.value].filter(
+      s => !s.is_external && removeSelection.value.includes(s.index),
+    )
+    if (!ep || !streams.length) return
+    const message = t('subtitles.removeBatchConfirm', { count: streams.length })
+    const file = { itemId: ep.item_id, fileSize: epFileSize.value, streams }
+    return removeStreams([file], message, () => loadTracks(ep))
   }
 
   return {
@@ -203,6 +182,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
     lastDlResult,
     removing,
     removeSelection,
+    backups,
     compareSelection,
     showComparator,
     resetEpisode,

@@ -39,7 +39,7 @@ from .paths import (
     delete_external_subtitle,
     suggest_subtitle_path,
 )
-from .remove import remove_stream, remove_streams_batch
+from .remove import remove_streams
 from .scan import scan_missing_subtitles, search_streams_in_library
 from .search import download_subtitle, get_quota, search_subtitles
 from .streams import (
@@ -68,8 +68,7 @@ __all__ = [
     "get_quota",
     "get_series_matrix",
     "is_configured",
-    "remove_stream",
-    "remove_streams_batch",
+    "remove_streams",
     "scan_missing_subtitles",
     "search_streams_in_library",
     "search_subtitles",

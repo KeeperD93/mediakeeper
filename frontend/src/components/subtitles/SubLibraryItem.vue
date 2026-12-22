@@ -145,6 +145,7 @@
       >
         <!-- Existing subtitles -->
         <div class="sd-section">
+          <SubBackupNotice :backups="backups" />
           <h4 class="sd-title">{{ $t('subtitles.existingSubs') }}</h4>
           <div v-if="subs === null" class="sd-loading"><span class="mk-spin mk-spin-14" /></div>
           <div v-else-if="!subs.length" class="sd-empty">{{ $t('subtitles.noSubs') }}</div>
@@ -161,7 +162,7 @@
               <span v-if="s.is_image_based" class="sd-sub-badge badge-pgs">PGS</span>
               <button
                 v-if="s.is_external && s.path"
-                class="sd-sub-del"
+                class="sd-sub-del mk-touch-mobile"
                 :title="$t('common.delete')"
                 @click.stop="$emit('delete-sub', s)"
               >
@@ -169,16 +170,10 @@
               </button>
               <button
                 v-if="!s.is_external"
-                class="sd-sub-del"
+                class="sd-sub-del mk-touch-mobile"
+                :disabled="removing"
                 :title="$t('subtitles.removeStream')"
-                @click.stop="
-                  $emit('remove-stream', {
-                    item_id: item.item_id,
-                    stream_index: s.index,
-                    type: STREAM_TYPE.SUBTITLE,
-                    language: s.language,
-                  })
-                "
+                @click.stop="$emit('remove-stream', s)"
               >
                 <Trash2 :size="12" />
               </button>
@@ -198,16 +193,10 @@
               </span>
               <span v-if="a.is_default" class="sd-sub-badge badge-default">Default</span>
               <button
-                class="sd-sub-del"
+                class="sd-sub-del mk-touch-mobile"
+                :disabled="removing"
                 :title="$t('subtitles.removeStream')"
-                @click.stop="
-                  $emit('remove-stream', {
-                    item_id: item.item_id,
-                    stream_index: a.index,
-                    type: STREAM_TYPE.AUDIO,
-                    language: a.language,
-                  })
-                "
+                @click.stop="$emit('remove-stream', a)"
               >
                 <Trash2 :size="12" />
               </button>
@@ -254,9 +243,9 @@
 import { ref, computed } from 'vue'
 import SubOsResultRow from './SubOsResultRow.vue'
 import SubOsBadge from './SubOsBadge.vue'
+import SubBackupNotice from './SubBackupNotice.vue'
 import SubDesyncBanner from './SubDesyncBanner.vue'
 import { Trash2 } from 'lucide-vue-next'
-import { STREAM_TYPE } from '@/constants/subtitles'
 
 import '@/assets/styles/subtitles/library-item.css'
 
@@ -273,6 +262,8 @@ const props = defineProps({
   selectable: { type: Boolean, default: false },
   isSelected: { type: Boolean, default: false },
   audioStreams: { type: Array, default: () => [] },
+  removing: { type: Boolean, default: false },
+  backups: { type: Array, default: () => [] },
 })
 defineEmits([
   'toggle',

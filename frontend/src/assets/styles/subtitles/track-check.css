@@ -1,0 +1,8 @@
+/* The box that selects a track to remove: its label is the touch target (.mk-touch-mobile). */
+.sub-track-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}

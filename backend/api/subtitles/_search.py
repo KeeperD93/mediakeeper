@@ -15,8 +15,6 @@ from services.opensubtitles import (
     delete_external_subtitle,
     download_subtitle,
     get_existing_subtitles,
-    remove_stream,
-    remove_streams_batch,
     search_subtitles,
 )
 from services.path_config import validate_path_in_roots
@@ -25,8 +23,6 @@ from services.subtitle_history import record_download as svc_record_download
 from ._schemas import (
     DeleteRequest,
     DownloadRequest,
-    RemoveStreamRequest,
-    RemoveStreamsBatchRequest,
     SearchRequest,
 )
 
@@ -133,23 +129,3 @@ async def delete_sub(
     _: User = Depends(get_current_user),
 ):
     return delete_external_subtitle(req.path)
-
-
-@router.post("/remove-stream")
-async def remove_stream_route(
-    req: RemoveStreamRequest,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Delete one embedded audio/subtitle stream via ffmpeg remux."""
-    return await remove_stream(db, req.item_id, req.stream_index)
-
-
-@router.post("/remove-streams-batch")
-async def remove_streams_batch_route(
-    req: RemoveStreamsBatchRequest,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Delete several embedded streams in a single ffmpeg remux."""
-    return await remove_streams_batch(db, req.item_id, req.stream_indices)

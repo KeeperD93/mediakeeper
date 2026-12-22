@@ -150,6 +150,8 @@
         <div class="sub-search-hint">{{ $t('subtitles.streamSearchHint') }}</div>
       </div>
 
+      <SubBackupNotice :backups="backups" />
+
       <!-- Stream results -->
       <div v-if="streamResults.length" class="ss-stream-results">
         <!-- Batch actions -->
@@ -160,8 +162,8 @@
           </label>
           <button
             v-if="selectedStreams.length"
-            class="ss-batch-del"
-            :disabled="batchRemoving"
+            class="ss-batch-del mk-touch-mobile"
+            :disabled="removing"
             @click="batchRemove"
           >
             <Trash2 :size="13" />
@@ -198,12 +200,15 @@
           </div>
           <div class="ss-stream-list">
             <div v-for="s in item.matching_streams" :key="s.index" class="ss-stream-row">
-              <input
-                type="checkbox"
-                class="ss-stream-check"
-                :checked="isStreamSelected(item.item_id, s.index)"
-                @change="toggleStreamSelect(item.item_id, s.index, item, s)"
-              />
+              <label v-if="!s.is_external" class="sub-track-check mk-touch-mobile">
+                <input
+                  type="checkbox"
+                  class="ss-stream-check"
+                  :checked="isStreamSelected(item.item_id, s.index)"
+                  :disabled="removing"
+                  @change="toggleStreamSelect(item.item_id, s.index, item, s)"
+                />
+              </label>
               <span
                 class="ss-stream-type-badge"
                 :class="s.type === STREAM_TYPE.AUDIO ? 'badge-audio' : 'badge-sub'"
@@ -218,10 +223,15 @@
               </span>
               <span v-if="s.is_default" class="ss-badge badge-default">Default</span>
               <span v-if="s.is_forced" class="ss-badge badge-forced">Forced</span>
+              <span v-if="s.is_external" class="ss-stream-codec">
+                {{ $t('subtitles.external') }}
+              </span>
               <button
-                class="ss-del-btn"
+                v-else
+                class="ss-del-btn mk-touch-mobile"
+                :disabled="removing"
                 :title="$t('subtitles.removeStream')"
-                @click="removeSingleStream(item.item_id, s.index, s)"
+                @click="removeSingleStream(item, s)"
               >
                 <Trash2 :size="12" />
               </button>
@@ -254,6 +264,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { STREAM_TYPE } from '@/constants/subtitles'
 import { useSubtitles } from '@/composables/useSubtitles'
+import SubBackupNotice from './SubBackupNotice.vue'
 import SubOsResultRow from './SubOsResultRow.vue'
 import SubDownloadModal from './SubDownloadModal.vue'
 import { useSubStreamSearch } from '@/composables/useSubStreamSearch'
@@ -261,6 +272,7 @@ import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import { Calendar, Film, Search, Trash2, X } from 'lucide-vue-next'
 
 import '@/assets/styles/subtitles/search-tab.css'
+import '@/assets/styles/subtitles/track-check.css'
 
 const props = defineProps({
   initialQuery: { type: String, default: '' },
@@ -331,7 +343,8 @@ const {
   streamSearching,
   streamSearched,
   selectedStreams,
-  batchRemoving,
+  removing,
+  backups,
   allSelected,
   doStreamSearch,
   loadMoreStreams,
