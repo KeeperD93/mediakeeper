@@ -1501,6 +1501,8 @@
       "move_failed": "Le déplacement a échoué : vérifiez les droits d'accès et l'espace disque.",
       "move_overwrite_failed": "Le remplacement a échoué, l'ancien fichier est intact : vérifiez les droits d'accès et l'espace disque.",
       "copy_mismatch": "La copie ne correspond pas à l'original, sans doute modifié entre-temps : rien n'a été déplacé, réessayez.",
+      "source_changed": "L'original a changé ou disparu pendant la copie : ce qui était copié est gardé à l'arrivée, vérifiez les deux dossiers.",
+      "copy_set_aside": "L'original a changé ou disparu pendant la copie. Le nom étant pris, la copie est gardée à côté, suivie de « (MediaKeeper) ».",
       "source_kept": "Tout est bien arrivé, mais l'original n'a pas pu être retiré en entier : vérifiez ce qu'il en reste.",
       "empty_name": "Ce nom est vide ou ne contient que des caractères interdits, choisissez-en un autre.",
       "name_not_allowed": "Ce nom est refusé : retirez les barres obliques et n'utilisez pas que des points.",

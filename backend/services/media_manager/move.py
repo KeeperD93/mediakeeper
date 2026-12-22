@@ -5,13 +5,13 @@ from pathlib import Path
 from services.path_config import holds_backup_dir
 
 from ._claims import claim, in_use, is_claimed
-from ._io import _force_delete, _is_link, _name_taken
+from ._io import MoveStopped, _force_delete, _is_link, _name_taken
 from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
     _validate_name,
 )
-from ._transfer import MoveStopped, _fast_move
+from ._transfer import _fast_move
 from .naming import format_size
 
 logger = logging.getLogger("mediakeeper.media_manager")

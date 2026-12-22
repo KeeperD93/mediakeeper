@@ -1,6 +1,7 @@
 """A copy between two volumes cut short by a brutal stop is cleared at the next start."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import pytest
 
 from services import media_manager
 from services.media_manager import _scratch
+from services.media_manager._copies import state_of
 from tests._media_helpers import files_left, single_media_root, write_file
 
 _BACKEND = Path(__file__).resolve().parents[1]
@@ -68,8 +70,52 @@ def test_a_copy_killed_half_way_loses_nothing_and_is_cleared_at_the_next_start(r
 def _note(name: str, path: Path) -> Path:
     _scratch._NOTES_DIR.mkdir(exist_ok=True)
     note = _scratch._NOTES_DIR / name
-    note.write_bytes(os.fsencode(path))
+    told = {"scratch": str(path), "source": "nowhere", "target": "Test Movie.mkv", "state": [40, 0]}
+    note.write_text(json.dumps(told))
     return note
+
+
+def _killed_after_the_copy(source: Path, target: Path) -> None:
+    """What is on the disk when the application is killed between the copy and the rename."""
+    write_file(_scratch.scratch_beside(target, source, state_of(source)).__enter__(), source.read_text())
+
+
+def test_the_next_start_keeps_the_only_copy_left(root):
+    """The source went away between the stop and the start."""
+    source = write_file(root / "Downloads" / "Test Movie.mkv", "whole film")
+    write_file(root / "Movies" / "Test Movie.mkv", "old")
+    _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
+    source.unlink()
+
+    media_manager.clear_interrupted_copies()
+
+    assert files_left(root) == {
+        "Movies/Test Movie.mkv": "old", "Movies/Test Movie (MediaKeeper).mkv": "whole film",
+    }
+    assert os.listdir(_scratch._NOTES_DIR) == []
+
+
+def test_the_next_start_erases_a_copy_whose_source_is_whole(root):
+    source = write_file(root / "Downloads" / "Test Movie.mkv", "whole film")
+    (root / "Movies").mkdir()
+    _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
+
+    media_manager.clear_interrupted_copies()
+
+    assert files_left(root) == {"Downloads/Test Movie.mkv": "whole film"}
+    assert os.listdir(root / "Movies") == []
+
+
+def test_an_unreadable_note_does_not_stop_the_others(root):
+    source = write_file(root / "Downloads" / "Test Movie.mkv", "whole film")
+    (root / "Movies").mkdir()
+    _killed_after_the_copy(source, root / "Movies" / "Test Movie.mkv")
+    (_scratch._NOTES_DIR / ".a").write_text("not a note")
+
+    media_manager.clear_interrupted_copies()
+
+    assert os.listdir(root / "Movies") == []
+    assert os.listdir(_scratch._NOTES_DIR) == [".a"]
 
 
 def test_a_note_never_removes_anything_but_a_scratch_folder(root, tmp_path):
@@ -102,11 +148,12 @@ def test_a_note_waits_for_a_volume_that_is_not_there(root):
 def test_a_volume_that_leaves_during_the_copy_is_cleared_once_back(root):
     target = root / "Unplugged" / "Test Movie.mkv"
     target.parent.mkdir()
-    with _scratch.scratch_beside(target) as scratch:
-        write_file(scratch / "content", "half a copy")
+    source = write_file(root / "Test Movie.mkv", "whole film")
+    with _scratch.scratch_beside(target, source, state_of(source)) as copy:
+        write_file(copy, "half a copy")
         (root / "Unplugged").rename(root / "elsewhere")
     (root / "elsewhere").rename(root / "Unplugged")
-    assert len(files_left(root)) == 2
+    assert len(files_left(root)) == 3
 
     media_manager.clear_interrupted_copies()
 

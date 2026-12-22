@@ -5,7 +5,7 @@ from pathlib import Path
 from services.path_config import holds_backup_dir
 
 from ._claims import claim, in_use, is_claimed
-from ._io import _is_link, _name_taken, _remove_emptied
+from ._io import MoveStopped, _is_link, _name_taken, _remove_emptied
 from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
@@ -13,7 +13,7 @@ from ._paths import (
     _validate_name,
     _validate_path,
 )
-from ._transfer import MoveStopped, _fast_move
+from ._transfer import _fast_move
 from .categories import MEDIA_FOLDERS
 
 logger = logging.getLogger("mediakeeper.media_manager")

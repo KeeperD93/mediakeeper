@@ -1,7 +1,8 @@
 """Move a file or a folder: renamed when the volume allows it, copied otherwise.
 
 A copy is made aside, checked, then put in place at once; the source goes last.
-Whatever fails before that leaves the source and the file to replace as they were.
+Whatever fails before that leaves the source and the file to replace as they were;
+should the source itself go away, its copy is kept.
 """
 import asyncio
 import contextlib
@@ -9,24 +10,13 @@ import errno
 import logging
 import os
 import shutil
-import stat
 from pathlib import Path
 
-from ._io import _REBUILT_BY_THE_SYSTEM, _is_link, _name_taken, _sync_remove_emptied
+from ._copies import State, is_unchanged, state_of
+from ._io import MoveStopped, _is_link, _put_in_place, _sync_remove_emptied
 from ._scratch import scratch_beside
 
 logger = logging.getLogger("mediakeeper.media_manager")
-
-# A file: its size and date. A link: what it leads to. A folder: the state of all it holds.
-type _State = tuple[int, int] | str | dict[str, _State]
-
-
-class MoveStopped(OSError):
-    """A move that stopped by itself, with the error code to answer."""
-
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
 
 
 async def _fast_move(src: str, target: str, *, replace: bool = False) -> None:
@@ -56,27 +46,16 @@ def _aimed_from(src: Path, folder: Path) -> str | None:
     return os.path.relpath(os.path.realpath(src), folder)
 
 
-def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
-    """Rename at once: ``target`` is the old one or the new one, never half of either."""
-    # A link holds nothing: the file it replaced would be nowhere.
-    if replace and _is_link(src) and _name_taken(target) and not _is_link(target):
-        raise MoveStopped("link_over_file")
-    if not replace and _name_taken(target):
-        raise MoveStopped("destination_exists")
-    os.replace(src, target)
-
-
 def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
     if not _is_link(src) and any(folder.samefile(src) for folder in target.parents):
         raise OSError(errno.EINVAL, "A folder cannot move into itself")
-    before = _state(src)
-    with scratch_beside(target) as scratch:
-        copy = scratch / "content"
+    before = state_of(src)
+    with scratch_beside(target, src, before) as copy:
         if aim := _aimed_from(src, target.parent):
             os.symlink(aim, copy)
         else:
             _copy(src, copy)
-        if _state(src) != before:
+        if not is_unchanged(src, before):
             logger.warning("[MOVE] Changed while it was copied: %r", src)
             raise MoveStopped("copy_mismatch")
         _put_in_place(copy, target, replace=replace)
@@ -93,16 +72,6 @@ def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
     except OSError as exc:
         logger.warning("[MOVE] In place, but the source stays: %r", src, exc_info=True)
         raise MoveStopped("source_kept") from exc
-
-
-def _state(path: Path) -> _State:
-    """What a file, a link or a folder is made of: two equal states, nothing changed."""
-    if _is_link(path):
-        return os.readlink(path)
-    found = path.lstat()
-    if stat.S_ISDIR(found.st_mode):
-        return {p.name: _state(p) for p in path.iterdir() if p.name not in _REBUILT_BY_THE_SYSTEM}
-    return found.st_size, found.st_mtime_ns
 
 
 def _copy(src: Path, copy: Path) -> None:
@@ -129,13 +98,13 @@ def _copy(src: Path, copy: Path) -> None:
         logger.warning("[MOVE] Date and rights not copied for %r: %r", src, exc)
 
 
-def _remove_copied(path: Path, copied: _State) -> None:
+def _remove_copied(path: Path, copied: State) -> None:
     """Remove what was copied and nothing else: what changed or landed since stays."""
     if isinstance(copied, dict):
         for name, state in copied.items():
             _remove_copied(path / name, state)
         gone = _sync_remove_emptied(path)
-    elif gone := _state(path) == copied:
+    elif gone := is_unchanged(path, copied):
         path.unlink()
     if not gone:
         raise MoveStopped("source_kept")

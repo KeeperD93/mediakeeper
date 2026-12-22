@@ -1,42 +1,76 @@
 """Scratch folders of the copies between volumes: kept from library scans, never left behind."""
+import json
 import logging
 import os
 import re
 import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 from uuid import uuid4
 
 from services.path_config import DATA_ROOT
 
+from ._copies import State, drop_halves, is_unchanged
+from ._io import MoveStopped, _name_taken, _put_in_place
 from ._paths import _ensure_within_media_roots
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
 _SCRATCH_NAME = re.compile(r"\.mediakeeper-[0-9a-f]{32}\.part")
+_LONGEST_NAME = 255
 
-# One note per copy under way, holding the path of its scratch folder: what a
-# brutal stop leaves behind is found again without reading every library.
+# One note per copy under way: what a brutal stop leaves behind is found again,
+# and judged, without reading every library.
 _NOTES_DIR = DATA_ROOT / "media-copies"
 
 
+@dataclass(frozen=True)
+class _Copy:
+    """A copy under way, and all the next start needs to know of it."""
+
+    scratch: Path
+    source: Path
+    target: Path
+    state: State
+
+    @property
+    def content(self) -> Path:
+        return self.scratch / "content"
+
+    @property
+    def note(self) -> Path:
+        return _NOTES_DIR / self.scratch.name
+
+
 @contextmanager
-def scratch_beside(target: Path) -> Iterator[Path]:
-    """A folder of its own on the volume of ``target``, gone once the block ends."""
-    scratch = target.with_name(f".mediakeeper-{uuid4().hex}.part")
-    _write_note(scratch)
+def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
+    """Where to copy ``source``: in a folder of its own, on the volume of ``target``.
+
+    A copy still there when the block fails goes with that folder, unless its
+    source is gone or changed: it may be all that is left. It then gets a name
+    one can see, and ``MoveStopped`` says so.
+    """
+    copy = _Copy(target.with_name(f".mediakeeper-{uuid4().hex}.part"), source, target, state)
+    _write_note(copy)
     try:
         # Closed to the other accounts; Emby skips a folder that holds a ``.ignore`` file.
-        scratch.mkdir(mode=0o700)
-        (scratch / ".ignore").touch()
-        yield scratch
-    finally:
-        _discard(scratch)
+        copy.scratch.mkdir(mode=0o700)
+        (copy.scratch / ".ignore").touch()
+        yield copy.content
+    except Exception as exc:
+        code = _rescue(copy)
+        _discard(copy)
+        if code:
+            raise MoveStopped(code) from exc
+        raise
+    _discard(copy)
 
 
 def clear_interrupted_copies() -> None:
-    """Remove what the copies cut short by a brutal stop left behind.
+    """Settle what the copies cut short by a brutal stop left behind.
 
     Only for the start of the application, when none of its copies can be running.
     """
@@ -49,27 +83,63 @@ def clear_interrupted_copies() -> None:
         return
     for note in notes:
         try:
-            scratch = _ensure_within_media_roots(os.fsdecode(note.read_bytes()))
-        except OSError:
-            logger.warning("[MOVE] Note of an interrupted copy unreadable: %r", note.name, exc_info=True)
-            continue
-        if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):
-            logger.warning("[MOVE] Note of an interrupted copy ignored: %r", note.name)
-        else:
-            logger.info("[MOVE] Clearing an interrupted copy: %r", scratch)
-            _discard(scratch)
+            _settle(note)
+        except Exception:  # one of them must not keep the others from being settled
+            logger.exception("[MOVE] Interrupted copy left for the next start: %r", note.name)
 
 
-def _write_note(scratch: Path) -> None:
+def _settle(note: Path) -> None:
+    told = json.loads(note.read_bytes())
+    scratch = _ensure_within_media_roots(told["scratch"])
+    if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):
+        logger.warning("[MOVE] Note of an interrupted copy ignored: %r", note.name)
+        return
+    copy = _Copy(scratch, Path(told["source"]), scratch.with_name(told["target"]), told["state"])
+    logger.info("[MOVE] Settling an interrupted copy (%s): %r", _rescue(copy) or "erased", scratch)
+    _discard(copy)
+
+
+def _write_note(copy: _Copy) -> None:
+    told = {
+        "scratch": str(copy.scratch), "source": str(copy.source),
+        "target": copy.target.name, "state": copy.state,
+    }
     try:
         _NOTES_DIR.mkdir(exist_ok=True)
-        (_NOTES_DIR / scratch.name).write_bytes(os.fsencode(scratch))
+        copy.note.write_text(json.dumps(told), encoding="ascii")
     except OSError as exc:
-        logger.warning("[MOVE] No note kept, a brutal stop would leave %r behind: %r", scratch, exc)
+        logger.warning("[MOVE] No note kept, a brutal stop would leave %r behind: %r", copy.scratch, exc)
 
 
-def _discard(scratch: Path) -> None:
+def _rescue(copy: _Copy) -> str | None:
+    """Put a copy whose source is gone or changed where one can see it; the code that says where."""
+    if not _name_taken(copy.content) or is_unchanged(copy.source, copy.state):
+        return None
+    if not drop_halves(copy.content, copy.state):
+        return None
+    for place in _visible_names(copy.target, folder=copy.content.is_dir()):
+        try:
+            _put_in_place(copy.content, place, replace=False)
+        except MoveStopped:
+            continue
+        logger.warning("[MOVE] Source gone or changed, its copy is kept: %r", place)
+        return "source_changed" if place == copy.target else "copy_set_aside"
+
+
+def _visible_names(target: Path, *, folder: bool) -> Iterator[Path]:
+    """The name a copy was meant for, then the same one marked as a copy set aside."""
+    yield target
+    stem, suffix = (target.name, "") if folder else (target.stem, target.suffix)
+    for n in count(1):
+        mark = " (MediaKeeper)" if n == 1 else f" (MediaKeeper {n})"
+        while stem and len(os.fsencode(stem + mark + suffix)) > _LONGEST_NAME:
+            stem = stem[:-1]
+        yield target.with_name(stem + mark + suffix)
+
+
+def _discard(copy: _Copy) -> None:
     """Remove a scratch folder, then its note: while the first may stay, so does the second."""
+    scratch = copy.scratch
     if not scratch.parent.is_dir():
         logger.warning("[MOVE] Volume gone, scratch folder left for the next start: %r", scratch)
         return
@@ -79,6 +149,6 @@ def _discard(scratch: Path) -> None:
             for folder, _, _ in os.walk(scratch):
                 os.chmod(folder, 0o700)
             shutil.rmtree(scratch)
-        (_NOTES_DIR / scratch.name).unlink(missing_ok=True)
+        copy.note.unlink(missing_ok=True)
     except OSError:
         logger.warning("[MOVE] Scratch folder left for the next start: %r", scratch, exc_info=True)

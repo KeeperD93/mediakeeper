@@ -1,4 +1,4 @@
-"""Asynchronous filesystem operations — portable delete."""
+"""Filesystem operations — portable delete, rename at once."""
 import asyncio
 import errno
 import logging
@@ -14,6 +14,14 @@ logger = logging.getLogger("mediakeeper.media_manager")
 _REBUILT_BY_THE_SYSTEM = frozenset({"@eaDir", ".DS_Store", "Thumbs.db", "desktop.ini"})
 
 
+class MoveStopped(OSError):
+    """A move that stopped by itself, with the error code to answer."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
 def _name_taken(path: Path) -> bool:
     """Whether something carries this name, a link leading nowhere included."""
     return os.path.lexists(path)
@@ -22,6 +30,16 @@ def _name_taken(path: Path) -> bool:
 def _is_link(path: Path) -> bool:
     """Whether a path is only a way to another place (a Windows junction included)."""
     return path.is_symlink() or path.is_junction()
+
+
+def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
+    """Rename at once: ``target`` is the old one or the new one, never half of either."""
+    # A link holds nothing: the file it replaced would be nowhere.
+    if replace and _is_link(src) and _name_taken(target) and not _is_link(target):
+        raise MoveStopped("link_over_file")
+    if not replace and _name_taken(target):
+        raise MoveStopped("destination_exists")
+    os.replace(src, target)
 
 
 def _sync_delete(path: Path) -> None:
