@@ -175,6 +175,45 @@ async def test_a_stored_look_alike_must_go_but_lifts_the_lock(client, db_session
     assert (await client.put(ME_URL, json={"display_name": "Mallory"})).status_code == 200
 
 
+LISU_ALICE = "".join(map(chr, (0xA4EE, 0xA4E1, 0xA4F2, 0xA4DA, 0xA4F0)))
+SMALL_CAPS_ALICE = "".join(map(chr, (0x1D00, 0x029F, 0x026A, 0x1D04, 0x1D07)))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("copy", [
+    LISU_ALICE,
+    SMALL_CAPS_ALICE,
+    "A" + chr(0x029F) + "ice",  # one small capital
+    "A" + chr(0x0142) + "ice",  # l with a stroke
+    "".join(map(chr, (0x1F150, 0x1F15B, 0x1F158, 0x1F152, 0x1F154))),  # negative circles
+])
+async def test_a_member_name_in_rare_letters_is_taken(client, db_session, copy):
+    await make_portal_user(db_session, username="alice", display_name="Alice")
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, copy) == "taken"
+    assert (await client.put(ME_URL, json={"display_name": copy})).status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [
+    "Alic\u0416",  # one letter reads as no Latin one: refused for its mix, not as a copy
+    "Alice!",
+    "\u0410\u043b\u0438\u0441\u0430",  # Alisa, in Cyrillic
+])
+async def test_a_name_with_another_letter_is_no_copy(client, db_session, name):
+    await make_portal_user(db_session, username="alice", display_name="Alicei")
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, name) != "taken"
+
+
+@pytest.mark.asyncio
+async def test_a_reset_name_cannot_come_back_in_rare_letters(client, db_session):
+    await _login(
+        client, db_session, username="alice", display_name="Alice", must_set=True, changed_days_ago=30,
+    )
+    assert await _verdict(client, SMALL_CAPS_ALICE) == "previous"
+
+
 SAMPLE = """# confusables.txt
 # Date: 2026-01-02, 00:00:00 GMT
 # Version: 1.2.3

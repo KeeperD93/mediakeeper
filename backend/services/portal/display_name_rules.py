@@ -17,6 +17,7 @@ from services.portal._pseudo_words import generate_pseudo, pseudo_word_pairs
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.display_name_text import (
     display_name_key,
+    display_name_readings,
     display_name_skeleton,
     has_ink,
     hides_text,
@@ -184,9 +185,8 @@ def clean_display_name(raw: str | None) -> str:
 
 
 def same_name(a: str, b: str) -> bool:
-    """The same name to the eye: equal once folded, or equal non-empty skeletons."""
-    skeleton = display_name_skeleton(a)
-    return display_name_key(a) == display_name_key(b) or (bool(skeleton) and skeleton == display_name_skeleton(b))
+    """The same name to the eye: equal once folded, or read as the same skeleton."""
+    return display_name_key(a) == display_name_key(b) or bool(display_name_readings(a) & display_name_readings(b))
 
 
 def is_display_name_locked(profile: UserProfile) -> bool:
@@ -211,16 +211,16 @@ async def is_display_name_taken(
     db: AsyncSession, candidate: str, *, exclude_user_id: int | None = None,
 ) -> bool:
     """Another member shows this name, or one that reads the same: the same key,
-    or the same non-empty skeleton. Staff hold the name they picked like anyone
+    or a stored skeleton the candidate can be taken for. Staff hold the name they picked like anyone
     else; an account that still owes one holds none. An unlocked read: the unique
     key refuses the second of two saves."""
     key = display_name_key(candidate)
     if not key:
         return False
-    skeleton = display_name_skeleton(candidate)
-    same = UserProfile.display_name_key == key
-    if skeleton:
-        same = or_(same, UserProfile.display_name_skeleton == skeleton)
+    same = or_(
+        UserProfile.display_name_key == key,
+        UserProfile.display_name_skeleton.in_(sorted(display_name_readings(candidate))),
+    )
     stmt = select(UserProfile.user_id).where(same).limit(1)
     if exclude_user_id is not None:
         stmt = stmt.where(UserProfile.user_id != exclude_user_id)

@@ -106,12 +106,25 @@ def display_name_skeleton(name: str) -> str:
     return plain_letters(name).replace("rn", "m").translate(_SAME_SHAPE)
 
 
+def _in_latin(name: str, shapes: dict[int, str]) -> str:
+    return unicodedata.normalize("NFKD", name.translate(shapes)).translate(shapes)
+
+
+def display_name_readings(name: str) -> set[str]:
+    """Every skeleton a name can be taken for: its own, and the one of its Latin reading
+    by Unicode's table when each of its letters has one (« ALICE » in Lisu letters). The
+    signs drawn like a letter stay out: between members, « Bob! » is not « Bobi »."""
+    folded = _in_latin(name, _LATIN_SHAPES)
+    whole = not any(ch.isalpha() and not ch.isascii() for ch in folded)
+    return {display_name_skeleton(name), display_name_skeleton(folded) if whole else ""} - {""}
+
+
 def latin_reading(name: str) -> str:
     """``name`` as a reader looking for a reserved name sees it: what is drawn like a
     Latin letter becomes it, any other letter becomes « x », so it still parts what
     surrounds it. Wider than ``display_name_skeleton``, whose own table cannot grow
     alone: its results are stored."""
-    folded = unicodedata.normalize("NFKD", name.translate(_RESERVED_SHAPES)).translate(_RESERVED_SHAPES)
+    folded = _in_latin(name, _RESERVED_SHAPES)
     return "".join("x" if ch.isalpha() and not ch.isascii() else ch for ch in folded)
 
 
