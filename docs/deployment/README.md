@@ -72,8 +72,10 @@ so its pages stay up to date.
   an instance is `production`.
 - Any other word, a typo included, counts as a test instance.
 - A banner names the role at the top of the administration, and **Settings →
-  Scheduler** shows which tasks do not start on their own. **Run now** still
-  works on them, after a confirmation, and then acts for real.
+  Scheduler** shows the tasks that do not start on their own, with their
+  settings locked. **Run now** still works on them, after a confirmation, and
+  then acts for real. The Discord announcements are held back too, but that
+  screen never lists them.
 - A request made there stays approved once its title has arrived: marking it
   available notifies the member, so that task waits for you too.
 - What somebody does on the copy is real too: disabling an account, deleting a
