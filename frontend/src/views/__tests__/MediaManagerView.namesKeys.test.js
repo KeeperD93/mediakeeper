@@ -6,12 +6,14 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
+import { doMatch } from '@/composables/mediaManagerMatch'
 import {
   click,
   enter,
   file,
   fire,
   folder,
+  hold,
   messages,
   mountMediaManager,
   row,
@@ -20,15 +22,20 @@ import {
 
 const EPISODES = [1, 2, 3].map(n => file(`S01E0${n}.mkv`, '/media/dl/Test Show'))
 
+const SEASON = 'tmdb/tv/1/season/1?language=fr-FR'
+const PILOTS = [1, 2, 3].map(number => ({ number, name: 'Pilot' }))
+
+let answers
 let page
 
 // Three names generated from a folder's episodes, then all of them lassoed.
 beforeEach(async () => {
-  page = await mountMediaManager({
+  answers = {
     'files/dl': [folder('Test Show', '/media/dl')],
     'files/dl?subpath=Test Show': EPISODES,
-    'tmdb/tv/1/season/1?language=fr-FR': [1, 2, 3].map(number => ({ number, name: 'Pilot' })),
-  })
+    [SEASON]: PILOTS,
+  }
+  page = await mountMediaManager(answers)
   state.searchType.value = 'tv'
   await enter('Test Show')
   state.selectedTmdb.value = { id: 1, title: 'Test Show', type: 'tv', year: '2020' }
@@ -43,6 +50,7 @@ afterEach(() => page.unmount())
 const highlighted = () => document.querySelectorAll('.mm-new-row.selected').length
 const nameRows = () => [...document.querySelectorAll('.mm-new-row')]
 const cross = nameRow => nameRow.querySelector('.mm-del-btn:not(.mm-copy-btn)')
+const clear = () => click([...document.querySelectorAll('.mm-toolbar--between .mm-btn-sm')].at(-1))
 // As a browser does: the button takes the focus, then the click.
 async function press(button) {
   button.focus()
@@ -134,8 +142,83 @@ describe('MediaManagerView — Delete outside the column, names still proposed',
     refused()
   })
 
+  describe('while they are being generated', () => {
+    let release
+
+    beforeEach(async () => {
+      release = hold(answers, SEASON, PILOTS)
+      await click('.mm-center-actions .mm-btn-full')
+      document.activeElement.blur()
+      expect(state.newNames.value).toEqual([])
+    })
+
+    it('deletes no file either', async () => {
+      await page.press('Delete')
+
+      refused()
+      await release()
+      expect(nameRows()).toHaveLength(3)
+    })
+
+    it.each([
+      ['they are given up', () => clear()],
+      [
+        'they came and were taken out one by one',
+        async () => {
+          await release()
+          while (nameRows().length) await press(cross(nameRows()[0]))
+        },
+      ],
+      [
+        'their generation failed',
+        async () => {
+          answers['build/movie'] = () => Promise.reject(new Error('network'))
+          state.searchType.value = 'movie'
+          await expect(doMatch()).rejects.toThrow()
+        },
+      ],
+    ])('deletes the ticked files again once %s', async (_name, end) => {
+      await end()
+      document.activeElement.blur()
+
+      await page.press('Delete')
+
+      expect(page.question().items).toHaveLength(3)
+    })
+  })
+
+  it('says it once while the key is held down', async () => {
+    document.activeElement.blur()
+
+    await page.press('Delete')
+    await page.press('Delete', { repeat: true })
+    await page.press('Delete', { repeat: true })
+
+    expect(messages()).toEqual([fr.mediaManager.deleteKeyBesideNames])
+  })
+
+  it('does not go on to the files when held down past the last name', async () => {
+    await page.press('Delete')
+    expect(state.newNames.value).toEqual([])
+    document.activeElement.blur()
+
+    await page.press('Delete', { repeat: true })
+
+    expect(page.question()).toBeNull()
+  })
+
+  it('Backspace, which removes a name too, keeps the folder and the names', async () => {
+    document.activeElement.blur()
+
+    await page.press('Backspace')
+
+    expect(state.subPath.value).toBe('Test Show')
+    expect(nameRows()).toHaveLength(3)
+    expect(messages()).toEqual([fr.mediaManager.backspaceBesideNames])
+  })
+
   it('deletes the ticked files again once the names are gone', async () => {
-    await click([...document.querySelectorAll('.mm-toolbar--between .mm-btn-sm')].at(-1))
+    await clear()
     document.activeElement.blur()
 
     await page.press('Delete')

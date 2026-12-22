@@ -159,8 +159,61 @@ describe('MediaManagerView — names already proposed', () => {
     state.newNames.value = [{ name: 'A.mkv', ext: 'mkv', path: '/media/series/Show A/a.mkv' }]
     await flushPromises()
 
-    await page.press('Backspace')
+    await click('.mm-crumb')
 
     expect(state.newNames.value).toEqual([])
+  })
+})
+
+describe('MediaManagerView — a season added before its folder is opened', () => {
+  const SEASON = 'tmdb/tv/3/season/1?language=fr-FR'
+  const PILOT = [{ number: 1, name: 'Pilot' }]
+  const addSeason = () => click('.mm-season-panel .mm-btn-accent')
+
+  beforeEach(async () => {
+    answers[SEASON] = PILOT
+    setCat('series')
+    await flushPromises()
+    state.searchType.value = 'tv'
+    state.selectedTmdb.value = { id: 3, title: 'Show A', type: 'tv' }
+    state.currentSeason.value = 1
+    state.showSeasonPanel.value = true
+    await flushPromises()
+  })
+
+  it('is still there in it', async () => {
+    await addSeason()
+
+    await enter('Show A')
+
+    expect(state.newNames.value.map(n => n.name)).toEqual(['Show A - S01E01 - Pilot.mkv'])
+  })
+
+  it('comes all the same when its episodes are known afterwards', async () => {
+    const release = hold(answers, SEASON, PILOT)
+    await addSeason()
+    await enter('Show A')
+
+    await release()
+
+    expect(state.newNames.value.map(n => n.name)).toEqual(['Show A - S01E01 - Pilot.mkv'])
+  })
+})
+
+describe('MediaManagerView — Delete in the folder opened during a generation', () => {
+  it('works at once: the names given up are not waited for', async () => {
+    hold(answers, 'build/movie', { name: 'Alien.mkv' })
+    await tick('alien.mkv')
+    state.selectedTmdb.value = film(1, 'Alien')
+    await flushPromises()
+    await click('.mm-center-actions .mm-btn-full')
+    setCat('series')
+    await flushPromises()
+    await tick('Show B')
+    document.activeElement.blur()
+
+    await page.press('Delete')
+
+    expect(page.question().items).toEqual(['Show B (dossier)'])
   })
 })

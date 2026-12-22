@@ -3,7 +3,17 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import * as state from '@/composables/mediaManagerState'
 import { loadFiles, toggleMultiCat } from '@/composables/mediaManagerNavigation'
-import { file, fire, folder, listed, mountMediaManager, row, tick } from './mediaManagerPage'
+import {
+  click,
+  file,
+  fire,
+  folder,
+  hold,
+  listed,
+  mountMediaManager,
+  row,
+  tick,
+} from './mediaManagerPage'
 
 const SHOW = folder('Test Show', '/media/dl')
 const EPISODES = [1, 2, 3].map(n => file(`S01E0${n}.mkv`, '/media/dl'))
@@ -125,6 +135,38 @@ describe('MediaManagerView — a file let go on a search result', () => {
     await letGoOnResult()
 
     expect(named()).toEqual([['S01E03.mkv', 'Test Show - S01E03 - Pilot.mkv']])
+  })
+
+  it('names no other when the list reloads before the seasons are known', async () => {
+    const release = hold(answers, 'tmdb/tv/1/seasons?language=fr-FR', [{ number: 1, episodes: 3 }])
+    answers['tmdb/tv/1/season/1?language=fr-FR'] = [{ number: 3, name: 'Pilot' }]
+    state.searchType.value = 'tv'
+    state.tmdbResults.value = [{ id: 1, title: 'Test Show', type: 'tv' }]
+    await flushPromises()
+    await pickUp('S01E03.mkv')
+    await letGoOnResult()
+    await reload([SHOW, ...EPISODES])
+
+    await release()
+
+    expect(named()).toEqual([['S01E03.mkv', 'Test Show - S01E03 - Pilot.mkv']])
+  })
+
+  it('leaves the names asked for since, once its seasons are known', async () => {
+    const release = hold(answers, 'tmdb/tv/1/seasons?language=fr-FR', [{ number: 1, episodes: 3 }])
+    answers['tmdb/tv/1/season/1?language=fr-FR'] = [{ number: 1, name: 'Pilot' }]
+    state.searchType.value = 'tv'
+    state.tmdbResults.value = [{ id: 1, title: 'Test Show', type: 'tv' }]
+    await flushPromises()
+    await pickUp('S01E03.mkv')
+    await letGoOnResult()
+    await click('.mm-season-panel .mm-btn-accent')
+    const added = named()
+    expect(added).toHaveLength(1)
+
+    await release()
+
+    expect(named()).toEqual(added)
   })
 
   it('names nothing when the file has left the list, or nothing was held', async () => {

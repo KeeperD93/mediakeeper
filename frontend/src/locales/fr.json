@@ -1441,6 +1441,7 @@
     "deleteBatch": "Supprimer la sélection",
     "deleted": "Supprimé",
     "deleteKeyBesideNames": "Tant que des noms sont proposés, la touche Suppr ne supprime aucun fichier : passez par le bouton ou le clic droit, à gauche.",
+    "backspaceBesideNames": "Tant que des noms sont proposés, la touche Retour arrière ne quitte pas le dossier : passez par le chemin, au-dessus de la liste.",
     "deletedPartial": "{ok} supprimé(s), {errors} erreur(s)",
     "selectFoldersToExtract": "Sélectionnez des dossiers à extraire",
     "noLongerListed": "« {name} » n'est plus dans la liste : rien n'a été fait.",

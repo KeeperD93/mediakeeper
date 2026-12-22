@@ -32,6 +32,7 @@ const {
   checked,
   subPath,
   newNames,
+  naming,
   checkedFiles,
   checkedDirs,
   setCat,
@@ -87,16 +88,20 @@ const inNamesColumn = e => renamePanelComp.value?.$el.contains(e.target)
 function onKeyDown(e) {
   if (isKeyboardTrapped() || inNamesColumn(e)) return
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
-  if (e.key === 'Delete') {
-    // Beside proposed names, this key may be meant for them, and the application
-    // ticks the files by itself.
-    if (!newNames.value.length) deleteSelected()
-    else if (checked.value.size) showToast(t('mediaManager.deleteKeyBesideNames'), TOAST_TYPE.INFO)
-  } else if (e.key === 'Backspace') {
-    if (subPath.value) {
-      e.preventDefault()
-      navBack()
-    }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault()
+    const deletes = e.key === 'Delete'
+    // Held down, the key would do, or say, the same again and again.
+    if (e.repeat || (deletes ? !checked.value.size : !subPath.value)) return
+    // Beside names, there or on their way, it may be meant for them, and the
+    // application ticks the files by itself.
+    if (newNames.value.length || naming.value)
+      showToast(
+        t(deletes ? 'mediaManager.deleteKeyBesideNames' : 'mediaManager.backspaceBesideNames'),
+        TOAST_TYPE.INFO,
+      )
+    else if (deletes) deleteSelected()
+    else navBack()
   } else if (e.key === 'Escape') {
     if (subPath.value) navRoot()
     else checked.value = new Set()

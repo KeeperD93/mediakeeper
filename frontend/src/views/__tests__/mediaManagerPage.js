@@ -138,10 +138,12 @@ export async function mountMediaManager(answers) {
         }
       )
     },
-    // From the focused element, as a browser does.
-    async press(key) {
+    // From the focused element, as a browser does. ``repeat``: the key is held down.
+    async press(key, { repeat = false } = {}) {
       const target = document.activeElement ?? document.body
-      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
+      )
       await flushPromises()
     },
     unmount() {

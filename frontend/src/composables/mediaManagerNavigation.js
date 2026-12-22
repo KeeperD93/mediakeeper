@@ -22,6 +22,7 @@ import {
   tmdbResults,
   showSeasonPanel,
   newNames,
+  naming,
   multiCatMode,
   namingIssues,
   analysisActive,
@@ -32,7 +33,7 @@ import {
 } from './mediaManagerState'
 import { fetchListing } from './mediaManagerListing'
 import { baseName } from './mediaManagerHelpers'
-import { takeTurn } from './mediaManagerTurns'
+import { stopNaming, takeTurn } from './mediaManagerTurns'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -153,15 +154,16 @@ export function followRename(cat, sub, newPath) {
 }
 
 // What belongs to the place shown goes with it, at once and before the next one
-// answers: nothing of it can be ticked, named or deleted from there.
+// answers: nothing of it can be ticked, named or deleted from there. A season
+// added without a file belongs to none: it waits for its folder to be opened.
 function _forget() {
   takeTurn('search')
-  takeTurn('names')
+  if (naming.value?.forFiles) stopNaming()
   files.value = []
   filtered.value = []
   hiddenCount.value = 0
   checked.value = new Set()
-  newNames.value = []
+  newNames.value = newNames.value.filter(n => !n.path)
   expandedMode.value = false
   selectedTmdb.value = null
   tmdbResults.value = []

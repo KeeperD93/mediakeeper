@@ -1441,6 +1441,7 @@
     "deleteBatch": "Delete selection",
     "deleted": "Deleted",
     "deleteKeyBesideNames": "While names are proposed, the Delete key deletes no file: use the button or the right click, on the left.",
+    "backspaceBesideNames": "While names are proposed, the Backspace key does not leave the folder: use the path above the list.",
     "deletedPartial": "{ok} deleted, {errors} error(s)",
     "selectFoldersToExtract": "Select folders to extract",
     "noLongerListed": "\"{name}\" is no longer in the list: nothing was done.",

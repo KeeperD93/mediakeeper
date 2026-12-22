@@ -13,6 +13,7 @@ import {
   currentSeason,
   searchType,
   newNames,
+  naming,
   anomalyRules,
   expandedMode,
   moveHistory,
@@ -33,12 +34,12 @@ import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
-// ─── CHECKED FOLDERS ───
-// Read once, at the start: the user may open another tab while the folders are listed.
-async function _listCheckedFolders(stopped) {
+// ─── FILES OF THE CHOSEN FOLDERS ───
+// The place is read once, at the start: the user may open another tab meanwhile.
+async function _listFolders(dirs, stopped) {
   const inFolder = subPath.value ? `${subPath.value}/` : ''
   // From "All", each folder is that of its own tab.
-  const folders = checkedDirs.value.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
+  const folders = dirs.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
   const found = { files: [], hidden: 0, unreadable: 0 }
   for (const [cat, sub] of folders) await collectFiles(found, cat, sub, stopped)
   return found
@@ -53,8 +54,8 @@ function _whyNoFile({ hidden, unreadable }, emptyKey) {
   return _t(emptyKey)
 }
 
-async function _expandCheckedFolders(wanted) {
-  const found = await _listCheckedFolders()
+async function _expandFolders(dirs, wanted) {
+  const found = await _listFolders(dirs)
   const allFiles = found.files
   if (!wanted()) return null
   if (!allFiles.length) {
@@ -85,7 +86,7 @@ export async function extractFromSubfolders() {
   extractionRunning.value = true
   setExtractionCancelled(false)
   setProgress(5)
-  const found = await _listCheckedFolders(() => mmState.extractionCancelled)
+  const found = await _listFolders(dirs, () => mmState.extractionCancelled)
   const filesToMove = found.files
   if (mmState.extractionCancelled) {
     endProgress()
@@ -155,10 +156,24 @@ export async function extractFromSubfolders() {
 }
 
 // ─── NAME GENERATION ───
+// Another place, "Clear" or another request ends the one under way.
+async function _whileNaming(forFiles, generate) {
+  const wanted = takeTurn('names')
+  naming.value = { forFiles }
+  try {
+    await generate(wanted)
+  } finally {
+    if (wanted()) naming.value = null
+  }
+}
+
 export async function doMatch(addMode = false) {
   if (!selectedTmdb.value) return
-  // Another place, "Clear" or another request ends this one.
-  const wanted = takeTurn('names')
+  const chosen = [...checkedDirs.value, ...checkedFiles.value]
+  await _whileNaming(!addMode, wanted => _generate(wanted, chosen, addMode))
+}
+
+async function _generate(wanted, chosen, addMode = false) {
   const item = selectedTmdb.value
   const fr = item.title || ''
   const year = item.year || ''
@@ -166,11 +181,12 @@ export async function doMatch(addMode = false) {
     await _doMatchFromTMDB(item, fr, wanted)
   } else {
     let matchFiles
-    if (checkedDirs.value.length > 0) {
-      matchFiles = await _expandCheckedFolders(wanted)
+    const dirs = chosen.filter(f => f.type === FILE_TYPE.FOLDER)
+    if (dirs.length) {
+      matchFiles = await _expandFolders(dirs, wanted)
       if (!matchFiles) return
-    } else if (checkedFiles.value.length > 0) {
-      matchFiles = checkedFiles.value
+    } else if (chosen.length) {
+      matchFiles = chosen
     } else {
       filtered.value.forEach((f, i) => {
         if (f.type === FILE_TYPE.FILE) checked.value.add(i)
@@ -360,7 +376,8 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   })
 }
 
-// The files let go on a result are the ones to name, whatever was ticked before.
+// The files let go on a result are the ones to name, whatever was ticked before
+// or is by the time the seasons are known.
 export async function dropOnTmdb(tmdbIdx) {
   const item = tmdbResults.value[tmdbIdx]
   const dropped = new Set(dragSources.value.map(f => f.path))
@@ -368,6 +385,9 @@ export async function dropOnTmdb(tmdbIdx) {
   const rows = filtered.value.flatMap((f, i) => (dropped.has(f.path) ? [i] : []))
   if (!item || !rows.length) return
   checked.value = new Set(rows)
-  await pickTMDB(tmdbIdx)
-  if (selectedTmdb.value?.id === item.id) doMatch(false)
+  const chosen = rows.map(i => filtered.value[i])
+  await _whileNaming(true, async wanted => {
+    await pickTMDB(tmdbIdx)
+    if (wanted() && selectedTmdb.value?.id === item.id) await _generate(wanted, chosen)
+  })
 }

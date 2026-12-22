@@ -70,6 +70,9 @@ export const tooltip = ref({
 
 // Colonne right
 export const newNames = ref([])
+// Set while names are being generated: ``forFiles`` tells those of files, which go
+// with their folder, from a season added before any file is known.
+export const naming = ref(null)
 export const renaming = ref(false)
 export const dragSrc = ref(null)
 export const progress = ref(0)
