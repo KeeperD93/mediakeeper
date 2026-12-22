@@ -99,6 +99,20 @@ def test_a_note_waits_for_a_volume_that_is_not_there(root):
     assert os.listdir(root / "Unplugged") == []
 
 
+def test_a_volume_that_leaves_during_the_copy_is_cleared_once_back(root):
+    target = root / "Unplugged" / "Test Movie.mkv"
+    target.parent.mkdir()
+    with _scratch.scratch_beside(target) as scratch:
+        write_file(scratch / "content", "half a copy")
+        (root / "Unplugged").rename(root / "elsewhere")
+    (root / "elsewhere").rename(root / "Unplugged")
+    assert len(files_left(root)) == 2
+
+    media_manager.clear_interrupted_copies()
+
+    assert os.listdir(root / "Unplugged") == []
+
+
 def test_starting_without_any_note_is_fine(root):
     media_manager.clear_interrupted_copies()
     assert not _scratch._NOTES_DIR.exists()

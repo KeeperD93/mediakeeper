@@ -55,7 +55,7 @@ def clear_interrupted_copies() -> None:
             continue
         if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):
             logger.warning("[MOVE] Note of an interrupted copy ignored: %r", note.name)
-        elif scratch.parent.is_dir():  # else its volume is not there: kept for another start
+        else:
             logger.info("[MOVE] Clearing an interrupted copy: %r", scratch)
             _discard(scratch)
 
@@ -69,7 +69,10 @@ def _write_note(scratch: Path) -> None:
 
 
 def _discard(scratch: Path) -> None:
-    """Remove a scratch folder, then its note: while the first stays, so does the second."""
+    """Remove a scratch folder, then its note: while the first may stay, so does the second."""
+    if not scratch.parent.is_dir():
+        logger.warning("[MOVE] Volume gone, scratch folder left for the next start: %r", scratch)
+        return
     try:
         if scratch.is_dir():
             # The copy of a read-only folder would not let its content go.
