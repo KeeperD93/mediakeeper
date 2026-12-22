@@ -13,7 +13,7 @@ from models.portal.profile import UserProfile
 from services.portal import notifications as notifs
 from services.portal import strip_tags_and_trim
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
-from services.portal.chat_mentions import tell_the_named
+from services.portal.chat_mentions import mark_mentions_read, tell_the_named
 from services.portal.chat_mutes import is_muted
 from services.portal.chat_presenters import chat_authors, serialize_message
 
@@ -168,6 +168,7 @@ async def mark_room_read(db: AsyncSession, user_id: int, up_to: int | None = Non
         .values(chat_last_read_message_id=target)
         .execution_options(synchronize_session="fetch")
     )
+    await mark_mentions_read(db, user_id, up_to=target)
     await db.commit()
     return {"success": True, "latest_message_id": int(latest_id)}
 

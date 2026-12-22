@@ -118,7 +118,7 @@ async def tell_of_new_device(
 
     # Two sign-ins at once from the same device: the second waits here, then
     # finds what the first one wrote.
-    user = await db.get(User, user_id, with_for_update=True)
+    user = await db.get(User, user_id, with_for_update={"key_share": True})
     kept = await _known(db, user_id)
     known = kept or await _known_from_the_log(db, user, attempt, last_agent)
     db.add_all(
@@ -151,7 +151,9 @@ async def tell_of_refused_tries(db: AsyncSession, name: str) -> bool:
     told = False
     for user_id in await _owners_of(db, name):
         # Two blocks at once on the same name: the second waits, then reads.
-        await db.execute(select(User.id).where(User.id == user_id).with_for_update())
+        await db.execute(
+            select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+        )
         quiet_from = datetime.now(UTC) - REFUSED_TRIES_QUIET
         if await notifs.told_since(db, user_id, NOTIF_SIGN_IN_REFUSED, quiet_from):
             continue

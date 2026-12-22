@@ -3,7 +3,7 @@ import re
 import unicodedata
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_CHAT_MENTION
@@ -89,25 +89,55 @@ async def tell_the_named(
     """Tell whoever the message names, if the room is theirs to read.
 
     Who wrote, never what: the message can be deleted a moment later. And once
-    until they read it: the chat holds the rest, and nobody can bury the bell of
-    somebody else under their messages.
+    until they read it, in the bell or in the chat: the chat holds the rest, and
+    nobody can bury the bell of somebody else under their messages.
     """
     named = await members_named_in(db, msg.content, author_id=msg.user_id)
     readers = [user_id for user_id in named if await may_read(db, msg.room_id, user_id)]
     if not readers:
         return
     # Two messages of one author at once: the second waits, then reads the first.
-    await db.execute(select(User.id).where(User.id == msg.user_id).with_for_update())
-    unread = await db.execute(
-        select(MKNotification.user_id, MKNotification.payload).where(
+    # The key stays shared: each message holds it already, pointing at its author, and
+    # two that wanted the row to themselves would wait for each other.
+    await db.execute(
+        select(User.id).where(User.id == msg.user_id).with_for_update(key_share=True)
+    )
+    waiting = (await db.scalars(
+        select(MKNotification)
+        .where(
             MKNotification.user_id.in_(readers),
             MKNotification.type == NOTIF_CHAT_MENTION,
             MKNotification.read.is_(False),
+            MKNotification.payload["author_id"].as_integer() == msg.user_id,
+            MKNotification.payload["room_id"].as_integer() == msg.room_id,
         )
-    )
-    source = {"author_id": msg.user_id, "room_id": msg.room_id}
-    waiting = {user_id for user_id, told in unread if source.items() <= told.items()}
+        # Whoever is reading the chat at this moment marks these same lines.
+        .with_for_update()
+    )).all()
+    for line in waiting:
+        line.payload = {**line.payload, "message_id": msg.id}
+    told = {line.user_id for line in waiting}
     await notifs.create_many(
-        db, [user_id for user_id in readers if user_id not in waiting],
-        NOTIF_CHAT_MENTION, {"from": author_name, **source},
+        db, [user_id for user_id in readers if user_id not in told],
+        NOTIF_CHAT_MENTION,
+        {
+            "from": author_name, "author_id": msg.user_id,
+            "room_id": msg.room_id, "message_id": msg.id,
+        },
+    )
+
+
+async def mark_mentions_read(db: AsyncSession, user_id: int, *, up_to: int) -> None:
+    """The bell lines of whoever read the chat up to this message are read too, or
+    their next mention would stay silent behind them."""
+    await db.execute(
+        update(MKNotification)
+        .where(
+            MKNotification.user_id == user_id,
+            MKNotification.type == NOTIF_CHAT_MENTION,
+            MKNotification.read.is_(False),
+            MKNotification.payload["message_id"].as_integer() <= up_to,
+        )
+        .values(read=True)
+        .execution_options(synchronize_session="fetch")
     )

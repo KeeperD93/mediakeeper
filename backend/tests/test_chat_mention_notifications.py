@@ -64,7 +64,10 @@ async def test_a_name_counts_when_it_is_whole(db_session, lounge, name, text, me
 
     assert result["success"] is True
     rows = await told(db_session, NOTIF_CHAT_MENTION)
-    payload = {"from": "Writer", "author_id": author, "room_id": lounge.id}
+    payload = {
+        "from": "Writer", "author_id": author,
+        "room_id": lounge.id, "message_id": result["message"]["id"],
+    }
     assert [(n.user_id, n.payload) for n in rows] == ([(reader, payload)] if mentioned else [])
 
 
@@ -108,6 +111,27 @@ async def test_one_author_rings_once_until_the_bell_is_read(db_session, lounge):
     assert [n.payload["author_id"] for n in await told(db_session, NOTIF_CHAT_MENTION)] == [
         author, other, author,
     ]
+
+
+@pytest.mark.asyncio
+async def test_reading_the_chat_lets_the_next_mention_ring(db_session, lounge):
+    author = await _member(db_session, "author", "Writer")
+    alice = await _member(db_session, "alice", "Alice")
+    carol = await _member(db_session, "carol", "Carol")
+    first = await chat_svc.send_message(db_session, lounge.id, author, "Alice ? Carol ?")
+    second = await chat_svc.send_message(db_session, lounge.id, author, "Alice ??")
+
+    # Shown the first message only: the line stands for the second one too.
+    await chat_svc.mark_room_read(db_session, alice, up_to=first["message"]["id"])
+    await chat_svc.send_message(db_session, lounge.id, author, "Alice ???")
+    assert await _named(db_session) == [alice, carol]
+
+    await chat_svc.mark_room_read(db_session, alice)
+    assert second["message"]["id"] < (await told(db_session, NOTIF_CHAT_MENTION))[0].payload["message_id"]
+    assert [n.read for n in await told(db_session, NOTIF_CHAT_MENTION)] == [True, False]
+
+    await chat_svc.send_message(db_session, lounge.id, author, "Alice ? Carol ?")
+    assert await _named(db_session) == [alice, carol, alice]
 
 
 @pytest.mark.asyncio

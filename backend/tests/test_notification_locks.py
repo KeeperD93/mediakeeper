@@ -35,6 +35,11 @@ from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
 
 
+# An account is locked but for its key, which every row that points at it shares: two
+# messages of one author hold it already, and would each wait for the other to let go.
+ACCOUNT = "users, its key shared"
+
+
 @contextmanager
 def locks_taken(db_session) -> Iterator[list[str]]:
     """The tables locked meanwhile, as PostgreSQL would be asked to."""
@@ -43,8 +48,9 @@ def locks_taken(db_session) -> Iterator[list[str]]:
     def note(_conn, statement, *_):
         if isinstance(statement, Select):
             sql = str(statement.compile(dialect=postgresql.dialect()))
-            if "FOR UPDATE" in sql:
-                tables.extend(table.name for table in statement.get_final_froms())
+            shared = ", its key shared" if "FOR NO KEY UPDATE" in sql else ""
+            if shared or "FOR UPDATE" in sql:
+                tables.extend(table.name + shared for table in statement.get_final_froms())
 
     engine = db_session.bind.sync_engine
     event.listen(engine, "before_execute", note)
@@ -74,7 +80,7 @@ async def test_a_sign_in_waits_for_the_one_beside_it(db_session, alice):
     with locks_taken(db_session) as locked:
         await tell_of_new_device(db_session, user.id, attempt_id)
 
-    assert locked == ["users"]
+    assert locked == [ACCOUNT]
 
 
 @pytest.mark.asyncio
@@ -82,7 +88,7 @@ async def test_a_block_waits_for_the_one_beside_it(db_session, alice):
     with locks_taken(db_session) as locked:
         await tell_of_refused_tries(db_session, "alice")
 
-    assert locked == ["users"]
+    assert locked == [ACCOUNT]
 
 
 @pytest.mark.asyncio
@@ -195,5 +201,5 @@ async def test_a_mention_asks_who_may_read_the_room_and_waits_for_its_author(
         )
 
     assert asked == [(message.room_id, alice[0].id)]
-    assert locked == (["users"] if may_read else [])
+    assert locked == ([ACCOUNT, "mk_notifications"] if may_read else [])
     assert len(await told(db_session, NOTIF_CHAT_MENTION)) == int(may_read)
