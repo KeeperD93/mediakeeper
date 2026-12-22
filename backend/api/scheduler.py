@@ -30,6 +30,13 @@ class TaskRunRequest(BaseModel):
     confirmed: bool = False
 
 
+def _refuse_held_back(key: str) -> None:
+    """Its settings count for nothing here, and the screen shows it off whatever
+    they say: a change would go unseen until this database serves elsewhere."""
+    if held_back(key):
+        raise HTTPException(status_code=409, detail="task_held_back")
+
+
 # ── List all tasks ─────────────────────────────────────────────────
 
 @router.get("/tasks")
@@ -76,6 +83,7 @@ async def update_task(
     row = result.scalar_one_or_none()
     if not row:
         raise HTTPException(status_code=404, detail="task_unknown")
+    _refuse_held_back(key)
 
     if req.enabled is not None:
         row.enabled = req.enabled
@@ -100,6 +108,7 @@ async def reset_task(
     defn = TASK_DEFINITIONS.get(key)
     if not defn:
         raise HTTPException(status_code=404, detail="task_unknown")
+    _refuse_held_back(key)
 
     result = await db.execute(select(SchedulerTask).where(SchedulerTask.key == key))
     row = result.scalar_one_or_none()

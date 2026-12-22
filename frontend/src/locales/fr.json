@@ -183,6 +183,7 @@
       "archive_compression_ratio_suspicious": "Taux de compression anormal (archive suspecte).",
       "image_not_available": "Image non disponible.",
       "task_unknown": "Tâche inconnue.",
+      "task_held_back": "Instance de test : le réglage de cette tâche ne se change pas ici.",
       "task_run_unconfirmed": "Instance de test : cette tâche demande une confirmation. Rechargez la page, puis relancez-la.",
       "interval_min_10_seconds": "Intervalle minimum : 10 secondes.",
       "scheduler_not_initialized": "Planificateur non initialisé.",

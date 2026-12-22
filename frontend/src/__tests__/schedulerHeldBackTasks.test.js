@@ -3,7 +3,7 @@
  * row says so, and launching it by hand asks first.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 const h = vi.hoisted(() => ({
   apiGet: vi.fn(),
@@ -22,6 +22,7 @@ vi.mock('@/utils/datetime', () => ({ localizedDateTime: () => 'date' }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: h.showToast }) }))
 
 import SchedulerTaskRow from '@/components/settings/SchedulerTaskRow.vue'
+import SchedulerTaskRowMenu from '@/components/settings/SchedulerTaskRowMenu.vue'
 import { useParamsScheduler } from '@/composables/useParamsScheduler'
 import { TOAST_TYPE } from '@/constants/toast'
 
@@ -84,6 +85,36 @@ describe('the row of a held back task', () => {
     expect(row.text()).not.toContain('scheduler.heldBack')
     expect(row.text()).toContain('scheduler.retryPending')
     row.unmount()
+  })
+})
+
+describe('the menu of a row', () => {
+  async function openMenu(task) {
+    const menu = mount(SchedulerTaskRowMenu, {
+      props: { task, formatSeconds: () => '1h' },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    return { menu, reset: menu.get('.strm-action-btn') }
+  }
+
+  it('does not reset the settings of a held back task, and takes the focus itself', async () => {
+    const { menu, reset } = await openMenu(TASK)
+    await reset.trigger('click')
+
+    expect(menu.emitted('reset')).toBeUndefined()
+    expect(reset.attributes('title')).toBe('scheduler.heldBack')
+    expect(document.activeElement).toBe(menu.element)
+    menu.unmount()
+  })
+
+  it('resets those of any other task', async () => {
+    const { menu, reset } = await openMenu({ ...TASK, held_back: false })
+    expect(document.activeElement).toBe(reset.element)
+    await reset.trigger('click')
+
+    expect(menu.emitted('reset')).toHaveLength(1)
+    menu.unmount()
   })
 })
 

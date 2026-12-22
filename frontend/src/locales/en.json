@@ -183,6 +183,7 @@
       "archive_compression_ratio_suspicious": "Suspicious compression ratio (possible zip-bomb).",
       "image_not_available": "Image not available.",
       "task_unknown": "Unknown task.",
+      "task_held_back": "Test instance: the settings of this task cannot be changed here.",
       "task_run_unconfirmed": "Test instance: this task needs a confirmation. Reload the page, then run it again.",
       "interval_min_10_seconds": "Minimum interval: 10 seconds.",
       "scheduler_not_initialized": "Scheduler not initialized.",

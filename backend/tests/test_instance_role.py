@@ -265,6 +265,28 @@ async def test_no_other_launch_asks_for_a_confirmation(admin_client, db_session,
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("name, status", [("production", 200), ("dev", 409)])
+@pytest.mark.parametrize("method, path, body", [
+    ("PATCH", "", {"enabled": True}), ("PATCH", "", {"interval_sec": 1800}), ("POST", "/reset", None),
+])
+async def test_the_settings_of_a_held_back_task_are_locked(
+    admin_client, db_session, role, name, status, method, path, body,
+):
+    role(name)
+    row = await db_session.scalar(select(SchedulerTask).where(SchedulerTask.key == "expire_users"))
+    row.enabled, row.interval_sec = False, 1234
+    await db_session.commit()
+
+    answer = await admin_client.request(method, f"/api/scheduler/tasks/expire_users{path}", json=body)
+
+    assert answer.status_code == status, answer.text
+    await db_session.refresh(row)
+    assert ((row.enabled, row.interval_sec) == (False, 1234)) is (status == 409)
+    if status == 409:
+        assert answer.json()["detail"] == "task_held_back"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("name, held", [("production", set()), ("test", ACTS_OUTSIDE)])
 async def test_the_list_says_which_tasks_are_held_back(admin_client, role, name, held):
     role(name)
