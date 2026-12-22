@@ -146,7 +146,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onClickOutside, true
 .pt-fab {
   position: fixed;
   right: 14px;
-  bottom: calc(14px + 72px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(14px + var(--portal-bottom-nav-space));
   z-index: var(--portal-z-fab);
   display: flex;
   flex-direction: column-reverse;

@@ -270,13 +270,13 @@ onMounted(() => {
 @media (max-width: 767px) {
   .pt-main > :deep(*) {
     padding-top: 76px;
-    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--portal-bottom-nav-space);
   }
 
   .pt-main > :deep(.pt-home),
   .pt-main > :deep(.vmd2-root) {
     padding-top: 0;
-    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--portal-bottom-nav-space);
   }
 }
 

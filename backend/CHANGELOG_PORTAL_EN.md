@@ -67,6 +67,7 @@ This section intentionally has no date so it is not shown to users.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
 - Phone tab bar — full labels on small screens.
+- Settings — "Save" is no longer hidden by the tabs of a phone, nor by the "+" button.
 - "+" button and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".

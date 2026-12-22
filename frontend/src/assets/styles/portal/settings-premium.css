@@ -839,8 +839,11 @@
    ─────────────────────────────────────────────────────────────────── */
 
 .pt-settings-savebar {
+  /* From its right edge to the one of the screen: the page is centred, 1280px at most. */
+  --pt-set-side: calc(var(--pt-set-pad) + max(0px, (100vw - 1280px) / 2));
+
   position: sticky;
-  bottom: 0;
+  bottom: var(--portal-bottom-nav-space);
   z-index: 10;
   display: flex;
   align-items: center;
@@ -867,9 +870,18 @@
     0 -8px 30px rgb(0, 0, 0, 0.45),
     inset 0 1px 0 rgb(255, 255, 255, 0.07);
   padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+  /* The "+" button floats over the end of the bar: "Save" stops before it. */
+  padding-right: max(1.1rem, calc(var(--portal-fab-space) - var(--pt-set-side)));
   transition:
     box-shadow var(--portal-dur-base) var(--portal-ease-default),
     border-color var(--portal-dur-base) var(--portal-ease-default);
+}
+
+/* On a phone the tab bar below it already clears the home indicator. */
+@media (max-width: 767px) {
+  .pt-settings-savebar {
+    padding-bottom: 0.85rem;
+  }
 }
 
 .pt-settings-savebar--dirty {

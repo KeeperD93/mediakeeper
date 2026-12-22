@@ -69,6 +69,7 @@ utilisateurs.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
 - Barre d'onglets sur téléphone — libellés entiers sur les petits écrans.
+- Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton « + ».
 - Bouton « + » et son chat — passent sous les fenêtres ouvertes.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
