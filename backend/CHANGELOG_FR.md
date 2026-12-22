@@ -36,8 +36,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — confirmer une suppression n'efface que les fichiers choisis.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
-- Doublons — les règles demandent confirmation ; la dernière version d'un titre n'est jamais supprimée.
-- Doublons — un fichier de deux épisodes n'est plus pris pour une copie du premier.
+- Doublons — les règles listent les fichiers avant de les supprimer.
+- Doublons — épisodes ou durées différents : signalés, les règles n'y touchent pas.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.

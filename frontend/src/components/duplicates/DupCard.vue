@@ -21,7 +21,7 @@
         </div>
         <div class="doub-info-btns">
           <button
-            v-if="bestSource(item)"
+            v-if="bestSource(item) && !item.differs_by"
             class="doub-suggest-btn"
             :title="$t('duplicates.keepBest')"
             @click="emit('keep', item, bestSource(item))"
@@ -43,6 +43,10 @@
           </button>
         </div>
       </div>
+
+      <p v-if="item.differs_by" class="doub-notice">
+        {{ $t(`duplicates.differs.${item.differs_by}`) }} {{ $t('duplicates.rulesLeaveThem') }}
+      </p>
 
       <!-- Compare panel -->
       <div v-if="isCompareOpen" class="doub-compare">
@@ -99,6 +103,16 @@
               <span class="doub-tag">{{ src.resolution || 'N/A' }}</span>
               <span class="doub-tag">{{ src.codec || 'N/A' }}</span>
               <span class="doub-tag">{{ src.size_label || '0 Mo' }}</span>
+              <span v-if="item.differs_by && apart(src)" class="doub-tag doub-tag-apart">
+                {{ apart(src) }}
+              </span>
+              <span
+                v-if="src.shared"
+                class="doub-tag doub-tag-apart"
+                :title="$t('duplicates.sharedWarning')"
+              >
+                {{ $t('duplicates.shared') }}
+              </span>
               <span v-if="isBest(item, src)" class="doub-tag doub-tag-best">
                 ★ {{ $t('duplicates.best') }}
               </span>
@@ -120,11 +134,22 @@
 
 <script setup>
 import { EyeOff, Files, Film, Zap } from 'lucide-vue-next'
-import { bestSource, isBest, reclaimableFor, scoreColor, srcScore } from '@/utils/duplicates'
+import {
+  bestSource,
+  formatDuration,
+  isBest,
+  reclaimableFor,
+  scoreColor,
+  srcScore,
+} from '@/utils/duplicates'
 
 defineProps({
   item: { type: Object, required: true },
   isCompareOpen: { type: Boolean, default: false },
 })
 const emit = defineEmits(['keep', 'delete', 'ignore', 'toggle-compare'])
+
+// What sets a file apart from the others of its title: its episodes and its length.
+const apart = src =>
+  [src.episodes, src.duration_s && formatDuration(src.duration_s)].filter(Boolean).join(' · ')
 </script>

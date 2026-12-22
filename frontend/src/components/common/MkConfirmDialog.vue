@@ -16,6 +16,10 @@
           {{ state.message }}
         </p>
 
+        <ul v-if="state.items.length" class="mk-confirm-items" tabindex="0">
+          <li v-for="(line, i) in state.items" :key="i">{{ line }}</li>
+        </ul>
+
         <div class="mk-confirm-actions">
           <button
             ref="cancelBtn"
@@ -110,6 +114,18 @@ useFocusTrap({
   color: var(--text-muted);
   margin: 0;
   line-height: 1.5;
+}
+
+.mk-confirm-items {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .mk-confirm-actions {

@@ -58,6 +58,21 @@ describe('useConfirm', () => {
     expect(await first).toBe(true)
   })
 
+  it('tells two prompts apart by the list they show', async () => {
+    const first = confirm({ title: 'Delete?', items: ['a.mkv'] })
+    const twice = confirm({ title: 'Delete?', items: ['a.mkv'] })
+    const other = confirm({ title: 'Delete?', items: ['b.mkv'] })
+    expect(state.value.items).toEqual(['a.mkv'])
+    expect(await twice).toBe(false)
+
+    accept()
+    expect(await first).toBe(true)
+    await showNext()
+    expect(state.value.items).toEqual(['b.mkv'])
+    cancel()
+    expect(await other).toBe(false)
+  })
+
   it('ignores a double click that would accept the waiting prompt unread', async () => {
     const first = confirm({ title: 'Delete B?', variant: 'danger' })
     let secondAnswer = null

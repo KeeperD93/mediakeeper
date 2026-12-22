@@ -907,13 +907,24 @@
     "ruleKeepLargest": "Garder le plus gros",
     "ruleKeepSmallest": "Garder le plus petit",
     "automatic": "Automatique",
-    "applyRulesConfirm": "Supprimer définitivement {count} fichier et libérer {size} ? Une version de chaque titre est gardée. | Supprimer définitivement {count} fichiers et libérer {size} ? Une version de chaque titre est gardée.",
-    "notDeleted": "{count} fichier non supprimé. {reason} | {count} fichiers non supprimés. {reason}",
+    "applyRulesConfirm": "Supprimer définitivement {count} fichier et libérer {size} ? Une version de chaque titre est gardée. Ce fichier part : | Supprimer définitivement {count} fichiers et libérer {size} ? Une version de chaque titre est gardée. Ces fichiers partent :",
+    "deleteOneConfirm": "Supprimer définitivement ce fichier ?",
+    "rulesLeaveThem": "Les règles ne suppriment qu'entre fichiers semblables.",
+    "shared": "Aussi dans un autre titre",
+    "sharedWarning": "Attention : ce fichier est aussi listé sous un autre titre, qui le garde peut-être.",
     "ignoredUnread": "La liste des titres ignorés n'a pas pu être lue : les règles attendent, pour ne pas y toucher.",
+    "differs": {
+      "episodes": "Attention : ces fichiers ne contiennent pas les mêmes épisodes.",
+      "duration": "Attention : ces fichiers n'ont pas la même durée.",
+      "identity": "Attention : ces fichiers portent le même nom, rien ne dit que c'est le même film."
+    },
+    "notDeleted": "{count} fichier non supprimé. {reason} | {count} fichiers non supprimés. {reason}",
     "errors": {
       "failed": "Réessayez dans un instant.",
       "no_other_copy": "Aucune autre version n'existe sur le disque : relancez la détection.",
       "copy_not_verified": "MediaKeeper n'a pas pu vérifier sur le disque qu'une autre version existe.",
+      "different_version": "Ce n'est pas une copie de la version à garder.",
+      "kept_elsewhere": "Ce fichier est gardé pour un autre titre.",
       "not_found": "Plus présent sur le disque : relancez la détection.",
       "path_not_allowed": "Hors des dossiers de médias de MediaKeeper.",
       "delete_failed": "Vérifiez les droits d'accès."

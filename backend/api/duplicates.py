@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
+from constants.duplicate_errors import KEPT_ELSEWHERE
 from core.database import get_db
 from services.duplicates import delete_copy, list_duplicates
 from api.auth import get_current_user
@@ -23,16 +24,23 @@ async def fetch_duplicates(
     return await list_duplicates(db, force)
 
 
-class DuplicateCopy(BaseModel):
+class ShownCopy(BaseModel):
+    """A copy as the screen showed it, 0 for what the media server does not say."""
     model_config = ConfigDict(extra="forbid")
     path: str = Field(min_length=1, max_length=4096)
+    duration_s: int = Field(default=0, ge=0)
+
+
+class CopyToDelete(ShownCopy):
     # The versions the user was told would stay: one of them must be on the disk.
-    kept: list[Annotated[str, Field(max_length=4096)]] = Field(min_length=1, max_length=1000)
+    kept: list[ShownCopy] = Field(min_length=1, max_length=1000)
+    # Set once the user was told that the version kept is another programme.
+    despite_difference: bool = False
 
 
 class DeleteCopiesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    copies: list[DuplicateCopy] = Field(min_length=1, max_length=100)
+    copies: list[CopyToDelete] = Field(min_length=1, max_length=100)
 
 
 @router.post("/delete")
@@ -40,7 +48,15 @@ async def delete_copies(req: DeleteCopiesRequest, _: User = Depends(get_current_
     """Delete copies one by one, each only if another version of the title remains.
 
     One result per copy, in the order received: ``success`` or an ``error`` code."""
-    return {"results": [await delete_copy(copy.path, copy.kept) for copy in req.copies]}
+    kept_paths = {other.path for copy in req.copies for other in copy.kept}
+    results = []
+    for copy in req.copies:
+        if copy.path in kept_paths:
+            results.append({"error": KEPT_ELSEWHERE})
+            continue
+        kept = [other.model_dump() for other in copy.kept]
+        results.append(await delete_copy(copy.model_dump(), kept, copy.despite_difference))
+    return {"results": results}
 
 
 @router.get("/count")

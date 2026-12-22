@@ -16,7 +16,12 @@ vi.mock('@/composables/useTabSync', async () => {
 
 const GB = 1024 ** 3
 const source = (name, size) => ({ path: `/media/${name}`, name, size_bytes: size, height: 1080 })
-const title = (n, ...sources) => ({ id: `m${n}`, title: `Test Movie ${n}`, sources })
+const title = (n, ...sources) => ({
+  id: `m${n}`,
+  title: `Test Movie ${n}`,
+  copies: sources.length,
+  sources,
+})
 
 let library
 let ignored
@@ -33,7 +38,12 @@ const click = async element => {
 const button = (label, root = document) =>
   [...root.querySelectorAll('button')].find(b => b.textContent.trim() === label)
 const toasts = () => useToast().toasts.value.map(toast => toast.message)
-const listed = () => [...document.querySelectorAll('.doub-filename')].map(el => el.textContent)
+const texts = selector => [...document.querySelectorAll(selector)].map(el => el.textContent.trim())
+const listed = () => texts('.doub-filename')
+const asked = () => texts('.mk-confirm-items li')
+const accept = () => click(find('.mk-confirm-btn-confirm'))
+// What was sent, without what the screen adds to each path.
+const sentPaths = () => deletions.map(copies => copies.map(c => [c.path, c.kept.map(k => k.path)]))
 
 async function openPage() {
   const global = { plugins: [i18n] }
@@ -57,7 +67,7 @@ beforeEach(() => {
       const route = String(url).replace('/api/duplicates', '')
       const sent = options?.body && JSON.parse(options.body)
       let body = []
-      if (route === '') body = library
+      if (route.split('?')[0] === '') body = library
       else if (route === '/ignored') body = ignored()
       else if (route === '/delete') {
         deletions.push(sent.copies)
@@ -85,6 +95,7 @@ describe('duplicates page — deletions', () => {
     expect(find('.mk-confirm-message').textContent).toContain(
       'Permanently delete 2 files and free 2.0 Go?',
     )
+    expect(asked()).toEqual(['media/small1.mkv', 'media/small2.mkv'])
     await click(button('Cancel', find('.mk-confirm-panel')))
     expect(deletions).toEqual([])
     expect(listed()).toHaveLength(4)
@@ -96,12 +107,19 @@ describe('duplicates page — deletions', () => {
     await click(find('.doub-btn-accent'))
     await click(button('Delete', find('.mk-confirm-panel')))
 
-    expect(deletions).toEqual([
+    expect(sentPaths()).toEqual([
       [
-        { path: '/media/small1.mkv', kept: ['/media/big1.mkv'] },
-        { path: '/media/small2.mkv', kept: ['/media/big2.mkv'] },
+        ['/media/small1.mkv', ['/media/big1.mkv']],
+        ['/media/small2.mkv', ['/media/big2.mkv']],
       ],
     ])
+    // The server compares the files with what was on screen.
+    expect(deletions[0][0]).toEqual({
+      path: '/media/small1.mkv',
+      duration_s: 0,
+      kept: [{ path: '/media/big1.mkv', duration_s: 0 }],
+      despite_difference: false,
+    })
     expect(history.map(entry => entry.filename)).toEqual(['small1.mkv', 'small2.mkv'])
     expect(listed()).toEqual([])
     expect(toasts()).toEqual(['2 file(s) deleted by rules'])
@@ -141,26 +159,6 @@ describe('duplicates page — deletions', () => {
     expect(toasts()).toEqual(['25 files not deleted. Try again in a moment.'])
   })
 
-  it('the rules wait for the list of ignored titles', async () => {
-    let answers = false
-    ignored = () => {
-      if (!answers) throw new TypeError('Failed to fetch')
-      return [{ key: 'm2_3', title: 'Test Movie 2' }]
-    }
-    library[1].copies = 3 // one copy out of sight: still the title that was ignored
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    await openPage()
-    expect(find('.doub-btn-accent').disabled).toBe(true)
-    expect(find('.doub-notice').textContent).toContain('duplicates.ignoredUnread')
-
-    answers = true
-    await click(find('.doub-notice button'))
-    expect(find('.doub-notice')).toBeNull()
-    await click(find('.doub-btn-accent'))
-    await click(button('Delete', find('.mk-confirm-panel')))
-    expect(deletions.flat().map(copy => copy.path)).toEqual(['/media/small1.mkv'])
-  })
-
   it('the rules button waits when no file matches', async () => {
     localStorage.setItem('mk_doublon_rules', JSON.stringify([]))
     await openPage()
@@ -181,7 +179,7 @@ describe('duplicates page — deletions', () => {
     expect(deletions).toEqual([])
     await click(button('Delete', find('.mk-confirm-panel')))
 
-    expect(deletions).toEqual([[{ path: '/media/b.mkv', kept: ['/media/a.mkv', '/media/c.mkv'] }]])
+    expect(sentPaths()).toEqual([[['/media/b.mkv', ['/media/a.mkv', '/media/c.mkv']]]])
     expect(listed()).toEqual(['a.mkv', 'c.mkv'])
   })
 
@@ -192,12 +190,73 @@ describe('duplicates page — deletions', () => {
     await click([...document.querySelectorAll('.doub-keep-btn')][2])
     await click(find('.mk-confirm-btn-confirm'))
 
-    expect(deletions).toEqual([
+    expect(sentPaths()).toEqual([
       [
-        { path: '/media/a.mkv', kept: ['/media/c.mkv'] },
-        { path: '/media/b.mkv', kept: ['/media/c.mkv'] },
+        ['/media/a.mkv', ['/media/c.mkv']],
+        ['/media/b.mkv', ['/media/c.mkv']],
       ],
     ])
     expect(listed()).toEqual([])
+  })
+
+  it('files of different programmes: no rule, and a warning by hand', async () => {
+    const episode = (name, episodes, version) => ({ ...source(name, GB), episodes, version })
+    library = [
+      {
+        ...title(1, episode('e1.mkv', 'S01E01', 0), episode('e1-e2.mkv', 'S01E01-E02', 1)),
+        differs_by: 'episodes',
+      },
+    ]
+    await openPage()
+
+    expect(find('.doub-btn-accent').disabled).toBe(true)
+    expect(find('.doub-suggest-btn')).toBeNull()
+    expect(find('.doub-card .doub-notice').textContent).toContain('duplicates.differs.episodes')
+    expect(texts('.doub-tag-apart')).toEqual(['S01E01', 'S01E01-E02'])
+
+    await click(document.querySelectorAll('.doub-delete-btn')[1])
+    expect(find('.mk-confirm-message').textContent).toContain('do not hold the same episodes')
+    expect(asked()).toEqual(['/media/e1-e2.mkv'])
+    await accept()
+
+    expect(deletions[0][0].despite_difference).toBe(true)
+    expect(listed()).toEqual([])
+  })
+
+  it('a file of two titles goes only by hand, and from both', async () => {
+    const both = { ...source('both.mkv', GB), shared: true }
+    library = [
+      title(1, source('a.mkv', 9 * GB), both),
+      title(2, { ...both }, source('b.mkv', 9 * GB), source('c.mkv', 8 * GB)),
+    ]
+    await openPage()
+
+    await click(find('.doub-btn-accent'))
+    expect(asked()).toEqual(['media/c.mkv'])
+    await click(find('.mk-confirm-btn-cancel'))
+
+    await click(document.querySelectorAll('.doub-delete-btn')[1])
+    expect(find('.mk-confirm-message').textContent).toContain('also listed under another title')
+    await accept()
+    expect(listed()).toEqual(['b.mkv', 'c.mkv'])
+  })
+
+  it('the rules wait for the list of ignored titles', async () => {
+    let answers = false
+    ignored = () => {
+      if (!answers) throw new TypeError('Failed to fetch')
+      return [{ key: 'm2_3', title: 'Test Movie 2' }]
+    }
+    library[1].copies = 3 // one copy out of sight: still the title that was ignored
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await openPage()
+    expect(find('.doub-btn-accent').disabled).toBe(true)
+    expect(find('.doub-notice').textContent).toContain('duplicates.ignoredUnread')
+
+    answers = true
+    await click(find('.doub-notice button'))
+    expect(find('.doub-notice')).toBeNull()
+    await click(find('.doub-btn-accent'))
+    expect(asked()).toEqual(['media/small1.mkv'])
   })
 })

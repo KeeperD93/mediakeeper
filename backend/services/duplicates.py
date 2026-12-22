@@ -10,6 +10,7 @@ from typing import NamedTuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import duplicate_errors as errs
+from services.duplicate_versions import sort_versions, why_not_copies
 from services.emby import get_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 
@@ -28,7 +29,6 @@ class _Copy(NamedTuple):
     path: Path | None  # None: outside the media folders
     stat: os.stat_result | None = None  # None: gone, or unreadable
     gone: bool = False
-    empty: bool = False
 
 
 async def list_duplicates(db: AsyncSession, force: bool = False) -> list:
@@ -48,12 +48,16 @@ def _forget_list() -> None:
     _cache["items"] = None
 
 
-async def delete_copy(path: str, kept: list[str]) -> dict:
-    """Delete one copy, once one of the ``kept`` ones was seen on the disk."""
+async def delete_copy(target: dict, kept: list[dict], despite_difference: bool = False) -> dict:
+    """Delete one copy, once one of the ``kept`` ones was seen on the disk.
+
+    Both are as the screen showed them: ``path``, ``duration_s``.
+    ``despite_difference``: the user was told that they are not the same programme."""
+    path = target["path"]
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
-            refusal = await asyncio.to_thread(_why_it_stays, path, kept)
+            refusal = await asyncio.to_thread(_why_it_stays, target, kept, despite_difference)
             if refusal:
                 logger.warning("[DUPLICATES] Kept (%s): %r", refusal, path)
                 return {"error": refusal}
@@ -69,13 +73,10 @@ def _look_up(path: str) -> _Copy:
     if real is None:
         return _Copy(None)
     try:
-        info = real.stat()
-        # A folder is a disc kept as such.
-        empty = not any(real.iterdir()) if stat.S_ISDIR(info.st_mode) else info.st_size == 0
-        return _Copy(real, info, empty=empty)
+        return _Copy(real, real.stat())
     except (FileNotFoundError, NotADirectoryError):
         return _Copy(real, gone=True)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         logger.warning("[DUPLICATES] Unreadable %r: %s", path, exc)
         return _Copy(real)
 
@@ -88,49 +89,68 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     return (a.st_ino, a.st_size, a.st_mtime_ns) == (b.st_ino, b.st_size, b.st_mtime_ns)
 
 
-def _survives(copy: _Copy, target: _Copy) -> bool:
-    """Whether ``copy`` is still a version of the title once ``target`` is deleted."""
-    return (
-        copy.stat is not None
-        and not copy.empty
-        and not _same_file(copy.stat, target.stat)
-        and target.path not in copy.path.parents
-        and copy.path not in target.path.parents
-    )
+def _is_empty(copy: _Copy) -> bool:
+    if stat.S_ISDIR(copy.stat.st_mode):  # a disc kept as a folder
+        return not any(copy.path.iterdir())
+    return copy.stat.st_size == 0
 
 
-def _why_it_stays(path: str, kept: list[str]) -> str | None:
-    """The code that keeps ``path`` on the disk, ``None`` when it may go."""
-    target = _look_up(path)
-    if target.path is None:
+def _why_it_does_not_vouch(copy: _Copy, target: _Copy) -> str | None:
+    """What keeps ``copy`` from being a version left once ``target`` is deleted."""
+    if copy.gone:
+        return errs.NO_OTHER_COPY
+    if copy.stat is None:
+        return errs.COPY_NOT_VERIFIED
+    if (
+        _same_file(copy.stat, target.stat)
+        or target.path in copy.path.parents
+        or copy.path in target.path.parents
+    ):
+        return errs.NO_OTHER_COPY
+    try:
+        return errs.NO_OTHER_COPY if _is_empty(copy) else None
+    except OSError as exc:
+        logger.warning("[DUPLICATES] Unreadable %r: %s", str(copy.path), exc)
+        return errs.COPY_NOT_VERIFIED
+
+
+def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool) -> str | None:
+    """The code that keeps a copy on the disk, ``None`` when it may go."""
+    if not despite_difference:
+        kept = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
+        if not kept:
+            return errs.DIFFERENT_VERSION
+    copy = _look_up(target["path"])
+    if copy.path is None:
         return errs.PATH_NOT_ALLOWED
-    if target.gone:
+    if copy.gone:
         return errs.NOT_FOUND
-    if target.stat is None:
+    if copy.stat is None:
         return errs.COPY_NOT_VERIFIED
-    copies = [_look_up(other) for other in kept]
-    if any(_survives(copy, target) for copy in copies):
+    refusals = {_why_it_does_not_vouch(_look_up(other["path"]), copy) for other in kept}
+    if None in refusals:
         return None
-    if any(copy.stat is None and not copy.gone for copy in copies):
-        return errs.COPY_NOT_VERIFIED
-    return errs.NO_OTHER_COPY
+    return errs.COPY_NOT_VERIFIED if errs.COPY_NOT_VERIFIED in refusals else errs.NO_OTHER_COPY
+
+
+def _named(source: dict) -> dict:
+    return {**source, "name": source["path"].replace("\\", "/").split("/")[-1]}
 
 
 def _is_alias(path: str, copy: _Copy) -> bool:
     return copy.path is not None and str(copy.path) != os.path.normpath(path)
 
 
-def _real_copies(sources: list[dict]) -> list[dict]:
+def _real_copies(sources: list[dict], copies: dict[str, _Copy]) -> list[dict]:
     """The sources without the files already gone, nor the other names of a listed one."""
-    looked_up = [(source, _look_up(source["path"])) for source in sources]
-    if not any(copy.stat for _, copy in looked_up):
+    if not any(copies[source["path"]].stat for source in sources):
         # None is where the media server says: it names them otherwise, nothing can be told.
         return sources
-    # The file before its links, so that a link never stands for the file it leads to.
-    looked_up.sort(key=lambda pair: _is_alias(pair[0]["path"], pair[1]))
     kept: list[dict] = []
     seen: list[os.stat_result] = []
-    for source, copy in looked_up:
+    # The file before its links, so that a link never stands for the file it leads to.
+    for source in sorted(sources, key=lambda s: _is_alias(s["path"], copies[s["path"]])):
+        copy = copies[source["path"]]
         if copy.gone or (copy.stat and any(_same_file(copy.stat, other) for other in seen)):
             continue
         if copy.stat:
@@ -139,10 +159,28 @@ def _real_copies(sources: list[dict]) -> list[dict]:
     return kept
 
 
+def _as_listed(item: dict, sources: list[dict]) -> dict:
+    """An item as the screen shows it. ``copies`` counts what the media server
+    named, whatever the disk says: the titles to ignore are remembered with it."""
+    numbered, differs_by = sort_versions(sources)
+    return {**item, "sources": numbered, "copies": len(item["sources"]), "differs_by": differs_by}
+
+
 def _with_real_copies(items: list[dict]) -> list[dict]:
-    # ``copies`` counts what the media server named, whatever the disk says: the
-    # titles to ignore are remembered with it.
-    listed = [
-        {**item, "sources": _real_copies(item["sources"]), "copies": len(item["sources"])} for item in items
-    ]
-    return [item for item in listed if len(item["sources"]) > 1]
+    copies = {source["path"]: _look_up(source["path"]) for item in items for source in item["sources"]}
+    listed = [_as_listed(item, _real_copies(item["sources"], copies)) for item in items]
+    listed = [item for item in listed if len(item["sources"]) > 1]
+
+    def file_id(source: dict) -> tuple:
+        info = copies[source["path"]].stat
+        return (info.st_ino, info.st_size) if info else (source["path"],)
+
+    titles: dict[tuple, list[str]] = {}
+    for item in listed:
+        for source in item["sources"]:
+            titles.setdefault(file_id(source), []).append(item["title"])
+    for item in listed:
+        for source in item["sources"]:
+            # A file kept for one title must not go with the copies of another.
+            source["shared"] = len(titles[file_id(source)]) > 1
+    return listed

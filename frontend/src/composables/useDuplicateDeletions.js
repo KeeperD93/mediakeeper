@@ -1,0 +1,157 @@
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { resolveScopedError, useApi } from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
+import { copySets, formatBytes, getRuleDeletions, shortPath } from '@/utils/duplicates'
+
+// Files per request, so that each one is answered before a proxy gives up on it.
+const DELETE_CHUNK = 20
+
+/** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
+export function useDuplicateDeletions({
+  duplicates,
+  activeDuplicates,
+  ignoredRead,
+  rules,
+  historyStats,
+}) {
+  const { t } = useI18n()
+  const { apiPost } = useApi()
+  const { showToast } = useToast()
+  const mkConfirm = useConfirm()
+
+  const deleting = ref(false)
+
+  const rulesTargets = computed(() =>
+    ignoredRead.value
+      ? activeDuplicates.value.flatMap(item => getRuleDeletions(item, rules.value))
+      : [],
+  )
+  const rulesMatchCount = computed(() => rulesTargets.value.length)
+  async function applyRules() {
+    // The files counted in the question, whatever the list becomes meanwhile.
+    const targets = rulesTargets.value
+    if (!targets.length) return
+    const count = targets.length
+    const size = formatBytes(targets.reduce((sum, { src }) => sum + (src.size_bytes || 0), 0))
+    const confirmed = await mkConfirm({
+      title: t('common.confirmTitle.delete'),
+      message: t('duplicates.applyRulesConfirm', { count, size }, count),
+      items: targets.map(({ src }) => shortPath(src.path)),
+      variant: 'danger',
+      confirmLabel: t('common.delete'),
+    })
+    if (!confirmed) return
+    const deleted = await deleteCopies(targets)
+    if (deleted) showToast(t('duplicates.filesDeletedByRules', { count: deleted }), TOAST_TYPE.OK)
+  }
+
+  const shown = src => ({
+    path: src.path,
+    duration_s: src.duration_s || 0,
+  })
+  /**
+   * Delete copies, each with the versions the user was told would stay: the
+   * server checks one of them on the disk first. Resolves to the number deleted.
+   */
+  async function deleteCopies(targets, despiteDifference = false) {
+    let deleted = 0
+    const failures = new Map()
+    deleting.value = true
+    for (let i = 0; i < targets.length; i += DELETE_CHUNK) {
+      const chunk = targets.slice(i, i + DELETE_CHUNK)
+      try {
+        const { results } = await apiPost('/api/duplicates/delete', {
+          copies: chunk.map(({ src, kept }) => ({
+            ...shown(src),
+            kept: kept.map(shown),
+            despite_difference: despiteDifference,
+          })),
+        })
+        const done = chunk.filter((_, n) => !results[n].error)
+        for (const { error } of results)
+          if (error) failures.set(error, (failures.get(error) || 0) + 1)
+        deleted += done.length
+        await forgetCopies(done)
+      } catch (e) {
+        console.error('[useDuplicateDeletions.deleteCopies]', e)
+        failures.set(e.message, targets.length - i)
+        break
+      }
+    }
+    deleting.value = false
+    for (const [code, count] of failures) {
+      const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
+      showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
+    }
+    return deleted
+  }
+  async function forgetCopies(copies) {
+    if (!copies.length) return
+    for (const { src } of copies) {
+      // A file may be listed under several titles.
+      for (const item of duplicates.value.filter(d => d.sources.some(s => s.path === src.path))) {
+        item.sources = item.sources.filter(s => s.path !== src.path)
+        if (item.copies) item.copies--
+        if (copySets(item).length < 2) item.differs_by = null
+      }
+      historyStats.value.total_deleted++
+      historyStats.value.total_bytes_freed += src.size_bytes || 0
+    }
+    duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
+    try {
+      await apiPost('/api/duplicates/history/add', {
+        entries: copies.map(({ item, src }) => ({
+          title: item.title,
+          filename: src.name,
+          size_bytes: src.size_bytes || 0,
+          action: 'deleted',
+        })),
+      })
+    } catch {
+      /* silent: history tracking is best-effort */
+    }
+  }
+  // A deletion by hand may go against the limits of the rules, once told so.
+  function warningFor(item, targets) {
+    const differs = targets.some(({ src, kept }) => kept.every(s => s.version !== src.version))
+    const warnings = [
+      differs && t(`duplicates.differs.${item.differs_by}`),
+      targets.some(({ src }) => src.shared) && t('duplicates.sharedWarning'),
+    ].filter(Boolean)
+    return { differs, warning: warnings.map(w => ` ${w}`).join('') }
+  }
+  async function deleteSource(item, src) {
+    const targets = [{ item, src, kept: item.sources.filter(s => s.path !== src.path) }]
+    const { differs, warning } = warningFor(item, targets)
+    const confirmed = await mkConfirm({
+      title: t('common.confirmTitle.delete'),
+      message: t('duplicates.deleteOneConfirm') + warning,
+      items: [src.path],
+      variant: 'danger',
+      confirmLabel: t('common.delete'),
+    })
+    if (!confirmed) return
+    if (await deleteCopies(targets, differs)) showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
+  }
+  async function keepSource(item, keepSrc) {
+    const targets = item.sources
+      .filter(s => s.path !== keepSrc.path)
+      .map(src => ({ item, src, kept: [keepSrc] }))
+    if (!targets.length) return
+    const { differs, warning } = warningFor(item, targets)
+    const confirmed = await mkConfirm({
+      title: t('common.confirmTitle.keepOne'),
+      message: t('duplicates.keepConfirm', { n: targets.length }) + warning,
+      items: targets.map(({ src }) => shortPath(src.path)),
+      variant: warning ? 'danger' : 'warn',
+    })
+    if (!confirmed) return
+    const deleted = await deleteCopies(targets, differs)
+    if (deleted) showToast(t('duplicates.cleaned', { n: deleted }), TOAST_TYPE.OK)
+  }
+
+  return { deleting, rulesMatchCount, applyRules, deleteSource, keepSource }
+}

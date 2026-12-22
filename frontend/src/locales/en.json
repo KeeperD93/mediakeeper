@@ -907,13 +907,24 @@
     "ruleKeepLargest": "Keep the largest",
     "ruleKeepSmallest": "Keep the smallest",
     "automatic": "Automatic",
-    "applyRulesConfirm": "Permanently delete {count} file and free {size}? One version of each title is kept. | Permanently delete {count} files and free {size}? One version of each title is kept.",
-    "notDeleted": "{count} file not deleted. {reason} | {count} files not deleted. {reason}",
+    "applyRulesConfirm": "Permanently delete {count} file and free {size}? One version of each title is kept. This file goes: | Permanently delete {count} files and free {size}? One version of each title is kept. These files go:",
+    "deleteOneConfirm": "Permanently delete this file?",
+    "rulesLeaveThem": "The rules only delete among similar files.",
+    "shared": "Also in another title",
+    "sharedWarning": "Careful: this file is also listed under another title, which may be keeping it.",
     "ignoredUnread": "The list of ignored titles could not be read: the rules wait, so as not to touch them.",
+    "differs": {
+      "episodes": "Careful: these files do not hold the same episodes.",
+      "duration": "Careful: these files do not have the same length.",
+      "identity": "Careful: these files have the same name, nothing says it is the same film."
+    },
+    "notDeleted": "{count} file not deleted. {reason} | {count} files not deleted. {reason}",
     "errors": {
       "failed": "Try again in a moment.",
       "no_other_copy": "No other version exists on the disk: run the detection again.",
       "copy_not_verified": "MediaKeeper could not check on the disk that another version exists.",
+      "different_version": "It is not a copy of the version to keep.",
+      "kept_elsewhere": "This file is kept for another title.",
       "not_found": "No longer on the disk: run the detection again.",
       "path_not_allowed": "Outside MediaKeeper's media folders.",
       "delete_failed": "Check the access rights."

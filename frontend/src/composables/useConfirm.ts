@@ -28,6 +28,8 @@ export type ConfirmVariant = 'danger' | 'warn' | 'info'
 export interface ConfirmOptions {
   title?: string
   message?: string
+  /** What the answer is about, one per line, in a list that scrolls. */
+  items?: readonly string[]
   variant?: ConfirmVariant
   confirmLabel?: string
   cancelLabel?: string
@@ -37,6 +39,7 @@ interface ConfirmState {
   open: boolean
   title: string
   message: string
+  items: readonly string[]
   variant: ConfirmVariant
   confirmLabel: string
   cancelLabel: string
@@ -47,6 +50,7 @@ const state = ref<ConfirmState>({
   open: false,
   title: '',
   message: '',
+  items: [],
   variant: 'info',
   confirmLabel: '',
   cancelLabel: '',
@@ -70,7 +74,7 @@ const VARIANTS: readonly ConfirmVariant[] = ['danger', 'warn', 'info']
 const OPTION_KEYS = ['title', 'message', 'variant', 'confirmLabel', 'cancelLabel'] as const
 
 const sameOptions = (a: ConfirmOptions, b: ConfirmOptions): boolean =>
-  OPTION_KEYS.every(key => a[key] === b[key])
+  OPTION_KEYS.every(key => a[key] === b[key]) && a.items?.join('\n') === b.items?.join('\n')
 
 function render(opts: ConfirmOptions): void {
   const variant: ConfirmVariant =
@@ -80,6 +84,7 @@ function render(opts: ConfirmOptions): void {
     open: true,
     title: opts.title || '',
     message: opts.message || '',
+    items: opts.items || [],
     variant,
     confirmLabel: opts.confirmLabel || '',
     cancelLabel: opts.cancelLabel || '',

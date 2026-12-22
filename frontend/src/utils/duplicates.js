@@ -9,6 +9,17 @@ export function doubKey(item) {
   return `${item.id}_${item.copies ?? item.sources.length}`
 }
 
+// The files of a title sorted by programme: only those of one set are copies of
+// each other (``differs_by``: another episode, another length).
+export function copySets(item) {
+  const sets = new Map()
+  for (const src of item.sources) {
+    const version = src.version ?? 0
+    sets.set(version, [...(sets.get(version) || []), src])
+  }
+  return [...sets.values()]
+}
+
 export function srcScore(src) {
   let s = 0
   const h = src.height || 0
@@ -63,13 +74,25 @@ export function fmtDate(d) {
   })
 }
 
-export function reclaimableFor(item) {
-  if (item.sources.length < 2) return '0 Mo'
-  const best = bestSource(item)
-  const waste = item.sources
-    .filter(s => s.path !== best?.path)
-    .reduce((a, s) => a + (s.size_bytes || 0), 0)
-  return formatBytes(waste)
+export function reclaimableBytes(item) {
+  let bytes = 0
+  for (const sources of copySets(item)) {
+    const best = bestSource({ sources })
+    for (const s of sources) if (best && s.path !== best.path) bytes += s.size_bytes || 0
+  }
+  return bytes
+}
+
+export const reclaimableFor = item => formatBytes(reclaimableBytes(item))
+
+// The folder and the name of a file: two versions often share the name alone.
+export const shortPath = path => path.split(/[\\/]/).slice(-2).join('/')
+
+export function formatDuration(seconds) {
+  const minutes = Math.round(seconds / 60)
+  return minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
 }
 
 // Sources to delete for one item given the ordered rule list (first rule that
@@ -97,4 +120,14 @@ export function getDeleteTargets(item, rules) {
   if (!keep) keep = bestSource(item)
   if (!keep) return []
   return item.sources.filter(s => s.path !== keep.path)
+}
+
+// What the rules delete for one title, each file with the copy kept for it. A
+// file that also belongs to another title stays: that one may be keeping it.
+export function getRuleDeletions(item, rules) {
+  return copySets(item).flatMap(sources => {
+    const doomed = getDeleteTargets({ sources }, rules)
+    const kept = sources.filter(s => !doomed.includes(s))
+    return doomed.filter(src => !src.shared).map(src => ({ item, src, kept }))
+  })
 }

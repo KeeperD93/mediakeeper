@@ -1,19 +1,15 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { resolveScopedError, useApi } from '@/composables/useApi'
+import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { useConfirm } from '@/composables/useConfirm'
-import { bestSource, doubKey, formatBytes, getDeleteTargets } from '@/utils/duplicates'
-
-// Files per request, so that each one is answered before a proxy gives up on it.
-const DELETE_CHUNK = 20
+import { useDuplicateDeletions } from '@/composables/useDuplicateDeletions'
+import { doubKey, formatBytes, reclaimableBytes } from '@/utils/duplicates'
 
 export function useDuplicates() {
   const { t } = useI18n()
   const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
-  const mkConfirm = useConfirm()
 
   const duplicates = ref([])
   const loading = ref(true)
@@ -27,7 +23,6 @@ export function useDuplicates() {
   const loadingMoreHistory = ref(false)
   const historyStats = ref({ total_deleted: 0, total_bytes_freed: 0 })
   const rules = ref([])
-  const deleting = ref(false)
 
   // Stored client-side until the backend exposes a server-tracked timestamp.
   // TODO: replace with `data.last_detection` from `/api/duplicates` once the
@@ -53,44 +48,23 @@ export function useDuplicates() {
     duplicates.value.filter(d => !ignoredKeys.value.has(doubKey(d))),
   )
 
-  const totalReclaimable = computed(() => {
-    let total = 0
-    for (const item of activeDuplicates.value) {
-      const best = bestSource(item)
-      if (!best) continue
-      total += item.sources
-        .filter(s => s.path !== best.path)
-        .reduce((a, s) => a + (s.size_bytes || 0), 0)
-    }
-    return formatBytes(total)
-  })
-
-  const rulesTargets = computed(() =>
-    (ignoredRead.value ? activeDuplicates.value : []).flatMap(item => {
-      const doomed = getDeleteTargets(item, rules.value)
-      const kept = item.sources.filter(s => !doomed.includes(s))
-      return doomed.map(src => ({ item, src, kept }))
-    }),
+  const totalReclaimable = computed(() =>
+    formatBytes(activeDuplicates.value.reduce((sum, item) => sum + reclaimableBytes(item), 0)),
   )
-  const rulesMatchCount = computed(() => rulesTargets.value.length)
-  async function applyRules() {
-    // The files counted in the question, whatever the list becomes meanwhile.
-    const targets = rulesTargets.value
-    if (!targets.length) return
-    const count = targets.length
-    const size = formatBytes(targets.reduce((sum, { src }) => sum + (src.size_bytes || 0), 0))
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.delete'),
-      message: t('duplicates.applyRulesConfirm', { count, size }, count),
-      variant: 'danger',
-      confirmLabel: t('common.delete'),
-    })
-    if (!confirmed) return
-    const deleted = await deleteCopies(targets)
-    if (deleted) showToast(t('duplicates.filesDeletedByRules', { count: deleted }), TOAST_TYPE.OK)
-  }
 
   let _duplicatesLastLoad = 0
+  async function readDuplicates(force) {
+    const d = await apiGet('/api/duplicates' + (force ? '?force=true' : ''))
+    if (!d) return
+    duplicates.value = d
+    _duplicatesLastLoad = Date.now()
+    // Persist the timestamp on every successful fetch (initial mount
+    // included) so the label has something to show before the user
+    // has clicked « Détecter ». Imprecise by ±backend-cache-TTL until
+    // `data.last_detection` is exposed server-side.
+    lastDetection.value = _duplicatesLastLoad
+    localStorage.setItem(LAST_DETECTION_KEY, String(_duplicatesLastLoad))
+  }
   async function loadDuplicates(force = false) {
     if (!force && duplicates.value.length > 0 && Date.now() - _duplicatesLastLoad < 60000) {
       loading.value = false
@@ -99,18 +73,7 @@ export function useDuplicates() {
     if (force) refreshing.value = true
     else loading.value = true
     try {
-      const d = await apiGet('/api/duplicates' + (force ? '?force=true' : ''))
-      if (d) {
-        duplicates.value = d
-        _duplicatesLastLoad = Date.now()
-        // Persist the timestamp on every successful fetch (initial mount
-        // included) so the label has something to show before the user
-        // has clicked « Détecter ». Imprecise by ±backend-cache-TTL until
-        // `data.last_detection` is exposed server-side.
-        const now = Date.now()
-        lastDetection.value = now
-        localStorage.setItem(LAST_DETECTION_KEY, String(now))
-      }
+      await readDuplicates(force)
     } catch {
       showToast(t('duplicates.errorDetection'), TOAST_TYPE.ERR)
     } finally {
@@ -188,86 +151,15 @@ export function useDuplicates() {
       showToast(t('common.networkError'), TOAST_TYPE.ERR)
     }
   }
-  /**
-   * Delete copies, each with the versions the user was told would stay: the
-   * server checks one of them on the disk first. Resolves to the number deleted.
-   */
-  async function deleteCopies(targets) {
-    let deleted = 0
-    const failures = new Map()
-    const fail = (code, count) => failures.set(code, (failures.get(code) || 0) + count)
-    deleting.value = true
-    for (let i = 0; i < targets.length; i += DELETE_CHUNK) {
-      const chunk = targets.slice(i, i + DELETE_CHUNK)
-      try {
-        const { results } = await apiPost('/api/duplicates/delete', {
-          copies: chunk.map(({ src, kept }) => ({ path: src.path, kept: kept.map(s => s.path) })),
-        })
-        const done = chunk.filter((_, n) => !results[n].error)
-        results.filter(r => r.error).forEach(r => fail(r.error, 1))
-        deleted += done.length
-        await forgetCopies(done)
-      } catch (e) {
-        console.error('[useDuplicates.deleteCopies]', e)
-        fail(e.message, targets.length - i)
-        break
-      }
-    }
-    deleting.value = false
-    for (const [code, count] of failures) {
-      const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
-      showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
-    }
-    return deleted
-  }
-  async function forgetCopies(copies) {
-    if (!copies.length) return
-    for (const { item, src } of copies) {
-      item.sources = item.sources.filter(s => s.path !== src.path)
-      if (item.copies) item.copies--
-      historyStats.value.total_deleted++
-      historyStats.value.total_bytes_freed += src.size_bytes || 0
-    }
-    duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
-    try {
-      await apiPost('/api/duplicates/history/add', {
-        entries: copies.map(({ item, src }) => ({
-          title: item.title,
-          filename: src.name,
-          size_bytes: src.size_bytes || 0,
-          action: 'deleted',
-        })),
-      })
-    } catch {
-      /* silent: history tracking is best-effort */
-    }
-  }
-  async function deleteSource(item, src) {
-    const kept = item.sources.filter(s => s.path !== src.path)
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.delete'),
-      message: `${t('duplicates.deleteFile')}\n${src.path}`,
-      variant: 'danger',
-      confirmLabel: t('common.delete'),
-    })
-    if (!confirmed) return
-    if (await deleteCopies([{ item, src, kept }]))
-      showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
-  }
-  async function keepSource(item, keepSrc) {
-    const targets = item.sources
-      .filter(s => s.path !== keepSrc.path)
-      .map(src => ({ item, src, kept: [keepSrc] }))
-    if (!targets.length) return
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.keepOne'),
-      message: t('duplicates.keepConfirm', { n: targets.length }),
-      variant: 'warn',
-    })
-    if (!confirmed) return
-    const deleted = await deleteCopies(targets)
-    if (deleted) showToast(t('duplicates.cleaned', { n: deleted }), TOAST_TYPE.OK)
-  }
+  const { deleting, rulesMatchCount, applyRules, deleteSource, keepSource } = useDuplicateDeletions(
+    {
+      duplicates,
+      activeDuplicates,
+      ignoredRead,
+      rules,
+      historyStats,
+    },
+  )
   function refresh() {
     loadDuplicates(true)
   }

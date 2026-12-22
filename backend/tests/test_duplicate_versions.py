@@ -1,0 +1,160 @@
+"""Duplicates screen: files that are not copies of each other, or not whole."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+from _duplicates_bench import (
+    copy,
+    delete,
+    link_folder,
+    listed,
+    media_server_items,
+    movie,
+    titles,
+)
+from _media_helpers import single_media_root
+
+from services.duplicate_versions import read_episodes
+
+
+@pytest.fixture
+def media(monkeypatch, tmp_path) -> Path:
+    return single_media_root(monkeypatch, tmp_path)
+
+
+def _episode(*paths, first=1, last=None, minutes=0) -> dict:
+    return movie(1, *paths, minutes=minutes) | {
+        "Name": "Pilot", "SeriesName": "Test Show", "Type": "Episode",
+        "ParentIndexNumber": 1, "IndexNumber": first, "IndexNumberEnd": last,
+    }
+
+
+async def _versions(client) -> tuple[list[int], str | None]:
+    """The programme each file of the only title is given, and what tells them apart."""
+    [title] = await titles(client, "?force=true")
+    return [source["version"] for source in title["sources"]], title["differs_by"]
+
+
+@pytest.mark.parametrize("name, episodes", [
+    ("Test Show - S01E01.mkv", "S01E01"),
+    ("test.show.s01.e01.1080p.mkv", "S01E01"),
+    ("Test Show - S01E01-E02.mkv", "S01E01-E02"),
+    ("Test.Show.S01E01E02.mkv", "S01E01-E02"),
+    ("Test.Show.S01E01-S01E03.mkv", "S01E01-E03"),
+    ("Test.Show.S01E01-02.mkv", "S01E01-E02"),
+    ("Test.Show.S01E01-720p.mkv", "S01E01"),
+    ("Test.Show.S01E01-10bit.mkv", "S01E01"),
+    ("Test Show 1x01-1x02.mkv", "S01E01-E02"),
+    ("Test Show - Episode 12.mkv", "E12"),
+    ("Test Movie 1920x1080.mkv", None),
+    ("Test-E 2008.mkv", None),
+    ("Test Movie E5.1.mkv", None),
+])
+def test_the_episodes_a_name_announces(name, episodes):
+    assert read_episodes(name) == episodes or str(read_episodes(name)) == episodes
+
+
+async def test_a_double_episode_is_no_copy_of_its_first_one(authed_client, media, monkeypatch):
+    """Deleting the file of episodes 1 and 2 because episode 1 exists alone loses episode 2."""
+    single = copy(media, "S1", name="Test Show - S01E01.mkv")
+    again = copy(media, "S1", name="Test Show - S01E01 720p.mkv")
+    double = copy(media, "S1", name="Test Show - S01E01-E02.mkv")
+    media_server_items(monkeypatch, [_episode(single, double, again)])
+
+    # Listed all the same, with what each name announces.
+    assert await _versions(authed_client) == ([0, 1, 0], "episodes")
+    [title] = await titles(authed_client)
+    assert [source["episodes"] for source in title["sources"]] == ["S01E01", "S01E01-E02", "S01E01"]
+
+    assert await delete(authed_client, double, single, again) == {"error": "different_version"}
+    assert await delete(authed_client, single, double) == {"error": "different_version"}
+    assert double.exists() and single.exists()
+
+    # By hand, once told so.
+    assert await delete(authed_client, double, single, despite_difference=True) == {"success": True}
+
+
+async def test_a_double_episode_only_the_media_server_knows_of(authed_client, media, monkeypatch):
+    single, double = copy(media, "A", name="pilot.mkv"), copy(media, "B", name="pilot.mkv")
+    media_server_items(monkeypatch, [_episode(single), _episode(double, last=2)])
+
+    assert await _versions(authed_client) == ([0, 1], "episodes")
+
+
+async def test_another_length_is_another_version(authed_client, media, monkeypatch):
+    paths = [copy(media, folder) for folder in "ABCD"]
+    lengths = (0, 100, 104, 130)  # unknown, PAL speed-up, longer cut
+    media_server_items(monkeypatch, [movie(i, p, minutes=m) for i, (p, m) in enumerate(zip(paths, lengths, strict=True))])
+
+    # The unknown one could be either: no rule may choose.
+    assert await _versions(authed_client) == ([2, 0, 0, 1], "duration")
+
+    response = await authed_client.post("/api/duplicates/delete", json={"copies": [{
+        "path": str(paths[3]), "duration_s": 7800, "kept": [{"path": str(paths[1]), "duration_s": 6000}],
+    }]})
+    assert response.json() == {"results": [{"error": "different_version"}]}
+    assert paths[3].exists()
+
+
+async def test_two_films_known_by_name_alone(authed_client, media, monkeypatch):
+    """Neither identified nor dated by the media server: only their lengths can say it is one film."""
+    paths = [copy(media, folder, name="Holidays.mkv") for folder in ("Sea", "Mountain")]
+
+    def unknown(minutes):
+        return [movie(i, p, minutes=m) | {"ProviderIds": {}} for i, (p, m) in enumerate(zip(paths, minutes, strict=True))]
+
+    media_server_items(monkeypatch, unknown((0, 0)))
+    assert await _versions(authed_client) == ([0, 1], "identity")
+    media_server_items(monkeypatch, unknown((90, 91)))
+    assert await _versions(authed_client) == ([0, 0], None)
+
+
+async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, monkeypatch):
+    first, both, last = (copy(media, folder, folder * n) for folder, n in (("A", 1), ("B", 2), ("C", 3)))
+    link_folder(media / "Link", both.parent)  # the second title reaches it by another path
+    linked = media / "Link" / both.name
+    media_server_items(monkeypatch, [movie(1, first, both), movie(2, linked, last, tmdb="678")])
+
+    marks = [{Path(s["path"]).parent.name: s["shared"] for s in title["sources"]} for title in await titles(authed_client)]
+    assert marks == [{"A": False, "B": True}, {"Link": True, "C": False}]
+
+    response = await authed_client.post("/api/duplicates/delete", json={"copies": [
+        {"path": str(first), "kept": [{"path": str(both)}]}, {"path": str(both), "kept": [{"path": str(last)}]},
+    ]})
+    assert response.json() == {"results": [{"success": True}, {"error": "kept_elsewhere"}]}
+    assert both.exists()
+
+
+async def test_two_volumes_may_give_the_same_number(authed_client, media, monkeypatch):
+    """Two files are not one for sharing a number: each volume counts its own."""
+    first, second = copy(media, "A", "x" * 9), copy(media, "B", "x" * 90)
+    real_stat = Path.stat
+
+    def stat(self, **kwargs):
+        info = real_stat(self, **kwargs)
+        return os.stat_result([info[0], 42, *info[2:]], {"st_mtime_ns": info.st_mtime_ns})
+
+    media_server_items(monkeypatch, [movie(1, first, second)])
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "stat", stat)
+        assert await listed(authed_client) == [[str(first), str(second)]]
+        assert await delete(authed_client, first, second) == {"success": True}
+
+
+async def test_an_ignored_title_stays_ignored_when_a_copy_is_out_of_sight(authed_client, media, monkeypatch):
+    paths = [copy(media, folder) for folder in "ABC"]
+    media_server_items(monkeypatch, [movie(1, *paths)])
+    [title] = await titles(authed_client)
+    await authed_client.post("/api/duplicates/ignored/add", json={"keys": [f"{title['id']}_{title['copies']}"]})
+
+    paths[2].unlink()
+    [title] = await titles(authed_client, "?force=true")
+    assert (len(title["sources"]), title["copies"]) == (2, 3)
+    assert (await authed_client.get("/api/duplicates/count")).json()["count"] == 0
+
+    # A copy the media server had not named before brings the title back.
+    media_server_items(monkeypatch, [movie(1, *paths, copy(media, "D"))])
+    await titles(authed_client, "?force=true")
+    assert (await authed_client.get("/api/duplicates/count")).json()["count"] == 1

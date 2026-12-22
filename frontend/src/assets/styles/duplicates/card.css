@@ -188,6 +188,11 @@
   color: var(--text-muted);
   font-weight: var(--font-regular);
 }
+.cinema-duplicates .doub-tag-apart {
+  background: rgb(var(--color-warning-rgb), 0.12);
+  color: var(--color-warning);
+  font-weight: var(--font-medium);
+}
 .cinema-duplicates .doub-tag-best {
   background: rgb(var(--color-success-rgb), 0.12);
   color: var(--color-success);
