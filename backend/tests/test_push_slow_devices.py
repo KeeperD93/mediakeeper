@@ -16,10 +16,10 @@ from constants.push import (
     TIMED_OUT,
     TIMEOUTS_BEFORE_ASIDE,
 )
-from models.base import Base
 from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.portal.push import _dispatch
+from tests._empty_schema import empty_schema
 from tests._portal_profile_helpers import make_portal_user
 
 NAMES = ["alice", "mallory", "bob", "carol", "dave"]
@@ -56,18 +56,29 @@ class _Service:
         self.asked: list[str] = []
         self.at_once = self.most_at_once = 0
         self.enough = asyncio.Event()
+        self.moved = asyncio.Condition()
+
+    async def until(self, true) -> None:
+        async with asyncio.timeout(5), self.moved:
+            await self.moved.wait_for(true)
+
+    async def _tell(self) -> None:
+        async with self.moved:
+            self.moved.notify_all()
 
     async def send(self, endpoint, **_kwargs) -> str:
         name = endpoint.split("/")[3]
         self.asked.append(name)
         self.at_once += 1
         self.most_at_once = max(self.most_at_once, self.at_once)
+        await self._tell()
         try:
             if name == "mallory":
                 await self.enough.wait()
                 return TIMED_OUT
             await asyncio.sleep(0)
             self.reached.append(name)
+            await self._tell()
             return SENT
         finally:
             self.at_once -= 1
@@ -89,18 +100,12 @@ def on_test_db(db_session, monkeypatch):
     )
 
 
-async def _wait_until(true) -> None:
-    async with asyncio.timeout(5):
-        while not true():
-            await asyncio.sleep(0.01)
-
-
 @pytest.mark.asyncio
 async def test_everyone_else_hears_while_one_device_never_answers(db_session, service, on_test_db):
     queued = await _add(db_session, NAMES)
 
     delivery = asyncio.create_task(_dispatch._deliver(queued))
-    await _wait_until(lambda: len(service.reached) == 4)
+    await service.until(lambda: len(service.reached) == 4)
     assert not delivery.done()
 
     service.enough.set()
@@ -129,7 +134,7 @@ async def test_one_account_never_takes_more_than_its_places(small_site, service)
 
     # Several messages at once, each to all of its devices.
     flood = [asyncio.create_task(_dispatch._deliver(queued)) for _ in range(6)]
-    await _wait_until(lambda: service.at_once == SENDS_AT_ONCE_PER_ACCOUNT)
+    await service.until(lambda: service.at_once == SENDS_AT_ONCE_PER_ACCOUNT)
     await _dispatch._deliver(others)
 
     assert set(service.reached) == {"alice", "bob"}
@@ -151,12 +156,12 @@ async def test_an_announcement_to_everyone_stays_within_the_bound(db_session, se
 @pytest.fixture
 async def small_site(workspace_tmp_path, monkeypatch):
     """A database of its own behind a pool of two connections, as production has fifteen."""
+    path = workspace_tmp_path / "site.sqlite"
+    path.write_bytes(empty_schema())
     engine = create_async_engine(
-        f"sqlite+aiosqlite:///{(workspace_tmp_path / 'site.sqlite').as_posix()}",
+        f"sqlite+aiosqlite:///{path.as_posix()}",
         poolclass=AsyncAdaptedQueuePool, pool_size=2, max_overflow=0, pool_timeout=1,
     )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
     Session = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(_dispatch, "AsyncSessionLocal", Session)
     yield engine, Session
@@ -170,7 +175,7 @@ async def test_no_connection_waits_on_a_send(small_site, service):
         queued = await _add(db, ["mallory"], devices=2)
 
     deliveries = [asyncio.create_task(_dispatch._deliver(queued)) for _ in range(2)]
-    await _wait_until(lambda: service.at_once == 4)
+    await service.until(lambda: service.at_once == 4)
 
     assert engine.pool.checkedout() == 0
     async with Session() as db:
@@ -196,7 +201,8 @@ async def test_no_connection_waits_on_the_test_button(small_site, service, monke
         press = asyncio.create_task(route.send_test_notification(
             request=None, up=(user, None), db=db, locale="fr",
         ))
-        await _wait_until(lambda: service.at_once == 1)
-        assert engine.pool.checkedout() == 0
+        await service.until(lambda: service.at_once == 1)
+        held = engine.pool.checkedout()
         service.enough.set()
         assert await press == {"reached": 0, "gone": 0}
+    assert held == 0
