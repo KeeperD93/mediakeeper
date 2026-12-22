@@ -73,18 +73,21 @@ _VOWEL_SIGN_SCRIPTS = (
 )
 
 
-def display_name_skeleton(name: str) -> str:
-    """What a name reads as: look-alike letters, accents, width, case, invisible
-    characters and punctuation folded away, only ``a-z`` and ``0-9`` kept. The
-    table runs before NFKD, between NFKD and casefold (the capitals NFKD brings out
-    of mathematical or accented letters are still capitals there), and after
-    casefold (decomposed letters such as Cyrillic yi, the capital palochka)."""
+def plain_letters(name: str) -> str:
+    """Look-alike letters, accents, width, case, invisible characters and punctuation
+    folded away, only ``a-z`` and ``0-9`` kept. The table runs before NFKD, between
+    NFKD and casefold (the capitals NFKD brings out of mathematical or accented letters
+    are still capitals there), and after casefold (decomposed letters such as Cyrillic
+    yi, the capital palochka)."""
     folded = unicodedata.normalize("NFKD", (name or "").translate(_LOOKALIKES))
     folded = folded.translate(_LOOKALIKES).casefold().translate(_LOOKALIKES)
-    kept = "".join(ch for ch in folded if "a" <= ch <= "z" or "0" <= ch <= "9")
-    # Latin shapes a reader mixes up: I, l and 1 (once casefolded: i, l, 1), O and 0,
-    # « rn » and « m ».
-    return kept.replace("rn", "m").translate(_SAME_SHAPE)
+    return "".join(ch for ch in folded if "a" <= ch <= "z" or "0" <= ch <= "9")
+
+
+def display_name_skeleton(name: str) -> str:
+    """What a name reads as: its plain letters, the Latin shapes a reader mixes up made
+    one: I, l and 1 (once casefolded: i, l, 1), O and 0, « rn » and « m »."""
+    return plain_letters(name).replace("rn", "m").translate(_SAME_SHAPE)
 
 
 def latin_reading(name: str) -> str:

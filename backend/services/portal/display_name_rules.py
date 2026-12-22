@@ -3,6 +3,7 @@
 The live check, the profile update and the first-login wizard all ask
 ``judge_display_name``: a name the check accepts is a name the save accepts.
 """
+import re
 import unicodedata
 from datetime import UTC, datetime
 
@@ -22,6 +23,7 @@ from services.portal.display_name_text import (
     is_emoji,
     latin_reading,
     min_length,
+    plain_letters,
     visible_length,
 )
 from services.portal.profile_serializers import display_name_locked_until
@@ -32,12 +34,23 @@ RESERVED_DISPLAY_NAMES = frozenset({
 })
 
 _RESERVED_SKELETONS = frozenset(display_name_skeleton(n) for n in RESERVED_DISPLAY_NAMES)
-# « admin » opens every admin title (administrator, administratrice…) and closes their
-# compounds (sysadmin, SUPERADMIN): a run of pieces that starts or ends with it is
-# reserved, not one that only holds it (« Badminton »). « root » only as a whole run,
-# so « Groot » and « Rootkit » stay free.
-_ADMIN = display_name_skeleton("admin")
 _DIGITS = "0123456789"
+
+
+def _spelled(word: str) -> str:
+    """Pattern of ``word`` in plain letters cut into pieces by bars: a cut may fall
+    anywhere, and the shapes ``display_name_skeleton`` makes one are the same letter."""
+    shapes = {"m": r"(?:m|r\|?n)", "i": "[il1]", "o": "[o0]"}
+    return r"\|?".join(shapes.get(letter, letter) for letter in word)
+
+
+# « admin » opens every admin title (administrator, administratrice…) and closes their
+# compounds (sysadmin, SUPERADMIN): it is reserved where a piece starts or ends, not
+# inside one (« Badminton »). « root » only between two cuts, so « Groot » and
+# « Rootkit » stay free. One pattern, one scan: a name can read much longer than it is.
+_RESERVED_RUN = re.compile(
+    rf"\|{_spelled('admin')}|{_spelled('admin')}\||\|{_spelled('root')}\|"
+)
 # Scripts one word may hold together: Latin letters beside Chinese, Japanese or Korean
 # (UTS 39, « highly restrictive »). The last two names are signs of Japanese writing.
 _WRITTEN_TOGETHER = (
@@ -87,23 +100,14 @@ def _pieces(word: str) -> list[str]:
     return [*pieces, current] if current else pieces
 
 
-def _reads_reserved(text: str) -> bool:
-    # Digits only pad a word: dropped before 0 and 1 could read as o and i.
-    skeleton = display_name_skeleton(text.strip(_DIGITS))
-    return bool(skeleton) and (
-        skeleton in _RESERVED_SKELETONS or skeleton.startswith(_ADMIN) or skeleton.endswith(_ADMIN)
-    )
-
-
 def _holds_reserved(name: str) -> bool:
+    # Digits only pad a word: dropped before 0 and 1 could read as o and i.
     if display_name_skeleton(name.strip(_DIGITS)) in _RESERVED_SKELETONS:
         return True
     for chunk in name.split():
-        pieces = [piece for word in _words(chunk) for piece in _pieces(word)]
-        for start in range(len(pieces)):
-            for end in range(start + 1, len(pieces) + 1):
-                if _reads_reserved("".join(pieces[start:end])):
-                    return True
+        pieces = [plain_letters(piece) for word in _words(chunk) for piece in _pieces(word)]
+        if _RESERVED_RUN.search("|".join(["", *filter(None, pieces), ""])):
+            return True
     return False
 
 

@@ -4,6 +4,8 @@ the names of real people that must stay free.
 Look-alike letters are written with chr(), so the source shows each code point."""
 from __future__ import annotations
 
+import timeit
+
 import pytest
 
 from scripts.build_lookalike_table import render
@@ -50,6 +52,13 @@ async def _verdict(client, name: str) -> str:
 ])
 def test_look_alikes_of_any_alphabet_are_reserved(name):
     assert is_reserved_display_name(name)
+
+
+def test_a_name_that_reads_much_longer_is_judged_as_fast():
+    # Fifty squared units read as three hundred characters, in a hundred and fifty pieces.
+    # The best of five runs: a busy machine slows one down, not all of them.
+    name = chr(0x33AF) * 50
+    assert min(timeit.repeat(lambda: is_reserved_display_name(name), number=1, repeat=5)) < 0.015
 
 
 def test_no_letter_of_the_table_disguises_a_reserved_name():
