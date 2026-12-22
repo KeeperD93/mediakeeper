@@ -7,9 +7,9 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from services.opensubtitles import remove as remove_mod
-
 from _subtitle_fakes import _FakeProc, _FakeResponse
+
+from services.opensubtitles import remove as remove_mod
 
 ORIGINAL_BYTES = b"original-bytes"
 REMUXED_BYTES = b"fake-remuxed-bytes"
@@ -50,13 +50,17 @@ class RemuxState:
         return [cmd[0] for cmd in self.commands]
 
 
+def _write_remuxed(output: str) -> None:
+    Path(output).write_bytes(REMUXED_BYTES)
+
+
 def install_subprocess_fakes(monkeypatch, state: RemuxState) -> None:
     async def fake_create_subprocess_exec(*cmd, **kwargs):
         state.commands.append(list(cmd))
         binary = cmd[0]
         if binary == "ffmpeg":
             if state.ffmpeg_writes_output and state.times_out != "ffmpeg":
-                Path(cmd[-1]).write_bytes(REMUXED_BYTES)
+                _write_remuxed(cmd[-1])
             proc = _TrackingFakeProc(stderr=state.ffmpeg_stderr, returncode=state.ffmpeg_rc)
         else:
             proc = _TrackingFakeProc(stderr=state.ffprobe_stderr, returncode=state.ffprobe_rc)

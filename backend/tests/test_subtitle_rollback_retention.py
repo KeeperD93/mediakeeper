@@ -4,11 +4,6 @@ import time
 from pathlib import Path
 
 import pytest
-
-from services import opensubtitles
-from services.opensubtitles import _remux as remux_mod
-from services.opensubtitles import rollback_retention
-
 from _remux_fakes import (
     ORIGINAL_BYTES,
     REMUXED_BYTES,
@@ -16,6 +11,10 @@ from _remux_fakes import (
     remux_bench,
     rollback_artifacts,
 )
+
+from services import opensubtitles
+from services.opensubtitles import _remux as remux_mod
+from services.opensubtitles import rollback_retention
 
 NINETY_DAYS_S = 90 * 24 * 3600
 

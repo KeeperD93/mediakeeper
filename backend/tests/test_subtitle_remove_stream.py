@@ -7,14 +7,10 @@ import shutil
 from types import SimpleNamespace
 
 import pytest
-
-from services import opensubtitles
-from services.opensubtitles import _remux as remux_mod
-
 from _remux_fakes import (
+    AUDIO_ENG,
     ORIGINAL_BYTES,
     REMUXED_BYTES,
-    AUDIO_ENG,
     VIDEO,
     assert_movie_untouched,
     assert_no_path_leak,
@@ -22,6 +18,9 @@ from _remux_fakes import (
     rollback_artifacts,
     tmp_leftovers,
 )
+
+from services import opensubtitles
+from services.opensubtitles import _remux as remux_mod
 
 
 @pytest.mark.asyncio
