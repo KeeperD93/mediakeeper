@@ -30,6 +30,7 @@ This section intentionally has no date so it is not shown to users.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 - Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
+- Portal — title page: see who watched it, how far and how often (administrators).
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

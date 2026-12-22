@@ -58,7 +58,8 @@ export const portalRoutes = [
   {
     path: 'media/:type/:id',
     name: 'portal-media-detail',
-    component: () => import('@/views/portal/PortalMediaDetail.vue'),
+    component: () => import('@/views/portal/PortalMediaPage.vue'),
+    props: true,
     meta: { titleKey: 'portal.routeTitles.media', portal: true },
   },
   {

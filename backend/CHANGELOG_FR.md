@@ -30,6 +30,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 - Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
+- Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
