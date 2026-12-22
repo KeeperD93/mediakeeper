@@ -118,17 +118,14 @@ async def test_resolve_remove_target_returns_short_code_on_exception(monkeypatch
 # services/opensubtitles/paths.py — delete_external_subtitle
 
 
-def test_delete_external_subtitle_returns_short_code_on_exception(tmp_path):
+def test_delete_external_subtitle_returns_short_code_on_exception(monkeypatch, tmp_path):
     from services.opensubtitles.paths import delete_external_subtitle
 
-    # File does not exist -> p.unlink() raises FileNotFoundError, caught
-    # by the broad except and mapped to the short code.
-    missing = tmp_path / "ghost.srt"
+    monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(tmp_path))
+    (tmp_path / "folder.srt").mkdir()  # no system unlinks a folder
 
-    result = delete_external_subtitle(str(missing), allow_any_path=True)
-
-    assert result == {"error": "delete_failed"}
-    assert str(missing) not in str(result)
+    assert delete_external_subtitle(str(tmp_path / "folder.srt")) == {"error": "delete_failed"}
+    assert delete_external_subtitle(str(tmp_path / "ghost.srt")) == {"error": "path_not_found"}
 
 
 # services/subtitle_tools/encoding.py — fix_encoding

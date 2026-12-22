@@ -3,11 +3,9 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.path_config import (
-    get_existing_media_path_roots,
-    is_path_within_backup_dir,
-    validate_path_in_roots,
-)
+from services.media_manager._paths import _entry_within_media_roots
+from services.path_config import get_existing_media_path_roots, is_path_within_backup_dir
+
 from ._constants import logger, _SUBTITLE_FILE_EXTENSIONS
 
 
@@ -170,32 +168,19 @@ def suggest_subtitle_path(media_path: str, language: str) -> str:
     return str(p.with_suffix(f".{lang_short}.srt"))
 
 
-def delete_external_subtitle(filepath: str, allow_any_path: bool = False) -> dict:
-    """Delete an external subtitle file from disk, or the link that leads to one."""
+def delete_external_subtitle(filepath: str) -> dict:
+    """Delete a subtitle file of a media folder, or the link that leads to one."""
+    entry = _entry_within_media_roots(filepath)
+    if entry is None:
+        return {"error": "path_outside_configured_zones"}
+    if entry.suffix.lower() not in _SUBTITLE_FILE_EXTENSIONS:
+        return {"error": _normalize_path_validation_error("file_type_not_allowed")}
     try:
-        named = Path(filepath).expanduser()
-        if allow_any_path:
-            folder = named.parent.resolve(strict=False)
-        else:
-            _, path_error = validate_path_in_roots(
-                filepath,
-                allow_missing=False,
-                must_be_dir=False,
-                allowed_suffixes=_SUBTITLE_FILE_EXTENSIONS,
-                label="Subtitle file",
-            )
-            if path_error:
-                return {"error": _normalize_path_validation_error(path_error)}
-            # What was checked is where a link leads: the link itself has to be
-            # in a media folder too.
-            folder, path_error = validate_path_in_roots(named.parent, must_be_dir=True, label="Subtitle folder")
-            if path_error:
-                return {"error": path_error}
-        # Its folder is resolved, not its name: a link goes, its original stays.
-        p = folder / named.name
-        p.unlink()
-        logger.info("[opensubtitles] Deleted subtitle: %s", p)
-        return {"success": True, "path": str(p)}
-    except Exception:
+        entry.unlink()
+    except FileNotFoundError:
+        return {"error": "path_not_found"}
+    except OSError:
         logger.exception("[opensubtitles] Delete external subtitle failed")
         return {"error": "delete_failed"}
+    logger.info("[opensubtitles] Deleted subtitle: %s", entry)
+    return {"success": True}

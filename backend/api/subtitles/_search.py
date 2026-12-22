@@ -1,4 +1,5 @@
 """Search + download a subtitle + existing subtitles."""
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -130,4 +131,4 @@ async def delete_sub(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    return delete_external_subtitle(req.path)
+    return await asyncio.to_thread(delete_external_subtitle, req.path)
