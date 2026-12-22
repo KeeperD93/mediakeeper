@@ -4,10 +4,12 @@ One message stands for both the opening and the reminder, the room opening a
 quarter of an hour before the start. These tests pin who hears it, when, and
 that nobody hears it twice for the same start.
 """
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.dialects import postgresql
 
 from constants.notifications import NOTIF_EVENT_ROOM_OPEN
 from models.portal.event import (
@@ -57,10 +59,11 @@ async def _event(
 
 async def _invite(
     db, event: MKEvent, user_id: int, *, status: str = ACCEPTED,
-    last_seen_at: datetime | None = None,
+    seat_index: int | None = None, last_seen_at: datetime | None = None,
 ) -> None:
     db.add(MKEventInvitation(
-        event_id=event.id, user_id=user_id, status=status, last_seen_at=last_seen_at,
+        event_id=event.id, user_id=user_id, status=status,
+        seat_index=seat_index, last_seen_at=last_seen_at,
     ))
     await db.commit()
 
@@ -91,7 +94,9 @@ async def test_the_guests_who_said_yes_are_told_the_host_included(db_session, ma
     rows = await _told(db_session)
     assert [n.user_id for n in rows] == [host.id, guest.id]
     assert rows[0].payload == {
-        "event_id": event.id, "title": "Test Movie night", "minutes": 15,
+        "event_id": event.id,
+        "title": "Test Movie night",
+        "scheduled_at": event.scheduled_at.isoformat(),
     }
 
 
@@ -127,10 +132,14 @@ async def test_an_event_moved_to_another_hour_is_announced_again(db_session, mak
     event = await _event(db_session, host.id)
     await announce_open_rooms(db_session)
 
+    first_start = event.scheduled_at.isoformat()
+
     await update_event(db_session, event.id, host.id, scheduled_at=_in(9.5))
 
     assert await announce_open_rooms(db_session) == 1
-    assert [n.payload["minutes"] for n in await _told(db_session)] == [15, 10]
+    assert [n.payload["scheduled_at"] for n in await _told(db_session)] == [
+        first_start, event.scheduled_at.isoformat(),
+    ]
 
 
 @pytest.mark.asyncio
@@ -166,13 +175,11 @@ async def test_a_room_that_is_not_opening_is_not_announced(
 
 
 @pytest.mark.asyncio
-async def test_a_late_pass_says_the_minutes_really_left(db_session, make_user):
+async def test_a_pass_held_up_by_a_restart_still_tells_them(db_session, make_user):
     host = await make_user("alice")
     await _event(db_session, host.id, starts_in=3.5)
 
-    await announce_open_rooms(db_session)
-
-    assert (await _told(db_session))[0].payload["minutes"] == 4
+    assert await announce_open_rooms(db_session) == 1
 
 
 @pytest.mark.asyncio
@@ -181,13 +188,45 @@ async def test_whoever_is_already_in_the_room_is_left_in_peace(db_session, make_
     seated = await make_user("bob")
     gone = await make_user("carol")
     event = await _event(db_session, host.id)
-    await _invite(db_session, event, seated.id, last_seen_at=_in(0))
+    await _invite(db_session, event, seated.id, seat_index=0, last_seen_at=_in(0))
     # Walked in, then closed the tab: worth telling again.
-    await _invite(db_session, event, gone.id, last_seen_at=_in(-5))
+    await _invite(db_session, event, gone.id, seat_index=1, last_seen_at=_in(-5))
 
     await announce_open_rooms(db_session)
 
     assert [n.user_id for n in await _told(db_session)] == [host.id, gone.id]
+
+
+@pytest.mark.asyncio
+async def test_whoever_waits_at_the_closed_door_is_told_it_opens(db_session, make_user):
+    """The page of a closed room reports a presence, and nobody holds a seat yet."""
+    host = await make_user("alice")
+    early = await make_user("bob")
+    event = await _event(db_session, host.id)
+    await _invite(db_session, event, early.id, last_seen_at=_in(0))
+
+    await announce_open_rooms(db_session)
+
+    assert [n.user_id for n in await _told(db_session)] == [host.id, early.id]
+
+
+@pytest.mark.asyncio
+async def test_the_events_are_locked_while_they_are_announced(db_session, make_user, monkeypatch):
+    """A cancellation saved meanwhile waits, or is read: SQLite only shows the clause."""
+    host = await make_user("alice")
+    await _event(db_session, host.id)
+    seen = []
+    original = db_session.execute
+
+    async def capture(statement, *args, **kwargs):
+        seen.append(statement)
+        return await original(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "execute", capture)
+
+    await announce_open_rooms(db_session)
+
+    assert "FOR UPDATE" in str(seen[0].compile(dialect=postgresql.dialect()))
 
 
 @pytest.mark.asyncio
@@ -221,13 +260,27 @@ async def test_a_guest_who_turned_the_line_off_is_told_nothing(db_session, make_
 
 
 @pytest.mark.asyncio
-async def test_the_scheduled_task_runs_every_minute_and_never_queues(monkeypatch):
+async def test_the_reminder_does_not_wait_for_a_long_scan_to_end(monkeypatch):
+    scheduler = Scheduler(engine=None)
+    ran = []
+
+    async def note(key, _defn):
+        ran.append(key)
+
+    monkeypatch.setattr(scheduler, "_exec_task", note)
+
+    async with scheduler._heavy_lock:
+        await asyncio.wait_for(scheduler._run_task("event_room_opening"), timeout=5)
+
+    assert ran == ["event_room_opening"]
+
+
+@pytest.mark.asyncio
+async def test_the_scheduled_task_runs_every_minute(monkeypatch):
     defn = TASK_DEFINITIONS["event_room_opening"]
     assert defn["default_on"] is True
     assert defn["default_sec"] == 60
     assert defn["handler"] is _handler_event_room_opening
-    # Held behind a long library scan, the reminder would come after the start.
-    assert "event_room_opening" in Scheduler._LIGHTWEIGHT_TASKS
 
     async def fake_pass(_db):
         return 3

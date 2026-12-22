@@ -64,11 +64,13 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.cancelled', { title: p.title || '' })
     case 'event_removed':
       return t('portal.notifications.tpl.removed', { title: p.title || '' })
-    case NOTIF_TYPE.EVENT_ROOM_OPEN:
-      return t('portal.notifications.tpl.roomOpen', {
-        title: p.title || '',
-        minutes: p.minutes ?? '?',
-      })
+    case NOTIF_TYPE.EVENT_ROOM_OPEN: {
+      // Counted as it is read: the row stays in the bell long after the start.
+      const minutes = Math.ceil((new Date(p.scheduled_at) - Date.now()) / 60000)
+      return minutes > 0
+        ? t('portal.notifications.tpl.roomOpen', { title: p.title || '', minutes })
+        : t('portal.notifications.tpl.roomOpened', { title: p.title || '' })
+    }
     case NOTIF_TYPE.REQUEST_APPROVED:
       return t('portal.notifications.tpl.requestApproved', { title: p.title || '' })
     case NOTIF_TYPE.REQUEST_AVAILABLE:

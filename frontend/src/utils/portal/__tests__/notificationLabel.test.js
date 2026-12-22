@@ -147,18 +147,26 @@ describe('labelForNotification', () => {
     expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.levelUp', { level: 12 })
   })
 
-  it('an open room names the event and the minutes left before it starts', () => {
-    const spy = vi.fn(key => key)
+  it('an open room counts the minutes left as it is read, then only says it opened', () => {
+    const start = new Date('2026-01-01T21:00:00Z')
+    const row = {
+      type: 'event_room_open',
+      payload: { event_id: 3, title: 'Test Movie night', scheduled_at: start.toISOString() },
+    }
+    const readAt = minutesBefore => {
+      vi.setSystemTime(start.getTime() - minutesBefore * 60000)
+      const spy = vi.fn(key => key)
+      labelForNotification(row, spy)
+      return spy.mock.calls[0]
+    }
+    vi.useFakeTimers()
 
-    labelForNotification(
-      { type: 'event_room_open', payload: { event_id: 3, title: 'Test Movie night', minutes: 15 } },
-      spy,
-    )
-
-    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.roomOpen', {
-      title: 'Test Movie night',
-      minutes: 15,
-    })
+    const title = 'Test Movie night'
+    expect(readAt(14.5)).toEqual(['portal.notifications.tpl.roomOpen', { title, minutes: 15 }])
+    expect(readAt(3)).toEqual(['portal.notifications.tpl.roomOpen', { title, minutes: 3 }])
+    expect(readAt(0)).toEqual(['portal.notifications.tpl.roomOpened', { title }])
+    expect(readAt(-600)).toEqual(['portal.notifications.tpl.roomOpened', { title }])
+    vi.useRealTimers()
   })
 
   it('a season of a requested series names the season and the title', () => {

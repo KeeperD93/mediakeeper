@@ -3,9 +3,12 @@
 The server writes these texts instead of the browser, so nothing in the frontend
 parity check covers them. This test is what holds the pair together.
 """
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from constants.notifications import NOTIF_EVENT_ROOM_OPEN, NOTIF_REQUEST_AVAILABLE
+from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 from services.portal.push import TEST, message_for
 from services.portal.push._messages import (
     FALLBACK_LANGUAGE,
@@ -27,7 +30,11 @@ BELL_PAYLOAD = {
     "request_id": 7,
 }
 # The same for an event whose room has just opened.
-ROOM_PAYLOAD = {"event_id": 3, "title": "Test Movie night", "minutes": 15}
+ROOM_PAYLOAD = {
+    "event_id": 3,
+    "title": "Test Movie night",
+    "scheduled_at": "2026-01-01T21:00:00+00:00",
+}
 PAYLOADS = {NOTIF_REQUEST_AVAILABLE: BELL_PAYLOAD, NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD}
 
 
@@ -76,11 +83,11 @@ def test_the_available_request_points_at_the_media_page_and_names_it():
     assert "Test Movie" in message["body"]
 
 
-def test_the_open_room_points_at_the_room_and_says_how_long_is_left():
+def test_the_open_room_points_at_the_room():
     message = payload_for(NOTIF_EVENT_ROOM_OPEN, "fr", ROOM_PAYLOAD)
     assert message == {
         "title": "La salle est ouverte",
-        "body": "Test Movie night commence dans 15 min.",
+        "body": "Test Movie night commence dans moins de 15 minutes.",
         "url": "/portal/rooms/3",
     }
 
@@ -93,7 +100,6 @@ def test_the_open_room_points_at_the_room_and_says_how_long_is_left():
         (NOTIF_REQUEST_AVAILABLE, "tmdb_id"),
         (NOTIF_EVENT_ROOM_OPEN, "title"),
         (NOTIF_EVENT_ROOM_OPEN, "event_id"),
-        (NOTIF_EVENT_ROOM_OPEN, "minutes"),
     ],
 )
 def test_a_payload_missing_what_the_wording_needs_sends_nothing(kind, missing):
@@ -102,8 +108,18 @@ def test_a_payload_missing_what_the_wording_needs_sends_nothing(kind, missing):
     assert payload_for(kind, "fr", payload) is None
 
 
-def test_only_the_message_that_expires_says_when():
-    assert seconds_left(NOTIF_EVENT_ROOM_OPEN, ROOM_PAYLOAD) == 15 * 60
+@pytest.mark.parametrize("language", sorted(EXPECTED_LANGUAGES))
+def test_the_open_room_says_how_early_a_room_really_opens(language):
+    body = payload_for(NOTIF_EVENT_ROOM_OPEN, language, ROOM_PAYLOAD)["body"]
+    assert f" {ROOM_OPEN_BEFORE_MIN} minutes" in body
+
+
+@pytest.mark.parametrize("zone", [UTC, None], ids=["PostgreSQL", "SQLite"])
+def test_a_reminder_lasts_until_the_start_and_no_longer(zone):
+    start = (datetime.now(UTC) + timedelta(minutes=10)).replace(tzinfo=zone)
+    left = seconds_left(NOTIF_EVENT_ROOM_OPEN, ROOM_PAYLOAD | {"scheduled_at": start.isoformat()})
+    assert 590 <= left <= 600
+    assert seconds_left(NOTIF_EVENT_ROOM_OPEN, ROOM_PAYLOAD) < 0
     assert seconds_left(NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD) is None
 
 

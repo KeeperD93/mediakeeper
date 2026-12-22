@@ -4,6 +4,7 @@ A notification written on the bell must reach the phones only once its
 transaction lands, exactly once per device, and never for a type no device is
 told about.
 """
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -125,14 +126,20 @@ async def test_a_reminder_is_handed_over_with_the_time_it_has_left(
     send = AsyncMock(return_value=SENT)
     monkeypatch.setattr(_dispatch, "send_to_device", send)
 
-    await _dispatch._deliver([_dispatch._Queued(
-        user_id=reader.id,
-        kind=NOTIF_EVENT_ROOM_OPEN,
-        payload={"event_id": 3, "title": "Test Movie night", "minutes": 4},
-    )])
+    def reminder(minutes: float) -> _dispatch._Queued:
+        start = datetime.now(UTC) + timedelta(minutes=minutes)
+        return _dispatch._Queued(
+            user_id=reader.id,
+            kind=NOTIF_EVENT_ROOM_OPEN,
+            payload={"event_id": 3, "title": "Test Movie night", "scheduled_at": start.isoformat()},
+        )
 
+    await _dispatch._deliver([reminder(-1)])
+    send.assert_not_awaited()
+
+    await _dispatch._deliver([reminder(4)])
     assert send.await_args.kwargs["payload"]["url"] == "/portal/rooms/3"
-    assert send.await_args.kwargs["expires_in"] == 4 * 60
+    assert 230 <= send.await_args.kwargs["expires_in"] <= 240
 
 
 @pytest.mark.asyncio

@@ -8,10 +8,12 @@ A pushed type also says where its notification leads and, for one that expires,
 which field tells when. The fields it cannot go without are the ones its wording
 and its destination name, so the sender itself holds no per-type knowledge.
 """
+from datetime import UTC, datetime
 from string import Formatter
 from typing import Final
 
 from constants.notifications import NOTIF_EVENT_ROOM_OPEN, NOTIF_REQUEST_AVAILABLE
+from core.datetimes import assume_utc
 
 TEST: Final[str] = "test"
 
@@ -44,14 +46,15 @@ _TEXTS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "body": "{title} is now available.",
         },
     },
+    # "Less than": still true on a phone that takes the message ten minutes late.
     NOTIF_EVENT_ROOM_OPEN: {
         "fr": {
             "title": "La salle est ouverte",
-            "body": "{title} commence dans {minutes} min.",
+            "body": "{title} commence dans moins de 15 minutes.",
         },
         "en": {
             "title": "The room is open",
-            "body": "{title} starts in {minutes} min.",
+            "body": "{title} starts in less than 15 minutes.",
         },
     },
 }
@@ -64,8 +67,8 @@ _DESTINATIONS: Final[dict[str, str]] = {
 }
 
 # The types that mean nothing past a moment, each with the field of the bell
-# payload that says how many minutes are left before it.
-_MINUTES_LEFT: Final[dict[str, str]] = {NOTIF_EVENT_ROOM_OPEN: "minutes"}
+# payload that holds that moment.
+_EXPIRES_AT: Final[dict[str, str]] = {NOTIF_EVENT_ROOM_OPEN: "scheduled_at"}
 
 
 def languages_of(kind: str) -> set[str]:
@@ -120,5 +123,8 @@ def payload_for(kind: str, language: str, bell_payload: dict) -> dict[str, str] 
 
 def seconds_left(kind: str, bell_payload: dict) -> int | None:
     """How long this message still means something, ``None`` when it always does."""
-    field = _MINUTES_LEFT.get(kind)
-    return bell_payload[field] * 60 if field else None
+    field = _EXPIRES_AT.get(kind)
+    if field is None:
+        return None
+    moment = assume_utc(datetime.fromisoformat(bell_payload[field]))
+    return int((moment - datetime.now(UTC)).total_seconds())

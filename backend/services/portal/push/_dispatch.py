@@ -141,6 +141,8 @@ async def _deliver_one(db: AsyncSession, item: _Queued, keys: VapidKeys) -> None
         return
 
     expires_in = seconds_left(item.kind, item.payload)
+    if expires_in is not None and expires_in <= 0:
+        return
     # Read the columns before any write below, and send side by side: one slow
     # push service must not hold the others behind its own timeout.
     boxes = [(d.endpoint, d.p256dh, d.auth) for d in devices]

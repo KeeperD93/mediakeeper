@@ -226,7 +226,7 @@ describe('NotificationBell — an event room that opens', () => {
           type: 'event_room_open',
           read: true,
           created_at: null,
-          payload: { event_id: 3, title: 'Test Movie night', minutes: 15 },
+          payload: { event_id: 3, title: 'Test Movie night', scheduled_at: '2026-01-01T21:00:00Z' },
         },
       ],
       unread: 0,

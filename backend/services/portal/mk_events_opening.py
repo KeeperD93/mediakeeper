@@ -5,14 +5,12 @@ also the reminder: one notification says both, where two would have landed
 within minutes of each other at every event.
 """
 import logging
-import math
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_EVENT_ROOM_OPEN
-from core.datetimes import assume_utc
 from models.portal.event import (
     EventStatus,
     InvitationStatus,
@@ -28,9 +26,17 @@ logger = logging.getLogger("mediakeeper.portal.mk_events_opening")
 
 
 async def _guests_outside(db: AsyncSession, event_id: int, now: datetime) -> list[int]:
-    """The guests who said yes and have not walked into the room already."""
+    """The guests who said yes and have not walked into the room already.
+
+    Only a seat tells they have: the page of a room still closed reports a
+    presence too, and whoever left it open is waiting to hear about it.
+    """
     rows = (await db.execute(
-        select(MKEventInvitation.user_id, MKEventInvitation.last_seen_at)
+        select(
+            MKEventInvitation.user_id,
+            MKEventInvitation.seat_index,
+            MKEventInvitation.last_seen_at,
+        )
         .join(User, User.id == MKEventInvitation.user_id)
         .where(
             MKEventInvitation.event_id == event_id,
@@ -39,7 +45,10 @@ async def _guests_outside(db: AsyncSession, event_id: int, now: datetime) -> lis
         )
         .order_by(MKEventInvitation.user_id)
     )).all()
-    return [user_id for user_id, seen in rows if not is_currently_in_room(seen, now)]
+    return [
+        user_id for user_id, seat, seen in rows
+        if seat is None or not is_currently_in_room(seen, now)
+    ]
 
 
 async def announce_open_rooms(db: AsyncSession) -> int:
@@ -69,9 +78,8 @@ async def announce_open_rooms(db: AsyncSession) -> int:
 
     told = 0
     for event in events:
-        # The minutes really left: a pass that comes late, after a restart,
-        # must not promise a quarter of an hour that is no longer there.
-        left = assume_utc(event.scheduled_at) - now
+        # The start itself, not the minutes left: those are counted when the
+        # message is read, which can be long after it was written.
         told += await notifs.create_many(
             db,
             await _guests_outside(db, event.id, now),
@@ -79,7 +87,7 @@ async def announce_open_rooms(db: AsyncSession) -> int:
             {
                 "event_id": event.id,
                 "title": event.title,
-                "minutes": math.ceil(left.total_seconds() / 60),
+                "scheduled_at": event.scheduled_at.isoformat(),
             },
         )
         event.announced_for = event.scheduled_at

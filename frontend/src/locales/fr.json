@@ -3683,6 +3683,7 @@
         "cancelled": "L'événement \"{title}\" a été annulé",
         "removed": "Vous avez été retiré de \"{title}\"",
         "roomOpen": "\"{title}\" commence dans {minutes} min, la salle est ouverte",
+        "roomOpened": "La salle de \"{title}\" a ouvert",
         "requestApproved": "Votre demande \"{title}\" a été approuvée par un admin",
         "requestAvailable": "\"{title}\" est maintenant disponible sur Emby !",
         "requestRejected": "Votre demande \"{title}\" a été refusée",
