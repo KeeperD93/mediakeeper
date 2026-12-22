@@ -1,6 +1,5 @@
 import { computed } from 'vue'
 import {
-  apiGet,
   apiFetch,
   showToast,
   _t,
@@ -23,6 +22,7 @@ import {
 import { loadFiles, checkedFiles } from './mediaManagerNavigation'
 import { fetchListing } from './mediaManagerListing'
 import { _checkAndMove } from './mediaManagerMove'
+import { takeTurn } from './mediaManagerTurns'
 import { sanitize } from './mediaManagerHelpers'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -81,12 +81,22 @@ export function openMoveModalMulti() {
 
 async function _openMoveCommon(sources) {
   moveSources.value = sources
-  moveCat.value = activeCat.value
-  movePath.value = ''
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
   moveManualPath.value = ''
   modalMoveShow.value = true
+  await _openMoveFolder(activeCat.value, '')
+}
+
+// The last choice wins over any other still waiting for the server.
+function _choose(path) {
+  takeTurn('destination')
+  moveSelectedPath.value = path
+}
+
+async function _openMoveFolder(cat, sub, chosen = null) {
+  moveCat.value = cat
+  movePath.value = sub
+  moveSearchQ.value = ''
+  _choose(chosen)
   await _loadMoveFolders()
 }
 
@@ -122,25 +132,13 @@ export async function jumpToAbsolutePath(absPath) {
   for (const cat of CATS.value) {
     if (!cat.path) continue
     const root = cat.path.replace(/\/+$/, '')
-    if (trimmed === root) {
-      moveCat.value = cat.key
-      movePath.value = ''
-      moveSelectedPath.value = trimmed
-      moveSearchQ.value = ''
-      await _loadMoveFolders()
-      return
-    }
-    if (trimmed.startsWith(root + '/')) {
-      moveCat.value = cat.key
-      movePath.value = trimmed.slice(root.length + 1)
-      moveSelectedPath.value = trimmed
-      moveSearchQ.value = ''
-      await _loadMoveFolders()
+    if (trimmed === root || trimmed.startsWith(root + '/')) {
+      await _openMoveFolder(cat.key, trimmed.slice(root.length + 1), trimmed)
       return
     }
   }
   // Pas de catégorie correspondante — on accepte tel quel.
-  moveSelectedPath.value = trimmed
+  _choose(trimmed)
 }
 
 // Saisie manuelle d'un chemin absolu : on tente de naviguer dessus
@@ -171,61 +169,26 @@ async function _loadMoveFolders() {
   moveFolders.value = folders
   moveLoading.value = false
 }
-export async function moveChangeCat(key) {
-  moveCat.value = key
-  movePath.value = ''
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export async function moveEnterFolder(path, name) {
-  movePath.value = path ? `${path}/${name}` : name
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export async function moveNavTo(idx) {
-  movePath.value = moveBreadcrumbs.value.slice(0, idx + 1).join('/')
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export async function moveNavRoot() {
-  movePath.value = ''
-  moveSelectedPath.value = null
-  moveSearchQ.value = ''
-  await _loadMoveFolders()
-}
-export function movePickFolder(pathOrAbsolute, name) {
-  if (pathOrAbsolute && pathOrAbsolute.startsWith('/')) moveSelectedPath.value = pathOrAbsolute
-  else moveSelectedPath.value = pathOrAbsolute ? `${pathOrAbsolute}/${name}` : name
-}
-export async function movePickCurrent() {
-  const cat = moveCat.value
-  const sub = movePath.value
-  const path = await _resolveMoveAbsolutePath()
-  // Another folder opened meanwhile is not the one picked.
-  if (moveCat.value === cat && movePath.value === sub) moveSelectedPath.value = path
-}
+export const moveChangeCat = key => _openMoveFolder(key, '')
+export const moveEnterFolder = (path, name) =>
+  _openMoveFolder(moveCat.value, path ? `${path}/${name}` : name)
+export const moveNavTo = idx =>
+  _openMoveFolder(moveCat.value, moveBreadcrumbs.value.slice(0, idx + 1).join('/'))
+export const moveNavRoot = () => _openMoveFolder(moveCat.value, '')
+export const movePickFolder = _choose
+export const movePickCurrent = () => _choose(openedMovePath.value)
 export function closeMoveModal() {
   modalMoveShow.value = false
   moveSources.value = []
+  _choose(null)
 }
 
-// Absolute path of the folder the move modal shows when called: where "Drop
-// here" and the in-modal "create folder" action land.
-async function _resolveMoveAbsolutePath() {
-  const cat = CATS.value.find(c => c.key === moveCat.value)
-  const sub = movePath.value
-  let root = cat?.path ?? ''
-  try {
-    root = (await apiGet(`/api/media/rootpath/${moveCat.value}`))?.path ?? root
-  } catch {
-    /* silent: the tab's own path is the same one */
-  }
-  root = root.replace(/\/$/, '')
-  return root && sub ? `${root}/${sub}` : root
-}
+// Absolute path of the folder the move modal shows: where "Drop here" and the
+// in-modal "create folder" action land.
+export const openedMovePath = computed(() => {
+  const root = CATS.value.find(c => c.key === moveCat.value)?.path.replace(/\/$/, '') ?? ''
+  return root && movePath.value ? `${root}/${movePath.value}` : root
+})
 
 // Create a folder at the location currently navigated in the move modal,
 // then refresh the listing and auto-select the new folder as destination so
@@ -240,11 +203,12 @@ export async function createMoveFolder(rawName) {
     showToast(_t('mediaManager.folderAlreadyExists', { name }), TOAST_TYPE.ERR)
     return false
   }
-  const parentPath = await _resolveMoveAbsolutePath()
+  const parentPath = openedMovePath.value
   if (!parentPath) {
     showToast(mediaManagerErrorMessage(), TOAST_TYPE.ERR)
     return false
   }
+  const wanted = takeTurn('destination')
   try {
     const res = await apiFetch('/api/media/create-folders', {
       method: 'POST',
@@ -262,7 +226,7 @@ export async function createMoveFolder(rawName) {
       return false
     }
     await _loadMoveFolders()
-    moveSelectedPath.value = entry.path || `${parentPath.replace(/\/$/, '')}/${name}`
+    if (wanted()) moveSelectedPath.value = entry.path
     showToast(_t('mediaManager.folderCreated', { name }), TOAST_TYPE.OK)
     return true
   } catch (e) {

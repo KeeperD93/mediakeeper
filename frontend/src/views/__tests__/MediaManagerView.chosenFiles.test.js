@@ -226,6 +226,44 @@ describe('MediaManagerView — moving', () => {
     expect(moved()).toEqual([['move-overwrite', '/media/dl/S01E01.mkv', '/media/movies']])
   })
 
+  it('keeps the folder picked while another one was being created', async () => {
+    answers['files/movies'] = [folder('Drama', '/media/movies')]
+    const release = hold(answers, 'create-folders', ({ folders: [f] }) => ({
+      results: [{ success: true, path: `${f.parent_path}/${f.folder_name}` }],
+    }))
+    await click(row('S01E01.mkv').querySelector('.mm-row-move'))
+    const name = document.querySelector('.mv-card-create-input')
+    name.value = 'New folder'
+    name.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await click('.mv-card-create .mv-card-action')
+    await click('.mv-btn-ghost')
+    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
+    await click(document.querySelectorAll('.mv-cat-row')[1])
+    await click(document.querySelector('[role="button"].mv-card .mv-card-action'))
+
+    await release()
+    await click('.mv-btn-primary')
+
+    expect(moved()).toEqual([
+      ['create-folders', undefined, undefined],
+      ['move', '/media/dl/S01E02.mkv', '/media/movies/Drama'],
+    ])
+  })
+
+  it('"Drop here" means the folder shown, at once', async () => {
+    answers['files/movies'] = [folder('Drama', '/media/movies')]
+    await click(row('S01E02.mkv').querySelector('.mm-row-move'))
+    await click(document.querySelectorAll('.mv-cat-row')[1])
+    await click('[role="button"].mv-card')
+
+    document.querySelector('.mv-card-here').click()
+
+    expect(state.moveSelectedPath.value).toBe('/media/movies/Drama')
+    await flushPromises()
+    expect(document.querySelector('.mv-card.selected').className).toContain('mv-card-here')
+  })
+
   it('shows the folders of the tab opened last in the move window', async () => {
     const releaseMovies = hold(answers, 'files/movies', [folder('Movie Folder', '/media/movies')])
     await click(row('S01E02.mkv').querySelector('.mm-row-move'))
