@@ -10,7 +10,14 @@ from sqlalchemy import select
 
 from models.healthcheck import HealthCheckResult
 from models.playback_stats import PlaybackSession
-from tests._stats_recreated_helpers import RUNTIME, _client, _episode, _movie, _run, _title
+from tests._stats_recreated_helpers import (
+    RUNTIME,
+    _client,
+    _episode,
+    _movie,
+    _run,
+    _title,
+)
 
 pytestmark = pytest.mark.asyncio
 
