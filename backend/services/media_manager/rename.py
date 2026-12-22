@@ -2,13 +2,12 @@
 import logging
 from pathlib import Path
 
-from services.path_config import holds_backup_dir
-
 from ._claims import claim, in_use, is_claimed
 from ._io import MoveStopped, _is_link, _name_taken, _remove_emptied
 from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
+    _must_stay,
     _sanitize_name,
     _validate_name,
     _validate_path,
@@ -133,7 +132,7 @@ async def _merge_folder_into(src_path: str, dest_path: str, claimed: tuple[Path,
 async def apply_rename(old_path: str, new_name: str) -> dict:
     """Rename a file, a folder or a link; a folder joins the one that has the name already."""
     src = _entry_within_media_roots(old_path)
-    if src is None or holds_backup_dir(src):
+    if src is None or _must_stay(src):
         logger.error("[RENAME] Containment rejected: old=%s", old_path)
         return {"error": "path_not_allowed"}
 

@@ -34,10 +34,10 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
-- Media Manager — a failed replacement or move leaves the old file and the original intact.
+- Media Manager — an interrupted replacement or move no longer loses a file.
 - Media Manager — an item being moved can no longer be renamed, replaced or deleted.
 - Media Manager — deleting, moving or renaming a shortcut no longer touches the original.
-- Media Manager — the whole media folder or the one with the backups can no longer be deleted.
+- Media Manager — a whole tab or the folder of the backups can no longer be deleted, moved or renamed.
 - Media Manager — confirming a deletion only deletes the chosen files.
 - Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.

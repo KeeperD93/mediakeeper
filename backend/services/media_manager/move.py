@@ -2,13 +2,12 @@
 import logging
 from pathlib import Path
 
-from services.path_config import holds_backup_dir
-
 from ._claims import claim, in_use, is_claimed
 from ._io import MoveStopped, _force_delete, _is_link, _name_taken
 from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
+    _must_stay,
     _validate_name,
 )
 from ._transfer import _fast_move
@@ -20,7 +19,7 @@ logger = logging.getLogger("mediakeeper.media_manager")
 async def delete_file(path: str) -> dict:
     """Delete a file, a folder with all it holds, or a link and nothing else."""
     target = _entry_within_media_roots(path)
-    if target is None or holds_backup_dir(target):
+    if target is None or _must_stay(target):
         return {"error": "path_not_allowed"}
 
     if not _name_taken(target):
@@ -137,7 +136,7 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
     logger.info("[%s] %r → %r", tag, src_path, dest_folder)
     src = _entry_within_media_roots(src_path)
     dest = _ensure_within_media_roots(dest_folder)
-    if src is None or dest is None or holds_backup_dir(src):
+    if src is None or dest is None or _must_stay(src):
         logger.warning("[%s] Containment rejected: src=%r dest=%r", tag, src_path, dest_folder)
         return {"error": "path_not_allowed"}
 

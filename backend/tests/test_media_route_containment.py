@@ -112,6 +112,21 @@ async def test_a_media_folder_itself_is_never_moved_nor_deleted(authed_client, r
 
 
 @_ROUTES
+@pytest.mark.parametrize("folder", ["Movies/Kids", "Movies"])
+async def test_a_tab_kept_inside_another_is_left_alone(authed_client, root, reached, route, folder):
+    """The tab itself, or a folder it would go with."""
+    write_file(root / "Movies" / "Kids" / "Test Movie.mkv", "movie")
+    media_manager.categories._categories_cache.append(
+        {"key": "kids", "label": "Kids", "path": str(root / "Movies" / "Kids")},
+    )
+
+    response = await _send(authed_client, route, str(root / folder), root)
+
+    assert (response.status_code, response.json()) == (200, {"error": "path_not_allowed"})
+    assert reached == []
+
+
+@_ROUTES
 async def test_a_folder_holding_the_backups_is_left_alone(authed_client, root, reached, monkeypatch, route):
     """They are hidden from the list: the folder may even look empty."""
     monkeypatch.setenv("BACKUP_PATH", str(root / "Movies" / "apps" / "backups"))
