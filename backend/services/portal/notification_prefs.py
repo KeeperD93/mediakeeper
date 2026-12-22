@@ -132,13 +132,15 @@ async def _ensure_row(db: AsyncSession, user_id: int) -> None:
         logger.debug("[NOTIF_PREFS] account %s already holds its row", user_id)
 
 
-async def _locked_row(db: AsyncSession, user_id: int) -> UserNotificationSettings:
-    """This account's row, held for the length of the transaction.
+async def hold_row(db: AsyncSession, user_id: int) -> UserNotificationSettings:
+    """This account's row, given to it if need be and held for the length of the
+    transaction.
 
     populate_existing: the row may already be loaded in this session, and the
     lock alone would leave its older choices in place to be written back over
     whatever the other tab just saved.
     """
+    await _ensure_row(db, user_id)
     return (
         await db.execute(
             select(UserNotificationSettings)
@@ -157,8 +159,7 @@ async def save_choices(db: AsyncSession, user_id: int, wanted: dict[str, bool]) 
     body does not name keep the state they had. The caller is the one that
     refuses a line this reader may not set (``unsettable``).
     """
-    await _ensure_row(db, user_id)
-    row = await _locked_row(db, user_id)
+    row = await hold_row(db, user_id)
     merged = dict(row.situations or {})
     for kind, situation in SITUATIONS.items():
         if kind not in wanted:

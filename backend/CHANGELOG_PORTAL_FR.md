@@ -31,6 +31,8 @@ utilisateurs.
 - Notifications — choisis ce qui te prévient, dans Paramètres ou à la première connexion.
 - Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
+- Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
+- Données personnelles — l'export inclut tes choix de notifications.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher.

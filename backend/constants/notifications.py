@@ -14,6 +14,7 @@ from typing import Final
 __all__ = [
     "ANNOUNCED_VERSION_SETTING",
     "ANNOUNCEMENT_MARKS",
+    "CROSSING",
     "DUPLICATES_KNOWN_SETTING",
     "FAMILY_ACCOUNT",
     "FAMILY_CHAT",
@@ -190,6 +191,9 @@ class Situation:
     ``staff_only`` line is listed for an administrator or a moderator alone,
     an ``admin_only`` one for an administrator, a ``backoffice_only`` one for an
     administrator let into the backoffice: nobody else ever receives it.
+
+    A ``crosses`` one cannot wait: it goes to the phones at once, through the quiet
+    hours and past the daily summary.
     """
 
     family: str
@@ -198,6 +202,7 @@ class Situation:
     staff_only: bool = False
     admin_only: bool = False
     backoffice_only: bool = False
+    crosses: bool = False
 
 
 # Every situation a member can be told about today, in the order they read.
@@ -215,7 +220,8 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_MODIFIED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_CANCELLED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
-    NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES),
+    # The start is a quarter of an hour away, and they said yes to it.
+    NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES, crosses=True),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
     NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
     NOTIF_CHAT_MENTION: Situation(FAMILY_CHAT),
@@ -232,12 +238,12 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_FAVORITE_GENRE_ADDED: Situation(FAMILY_LIBRARY, default_on=False),
     # Mandatory: what someone else may be doing to an account, or its end, is
     # nothing its owner should be able to miss.
-    NOTIF_NEW_DEVICE: Situation(FAMILY_ACCOUNT, mandatory=True),
-    NOTIF_SIGN_IN_REFUSED: Situation(FAMILY_ACCOUNT, mandatory=True),
-    NOTIF_PASSWORD_CHANGED: Situation(FAMILY_ACCOUNT, mandatory=True),
-    NOTIF_DISPLAY_NAME_RESET: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_NEW_DEVICE: Situation(FAMILY_ACCOUNT, mandatory=True, crosses=True),
+    NOTIF_SIGN_IN_REFUSED: Situation(FAMILY_ACCOUNT, mandatory=True, crosses=True),
+    NOTIF_PASSWORD_CHANGED: Situation(FAMILY_ACCOUNT, mandatory=True, crosses=True),
+    NOTIF_DISPLAY_NAME_RESET: Situation(FAMILY_ACCOUNT, mandatory=True, crosses=True),
     NOTIF_ACCESS_ENDING: Situation(FAMILY_ACCOUNT, mandatory=True),
-    NOTIF_MAINTENANCE_STARTED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_MAINTENANCE_STARTED: Situation(FAMILY_SERVER, mandatory=True, crosses=True),
     NOTIF_NEWS_PUBLISHED: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_PORTAL_VERSION: Situation(FAMILY_SERVER),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
@@ -249,3 +255,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_HEALTH_PROBLEM: Situation(FAMILY_STAFF, backoffice_only=True),
     NOTIF_ACCOUNT_EXPIRED: Situation(FAMILY_STAFF, backoffice_only=True),
 }
+
+CROSSING: Final[frozenset[str]] = frozenset(
+    kind for kind, situation in SITUATIONS.items() if situation.crosses
+)

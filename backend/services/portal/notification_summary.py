@@ -1,0 +1,119 @@
+"""The one message a day a member may have picked in place of all the others: what the
+portal's daily digest would tell them since the last one, and what waits on their bell."""
+import logging
+from collections import Counter
+from datetime import UTC, datetime, tzinfo
+from typing import Final
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants.daily_digest import (
+    FOR_YOU_REQUEST_APPROVED,
+    FOR_YOU_REQUEST_AVAILABLE,
+    FOR_YOU_TICKET_REPLY,
+)
+from constants.notifications import (
+    CROSSING,
+    FAMILY_ORDER,
+    NOTIF_PORTAL_VERSION,
+    NOTIF_REQUEST_APPROVED,
+    NOTIF_REQUEST_AVAILABLE,
+    NOTIF_TICKET_REPLIED,
+    SITUATIONS,
+)
+from core.datetimes import assume_utc
+from models.portal.event import MKNotification
+from models.portal.notification_settings import UserNotificationSettings
+from models.portal.profile import UserProfile
+from services.instance_time import get_instance_zone
+from services.portal._summary_texts import ENDING, NEWS, RELEASE, summary_text
+from services.portal.daily_digest import headlines
+from services.portal.notification_prefs import allows
+from services.portal.notification_timing import due_for_summary, settle_summary
+from services.portal.push import push_to, ready_keys
+from services.settings import get_portal_default_language
+
+logger = logging.getLogger("mediakeeper.portal.notification_summary")
+
+SUMMARY_PAGE: Final[str] = "/portal?open=digest"
+
+# What a member turned off does not come back through the summary.
+_CHOICE_BEHIND: Final[dict[str, str]] = {
+    FOR_YOU_REQUEST_AVAILABLE: NOTIF_REQUEST_AVAILABLE,
+    FOR_YOU_REQUEST_APPROVED: NOTIF_REQUEST_APPROVED,
+    FOR_YOU_TICKET_REPLY: NOTIF_TICKET_REPLIED,
+}
+
+
+async def _unread(
+    db: AsyncSession, user_id: int, since: datetime,
+) -> tuple[dict[str, int], set[str]]:
+    """How many lines wait on the bell, by family as the settings list them, and the kinds
+    of those written since ``since``."""
+    rows = (await db.execute(
+        select(
+            MKNotification.type, func.count(MKNotification.id), func.max(MKNotification.created_at),
+        )
+        .where(MKNotification.user_id == user_id, MKNotification.read.is_(False))
+        .group_by(MKNotification.type)
+    )).all()
+    counted: Counter[str] = Counter()
+    for kind, count, _ in rows:
+        if kind in SITUATIONS:
+            counted[SITUATIONS[kind].family] += count
+    fresh = {kind for kind, _, last in rows if assume_utc(last) >= since}
+    return {family: counted[family] for family in FAMILY_ORDER if family in counted}, fresh
+
+
+async def _write(
+    db: AsyncSession, user_id: int, *, now: datetime, zone: tzinfo, since: datetime,
+) -> dict[str, str] | None:
+    """This member's summary, or ``None`` when nothing is new: no line of the bell came
+    since the last one, still unread and not told on the phone at once."""
+    unread, fresh = await _unread(db, user_id, since)
+    if not fresh - CROSSING:
+        return None
+    profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+    choices = await db.scalar(
+        select(UserNotificationSettings.situations).where(UserNotificationSettings.user_id == user_id)
+    )
+    told = await headlines(
+        db, profile, now=now, zone=zone, since=since, news_limit=None, for_you_limit=None,
+    )
+    counts = Counter(
+        item["kind"] for item in told["for_you"] if allows(_CHOICE_BEHIND[item["kind"]], choices)
+    )
+    counts[NEWS] = sum(item["is_new"] for item in told["news"])
+    # From the bell, not from the digest, which repeats it until its page is opened.
+    counts[RELEASE] = int(NOTIF_PORTAL_VERSION in fresh)
+    if told["expiry"]:
+        counts[ENDING] = max(told["expiry"]["days_left"], 1)
+    title, body = summary_text(
+        profile.language or await get_portal_default_language(db), counts, unread,
+    )
+    return {"title": title, "body": body, "url": SUMMARY_PAGE}
+
+
+async def send_due_summaries(db: AsyncSession) -> int:
+    """Send theirs to the members whose hour has come: once a day at most, and nothing to
+    whom nothing happened."""
+    now = datetime.now(UTC)
+    zone = await get_instance_zone(db)
+    due = await due_for_summary(db, now, zone)
+    if not due or await ready_keys(db) is None:
+        return 0
+    messages: dict[int, dict[str, str]] = {}
+    for user_id in due:
+        try:
+            since = await settle_summary(db, user_id, now, zone)
+            message = await _write(db, user_id, now=now, zone=zone, since=since) if since else None
+        except Exception as exc:
+            # One member's trouble must not cost the others their summary.
+            logger.error("[SUMMARY] None for user %s: %s", user_id, exc)
+            await db.rollback()
+            continue
+        if message:
+            messages[user_id] = message
+    await push_to(messages)
+    return len(messages)

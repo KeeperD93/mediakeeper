@@ -157,9 +157,11 @@ async def upcoming_events(db: AsyncSession, user_id: int) -> list[dict]:
     return out
 
 
-async def latest_news(db: AsyncSession, user_id: int) -> list[dict]:
+async def latest_news(
+    db: AsyncSession, user_id: int, limit: int | None = NEWS_LIMIT,
+) -> list[dict]:
     try:
-        return await list_news_for_user(db, user_id, limit=NEWS_LIMIT)
+        return await list_news_for_user(db, user_id, limit=limit)
     except Exception as e:  # noqa: BLE001
         logger.debug("[DIGEST] news failed: %s", e)
         return []

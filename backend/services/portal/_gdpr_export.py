@@ -49,13 +49,15 @@ Excluded on purpose:
 Not in this archive yet (ask the operator of this instance if you need them):
   - support tickets and their replies, feedback reports, chat reports
   - XP history, seasonal progress, request quotas, notifications
-  - what you chose to be told about, and what you turned off
+  - which messages wait a few minutes to reach your phone together
   - the devices you turned notifications on for
   - playback history
   - events with their invitations and messages, watch parties you hosted
   - list contributions and history, rating likes, news read, alerts seen
   - chat mutes, admin actions on your account, blocks on your name
 
+user_notification_settings.json holds what you turned on or off, by situation, and
+your quiet hours and daily summary, on the clock of this instance.
 account_sign_ins.json lists the names and devices you signed in with.
 security_attempts.json lists your successful sign-ins and password changes.
 It is matched by name: sign-ins made under another name on the media server

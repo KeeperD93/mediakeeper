@@ -23,6 +23,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
+- Planificateur — tâche « Résumé du jour des notifications », envoyé à l'heure choisie par chaque membre.
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
 - Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.

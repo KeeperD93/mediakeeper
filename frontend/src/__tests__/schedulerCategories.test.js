@@ -24,6 +24,7 @@ describe('schedulerCategories', () => {
     expect(categoryForTaskKey('progress_notifications')).toBe('portal')
     expect(categoryForTaskKey('library_notifications')).toBe('portal')
     expect(categoryForTaskKey('event_room_opening')).toBe('portal')
+    expect(categoryForTaskKey('notification_summary')).toBe('portal')
     expect(categoryForTaskKey('portal_announcements')).toBe('portal')
     expect(categoryForTaskKey('expire_users')).toBe('users')
     expect(categoryForTaskKey('backup_auto')).toBe('system')

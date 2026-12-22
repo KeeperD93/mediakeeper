@@ -3,7 +3,7 @@ its README stays true: every table bound to an account is exported or owned up t
 import io
 import json
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 import httpx
 import pytest
@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from models.base import Base
 from models.portal.account_sign_in import AccountSignIn
+from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from models.security import SecurityAttempt
 from services.portal.admin_users_lifecycle import soft_delete_user
@@ -34,6 +35,7 @@ TABLES_EXPORTED = {
     "user_achievements", "release_reminders", "chat_messages", "media_requests", "watch_party_participants",
     "account_sign_ins",
     "adult_mark_reports",
+    "user_notification_settings",
 }
 TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",
@@ -44,10 +46,8 @@ TABLES_NOT_EXPORTED_YET = {
     # encrypt what we send it. The person reads their devices in their own
     # settings, which is more use than those keys in a downloadable file.
     "push_subscriptions",
-    # Held back with the notifications themselves: choices about rows that are
-    # not exported would say little on their own, and the person reads and
-    # changes them in their own settings.
-    "user_notification_settings",
+    # Until when a message waits, and the numbers of bell lines not exported either.
+    "push_windows",
 }
 # Only ever point at the admin who acted, never at the person the row is about.
 TABLES_NAMING_THE_ADMIN = {
@@ -145,6 +145,31 @@ async def test_the_devices_an_account_signed_in_with_are_exported(db_session):
     [row] = out["account_sign_ins"]
     assert (row["name"], row["device"]) == ("member-a", "TestBrowser on TestOS")
     assert datetime.fromisoformat(row["first_seen_at"]).date() == seen.date()
+
+
+@pytest.mark.asyncio
+async def test_what_a_member_asked_of_their_notifications_is_exported(db_session):
+    user = await add_member(db_session)
+    exported = (await _collect_full_user_data(
+        db_session, user, await _profile(db_session, user)
+    ))["user_notification_settings"]
+    assert exported is None
+
+    db_session.add(UserNotificationSettings(
+        user_id=user.id, situations={"level_up": False}, quiet_enabled=True, quiet_from=time(22, 30),
+    ))
+    await db_session.commit()
+    exported = (await _collect_full_user_data(
+        db_session, user, await _profile(db_session, user)
+    ))["user_notification_settings"]
+
+    assert set(exported) == set(UserNotificationSettings.__table__.columns.keys()) - {
+        "id", "user_id", "created_at",
+    }
+    assert exported["situations"] == {"level_up": False}
+    assert (exported["quiet_enabled"], exported["quiet_from"]) == (True, "22:30:00")
+    assert (exported["summary_enabled"], exported["summary_from"]) == (False, None)
+    json.dumps(exported)
 
 
 async def _export_of(client, db_session, name) -> zipfile.ZipFile:

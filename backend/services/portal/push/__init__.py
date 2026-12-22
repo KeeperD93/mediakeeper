@@ -4,7 +4,9 @@ Modules group the chain by responsibility: ``_crypto`` holds the two standards,
 ``_keys`` the instance's pair, ``_store`` the rows, ``_wordings`` what is said,
 ``_destinations`` the page it opens and until when, ``_messages`` one message made
 from both, ``_send`` the request itself, ``_lanes`` how many of them run at once,
-``_dispatch`` the bell's own graft point.
+``_audience`` who a batch reaches, ``_rules`` what may leave and when, ``_windows``
+what waits to leave as one, ``_grouped`` the message it leaves as, ``_dispatch`` the
+bell's own graft point.
 """
 from services.portal.push._crypto import (
     InvalidSubscription,
@@ -15,7 +17,12 @@ from services.portal.push._crypto import (
     seal,
     vapid_authorization,
 )
-from services.portal.push._dispatch import queue_for_devices, ready_keys
+from services.portal.push._dispatch import (
+    close_windows,
+    push_to,
+    queue_for_devices,
+    ready_keys,
+)
 from services.portal.push._keys import VapidKeys, account_mark, ensure_keys, read_keys
 from services.portal.push._label import device_label
 from services.portal.push._lanes import place_for
@@ -39,6 +46,7 @@ __all__ = [
     "account_mark",
     "b64url_decode",
     "b64url_encode",
+    "close_windows",
     "device_label",
     "devices_of",
     "encrypt_payload",
@@ -50,6 +58,7 @@ __all__ = [
     "holds_device",
     "message_for",
     "place_for",
+    "push_to",
     "queue_for_devices",
     "read_keys",
     "ready_keys",

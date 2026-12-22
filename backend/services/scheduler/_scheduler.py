@@ -28,6 +28,7 @@ class Scheduler:
     # reminder held behind a long scan would come after the start.
     _LIGHTWEIGHT_TASKS = {
         "notifications", "log_cleanup", "event_room_opening", "portal_announcements",
+        "notification_summary",
     }
 
     # Retry delays after a failed run: one step per consecutive failure,

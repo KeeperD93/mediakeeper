@@ -23,6 +23,7 @@ This section intentionally has no date so it is not shown to users.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
+- Scheduler — "Daily notification summary" task, sent at the hour each member picked.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
 - Moderation — handling a member's report (feedback, chat message) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
