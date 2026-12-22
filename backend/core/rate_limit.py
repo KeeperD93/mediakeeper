@@ -115,7 +115,7 @@ class GeneralRateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         # A route also answers with a line feed after its path, and calls are counted
         # by path: left in place, it would double every limit, sign-in included.
-        request.scope["path"] = path = request.scope["path"].removesuffix("\n")
+        request.scope["path"] = path = request.scope["path"].rstrip("\n")
         if len(path) > _MAX_PATH_CHARS:
             return JSONResponse({"detail": "uri_too_long"}, status_code=414)
         endpoint = _find_endpoint(request)

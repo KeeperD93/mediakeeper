@@ -156,7 +156,7 @@ async def test_the_121st_call_is_refused(client, path):
 async def test_another_spelling_of_the_path_does_not_start_a_new_count(client, method, path, allowed):
     for _ in range(allowed):
         assert (await client.request(method, path)).status_code != 429
-    for spelling in (path + "%0A", path.replace("api", "%61pi"), path + "?again=1"):
+    for spelling in (path + "%0A", path + "%0A%0A", path.replace("api", "%61pi"), path + "?again=1"):
         assert (await client.request(method, spelling)).status_code == 429
 
 
