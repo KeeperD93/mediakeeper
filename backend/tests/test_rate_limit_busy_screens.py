@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import pytest
 
 from core.rate_limit import limiter
+from core.security import create_access_token
 from models.portal.event import MKEvent, MKEventInvitation
 from tests._media_helpers import single_media_root
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
@@ -77,3 +78,36 @@ async def test_a_family_shares_a_cinema_room_behind_one_address(client, db_sessi
     assert {await ask(viewer) for _ in range(35) for viewer in viewers} == {200}
     # One member alone is still held to 120.
     assert [await ask(viewers[0]) for _ in range(120 - 35 + 1)].index(429) == 120 - 35
+
+
+@pytest.mark.asyncio
+async def test_a_family_chats_with_the_panel_open_behind_one_address(client, db_session):
+    """The panel reports each message it shows as read."""
+    names = ("alice", "bob", "carol", "dave", "erin")
+    for name in names:
+        await make_portal_user(db_session, username=name)
+
+    async def read(name: str) -> int:
+        client.cookies.set(PORTAL_COOKIE, portal_token(name))
+        return (await client.post("/api/portal/chat/mark-read", json={"up_to": 1})).status_code
+
+    assert {await read(name) for _ in range(30) for name in names} == {200}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "cookie"), [
+    ("GET", "/api/auth/me", "mk_token"),
+    ("POST", "/api/auth/refresh", "mk_token"),
+    ("GET", "/api/portal/auth/me", PORTAL_COOKIE),
+])
+async def test_a_stranger_cannot_use_up_the_session_checks_of_a_neighbour(
+    client, db_session, method, path, cookie,
+):
+    """Refused there, a signed-in visitor is sent to the sign-in page."""
+    await make_portal_user(db_session, username="admin", role="admin")
+    strangers = [(await client.request(method, path)).status_code for _ in range(121)]
+    assert strangers.index(429) == 120
+
+    scope = "portal" if cookie == PORTAL_COOKIE else "admin"
+    client.cookies.set(cookie, create_access_token({"sub": "admin", "scope": scope}))
+    assert (await client.request(method, path)).status_code == 200

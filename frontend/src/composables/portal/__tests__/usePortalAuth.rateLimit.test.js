@@ -31,6 +31,25 @@ describe('usePortalAuth — rate limit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     h.onScreen.value = []
+    usePortalAuth().clearPortalAuth()
+  })
+
+  it('keeps a signed-in member signed in', async () => {
+    const auth = usePortalAuth()
+    auth.setPortalAuth({ username: 'alice' })
+    h.fetchApiResponse.mockResolvedValue(answer429({ error: 'Rate limit exceeded' }))
+
+    expect(await auth.checkPortalAuth()).toBe(true)
+    expect(auth.profile.value).toEqual({ username: 'alice' })
+  })
+
+  it('still signs a member out when the server refuses the session', async () => {
+    const auth = usePortalAuth()
+    auth.setPortalAuth({ username: 'alice' })
+    h.fetchApiResponse.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
+
+    expect(await auth.checkPortalAuth()).toBe(false)
+    expect(auth.profile.value).toBeNull()
   })
 
   it('shows the shared toast when the server gives no reason', async () => {
