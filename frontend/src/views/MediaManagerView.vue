@@ -16,6 +16,7 @@
 <script setup>
 import { ref, provide, onMounted, onUnmounted, watch } from 'vue'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
+import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import MMCatTabs from '@/components/media-manager/MMCatTabs.vue'
 import MMFileList from '@/components/media-manager/MMFileList.vue'
 import MMTmdbPanel from '@/components/media-manager/MMTmdbPanel.vue'
@@ -76,6 +77,7 @@ function onRightScroll(scrollTop) {
 }
 
 function onKeyDown(e) {
+  if (isKeyboardTrapped()) return
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
   if (e.key === 'Delete') {
     const sel = [...checked.value]

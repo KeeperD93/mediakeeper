@@ -19,7 +19,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles, applyRenameInPlace } from './mediaManagerNavigation'
-import { resolveApiError } from './useApi'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useConfirm } from '@/composables/useConfirm'
@@ -113,22 +113,22 @@ export async function execRename() {
         applyRenameInPlace(n.path, n.name, results[0].new_path)
         ok++
       } else {
+        console.error('[mediaManagerRename.execRename] backend error', results[0]?.error)
         fileRenameStatus.value = { ...fileRenameStatus.value, [n.path]: 'error' }
         errors.push({
           oldName: n.oldName,
           newName: n.name,
           path: n.path,
-          reason: results[0]?.error || results[0]?.message || _t('common.unknownError'),
+          reason: mediaManagerErrorMessage(results[0]?.error),
         })
         errCount++
       }
     } catch (e) {
+      console.error('[mediaManagerRename.execRename] request failed', e)
       fileRenameStatus.value = { ...fileRenameStatus.value, [n.path]: 'error' }
       // A rate limit resolves to nothing (its toast says it), but each file in
       // the error list still needs a reason.
-      const reason = e?.message
-        ? resolveApiError(e.message) || _t('common.apiError.rate_limited')
-        : _t('common.networkError')
+      const reason = mediaManagerErrorMessage(e?.message) || _t('common.apiError.rate_limited')
       errors.push({ oldName: n.oldName, newName: n.name, path: n.path, reason })
       errCount++
     }

@@ -17,6 +17,11 @@ def _same_device(p1: Path, p2: Path) -> bool:
         return False
 
 
+def _name_taken(path: Path) -> bool:
+    """Whether something carries this name, a link leading nowhere included."""
+    return os.path.lexists(path)
+
+
 def _sync_move(src: str, target: str) -> None:
     """Portable move.
 

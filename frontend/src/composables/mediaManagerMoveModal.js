@@ -29,6 +29,7 @@ import {
 import { loadFiles, checkedFiles } from './mediaManagerNavigation'
 import { _checkAndMove } from './mediaManagerMove'
 import { sanitize } from './mediaManagerHelpers'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useConfirm } from '@/composables/useConfirm'
@@ -275,7 +276,7 @@ export async function createMoveFolder(rawName) {
   }
   const parentPath = await _resolveMoveAbsolutePath()
   if (!parentPath) {
-    showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+    showToast(mediaManagerErrorMessage(), TOAST_TYPE.ERR)
     return false
   }
   try {
@@ -287,7 +288,7 @@ export async function createMoveFolder(rawName) {
     const entry = data?.results?.[0] || null
     if (!entry || entry.error) {
       console.error('[mediaManagerMoveModal.createMoveFolder] backend error', entry?.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(entry?.error), TOAST_TYPE.ERR)
       return false
     }
     if (entry.already_existed) {
@@ -299,8 +300,8 @@ export async function createMoveFolder(rawName) {
     showToast(_t('mediaManager.folderCreated', { name }), TOAST_TYPE.OK)
     return true
   } catch (e) {
-    console.error('[mediaManagerMoveModal.createMoveFolder] network error', e)
-    showToast(_t('common.networkError'), TOAST_TYPE.ERR)
+    console.error('[mediaManagerMoveModal.createMoveFolder] request failed', e)
+    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
     return false
   }
 }
@@ -342,15 +343,25 @@ export async function undoMove(histIdx) {
       }).then(r => r.json())
     }),
   )
-  results.forEach(r => {
-    if (r.status === 'fulfilled' && !r.value?.error) ok++
-    else err++
+  const left = []
+  const reasons = new Set()
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled' && !r.value?.error) {
+      ok++
+      return
+    }
+    err++
+    left.push(entry.items[i])
+    reasons.add(mediaManagerErrorMessage(r.value?.error || r.reason?.message))
   })
   endProgress()
   if (ok > 0) {
-    moveHistory.value.splice(histIdx, 1)
+    // What could not go back stays in the history, to be undone later.
+    if (left.length) entry.items = left
+    else moveHistory.value.splice(histIdx, 1)
     _saveMoveHistory()
   }
+  reasons.forEach(reason => reason && showToast(reason, TOAST_TYPE.ERR, 8000))
   showToast(
     err === 0
       ? _t('mediaManager.filesRestored', { count: ok })
@@ -389,7 +400,7 @@ export async function execRenameFolder() {
     endProgress()
     if (d.error) {
       console.error('[mediaManagerMoveModal.execRenameFolder] backend error', d.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(d.error), TOAST_TYPE.ERR)
     } else {
       const parts = subPath.value.split('/')
       parts[parts.length - 1] = newName

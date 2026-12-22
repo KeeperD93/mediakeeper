@@ -22,6 +22,7 @@ import {
 } from './mediaManagerState'
 import { sanitize, detectSeasonNum } from './mediaManagerHelpers'
 import { loadFiles } from './mediaManagerNavigation'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
@@ -141,8 +142,10 @@ export async function execFolderOrganize() {
         const rfData = await rfRes.json()
         if (rfData.error) {
           console.error('[mediaManagerFolderModal] backend rename-folder error', rfData.error)
-          showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+          showToast(mediaManagerErrorMessage(rfData.error), TOAST_TYPE.ERR)
           endProgress()
+          // A merge may have moved part of the folder before stopping.
+          loadFiles()
           return
         }
         if (rfData.new_path) actualSeriesPath = rfData.new_path

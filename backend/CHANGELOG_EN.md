@@ -33,6 +33,9 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 
 ### Fixed
+- Media Manager — moving, extracting or merging never overwrites a file unasked.
+- Media Manager — confirming a deletion only deletes the chosen files.
+- Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - Player sheet — the XP history can no longer show a negative total.
@@ -74,6 +77,8 @@ This section intentionally has no date so it is not shown to users.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import: a name already taken is skipped, no more duplicate account.
+- Stacked windows — Escape only closes the top one, confirmations included.
+- Confirmations — Tab stays inside, then the keyboard returns to its place.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

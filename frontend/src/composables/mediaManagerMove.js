@@ -19,7 +19,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
-import { resolveApiError } from './useApi'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
@@ -59,7 +59,7 @@ export async function dropOnCat(destCat) {
     const rootData = await apiGet(`/api/media/rootpath/${destCat}`)
     if (rootData?.error) {
       console.error('[mediaManagerMove.dropOnCategory] backend error', rootData.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(rootData.error), TOAST_TYPE.ERR)
       return
     }
     await _checkAndMove(filesToMove, rootData.path)
@@ -104,9 +104,9 @@ export async function _checkAndMove(filesToMove, destPath) {
       return
     }
   } catch {
-    /* silent: conflict pre-check skipped, backend will still validate */
+    /* silent: the server never replaces a file the user did not agree to */
   }
-  await _execMoveFiles(filesToMove, destPath, false)
+  await _execMoveFiles(filesToMove, destPath)
 }
 
 export async function execMoveWithOverwrite(overwrite) {
@@ -115,18 +115,18 @@ export async function execMoveWithOverwrite(overwrite) {
   const dest = pendingMoveDest.value
   pendingMoveFiles.value = []
   pendingMoveDest.value = ''
+  const conflictNames = new Set(moveConflicts.value.map(c => c.name))
   if (!overwrite) {
-    const conflictNames = new Set(moveConflicts.value.map(c => c.name))
     const safeFiles = filesToMove.filter(f => !conflictNames.has(f.name))
     moveConflicts.value = []
     if (!safeFiles.length) {
       showToast(_t('mediaManager.moveCancelled'), TOAST_TYPE.WARN)
       return
     }
-    await _execMoveFiles(safeFiles, dest, false)
+    await _execMoveFiles(safeFiles, dest)
   } else {
     moveConflicts.value = []
-    await _execMoveFiles(filesToMove, dest, true)
+    await _execMoveFiles(filesToMove, dest, conflictNames)
   }
 }
 
@@ -137,12 +137,16 @@ export function cancelMoveConflict() {
   pendingMoveDest.value = ''
 }
 
-export async function _execMoveFiles(filesToMove, dest, overwrite) {
+// ``replacing`` holds the names the user agreed to replace.
+export async function _execMoveFiles(filesToMove, dest, replacing = new Set()) {
   setProgress(5)
-  const endpoint = overwrite ? '/api/media/move-overwrite' : '/api/media/move'
+  const overwrite = replacing.size > 0
+  const pending = new Set(replacing)
   const results = await Promise.allSettled(
     filesToMove.map(f =>
-      apiFetch(endpoint, {
+      // Each of them once: ``delete`` answers true the first time only, so a
+      // second file of the same name cannot replace the one just moved.
+      apiFetch(pending.delete(f.name) ? '/api/media/move-overwrite' : '/api/media/move', {
         method: 'POST',
         body: JSON.stringify({ src_path: f.path, dest_folder: dest }),
       }).then(r => r.json()),
@@ -158,9 +162,10 @@ export async function _execMoveFiles(filesToMove, dest, overwrite) {
       return
     }
     failed++
-    // A rate limit's own toast already says it: its reason resolves to nothing.
     const code = r.value?.error || r.reason?.message
-    const reason = code ? resolveApiError(code) : _t('common.unknownError')
+    console.error('[mediaManagerMove.execMoveFiles] move failed', code)
+    // A rate limit's own toast already says it: its reason resolves to nothing.
+    const reason = mediaManagerErrorMessage(code)
     if (reason) errors.push(`${filesToMove[i]?.name || '?'} : ${reason}`)
   })
   if (ok > 0) _recordMoveHistory(filesToMove, dest, results)

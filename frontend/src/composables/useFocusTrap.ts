@@ -18,6 +18,15 @@ const FOCUSABLE_SELECTOR = [
   '[contenteditable="true"]',
 ].join(',')
 
+// Open traps, the last opened on top. It alone answers the keyboard: a key pressed
+// in a window opened above another must not act on both.
+const openTraps: Array<(event: KeyboardEvent) => void> = []
+
+/** Whether a window holds the keyboard: a page's own shortcuts wait until it closes. */
+export function isKeyboardTrapped(): boolean {
+  return openTraps.length > 0
+}
+
 function isVisible(el: HTMLElement): boolean {
   if (el.hidden) return false
   const win = el.ownerDocument.defaultView
@@ -42,6 +51,7 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
   let listenerAttached = false
 
   function onKeydown(event: KeyboardEvent): void {
+    if (openTraps.at(-1) !== onKeydown) return
     const container = options.containerRef.value
     if (!container) return
     if (
@@ -52,7 +62,11 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
       !event.shiftKey
     ) {
       event.preventDefault()
-      options.onEscape?.()
+      if (options.onEscape) {
+        // Spent here: the page underneath may listen for Escape on the document.
+        event.stopPropagation()
+        options.onEscape()
+      }
       return
     }
     if (event.key !== 'Tab') return
@@ -83,12 +97,14 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
   function attach(): void {
     if (listenerAttached) return
     document.addEventListener('keydown', onKeydown, true)
+    openTraps.push(onKeydown)
     listenerAttached = true
   }
 
   function detach(): void {
     if (!listenerAttached) return
     document.removeEventListener('keydown', onKeydown, true)
+    openTraps.splice(openTraps.indexOf(onKeydown), 1)
     listenerAttached = false
   }
 

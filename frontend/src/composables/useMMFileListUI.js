@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { useRectLasso } from '@/composables/useRectLasso'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useMediaManager } from '@/composables/useMediaManager'
+import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import { rootZoom } from '@/utils/zoom'
 
 /**
@@ -132,7 +133,7 @@ export function useMMFileListUI({ fileListRef, filtered, checked }) {
       const data = await res.json()
       if (data.error) {
         console.error('[useMMFileListUI.submitInlineRename] backend error', data.error)
-        showToast(t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+        showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       } else {
         showToast(t('mediaManager.renamed', { name: newName }), TOAST_TYPE.OK)
         applyRenameInPlace(file.path, newName, data.new_path)

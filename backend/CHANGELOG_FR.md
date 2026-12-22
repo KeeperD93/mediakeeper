@@ -33,6 +33,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 
 ### Fixed
+- Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
+- Gestionnaire — confirmer une suppression n'efface que les fichiers choisis.
+- Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
@@ -74,6 +77,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
+- Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
+- Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

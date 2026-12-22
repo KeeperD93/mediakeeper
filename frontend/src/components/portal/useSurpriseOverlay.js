@@ -153,13 +153,8 @@ export function useSurpriseOverlay(emit) {
     emit('close')
   }
 
-  function onKey(e) {
-    if (e.key === 'Escape') close()
-  }
-
   onMounted(() => {
     loadPool()
-    document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     nextTick(() => {
       recalcCellSize()
@@ -171,7 +166,6 @@ export function useSurpriseOverlay(emit) {
   })
 
   onBeforeUnmount(() => {
-    document.removeEventListener('keydown', onKey)
     document.body.style.overflow = ''
     resizeObs?.disconnect()
   })

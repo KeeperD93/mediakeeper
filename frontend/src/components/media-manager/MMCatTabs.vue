@@ -176,6 +176,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'v
 import { useI18n } from 'vue-i18n'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
 import { useApi } from '@/composables/useApi'
+import { mediaManagerErrorMessage } from '@/composables/mediaManagerErrors'
 import { rootZoom } from '@/utils/zoom'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import {
@@ -302,7 +303,7 @@ async function loadBrowseDirs(path) {
   try {
     const data = await apiGet(`/api/media/browse-dirs?path=${encodeURIComponent(path)}`)
     if (data?.error) {
-      browseError.value = data.error
+      browseError.value = mediaManagerErrorMessage(data.error)
       browseDirs.value = []
     } else {
       browseDirs.value = data?.dirs || []
