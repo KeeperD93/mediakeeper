@@ -48,6 +48,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes or lengths are pointed out, the rules leave them alone.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
+- Duplicates and track removal — a file being moved or renamed is no longer touched.
 - Subtitles — replacing or deleting a subtitle file asks first.
 - Subtitles — a film no longer lists the subtitle files of another title.
 - Subtitles — a download out of step shows its warning and correction again.

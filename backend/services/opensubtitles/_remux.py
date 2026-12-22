@@ -10,6 +10,8 @@ import shutil
 import uuid
 from pathlib import Path
 
+from services.media_manager._claims import claim, in_use
+
 from ._constants import logger
 from ._ffmpeg import RemuxError, copy_without, probe_streams
 from ._matroska import lost_by_ffmpeg
@@ -21,9 +23,6 @@ from .rollback_retention import purge_rollback_artifacts
 # living alongside the source on the same filesystem; the margin absorbs
 # small container overhead and FFmpeg muxer growth.
 _REMUX_DISK_MARGIN_BYTES = 64 * 1024 * 1024
-
-# The files being remuxed: a second remux would work on a file about to be replaced.
-_in_progress: set[Path] = set()
 
 
 def _cleanup_path(path: Path) -> None:
@@ -129,18 +128,17 @@ async def _safe_remux(
     and ``rollback_path`` points at the copy of the original, kept beside it.
     On failure ``error`` is a short technical code and nothing is left behind.
     """
-    if source in _in_progress:
+    # Another removal, a move, a rename or a deletion works on this file or its folder.
+    if in_use(source):
         return "file_busy", None
-    _in_progress.add(source)
-    try:
-        return None, await _remux(source, streams, file_size)
-    except RemuxError as exc:
-        return exc.code, None
-    except Exception:  # noqa: BLE001 -- last resort, the source was not replaced
-        logger.exception("[opensubtitles] Remux unexpected error for %s", source)
-        return "remux_error", None
-    finally:
-        _in_progress.discard(source)
+    with claim(source):
+        try:
+            return None, await _remux(source, streams, file_size)
+        except RemuxError as exc:
+            return exc.code, None
+        except Exception:  # noqa: BLE001 -- last resort, the source was not replaced
+            logger.exception("[opensubtitles] Remux unexpected error for %s", source)
+            return "remux_error", None
 
 
 async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:

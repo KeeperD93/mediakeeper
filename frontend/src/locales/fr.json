@@ -96,7 +96,7 @@
       "ffmpeg_timeout": "Timeout ffmpeg",
       "stream_changed": "La piste n'est plus celle qui était affichée : rouvrez le titre depuis la bibliothèque pour voir ses pistes actuelles.",
       "file_changed": "Le fichier a changé depuis l'affichage de ses pistes : rouvrez le titre depuis la bibliothèque.",
-      "file_busy": "Une autre suppression de piste est en cours sur ce fichier.",
+      "file_busy": "Une autre opération est en cours sur ce fichier ou son dossier : réessayez dans un instant.",
       "remux_incomplete": "Ce retrait ferait perdre autre chose que les pistes choisies (jaquette, Dolby Vision, langue régionale…).",
       "insufficient_disk_space": "Pas assez de place sur le disque : il faut deux fois la taille du fichier.",
       "backup_failed": "La copie de secours n'a pas pu être créée.",

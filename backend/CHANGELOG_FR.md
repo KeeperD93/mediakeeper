@@ -48,6 +48,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
 - Doublons — épisodes ou durées différents : signalés, les règles n'y touchent pas.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
+- Doublons et retrait de pistes — un fichier en cours de déplacement ou de renommage n'est plus touché.
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
