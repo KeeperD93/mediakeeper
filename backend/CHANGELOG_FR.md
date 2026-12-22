@@ -81,6 +81,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

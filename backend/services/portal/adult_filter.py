@@ -90,10 +90,9 @@ def _is_marked(item: dict, marked: MarkedTitles) -> bool:
     return (item.get("tmdb_id"), item.get("media_type")) in marked
 
 
-def drop_marked(items: list[dict], marked: MarkedTitles) -> list[dict]:
-    """Remove the titles confirmed by hand, for a list the other nets already went
-    through before it was kept in memory."""
-    return [it for it in items if not _is_marked(it, marked)]
+def drop_titles(items: list[dict], titles: frozenset[tuple[int, str]]) -> list[dict]:
+    """Remove these titles, for a list the automatic nets already went through."""
+    return [it for it in items if not _is_marked(it, titles)]
 
 
 def is_adult_item(

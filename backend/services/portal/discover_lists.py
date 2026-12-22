@@ -14,9 +14,8 @@ from core.database import AsyncSessionLocal, release_connection
 from core.http_client import get_external_client
 from core.ttl_cache import SourceUnavailable
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
-from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult, drop_marked
-from services.portal.adult_marks_cache import confirmed_marks
-from services.portal.discover_cache import kept_tmdb_list
+from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
+from services.portal.discover_cache import as_seen_now, kept_tmdb_list
 from services.portal.runtime_cache import resolve_runtimes
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -239,9 +238,8 @@ async def _fetch_list_params(
     db: AsyncSession, endpoint: str, page: int, extra_params: dict,
     *, include_adult: bool = False, **options,
 ) -> list[dict]:
-    """One page of a list nobody keeps in memory: ``_fetch_page``, minus the titles
-    confirmed as adult by hand when the viewer hides adult content. Empty when TMDB
-    does not answer."""
+    """One page of a list nobody keeps in memory: ``_fetch_page`` as this viewer may see
+    it. Empty when TMDB does not answer."""
     await release_connection(db)
     try:
         items = await _fetch_page(
@@ -249,15 +247,16 @@ async def _fetch_list_params(
         )
     except SourceUnavailable:
         return []
-    return items if include_adult else drop_marked(items, await confirmed_marks(db))
+    # On a session of its own: the caller may be fetching two lists at once on ``db``.
+    async with AsyncSessionLocal() as own:
+        return await as_seen_now(own, items, include_adult=include_adult)
 
 
-async def _key_and_blocked_ids() -> tuple[str, set[int]]:
+async def _tmdb_key() -> str:
     """Read on a session of its own, closed before TMDB is called: some lists fetch their
     two halves at once, and nothing should hold a connection meanwhile."""
-    from services.portal.requests_blacklist import blacklisted_tmdb_ids
     async with AsyncSessionLocal() as db:
-        return await _get_tmdb_key(db), await blacklisted_tmdb_ids(db)
+        return await _get_tmdb_key(db)
 
 
 async def _fetch_page(
@@ -271,7 +270,7 @@ async def _fetch_page(
 ) -> list[dict]:
     """
     Fetch a TMDB discover list with optional adult-content filtering.
-    The titles confirmed by hand are left in: see ``discover_cache``.
+    The titles an admin took out by hand are left in: see ``discover_cache``.
     Raises ``SourceUnavailable`` when TMDB does not answer, or answers an error.
 
     ``language`` (a viewer locale) is normalized via ``tmdb_language`` so
@@ -289,7 +288,7 @@ async def _fetch_page(
     in their Portal profile).
     """
     try:
-        api_key, blacklist = await _key_and_blocked_ids()
+        api_key = await _tmdb_key()
         client = get_external_client()
         params = {
             "language": tmdb_language(language),
@@ -310,17 +309,12 @@ async def _fetch_page(
             raise SourceUnavailable(f"tmdb_status_{res.status_code}")
         results = res.json().get("results", [])
         if include_adult:
-            out = [
-                n for r in results[:20]
-                if (n := _normalize(r)).get("poster")
-                and n.get("tmdb_id") not in blacklist
-            ]
+            out = [n for r in results[:20] if (n := _normalize(r)).get("poster")]
         else:
             out = [
                 n for r in results[:20]
                 if not r.get("adult")
                 and (n := _normalize(r)).get("poster")
-                and n.get("tmdb_id") not in blacklist
             ]
             # Single decision point for the nets TMDB's own query params
             # cannot express (explicit wording, no genre at all). Applied

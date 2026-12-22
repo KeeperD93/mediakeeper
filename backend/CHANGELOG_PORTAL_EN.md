@@ -101,7 +101,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
-- Home — during a TMDB outage, each row keeps its last list.
+- Home — during a TMDB outage, most rows keep their last list.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
