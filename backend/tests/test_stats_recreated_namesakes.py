@@ -122,3 +122,12 @@ async def test_an_episode_nothing_speaks_for_stays(db_session, play):
 
     assert out["skipped_titles"][0]["reason"] == "title_uncertain"
     assert await _history(db_session) == {"k1": ("old-1", "Test Series")}
+
+
+async def test_a_series_of_more_than_five_hundred_episodes_is_read_whole(db_session):
+    out = await _relink(
+        db_session, _episode("k1", "old-600", 1, 600), episodes=[_listed(f"new-{n}", n) for n in range(1, 601)],
+    )
+
+    assert out["applied"] is True
+    assert await _history(db_session) == {"k1": ("new-600", "Test-Series")}

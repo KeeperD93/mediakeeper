@@ -103,10 +103,10 @@ def _drop_duplicates(found: dict, duplicates: set) -> None:
 
 
 async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episodes:
-    """The series' episodes, by number and by file name."""
+    """The series' episodes, by number and by file name: all of them, however many."""
     res = await client.get(
         f"{url}/Shows/{series_id}/Episodes",
-        params={"Limit": "500", "Fields": "ParentIndexNumber,IndexNumber,RunTimeTicks,Path,MediaSources"},
+        params={"Fields": "ParentIndexNumber,IndexNumber,RunTimeTicks,Path,MediaSources"},
         headers={"X-Emby-Token": api_key},
     )
     if res.status_code != 200:

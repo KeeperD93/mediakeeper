@@ -55,7 +55,8 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
             hits = [i for i in pool if _loose(i["Name"]) == term]
             return _answer({"Items": hits})
         if "/Episodes" in endpoint:
-            return _answer({"Items": episodes})
+            limit = params.get("Limit")
+            return _answer({"Items": episodes[:int(limit) if limit else None]})
         return _answer({}, status=404)
 
     return SimpleNamespace(get=AsyncMock(side_effect=get))
