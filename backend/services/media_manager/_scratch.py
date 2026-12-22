@@ -28,7 +28,6 @@ from ._paths import _ensure_within_media_roots
 logger = logging.getLogger("mediakeeper.media_manager")
 
 _SCRATCH_NAME = re.compile(r"\.mediakeeper-[0-9a-f]{32}\.part")
-_LONGEST_NAME = 255
 
 # One note per copy under way: what a brutal stop leaves behind is found again,
 # and judged, without reading every library.
@@ -161,11 +160,20 @@ def _visible_names(target: Path, *, folder: bool, marked: bool) -> Iterator[Path
     if not marked:
         yield target
     stem, suffix = (target.name, "") if folder else (target.stem, target.suffix)
+    longest = _longest_name(target.parent)
     for n in count(1):
         mark = " (MediaKeeper)" if n == 1 else f" (MediaKeeper {n})"
-        while stem and len(os.fsencode(stem + mark + suffix)) > _LONGEST_NAME:
+        while stem and len(os.fsencode(stem + mark + suffix)) > longest:
             stem = stem[:-1]
         yield target.with_name(stem + mark + suffix)
+
+
+def _longest_name(folder: Path) -> int:
+    """How many bytes a name may have there: 143 in an encrypted folder of some NAS."""
+    try:
+        return os.pathconf(folder, "PC_NAME_MAX")
+    except (AttributeError, OSError, ValueError):  # no such question on Windows
+        return 255
 
 
 def _discard(copy: _Copy) -> None:

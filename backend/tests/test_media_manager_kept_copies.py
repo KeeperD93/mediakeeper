@@ -224,8 +224,10 @@ async def test_a_copy_that_cannot_be_kept_in_sight_is_not_erased(root, two_volum
     assert files_left(root) == {"Movies/Test Movie.mkv": "whole film"}
 
 
-async def test_a_long_name_leaves_room_for_the_mark(root, two_volumes, during_the_copy):
-    name = "é" * 120 + ".mkv"  # 244 bytes on Linux
+@pytest.mark.parametrize("longest", [255, 143])
+async def test_a_long_name_leaves_room_for_the_mark(root, two_volumes, during_the_copy, monkeypatch, longest):
+    monkeypatch.setattr(os, "pathconf", lambda _folder, _what: longest, raising=False)
+    name = "é" * (longest // 2 - 7) + ".mkv"
     movie = write_file(root / "Downloads" / name, "new")
     write_file(root / "Movies" / name, "old")
     during_the_copy(movie.unlink)
@@ -234,7 +236,7 @@ async def test_a_long_name_leaves_room_for_the_mark(root, two_volumes, during_th
 
     assert result == {"error": "copy_set_aside"}
     assert sorted(files_left(root).values()) == ["new", "old"]
-    assert all(len(kept.encode()) <= 255 for kept in os.listdir(root / "Movies"))
+    assert all(len(kept.encode()) <= longest for kept in os.listdir(root / "Movies"))
 
 
 async def test_a_source_changed_once_its_copy_is_in_place_stays(root, two_volumes, monkeypatch):
