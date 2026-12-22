@@ -60,7 +60,8 @@ async def _links(db) -> dict[str, str | None]:
 
 def _shown(result: dict) -> list[tuple]:
     return [
-        (row["username"], row["emby_user_id"], row["gone"], row["linked_to"], row["holder"] and row["holder"]["username"])
+        (row["username"], row["emby_user_id"], row["gone"], row["linked_to"],
+         ", ".join(holder["username"] for holder in row["holders"]) or None)
         for row in result["changes"]
     ]
 

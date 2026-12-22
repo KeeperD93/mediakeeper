@@ -4,6 +4,7 @@ Whoever signs in as the linked Emby user opens the account: two members in servi
 share one, and a link leaves an account only on an administrator's say.
 """
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -58,14 +59,15 @@ def _is_linked(account: Account | None, emby_user_id: str) -> bool:
 
 
 def _in_the_way(accounts: list[Account], emby_user_id: str, account: Account | None) -> dict[str, Any]:
-    """What linking this account to this Emby user meets: the member who keeps it (``holder``),
-    or the accounts that would lose it. An account already linked to it may have it for itself."""
+    """Who would lose this Emby user to this account: the members in service who keep it
+    (``holders``) until an administrator takes it from them by name, and the others
+    (``releases``). An account already linked to it may have it for itself."""
     others = others_on(accounts, emby_user_id, account)
     shared = _is_linked(account, emby_user_id)
-    holder = None if shared else next((other for other in others if other.keeps_its_link), None)
+    holders = [] if shared else [other for other in others if other.keeps_its_link]
     return {
-        "holder": holder and holder.described(),
-        "releases": [] if holder else [other.described() for other in others],
+        "holders": [other.described() for other in holders],
+        "releases": [other.described() for other in others if other not in holders],
     }
 
 
@@ -95,7 +97,7 @@ async def list_emby_accounts(db: AsyncSession, profile_id: int | None = None) ->
 
 async def _link_chosen(
     db: AsyncSession, accounts: list[Account], profile_id: int, emby_user: dict[str, Any] | None,
-    erased: frozenset[str], trace: dict[str, Any],
+    taken_from: frozenset[int], erased: frozenset[str], trace: dict[str, Any],
 ) -> str | None:
     """Make one link an administrator chose, or say why it may not be."""
     if emby_user is None:
@@ -106,7 +108,8 @@ async def _link_chosen(
     emby_user_id = emby_user["Id"]
     if refusal := link_refusal(account.profile, account.user, erased, emby_user_id, emby_user["Name"]):
         return refusal
-    if _in_the_way(accounts, emby_user_id, account)["holder"]:
+    holders = _in_the_way(accounts, emby_user_id, account)["holders"]
+    if any(holder["profile_id"] not in taken_from for holder in holders):
         return ERR_LINK_HELD
     await free_emby_user(db, accounts, emby_user_id, account, trace)
     if _is_linked(account, emby_user_id):
@@ -117,10 +120,13 @@ async def _link_chosen(
 
 
 async def link_emby_accounts(
-    db: AsyncSession, links: list[tuple[int, str]], *, admin_user_id: int | None,
-    ip: str | None = None, user_agent: str | None = None,
+    db: AsyncSession, links: list[tuple[int, str]], *, taken_from: Iterable[int] = (),
+    admin_user_id: int | None, ip: str | None = None, user_agent: str | None = None,
 ) -> dict[str, Any]:
-    """Link each account to the Emby user chosen for it. One refused leaves the others."""
+    """Link each account to the Emby user chosen for it. One refused leaves the others.
+
+    ``taken_from``: the profiles in service the administrator was told would lose theirs, and
+    be signed out. Held by anybody else by now, an Emby user stays where it is."""
     emby_users = await _emby_users(db)
     if not emby_users:
         return {"error": ERR_NO_EMBY_USERS}
@@ -133,7 +139,9 @@ async def link_emby_accounts(
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     refused = []
     for profile_id, emby_user_id in links:
-        error = await _link_chosen(db, accounts, profile_id, emby_users.get(emby_user_id), erased, trace)
+        error = await _link_chosen(
+            db, accounts, profile_id, emby_users.get(emby_user_id), frozenset(taken_from), erased, trace,
+        )
         if error:
             refused.append({"profile_id": profile_id, "error": error})
     await db.commit()
@@ -201,7 +209,7 @@ def _to_settle(
         # Ticked from the start: anything else than a reinstall may be a namesake.
         "preselected": (
             preselectable and gone and in_service(account.profile, account.user)
-            and not met["holder"] and not met["releases"]
+            and not met["holders"] and not met["releases"]
         ),
     }
 
@@ -247,16 +255,16 @@ async def sync_emby_links(
             emby_user = linked if shared else namesake
             if account.keeps_its_link and (shared or (
                 namesake and fold_account_name(linked["Name"]) != fold_account_name(user.username)
-                and not _in_the_way(accounts, namesake["Id"], account)["holder"]
+                and not _in_the_way(accounts, namesake["Id"], account)["holders"]
             )):
                 changes.append(_to_settle(accounts, account, emby_user, linked, preselectable=False))
             continue
         # On a local administrator, an id from an older version waits for a confirmation too.
         emby_user = offered.get(profile.emby_user_id) or namesake
         met = emby_user and _in_the_way(accounts, emby_user["Id"], account)
-        if not emby_user or (met["holder"] and not in_service(profile, user)):
+        if not emby_user or (met["holders"] and not in_service(profile, user)):
             counts["unmatched"] += 1
-        elif certain and not met["holder"] and not met["releases"] and name_is_enough(
+        elif certain and not met["holders"] and not met["releases"] and name_is_enough(
             profile, user, seen_changing, erased, emby_user["Id"], emby_user["Name"],
         ):
             counts.update(await give_link(db, account, emby_user, trace))

@@ -38,7 +38,7 @@
                       type="radio"
                       :name="groupName"
                       :value="account.emby_user_id"
-                      :disabled="!!account.holder || isSettled(account)"
+                      :disabled="isSettled(account)"
                     />
                     <MkAvatar
                       :src="account.avatar_url"
@@ -55,27 +55,13 @@
                         <RuUserBadge v-if="account.current" variant="info">
                           {{ $t('requestsAdmin.users.embyLink.current') }}
                         </RuUserBadge>
-                        <span v-if="account.holder">
-                          {{
-                            $t('requestsAdmin.users.embyLink.heldBy', {
-                              name: account.holder.username,
-                            })
-                          }}
-                        </span>
                       </span>
                       <span
-                        v-for="other in account.releases"
+                        v-for="{ key, other } in whoHas(account)"
                         :key="other.profile_id"
                         class="ru-import-meta"
                       >
-                        {{
-                          $t(
-                            account.current
-                              ? 'requestsAdmin.users.embyLink.sharedWith'
-                              : 'requestsAdmin.users.embyLink.linkedTo',
-                            { name: other.username },
-                          )
-                        }}
+                        {{ $t(`requestsAdmin.users.embyLink.${key}`, { name: other.username }) }}
                         <RuAccountBadges :account="other" />
                       </span>
                     </div>
@@ -92,7 +78,7 @@
             <button
               type="button"
               class="ru-btn ru-btn--primary"
-              :disabled="busy || !chosenId"
+              :disabled="busy || !chosen"
               @click="submit"
             >
               {{ $t('requestsAdmin.users.embyLink.submit') }}
@@ -105,7 +91,7 @@
 </template>
 
 <script setup>
-import { ref, toRef, watch, useId } from 'vue'
+import { computed, ref, toRef, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 import { resolveScopedError } from '@/composables/useApi'
@@ -136,6 +122,7 @@ const questionId = useId()
 const groupName = useId()
 const accounts = ref([])
 const chosenId = ref('')
+const chosen = computed(() => accounts.value.find(a => a.emby_user_id === chosenId.value))
 const loading = ref(false)
 const loadError = ref('')
 const busy = ref(false)
@@ -145,26 +132,36 @@ const closeBtnRef = ref(null)
 // Nothing to change on the current link, unless another account shares it.
 const isSettled = account => account.current && !account.releases.length
 
+/** The other accounts it opens today, or would. */
+const whoHas = ({ current, holders, releases }) => [
+  ...holders.map(other => ({ key: 'heldBy', other })),
+  ...releases.map(other => ({ key: current ? 'sharedWith' : 'linkedTo', other })),
+]
+
 const reason = code => resolveScopedError('requestsAdmin.users.errors', code, 'common.error')
+
+async function load() {
+  accounts.value = []
+  loadError.value = ''
+  loading.value = true
+  try {
+    const res = await api.fetchEmbyAccounts(props.user.id)
+    if (res.error) loadError.value = reason(res.error)
+    else accounts.value = res.items
+  } catch (e) {
+    console.error('[RuEmbyLinkModal.load]', e)
+    loadError.value = reason(e.message)
+  } finally {
+    loading.value = false
+  }
+}
 
 watch(
   () => props.open,
-  async opened => {
+  opened => {
     if (!opened) return
-    accounts.value = []
     chosenId.value = ''
-    loadError.value = ''
-    loading.value = true
-    try {
-      const res = await api.fetchEmbyAccounts(props.user.id)
-      if (res.error) loadError.value = reason(res.error)
-      else accounts.value = res.items
-    } catch (e) {
-      console.error('[RuEmbyLinkModal.load]', e)
-      loadError.value = reason(e.message)
-    } finally {
-      loading.value = false
-    }
+    load()
   },
 )
 
@@ -175,6 +172,9 @@ function consequences(account) {
     lines.push(text('administrator', { name: props.user.display_name }))
   }
   if (props.user.emby_user_id && !account.current) lines.push(text('signsOut'))
+  for (const { username } of account.holders) {
+    lines.push(text('releasesActive', { name: username }))
+  }
   for (const { username, state } of account.releases) {
     lines.push(text(state === ACCOUNT_ACTIVE ? 'releasesActive' : 'releases', { name: username }))
   }
@@ -182,7 +182,8 @@ function consequences(account) {
 }
 
 async function submit() {
-  const account = accounts.value.find(a => a.emby_user_id === chosenId.value)
+  const account = chosen.value
+  const touched = [props.user, ...account.holders, ...account.releases]
   const ok = await confirm({
     title: t('requestsAdmin.users.embyLink.title'),
     message: t('requestsAdmin.users.embyLink.confirm', {
@@ -190,18 +191,21 @@ async function submit() {
       emby: account.username,
     }),
     items: consequences(account),
-    variant: props.user.administrator ? 'danger' : 'warn',
+    variant: touched.some(who => who.administrator) ? 'danger' : 'warn',
     confirmLabel: t('requestsAdmin.users.embyLink.submit'),
   })
   if (!ok) return
   busy.value = true
   try {
-    const res = await api.linkEmbyAccounts([
-      { profile_id: props.user.id, emby_user_id: account.emby_user_id },
-    ])
+    const res = await api.linkEmbyAccounts(
+      [{ profile_id: props.user.id, emby_user_id: account.emby_user_id }],
+      account.holders.map(holder => holder.profile_id),
+    )
     const error = res.error || res.refused[0]?.error
     if (error) {
       showToast(reason(error), TOAST_TYPE.ERR)
+      // Something changed since the list was read: who has it now, perhaps.
+      await load()
       return
     }
     showToast(t('requestsAdmin.users.toasts.embyLinked'), TOAST_TYPE.OK)

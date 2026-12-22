@@ -112,6 +112,8 @@ class EmbyLink(BaseModel):
 class EmbyLinks(BaseModel):
     model_config = ConfigDict(extra="forbid")
     links: list[EmbyLink] = Field(..., min_length=1, max_length=500)
+    # The members in service the administrator agreed to take theirs from, by profile id.
+    taken_from: list[int] = Field([], max_length=500)
 
 
 @router.post("/emby/links")
@@ -125,6 +127,7 @@ async def post_emby_links(
     return await link_emby_accounts(
         db,
         [(link.profile_id, link.emby_user_id) for link in data.links],
+        taken_from=data.taken_from,
         admin_user_id=admin.id,
         ip=client_ip(request),
         user_agent=client_ua(request),

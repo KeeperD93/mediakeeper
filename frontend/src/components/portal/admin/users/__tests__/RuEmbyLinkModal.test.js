@@ -34,7 +34,7 @@ const account = (name, over = {}) => ({
   username: name,
   is_disabled: false,
   current: false,
-  holder: null,
+  holders: [],
   releases: [],
   ...over,
 })
@@ -45,7 +45,7 @@ const other = (id, name, state = 'active') => ({
   administrator: false,
 })
 const ALICE = account('alice')
-const BOB = account('bob', { holder: other(7, 'bob') })
+const BOB = account('bob', { holders: [other(7, 'bob')] })
 const CAROL = account('carol', {
   is_disabled: true,
   releases: [other(8, 'old-carol', 'never_activated')],
@@ -92,11 +92,16 @@ describe('what can be picked', () => {
     expect(submitButton().element.disabled).toBe(true)
   })
 
-  it("shows whose it is, and does not offer another member's", async () => {
+  it("shows whose it is, and an administrator's as one", async () => {
+    const erin = { ...other(9, 'erin'), administrator: true }
+    fetchEmbyAccounts.mockResolvedValue({ items: [BOB, account('erin', { holders: [erin] })] })
     await openFor()
 
-    expect(radio(BOB).element.disabled).toBe(true)
-    expect(wrapper.text()).toContain(`${TEXTS}.heldBy:{"name":"bob"}`)
+    const said = wrapper.findAll('.ru-import-row').map(row => row.text())
+    expect(said[0]).toContain(`${TEXTS}.heldBy:{"name":"bob"}`)
+    expect(said[0]).not.toContain('role.admin')
+    expect(said[1]).toContain(`${TEXTS}.heldBy:{"name":"erin"}`)
+    expect(said[1]).toContain('requestsAdmin.users.filters.role.admin')
   })
 
   it('marks the current link, with nothing to change there', async () => {
@@ -183,6 +188,33 @@ describe('what is said before linking', () => {
 
     expect(consequences()).toEqual([`${TEXTS}.opens`, `${TEXTS}.releases:{"name":"old-carol"}`])
   })
+
+  it('every member in service it is taken from, by name, and that they are signed out', async () => {
+    const shared = account('bob', {
+      holders: [other(7, 'bob'), other(9, 'robert', 'expired')],
+      releases: [other(8, 'old-bob', 'deactivated')],
+    })
+    fetchEmbyAccounts.mockResolvedValue({ items: [shared] })
+    await openFor()
+    await pick(shared)
+
+    expect(consequences()).toEqual([
+      `${TEXTS}.opens`,
+      `${TEXTS}.releasesActive:{"name":"bob"}`,
+      `${TEXTS}.releasesActive:{"name":"robert"}`,
+      `${TEXTS}.releases:{"name":"old-bob"}`,
+    ])
+    expect(confirm.mock.calls[0][0].variant).toBe('warn')
+  })
+
+  it.each(['holders', 'releases'])('that it is taken from an administrator (%s)', async place => {
+    const theirs = account('erin', { [place]: [{ ...other(9, 'erin'), administrator: true }] })
+    fetchEmbyAccounts.mockResolvedValue({ items: [theirs] })
+    await openFor()
+    await pick(theirs)
+
+    expect(confirm.mock.calls[0][0].variant).toBe('danger')
+  })
 })
 
 describe('linking', () => {
@@ -190,20 +222,56 @@ describe('linking', () => {
     await openFor()
     await pick(ALICE)
 
-    expect(linkEmbyAccounts).toHaveBeenCalledExactlyOnceWith([
-      { profile_id: 42, emby_user_id: 'emby-alice' },
-    ])
+    expect(linkEmbyAccounts).toHaveBeenCalledExactlyOnceWith(
+      [{ profile_id: 42, emby_user_id: 'emby-alice' }],
+      [],
+    )
     expect(showToast).toHaveBeenCalledWith('requestsAdmin.users.toasts.embyLinked', 'ok')
     expect(wrapper.emitted('linked')).toHaveLength(1)
   })
 
-  it('does nothing when the administrator says no', async () => {
+  it.each([
+    ['a free one', ALICE],
+    ["another member's", BOB],
+  ])('does nothing when the administrator says no to %s', async (_case, account) => {
     confirm.mockResolvedValue(false)
     await openFor()
-    await pick(ALICE)
+    await pick(account)
 
     expect(linkEmbyAccounts).not.toHaveBeenCalled()
     expect(wrapper.emitted('linked')).toBeUndefined()
+  })
+
+  it('takes it from the members named, and from nobody else', async () => {
+    await openFor()
+    await pick(BOB)
+
+    expect(linkEmbyAccounts).toHaveBeenCalledExactlyOnceWith(
+      [{ profile_id: 42, emby_user_id: 'emby-bob' }],
+      [7],
+    )
+  })
+
+  it('shows who holds it now when it changed hands meanwhile', async () => {
+    linkEmbyAccounts.mockResolvedValue({ refused: [{ profile_id: 42, error: 'link_held' }] })
+    await openFor()
+    fetchEmbyAccounts.mockResolvedValue({ items: [{ ...ALICE, holders: [other(9, 'robert')] }] })
+    await pick(ALICE)
+
+    expect(wrapper.text()).toContain(`${TEXTS}.heldBy:{"name":"robert"}`)
+    expect(radio(ALICE).element.checked).toBe(true)
+    await submitButton().trigger('click')
+    await flushPromises()
+    expect(linkEmbyAccounts.mock.calls[1][1]).toEqual([9])
+  })
+
+  it('has nothing left to link when the account picked is gone meanwhile', async () => {
+    linkEmbyAccounts.mockResolvedValue({ refused: [{ profile_id: 42, error: 'user_not_found' }] })
+    await openFor()
+    fetchEmbyAccounts.mockResolvedValue({ items: [BOB] })
+    await pick(ALICE)
+
+    expect(submitButton().element.disabled).toBe(true)
   })
 
   it.each([

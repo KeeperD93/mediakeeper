@@ -30,7 +30,7 @@ const change = (id, name, over = {}) => ({
   gone: false,
   linked_to: null,
   shared: false,
-  holder: null,
+  holders: [],
   releases: [],
   preselected: false,
   ...over,
@@ -38,7 +38,7 @@ const change = (id, name, over = {}) => ({
 const GONE = change(1, 'alice', { gone: true })
 const RENAMED = change(2, 'bob', { linked_to: 'robert', state: 'expired' })
 const LEFT_ON = change(3, 'carol', { releases: [other(9, 'carol.m', 'never_activated')] })
-const HELD = change(4, 'dave', { holder: other(8, 'david') })
+const HELD = change(4, 'dave', { holders: [other(8, 'david')] })
 const sharedBy = (id, name, with_) =>
   change(id, name, {
     emby_user_id: 'emby-x',

@@ -36,7 +36,7 @@
                   <input
                     type="checkbox"
                     :checked="chosen.includes(change)"
-                    :disabled="!!change.holder"
+                    :disabled="change.holders.length > 0"
                     @change="toggle(change)"
                   />
                   <div class="ru-import-info">
@@ -123,11 +123,12 @@ function toggle(change) {
 const text = (key, params) => t(`requestsAdmin.users.embyChanges.${key}`, params)
 
 /** Today's link, then the Emby account the member would get, or who keeps it. */
-function describe({ gone, linked_to: linkedTo, emby_username: emby, shared, holder, releases }) {
-  if (shared) return [text('shared', { emby, name: releases.map(r => r.username).join(', ') })]
+function describe({ gone, linked_to: linkedTo, emby_username: emby, shared, holders, releases }) {
+  const names = accounts => accounts.map(account => account.username).join(', ')
+  if (shared) return [text('shared', { emby, name: names(releases) })]
   return [
     linkedTo ? text('linkedTo', { emby: linkedTo }) : text(gone ? 'gone' : 'none'),
-    holder ? text('held', { emby, name: holder.username }) : text('target', { emby }),
+    holders.length ? text('held', { emby, name: names(holders) }) : text('target', { emby }),
   ]
 }
 
