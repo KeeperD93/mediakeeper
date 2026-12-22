@@ -1,10 +1,9 @@
 """Track removal with the real ffmpeg and ffprobe, on small films made here.
 
-Every other test fakes both tools. This one is skipped where they are missing:
+Every other test fakes both tools. This one is skipped where they are missing, except on GitHub:
 ``python -m pytest backend/tests/test_subtitle_real_ffmpeg.py -v -rs``.
 """
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -15,10 +14,9 @@ from _remux_fakes import serve_movie
 from services import opensubtitles
 from services.opensubtitles._ffmpeg import copy_without, probe_streams
 from services.opensubtitles._tracks import what_else_changed
+from tests._real_tools import needs_tools
 
-pytestmark = pytest.mark.skipif(
-    not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg and ffprobe are not installed",
-)
+pytestmark = needs_tools("ffmpeg", "ffprobe")
 
 SRT = "1\n00:00:00,200 --> 00:00:01,500\n{}\n"
 AUDIO = [("eng", "Original"), ("ger", "Kino"), ("fre", "VFF"), ("fre", "Commentary")]
