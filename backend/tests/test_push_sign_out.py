@@ -84,14 +84,22 @@ async def test_a_browser_without_notifications_signs_out_all_the_same(client, db
 
 
 @pytest.mark.asyncio
-async def test_a_sign_out_that_could_not_stop_them_is_not_one(client, db_session, household):
-    """Half done, it would leave a closed session and no mark to start again by."""
+async def test_a_failing_database_keeps_nobody_signed_in(client, db_session, household, caplog):
+    """The browser lets go by itself: only the mark is lost."""
     _sign_in(client, "alice")
 
-    broken = AsyncMock(side_effect=RuntimeError("simulated database failure"))
-    with patch("api.auth.profile.push.release_device", new=broken), pytest.raises(RuntimeError):
-        await client.post(LOGOUT, json=BROWSER)
+    broken = AsyncMock(side_effect=RuntimeError(f"simulated failure on {BROWSER['endpoint']}"))
+    with patch("services.portal.push._store.read_keys", new=broken):
+        r = await client.post(LOGOUT, json=BROWSER)
 
+    broken.assert_awaited_once()
+    assert (r.status_code, r.json()) == (200, {"success": True, "mark": None})
+    assert _closed_by(r)
+    # Whoever knows the address can write to the device: it stays out of the log.
+    assert "Notifications not stopped" in caplog.text
+    assert BROWSER["endpoint"] not in caplog.text
+    # The session of the request takes what was half done along.
+    await db_session.rollback()
     assert len(await _addresses(db_session)) == 2
 
 

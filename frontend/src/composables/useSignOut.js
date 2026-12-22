@@ -15,8 +15,7 @@ function inTime(work) {
 
 /**
  * "Sign out" in both account menus: one request ends the session and the notifications of
- * this device, and one the server did not confirm, having changed nothing, is to be tried
- * again.
+ * this device, and one the server did not confirm is to be tried again.
  */
 export function useSignOut() {
   const router = useRouter()

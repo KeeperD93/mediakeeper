@@ -134,6 +134,19 @@ async def refresh_token(
     return {"success": True}
 
 
+async def _stop_notifications(db: AsyncSession, endpoint: str) -> str | None:
+    """The mark this browser may know the account by later. Best effort: a database that
+    fails keeps nobody signed in, and the browser lets go of its own side anyway."""
+    try:
+        mark = await push.release_device(db, endpoint=endpoint)
+        await db.commit()
+    except Exception as exc:
+        # Its text could hold the address. What was half done goes with the session.
+        logger.error("[LOGOUT] Notifications not stopped on a browser: %s", type(exc).__name__)
+        return None
+    return mark
+
+
 @router.post("/logout")
 async def logout(
     request: Request,
@@ -149,13 +162,9 @@ async def logout(
     browser — a possible bypass of the intended separation.
 
     The notifications of this browser stop in the same request, a page closed right
-    after the click sending no second one. All or nothing: a failure there leaves the
-    cookies, and the page says the sign-out is not confirmed.
+    after the click sending no second one.
     """
-    mark = None
-    if data and data.endpoint:
-        mark = await push.release_device(db, endpoint=data.endpoint)
-        await db.commit()
+    mark = await _stop_notifications(db, data.endpoint) if data and data.endpoint else None
     _clear_jwt_cookie(response)
     response.delete_cookie(key=PORTAL_COOKIE_NAME, path="/")
     clear_csrf_cookie(response)
