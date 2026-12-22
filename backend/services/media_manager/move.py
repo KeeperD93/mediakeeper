@@ -2,16 +2,13 @@
 import logging
 from pathlib import Path
 
+from ._claims import claim, in_use, is_claimed
 from ._io import _force_delete, _name_taken
 from ._paths import _ensure_within_media_roots, _validate_name
 from ._transfer import MoveStopped, _fast_move
 from .naming import format_size
 
 logger = logging.getLogger("mediakeeper.media_manager")
-
-# The places a move is writing to right now. The files of one selection move
-# side by side, and two of the same name must not both find the place free.
-_places_taken: set[Path] = set()
 
 
 async def delete_file(path: str) -> dict:
@@ -21,9 +18,12 @@ async def delete_file(path: str) -> dict:
 
     if not target.exists():
         return {"error": "not_found"}
+    if in_use(target):
+        return {"error": "item_busy"}
 
     try:
-        await _force_delete(target)
+        with claim(target):
+            await _force_delete(target)
         return {"success": True}
     except Exception:
         logger.exception("[DELETE] failed")
@@ -60,6 +60,10 @@ async def create_folders_batch(folders: list) -> dict:
                 target.relative_to(parent)
             except ValueError:
                 results.append({"parent_path": parent_path, "folder_name": folder_name, "error": "path_not_allowed"})
+                continue
+
+            if in_use(target):
+                results.append({"parent_path": parent_path, "folder_name": folder_name, "error": "item_busy"})
                 continue
 
             already = target.exists()
@@ -102,7 +106,9 @@ def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) ->
     if src.parent.samefile(dest):
         return "already_in_folder"
     name_taken = _name_taken(target)
-    if target in _places_taken or (name_taken and not overwrite):
+    # The files of one selection move side by side, and two of the same name
+    # must not both find the place free.
+    if not overwrite and (name_taken or is_claimed(target)):
         return "destination_exists"
     # A folder holds far more than the name the user agreed to replace, down to
     # the very file being moved when that one comes from inside it.
@@ -114,6 +120,8 @@ def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) ->
     # A link to the file being moved: replaced by it, both would be gone.
     if target.exists() and target.samefile(src):
         return "already_in_folder"
+    if in_use(src, target):
+        return "item_busy"
     return None
 
 
@@ -141,17 +149,14 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
             logger.warning("[%s] Target escape: %r", tag, target)
             return {"error": "path_not_allowed"}
 
-        # No await between this check and the place being taken: a second move
-        # to the same place would otherwise slip in between.
+        # No await between this check and the claim: a second operation on the
+        # same files would otherwise slip in between.
         refusal = _why_it_cannot_move(src, dest, target, overwrite)
         if refusal:
             logger.warning("[%s] Refused (%s): %r → %r", tag, refusal, src_path, target)
             return {"error": refusal}
-        _places_taken.add(target)
-        try:
+        with claim(src, target):
             await _fast_move(str(src), str(target), replace=overwrite)
-        finally:
-            _places_taken.discard(target)
         logger.info("[%s] OK : %r → %r", tag, src_path, target)
         result = {"success": True, "src": src_path, "dest": dest_folder}
         return result | {"overwritten": True} if overwrite else result

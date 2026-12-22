@@ -1,8 +1,8 @@
 """Renaming of files/folders + merge of same-named folders."""
-import asyncio
 import logging
 from pathlib import Path
 
+from ._claims import claim, in_use, is_claimed
 from ._io import _name_taken, _remove_emptied
 from ._paths import (
     _ensure_within_media_roots,
@@ -14,13 +14,6 @@ from ._transfer import MoveStopped, _fast_move
 from .categories import MEDIA_FOLDERS
 
 logger = logging.getLogger("mediakeeper.media_manager")
-
-# Serialise rename mutations: the dest-existence check and the os-level rename
-# must be atomic relative to each other, otherwise two concurrent renames
-# targeting the same destination could race between the check and the rename
-# (TOCTOU, CWE-367) and silently overwrite. Renames are admin-only and rare,
-# so a single global lock is simpler and safer than a per-directory registry.
-_rename_lock = asyncio.Lock()
 
 
 async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
@@ -168,8 +161,15 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
         logger.info("[RENAME] Skipped no-op rename: %s → %s", old_path, new_name)
         return {"success": True, "new_path": old_path, "noop": True}
 
+    # No await between these checks and the claim: the look at ``dest`` and the
+    # rename must not let another operation take the name in between (TOCTOU,
+    # CWE-367).
+    if is_claimed(dest):
+        return {"error": "destination_exists"}
+    if in_use(src, dest):
+        return {"error": "item_busy"}
     try:
-        async with _rename_lock:
+        with claim(src, dest):
             if dest.exists():
                 # Even if dest.exists() is true, reject the merge when
                 # dest points to the same inode as src.

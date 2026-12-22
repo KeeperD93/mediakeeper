@@ -1,9 +1,9 @@
 """Concurrent renames to the same destination must not silently overwrite.
 
-``apply_rename`` serialises the dest-existence check and the os-level rename
-under a module lock; two renames targeting the same name therefore resolve to
-exactly one success and one ``destination_exists`` instead of racing between
-the check and the rename (TOCTOU) into a lost write.
+``apply_rename`` claims the name before anything is awaited; two renames
+targeting the same name therefore resolve to exactly one success and one
+``destination_exists`` instead of racing between the check and the rename
+(TOCTOU) into a lost write.
 """
 from __future__ import annotations
 

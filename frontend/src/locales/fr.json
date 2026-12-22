@@ -1507,6 +1507,7 @@
       "empty_path": "Aucun emplacement n'a été indiqué.",
       "destination_exists": "Un fichier ou un dossier porte déjà ce nom à cet endroit : rien n'a été remplacé.",
       "already_in_folder": "Cet élément est déjà dans ce dossier.",
+      "item_busy": "Une autre opération est en cours sur cet élément ou son dossier : réessayez quand elle sera finie.",
       "folder_not_replaced": "Un dossier porte déjà ce nom à cet endroit : un dossier entier n'est jamais remplacé.",
       "merge_kept_same_names": "Certains fichiers existent dans les deux dossiers : rien n'a été écrasé, ils sont restés dans le dossier d'origine.",
       "destination_exists_merge_failed": "Un dossier porte déjà ce nom et la fusion a échoué : vérifiez le contenu des deux dossiers.",
