@@ -16,6 +16,21 @@ const running = page =>
       .map(a => a.animationName),
   )
 
+// The strip that announces the next movie nights slides across every page, above the layout.
+const strip = page =>
+  page.evaluate(
+    () => document.getAnimations().find(a => a.effect.target.matches('.pt-evb-content'))?.playState,
+  )
+const EVENING = {
+  id: 1,
+  title: 'Test Movie Night',
+  kind: 'public',
+  status: 'scheduled',
+  scheduled_at: new Date(Date.now() + 86_400_000).toISOString(),
+  tmdb_ids: [],
+  invitations: [{ id: 1, user_id: 101, username: 'Alice', status: 'accepted' }],
+}
+
 test('nothing turns on the home while a window is open over it', async ({ page }) => {
   await page.clock.install()
   await mockAuthenticatedPortal(page, {
@@ -26,6 +41,11 @@ test('nothing turns on the home while a window is open over it', async ({ page }
         match: url => url.pathname === '/api/portal/events/rooms/capacity-bounds',
         handler: jsonResponse({ min: 5, max: 20, step: 5 }),
       },
+      {
+        name: 'one-evening',
+        match: url => url.pathname === '/api/portal/events/rooms',
+        handler: jsonResponse({ items: [EVENING] }),
+      },
     ],
   })
   await page.goto('/portal')
@@ -35,18 +55,22 @@ test('nothing turns on the home while a window is open over it', async ({ page }
     .first()
   await expect(banner).toHaveText('Featured 1')
   expect(await running(page)).not.toEqual([])
+  await expect.poll(() => strip(page)).toBe('running')
 
   await page.locator('.pt-fab-main').click()
   await page.locator('.pt-fab-btn').last().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   expect(await running(page)).toEqual([])
+  expect(await strip(page)).toBe('paused')
   await page.clock.runFor(35_000)
   await expect(banner).toHaveText('Featured 1')
+  await expect(page.locator('.pt-evb')).toContainText('Test Movie Night')
 
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   expect(await running(page)).not.toEqual([])
+  expect(await strip(page)).toBe('running')
   await page.clock.runFor(11_000)
   await expect(banner).toHaveText('Featured 2')
 })
