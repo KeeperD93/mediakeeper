@@ -107,14 +107,16 @@ async def holds_device(db: AsyncSession, user_id: int, *, endpoint: str) -> bool
     ) is not None
 
 
-async def release_device(db: AsyncSession, *, endpoint: str) -> str | None:
+async def release_device(
+    db: AsyncSession, *, endpoint: str, unless_held_by: int | None = None,
+) -> str | None:
     """Drop the device at this address, whoever holds it: only the browser knows its own
     address. The mark of whoever held it comes back, for the browser to know them
-    again; ``None`` when nobody did."""
+    again; ``None`` when nobody did, or when ``unless_held_by`` does."""
     holder = await db.scalar(
         select(PushSubscription.user_id).where(PushSubscription.endpoint == endpoint)
     )
-    if holder is None:
+    if holder is None or holder == unless_held_by:
         return None
     await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == endpoint))
     keys = await read_keys(db)

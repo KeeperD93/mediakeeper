@@ -12,6 +12,7 @@ from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, porta
 
 HELD = "/api/portal/push/held"
 LOGOUT = "/api/auth/logout"
+RELEASE = "/api/portal/push/release"
 BROWSER = {"endpoint": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"}
 OTHER_BROWSER = {"endpoint": "https://push.example.net/push/8kQpR2vXmN4bL7wT1yZ3cF6hJ9sA5dE0"}
 
@@ -110,6 +111,21 @@ async def test_what_was_left_of_somebody_else_stops_too_and_stays_theirs(
 
 
 @pytest.mark.asyncio
+async def test_the_next_account_signed_in_stops_those_of_the_one_before(client, db_session, household):
+    """Alice's session ran out here: coming back changes nothing, Bob coming does."""
+    _sign_in(client, "alice")
+    alice = await _mark(client)
+    assert (await client.post(RELEASE, json=BROWSER)).json() == {"mark": None}
+    assert len(await _addresses(db_session)) == 2
+
+    _sign_in(client, "bob")
+    r = await client.post(RELEASE, json=BROWSER)
+
+    assert (r.status_code, r.json()) == (200, {"mark": alice})
+    assert await _addresses(db_session) == [OTHER_BROWSER["endpoint"]]
+
+
+@pytest.mark.asyncio
 async def test_a_browser_nobody_turned_them_on_for_has_no_mark_to_keep(client, household):
     _sign_in(client, "bob")
     await client.post(LOGOUT, json=BROWSER)
@@ -120,15 +136,18 @@ async def test_a_browser_nobody_turned_them_on_for_has_no_mark_to_keep(client, h
 
 
 @pytest.mark.asyncio
-async def test_a_visitor_learns_nothing(client, household):
-    assert (await client.post(HELD, json=BROWSER)).status_code == 401
+@pytest.mark.parametrize("route", [HELD, RELEASE])
+async def test_a_visitor_learns_and_stops_nothing(client, db_session, household, route):
+    assert (await client.post(route, json=BROWSER)).status_code == 401
+    assert len(await _addresses(db_session)) == 2
 
 
 @pytest.mark.asyncio
-async def test_a_malformed_address_is_refused(client, household):
+@pytest.mark.parametrize("route", [HELD, RELEASE])
+async def test_a_malformed_address_is_refused(client, household, route):
     _sign_in(client, "alice")
     for body in ({}, {"endpoint": ""}, {"endpoint": "x" * 501}, {**BROWSER, "user_id": 1}):
-        assert (await client.post(HELD, json=body)).status_code == 422
+        assert (await client.post(route, json=body)).status_code == 422
 
 
 @pytest.mark.asyncio

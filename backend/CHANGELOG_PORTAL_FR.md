@@ -30,6 +30,7 @@ utilisateurs.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
 - Notifications — choisis ce qui te prévient, dans Paramètres ou à la première connexion.
 - Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
+- Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.

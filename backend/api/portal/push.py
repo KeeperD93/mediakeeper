@@ -139,6 +139,23 @@ async def is_device_held(
     return {"held": await push.holds_device(db, user.id, endpoint=data.endpoint)}
 
 
+@router.post("/release")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def release_from_the_account_before(
+    request: Request,
+    data: DeviceAddress,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Somebody is signed in on this browser: the notifications it still gets for another
+    account, whose session ran out here, stop. The mark of that account comes back, for
+    them to start again with it; ``null`` when there was nothing to stop."""
+    user, _ = up
+    mark = await push.release_device(db, endpoint=data.endpoint, unless_held_by=user.id)
+    await db.commit()
+    return {"mark": mark}
+
+
 @router.post("/test")
 @limiter.limit("5/minute", key_func=portal_user_or_ip_key)
 async def send_test_notification(

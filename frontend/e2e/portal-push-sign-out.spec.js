@@ -1,6 +1,6 @@
 // Notifications on a shared device: a sign-out stops them, they start again by themselves
 // for the account that left, another one turns them on itself, and a session that runs out
-// stops nothing. Real pages and sign-ins; the push service and the portal are stand-ins.
+// stops nothing until another account signs in. Real pages and sign-ins; the push service and the portal are stand-ins.
 // Fictional members.
 
 import { test, expect } from '@playwright/test'
@@ -78,6 +78,12 @@ async function portal(page) {
       },
       on('/api/portal/push/key', () => ({ key: KEY, ready: true, mark: MARKS[member] })),
       on('/api/portal/push/held', ({ endpoint }) => ({ held: boxes.get(endpoint) === member })),
+      on('/api/portal/push/release', ({ endpoint }) => {
+        const holder = boxes.get(endpoint)
+        if (!holder || holder === member) return { mark: null }
+        boxes.delete(endpoint)
+        return { mark: MARKS[holder] }
+      }),
       on('/api/portal/push/subscribe', ({ endpoint }) => {
         boxes.set(endpoint, member)
         return { ok: true }
@@ -163,7 +169,7 @@ test('stop with the session, in the one request that outlives the page', async (
   expect(device.served()).toEqual([])
 })
 
-test('go on when a session runs out, without passing for the next member’s', async ({ page }) => {
+test('go on when a session runs out, until another member signs in', async ({ page }) => {
   const device = await portal(page)
   await page.goto('/login?redirect=/portal')
   await device.signIn('Alice')
@@ -177,8 +183,16 @@ test('go on when a session runs out, without passing for the next member’s', a
   expect(device.served()).toEqual(['Alice'])
 
   await device.signIn('Bob')
+  await expect.poll(device.served).toEqual([])
   await expect(await device.openSettings()).toHaveText(OFF)
   await page.getByRole('button', { name: 'Turn notifications on' }).click()
   await expect(state).toHaveText(ON)
   expect(device.served()).toEqual(['Bob'])
+
+  // Nobody signed Alice out here: hers start again with her, in place of Bob's.
+  device.expire()
+  await page.goto('/portal/settings')
+  await page.waitForURL('**/login?redirect=**')
+  await device.signIn('Alice')
+  await expect.poll(device.served).toEqual(['Alice'])
 })

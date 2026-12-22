@@ -83,6 +83,36 @@ describe('signing in', () => {
     expect(stored()).toEqual(['mark-of-bob'])
   })
 
+  it('stops those of the account before, and keeps its mark for its return', async () => {
+    const subscription = box()
+    const { pushManager } = browser({ subscription })
+    portal({ released: 'mark-of-bob' })
+    const push = await load()
+
+    await push.resume()
+
+    expect(apiFetch).toHaveBeenCalledWith('/api/portal/push/release', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint: BOX.endpoint }),
+      redirectOn401: false,
+    })
+    // What a push service still holds for them must not ring either.
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(stored()).toEqual(['mark-of-bob'])
+    expect(pushManager.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('touches nothing when the box is their own', async () => {
+    const subscription = box()
+    browser({ subscription })
+    const push = await load()
+
+    await push.resume()
+
+    expect(subscription.unsubscribe).not.toHaveBeenCalled()
+    expect(stored()).toBeNull()
+  })
+
   it('leaves another account to turn them on itself', async () => {
     const { pushManager } = browser()
     paused('mark-of-bob')

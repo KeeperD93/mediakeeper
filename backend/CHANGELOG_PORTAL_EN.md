@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
 - Notifications — choose what notifies you, in Settings or at your first sign-in.
 - Notifications — signing out stops them on that device; they resume there when you sign back in.
+- Notifications — another account signs in on the device: those of the one before stop there.
 - Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.

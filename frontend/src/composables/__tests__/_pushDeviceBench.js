@@ -44,9 +44,18 @@ export function browser({ permission = 'granted', subscription = null, worker = 
   return { pushManager, made }
 }
 
-/** What the portal says: its key, and whose box this is. */
-export function portal({ key = KEY, ready = true, mark = MARK, held = false } = {}) {
-  api.apiFetch.mockResolvedValue({ json: async () => ({ key, ready, mark }) })
+/** What the portal says: its key, whose box this is, and who it was taken back from. */
+export function portal({
+  key = KEY,
+  ready = true,
+  mark = MARK,
+  held = false,
+  released = null,
+} = {}) {
+  const answers = { key: { key, ready, mark }, release: { mark: released } }
+  api.apiFetch.mockImplementation(async url => ({
+    json: async () => answers[url.split('/').at(-1)],
+  }))
   api.apiPost.mockImplementation(async url => (url.endsWith('/held') ? { held } : { ok: true }))
 }
 
