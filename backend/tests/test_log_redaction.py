@@ -1,5 +1,8 @@
 """Unit + integration tests for :mod:`core.log_redaction`."""
+import itertools
 import logging
+import re
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -106,6 +109,46 @@ def test_redacts_standalone_jwt():
     out = _redacted(raw)
     assert "eyJhbGci" not in out
     assert REDACTED in out
+
+
+_JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.sigsigsig"
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (f"{_JWT} first", f"{REDACTED} first"),
+        (f"GET /api/{_JWT}/x", f"GET /api/{REDACTED}/x"),
+        (f"xx{_JWT}", f"xx{REDACTED}"),
+        (f"eyJeyJ{_JWT}", REDACTED),
+        (f"{_JWT}.more", f"{REDACTED}.more"),
+        (f"{_JWT} {_JWT}", f"{REDACTED} {REDACTED}"),
+        (_JWT[:-6], REDACTED),
+        ("eyJhbGciOiJIUzI1NiJ9.eyJzdWIi", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIi"),
+    ],
+)
+def test_redacts_a_jwt_wherever_it_stands(raw, expected):
+    assert _redacted(raw) == expected
+
+
+def test_jwt_pattern_masks_all_that_its_plain_form_masks():
+    """The plain form is the definition of what must go: the pattern in use only
+    reads it faster. Every text of six pieces or fewer is compared."""
+    plain = re.compile(r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+")
+    for size in range(1, 7):
+        for pieces in itertools.product(("eyJ", "ey", "a", "-", ".", " "), repeat=size):
+            text = "".join(pieces)
+            assert _redacted(text) == plain.sub(REDACTED, text), text
+
+
+@pytest.mark.parametrize("piece", ["eyJ", "eyJ.", "eyJa.b", "Bearer ", "token ", "token=", "a", "https://discord.com/api/webhooks/1"])
+def test_a_long_message_is_read_quickly(piece):
+    """Anyone can have a refused address written to the log. One of 60 000
+    characters took 700 ms, during which the server answered nobody."""
+    message = piece * (60_000 // len(piece))
+    start = time.perf_counter()
+    _redacted(message)
+    assert time.perf_counter() - start < 0.2
 
 
 def test_redacts_discord_webhook_token_keeps_id():

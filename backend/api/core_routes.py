@@ -11,6 +11,7 @@ from api.auth import get_current_user, resolve_valid_admin_session
 from constants.auth import NOT_AUTHENTICATED, TOKEN_INVALID
 from core.encryption import get_persistent_fernet_key
 from core.http_client import get_internal_client
+from core.rate_limit import ip_key, limiter
 from core.database import engine, get_db
 from core.security import (
     decode_access_token,
@@ -86,6 +87,9 @@ def register_health_route(app, version: str, is_db_ready_fn) -> None:
     """Register /api/health with the dynamic DB-state check."""
 
     @app.get("/api/health")
+    # Every open page asks 12 times a minute and covers itself with "Reconnecting"
+    # after 3 refusals: at the default, some fourteen pages behind one address would.
+    @limiter.limit("600/minute", key_func=ip_key)
     async def health_check(request: Request, full: bool = Query(default=False)):
         if not is_db_ready_fn():
             return JSONResponse(
