@@ -14,7 +14,14 @@ from models.user import User
 EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "key"}
 WRONG = "Wrong-Synthetic-1!"
 ADMIN_PASSWORD = "TestPassword123!"
-ACCEPTED = httpx.Response(200, json={"User": {"Id": "emby-id-a"}})
+
+
+def accepted(name="member-a", emby_id="emby-id-a") -> httpx.Response:
+    """The password is right: the answer names whose it is."""
+    return httpx.Response(200, json={"User": {"Id": emby_id, "Name": name}})
+
+
+ACCEPTED = accepted()
 
 
 @contextmanager

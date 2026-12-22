@@ -16,6 +16,7 @@ from services.portal.user_import import ensure_user_for_emby_session
 from services.security import create_block
 from tests._signin_media_server_helpers import (
     ACCEPTED,
+    accepted,
     add_member,
     failures,
     media_server,
@@ -33,7 +34,7 @@ async def _profile(db_session, user) -> UserProfile:
 async def test_a_member_renamed_on_the_media_server_is_found_by_id(db_session):
     await add_member(db_session, "old-name", emby_id="emby-id-a")
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("new-name")):
         session = await authenticate_emby_user(db_session, "new-name", "any")
 
     assert session["user"].username == "old-name"
@@ -45,7 +46,7 @@ async def test_the_id_wins_over_a_name_that_belongs_to_someone_else(db_session):
     await add_member(db_session, "member-a", emby_id="emby-id-a")
     await add_member(db_session, "member-b", emby_id="emby-id-b")
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("member-b")):
         session = await authenticate_emby_user(db_session, "member-b", "any")
 
     assert session["user"].username == "member-a"
@@ -56,7 +57,7 @@ async def test_an_accented_capital_is_found_by_id(db_session):
     """The test database lower-cases only plain letters, so the name alone misses."""
     await add_member(db_session, "Émile", emby_id="emby-id-a")
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("Émile")):
         session = await authenticate_emby_user(db_session, "Émile", "any")
 
     assert session["user"].username == "Émile"
@@ -72,13 +73,14 @@ async def test_a_profile_without_an_id_is_found_by_name_and_gets_it(db_session):
     assert session["profile"].emby_user_id == "emby-id-a"
 
 
-@pytest.mark.parametrize("typed", ["member-b", "MEMBER-B"])
+@pytest.mark.parametrize("typed", ["member-b", "MEMBER-B", "member-a"])
 @pytest.mark.asyncio
-async def test_two_profiles_on_one_id_the_name_typed_decides(db_session, typed):
+async def test_two_profiles_on_one_id_their_name_there_decides(db_session, typed):
+    """Not the one typed, should the media server take another for them."""
     await add_member(db_session, "member-a", emby_id="emby-id-a")
     await add_member(db_session, "member-b", emby_id="emby-id-a")
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("Member-B")):
         session = await authenticate_emby_user(db_session, typed, "any")
 
     assert session["user"].username == "member-b"
@@ -89,7 +91,7 @@ async def test_two_profiles_on_one_id_a_disabled_one_does_not_open_the_other(db_
     await add_member(db_session, "member-a", emby_id="emby-id-a")
     await add_member(db_session, "member-b", emby_id="emby-id-a", active=False, switched_off=True)
 
-    with media_server(ACCEPTED), pytest.raises(AccountInactive):
+    with media_server(accepted("member-b")), pytest.raises(AccountInactive):
         await authenticate_emby_user(db_session, "member-b", "any")
 
 
@@ -98,7 +100,7 @@ async def test_two_profiles_on_one_id_any_other_name_opens_neither(db_session):
     await add_member(db_session, "member-a", emby_id="emby-id-a")
     await add_member(db_session, "member-b", emby_id="emby-id-a")
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("member-c")):
         assert await authenticate_emby_user(db_session, "member-c", "any") is None
 
 
@@ -109,7 +111,7 @@ async def test_a_name_block_follows_the_account(client, db_session, scope):
     await add_member(db_session, "member-a", emby_id="emby-id-a")
     await create_block(db_session, admin_id=None, ip=None, username="member-a", scope=scope, permanent=True)
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("new-name")):
         resp = await sign_in(client, "new-name", "any")
 
     assert (resp.status_code, resp.json()["detail"]) == (429, "login_blocked")
@@ -122,7 +124,7 @@ async def test_a_block_on_another_name_does_not_reach_the_account(client, db_ses
     await add_member(db_session, "member-a", emby_id="emby-id-a")
     await create_block(db_session, admin_id=None, ip=None, username="member-b", scope="all", permanent=True)
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("new-name")):
         resp = await sign_in(client, "new-name", "any")
 
     assert resp.status_code == 200
@@ -194,7 +196,7 @@ async def test_a_switched_off_account_is_told_only_once_its_password_is_accepted
 
 @pytest.mark.asyncio
 async def test_an_account_never_imported_reads_like_a_wrong_password(client, db_session):
-    with media_server(ACCEPTED):
+    with media_server(accepted("never-imported")):
         resp = await sign_in(client, "never-imported", "any")
 
     assert (resp.status_code, resp.json()["detail"]) == (401, "invalid_credentials")

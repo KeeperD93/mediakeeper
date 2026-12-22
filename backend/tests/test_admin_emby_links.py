@@ -18,7 +18,7 @@ from services.portal.admin_users_links import link_emby_accounts, sync_emby_link
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
 from services.portal.gdpr_erased import _identity_keys
 from services.settings import set_setting
-from tests._signin_media_server_helpers import ACCEPTED, add_member, media_server
+from tests._signin_media_server_helpers import ACCEPTED, accepted, add_member, media_server
 
 pytestmark = pytest.mark.asyncio
 
@@ -221,8 +221,7 @@ async def test_the_new_emby_user_enters_and_the_former_one_no_longer_does(admin_
 
     with media_server(ACCEPTED):
         assert (await authenticate_emby_user(db_session, "alice", "any"))["user"].id == user.id
-    former = AsyncMock(status_code=200, json=lambda: {"User": {"Id": "emby-id-b"}})
-    with media_server(former), pytest.raises(AccountNotLinked):
+    with media_server(accepted("member-a", "emby-id-b")), pytest.raises(AccountNotLinked):
         await authenticate_emby_user(db_session, "member-a", "any")
 
 

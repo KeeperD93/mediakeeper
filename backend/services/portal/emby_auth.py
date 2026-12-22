@@ -60,13 +60,13 @@ def _authenticated_user(res: httpx.Response) -> dict | None:
 
 
 async def _imported_account(
-    db: AsyncSession, emby_user_id: str, emby_name: str, username: str
+    db: AsyncSession, emby_user_id: str, emby_name: str
 ) -> tuple[User, UserProfile] | None:
     """The MediaKeeper account of this media-server user, by the server's own id
     first: a name can change there, and not every database lower-cases an accented
-    capital the way Python does. An account never linked only has the name, the one the
-    server gives them and not the one typed (``name_is_enough``). Raises
-    AccountNotLinked for the name of an account that is not theirs."""
+    capital the way Python does. An account never linked only has the name
+    (``name_is_enough``). ``emby_name`` is the one the server gives them, never the one
+    typed. Raises AccountNotLinked for the name of an account that is not theirs."""
     rows = await db.execute(
         select(User, UserProfile)
         .join(UserProfile, UserProfile.user_id == User.id)
@@ -77,11 +77,11 @@ async def _imported_account(
         return by_id[0]
     if by_id:
         # A rename followed by the id sync of older versions left two profiles on one
-        # server account: only the name typed can tell which, never a guess.
+        # server account: only their name there can tell which, never a guess.
         for user, profile in by_id:
-            if user.username.lower() == username.lower():
+            if user.username.lower() == emby_name.lower():
                 return user, profile
-        logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", username)
+        logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", emby_name)
         return None
 
     # Whatever its case: Emby itself is case-insensitive on login.
@@ -90,7 +90,7 @@ async def _imported_account(
     )
     user = result.scalar_one_or_none()
     if not user:
-        logger.warning("[EMBY_AUTH] Login refused: %r not imported", username)
+        logger.warning("[EMBY_AUTH] Login refused: %r not imported", emby_name)
         return None
 
     prof_result = await db.execute(
@@ -98,7 +98,7 @@ async def _imported_account(
     )
     profile = prof_result.scalar_one_or_none()
     if not profile:
-        logger.warning("[EMBY_AUTH] Login refused: %r has no profile", username)
+        logger.warning("[EMBY_AUTH] Login refused: %r has no profile", emby_name)
         return None
 
     if name_is_enough(
@@ -106,7 +106,7 @@ async def _imported_account(
         emby_user_id, emby_name,
     ):
         return user, profile
-    logger.warning("[EMBY_AUTH] Login refused: %r is not linked to this media-server user", username)
+    logger.warning("[EMBY_AUTH] Login refused: %r is not linked to this media-server user", emby_name)
     # Told apart from a wrong password, an account never let in would confirm the
     # password of anyone on the media server.
     if never_let_in(profile, user):
@@ -158,7 +158,7 @@ async def authenticate_emby_user(
         logger.error("[EMBY_AUTH] A 200 answer named no user")
         raise MediaServerUnavailable(MEDIA_SERVER_UNREACHABLE)
     emby_user_id = emby_user["Id"]
-    emby_name = str(emby_user.get("Name") or username).strip()
+    emby_name = str(emby_user.get("Name") or "").strip()
 
     # --- Security gate --------------------------------------------------
     # Users MUST be pre-imported by an admin before they can log in.
@@ -166,7 +166,7 @@ async def authenticate_emby_user(
     # that was the old "just-in-time" provisioning flow and it let
     # any Emby user self-provision a Portal account, which is not what
     # we want. Import first, activate, then login.
-    account = await _imported_account(db, emby_user_id, emby_name, username)
+    account = await _imported_account(db, emby_user_id, emby_name)
     if account is None:
         return None
     user, profile = account

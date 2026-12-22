@@ -128,7 +128,7 @@ async def test_emby_auth_lookup_is_case_insensitive(db_session):
     # never reaches a real Emby instance during the test.
     fake_emby_response = AsyncMock()
     fake_emby_response.status_code = 200
-    fake_emby_response.json = lambda: {"User": {"Id": "emby-id-xyz"}}
+    fake_emby_response.json = lambda: {"User": {"Id": "emby-id-xyz", "Name": "alice"}}
     fake_client = AsyncMock()
     fake_client.post = AsyncMock(return_value=fake_emby_response)
 

@@ -112,7 +112,7 @@ async def test_login_backfills_email_when_empty(db_session):
     _user, profile = await _seed_emby_profile(db_session, username="Carol")
 
     res = await _run_login(
-        db_session, "carol", {"Id": "guid-c", "ConnectUserName": "carol@mail.io"},
+        db_session, "carol", {"Id": "guid-c", "Name": "Carol", "ConnectUserName": "carol@mail.io"},
     )
     assert res is not None
     await db_session.refresh(profile)
@@ -125,9 +125,10 @@ async def test_login_does_not_clobber_existing_email(db_session):
         db_session, username="Dave", email="typed@admin.set",
     )
 
-    await _run_login(
-        db_session, "dave", {"Id": "guid-d", "ConnectUserName": "other@mail.io"},
+    res = await _run_login(
+        db_session, "dave", {"Id": "guid-d", "Name": "Dave", "ConnectUserName": "other@mail.io"},
     )
+    assert res is not None
     await db_session.refresh(profile)
     assert profile.email == "typed@admin.set"
 

@@ -22,6 +22,7 @@ from services.settings import set_setting
 from tests._signin_media_server_helpers import (
     ACCEPTED,
     ADMIN_PASSWORD,
+    accepted,
     add_member,
     failures,
     media_server,
@@ -80,7 +81,7 @@ async def test_an_administrator_s_local_account_is_never_opened_by_the_media_ser
     """Listed in the configuration, or given the role: the name proves nothing."""
     local = await add_member(db_session, name, emby_id=left_by_the_former_rule, source="local", role=role)
 
-    with media_server(ACCEPTED), pytest.raises(AccountNotLinked):
+    with media_server(accepted(name)), pytest.raises(AccountNotLinked):
         await authenticate_emby_user(db_session, name, "any")
 
     assert await _link(db_session, local) == left_by_the_former_rule
@@ -100,7 +101,7 @@ async def test_a_member_s_account_made_by_hand_opens_and_is_an_emby_one_from_the
 async def test_the_first_sign_in_that_links_an_account_is_noted_in_its_trail(db_session):
     user = await add_member(db_session, "member-a")
 
-    with media_server(httpx.Response(200, json={"User": {"Id": THEIR_ID, "Name": "Member-A"}})):
+    with media_server(accepted("Member-A")):
         await authenticate_emby_user(db_session, "member-a", "any")
         await authenticate_emby_user(db_session, "member-a", "any")
 
@@ -111,10 +112,11 @@ async def test_the_first_sign_in_that_links_an_account_is_noted_in_its_trail(db_
     )
 
 
-async def test_the_name_is_the_one_the_media_server_gives_not_the_one_typed(db_session):
+@pytest.mark.parametrize("named", [{"Name": "member-b"}, {}])
+async def test_the_name_is_the_one_the_media_server_gives_not_the_one_typed(db_session, named):
     older = await add_member(db_session, "member-a")
 
-    with media_server(httpx.Response(200, json={"User": {"Id": THEIR_ID, "Name": "member-b"}})):
+    with media_server(httpx.Response(200, json={"User": {"Id": THEIR_ID, **named}})):
         assert await authenticate_emby_user(db_session, "member-a", "any") is None
 
     assert await _link(db_session, older) is None
@@ -125,7 +127,7 @@ async def test_an_account_whose_link_was_taken_away_no_longer_opens_to_a_name(db
     left = await add_member(db_session, "member-a", emby_id=THEIR_ID, active=False, switched_off=True)
     await _give_their_id_to(db_session, monkeypatch, await add_member(db_session, "member-b"))
     await set_account_active(db_session, await _profile(db_session, left), left, active=True, admin_user_id=None)
-    namesake = httpx.Response(200, json={"User": {"Id": "emby-id-newcomer", "Name": "member-a"}})
+    namesake = accepted("member-a", "emby-id-newcomer")
 
     await ensure_user_for_emby_session(db_session, emby_username="member-a", emby_user_id="emby-id-newcomer")
     with media_server(namesake), pytest.raises(AccountNotLinked):
@@ -256,7 +258,7 @@ async def test_a_namesake_of_the_administrator_cannot_try_their_password_for_fre
     ))
     await db_session.commit()
 
-    with media_server(ACCEPTED):
+    with media_server(accepted("admin")):
         tries = [await sign_in(client, "admin", f"Guess-{n}-Synthetic!") for n in range(3)]
         blocked = await sign_in(client, "admin", ADMIN_PASSWORD)
 
@@ -277,7 +279,7 @@ async def test_a_member_named_like_the_administrator_never_blocks_their_whole_ad
     with media_server(ACCEPTED):
         theirs = [(await sign_in(client, "admin", "Their-Own-1!")).status_code for _ in range(3)]
     limiter.reset()
-    with media_server(httpx.Response(200, json={"User": {"Id": "emby-id-b"}})):
+    with media_server(accepted("member-b", "emby-id-b")):
         neighbour = await sign_in(client, "member-b", "any")
     named = await sign_in(client, "admin", ADMIN_PASSWORD)
 
