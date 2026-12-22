@@ -15,11 +15,17 @@ async def _alice_played(db, **kw) -> list[str]:
     return list(await film_viewers(db))
 
 
-async def test_a_film_recreated_and_not_played_since_is_known_by_its_runtime(db_session, monkeypatch):
-    await index(db_session, "film-new")
+@pytest.mark.parametrize("play_of", [
+    {"runtime": 6001},
+    # Replaced by a longer cut: the year of the file played is that of the film.
+    {"runtime": 5000, "file_name": "Test Movie (2021) 1080p.mkv"},
+    {"imported": True, "file_name": "Test.Movie.2021.mkv"},
+])
+async def test_a_film_recreated_and_not_played_since_is_known_by_its_runtime_or_its_year(db_session, monkeypatch, play_of):
+    await index(db_session, "film-new", year=2021)
     serve_films(monkeypatch, {"film-new": 6000})
 
-    assert await _alice_played(db_session, item="film-dropped", runtime=6090) == ["alice"]
+    assert await _alice_played(db_session, item="film-dropped", **play_of) == ["alice"]
 
 
 async def test_without_an_answer_the_name_alone_shows_nobody(db_session, monkeypatch):
@@ -32,11 +38,13 @@ async def test_without_an_answer_the_name_alone_shows_nobody(db_session, monkeyp
 @pytest.mark.parametrize("play_of", [
     # The film it replaced, gone since; its file sometimes says so.
     {"item": "film-1984", "runtime": 8220},
+    {"item": "film-1984", "runtime": 6002},
     {"item": "film-1984", "file_name": "Test Movie (1984).mkv"},
     # A recording the library holds, without a TMDB number.
     {"item": "gala", "runtime": 1800, "share": 0.3},
     # An id the server gave to another title once it was reinstalled.
     {"item": "film-1", "item_name": "Other Movie", "runtime": 6090},
+    {"item": "film-1", "item_name": "Other Movie", "runtime": 6090, "file_name": "Other Movie (2021).mkv"},
     # A song, which an import files among the films.
     {"item": "song-7", "share": 0.04, "imported": True},
     {"item": "film-1", "item_name": "Other Movie", "imported": True},
@@ -63,9 +71,10 @@ async def test_the_media_server_is_only_asked_when_a_play_is_in_doubt(db_session
     client.get.assert_not_awaited()
 
 
-async def test_two_versions_and_a_recreated_film_are_one_title(db_session):
+async def test_two_versions_and_a_recreated_film_are_one_title(db_session, monkeypatch):
     """The play on the id the server dropped has the runtime of the others."""
     await index(db_session, "film-new", "film-4k")
+    serve_films(monkeypatch, {})
     await make_portal_user(db_session, username="alice")
     for days, item in enumerate(("film-dropped", "film-new", "film-4k")):
         await play(db_session, "alice", item=item, days=days)

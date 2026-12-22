@@ -2,8 +2,8 @@
 ids and the names the media server used at the time.
 
 Neither proves anything alone. A reinstalled server gives an old id to another title, and
-two titles can bear one name: a remake, and the film it replaced. A play counts once two
-clues agree, and is left out otherwise: better nobody than the wrong person.
+two titles can bear one name: a remake, and the film it replaced. ``title_evidence`` says what
+proves it, and a play is left out otherwise: better nobody than the wrong person.
 """
 import asyncio
 import logging
@@ -21,7 +21,8 @@ from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.emby import _get_emby_config
-from services.title_evidence import other_year, same_cut, same_file
+from services.emby.paths import item_file_name
+from services.title_evidence import Clues, compare_series, same_film, same_runtime
 
 logger = logging.getLogger("mediakeeper.portal.title_plays")
 
@@ -43,7 +44,7 @@ class Title:
 @dataclass(frozen=True)
 class Episode:
     number: tuple[int | None, int | None]
-    runtime_ticks: int
+    clues: Clues
     # ``None`` for a special.
     key: EpisodeKey | None
 
@@ -119,29 +120,35 @@ def film_candidates(title: Title) -> ColumnElement[bool]:
     )
 
 
-async def film_plays(db: AsyncSession, title: Title, rows: list) -> list:
-    """Those of ``rows`` that are of this film: its id with its name, its id with the very
-    runtime of its file, or its name with the runtime of one of its versions.
+def _clues(rows: list) -> Clues:
+    return Clues.of(
+        (row.item_name for row in rows), (row.runtime_ticks for row in rows), (row.file_name for row in rows),
+    )
 
-    An imported play carries no runtime: only its id and its name can speak for it.
+
+async def film_plays(db: AsyncSession, title: Title, rows: list) -> list:
+    """Those of ``rows`` that are of this film: its id with its name, or either of them with
+    what proves the rest.
     """
-    sure, doubtful = [], []
-    for row in rows:
-        named = row.item_id in title.ids and row.item_name in title.names
-        (sure if named else doubtful).append(row)
-    doubtful = [row for row in doubtful if row.runtime_ticks]
+    def is_named(row) -> bool:
+        return row.item_id in title.ids and row.item_name in title.names
+
+    sure = [row for row in rows if is_named(row)]
+    # An imported play has nothing to compare: only its id and its name can speak for it.
+    doubtful = [row for row in rows if not is_named(row) and (row.runtime_ticks or row.file_name)]
     if not doubtful:
         return sure
     items = await _library_items(
         await _media_server(db), "/Items", {"Ids": ",".join(sorted(title.ids)), "Fields": "RunTimeTicks"},
     )
-    known = {row.runtime_ticks for row in sure} | {item.get("RunTimeTicks") for item in items or ()}
-    known -= {None, 0}
+    now = Clues.of(title.names, [
+        *(row.runtime_ticks for row in sure), *(item.get("RunTimeTicks") for item in items or ()),
+    ])
 
     def is_this_film(row) -> bool:
         if row.item_id in title.ids:
-            return same_file(row.runtime_ticks, known)
-        return same_cut(row.runtime_ticks, known) and not other_year(row.file_name, title.years)
+            return same_runtime(_clues([row]), now)
+        return any(same_film(_clues([row]), now, year) for year in title.years or [None])
 
     return sure + [row for row in doubtful if is_this_film(row)]
 
@@ -152,7 +159,7 @@ async def held_episodes(db: AsyncSession, title: Title) -> dict[str, Episode]:
     """
     config = await _media_server(db)
     answers = await asyncio.gather(*(
-        _library_items(config, f"/Shows/{series_id}/Episodes", {"Fields": "LocationType,RunTimeTicks"})
+        _library_items(config, f"/Shows/{series_id}/Episodes", {"Fields": "LocationType,RunTimeTicks,Path"})
         for series_id in title.ids
     ))
     # Two versions, or an id the index still lists after the series was recreated: one
@@ -163,7 +170,8 @@ async def held_episodes(db: AsyncSession, title: Title) -> dict[str, Episode]:
     for item in chain.from_iterable(answer or () for answer in answers):
         if item.get("LocationType") != "Virtual":
             item_id, number = str(item["Id"]), (item.get("ParentIndexNumber"), item.get("IndexNumber"))
-            held[item_id] = Episode(number, item.get("RunTimeTicks") or 0, _episode_key(*number, item_id))
+            clues = Clues.of([item.get("Name")], [item.get("RunTimeTicks")], [item_file_name(item)])
+            held[item_id] = Episode(number, clues, _episode_key(*number, item_id))
     return held
 
 
@@ -186,46 +194,56 @@ def _is_proved(title: Title, held: dict[str, Episode], row) -> bool:
     return (
         episode is not None
         and episode.number == (row.season_number, row.episode_number)
-        and same_file(row.runtime_ticks, [episode.runtime_ticks])
+        and same_runtime(_clues([row]), episode.clues)
     )
 
 
-def _agrees(title: Title, runtimes: dict, row) -> bool | None:
-    """Whether a play that only has the name could be of this series, ``None`` when nothing
-    speaks for or against it."""
-    if other_year(row.file_name, title.years):
-        return False
-    known = runtimes.get((row.season_number, row.episode_number))
-    return same_cut(row.runtime_ticks, known) if known and row.runtime_ticks else None
+def _by_number(held: dict[str, Episode]) -> dict[tuple, Clues]:
+    """What the library knows of each number, every version together."""
+    versions = defaultdict(list)
+    for episode in held.values():
+        versions[episode.number].append(episode.clues)
+    return {
+        number: Clues.of(
+            chain.from_iterable(clues.titles for clues in same),
+            chain.from_iterable(clues.runtimes for clues in same),
+            chain.from_iterable(clues.files for clues in same),
+        )
+        for number, same in versions.items()
+    }
 
 
 def series_plays(title: Title, held: dict[str, Episode], rows: list) -> list:
-    """Those of ``rows`` that are of this series, one viewer at a time.
+    """Those of ``rows`` that are of this series: whatever the id proves, then the plays that
+    only have the name, as those of a series recreated, or only an id, under another name.
 
-    Whatever the id proves, then the plays that only have the name, as those of a series
-    recreated or of a season removed. These count when none speaks against the name and one
-    at least is proved, by its id or by the runtime of the episode of its number.
+    The latter are compared with the library all together, whoever played them: one episode
+    replaced since must not lose a viewer the others. What nothing speaks for or against, as
+    a season removed, counts for whoever is known by another play.
     """
-    runtimes = defaultdict(set)
-    for episode in held.values():
-        if episode.runtime_ticks:
-            runtimes[episode.number].add(episode.runtime_ticks)
-
-    by_viewer = defaultdict(lambda: ([], []))
+    kept, unknown = [], []
+    doubtful = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        proved, named = by_viewer[row.account_id]
         if _is_proved(title, held, row):
-            proved.append(row)
-        elif row.series_name in title.own_names:
-            named.append(row)
+            kept.append(row)
+        else:
+            doubtful[row.series_name][row.item_id, (row.season_number, row.episode_number)].append(row)
 
-    kept = []
-    for proved, named in by_viewer.values():
-        clues = {_agrees(title, runtimes, row) for row in named}
-        kept += proved
-        if False not in clues and (proved or True in clues):
-            kept += named
-    return kept
+    numbers = _by_number(held)
+    for series_name, episodes in doubtful.items():
+        compared = [
+            (plays, _clues(plays), held[item_id].clues if item_id in held else numbers.get(number))
+            for (item_id, number), plays in episodes.items()
+        ]
+        proof = compare_series([(past, now) for _, past, now in compared if now])
+        for plays, past, now in compared:
+            if now and proof.covers(past, now):
+                kept += plays
+            elif series_name in title.own_names and (proof.same is None or (proof.same and now is None)):
+                unknown += plays
+
+    known = {row.account_id for row in kept}
+    return kept + [row for row in unknown if row.account_id in known]
 
 
 def watched_episode(held: dict[str, Episode], row) -> EpisodeKey | None:

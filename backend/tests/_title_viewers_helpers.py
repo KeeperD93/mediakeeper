@@ -66,19 +66,26 @@ async def film_viewers(db) -> dict[str, dict]:
     return {viewer["display_name"]: viewer for viewer in answer["viewers"]}
 
 
+def _title(season: int | None, number: int | None) -> str:
+    """The title of an episode, in the history and in the library unless a test says otherwise."""
+    return f"Test Story {season}-{number}"
+
+
 async def watch_episode(db, who: str, season: int | None, number: int | None, *, item: str | None = None, **kw):
     return await play(
-        db, who, item=item or f"s{season}e{number}", item_type="Episode", item_name=f"Episode {number}",
-        season_number=season, episode_number=number, **{"series_name": "Test Series", **kw},
+        db, who, item=item or f"s{season}e{number}", item_type="Episode", season_number=season, episode_number=number,
+        **{"series_name": "Test Series", "item_name": _title(season, number), **kw},
     )
 
 
 def episode(
     season: int | None, number: int | None, *, item: str | None = None, missing: bool = False, runtime: int | None = None,
+    title: str | None = None,
 ) -> dict:
     """An episode as the media server lists it."""
     return {
         "Id": item or f"s{season}e{number}", "ParentIndexNumber": season, "IndexNumber": number,
+        "Name": title or _title(season, number),
         "LocationType": "Virtual" if missing else "FileSystem",
         **({"RunTimeTicks": runtime * TICK} if runtime else {}),
     }

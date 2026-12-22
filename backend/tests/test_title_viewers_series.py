@@ -153,37 +153,87 @@ async def _viewers(db) -> list[tuple[str, int]]:
 
 
 async def test_an_episode_id_given_to_another_series_shows_nobody(db_session, monkeypatch, alice):
-    """Same number on top of it: only the runtime tells, or else nothing does."""
-    await watch_episode(db_session, "alice", 1, 1, item="777", series_name="Other Series")
+    """Same number on top of it: its title or its runtime tells, or else nothing does."""
+    await watch_episode(db_session, "alice", 1, 1, item="777", series_name="Other Series", item_name="Episode 1")
     for runtime in (5000, 6090, None):
-        serve_episodes(monkeypatch, {"show-1": [episode(1, 1, item="777", runtime=runtime)]})
+        serve_episodes(monkeypatch, {"show-1": [episode(1, 1, item="777", runtime=runtime, title="Episode 1")]})
         assert await _viewers(db_session) == []
     # As long to the second, but another number.
-    serve_episodes(monkeypatch, {"show-1": [episode(1, 2, item="777", runtime=6000)]})
+    serve_episodes(monkeypatch, {"show-1": [episode(1, 2, item="777", runtime=6000), episode(1, 3)]})
     assert await _viewers(db_session) == []
 
+    # Nor does it add to what she did watch of this one.
+    await watch_episode(db_session, "alice", 1, 3, days=1)
+    assert await _viewers(db_session) == [("alice", 1)]
 
-async def test_a_series_gone_from_the_library_does_not_name_its_viewers_on_a_remake(db_session, monkeypatch, alice):
+
+@pytest.mark.parametrize(("title", "runtimes"), [
+    # Another story under each number, however long.
+    ("Another Story", [6000] * 8),
+    ("Another Story", [None] * 8),
+    # No title to compare: a runtime near the other, or all alike, proves nothing.
+    ("Episode 1", [None] * 8),
+    ("Episode 1", [6010] * 8),
+    ("Episode 1", [6000] * 8),
+])
+async def test_a_series_gone_from_the_library_does_not_name_its_viewers_on_a_remake(
+    db_session, monkeypatch, alice, title, runtimes,
+):
     for number in range(1, 9):
         await watch_episode(db_session, "alice", 1, number, item=f"old-{number}", days=number)
-    for runtimes in (
-        [None] * 8,  # nothing to compare
-        [5000] * 8,
-        [5000] * 7 + [6000],  # one runtime in common proves nothing against the others
-    ):
-        serve_episodes(monkeypatch, {
-            "show-1": [episode(1, number, runtime=runtime) for number, runtime in enumerate(runtimes, 1)],
-        })
-        assert await _viewers(db_session) == []
-
-
-async def test_the_year_of_a_file_speaks_against_the_name(db_session, monkeypatch):
-    await index(db_session, "show-1", tmdb_id=SERIES_ID, media_type="tv", title="Test Series", year=2023)
-    await make_portal_user(db_session, username="alice")
-    serve_episodes(monkeypatch, {"show-1": [episode(1, 1, runtime=6000)]})
-    await watch_episode(db_session, "alice", 1, 1, item="old-1", file_name="Test Series (1999) - S01E01.mkv")
+    serve_episodes(monkeypatch, {
+        "show-1": [episode(1, number, runtime=runtime, title=title) for number, runtime in enumerate(runtimes, 1)],
+    })
 
     assert await _viewers(db_session) == []
+
+
+async def test_what_she_watched_of_the_series_it_replaced_is_not_added_to_a_remake(db_session, monkeypatch, alice):
+    serve_episodes(monkeypatch, {"show-1": [episode(1, 1), episode(1, 2, title="Another Story")]})
+    await watch_episode(db_session, "alice", 1, 1)
+    await watch_episode(db_session, "alice", 1, 2, item="old-2", days=1)
+    await watch_episode(db_session, "alice", 7, 1, item="old-7", days=2)  # a season the remake does not have
+
+    assert await _viewers(db_session) == [("alice", 1)]
+
+
+async def test_one_episode_that_differs_takes_nobody_else_away(db_session, monkeypatch, alice):
+    """The season was replaced, and the library calls its last episode by another name."""
+    for name in ("bob", "carol"):
+        await make_portal_user(db_session, username=name)
+    for number in range(1, 13):
+        await watch_episode(db_session, "alice", 1, number, item=f"old-{number}", days=number)
+        if number < 12:
+            await watch_episode(db_session, "bob", 1, number, item=f"old-{number}", days=20 + number)
+    await watch_episode(db_session, "carol", 1, 12, item="old-12", days=40)
+    serve_episodes(monkeypatch, {"show-1": [
+        episode(1, number, item=f"new-{number}", runtime=5000, title="Another Story" if number == 12 else None)
+        for number in range(1, 13)
+    ]})
+
+    assert await _viewers(db_session) == [("bob", 11), ("alice", 11)]
+
+
+async def test_a_series_renamed_since_is_known_by_its_episodes(db_session, monkeypatch, alice):
+    """Another language, files replaced under the ids they had, and one renumbered."""
+    serve_episodes(monkeypatch, {"show-1": [episode(1, number, runtime=5000) for number in (1, 2)]})
+    for number in (1, 2):
+        await watch_episode(db_session, "alice", 1, number, series_name="Série de test", days=number)
+    await watch_episode(
+        db_session, "alice", 0, 9, item="s1e2", item_name="Test Story 1-2", series_name="Série de test", days=3,
+    )
+
+    assert await _viewers(db_session) == [("alice", 3)]
+
+
+async def test_every_version_of_an_episode_can_tell_it(db_session, monkeypatch, alice):
+    await index(db_session, "show-2", tmdb_id=SERIES_ID, media_type="tv", title="Test Series 4K")
+    serve_episodes(monkeypatch, {
+        "show-1": [episode(1, 1, item="hd", title="Another Story")], "show-2": [episode(1, 1, item="uhd")],
+    })
+    await watch_episode(db_session, "alice", 1, 1, item="old-1")
+
+    assert await _viewers(db_session) == [("alice", 1)]
 
 
 async def test_a_season_removed_since_counts_for_whoever_is_known_otherwise(db_session, monkeypatch, alice):
@@ -191,8 +241,14 @@ async def test_a_season_removed_since_counts_for_whoever_is_known_otherwise(db_s
     await watch_episode(db_session, "alice", 1, 1, item="gone-1")
     assert await _viewers(db_session) == []
 
-    await watch_episode(db_session, "alice", 4, 1, days=1)
-    assert await _viewers(db_session) == [("alice", 2)]
+    # Known by the id, then by an episode of the series recreated.
+    for days, item in ((1, None), (2, "old-41")):
+        await watch_episode(db_session, "alice", 4, 1, item=item, days=days)
+        assert await _viewers(db_session) == [("alice", days + 1)]
+
+    await make_portal_user(db_session, username="bob")
+    await watch_episode(db_session, "bob", 1, 1, item="gone-1", days=3)
+    assert await _viewers(db_session) == [("alice", 3)]
 
 
 async def test_only_episodes_count(db_session, monkeypatch, alice):
