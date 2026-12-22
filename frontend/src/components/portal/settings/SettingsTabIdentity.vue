@@ -185,7 +185,6 @@ const avatarPreviewUrl = computed(() => {
 
 const unameFlag = computed(() => {
   const c = props.usernameCheck
-  if (!c.reason) return { show: false }
   if (c.pending) {
     return {
       show: true,

@@ -130,7 +130,7 @@ import { usePortalSettings } from '@/composables/portal/usePortalSettings'
 import { useSettingsTabHash } from '@/composables/portal/useSettingsTabHash'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
-import { DISPLAY_NAME_FLAGS, refusedNameReason } from '@/constants/displayName'
+import { DISPLAY_NAME_FLAGS, DISPLAY_NAME_REASON, refusedNameReason } from '@/constants/displayName'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useProfileData } from '@/composables/portal/useProfileData'
 import { useProfileXp } from '@/composables/portal/useProfileXp'
@@ -179,6 +179,7 @@ const {
   usernameCheck,
   fetchUsernameState,
   checkUsername,
+  refuseUsername,
   save,
   discard,
   uploadAvatar,
@@ -232,9 +233,12 @@ async function onSave() {
     }
     showToast(t('portal.settings.save.saved'), TOAST_TYPE.OK)
   } else if (refusedNameReason(res.error)) {
-    // A refused name: the field re-checks to show why, the toast says it.
-    const flag = DISPLAY_NAME_FLAGS[refusedNameReason(res.error)]
-    checkUsername(form.display_name)
+    // A refused name: the field and the toast say why. « Taken » is asked again, for
+    // the free names that come with it.
+    const reason = refusedNameReason(res.error)
+    const flag = DISPLAY_NAME_FLAGS[reason]
+    if (reason === DISPLAY_NAME_REASON.TAKEN) checkUsername(form.display_name)
+    else refuseUsername(form.display_name, reason)
     showToast(t(flag.key, { days: usernameState.lock_days || 180 }), TOAST_TYPE.ERR)
     activeTab.value = 'identity'
   } else {

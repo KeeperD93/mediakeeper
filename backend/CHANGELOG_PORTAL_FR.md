@@ -84,6 +84,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
 - Pseudos — « déjà pris » repère accents, majuscules et sosies ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
+- Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
 - Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.

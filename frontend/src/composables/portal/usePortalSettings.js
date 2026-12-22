@@ -4,7 +4,7 @@
  * Responsibilities:
  * - Snapshot the profile into a flat editable form.
  * - Track which fields are dirty + provide reset / save.
- * - Debounce live username availability checks against the backend.
+ * - Expose the live check of the username (``useDisplayNameCheck``).
  * - Surface backend errors (`display_name_<reason>`) as i18n-translated
  *   toasts at the consumer level.
  *
@@ -15,7 +15,11 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 import { useApi } from '@/composables/useApi'
+import { useDisplayNameCheck } from '@/composables/portal/useDisplayNameCheck'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+
+// The page has room for every free name the server proposes.
+const SUGGESTIONS_SHOWN = 5
 
 const FIELDS = [
   'display_name',
@@ -68,12 +72,11 @@ export function usePortalSettings() {
     lock_days: 180,
     current: '',
   })
-  const usernameCheck = reactive({
-    pending: false,
-    available: null, // null=unknown, true/false otherwise
-    reason: null, // a DISPLAY_NAME_REASON from the server, or 'error' when the check failed
-    suggestions: [],
-  })
+  const {
+    state: usernameCheck,
+    check: checkUsername,
+    refuse: refuseUsername,
+  } = useDisplayNameCheck({ suggestionsShown: SUGGESTIONS_SHOWN })
 
   watch(profile, next => {
     if (!next) return
@@ -119,9 +122,6 @@ export function usePortalSettings() {
     }
   }
 
-  let usernameTimer = null
-  const USERNAME_DEBOUNCE_MS = 350
-
   async function fetchUsernameState() {
     try {
       const res = await apiGet('/api/portal/profiles/me/username-state')
@@ -129,35 +129,6 @@ export function usePortalSettings() {
     } catch {
       // Non-blocking; the page still renders without the cooldown badge.
     }
-  }
-
-  function checkUsername(candidate) {
-    if (usernameTimer) clearTimeout(usernameTimer)
-    const trimmed = (candidate || '').trim()
-    if (!trimmed) {
-      usernameCheck.pending = false
-      usernameCheck.available = null
-      usernameCheck.reason = null
-      usernameCheck.suggestions = []
-      return
-    }
-    usernameCheck.pending = true
-    usernameTimer = setTimeout(async () => {
-      try {
-        const res = await apiGet(
-          `/api/portal/profiles/me/check-username?name=${encodeURIComponent(trimmed)}`,
-        )
-        usernameCheck.available = !!res?.available
-        usernameCheck.reason = res?.reason || null
-        usernameCheck.suggestions = res?.suggestions || []
-      } catch {
-        usernameCheck.available = null
-        usernameCheck.reason = 'error'
-        usernameCheck.suggestions = []
-      } finally {
-        usernameCheck.pending = false
-      }
-    }, USERNAME_DEBOUNCE_MS)
   }
 
   async function uploadAvatar(file) {
@@ -185,6 +156,7 @@ export function usePortalSettings() {
     usernameCheck,
     fetchUsernameState,
     checkUsername,
+    refuseUsername,
     save,
     discard,
     uploadAvatar,

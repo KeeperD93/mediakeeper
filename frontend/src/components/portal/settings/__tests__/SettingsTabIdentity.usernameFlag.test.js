@@ -59,7 +59,7 @@ describe('SettingsTabIdentity.vue, username flag', () => {
   )
 
   it('says it is checking while the check runs', () => {
-    expect(flagFor({ reason: 'free', pending: true }).text()).toBe(
+    expect(flagFor({ reason: null, pending: true }).text()).toBe(
       'portal.settings.forceUsername.checking',
     )
   })
