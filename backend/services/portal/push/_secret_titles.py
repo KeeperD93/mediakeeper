@@ -1,15 +1,19 @@
 """The titles a locked screen must not show: the name a member gave an event announced to
 everybody, and anything adult. The message goes out without; the bell keeps them.
 """
+import asyncio
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.push import TITLES_CHECK_SECONDS
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV
 from core.database import release_connection
 from models.portal.event import MKEvent
 from services.portal.adult_filter import (
+    MarkedTitles,
     has_adult_keyword,
     has_adult_wording,
     is_adult_item,
@@ -70,16 +74,20 @@ async def _adult_among(db: AsyncSession, titles: set[_TitleKey]) -> set[_TitleKe
     # Without its number, nobody can tell.
     adult = {title for title in titles if title in marked or not title[0]}
     unknown = titles - adult
-    while unknown:
-        tmdb_id, media_type = unknown.pop()
-        await release_connection(db)
-        try:
-            signals = await get_adult_signals(media_type, tmdb_id, db, strict=True)
-        except TmdbUnavailable:
-            # One wait is enough: the others would each meet the same silence.
-            return adult | unknown | {(tmdb_id, media_type)}
-        if has_adult_keyword(signals["keyword_ids"]) or is_adult_item(
-            signals, marked=marked, hide_genreless=False,
-        ):
-            adult.add((tmdb_id, media_type))
-    return adult
+    # One failure is enough too: the others would each meet the same silence.
+    with suppress(TimeoutError, TmdbUnavailable):
+        async with asyncio.timeout(TITLES_CHECK_SECONDS):
+            for title in titles - adult:
+                if await _is_adult_on_tmdb(db, title, marked):
+                    adult.add(title)
+                unknown.discard(title)
+    return adult | unknown
+
+
+async def _is_adult_on_tmdb(db: AsyncSession, title: _TitleKey, marked: MarkedTitles) -> bool:
+    tmdb_id, media_type = title
+    await release_connection(db)
+    signals = await get_adult_signals(media_type, tmdb_id, db, strict=True)
+    return has_adult_keyword(signals["keyword_ids"]) or is_adult_item(
+        signals, marked=marked, hide_genreless=False,
+    )
