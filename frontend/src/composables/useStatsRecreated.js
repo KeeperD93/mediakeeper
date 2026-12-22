@@ -50,7 +50,6 @@ export function useStatsRecreated() {
     status.value = null
     try {
       const answer = await apiPost(ENDPOINT, { apply })
-      if (!answer) return null // the session ended: the page is leaving
       const refused = startError(answer)
       if (refused) {
         status.value = refused

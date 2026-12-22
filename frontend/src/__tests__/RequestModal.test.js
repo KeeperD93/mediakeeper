@@ -153,7 +153,7 @@ describe('RequestModal — admin on-behalf-of default', () => {
   }
 
   it('defaults the picker to the logged-in admin, not the first user alphabetically', async () => {
-    profileRef.value = { user_id: 42, role: 'admin' }
+    profileRef.value = { user_id: 42, role: 'admin', has_backoffice_access: true }
     const w = buildModal({ isAdmin: true })
     await flushPromises()
 
@@ -162,8 +162,22 @@ describe('RequestModal — admin on-behalf-of default', () => {
     w.unmount()
   })
 
+  it('neither asks for the list nor offers the picker without access to the dashboard', async () => {
+    profileRef.value = { user_id: 42, role: 'admin', has_backoffice_access: false }
+    const w = buildModal({ isAdmin: true })
+    await flushPromises()
+
+    expect(apiGet.mock.calls.filter(([url]) => url.includes('/admin/'))).toEqual([])
+    expect(w.find('select').exists()).toBe(false)
+    await w.get('.pt-rmodal-btn').trigger('click')
+    expect(apiPost).toHaveBeenCalledOnce()
+    expect(apiPost.mock.calls[0][1]).not.toHaveProperty('on_behalf_of')
+
+    w.unmount()
+  })
+
   it('falls back to the first user when the admin is absent from the list', async () => {
-    profileRef.value = { user_id: 999, role: 'admin' }
+    profileRef.value = { user_id: 999, role: 'admin', has_backoffice_access: true }
     const w = buildModal({ isAdmin: true })
     await flushPromises()
 

@@ -1,14 +1,14 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useAuth } from '@/composables/useAuth'
+import { useSignOut } from '@/composables/useSignOut'
 import { PORTAL_TAB } from '@/constants/portal'
 import { useSearchHotkey } from '@/composables/portal/useSearchHotkey'
 
 export function usePortalNav(props, emit) {
   const { t } = useI18n()
   const router = useRouter()
-  const { logout } = useAuth()
+  const { signOut } = useSignOut()
 
   const navRef = ref(null)
   const menuRef = ref(null)
@@ -126,10 +126,9 @@ export function usePortalNav(props, emit) {
     menuOpen.value = !menuOpen.value
   }
 
-  async function doLogout() {
+  function doLogout() {
     menuOpen.value = false
-    await logout()
-    router.replace({ name: 'login', query: { logged_out: '1' } })
+    signOut()
   }
 
   function handleDocumentClick(event) {

@@ -17,7 +17,7 @@ vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => confirm }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/composables/useApi', () => ({
-  resolveScopedError: (scope, code) => `${scope}.${code}`,
+  resolveScopedError: (scope, code) => (code === 'session_ended' ? '' : `${scope}.${code}`),
 }))
 vi.mock('vue-i18n', () => ({
   // An event of the list reads "name (titles, XP)"; other parameters follow their key.
@@ -229,11 +229,12 @@ describe('AdminDebugWatchXp', () => {
 
   it('says nothing on its way to the login page', async () => {
     confirm.mockResolvedValue(true)
-    applyWatchXp.mockResolvedValue(null)
+    applyWatchXp.mockRejectedValue(new Error('session_ended'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const wrapper = await simulated()
     await button(wrapper, 'portal.admin.debug.watchXpApply').trigger('click')
     await flushPromises()
-    expect(showToast).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledExactlyOnceWith('', TOAST_TYPE.ERR)
     expect(wrapper.emitted('changed')).toBeUndefined()
     expect(wrapper.text()).toContain('Alice')
   })

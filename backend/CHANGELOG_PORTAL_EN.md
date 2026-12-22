@@ -101,6 +101,16 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
+- Expired session — something that was not sent is no longer announced as done.
+- Sign-out — the page reloads: its bell and counters are those of the next account.
+- Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
+- Updates — from the next one on, the new version shows on the first page load.
+- Browser's Back — an account's page no longer returns once it is signed out.
+- Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
+- Requests — the window also opens for a portal administrator without dashboard access.
+- Installed app — offline, it keeps the version last opened.
+- Sign-in — also works when the browser's storage is full.
+- Session — a server busy for a moment no longer makes you sign in again.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

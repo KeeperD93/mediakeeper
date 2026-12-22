@@ -67,7 +67,7 @@ export function usePortalChat() {
   /**
    * Load the full history of ``roomId`` into ``messages``, capped at 20 round
    * trips (~1000 messages) so a misconfigured room cannot loop. Returns false
-   * when a newer load or a shutdown took over, or the session ended meanwhile.
+   * when a newer load or a shutdown took over.
    */
   async function fetchAllMessages(roomId) {
     const wasSettled = settledSeq === historySeq
@@ -83,7 +83,7 @@ export function usePortalChat() {
       for (let page = 0; page < 20; page++) {
         const query = cursor ? `&cursor=${cursor}` : ''
         const res = await apiGet(`/api/portal/chat/rooms/${roomId}/messages?limit=50${query}`)
-        if (seq !== historySeq || !res) return false
+        if (seq !== historySeq) return false
         pages.unshift(...(res.items || []).slice().reverse())
         if (!res.has_more) break
         cursor = res.next_cursor

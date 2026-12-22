@@ -9,7 +9,8 @@ const apiPut = vi.fn()
 const showToast = vi.fn()
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiGet, apiPut }),
-  resolveApiError: (code, fallback) => (code === 'invalid_timezone' ? code : fallback),
+  resolveApiError: (code, fallback) =>
+    ({ invalid_timezone: code, session_ended: '' })[code] ?? fallback,
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
@@ -65,12 +66,12 @@ describe('useInstanceTimezone', () => {
 
   it('reports nothing saved when the session has expired', async () => {
     apiGet.mockResolvedValue(STATUS)
-    apiPut.mockResolvedValue(null)
+    apiPut.mockRejectedValue(new Error('session_ended'))
     const { status, load, save } = useInstanceTimezone()
     await load()
     await expect(save('Europe/Paris')).resolves.toBe(false)
     expect(status.value).toEqual(STATUS)
-    expect(showToast).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledExactlyOnceWith('', TOAST_TYPE.ERR)
   })
 
   it('keeps the previous status when the server refuses the zone', async () => {

@@ -39,7 +39,8 @@ describe('usePortalAuth — rate limit', () => {
     auth.setPortalAuth({ username: 'alice' })
     h.fetchApiResponse.mockResolvedValue(answer429({ error: 'Rate limit exceeded' }))
 
-    expect(await auth.checkPortalAuth()).toBe(true)
+    expect(await auth.checkPortalAuth()).toBeNull()
+    expect(auth.isPortalAuth.value).toBe(true)
     expect(auth.profile.value).toEqual({ username: 'alice' })
   })
 
@@ -55,14 +56,14 @@ describe('usePortalAuth — rate limit', () => {
   it('shows the shared toast when the server gives no reason', async () => {
     h.fetchApiResponse.mockResolvedValue(answer429({ error: 'Rate limit exceeded' }))
 
-    expect(await usePortalAuth().checkPortalAuth()).toBe(false)
+    expect(await usePortalAuth().checkPortalAuth()).toBeNull()
     expect(h.showToast).toHaveBeenCalledTimes(1)
   })
 
   it("leaves the server's own reason to the caller", async () => {
     h.fetchApiResponse.mockResolvedValue(answer429({ detail: 'login_blocked' }))
 
-    expect(await usePortalAuth().checkPortalAuth()).toBe(false)
+    expect(await usePortalAuth().checkPortalAuth()).toBeNull()
     expect(h.showToast).not.toHaveBeenCalled()
   })
 })

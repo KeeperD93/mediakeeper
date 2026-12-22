@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 import i18n from '@/i18n'
 import {
   RATE_LIMITED_NOTIFIED,
+  SESSION_ENDED,
   extractDetailCode,
   fetchApiResponse,
   type ApiFetchOptions,
@@ -25,14 +26,15 @@ const HTTP_STATUS_CODE = /^http_(\d{3})$/
  * request that never got an answer. Without one, a bare status
  * (``http_502``) reads "Error 502" and any other code is surfaced raw
  * so developers can spot gaps quickly. A rate limit, already shown by
- * its own toast, resolves to '' (showToast then stays silent).
+ * its own toast, and an ended session, whose page is leaving for the
+ * sign-in, resolve to '' (showToast then stays silent).
  */
 export function resolveApiError(code?: string | null, fallbackKey?: string): string {
   // i18n.global.t has overloaded signatures — treat it as a narrow
   // (key: string, named?: Record<string, unknown>) => string shape
   // because that's the only form this module uses.
   const t = i18n.global.t as unknown as (key: string, named?: Record<string, unknown>) => string
-  if (code === RATE_LIMITED_NOTIFIED) return ''
+  if (code === RATE_LIMITED_NOTIFIED || code === SESSION_ENDED) return ''
   if (code) {
     const key = `common.apiError.${code}`
     const localized = t(key)
@@ -64,34 +66,30 @@ export function resolveScopedError(
 }
 
 export interface UseApiReturn {
-  apiFetch: (url: string, options?: ApiFetchOptions) => Promise<Response | null>
-  apiGet: <T = unknown>(url: string) => Promise<T | null>
-  apiPost: <T = unknown, B = unknown>(url: string, body?: B) => Promise<T | null>
-  apiPut: <T = unknown, B = unknown>(url: string, body?: B) => Promise<T | null>
-  apiDelete: <T = unknown>(url: string) => Promise<T | null>
-  apiPatch: <T = unknown, B = unknown>(url: string, body?: B) => Promise<T | null>
+  apiFetch: (url: string, options?: ApiFetchOptions) => Promise<Response>
+  apiGet: <T = unknown>(url: string) => Promise<T>
+  apiPost: <T = unknown, B = unknown>(url: string, body?: B) => Promise<T>
+  apiPut: <T = unknown, B = unknown>(url: string, body?: B) => Promise<T>
+  apiDelete: <T = unknown>(url: string) => Promise<T>
+  apiPatch: <T = unknown, B = unknown>(url: string, body?: B) => Promise<T>
   loading: Ref<boolean>
   error: Ref<string | null>
 }
 
 /**
  * API calls with the httpOnly JWT cookie sent automatically: a 401 renews
- * the session once, then redirects to the login page.
+ * the session once, then leaves for the sign-in page and throws.
  */
 export function useApi(): UseApiReturn {
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  async function apiFetch(url: string, options: ApiFetchOptions = {}): Promise<Response | null> {
+  async function apiFetch(url: string, options: ApiFetchOptions = {}): Promise<Response> {
     error.value = null
     loading.value = true
 
     try {
       const res = await fetchApiResponse(url, options)
-      if (!res) {
-        return null
-      }
-
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         if (res.status === 429) throw new Error(rateLimitCode(res, data))
@@ -110,50 +108,50 @@ export function useApi(): UseApiReturn {
   /**
    * GET shortcut returning the parsed JSON.
    */
-  async function apiGet<T = unknown>(url: string): Promise<T | null> {
+  async function apiGet<T = unknown>(url: string): Promise<T> {
     const res = await apiFetch(url)
-    return res ? ((await res.json()) as T) : null
+    return (await res.json()) as T
   }
 
   /**
    * POST shortcut with a JSON body.
    */
-  async function apiPost<T = unknown, B = unknown>(url: string, body?: B): Promise<T | null> {
+  async function apiPost<T = unknown, B = unknown>(url: string, body?: B): Promise<T> {
     const res = await apiFetch(url, {
       method: 'POST',
       body: JSON.stringify(body),
     })
-    return res ? ((await res.json()) as T) : null
+    return (await res.json()) as T
   }
 
   /**
    * PUT shortcut with a JSON body.
    */
-  async function apiPut<T = unknown, B = unknown>(url: string, body?: B): Promise<T | null> {
+  async function apiPut<T = unknown, B = unknown>(url: string, body?: B): Promise<T> {
     const res = await apiFetch(url, {
       method: 'PUT',
       body: JSON.stringify(body),
     })
-    return res ? ((await res.json()) as T) : null
+    return (await res.json()) as T
   }
 
   /**
    * DELETE shortcut.
    */
-  async function apiDelete<T = unknown>(url: string): Promise<T | null> {
+  async function apiDelete<T = unknown>(url: string): Promise<T> {
     const res = await apiFetch(url, { method: 'DELETE' })
-    return res ? ((await res.json()) as T) : null
+    return (await res.json()) as T
   }
 
   /**
    * PATCH shortcut with a JSON body.
    */
-  async function apiPatch<T = unknown, B = unknown>(url: string, body?: B): Promise<T | null> {
+  async function apiPatch<T = unknown, B = unknown>(url: string, body?: B): Promise<T> {
     const res = await apiFetch(url, {
       method: 'PATCH',
       body: JSON.stringify(body),
     })
-    return res ? ((await res.json()) as T) : null
+    return (await res.json()) as T
   }
 
   return { apiFetch, apiGet, apiPost, apiPut, apiDelete, apiPatch, loading, error }

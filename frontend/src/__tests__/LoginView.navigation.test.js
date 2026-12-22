@@ -153,6 +153,20 @@ describe('LoginView — leaving the page after a sign-in', () => {
     expect(router.currentRoute.value.name).toBe(destination)
   })
 
+  it("goes on when the browser's storage is full: only the name is not remembered", async () => {
+    loginMock.mockResolvedValue(MEMBER)
+    await signInPage()
+    await w.find('.login-checkbox').setValue(true)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+
+    await submit()
+
+    expect(loginMock).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.name).toBe('portal')
+  })
+
   it.each([
     ['is stopped by a guard', () => false],
     ['is sent back to this page', () => ({ name: 'login', query: { redirect: '/portal' } })],

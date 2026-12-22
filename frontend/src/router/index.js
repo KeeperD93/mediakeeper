@@ -1,15 +1,25 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { fetchApiResponse } from '@/composables/useApi'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { prefersReducedMotion } from '@/composables/usePrefersReducedMotion'
+import { serverAnswers } from '@/composables/serverAnswers'
+import {
+  chooseSignInPage,
+  isLeavingForSignIn,
+  openSignInPage,
+  stayOnPage,
+} from '@/utils/signInPage'
 import { adminRoutes } from './routes/admin'
 import { portalRoutes } from './routes/portal'
+
+export const loadSignInPage = () => import('@/views/LoginView.vue')
 
 const routes = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('@/views/LoginView.vue'),
+    component: loadSignInPage,
     meta: { public: true, titleKey: 'login.title' },
   },
   {
@@ -76,6 +86,30 @@ const router = createRouter({
   },
 })
 
+// Past this wait, the server counts as down.
+const SERVER_ANSWER_MS = 5000
+
+// Any way out to the sign-in page (sign-out, expired session, restarted server) loads it
+// in full, so that nothing of the account stays (utils/signInPage). A sign-out chooses
+// the address; anything else keeps the one already on its way.
+// A server that is down has no page to give: the sign-in page then opens inside the app,
+// where it waits for the server, and loads in full once it is back (useLoginRedirect).
+router.beforeEach(async (to, from) => {
+  const leaving = isLeavingForSignIn()
+  const signIn = to.name === 'login' && from.matched.length > 0 && from.name !== 'login'
+  if (!leaving && !signIn) return true
+  // Without its hash: going back to an address that has one would load nothing.
+  if (signIn && (!leaving || to.query.logged_out)) chooseSignInPage(to.fullPath.split('#')[0])
+  if (!(await serverAnswers(AbortSignal.timeout(SERVER_ANSWER_MS)))) return signIn
+  openSignInPage()
+  return new Promise(() => {}) // Never settles: this page is going away.
+})
+
+// The server is down and this browser never loaded the sign-in page: nothing to show.
+router.onError((_error, to) => {
+  if (to.name === 'login') stayOnPage()
+})
+
 // Auth guard
 // - Portal routes accept either an rq_token session or, for a logged-in
 //   backoffice admin, an auto-provisioned Portal session.
@@ -91,7 +125,6 @@ router.beforeEach(async to => {
     const { fetchMaintenanceState } = useMaintenance()
     const state = await fetchMaintenanceState()
     if (state?.enabled) {
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
       const portalAuth = usePortalAuth()
       if (!portalAuth.isPortalAuth.value) {
         await portalAuth.checkPortalAuth()
@@ -115,7 +148,6 @@ router.beforeEach(async to => {
 
   // --- Portal branch ---------------------------------------------------
   if (to.meta.requiresPortalAuth) {
-    const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
     const portalAuth = usePortalAuth()
     const { isPortalAuth, checkPortalAuth } = portalAuth
     if (isPortalAuth.value) return true
