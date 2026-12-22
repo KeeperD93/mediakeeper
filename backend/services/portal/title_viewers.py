@@ -112,9 +112,8 @@ def _owned(rows: list) -> list:
     """Each play under one account, or none when several could claim it.
 
     ``played_by`` settles it between live accounts, but also answers for the closed ones,
-    kept here because their owners did watch the title. Among the accounts of one id, the
-    sign-in name on the play decides, then being the only live one. A play that names a
-    closed account while another is live could be of either: nobody is shown.
+    kept here because their owners did watch the title. They leave it to the live one of
+    their id, as everywhere else; between them, the sign-in name on the play decides.
     """
     claims = defaultdict(dict)
     for row in rows:
@@ -125,8 +124,8 @@ def _owned(rows: list) -> list:
         holders = accounts.values()
         live = [row for row in holders if row.is_active]
         named = [row for row in holders if row.named]
-        best = named or live or list(holders)
-        if len(best) == 1 and (not live or best[0].is_active):
+        best = live or named or list(holders)
+        if len(best) == 1:
             owners[play] = best[0].account_id
     return [row for row in rows if owners.get((row.emby_user_id, row.emby_name)) == row.account_id]
 

@@ -68,20 +68,21 @@ async def _close(db, username: str, **columns) -> None:
 async def test_a_member_whose_access_ended_did_watch_it(db_session):
     await index(db_session, "film-1")
     await make_portal_user(db_session, username="alice")
-    await play(db_session, "alice")
+    for days, name in enumerate(("alice", "renamed")):
+        await play(db_session, name, emby_id="emby-alice", days=days)
     await _close(db_session, "alice")
 
-    assert list(await film_viewers(db_session)) == ["alice"]
+    assert {name: v["launches"] for name, v in (await film_viewers(db_session)).items()} == {"alice": 2}
 
 
 @pytest.mark.parametrize(("closed", "name", "shown"), [
     # Between closed accounts, only the name on the play tells.
     (("paul", "lea"), "lea", ["lea"]),
     (("paul", "lea"), "stranger", []),
-    # The live one holds the id, unless the play names the closed one.
+    # The live one holds the id, whatever name is on it: a member renamed on the media server.
     (("lea",), "paul", ["paul"]),
     (("lea",), "renamed", ["paul"]),
-    (("lea",), "lea", []),
+    (("lea",), "lea", ["paul"]),
 ])
 async def test_two_accounts_on_one_media_server_id(db_session, closed, name, shown):
     await index(db_session, "film-1")
