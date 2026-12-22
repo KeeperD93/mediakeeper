@@ -5,13 +5,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-const mocks = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  route: { path: '/portal', query: {}, hash: '' },
+}))
 
 vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
   useI18n: () => ({ t: key => key }),
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => mocks.route,
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}))
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiGet: mocks.apiGet, apiPost: mocks.apiPost }),
 }))

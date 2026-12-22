@@ -107,6 +107,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Movie nights — the windows (creation, detail) work entirely from the keyboard.
 - Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
+- Movie nights — opening the room before accepting shows the event, with its "Accept" button.
 - Movie nights — when you arrive early, you are seated as soon as the room opens.
 - Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.

@@ -70,6 +70,7 @@ import { ref, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useNotifications } from '@/composables/portal/useNotifications'
+import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import EventDetailModal from './EventDetailModal.vue'
 import PortalLoadMore from './PortalLoadMore.vue'
@@ -78,6 +79,7 @@ import {
   labelForNotification,
   timeAgoForNotification,
 } from '@/utils/portal/notificationLabel'
+import { PORTAL_OVERLAY } from '@/constants/portal'
 import { routeForNotification } from '@/utils/portal/notificationRoute'
 import { Bell } from 'lucide-vue-next'
 import '@/assets/styles/portal/notification-bell.css'
@@ -186,6 +188,14 @@ useFocusTrap({
   active: open,
   containerRef: panelRef,
   onEscape: close,
+})
+
+// Where a notification of the phone leads when the bell, or an event, is what it is about.
+useOpenFromUrl(PORTAL_OVERLAY.BELL, () => {
+  if (!open.value) toggle()
+})
+useOpenFromUrl(PORTAL_OVERLAY.EVENT, id => {
+  detailEventId.value = Number(id) || null
 })
 
 onMounted(() => {

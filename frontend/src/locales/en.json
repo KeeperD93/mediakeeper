@@ -3897,7 +3897,6 @@
       "nextFilm": "Next film",
       "errors": {
         "event_ended": "Event ended — the cinema room is closed.",
-        "not_member": "You haven't accepted this room's invitation.",
         "removed_user": "The host removed you from this event.",
         "not_found": "This event no longer exists.",
         "load_failed": "The room could not open. Check your connection, then try again.",

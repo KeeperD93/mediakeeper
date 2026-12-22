@@ -169,7 +169,8 @@ import CinemaRoomMobile from '@/components/portal/cinema/CinemaRoomMobile.vue'
 import CinemaRoomStage from '@/components/portal/cinema/CinemaRoomStage.vue'
 import MarathonProgressPanel from '@/components/portal/cinema/MarathonProgressPanel.vue'
 import { useMobile } from '@/composables/useMobile'
-import { PORTAL_TAB } from '@/constants/portal'
+import { EVENT_ERROR } from '@/constants/events'
+import { PORTAL_OVERLAY, PORTAL_TAB } from '@/constants/portal'
 import { TOAST_TYPE } from '@/constants/toast'
 import { safeHref } from '@/utils/safeUrl'
 import { Info, LogOut, Play, Volume2, VolumeX } from 'lucide-vue-next'
@@ -195,10 +196,17 @@ const eventIdParam = parseInt(route.params.id, 10)
 const { event, seated, loading, failed, enter, turnAway } = useCinemaRoomEntry(
   eventIdParam,
   reason => {
+    if (reason === EVENT_ERROR.NOT_MEMBER) return showInvitation()
     showToast(t(`portal.cinema.errors.${reason}`), TOAST_TYPE.WARN)
     router.replace({ name: PORTAL_TAB.HOME })
   },
 )
+// Whoever has not said yes can still do it, in the window of the event. Here once, so
+// that no link to a room (the digest, a card, an old message) has to know who accepted.
+function showInvitation() {
+  const query = { open: PORTAL_OVERLAY.EVENT, [PORTAL_OVERLAY.EVENT]: eventIdParam }
+  router.replace({ name: PORTAL_TAB.HOME, query })
+}
 const marathonProgress = useMarathonProgress(eventIdParam)
 
 // Heartbeat composable handles its own lifecycle (interval mount,

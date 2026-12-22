@@ -296,7 +296,24 @@ describe('CinemaRoomView.vue', () => {
     expect(cta.attributes('disabled')).toBeUndefined()
   })
 
-  it.each(['not_member', 'removed_user', 'event_ended', 'not_found'])(
+  it.each(['not_member', 'forbidden'])(
+    'opens the window of the event, where it can be accepted, on %s',
+    async code => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockEnterRoom.mockRejectedValue(new Error(code))
+
+      const wrapper = await mountView()
+      await flushPromises()
+
+      expect(mockRouterReplace.mock.calls).toEqual([
+        [{ name: 'portal-home', query: { open: 'event', event: 42 } }],
+      ])
+      expect(mockShowToast).not.toHaveBeenCalled()
+      expect(wrapper.find('.pt-cr-stage').exists()).toBe(false)
+    },
+  )
+
+  it.each(['removed_user', 'event_ended', 'not_found'])(
     'goes home and says why on %s, without showing the room',
     async code => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
