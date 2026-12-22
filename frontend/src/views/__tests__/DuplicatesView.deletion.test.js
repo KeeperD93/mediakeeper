@@ -187,6 +187,25 @@ describe('duplicates page — deletions', () => {
     expect(listed()).toEqual(['a.mkv', 'c.mkv'])
   })
 
+  it('another programme does not vouch for a copy while one of the same does', async () => {
+    const [first, again, other] = ['first', 'again', 'other'].map(n => source(`${n}.mkv`, GB))
+    library = [title(1, first, again, { ...other, version: 1 })]
+    library[0].differs_by = 'episodes'
+    await openPage()
+
+    // One of the two copies of an episode, then the only file of the other episode.
+    for (const position of [0, 1]) {
+      await click(document.querySelectorAll('.doub-delete-btn')[position])
+      await accept()
+    }
+
+    expect(sentPaths()).toEqual([
+      [['/media/first.mkv', ['/media/again.mkv']]],
+      [['/media/other.mkv', ['/media/again.mkv']]],
+    ])
+    expect(deletions.map(([copy]) => copy.despite_difference)).toEqual([false, true])
+  })
+
   it('keeping one version vouches with that one only', async () => {
     library = [title(1, source('a.mkv', 3 * GB), source('b.mkv', 2 * GB), source('c.mkv', GB))]
     await openPage()

@@ -923,6 +923,7 @@
     "noAnswer": "Le serveur n'a pas répondu à temps, la suppression peut continuer. La liste a été relue : vérifiez ce qu'il reste.",
     "differs": {
       "episodes": "Attention : ces fichiers ne contiennent pas les mêmes épisodes.",
+      "parts": "Attention : ces fichiers ne sont pas la même partie (CD 1, partie 2…).",
       "duration": "Attention : ces fichiers n'ont pas la même durée.",
       "identity": "Attention : ces fichiers portent le même nom, rien ne dit que c'est le même film."
     },

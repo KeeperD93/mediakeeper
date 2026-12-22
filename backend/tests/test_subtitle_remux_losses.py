@@ -54,6 +54,18 @@ async def test_lost_chapters_cancel_the_removal(bench):
     bench.assert_only(TRACKS)
 
 
+@pytest.mark.parametrize("left_s, kept_whole", [(600, True), (7194, True), (7196, False)])
+async def test_a_film_cut_short_never_takes_the_place_of_the_original(bench, left_s, kept_whole):
+    """ffmpeg may stop reading half way, say so in its log alone, and still answer that all went well."""
+    bench.state.also_probed = lambda answer, remuxed: answer.update(format={"duration": f"{left_s if remuxed else 7200}.0"})
+
+    result = await bench.remove(1)
+
+    assert result.get("error") == ("remux_incomplete" if kept_whole else None)
+    if kept_whole:
+        bench.assert_only(TRACKS)
+
+
 async def test_the_default_track_may_leave(bench):
     """An MP4 then gives that flag to the next one: nothing is lost."""
 
@@ -74,8 +86,10 @@ async def test_ffmpeg_is_told_what_it_would_leave_out(bench):
 
     await bench.remove(1)
 
-    assert "-show_chapters" in bench.state.commands[0]
+    assert {"-show_chapters", "-show_format"} <= set(bench.state.commands[0])
     command = bench.state.commands[1]
+    # What it cannot read stops it, instead of ending the film there.
+    assert "-xerror" in command
     # Dolby Vision in an MP4, and no track marked as the default one by ffmpeg itself.
     assert command[command.index("-strict") + 1] == "unofficial"
     assert command[command.index("-disposition:0") + 1] == "default+original"

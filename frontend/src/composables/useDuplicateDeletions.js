@@ -137,7 +137,10 @@ export function useDuplicateDeletions({
     return { differs, warning: warnings.map(w => ` ${w}`).join('') }
   }
   async function deleteSource(item, src) {
-    const targets = [{ item, src, kept: item.sources.filter(s => s.path !== src.path) }]
+    const others = item.sources.filter(s => s.path !== src.path)
+    // Another programme only vouches, once told so, where there is no copy of this one.
+    const same = others.filter(s => s.version === src.version)
+    const targets = [{ item, src, kept: same.length ? same : others }]
     const { differs, warning } = warningFor(item, targets)
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.delete'),

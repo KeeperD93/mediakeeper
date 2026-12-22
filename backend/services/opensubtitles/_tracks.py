@@ -15,6 +15,9 @@ mon mn;nep ne;nno nn;nob nb;pan pa;sin si;slv sl;som so;srp sr;swa sw;tam ta;tel
 _ONE_CODE = {code: group.split()[0] for group in _CODES.replace("\n", "").split(";") for code in group.split()}
 KNOWN_CODES = frozenset(_ONE_CODE)
 
+# The tracks of a film never end at the very same moment: the longest may be the one that leaves.
+_LENGTH_SLACK_S = 5
+
 # A title Emby drops from what it lists.
 _UNLISTED_TITLE = "cc"
 
@@ -75,6 +78,11 @@ def _content(stream: dict) -> dict:
     }
 
 
+def _length(probe: dict) -> float:
+    """In seconds, 0 when the container does not say it."""
+    return float(probe.get("format", {}).get("duration") or 0)
+
+
 def what_else_changed(before: dict, after: dict, dropped: list[int]) -> str | None:
     """What *after* no longer holds of *before*, besides the *dropped* streams."""
 
@@ -96,4 +104,6 @@ def what_else_changed(before: dict, after: dict, dropped: list[int]) -> str | No
             return f"{', '.join(changed)} of track {old.get('index')}"
     if len(after.get("chapters", [])) < len(before.get("chapters", [])):
         return "chapters"
+    if _length(before) - _length(after) > _LENGTH_SLACK_S:
+        return "the end of the film"
     return None

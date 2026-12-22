@@ -923,6 +923,7 @@
     "noAnswer": "The server did not answer in time, the deletion may go on. The list was read again: check what is left.",
     "differs": {
       "episodes": "Careful: these files do not hold the same episodes.",
+      "parts": "Careful: these files are not the same part (CD 1, part 2…).",
       "duration": "Careful: these files do not have the same length.",
       "identity": "Careful: these files have the same name, nothing says it is the same film."
     },

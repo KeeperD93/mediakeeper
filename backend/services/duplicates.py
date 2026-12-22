@@ -34,8 +34,9 @@ DISK_TIMEOUT_S = 15
 
 # Being copied, or just remuxed: a file is left this long to become whole.
 RECENT_WRITE_S = 300
-# Without a size to compare with, a version this many times smaller than the one
-# that leaves is taken for a copy cut short (80 GB still leaves room for 400 MB).
+# A version this many times smaller than the one that leaves is taken for a copy cut
+# short, even of the size shown: the media server may have scanned it as it is
+# (80 GB still leaves room for 400 MB).
 STUB_RATIO = 200
 # Two mounts of one share may round the same date differently.
 _SAME_DATE_NS = 2 * 10**9
@@ -151,14 +152,18 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     )
 
 
+def _files_of(copy: _Copy) -> list[tuple[Path, os.stat_result]]:
+    """The file itself, or all those of a disc kept as a folder."""
+    if stat.S_ISDIR(copy.stat.st_mode):
+        return [(file, file.stat()) for file in copy.path.rglob("*") if file.is_file()]
+    return [(copy.path, copy.stat)]
+
+
 def _why_not_whole(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
     """What keeps a file from standing for the title, ``None`` for a whole video.
 
     ``shown_size`` is 0 when the media server gives none."""
-    if stat.S_ISDIR(copy.stat.st_mode):  # a disc kept as a folder
-        files = [(file, file.stat()) for file in copy.path.rglob("*") if file.is_file()]
-    else:
-        files = [(copy.path, copy.stat)]
+    files = _files_of(copy)
     videos = [
         info for file, info in files
         # Hidden files are temporary: the copies the track removal keeps, unfinished ones.
@@ -169,11 +174,11 @@ def _why_not_whole(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
     if any(abs(time.time() - info.st_mtime) < RECENT_WRITE_S for _, info in files):
         return errs.COPY_RECENT
     size = sum(info.st_size for _, info in files)
-    if not shown_size:
-        return errs.COPY_NOT_VERIFIED if size * STUB_RATIO < target.stat.st_size else None
     # What the media server counts of a folder is unknown, but never more than it holds.
-    changed = size < shown_size if len(files) > 1 else size != shown_size
-    return errs.COPY_CHANGED if changed else None
+    if shown_size and (size < shown_size if len(files) > 1 else size != shown_size):
+        return errs.COPY_CHANGED
+    leaving = sum(info.st_size for _, info in _files_of(target))
+    return errs.COPY_NOT_VERIFIED if size * STUB_RATIO < leaving else None
 
 
 def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
@@ -193,10 +198,11 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
 
 def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool) -> str | None:
     """The code that keeps a copy on the disk, ``None`` when it may go."""
-    if not despite_difference:
-        kept = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
-        if not kept:
-            return errs.DIFFERENT_VERSION
+    same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
+    if not same and not despite_difference:
+        return errs.DIFFERENT_VERSION
+    # Another programme only vouches where there is no copy of this one.
+    kept = same or kept
     copy = _look_up(target["path"])
     if copy.path is None:
         return errs.PATH_NOT_ALLOWED

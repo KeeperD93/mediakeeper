@@ -81,6 +81,8 @@ async def copy_without(source: Path, dropped: list[int], output: Path, first_fla
             "-disposition:0", "+".join(sorted(first_flags)) or "0",
             # An MP4 only keeps its Dolby Vision description with this.
             "-strict", "unofficial",
+            # A source it can no longer read is otherwise a film that ends there, and a success.
+            "-xerror",
             "-y", str(output),
         ],
         _FFMPEG_TIMEOUT_S,
@@ -88,9 +90,9 @@ async def copy_without(source: Path, dropped: list[int], output: Path, first_fla
 
 
 async def probe_streams(path: Path) -> dict:
-    """What ffprobe reads of the streams and chapters of *path*, a file it can open."""
+    """What ffprobe reads of the streams, chapters and length of *path*, a file it can open."""
     stdout = await _run_tool(
-        ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-show_chapters", str(path)],
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", str(path)],
         _FFPROBE_TIMEOUT_S,
     )
     try:

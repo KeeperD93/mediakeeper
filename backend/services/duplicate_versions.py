@@ -1,8 +1,9 @@
 """Which files listed under one title hold the same programme.
 
 The media server groups files by title, and may put another episode, a double
-episode or a longer cut there. Two files are only copies of each other when
-nothing says otherwise: the episodes in their names, then their length.
+episode, the second half or a longer cut there. Two files are only copies of each
+other when nothing says otherwise: the episodes and the parts in their names, then
+their length.
 """
 import re
 from typing import NamedTuple
@@ -13,6 +14,7 @@ DURATION_SLACK = 0.05
 DURATION_SLACK_S = 120
 
 BY_EPISODES = "episodes"
+BY_PARTS = "parts"
 BY_DURATION = "duration"
 BY_IDENTITY = "identity"
 
@@ -28,10 +30,17 @@ _CROSS_RE = re.compile(
     r"(?P<more>(?:-(?:\d{1,2}x)?\d{2,3}(?![a-z0-9]))*)",
     re.IGNORECASE,
 )
-# Ep 01, Episode 01, E01, without a season, but not "Wall-E 2008" nor E5.1.
+# Ep 01, Episode 01, E01, E01a, without a season, but not "Wall-E 2008" nor E5.1.
 _EPISODE_RE = re.compile(
     r"(?<![a-z0-9])(?:ep(?:isode)?[ ._-]?|e(?=\d{2,3}(?!\d)))(?P<first>\d{1,4})"
-    r"(?P<more>(?:-e?\d{1,3}(?![a-z0-9]))*)(?![a-z0-9])",
+    r"(?P<more>(?:-e?\d{1,3}(?![a-z0-9]))*)[a-d]?(?![a-z0-9])",
+    re.IGNORECASE,
+)
+# CD1, Disc 2, Part 1, Partie 2, Pt.1, then S01E01a, 1x01b, E01a: always after such a
+# word or an episode, a bare number belongs to the title. Not the sound of "PT.5.1".
+_PART_RE = re.compile(
+    r"(?<![a-z0-9])(?:cd|dis[ck]|disque|part(?:i?e)?|pt)[ ._-]{0,3}(?P<number>\d{1,2})(?![a-z0-9]|\.\d(?!\d))"
+    r"|(?<![a-z0-9])(?:s\d{1,4}[ ._-]{0,3}e|\d{1,2}x|e(?:p(?:isode)?[ ._-]?)?)\d{1,4}(?P<letter>[a-d])(?![a-z0-9])",
     re.IGNORECASE,
 )
 _LAST_NUMBER_RE = re.compile(r"(\d+)(?!.*\d)")
@@ -61,6 +70,14 @@ def read_episodes(name: str) -> Episodes | None:
     return None
 
 
+def read_parts(name: str) -> tuple[int, ...]:
+    """The parts a file name announces ("Part 2 CD1": 2, 1), none for a whole programme."""
+    return tuple(
+        int(match["number"]) if match["number"] else ord(match["letter"].lower()) - ord("a") + 1
+        for match in _PART_RE.finditer(name)
+    )
+
+
 def _same_episodes(a: Episodes | None, b: Episodes | None) -> bool:
     if a is None or b is None:
         return True
@@ -75,10 +92,15 @@ def why_not_copies(a: dict, b: dict) -> str | None:
     """What tells two sources apart, ``None`` when nothing does."""
     if not _same_episodes(_episodes_of(a), _episodes_of(b)):
         return BY_EPISODES
+    lengths_known = a.get("duration_s") and b.get("duration_s")
+    parts_a, parts_b = read_parts(a["name"]), read_parts(b["name"])
+    # Named by one alone, a part may be in the title of the episode: their lengths tell.
+    if parts_a != parts_b and (parts_a and parts_b or not lengths_known):
+        return BY_PARTS
     if not _same_duration(a.get("duration_s") or 0, b.get("duration_s") or 0):
         return BY_DURATION
     # Grouped by a bare name: only their lengths can say it is one film.
-    if a.get("loose_id") != b.get("loose_id") and not (a.get("duration_s") and b.get("duration_s")):
+    if a.get("loose_id") != b.get("loose_id") and not lengths_known:
         return BY_IDENTITY
     return None
 
@@ -97,7 +119,9 @@ def sort_versions(sources: list[dict]) -> tuple[list[dict], str | None]:
     # The most telling first: the others then join the one programme they fit.
     order = sorted(
         range(len(sources)),
-        key=lambda i: (_episodes_of(sources[i]) is None) + (not sources[i].get("duration_s")),
+        key=lambda i: (
+            (_episodes_of(sources[i]) is None) + (not read_parts(sources[i]["name"])) + (not sources[i].get("duration_s"))
+        ),
     )
     for i in order:
         fitting = [n for n, held in enumerate(versions) if all(why_not_copies(sources[i], s) is None for s in held)]
@@ -108,7 +132,7 @@ def sort_versions(sources: list[dict]) -> tuple[list[dict], str | None]:
     reasons = {
         why_not_copies(a, b) for n, held in enumerate(versions) for other in versions[n + 1:] for a in held for b in other
     }
-    told_by = next((reason for reason in (BY_EPISODES, BY_DURATION, BY_IDENTITY) if reason in reasons), None)
+    told_by = next((reason for reason in (BY_EPISODES, BY_PARTS, BY_DURATION, BY_IDENTITY) if reason in reasons), None)
     numbered = [
         {
             **{key: value for key, value in source.items() if key not in ("listed_episodes", "loose_id")},

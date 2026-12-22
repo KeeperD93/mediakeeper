@@ -54,7 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
 - Duplicates — the rules list the files before deleting and first check the version kept.
-- Duplicates — different episodes or lengths are pointed out, the rules leave them alone.
+- Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
 - Duplicates and track removal — a file being moved or renamed is no longer touched.
 - Subtitles — replacing or deleting a subtitle file asks first.

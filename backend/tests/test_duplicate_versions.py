@@ -54,6 +54,7 @@ async def _versions(client) -> tuple[list[int], str | None]:
     ("Test.Show.S01E01-10bit.mkv", "S01E01"),
     ("Test Show 1x01-1x02.mkv", "S01E01-E02"),
     ("Test Show - Episode 12.mkv", "E12"),
+    ("Test Show E12a.mkv", "E12"),
     ("Test Movie 1920x1080.mkv", None),
     ("Test-E 2008.mkv", None),
     ("Test Movie E5.1.mkv", None),
