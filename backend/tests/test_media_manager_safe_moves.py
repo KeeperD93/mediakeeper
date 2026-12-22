@@ -204,6 +204,22 @@ async def test_a_source_that_cannot_be_removed_is_said(root, two_volumes, monkey
     }
 
 
+@pytest.mark.parametrize("there_at_first", [True, False])
+async def test_only_the_file_agreed_upon_is_replaced(root, two_volumes, during_the_copy, there_at_first):
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "moved")
+    target = root / "Movies" / "Test Movie.mkv"
+    if there_at_first:
+        target.write_text("old, may go")
+    during_the_copy(lambda: target.write_text("better version, landed meanwhile"))
+
+    result = await media_manager.move_file_overwrite(str(movie), str(root / "Movies"))
+
+    assert result == {"error": "target_changed" if there_at_first else "destination_exists"}
+    assert files_left(root) == {
+        "Downloads/Test Movie.mkv": "moved", "Movies/Test Movie.mkv": "better version, landed meanwhile",
+    }
+
+
 async def test_a_name_taken_during_the_copy_is_not_replaced(root, two_volumes, during_the_copy):
     movie = write_file(root / "Downloads" / "Test Movie.mkv", "moved")
     during_the_copy(lambda: write_file(root / "Movies" / "Test Movie.mkv", "landed meanwhile"))

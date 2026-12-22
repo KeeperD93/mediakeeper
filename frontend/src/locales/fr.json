@@ -1503,6 +1503,7 @@
       "copy_mismatch": "La copie n'est pas identique à l'original (deux noms ne diffèrent peut-être que par une majuscule) : rien n'a été déplacé.",
       "source_changed": "L'original a changé ou disparu pendant la copie : ce qui était copié est gardé à l'arrivée, vérifiez les deux dossiers.",
       "copy_set_aside": "L'original a changé ou disparu pendant la copie. Le nom étant pris, la copie est gardée à côté, suivie de « (MediaKeeper) ».",
+      "target_changed": "Le fichier à remplacer a changé pendant la copie : rien n'a été remplacé, réessayez.",
       "source_kept": "La copie est à l'arrivée, mais l'original est resté, en entier ou en partie : vérifiez les deux dossiers.",
       "empty_name": "Ce nom est vide ou ne contient que des caractères interdits, choisissez-en un autre.",
       "name_not_allowed": "Ce nom est refusé : retirez les barres obliques et n'utilisez pas que des points.",

@@ -16,6 +16,7 @@ from ._io import (
     MoveStopped,
     _flush_folder,
     _is_link,
+    _name_taken,
     _put_in_place,
     _sync_remove_emptied,
 )
@@ -30,9 +31,11 @@ async def _fast_move(src: str, target: str, *, replace: bool = False) -> None:
 
 
 def _sync_move(src: Path, target: Path, *, replace: bool) -> None:
+    # What the user agreed to lose is this file, not one that would land meanwhile.
+    replaced = state_of(target) if replace and _name_taken(target) else None
     if _aimed_from(src, target.parent) is None:
         try:
-            _put_in_place(src, target, replace=replace)
+            _put_in_place(src, target, replace=replaced is not None)
             return
         except OSError as exc:
             # Tried rather than guessed: two mounts of one volume share a device
@@ -40,7 +43,7 @@ def _sync_move(src: Path, target: Path, *, replace: bool) -> None:
             if exc.errno != errno.EXDEV:
                 raise
         logger.info("[MOVE] Between two volumes, copying: %r → %r", src, target)
-    _move_by_copy(src, target, replace=replace)
+    _move_by_copy(src, target, replaced)
 
 
 def _aimed_from(src: Path, folder: Path) -> str | None:
@@ -51,7 +54,7 @@ def _aimed_from(src: Path, folder: Path) -> str | None:
     return os.path.relpath(os.path.realpath(src), folder)
 
 
-def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
+def _move_by_copy(src: Path, target: Path, replaced: State | None) -> None:
     if not _is_link(src) and any(folder.samefile(src) for folder in target.parents):
         raise OSError(errno.EINVAL, "A folder cannot move into itself")
     before = state_of(src)
@@ -67,7 +70,10 @@ def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
         if not is_unchanged(src, before):
             logger.warning("[MOVE] Changed while it was copied: %r", src)
             raise MoveStopped("copy_mismatch")
-        _put_in_place(copy, target, replace=replace)
+        if replaced is not None and not is_unchanged(target, replaced):
+            logger.warning("[MOVE] The file to replace changed meanwhile: %r", target)
+            raise MoveStopped("target_changed")
+        _put_in_place(copy, target, replace=replaced is not None)
         try:
             # The new name reaches the disk before the source leaves it.
             _flush_folder(target.parent)
