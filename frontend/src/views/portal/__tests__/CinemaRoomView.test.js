@@ -38,11 +38,12 @@ vi.mock('@/composables/portal/useRooms', () => ({
   }),
 }))
 
+const presence = {}
 vi.mock('@/composables/portal/usePresenceHeartbeat', () => ({
   // The presence composable starts a setInterval + window listener on
   // mount; stub it so the test suite stays deterministic and doesn't
   // need to flush real timers.
-  usePresenceHeartbeat: () => {},
+  usePresenceHeartbeat: (eventId, onShownOut) => Object.assign(presence, { eventId, onShownOut }),
 }))
 
 const mockPortalProfile = ref({ user_id: 99, id: 99 })
@@ -295,45 +296,95 @@ describe('CinemaRoomView.vue', () => {
     expect(cta.attributes('disabled')).toBeUndefined()
   })
 
-  it('bounces home when enter_room rejects with not_member (no read-only fallback)', async () => {
-    // Anyone with the room URL but no accepted invitation must NOT be
-    // allowed to wander into the cinema, even read-only — the backend
-    // already refuses (``not_member``) and the front-end used to fall
-    // back to ``getOne`` which leaked the room layout to non-invitees.
-    mockEnterRoom.mockResolvedValue({ error: 'not_member' })
+  it.each(['not_member', 'forbidden'])(
+    'opens the window of the event, where it can be accepted, on %s',
+    async code => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockEnterRoom.mockRejectedValue(new Error(code))
+
+      const wrapper = await mountView()
+      await flushPromises()
+
+      expect(mockRouterReplace.mock.calls).toEqual([
+        [{ name: 'portal-home', query: { open: 'event', event: 42 } }],
+      ])
+      expect(mockShowToast).not.toHaveBeenCalled()
+      expect(wrapper.find('.pt-cr-stage').exists()).toBe(false)
+    },
+  )
+
+  it.each(['removed_user', 'event_cancelled', 'event_ended', 'not_found'])(
+    'goes home and says why on %s, without showing the room',
+    async code => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockEnterRoom.mockRejectedValue(new Error(code))
+
+      const wrapper = await mountView()
+      await flushPromises()
+
+      expect(mockGetOne).not.toHaveBeenCalled()
+      expect(wrapper.find('.pt-cr-stage').exists()).toBe(false)
+      expect(mockShowToast.mock.calls).toEqual([[`portal.cinema.errors.${code}`, 'warn']])
+      expect(mockRouterReplace).toHaveBeenCalledWith({ name: 'portal-home' })
+      expect(presence.eventId.value).toBeNull()
+    },
+  )
+
+  it('goes home when the event looked at from the outside turns out to be over', async () => {
+    // The cutoff may pass between the two answers: no zombie seats.
+    mockEnterRoom.mockRejectedValue(new Error('room_full'))
+    mockGetOne.mockResolvedValue({ ...setEvent(), is_terminated: true })
 
     await mountView()
     await flushPromises()
 
-    expect(mockGetOne).not.toHaveBeenCalled()
-    expect(mockShowToast).toHaveBeenCalledWith('portal.cinema.errors.not_member', expect.anything())
-    expect(mockRouterReplace).toHaveBeenCalledWith(
-      expect.objectContaining({ name: expect.any(String) }),
-    )
+    expect(mockShowToast.mock.calls).toEqual([['portal.cinema.errors.event_ended', 'warn']])
+    expect(mockRouterReplace).toHaveBeenCalledWith({ name: 'portal-home' })
   })
 
-  it('bounces home with a toast when the getOne fallback returns a terminated event', async () => {
-    // ``enter_room`` declines for a non-cutoff reason (forbidden, network
-    // glitch, room full, ...) so the view falls back to ``getOne``. The
-    // fallback resolves with ``is_terminated: true`` — the defence-in-depth
-    // guard must redirect to the portal home and surface the same toast as
-    // the explicit ``event_ended`` branch instead of rendering zombie seats.
-    mockEnterRoom.mockResolvedValue({ error: 'forbidden' })
-    const stale = setEvent({ scheduledOffsetMs: -25 * 60 * 60 * 1000 })
-    stale.is_terminated = true
-    stale.status = 'scheduled'
-    mockGetOne.mockResolvedValue(stale)
+  it('says the room is full, once, and shows it all the same', async () => {
+    mockEnterRoom.mockRejectedValue(new Error('room_full'))
+    mockGetOne.mockResolvedValue(setEvent())
 
-    await mountView()
+    const wrapper = await mountView()
     await flushPromises()
 
-    expect(mockShowToast).toHaveBeenCalledWith(
-      'portal.cinema.errors.event_ended',
-      expect.anything(),
-    )
-    expect(mockRouterReplace).toHaveBeenCalledWith(
-      expect.objectContaining({ name: expect.any(String) }),
-    )
+    expect(mockShowToast.mock.calls).toEqual([['portal.cinema.errors.room_full', 'info']])
+    expect(wrapper.find('.pt-cr-stage').exists()).toBe(true)
+    expect(presence.eventId.value).toBeNull()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+  })
+
+  it('announces a seated member only, and shows out the one removed since', async () => {
+    mockEnterRoom.mockResolvedValue({ event: setEvent() })
+    const wrapper = await mountView()
+    expect(presence.eventId.value).toBeNull()
+    await flushPromises()
+    expect(presence.eventId.value).toBe(42)
+
+    presence.onShownOut('removed_user')
+    await flushPromises()
+
+    expect(presence.eventId.value).toBeNull()
+    expect(wrapper.find('.pt-cr-stage').exists()).toBe(false)
+    expect(mockShowToast.mock.calls).toEqual([['portal.cinema.errors.removed_user', 'warn']])
+  })
+
+  it('offers to try again when the room could not open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockEnterRoom.mockRejectedValueOnce(new Error('http_502'))
+    mockEnterRoom.mockResolvedValue({ event: setEvent() })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('portal.cinema.errors.load_failed')
+    expect(marathonProgressState.start).not.toHaveBeenCalled()
+
+    await wrapper.get('.pt-cr-failed button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.pt-cr-failed').exists()).toBe(false)
+    expect(wrapper.find('.pt-cr-stage').exists()).toBe(true)
+    expect(marathonProgressState.start).toHaveBeenCalledOnce()
   })
 
   it('falls back to the title when academyDone but no poster is set', async () => {

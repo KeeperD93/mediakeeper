@@ -21,14 +21,15 @@ stays a week from the first close under it, marked new until the viewer opens it
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
-from constants.daily_digest import RELEASE_SHOWN_DAYS
+from constants.daily_digest import FOR_YOU_LIMIT, NEWS_LIMIT, RELEASE_SHOWN_DAYS
 from core.datetimes import assume_utc
+from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import get_instance_zone, to_local
 from services.portal import daily_digest_account as account
@@ -138,6 +139,19 @@ def _release_block(release: dict | None, prefs: dict, now: datetime) -> dict | N
     return {**release, "is_new": prefs.get(PORTAL_SEEN_VERSION_KEY) != release["version"]}
 
 
+async def headlines(
+    db: AsyncSession, profile: UserProfile, *, now: datetime, zone: tzinfo, since: datetime,
+    news_limit: int | None = NEWS_LIMIT, for_you_limit: int | None = FOR_YOU_LIMIT,
+) -> dict[str, Any]:
+    """What happened to the viewer, the end of their access included. The daily summary
+    sent to the phones tells it too; the other blocks only show where they stand."""
+    return {
+        "expiry": account.expiry(profile, now=now, zone=zone),
+        "news": await sources.latest_news(db, profile.user_id, news_limit),
+        "for_you": await for_you.recent(db, profile.user_id, since=since, limit=for_you_limit),
+    }
+
+
 def _with_boosts(payload: dict[str, Any], boosts: list[dict]) -> dict[str, Any]:
     """A built or cached payload, left as it is, plus the XP boosts running now,
     which are worth opening the overlay for."""
@@ -212,9 +226,7 @@ async def build_digest(
     tickets_open = await sources.open_tickets_count(db, user.id)
     streak = await sources.current_streak(db, user, profile)
     next_ach = await sources.closest_achievement(db, user.id)
-    news = await sources.latest_news(db, user.id)
-    for_you_items = await for_you.recent(db, user.id, since=cutoff)
-    expiry = account.expiry(profile, now=now, zone=zone)
+    told = await headlines(db, profile, now=now, zone=zone, since=cutoff)
     level = {
         **sources.level_info(profile),
         "xp_yesterday": await account.xp_yesterday(db, user.id, now=now, zone=zone),
@@ -225,7 +237,7 @@ async def build_digest(
     has_content = bool(
         recent_adds or events or next_ach or streak
         or ranking["position"] or quota["used"] or tickets_open or level["xp"]
-        or expiry or for_you_items or any(item["is_new"] for item in news)
+        or told["expiry"] or told["for_you"] or any(item["is_new"] for item in told["news"])
         or (release_block and release_block["is_new"])
     )
 
@@ -233,10 +245,8 @@ async def build_digest(
         "date": date_iso,
         "empty": not has_content,
         "me": account.me(profile, name_lang),
-        "expiry": expiry,
-        "news": news,
+        **told,
         "release": release_block,
-        "for_you": for_you_items,
         "level": level,
         "recent_adds": recent_adds,
         "events": events,
@@ -255,6 +265,7 @@ __all__ = [
     "PODIUM_FIELDS",
     "build_digest",
     "clear_cache",
+    "headlines",
     "invalidate_cache",
     "is_compact",
     "is_dismissed_today",

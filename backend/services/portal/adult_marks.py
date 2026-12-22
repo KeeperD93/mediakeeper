@@ -36,6 +36,7 @@ from services.portal.adult_marks_cache import (
     refresh_confirmed_marks,
 )
 from services.portal.image_urls import safe_image_url
+from services.portal.report_notifications import tell_adult_report_handled
 from services.tmdb import get_media_detail
 
 logger = logging.getLogger("mediakeeper.portal.adult_marks")
@@ -230,6 +231,9 @@ async def _decide(
         },
         ip=ip, user_agent=user_agent, commit=False,
     )
+    # Once per report: a decision changed later is not a second answer to it.
+    if previous == MARK_PENDING:
+        await tell_adult_report_handled(db, mark, handled_by=admin_user_id)
     try:
         await db.commit()
     finally:

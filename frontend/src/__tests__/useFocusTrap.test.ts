@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { defineComponent, h, ref, type Ref } from 'vue'
+import { computed, defineComponent, h, ref, type Ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
-import { useFocusTrap } from '@/composables/useFocusTrap'
+import { isKeyboardTrapped, useFocusTrap } from '@/composables/useFocusTrap'
 
 interface HarnessRefs {
   active: Ref<boolean>
@@ -261,6 +261,23 @@ describe('useFocusTrap, stacked windows', () => {
     expect(below.onEscape).toHaveBeenCalledTimes(1)
     below.wrapper.unmount()
     above.wrapper.unmount()
+  })
+
+  it('tells the page behind, live, until the last window is closed', async () => {
+    const behind = computed(isKeyboardTrapped)
+    expect(behind.value).toBe(false)
+    const [first, second] = [buildHarness(), buildHarness()]
+    first.refs.active.value = true
+    second.refs.active.value = true
+    await flushPromises()
+    expect(behind.value).toBe(true)
+
+    first.refs.active.value = false
+    await flushPromises()
+    expect(behind.value).toBe(true)
+    second.wrapper.unmount()
+    expect(behind.value).toBe(false)
+    first.wrapper.unmount()
   })
 
   it('keeps the keyboard on the top window when the one below goes away first', async () => {

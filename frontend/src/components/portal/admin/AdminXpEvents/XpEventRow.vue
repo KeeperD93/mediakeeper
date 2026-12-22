@@ -3,13 +3,9 @@
     <span
       class="pt-xp-status"
       :class="{ 'pt-xp-status--on': ev.is_active }"
-      :title="
-        ev.is_active
-          ? $t('portal.admin.xpEvents.active')
-          : ev.enabled
-            ? $t('portal.admin.xpEvents.scheduled')
-            : $t('portal.admin.xpEvents.disabled')
-      "
+      role="img"
+      :aria-label="$t(`portal.admin.xpEvents.${status}`)"
+      :title="$t(`portal.admin.xpEvents.${status}`)"
     >
       ●
     </span>
@@ -27,23 +23,32 @@
           {{ lib.name || $t('portal.admin.xpEvents.libraryGone') }}
         </span>
       </div>
-      <div v-if="ev.action_filter" class="pt-xp-filters">
+      <div v-if="eventActions.length" class="pt-xp-filters">
         <span
-          v-for="a in ev.action_filter
-            .split(',')
-            .map(s => s.trim())
-            .filter(Boolean)"
-          :key="a"
+          v-for="action in eventActions"
+          :key="action.id"
           class="pt-xp-filter"
+          :class="{ 'pt-xp-filter--unpaid': !action.pays }"
         >
-          {{ $t(`portal.admin.xpEvents.actions.${a}`, a) }}
+          {{ $t(`portal.admin.xpEvents.actions.${action.id}`, action.id) }}
+          <template v-if="!action.pays">· {{ $t('portal.admin.xpEvents.paysNothing') }}</template>
         </span>
       </div>
     </div>
-    <button class="pt-icon-btn" :title="$t('common.edit')" @click="$emit('edit', ev)">✎</button>
     <button
-      class="pt-icon-btn pt-icon-btn--danger"
+      type="button"
+      class="pt-icon-btn mk-touch-mobile"
+      :title="$t('common.edit')"
+      :aria-label="$t('common.edit')"
+      @click="$emit('edit', ev)"
+    >
+      <Pencil :size="14" />
+    </button>
+    <button
+      type="button"
+      class="pt-icon-btn pt-icon-btn--danger mk-touch-mobile"
       :title="$t('common.delete')"
+      :aria-label="$t('common.delete')"
       @click="$emit('remove', ev.id)"
     >
       <Trash2 :size="14" />
@@ -53,7 +58,9 @@
 
 <script setup>
 import { computed } from 'vue'
-import { Trash2 } from 'lucide-vue-next'
+import { Pencil, Trash2 } from 'lucide-vue-next'
+import { XP_ACTIONS } from '@/constants/xpActions'
+import { actionsOfXpEvent } from '@/utils/portal/xpEventActions'
 
 const props = defineProps({
   ev: { type: Object, required: true },
@@ -63,6 +70,13 @@ const props = defineProps({
 })
 defineEmits(['edit', 'remove'])
 
+const status = computed(() => {
+  if (props.ev.is_active) return 'active'
+  return props.ev.enabled ? 'scheduled' : 'disabled'
+})
+const eventActions = computed(() =>
+  actionsOfXpEvent(props.ev).map(id => ({ id, pays: XP_ACTIONS.includes(id) })),
+)
 const eventLibraries = computed(() =>
   (props.ev.title_criteria?.libraries || []).map(id => ({ id, name: props.libraryNames[id] })),
 )
@@ -130,6 +144,10 @@ const eventLibraries = computed(() =>
   background: var(--bg-tertiary);
   color: var(--text-secondary);
 }
+.pt-xp-filter--unpaid {
+  background: rgb(var(--color-warning-rgb), 0.12);
+  color: var(--color-warning);
+}
 .pt-icon-btn {
   background: none;
   border: none;
@@ -139,11 +157,13 @@ const eventLibraries = computed(() =>
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-sm);
 }
-.pt-icon-btn:hover {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-}
-.pt-icon-btn--danger:hover {
-  color: var(--color-error);
+@media (hover: hover) {
+  .pt-icon-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+  }
+  .pt-icon-btn--danger:hover {
+    color: var(--color-error);
+  }
 }
 </style>

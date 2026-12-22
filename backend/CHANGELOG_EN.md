@@ -23,8 +23,9 @@ This section intentionally has no date so it is not shown to users.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
+- Scheduler — "Daily notification summary" task, sent at the hour each member picked.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
-- Moderation — handling a member's report (feedback, chat message) tells them.
+- Moderation — handling a member's report (feedback, chat message, adult title) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Issues — a member's reply on their ticket lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
@@ -68,6 +69,10 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a download out of step shows its warning and correction again.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
+- XP bonus — only the actions that pay are offered.
+- XP bonus — a bonus that pays nothing is no longer announced to members.
+- XP bonus, Featured, Configuration — a failed save is announced, the screen goes back as it was.
+- News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.

@@ -217,8 +217,12 @@ async def test_the_next_pass_says_nothing_more(db_session):
             "ends_at": datetime.now(timezone.utc) - timedelta(days=1),
         },
         {"enabled": False},
+        {"action_filter": "complete_series,request_approved"},
+        {"title_criteria": {"libraries": ["a-library-that-is-gone"]}},
     ],
-    ids=["not-started-yet", "window-already-closed", "switched-off"],
+    ids=[
+        "not-started-yet", "window-already-closed", "switched-off", "nothing-earns", "no-library",
+    ],
 )
 async def test_a_boost_nobody_is_in_says_nothing(db_session, over):
     user, _ = await make_portal_user(db_session, username="alice", display_name="Alice")
@@ -227,6 +231,21 @@ async def test_a_boost_nobody_is_in_says_nothing(db_session, over):
 
     assert await announce_started_boosts(db_session) == 0
     assert await _bell(db_session, user.id, NOTIF_XP_BOOST_STARTED) == []
+
+
+@pytest.mark.asyncio
+async def test_a_boost_is_announced_once_it_has_something_to_pay(db_session):
+    user, _ = await make_portal_user(db_session, username="alice", display_name="Alice")
+    boost = _boost(action_filter="complete_series")
+    db_session.add(boost)
+    await db_session.commit()
+    await announce_started_boosts(db_session)
+
+    boost.action_filter = "complete_series,watch_movie"
+    await db_session.commit()
+
+    assert await announce_started_boosts(db_session) == 1
+    assert len(await _bell(db_session, user.id, NOTIF_XP_BOOST_STARTED)) == 1
 
 
 @pytest.mark.asyncio

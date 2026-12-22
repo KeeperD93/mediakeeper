@@ -37,9 +37,16 @@
 
     <Teleport v-if="showCreate" to="body">
       <div class="pt-popup-overlay" @click.self="showCreate = false">
-        <div class="pt-popup pt-popup--md">
+        <div
+          ref="panelRef"
+          class="pt-popup pt-popup--md"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="`${uid}-heading`"
+          tabindex="-1"
+        >
           <div class="pt-popup-header">
-            <h2>{{ $t('portal.parties.create') }}</h2>
+            <h2 :id="`${uid}-heading`">{{ $t('portal.parties.create') }}</h2>
             <button
               class="pt-popup-close"
               type="button"
@@ -50,12 +57,18 @@
             </button>
           </div>
           <div class="pt-popup-body">
-            <label>{{ $t('portal.parties.partyTitle') }}</label>
-            <input v-model="form.title" class="pt-input" maxlength="300" />
-            <label>{{ $t('portal.parties.date') }}</label>
-            <input v-model="form.scheduled_at" type="datetime-local" class="pt-input" />
-            <label>{{ $t('portal.parties.maxParticipants') }}</label>
+            <label :for="`${uid}-title`">{{ $t('portal.parties.partyTitle') }}</label>
+            <input :id="`${uid}-title`" v-model="form.title" class="pt-input" maxlength="300" />
+            <label :for="`${uid}-date`">{{ $t('portal.parties.date') }}</label>
             <input
+              :id="`${uid}-date`"
+              v-model="form.scheduled_at"
+              type="datetime-local"
+              class="pt-input"
+            />
+            <label :for="`${uid}-seats`">{{ $t('portal.parties.maxParticipants') }}</label>
+            <input
+              :id="`${uid}-seats`"
               v-model.number="form.max_participants"
               type="number"
               min="2"
@@ -64,7 +77,12 @@
             />
           </div>
           <div class="pt-popup-footer">
-            <button class="pt-btn pt-btn--primary" :disabled="!form.title.trim()" @click="submit">
+            <button
+              type="button"
+              class="pt-btn pt-btn--primary"
+              :disabled="!form.title.trim() || !form.scheduled_at"
+              @click="submit"
+            >
               {{ $t('common.save') }}
             </button>
           </div>
@@ -75,7 +93,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, useId } from 'vue'
+import { resolveApiError } from '@/composables/useApi'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { usePortalEvents } from '@/composables/portal/usePortalEvents'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -86,11 +106,24 @@ import { localizedDate, localizedTime } from '@/utils/datetime'
 const { parties, fetchParties, createParty, joinParty } = usePortalEvents()
 const { showToast } = useToast()
 const { t } = useI18n()
+const uid = useId()
 const showCreate = ref(false)
+const panelRef = ref(null)
+useFocusTrap({
+  active: showCreate,
+  containerRef: panelRef,
+  onEscape: () => (showCreate.value = false),
+})
 const form = reactive({ title: '', scheduled_at: '', max_participants: 20 })
 
 async function submit() {
-  await createParty({ ...form, scheduled_at: new Date(form.scheduled_at).toISOString() })
+  try {
+    await createParty({ ...form, scheduled_at: new Date(form.scheduled_at).toISOString() })
+  } catch (e) {
+    console.error('[PortalParties.submit]', e)
+    showToast(resolveApiError(e.message, 'common.apiError.saveFailed'), TOAST_TYPE.ERR)
+    return
+  }
   showCreate.value = false
   showToast(t('common.success'), TOAST_TYPE.OK)
   await fetchParties()

@@ -13,12 +13,10 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import notifications as notifs
 from services.portal._display_name import public_display_name
+from services.portal._pseudo_words import PSEUDO_LANGUAGES
+from services.portal._reader_names import readers_by_name
 from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.admin_users_constants import ROLE_ADMIN
-
-# A member who has not picked a name shows a provisional one, which each viewer
-# reads in their own language: either form is them.
-_NAME_LANGUAGES = ("fr", "en")
 
 
 def _fold(text: str) -> str:
@@ -57,7 +55,8 @@ async def _names_shown(db: AsyncSession, author_id: int) -> dict[str, set[int]]:
     )
     names: dict[str, set[int]] = {}
     for user_id, display_name, must_set, told in rows:
-        for lang in _NAME_LANGUAGES:
+        # A provisional name reads in the language of each viewer: either form is them.
+        for lang in PSEUDO_LANGUAGES:
             name = _fold(public_display_name(display_name, must_set, user_id, lang))
             if name:
                 names.setdefault(name, set()).update({user_id} if told else ())
@@ -83,7 +82,7 @@ async def members_named_in(db: AsyncSession, text: str, *, author_id: int) -> li
 
 
 async def tell_the_named(
-    db: AsyncSession, msg: ChatMessage, *, author_name: str,
+    db: AsyncSession, msg: ChatMessage, *,
     may_read: Callable[[AsyncSession, int, int], Awaitable[bool]],
 ) -> None:
     """Tell whoever the message names, if the room is theirs to read.
@@ -117,14 +116,12 @@ async def tell_the_named(
     for line in waiting:
         line.payload = {**line.payload, "message_id": msg.id}
     told = {line.user_id for line in waiting}
-    await notifs.create_many(
-        db, [user_id for user_id in readers if user_id not in told],
-        NOTIF_CHAT_MENTION,
-        {
+    new = [user_id for user_id in readers if user_id not in told]
+    for author_name, named_to in (await readers_by_name(db, msg.user_id, new)).items():
+        await notifs.create_many(db, named_to, NOTIF_CHAT_MENTION, {
             "from": author_name, "author_id": msg.user_id,
             "room_id": msg.room_id, "message_id": msg.id,
-        },
-    )
+        })
 
 
 async def mark_mentions_read(db: AsyncSession, user_id: int, *, up_to: int) -> None:

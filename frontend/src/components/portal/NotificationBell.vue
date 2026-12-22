@@ -64,11 +64,7 @@
       <div v-if="open" class="pt-bell-shade" @click="close" />
     </Teleport>
 
-    <EventDetailModal
-      v-if="detailEventId"
-      :event-id="detailEventId"
-      @close="detailEventId = null"
-    />
+    <EventDetailModal v-if="detailEventId" :event-id="detailEventId" @close="closeDetail" />
   </div>
 </template>
 
@@ -183,6 +179,13 @@ async function onClick(n) {
   if (!eid) return
   detailEventId.value = eid
   close()
+}
+
+// The line that opened the event is gone: the keyboard goes back to the bell.
+async function closeDetail() {
+  detailEventId.value = null
+  await nextTick()
+  btnRef.value?.focus()
 }
 
 useFocusTrap({

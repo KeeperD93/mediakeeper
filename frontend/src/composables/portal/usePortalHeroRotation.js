@@ -5,14 +5,15 @@
  * Split out of usePortalHomeData, which owns the loading of the home, so each
  * file keeps one job.
  */
-import { ref, watch, onUnmounted } from 'vue'
+import { computed, ref, watch, onUnmounted } from 'vue'
+import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
 
 // Hero rotation cadence (ms): the carousel advances one item per tick.
 // nextHero() also treats it as a floor so a manual jump (dot strip)
 // still gets a full window before the next auto-advance. Rotation pauses
 // while a trailer lightbox is open (heroPaused) and does not run at all
-// when the device asks for reduced motion.
+// behind a window or when the device asks for reduced motion.
 const HERO_MIN_INTERVAL_MS = 10000
 
 /**
@@ -20,6 +21,7 @@ const HERO_MIN_INTERVAL_MS = 10000
  */
 export function usePortalHeroRotation(heroItems) {
   const reducedMotion = usePrefersReducedMotion()
+  const mayMove = computed(() => !reducedMotion.value && !isKeyboardTrapped())
   const heroIndex = ref(0)
   const heroPaused = ref(false)
   let heroTimer = null
@@ -60,7 +62,7 @@ export function usePortalHeroRotation(heroItems) {
 
   function startHeroRotation() {
     stopHeroRotation()
-    if (disposed || reducedMotion.value) return
+    if (disposed || !mayMove.value) return
     heroTimer = setInterval(() => {
       if (heroItems.value.length > 1 && !heroPaused.value) {
         nextHero()
@@ -89,8 +91,9 @@ export function usePortalHeroRotation(heroItems) {
     }
   }
 
-  // The setting can change while the page is open.
-  watch(reducedMotion, reduced => (reduced ? stopHeroRotation() : startHeroRotation()))
+  // A window opens and closes, the setting can change: the page stays there meanwhile.
+  // Sync: a change undone before a pending flush would leave the timer as it was.
+  watch(mayMove, may => (may ? startHeroRotation() : stopHeroRotation()), { flush: 'sync' })
 
   onUnmounted(() => {
     disposed = true

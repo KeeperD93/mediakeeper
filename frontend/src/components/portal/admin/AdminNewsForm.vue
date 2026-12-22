@@ -1,9 +1,16 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay" @click.self="close">
-      <div class="pt-popup pt-popup--md">
+    <div class="pt-popup-overlay pt-admin-popup" @click.self="close">
+      <div
+        ref="panelRef"
+        class="pt-popup pt-popup--md"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="`${uid}-form-title`"
+        tabindex="-1"
+      >
         <div class="pt-popup-header">
-          <h2>{{ formTitle }}</h2>
+          <h2 :id="`${uid}-form-title`">{{ formTitle }}</h2>
           <button
             class="pt-popup-close"
             type="button"
@@ -15,36 +22,74 @@
           </button>
         </div>
         <div class="pt-popup-body">
-          <label>{{ $t('portal.news.titleLabel') }}</label>
-          <input v-model="form.title" class="pt-input" maxlength="300" />
-          <label>{{ $t('portal.news.content') }}</label>
-          <textarea v-model="form.content" class="pt-input" rows="5" maxlength="10000" />
-          <label>{{ $t('portal.news.typeLabel') }}</label>
-          <select v-model="form.type" class="pt-input">
+          <label class="pt-field-label" :for="`${uid}-title`">
+            {{ $t('portal.news.titleLabel') }}
+          </label>
+          <input :id="`${uid}-title`" v-model="form.title" class="pt-input" maxlength="300" />
+          <label class="pt-field-label" :for="`${uid}-content`">
+            {{ $t('portal.news.content') }}
+          </label>
+          <textarea
+            :id="`${uid}-content`"
+            v-model="form.content"
+            class="pt-input"
+            rows="5"
+            maxlength="10000"
+          />
+          <label class="pt-field-label" :for="`${uid}-type`">
+            {{ $t('portal.news.typeLabel') }}
+          </label>
+          <select
+            :id="`${uid}-type`"
+            v-model="form.type"
+            class="pt-news-type mk-select-chevron mk-touch-mobile"
+          >
             <option v-for="type in types" :key="type" :value="type">
               {{ $t(`portal.news.types.${type}`) }}
             </option>
           </select>
-          <label>{{ $t('portal.admin.news.imageUrlLabel') }}</label>
-          <input v-model="form.image_url" class="pt-input" maxlength="500" inputmode="url" />
-          <p class="pt-field-hint">{{ $t('portal.admin.news.imageUrlHint') }}</p>
+          <label class="pt-field-label" :for="`${uid}-image`">
+            {{ $t('portal.admin.news.imageUrlLabel') }}
+          </label>
+          <input
+            :id="`${uid}-image`"
+            v-model="form.image_url"
+            class="pt-input"
+            maxlength="500"
+            inputmode="url"
+            :aria-describedby="`${uid}-image-hint`"
+          />
+          <p :id="`${uid}-image-hint`" class="pt-field-hint">
+            {{ $t('portal.admin.news.imageUrlHint') }}
+          </p>
           <div v-if="previewUrl" class="pt-image-preview">
             <img v-if="!previewFailed" :src="previewUrl" alt="" @error="previewFailed = true" />
             <span v-else>{{ $t('portal.admin.news.imagePreviewFailed') }}</span>
           </div>
-          <label>{{ $t('portal.admin.news.startAtLabel') }}</label>
-          <input v-model="form.start_at" type="datetime-local" class="pt-input" />
-          <label>{{ $t('portal.admin.news.endAtLabel') }}</label>
-          <input v-model="form.end_at" type="datetime-local" class="pt-input" />
+          <label class="pt-field-label" :for="`${uid}-start`">
+            {{ $t('portal.admin.news.startAtLabel') }}
+          </label>
+          <input
+            :id="`${uid}-start`"
+            v-model="form.start_at"
+            type="datetime-local"
+            class="pt-input"
+          />
+          <label class="pt-field-label" :for="`${uid}-end`">
+            {{ $t('portal.admin.news.endAtLabel') }}
+          </label>
+          <input :id="`${uid}-end`" v-model="form.end_at" type="datetime-local" class="pt-input" />
           <label class="pt-check-row">
             <input v-model="form.pinned" type="checkbox" />
             <span>{{ $t('portal.admin.news.pinnedLabel') }}</span>
           </label>
-          <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
         </div>
+        <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
+        <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
         <div class="pt-popup-footer">
           <button
-            class="pt-btn pt-btn--primary"
+            type="button"
+            class="pt-btn pt-btn--primary mk-touch-mobile"
             :disabled="busy || !form.title.trim()"
             @click="onSubmit"
           >
@@ -57,11 +102,13 @@
 </template>
 
 <script setup>
-import { reactive, computed, onUnmounted, ref, watch } from 'vue'
+import { reactive, computed, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { NEWS_TYPE } from '@/constants/dailyDigest'
+import '@/assets/styles/portal/admin-popup.css'
 
 const props = defineProps({
   initial: { type: Object, default: null },
@@ -78,6 +125,8 @@ const { t } = useI18n()
 // browser from fetching a dozen half-written URLs.
 const PREVIEW_DEBOUNCE_MS = 400
 
+const uid = useId()
+const panelRef = ref(null)
 const types = Object.values(NEWS_TYPE)
 const form = reactive({
   title: '',
@@ -160,52 +209,24 @@ function onSubmit() {
     end_at: toIso(form.end_at),
   })
 }
+
+useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
 </script>
 
 <style scoped>
-.pt-popup-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9000;
-  background: var(--overlay-backdrop);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-}
-.pt-popup {
-  background: var(--bg-secondary);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
 .pt-popup--md {
   max-width: 500px;
 }
-.pt-popup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-.pt-popup-header h2 {
-  font-size: var(--text-md);
-  font-weight: var(--font-bold);
+/* With .mk-select-chevron, which owns the arrow and the right padding: longhands only. */
+.pt-news-type {
+  width: 100%;
+  padding-block: 0.5rem;
+  padding-left: 0.75rem;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
   color: var(--text-primary);
-}
-.pt-popup-close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--text-md);
-  cursor: pointer;
-}
-.pt-popup-close:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
+  font-size: var(--text-sm);
 }
 .pt-form-error {
   background: rgb(var(--color-error-rgb), 0.15);
@@ -213,32 +234,8 @@ function onSubmit() {
   border-radius: var(--radius-sm);
   color: var(--color-error-soft);
   font-size: var(--text-sm);
-  margin-top: var(--space-3);
+  margin: var(--space-3) var(--space-6) 0;
   padding: var(--space-2) var(--space-3);
-}
-.pt-popup-body {
-  padding: 1rem 1.5rem;
-}
-.pt-popup-body label {
-  display: block;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  margin: 0.75rem 0 0.25rem;
-}
-/* Beats ``.pt-popup-body label`` (block, muted) without !important. */
-.pt-popup-body .pt-check-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.75rem 0 0;
-  min-height: var(--touch-target);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-@media (min-width: 768px) {
-  .pt-popup-body .pt-check-row {
-    min-height: auto;
-  }
 }
 .pt-field-hint {
   color: var(--text-faint);
@@ -263,35 +260,5 @@ function onSubmit() {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.pt-input {
-  width: 100%;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  color: var(--text-primary);
-  padding: 0.5rem 0.75rem;
-  font-size: var(--text-sm);
-}
-.pt-popup-footer {
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--border);
-  text-align: right;
-}
-.pt-btn {
-  padding: 0.45rem 1rem;
-  border-radius: var(--radius-btn);
-  border: none;
-  font-weight: var(--font-medium);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.pt-btn--primary {
-  background: var(--accent);
-  color: var(--text-primary);
-}
-.pt-btn:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
 }
 </style>

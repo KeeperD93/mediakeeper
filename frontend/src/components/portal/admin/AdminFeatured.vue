@@ -37,25 +37,28 @@
         <span class="pt-featured-name">{{ f.title }}</span>
         <span class="pt-featured-type">{{ f.media_type }}</span>
         <label class="pt-toggle-label">
-          <input
-            type="checkbox"
-            :checked="f.active"
-            @change="toggleActive(f.id, $event.target.checked)"
-          />
+          <input type="checkbox" :checked="f.active" @change="toggleActive(f, $event.target)" />
           {{ f.active ? $t('common.active') : $t('common.inactive') }}
         </label>
-        <button class="pt-icon-btn" @click="remove(f.id)">
+        <button
+          type="button"
+          class="pt-icon-btn mk-touch-mobile"
+          :aria-label="`${$t('common.delete')} ${f.title}`"
+          @click="remove(f.id)"
+        >
           <Trash2 :size="16" />
         </button>
       </div>
-      <div v-if="!featured.length" class="pt-empty">{{ $t('portal.admin.noFeatured') }}</div>
+      <div v-if="!featured.length" class="pt-empty">
+        {{ loadFailed ? $t('common.apiError.loadFailed') : $t('portal.admin.noFeatured') }}
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useI18n } from 'vue-i18n'
@@ -66,47 +69,78 @@ const { showToast } = useToast()
 const { t } = useI18n()
 
 const featured = ref([])
+const loadFailed = ref(false)
 const searchQuery = ref('')
 const searchResults = ref([])
 
+// A failed action is said, and leaves the screen as it was.
+function sayFailed(action, err, fallbackKey) {
+  console.error(`[AdminFeatured.${action}]`, err)
+  showToast(resolveApiError(err.message, fallbackKey), TOAST_TYPE.ERR)
+}
+
 async function loadFeatured() {
-  const res = await apiGet('/api/portal/featured/all').catch(() => null)
-  if (res) featured.value = res.items
+  loadFailed.value = false
+  try {
+    featured.value = (await apiGet('/api/portal/featured/all')).items
+  } catch (err) {
+    loadFailed.value = true
+    sayFailed('loadFeatured', err, 'common.apiError.loadFailed')
+  }
 }
 
 async function searchTmdb() {
   if (!searchQuery.value.trim()) return
-  const res = await apiGet(
-    `/api/portal/catalog/search?q=${encodeURIComponent(searchQuery.value)}`,
-  ).catch(() => null)
-  if (res) searchResults.value = res.items
+  try {
+    const query = encodeURIComponent(searchQuery.value)
+    searchResults.value = (await apiGet(`/api/portal/catalog/search?q=${query}`)).items
+  } catch (err) {
+    sayFailed('searchTmdb', err, 'common.apiError.loadFailed')
+  }
 }
 
 async function addFeatured(item) {
-  await apiPost('/api/portal/featured', {
-    tmdb_id: item.tmdb_id || item.id,
-    media_type: item.media_type || 'movie',
-    title: item.title,
-    overview: item.overview || '',
-    poster_url: item.poster_url || item.poster || '',
-    backdrop: item.backdrop || '',
-    vote: item.vote || 0,
-    year: item.year || '',
-    sort_order: featured.value.length,
-  })
+  try {
+    await apiPost('/api/portal/featured', {
+      tmdb_id: item.tmdb_id || item.id,
+      media_type: item.media_type || 'movie',
+      title: item.title,
+      overview: item.overview || '',
+      poster_url: item.poster_url || item.poster || '',
+      backdrop: item.backdrop || '',
+      vote: item.vote || 0,
+      year: item.year || '',
+      sort_order: featured.value.length,
+    })
+  } catch (err) {
+    sayFailed('addFeatured', err, 'common.apiError.saveFailed')
+    return
+  }
   searchResults.value = []
   searchQuery.value = ''
   showToast(t('common.saved'), TOAST_TYPE.OK)
   await loadFeatured()
 }
 
-async function toggleActive(id, active) {
-  await apiPut(`/api/portal/featured/${id}`, { active })
+async function toggleActive(title, box) {
+  try {
+    await apiPut(`/api/portal/featured/${title.id}`, { active: box.checked })
+  } catch (err) {
+    // The browser ticked it by itself: nothing changed for Vue to put it back.
+    box.checked = title.active
+    sayFailed('toggleActive', err, 'common.apiError.saveFailed')
+    return
+  }
   await loadFeatured()
 }
 
 async function remove(id) {
-  await apiDelete(`/api/portal/featured/${id}`)
+  try {
+    await apiDelete(`/api/portal/featured/${id}`)
+  } catch (err) {
+    sayFailed('remove', err, 'common.apiError.deleteFailed')
+    return
+  }
   showToast(t('common.success'), TOAST_TYPE.OK)
   await loadFeatured()
 }

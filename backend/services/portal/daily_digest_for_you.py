@@ -31,7 +31,9 @@ def _item(at: datetime, kind: str, title: str, **refs) -> _Dated:
     return at, item | refs
 
 
-async def _requests(db: AsyncSession, user_id: int, since: datetime, limit: int) -> list[_Dated]:
+async def _requests(
+    db: AsyncSession, user_id: int, since: datetime, limit: int | None,
+) -> list[_Dated]:
     # Requests have no approval date: an approved one is dated by its last update.
     at = case(
         (MediaRequest.status == REQUEST_AVAILABLE, MediaRequest.available_at),
@@ -64,7 +66,7 @@ async def _requests(db: AsyncSession, user_id: int, since: datetime, limit: int)
 
 
 async def _ticket_replies(
-    db: AsyncSession, user_id: int, since: datetime, limit: int,
+    db: AsyncSession, user_id: int, since: datetime, limit: int | None,
 ) -> list[_Dated]:
     # A reply without author comes from a purged account, so never from the viewer.
     last_reply = func.max(TicketReply.created_at)
@@ -87,7 +89,7 @@ async def _ticket_replies(
 
 
 async def recent(
-    db: AsyncSession, user_id: int, *, since: datetime, limit: int = FOR_YOU_LIMIT,
+    db: AsyncSession, user_id: int, *, since: datetime, limit: int | None = FOR_YOU_LIMIT,
 ) -> list[dict]:
     """Newest first: requests now available or approved, tickets someone else answered."""
     since = since.astimezone(UTC)  # SQLite drops any other offset

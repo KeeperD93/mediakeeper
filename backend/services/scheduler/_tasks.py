@@ -17,6 +17,7 @@ from ._handlers import (
     _handler_healthcheck,
     _handler_library_notifications,
     _handler_log_cleanup,
+    _handler_notification_summary,
     _handler_notifications,
     _handler_portal_announcements,
     _handler_progress_notifications,
@@ -217,6 +218,17 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "acts_outside": True,
         "handler":     _handler_event_room_opening,
         "description": "scheduler.event_room_opening",
+    },
+    "notification_summary": {
+        "label":       "Daily notification summary",
+        "label_key":   "scheduler.tasks.notification_summary",
+        "default_sec": 60,      # Every minute: each member picks their own hour, and
+                                # an idle pass is two short queries.
+        "default_on":  True,
+        # Tells the members something: a test instance leaves it to its administrators.
+        "acts_outside": True,
+        "handler":     _handler_notification_summary,
+        "description": "scheduler.notification_summary",
     },
     "portal_announcements": {
         "label":       "Portal announcements",

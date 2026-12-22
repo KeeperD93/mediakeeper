@@ -2,6 +2,16 @@
   <div class="pt-cr">
     <div v-if="loading" class="pt-cr-loading">{{ $t('common.loading') }}</div>
 
+    <div v-else-if="failed" class="pt-cr-loading pt-cr-failed">
+      <p role="alert">{{ $t('portal.cinema.errors.load_failed') }}</p>
+      <div class="pt-cr-failed-actions">
+        <button type="button" class="pt-cr-leave" @click="load">{{ $t('common.retry') }}</button>
+        <button type="button" class="pt-cr-leave" @click="leave">
+          {{ $t('portal.cinema.leave') }}
+        </button>
+      </div>
+    </div>
+
     <template v-else-if="event">
       <div class="pt-cr-stage">
         <CinemaRoomStage />
@@ -144,6 +154,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useRooms } from '@/composables/portal/useRooms'
 import { useAvailability } from '@/composables/portal/useAvailability'
+import { useCinemaRoomEntry } from '@/composables/portal/useCinemaRoomEntry'
 import { useCinemaTrailerCarousel } from '@/composables/portal/useCinemaTrailerCarousel'
 import { useCinemaRoomFlow } from '@/composables/portal/useCinemaRoomFlow'
 import { useCinemaRoomLaunch } from '@/composables/portal/useCinemaRoomLaunch'
@@ -158,7 +169,8 @@ import CinemaRoomMobile from '@/components/portal/cinema/CinemaRoomMobile.vue'
 import CinemaRoomStage from '@/components/portal/cinema/CinemaRoomStage.vue'
 import MarathonProgressPanel from '@/components/portal/cinema/MarathonProgressPanel.vue'
 import { useMobile } from '@/composables/useMobile'
-import { PORTAL_TAB } from '@/constants/portal'
+import { EVENT_ERROR } from '@/constants/events'
+import { PORTAL_OVERLAY, PORTAL_TAB } from '@/constants/portal'
 import { TOAST_TYPE } from '@/constants/toast'
 import { safeHref } from '@/utils/safeUrl'
 import { Info, LogOut, Play, Volume2, VolumeX } from 'lucide-vue-next'
@@ -171,7 +183,7 @@ import '@/assets/styles/portal/cinema-room-hud.css'
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-const { enterRoom, getOne, advanceSelf } = useRooms()
+const { getOne, advanceSelf } = useRooms()
 const { profile } = usePortalAuth()
 const { showToast } = useToast()
 // Mobile breakpoint — viewports ≤ 767 px swap the desktop 3D cinema
@@ -179,17 +191,32 @@ const { showToast } = useToast()
 // + HUD + launch + chat keep working, only the seats layout changes.
 const { isMobile } = useMobile()
 
-const event = ref(null)
-const loading = ref(true)
 const muted = ref(true)
 const eventIdParam = parseInt(route.params.id, 10)
+const { event, seated, full, loading, failed, enter, turnAway } = useCinemaRoomEntry(
+  eventIdParam,
+  reason => {
+    if (reason === EVENT_ERROR.NOT_MEMBER) return showInvitation()
+    showToast(t(`portal.cinema.errors.${reason}`), TOAST_TYPE.WARN)
+    router.replace({ name: PORTAL_TAB.HOME })
+  },
+)
+// Whoever has not said yes can still do it, in the window of the event. Here once, so
+// that no link to a room (the digest, a card, an old message) has to know who accepted.
+function showInvitation() {
+  const query = { open: PORTAL_OVERLAY.EVENT, [PORTAL_OVERLAY.EVENT]: eventIdParam }
+  router.replace({ name: PORTAL_TAB.HOME, query })
+}
+watch(full, isFull => {
+  if (isFull) showToast(t('portal.cinema.errors.room_full'), TOAST_TYPE.INFO)
+})
 const marathonProgress = useMarathonProgress(eventIdParam)
 
 // Heartbeat composable handles its own lifecycle (interval mount,
-// beforeunload + unmount leave). Wire it as soon as the event id is
-// known so peers see the avatar appear right after enter_room.
-const eventIdRef = computed(() => eventIdParam || null)
-usePresenceHeartbeat(eventIdRef)
+// beforeunload + unmount leave). Nobody is announced before they are seated; one the
+// host removes meanwhile is shown out, and everybody when the host cancels.
+const seatedEventId = computed(() => (seated.value ? eventIdParam : null))
+usePresenceHeartbeat(seatedEventId, turnAway)
 // The MKEventMedia payload stored on tmdb_ids does not carry an
 // ``emby_url`` (the create-event schema only persists tmdb_id, type,
 // title, poster, runtime). Resolve the launch URL on demand via the
@@ -272,44 +299,9 @@ watch(
 )
 
 async function load() {
-  loading.value = true
-  try {
-    const id = parseInt(route.params.id, 10)
-    const enterRes = await enterRoom(id).catch(() => null)
-    if (enterRes && !enterRes.error) {
-      event.value = enterRes.event
-    } else if (enterRes?.error === 'event_ended') {
-      // Stale notification or a refresh on a long-finished event:
-      // bounce back to the portal home with a clear toast instead of
-      // stranding the user on an empty (or worse, ghosted) cinema room.
-      showToast(t('portal.cinema.errors.event_ended'), TOAST_TYPE.WARN)
-      router.replace({ name: PORTAL_TAB.HOME })
-      return
-    } else if (enterRes?.error === 'not_member') {
-      // A user clicking the room URL without an accepted invitation
-      // must not be allowed to wander into the cinema, even read-only
-      // (their avatar wouldn't render, the chat would refuse posts,
-      // and the seat allocation is membership-gated server-side).
-      showToast(t('portal.cinema.errors.not_member'), TOAST_TYPE.WARN)
-      router.replace({ name: PORTAL_TAB.HOME })
-      return
-    } else {
-      event.value = await getOne(id)
-    }
-  } finally {
-    loading.value = false
-  }
-  // Defence in depth: the ``enter_room`` path already bounces on
-  // ``event_ended``, but the ``getOne`` fallback (room full, forbidden,
-  // network glitch) — or a cutoff crossed between the two requests —
-  // can still surface a terminated event. Keep the cinema view from
-  // rendering zombie seats and bubbles in that case.
-  if (event.value?.is_terminated) {
-    showToast(t('portal.cinema.errors.event_ended'), TOAST_TYPE.WARN)
-    router.replace({ name: PORTAL_TAB.HOME })
-    return
-  }
-  if (event.value?.tmdb_ids?.length) {
+  await enter()
+  if (!event.value) return
+  if (event.value.tmdb_ids?.length) {
     // Warm the availability cache for every media of the event so the
     // launch CTA resolves its emby_url without a round trip when clicked.
     // ``checkAvailability`` returns undefined when every id is already
@@ -321,10 +313,8 @@ async function load() {
   // the poll wired up so the playback timeline (``MarathonProgressPanel``)
   // can surface a viewer's session as soon as it appears in the next
   // tick — used to require a manual refresh otherwise.
-  if (event.value) {
-    marathonProgress.start()
-    membership.start()
-  }
+  marathonProgress.start()
+  membership.start()
   if (flow.canLaunch.value) {
     // Latecomer joining after T0: skip the academy intro and land
     // straight on the launch CTA. The above watcher will also fire

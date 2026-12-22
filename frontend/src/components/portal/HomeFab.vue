@@ -12,6 +12,7 @@
       <!-- Main toggle button — a disclosure, not aria-haspopup: the sub-buttons
            are plain buttons in the tab order, not a role="menu" with arrow keys. -->
       <button
+        ref="mainRef"
         class="pt-fab-main"
         :class="{ 'pt-fab-main--open': open }"
         :aria-label="
@@ -82,12 +83,12 @@
 
     <!-- After the cluster on purpose: same layer, so the panel paints above the "+". -->
     <ChatPanel v-if="chatOpen" @close="closeChat" />
-    <EventCreateModal v-if="eventModalOpen" @close="eventModalOpen = false" />
+    <EventCreateModal v-if="eventModalOpen" @close="closeEventModal" />
   </Teleport>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, useId } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, useId } from 'vue'
 import ChatPanel from './ChatPanel.vue'
 import EventCreateModal from './EventCreateModal.vue'
 import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
@@ -105,6 +106,7 @@ const open = ref(false)
 const chatOpen = ref(false)
 const eventModalOpen = ref(false)
 const fabRef = ref(null)
+const mainRef = ref(null)
 const subId = useId()
 const chatAllowed = computed(() => profile.value?.chat_enabled !== false)
 const showMainBadge = computed(() => !open.value && chatAllowed.value && unreadCount.value > 0)
@@ -122,6 +124,12 @@ function onChat() {
   else openChat()
   open.value = false
 }
+// The button that opened the window left with the menu: the keyboard goes back to the "+".
+async function closeEventModal() {
+  eventModalOpen.value = false
+  await nextTick()
+  mainRef.value.focus()
+}
 useOpenFromUrl(PORTAL_OVERLAY.CHAT, openChat)
 
 // Close the FAB menu when clicking anywhere outside the cluster.
@@ -138,7 +146,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onClickOutside, true
 .pt-fab {
   position: fixed;
   right: 14px;
-  bottom: calc(14px + 72px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(14px + var(--portal-bottom-nav-space));
   z-index: var(--portal-z-fab);
   display: flex;
   flex-direction: column-reverse;

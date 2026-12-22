@@ -13,6 +13,8 @@ const apiPost = vi.fn()
 const apiDelete = vi.fn()
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiGet, apiPost, apiPut, apiDelete }),
+  resolveApiError: vi.fn(),
+  resolveScopedError: vi.fn(),
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: vi.fn() }) }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => vi.fn() }))
@@ -40,8 +42,6 @@ const EVENT = {
   is_active: true,
 }
 
-const WATCH_ACTIONS = ['watch_movie', 'watch_episode']
-
 function mountForm(selectedActions = [], selectedLibraries = []) {
   return mount(XpEventForm, {
     props: {
@@ -55,9 +55,7 @@ function mountForm(selectedActions = [], selectedLibraries = []) {
       },
       selectedActions,
       selectedLibraries,
-      availableActions: ['watch_movie', 'daily_login'],
       libraries: LIBRARIES,
-      watchActions: WATCH_ACTIONS,
       canSave: true,
     },
     global: { mocks: { $t: k => k }, stubs: { Teleport: true, X: true } },
@@ -74,15 +72,17 @@ describe('XpEventForm libraries', () => {
 
   it('puts the actions a library cannot pay out of reach', () => {
     const form = mountForm([], ['lib-noel'])
-    const boxes = form.findAll('.pt-action-row input[type="checkbox"]')
-    // 1 "all actions" + watch_movie + daily_login, then the library rows.
-    expect(boxes[1].attributes('disabled')).toBeUndefined() // watch_movie
-    expect(boxes[2].attributes('disabled')).toBeDefined() // daily_login
+    const locked = action =>
+      form.get(`.pt-action-row input[value="${action}"]`).attributes('disabled') !== undefined
+    expect(locked('watch_movie')).toBe(false)
+    expect(locked('watch_episode')).toBe(false)
+    expect(locked('daily_login')).toBe(true)
+    expect(locked('achievement_unlocked')).toBe(true)
   })
 
   it('drops the actions a library cannot pay when one is checked', async () => {
     const form = mountForm(['daily_login', 'watch_movie'], [])
-    const libraryBox = form.findAll('.pt-action-row input[type="checkbox"]').at(-2)
+    const libraryBox = form.get('.pt-action-row input[value="lib-noel"]')
 
     await libraryBox.setValue(true)
 
@@ -100,7 +100,7 @@ describe('XpEventRow libraries', () => {
         formatDate: () => '—',
         libraryNames: { 'lib-noel': 'Christmas' },
       },
-      global: { mocks: { $t: k => k }, stubs: { Trash2: true } },
+      global: { mocks: { $t: k => k }, stubs: { Pencil: true, Trash2: true } },
     })
 
     const names = row.findAll('.pt-xp-filter--library').map(n => n.text())

@@ -140,6 +140,19 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
     }
 
 
+async def _handler_notification_summary(db: AsyncSession) -> dict:
+    """Send the daily summaries whose hour has come, and the grouped messages a restart
+    left waiting: those are otherwise sent by the process that holds them back."""
+    from services.portal.notification_summary import send_due_summaries
+    from services.portal.push import close_windows
+
+    # The summaries first: trouble with the groups is no reason to keep them.
+    return {
+        "summaries": await send_due_summaries(db),
+        "groups": await close_windows(),
+    }
+
+
 async def _handler_event_room_opening(db: AsyncSession) -> dict:
     """Tell the guests of an event that its cinema room has just opened."""
     from services.portal.mk_events import announce_open_rooms

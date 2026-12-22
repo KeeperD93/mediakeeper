@@ -78,6 +78,8 @@ so its pages stay up to date.
   screen never lists them.
 - A request made there stays approved once its title has arrived: marking it
   available notifies the member, so that task waits for you too.
+- The daily summary a member picked for their phone does not leave that instance on
+  its own either, nor do the grouped notifications a restart left waiting.
 - A trophy, a new level and the warnings about a sign-in stay on the bell there,
   whoever they are for: try those three on the main instance.
 - What somebody does on the copy is real too: disabling an account, deleting a

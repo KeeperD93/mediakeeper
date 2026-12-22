@@ -3,8 +3,9 @@ English, where the admin left them as they were.
 
 Bootstraps a fresh SQLite DB from the current metadata, stamps it at 090, adds the
 articles with their starter text or a retouched one, then runs the 091 upgrade. Also
-checks each rewrite starts from the text of the migration before, and is the current
-starter text.
+checks each rewrite starts from the text of the migration before, and that the events one
+is the current starter text. 095 adds to the notifications one: its tests check it starts
+from this text.
 """
 import importlib.util
 from datetime import UTC, datetime
@@ -160,9 +161,9 @@ def test_each_article_starts_from_the_text_written_last():
     assert TEXTS["le-calendrier-et-les-evenements"]["fr"][OLD].strip() == events.strip()
 
 
-@pytest.mark.parametrize("slug", SLUGS)
 @pytest.mark.parametrize("lang", ["fr", "en"])
-def test_the_rewrite_is_the_current_starter_text(slug, lang):
+def test_the_events_rewrite_is_the_current_starter_text(lang):
+    slug = "le-calendrier-et-les-evenements"
     seeded = next(entry for entry in HELP_SEED if entry["slug"] == slug)
     title, _old, new = TEXTS[slug][lang]
     assert title == seeded[lang]["title"]
