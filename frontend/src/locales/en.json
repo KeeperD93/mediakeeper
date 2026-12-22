@@ -1503,7 +1503,7 @@
       "copy_mismatch": "The copy does not match the original, probably changed meanwhile: nothing was moved, try again.",
       "source_changed": "The original changed or went away during the copy: what was copied is kept in the destination, check both folders.",
       "copy_set_aside": "The original changed or went away during the copy. The name being taken, the copy is kept beside it, marked (MediaKeeper).",
-      "source_kept": "Everything arrived, but the original could not be fully removed: check what is left of it.",
+      "source_kept": "The copy is in the destination, but the original stayed, in whole or in part: check both folders.",
       "empty_name": "This name is empty or only contains forbidden characters, choose another one.",
       "name_not_allowed": "This name is refused: remove the slashes and use more than just dots.",
       "empty_path": "No location was given.",

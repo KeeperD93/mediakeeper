@@ -14,7 +14,7 @@ from uuid import uuid4
 from services.path_config import DATA_ROOT
 
 from ._copies import State, drop_halves, is_unchanged
-from ._io import MoveStopped, _name_taken, _put_in_place
+from ._io import MoveStopped, _flush_folder, _name_taken, _put_in_place
 from ._paths import _ensure_within_media_roots
 
 logger = logging.getLogger("mediakeeper.media_manager")
@@ -122,6 +122,7 @@ def _rescue(copy: _Copy) -> str | None:
             _put_in_place(copy.content, place, replace=False)
         except MoveStopped:
             continue
+        _flush_folder(place.parent)
         logger.warning("[MOVE] Source gone or changed, its copy is kept: %r", place)
         return "source_changed" if place == copy.target else "copy_set_aside"
 

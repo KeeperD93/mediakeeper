@@ -5,7 +5,6 @@ Whatever fails before that leaves the source and the file to replace as they wer
 should the source itself go away, its copy is kept.
 """
 import asyncio
-import contextlib
 import errno
 import logging
 import os
@@ -13,7 +12,13 @@ import shutil
 from pathlib import Path
 
 from ._copies import State, is_unchanged, state_of
-from ._io import MoveStopped, _is_link, _put_in_place, _sync_remove_emptied
+from ._io import (
+    MoveStopped,
+    _flush_folder,
+    _is_link,
+    _put_in_place,
+    _sync_remove_emptied,
+)
 from ._scratch import scratch_beside
 
 logger = logging.getLogger("mediakeeper.media_manager")
@@ -59,19 +64,13 @@ def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
             logger.warning("[MOVE] Changed while it was copied: %r", src)
             raise MoveStopped("copy_mismatch")
         _put_in_place(copy, target, replace=replace)
-    # The new name reaches the disk before the source leaves it. Not every
-    # system can flush a folder.
-    with contextlib.suppress(OSError):
-        folder = os.open(target.parent, os.O_RDONLY)
         try:
-            os.fsync(folder)
-        finally:
-            os.close(folder)
-    try:
-        _remove_copied(src, before)
-    except OSError as exc:
-        logger.warning("[MOVE] In place, but the source stays: %r", src, exc_info=True)
-        raise MoveStopped("source_kept") from exc
+            # The new name reaches the disk before the source leaves it.
+            _flush_folder(target.parent)
+            _remove_copied(src, before)
+        except OSError as exc:
+            logger.warning("[MOVE] In place, but the source stays: %r", src, exc_info=True)
+            raise MoveStopped("source_kept") from exc
 
 
 def _copy(src: Path, copy: Path) -> None:
@@ -83,6 +82,7 @@ def _copy(src: Path, copy: Path) -> None:
         copy.mkdir()
         for inside in src.iterdir():
             _copy(inside, copy / inside.name)
+        _flush_folder(copy)
     else:
         shutil.copyfile(src, copy)
         # A full disk may only say so here, and the source goes on the strength of it.

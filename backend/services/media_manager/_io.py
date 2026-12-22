@@ -22,6 +22,25 @@ class MoveStopped(OSError):
         self.code = code
 
 
+# The answers of a system that cannot flush a folder; Windows does not even open one.
+_NO_FOLDER_FLUSH = frozenset(
+    {errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP} | ({errno.EACCES} if os.name == "nt" else set())
+)
+
+
+def _flush_folder(folder: Path) -> None:
+    """Have the names a folder holds reach the disk, on a system that can: a real failure is raised."""
+    try:
+        handle = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+    except OSError as exc:
+        if exc.errno not in _NO_FOLDER_FLUSH:
+            raise
+
+
 def _name_taken(path: Path) -> bool:
     """Whether something carries this name, a link leading nowhere included."""
     return os.path.lexists(path)
