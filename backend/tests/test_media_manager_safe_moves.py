@@ -136,20 +136,26 @@ async def test_a_copy_shorter_than_its_source_is_thrown_away(root, two_volumes, 
 
 
 async def test_an_episode_missing_from_the_copy_is_never_erased(root, two_volumes, monkeypatch):
-    """Out of its folder while it is read, put back as it was: the source looks unchanged."""
+    """Out of its folder while it is read, put back as it was: the source looks unchanged.
+
+    Whichever season is read first, the other one lends its episode. That one has a
+    second name, so that its date of last change, which a rename moves, says nothing.
+    """
     show = root / "Downloads" / "Test Show"
-    for season in ("S01", "S02", "S03"):
+    for season in ("S01", "S02"):
         write_file(show / season / "E01.mkv", f"{season} E01")
-    borrowed = write_file(show / "S02" / "E02.mkv", "S02 E02, only copy")
+        os.link(write_file(show / season / "E02.mkv", f"{season} E02"), root / "Downloads" / f"{season} seeded.mkv")
     before = files_left(root)
     copy, elsewhere = shutil.copyfile, root / "Downloads" / "converter.tmp"
+    lent: list[Path] = []
 
     def borrow_then_give_back(src, dst, **options):
-        match Path(src).parent.name:
-            case "S01":
-                borrowed.rename(elsewhere)
-            case "S03":
-                elsewhere.rename(borrowed)
+        season = Path(src).parent
+        if not lent:
+            lent.append(show / ("S02" if season.name == "S01" else "S01") / "E02.mkv")
+            lent[0].rename(elsewhere)
+        elif season == lent[0].parent and elsewhere.exists():
+            elsewhere.rename(lent[0])
         return copy(src, dst, **options)
 
     monkeypatch.setattr(shutil, "copyfile", borrow_then_give_back)

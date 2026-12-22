@@ -105,8 +105,10 @@ def _sync_delete(path: Path) -> None:
     Works on Linux, macOS and Windows. A link goes alone, what it leads to stays.
     """
     def _onexc(func, fpath, exc):
+        # Only what deletes is tried again: on Linux a refusal comes back for the
+        # folder around, whose listing would succeed and leave it with other rights.
         # Never through a link: the rights changed would be those of the original.
-        if _is_link(Path(fpath)):
+        if func not in (os.unlink, os.rmdir) or _is_link(Path(fpath)):
             raise exc
         try:
             _delete_read_only(Path(fpath), lambda: func(fpath))

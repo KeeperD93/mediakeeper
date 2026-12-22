@@ -122,10 +122,12 @@ async def test_a_season_that_leaves_during_its_copy_keeps_its_whole_episodes(roo
     for n in (1, 2, 3):
         write_file(season / f"E0{n}.mkv", f"episode {n}")
     write_file(season / "@eaDir" / "thumb.jpg", "written again by the system")
-    copy = shutil.copyfile
+    copy, whole = shutil.copyfile, {}
 
     def cleaned_up_at_the_second(src, dst, **options):
-        if Path(src).name != "E02.mkv":
+        if not whole or "@eaDir" in Path(src).parts:
+            if "@eaDir" not in Path(src).parts:
+                whole[f"Test.Show.S01/{Path(src).name}"] = Path(src).read_text()
             return copy(src, dst, **options)
         Path(dst).write_text("epi")
         shutil.rmtree(season)
@@ -137,7 +139,7 @@ async def test_a_season_that_leaves_during_its_copy_keeps_its_whole_episodes(roo
     assert result == {"error": "source_changed"}
     left = files_left(root / "Movies")
     left.pop("Test.Show.S01/@eaDir/thumb.jpg", None)
-    assert left == {"Test.Show.S01/E01.mkv": "episode 1"}
+    assert left == whole  # the first one read, whichever it is
     assert os.listdir(root / "Movies") == ["Test.Show.S01"]
 
 

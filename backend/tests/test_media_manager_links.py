@@ -122,17 +122,20 @@ async def test_a_folder_that_cannot_go_leaves_the_rights_behind_its_links(root, 
 
 
 @pytest.mark.parametrize("what", ["Movies/Test Movie.mkv", "Movies"])
-async def test_a_file_that_cannot_go_gets_its_rights_back(root, monkeypatch, rights_asked, what):
+async def test_what_cannot_go_gets_its_rights_back(root, monkeypatch, what):
     """Left readable by its owner alone, a film would leave the library of every other account."""
     movie = write_file(root / "Movies" / "Test Movie.mkv", "only copy")
     movie.chmod(0o444)
-    rights = stat.S_IMODE(movie.stat().st_mode)
+    movie.parent.chmod(0o555)
+    rights = [stat.S_IMODE(path.stat().st_mode) for path in (movie, movie.parent)]
     _refuse_to_delete(monkeypatch, "Test Movie.mkv")
 
-    assert await media_manager.delete_file(str(root / what)) == {"error": "delete_failed"}
+    answer = await media_manager.delete_file(str(root / what))
+    left = [stat.S_IMODE(path.stat().st_mode) for path in (movie, movie.parent)]
+    movie.parent.chmod(0o755)  # for the folder of the test to be removed
 
-    assert rights_asked[-1] == ("Test Movie.mkv", rights)
-    assert stat.S_IMODE(movie.stat().st_mode) == rights
+    assert answer == {"error": "delete_failed"}
+    assert left == rights
 
 
 async def test_moving_a_folder_link_moves_the_link_alone(root, original):
