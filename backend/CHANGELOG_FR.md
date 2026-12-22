@@ -81,6 +81,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : notifications et compteurs du compte précédent ne restent plus.
+- Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 
 ## [1.0.0-rc.10] - 2026-11-11
 

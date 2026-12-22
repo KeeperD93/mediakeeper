@@ -2,6 +2,7 @@ import { ref, readonly } from 'vue'
 import { fetchApiResponse } from '@/composables/useApi'
 import { extractDetailCode } from '@/composables/apiClient'
 import { parseRetryAfter, rateLimitCode } from '@/composables/handle429'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { STORAGE_KEYS } from '@/constants/storage'
 
 const user = ref(null)
@@ -39,7 +40,8 @@ export function useAuth() {
   }
 
   /**
-   * Login
+   * Login. Loads no code of its own once the server has accepted: after an update the
+   * files this page would ask for are gone, and that must not read as a refusal.
    */
   async function login(username, password) {
     const res = await fetchApiResponse('/api/auth/portal-login', {
@@ -85,7 +87,6 @@ export function useAuth() {
       isAuthenticated.value = false
       mustChangePassword.value = false
       stopTokenRefresh()
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
       usePortalAuth().setPortalAuth(data.profile, data.unread_news_count || 0, data.ui)
     }
 
@@ -116,12 +117,7 @@ export function useAuth() {
     // Also wipe the in-memory Portal state — the backend logout
     // already clears rq_token server-side, but the composable keeps
     // a module-scoped ref that survives page transitions.
-    try {
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
-      usePortalAuth().clearPortalAuth()
-    } catch {
-      /* composable may not be loaded yet */
-    }
+    usePortalAuth().clearPortalAuth()
   }
 
   /**

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { fetchApiResponse } from '@/composables/useApi'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { prefersReducedMotion } from '@/composables/usePrefersReducedMotion'
 import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 import { adminRoutes } from './routes/admin'
@@ -105,7 +106,6 @@ router.beforeEach(async to => {
     const { fetchMaintenanceState } = useMaintenance()
     const state = await fetchMaintenanceState()
     if (state?.enabled) {
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
       const portalAuth = usePortalAuth()
       if (!portalAuth.isPortalAuth.value) {
         await portalAuth.checkPortalAuth()
@@ -129,7 +129,6 @@ router.beforeEach(async to => {
 
   // --- Portal branch ---------------------------------------------------
   if (to.meta.requiresPortalAuth) {
-    const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
     const portalAuth = usePortalAuth()
     const { isPortalAuth, checkPortalAuth } = portalAuth
     if (isPortalAuth.value) return true

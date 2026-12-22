@@ -3,6 +3,7 @@ import { NavigationFailureType, isNavigationFailure, useRoute, useRouter } from 
 import { useI18n } from 'vue-i18n'
 import { useAuth } from '@/composables/useAuth'
 import { fetchApiResponse } from '@/composables/useApi'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { STORAGE_KEYS } from '@/constants/storage'
 
 /**
@@ -193,7 +194,6 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
     }
 
     try {
-      const { usePortalAuth } = await import('@/composables/portal/usePortalAuth')
       const ok = await usePortalAuth().checkPortalAuth()
       if (ok) {
         router.replace(destination(true, redirect))

@@ -10,10 +10,14 @@ vi.mock('@/composables/handle429', async importOriginal => ({
   parseRetryAfter: (await importOriginal()).parseRetryAfter,
   rateLimitCode: vi.fn(),
 }))
-vi.mock('@/composables/useApi', () => ({ fetchApiResponse: vi.fn() }))
+vi.mock('@/composables/useApi', () => ({
+  fetchApiResponse: vi.fn(),
+  useApi: () => ({ apiPut: vi.fn(), loading: { value: false }, error: { value: null } }),
+}))
 
 import { rateLimitCode } from '@/composables/handle429'
 import { fetchApiResponse } from '@/composables/useApi'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useAuth } from '@/composables/useAuth'
 
 const answer = (status, body, headers = {}) => ({
@@ -70,6 +74,17 @@ describe('useAuth — failures', () => {
     await expect(useAuth().login('someone', 'not-a-real-password')).rejects.toThrow(
       'invalid_credentials',
     )
+  })
+
+  it('a member the server accepted is signed in although the app files are gone', async () => {
+    vi.doMock('@/composables/portal/usePortalAuth', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+    const accepted = { scope: 'portal', profile: { id: 7, display_name: 'Bob' } }
+    fetchApiResponse.mockResolvedValue({ ...answer(200, accepted), ok: true })
+
+    await expect(useAuth().login('bob', 'not-a-real-password')).resolves.toEqual(accepted)
+    expect(usePortalAuth().profile.value).toEqual(accepted.profile)
   })
 
   it('a rate-limited password change throws the code the shared rule gives', async () => {
