@@ -13,6 +13,10 @@ const mustChangePassword = vi.hoisted(() => ({ value: false }))
 const fetchApiResponse = vi.hoisted(() => vi.fn())
 const checkAuth = vi.hoisted(() => vi.fn())
 const checkPortalAuth = vi.hoisted(() => vi.fn())
+const signInPage = vi.hoisted(() => ({
+  isLeavingForSignIn: vi.fn(() => false),
+  openSignInPage: vi.fn(),
+}))
 
 vi.mock('vue-router', () => ({
   useRoute: () => route,
@@ -26,6 +30,7 @@ vi.mock('@/composables/portal/usePortalAuth', () => ({
   usePortalAuth: () => ({ checkPortalAuth }),
 }))
 vi.mock('@/composables/useApi', () => ({ fetchApiResponse }))
+vi.mock('@/utils/signInPage', () => signInPage)
 
 import { ref } from 'vue'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
@@ -68,6 +73,30 @@ describe('useLoginRedirect — existing admin session', () => {
 
     expect(enterCalls()).toHaveLength(1)
     expect(replace).toHaveBeenCalledExactlyOnceWith(REDIRECT)
+  })
+})
+
+describe('useLoginRedirect — opened inside the app while the server is down', () => {
+  it('waits for the server, then loads the page in full, once', async () => {
+    vi.useFakeTimers()
+    signInPage.isLeavingForSignIn.mockReturnValue(true)
+    fetchApiResponse
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ status: 502, ok: false })
+    const flow = useLoginRedirect({ loggedOutMsg: ref('') })
+
+    const started = flow.start()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(signInPage.openSignInPage).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1500)
+    await started
+
+    expect(signInPage.openSignInPage).toHaveBeenCalledExactlyOnceWith()
+    // The fresh page does the rest: this one shows no form and asks nothing more.
+    expect(flow.backendReady.value).toBe(false)
+    expect(checkAuth).not.toHaveBeenCalled()
+    signInPage.isLeavingForSignIn.mockReturnValue(false)
+    vi.useRealTimers()
   })
 })
 

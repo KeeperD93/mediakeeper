@@ -10,10 +10,20 @@ export function isLeavingForSignIn(): boolean {
   return target !== ''
 }
 
-/** Without an address, starts the load under way again: the browser may have stopped it. */
-export function openSignInPage(href: string = target): void {
+/** Settles the address without going there yet: the server may not be able to serve it. */
+export function chooseSignInPage(href: string): void {
   if (!target) forgetOnceLeft()
   target = href
+}
+
+/** The page stays after all: it speaks and moves again. */
+export function stayOnPage(): void {
+  target = ''
+}
+
+/** Without an address, goes to the one settled, again if the browser stopped that load. */
+export function openSignInPage(href: string = target): void {
+  chooseSignInPage(href)
   window.location.href = href
 }
 

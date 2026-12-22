@@ -3,8 +3,10 @@ import { NavigationFailureType, isNavigationFailure, useRoute, useRouter } from 
 import { useI18n } from 'vue-i18n'
 import { useAuth } from '@/composables/useAuth'
 import { fetchApiResponse } from '@/composables/useApi'
+import { serverAnswers } from '@/composables/serverAnswers'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { STORAGE_KEYS } from '@/constants/storage'
+import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 
 /**
  * Login-page startup flow: wait for the backend to answer, then resolve an
@@ -89,22 +91,8 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
     }
   }
 
-  async function waitForAuth() {
-    while (true) {
-      try {
-        const res = await fetchApiResponse('/api/health', {
-          retryOn401: false,
-          redirectOn401: false,
-        })
-        if (res.status < 500) {
-          backendReady.value = true
-          return
-        }
-      } catch {
-        /* silent: health poll retries by design */
-      }
-      await new Promise(r => setTimeout(r, 1500))
-    }
+  async function waitForServer() {
+    while (!(await serverAnswers())) await new Promise(r => setTimeout(r, 1500))
   }
 
   async function fetchVersion() {
@@ -208,7 +196,13 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
   }
 
   async function start() {
-    await waitForAuth()
+    await waitForServer()
+    // Opened inside the app while the server was down: it can now give the fresh page.
+    if (isLeavingForSignIn()) {
+      openSignInPage()
+      return
+    }
+    backendReady.value = true
     await resolveSession()
   }
 

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 const page = vi.hoisted(() => ({ target: '', opened: [] }))
+const serverAnswers = vi.hoisted(() => vi.fn())
 const auth = vi.hoisted(() => ({
   checkAuth: vi.fn(async () => false),
   isAuthenticated: { value: false },
@@ -20,11 +21,18 @@ const portal = vi.hoisted(() => ({
 
 vi.mock('@/utils/signInPage', () => ({
   isLeavingForSignIn: () => page.target !== '',
+  chooseSignInPage: href => {
+    page.target = href
+  },
+  stayOnPage: () => {
+    page.target = ''
+  },
   openSignInPage: (href = page.target) => {
     page.target = href
     page.opened.push(href)
   },
 }))
+vi.mock('@/composables/serverAnswers', () => ({ serverAnswers }))
 vi.mock('@/composables/useAuth', () => ({ useAuth: () => auth }))
 vi.mock('@/composables/useApi', () => ({ fetchApiResponse: vi.fn() }))
 vi.mock('@/composables/portal/usePortalAuth', () => ({ usePortalAuth: () => portal }))
@@ -53,6 +61,7 @@ beforeEach(async () => {
   vi.resetModules() // A fresh page each time: the router keeps where it is.
   page.target = ''
   page.opened = []
+  serverAnswers.mockReset().mockResolvedValue(true)
   auth.isAuthenticated.value = false
   portal.isPortalAuth.value = false
   window.scrollTo = vi.fn() // jsdom cannot scroll
@@ -113,6 +122,37 @@ describe('router guard — leaving for the sign-in page', () => {
     await flushPromises()
 
     expect(page.opened).toEqual(['/login?logged_out=1'])
+  })
+
+  it('opens it inside the app while the server is down, to wait there', async () => {
+    await openApp('/portal', { member: true })
+    serverAnswers.mockResolvedValue(false)
+
+    await router.push(LOGGED_OUT)
+    expect(shown()).toBe('/login?logged_out=1')
+    expect(page).toMatchObject({ target: '/login?logged_out=1', opened: [] })
+
+    // Nothing else opens meanwhile; back up, the first move loads the page in full.
+    await router.push('/portal')
+    expect(shown()).toBe('/login?logged_out=1')
+    serverAnswers.mockResolvedValue(true)
+    router.push('/portal')
+    await flushPromises()
+    expect(page.opened).toEqual(['/login?logged_out=1'])
+  })
+
+  it('stays usable when the server is down and that page was never loaded', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await openApp('/portal', { member: true })
+    serverAnswers.mockResolvedValue(false)
+    router.beforeResolve(() => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+
+    await expect(router.push(LOGGED_OUT)).rejects.toThrow('Failed to fetch')
+
+    expect(shown()).toBe('/portal')
+    expect(page.target).toBe('')
   })
 
   it('opens it inside the app on a first visit, and stays there when sent back', async () => {
