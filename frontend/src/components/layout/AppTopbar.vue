@@ -64,52 +64,16 @@
                 <p v-if="recentAlerts.length === 0" class="tb-notif-empty">
                   {{ $t('topbar.noNotifications') }}
                 </p>
-                <div
+                <TopbarAlertItem
                   v-for="a in recentAlerts"
                   :key="a.id || a.date"
-                  class="tb-notif-item"
-                  :class="{
-                    unread: !isAlertSeen(a),
-                    'tb-notif-item--chat': a.kind === 'chat_report',
-                  }"
-                >
-                  <div class="tb-notif-content">
-                    <p class="tb-notif-text">
-                      <template v-if="a.kind === 'chat_report'">
-                        <span class="tb-notif-pill">{{ t('requestsAdmin.chatReport.pill') }}</span>
-                        {{ t('requestsAdmin.chatReport.reportedMessage', { message: a.name }) }}
-                      </template>
-                      <template v-else>
-                        <span v-if="a.kind === 'feedback_pending'" class="tb-notif-pill">
-                          {{ t('feedback.moderation.pill') }}
-                        </span>
-                        {{ a.name }}
-                      </template>
-                    </p>
-                    <p v-if="a.author_name" class="tb-notif-date">
-                      — {{ a.author_name }} · {{ formatDate(a.date) }}
-                    </p>
-                    <p v-else class="tb-notif-date">{{ formatDate(a.date) }}</p>
-                    <div v-if="a.kind === 'chat_report'" class="tb-notif-actions">
-                      <button class="tb-notif-act" @click.stop="dismissChatReport(a)">
-                        {{ $t('requestsAdmin.chatReport.dismiss') }}
-                      </button>
-                      <button
-                        v-if="!a.message_deleted"
-                        class="tb-notif-act tb-notif-act--danger"
-                        @click.stop="deleteChatMessage(a)"
-                      >
-                        {{ $t('requestsAdmin.chatReport.delete') }}
-                      </button>
-                    </div>
-                    <div v-if="a.kind === 'feedback_pending'" class="tb-notif-actions">
-                      <button class="tb-notif-act" @click.stop="openModeration">
-                        {{ t('feedback.moderation.open') }}
-                      </button>
-                    </div>
-                  </div>
-                  <span v-if="!isAlertSeen(a)" class="tb-notif-dot" />
-                </div>
+                  :alert="a"
+                  :seen="isAlertSeen(a)"
+                  :date-label="formatDate(a.date)"
+                  @dismiss="dismissChatReport(a)"
+                  @delete="deleteChatMessage(a)"
+                  @open="openQueue"
+                />
               </div>
             </div>
           </transition>
@@ -187,6 +151,7 @@ import { rootZoom } from '@/utils/zoom'
 import { Bell, Bug, ChevronDown, Heart, LayoutGrid, LogOut, Menu } from 'lucide-vue-next'
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import DonationOverlay from '@/components/common/DonationOverlay.vue'
+import TopbarAlertItem from '@/components/layout/TopbarAlertItem.vue'
 import FeedbackModal from '@/components/feedback/FeedbackModal.vue'
 import { DASHBOARD_EDIT_EVENT } from '@/constants/dashboardEvents'
 import '@/assets/styles/app-topbar.css'
@@ -233,9 +198,9 @@ function dispatchDashboardEdit() {
   window.dispatchEvent(new Event(DASHBOARD_EDIT_EVENT))
 }
 
-function openModeration() {
+function openQueue(location) {
   showNotifPanel.value = false
-  router.push('/feedback')
+  router.push(location)
 }
 
 const pageTitle = computed(() => {

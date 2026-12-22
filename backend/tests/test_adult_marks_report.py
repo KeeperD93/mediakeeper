@@ -58,7 +58,7 @@ async def test_reporting_twice_changes_nothing(client, db_session, alice):
     assert len(await marks(db_session)) == 1
 
 
-async def test_a_member_never_learns_that_somebody_else_reported_the_title(client, db_session, make_user, alice):
+async def test_the_answer_never_says_that_somebody_else_reported_the_title(client, db_session, make_user, alice):
     await client.post(REPORT_URL, json=FILM)
     await make_user("bob", role="viewer")
     sign_in(client, "bob")

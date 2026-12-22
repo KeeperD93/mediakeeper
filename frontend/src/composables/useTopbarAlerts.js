@@ -2,6 +2,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { localizedDateTime } from '@/utils/datetime'
 import { FEEDBACK_STATUS } from '@/constants/feedback'
+import { TOPBAR_ALERT } from '@/constants/topbarAlerts'
 
 export function useTopbarAlerts() {
   const { apiGet, apiPost, apiDelete } = useApi()
@@ -12,20 +13,21 @@ export function useTopbarAlerts() {
 
   async function loadAlertCount() {
     try {
-      const [alerts, seen, chatData, feedbackData] = await Promise.all([
+      const [alerts, seen, chatData, feedbackData, adultMarks] = await Promise.all([
         apiGet('/api/emby/alerts').catch(() => null),
         apiGet('/api/alerts/seen').catch(() => null),
         apiGet('/api/portal/admin/requests/chat/reports?only_open=true').catch(() => null),
         apiGet(`/api/feedback/reports?status=${FEEDBACK_STATUS.PENDING}`).catch(() => null),
+        apiGet('/api/portal/admin/adult-marks/pending').catch(() => null),
       ])
       // Sources are independent: render whatever succeeded this tick instead of
       // blanking the panel when one fetch fails. Only bail when every data
       // source failed (transient blip) so the last panel stays put.
-      if (!alerts && !chatData && !feedbackData) return
+      if (!alerts && !chatData && !feedbackData && !adultMarks) return
       if (seen) seenIds.value = new Set((seen.seen || []).map(String))
 
       const embyItems = (Array.isArray(alerts) ? alerts : []).slice(0, 10).map(a => ({
-        kind: 'emby',
+        kind: TOPBAR_ALERT.EMBY,
         id: a.id || a.date,
         name: a.name,
         date: a.date,
@@ -33,7 +35,7 @@ export function useTopbarAlerts() {
       }))
 
       const chatItems = ((chatData && chatData.items) || []).map(r => ({
-        kind: 'chat_report',
+        kind: TOPBAR_ALERT.CHAT_REPORT,
         id: `chat_report_${r.id}`,
         // Excerpt only: AppTopbar wraps it in the translated label, so a
         // language switch applies at once.
@@ -46,14 +48,27 @@ export function useTopbarAlerts() {
       }))
 
       const feedbackItems = ((feedbackData && feedbackData.items) || []).map(r => ({
-        kind: 'feedback_pending',
+        kind: TOPBAR_ALERT.FEEDBACK_PENDING,
         id: `feedback_${r.id}`,
         name: r.title,
         date: r.created_at,
         report_id: r.id,
       }))
 
-      const merged = [...chatItems, ...feedbackItems, ...embyItems]
+      // One line for all of them. Its id follows the newest title, so a line
+      // already read comes back unread when another title is reported.
+      const adultMarkItems = adultMarks?.count
+        ? [
+            {
+              kind: TOPBAR_ALERT.ADULT_MARKS_PENDING,
+              id: `adult_marks_${adultMarks.latest_id}`,
+              count: adultMarks.count,
+              date: adultMarks.latest_at,
+            },
+          ]
+        : []
+
+      const merged = [...chatItems, ...feedbackItems, ...adultMarkItems, ...embyItems]
         .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
         .slice(0, 10)
       recentAlerts.value = merged

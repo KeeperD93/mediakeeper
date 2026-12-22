@@ -11,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.adult_marks import (
+    ERR_MARK_ALREADY_REVIEWED,
+    ERR_MARK_NOT_FOUND,
     ERR_TITLE_UNAVAILABLE,
     ERR_TOO_MANY_PENDING,
     MARK_CONFIRMED,
@@ -159,6 +161,30 @@ async def confirm_title(
             admin_user_id=admin_user_id, ip=ip, user_agent=user_agent,
         )
     return {"status": REPORT_CONFIRMED}
+
+
+async def decide_mark(
+    db: AsyncSession, mark_id: int, *, status: str, expected: str,
+    admin_user_id: int, ip: str | None = None, user_agent: str | None = None,
+) -> str | None:
+    """Change what was decided on a title, if it still is what the admin saw. Returns
+    the error code: of two admins deciding at once, the second is told, not obeyed."""
+    mark = (await db.execute(
+        select(AdultMark).where(AdultMark.id == mark_id)
+        .with_for_update().execution_options(populate_existing=True)
+    )).scalar_one_or_none()
+    error = None
+    if mark is None:
+        error = ERR_MARK_NOT_FOUND
+    elif mark.status != expected or mark.status == status:
+        error = ERR_MARK_ALREADY_REVIEWED
+    if error:
+        await db.rollback()
+        return error
+    await _decide(
+        db, mark, status, admin_user_id=admin_user_id, ip=ip, user_agent=user_agent,
+    )
+    return None
 
 
 async def _decide(

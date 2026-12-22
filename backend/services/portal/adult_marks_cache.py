@@ -12,7 +12,7 @@ from core.ttl_cache import TTLCache, clear_tmdb_lists
 from models.portal.adult_mark import AdultMark
 from services.portal.adult_filter import MarkedTitles
 
-_CONFIRMED_TTL_SEC = 5 * 60
+_CONFIRMED_TTL_SEC = 15 * 60
 _KEY = "confirmed"
 
 _confirmed = TTLCache(_CONFIRMED_TTL_SEC)

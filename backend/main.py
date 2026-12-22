@@ -47,6 +47,7 @@ from api.logs import router as logs_router
 from api.media import router as media_router
 from api.notifications import router as notifications_router
 from api.onboarding import router as onboarding_router
+from api.portal_admin_adult_marks import router as portal_admin_adult_marks_router
 from api.portal_admin_requests import router as portal_admin_requests_router
 from api.portal_admin_users import router as portal_admin_users_router
 from api.portal_admin_users_actions import router as portal_admin_users_actions_router
@@ -159,6 +160,7 @@ app.include_router(subtitles_router)
 app.include_router(portal_router)
 app.include_router(portal_changelog_router)
 app.include_router(portal_admin_requests_router)
+app.include_router(portal_admin_adult_marks_router)
 app.include_router(portal_admin_users_router)
 app.include_router(portal_admin_users_actions_router)
 app.include_router(portal_admin_users_emby_router)

@@ -4581,6 +4581,7 @@
       "tabs": {
         "requests": "Demandes",
         "blacklist": "Blacklist",
+        "adultMarks": "Contenus adultes",
         "tickets": "Problèmes",
         "news": "Actualités",
         "featured": "Mise en avant",
@@ -4717,6 +4718,36 @@
           "apply_uncertain": "Résultat incertain : relance la simulation pour voir ce qui a été appliqué."
         },
         "errorGeneric": "L'action a échoué"
+      },
+      "adultMarks": {
+        "intro": "Un titre validé disparaît de la recherche, de l'accueil et des suggestions pour les membres qui masquent les contenus adultes, et ils ne peuvent plus le demander. Un titre refusé reste visible et ne peut plus être signalé.",
+        "tabPending": "En attente",
+        "tabConfirmed": "Validés",
+        "tabRejected": "Refusés",
+        "emptyPending": "Aucun titre à vérifier.",
+        "emptyConfirmed": "Aucun titre validé.",
+        "emptyRejected": "Aucun titre refusé.",
+        "loadError": "Impossible de charger les titres signalés.",
+        "retry": "Réessayer",
+        "openTmdb": "Voir la fiche sur TMDB",
+        "requested": "Déjà demandé",
+        "deletedAccount": "un compte supprimé",
+        "reportedBy": "Signalé par {name} le {date}",
+        "confirmedBy": "Validé par {name} le {date}",
+        "rejectedBy": "Refusé par {name} le {date}",
+        "confirm": "Valider",
+        "reject": "Refuser",
+        "undo": "Annuler la validation",
+        "confirmAnyway": "Valider quand même",
+        "nowHidden": "« {title} » est masqué.",
+        "nowVisible": "« {title} » est visible.",
+        "errors": {
+          "adult_mark_already_reviewed": "Ce titre a changé entre-temps : la liste vient d'être mise à jour.",
+          "adult_mark_not_found": "Ce titre n'est plus dans la liste."
+        },
+        "pill": "ADULTE",
+        "waiting": "{n} titre signalé à vérifier | {n} titres signalés à vérifier",
+        "review": "Vérifier"
       },
       "blacklist": {
         "empty": "Aucun média bloqué",

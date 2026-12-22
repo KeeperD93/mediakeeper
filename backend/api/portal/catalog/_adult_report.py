@@ -5,7 +5,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import get_current_profile
-from constants.adult_marks import ERR_TITLE_UNAVAILABLE, ERR_TOO_MANY_PENDING
+from constants.adult_marks import (
+    ERR_TITLE_UNAVAILABLE,
+    ERR_TOO_MANY_PENDING,
+    MAX_DB_INT,
+)
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
@@ -20,8 +24,7 @@ _HTTP_STATUS_OF_ERROR = {ERR_TOO_MANY_PENDING: 409, ERR_TITLE_UNAVAILABLE: 503}
 
 class AdultReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Upper bound of the INTEGER column: past it, PostgreSQL refuses the query.
-    tmdb_id: int = Field(..., ge=1, le=2_147_483_647)
+    tmdb_id: int = Field(..., ge=1, le=MAX_DB_INT)
     media_type: str = Field(..., pattern="^(movie|tv)$")
 
 
