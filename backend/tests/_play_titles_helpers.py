@@ -11,7 +11,7 @@ from services.stats_aggregator import play_titles, repair_play_titles
 EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "k"}
 TICK = 10_000_000
 HOUR = 3600 * TICK
-EPISODE = {"Type": "Episode", "SeriesId": "SERIES-1", "SeriesName": "Test Series"}
+EPISODE = {"Type": "Episode", "Name": "An episode", "SeriesId": "SERIES-1", "SeriesName": "Test Series"}
 
 
 def a_server(items=(), episodes=None, fail_from=None, status=200, empty=False):

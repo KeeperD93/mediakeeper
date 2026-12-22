@@ -19,28 +19,36 @@ from tests._play_titles_helpers import (
 
 
 @pytest.mark.asyncio
-async def test_an_import_that_names_the_series_finds_its_episode_by_number(db_session):
-    """The length of the whole series would make an episode look barely started."""
+async def test_an_import_that_names_the_series_finds_its_episode_in_it(db_session):
+    """The length of the whole series would make an episode look barely started, and a series of
+    that name that does not hold the episode is another one."""
     db_session.add_all([
-        an_import(key, "SERIES-1", item_type="Episode", series_name="Test Series", season_number=1, episode_number=number)
-        for key, number in (("first", 1), ("twice", 2), ("unnumbered", None), ("absent", 9))
+        an_import(key, "SERIES-1", item_type="Episode", series_name="Test Series", season_number=1, episode_number=number, item_name=name)
+        for key, number, name in (
+            ("first", 1, "The first"), ("twice", 2, "The second"), ("unnumbered", None, "The third"),
+            ("absent", 9, "The first"), ("another", 1, "Another one"), ("untitled", 4, "Episode 4"),
+        )
     ])
     await db_session.commit()
     server = a_server(
         [{"Id": "SERIES-1", "Type": "Series", "Name": "Test Series", "RunTimeTicks": 50 * HOUR}],
         episodes={"SERIES-1": [
-            {"ParentIndexNumber": 1, "IndexNumber": 1, "RunTimeTicks": HOUR},
-            {"ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR},
-            {"ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": 2 * HOUR},
-            {"RunTimeTicks": 3 * HOUR},
+            {"Name": name, "ParentIndexNumber": 1, "IndexNumber": number, "RunTimeTicks": hours * HOUR}
+            for name, number, hours in (
+                ("The first", 1, 1), ("The second", 2, 1), ("The second", 2, 2), ("The third", 3, 3), ("Episode 4", 4, 4),
+            )
         ]},
     )
 
     result = await repair(db_session, server)
 
-    assert set((await by_key(db_session, PlaybackSession.series_id)).values()) == {"SERIES-1"}
+    assert await by_key(db_session, PlaybackSession.series_id) == {
+        "js_first": "SERIES-1", "js_twice": "SERIES-1", "js_unnumbered": "SERIES-1",
+        "js_absent": None, "js_another": None, "js_untitled": None,
+    }
     assert await by_key(db_session, PlaybackSession.runtime_ticks) == {
-        "js_first": HOUR, "js_twice": None, "js_unnumbered": None, "js_absent": None,
+        "js_first": HOUR, "js_twice": None, "js_unnumbered": 3 * HOUR,
+        "js_absent": None, "js_another": None, "js_untitled": None,
     }
     assert result["calls"] == 2 and server.asked == ["/Items", "/Shows/SERIES-1/Episodes"]
 
@@ -78,26 +86,76 @@ async def test_a_server_in_trouble_makes_nobody_guess(db_session, monkeypatch, t
     }
 
 
+_IN_PLACE = {"ParentIndexNumber": 1, "IndexNumber": 1, "RunTimeTicks": HOUR + TICK}
+_RENAMED = {"SeriesName": "Renamed", **_IN_PLACE}
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("title", "believed"), [
-    ({"SeriesName": "TEST-SÉRIES"}, True),
-    ({"SeriesName": "Another Series"}, False),
-    ({}, False),
-    # Renamed since: the same place in it, and the same length.
-    ({"SeriesName": "Renamed", "ParentIndexNumber": 1, "IndexNumber": 1, "RunTimeTicks": HOUR + TICK}, True),
-    ({"SeriesName": "Renamed", "ParentIndexNumber": 1, "IndexNumber": 1, "RunTimeTicks": HOUR + 5 * TICK}, False),
-    ({"SeriesName": "Renamed", "ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR}, False),
-    ({"SeriesName": "Renamed", "ParentIndexNumber": 1, "IndexNumber": 1}, False),
-    ({"Type": "Movie", "SeriesName": "Test Series"}, False),
+@pytest.mark.parametrize(("played", "title", "believed"), [
+    ("An episode", {"SeriesName": "TEST-SÉRIES", "Name": "AN ÉPISODE"}, True),
+    # Two series of one name, or the same one a few episodes further: only the episode tells.
+    ("An episode", {**_IN_PLACE, "Name": "Another one"}, False),
+    ("An episode", {}, False),
+    ("Episode 1", {**_IN_PLACE, "Name": "Episode 1"}, True),
+    ("Episode 1", {**_IN_PLACE, "Name": "Titled since"}, True),
+    ("Episode 1", {**_IN_PLACE, "Name": "Episode 1", "IndexNumber": 2}, False),
+    ("Episode 1", {**_IN_PLACE, "Name": "Episode 1", "RunTimeTicks": HOUR + 5 * TICK}, False),
+    # Renamed since: the same title, the same place in it and the same length.
+    ("An episode", {**_RENAMED, "Name": "An episode"}, True),
+    ("An episode", {**_RENAMED, "Name": "Another one"}, False),
+    ("Episode 1", {**_RENAMED, "Name": "Episode 1"}, False),
+    ("An episode", {**_RENAMED, "Name": "An episode", "RunTimeTicks": HOUR + 5 * TICK}, False),
+    ("An episode", {**_RENAMED, "Name": "An episode", "IndexNumber": 2}, False),
+    ("An episode", {**_RENAMED, "Name": "An episode", "RunTimeTicks": None}, False),
+    ("An episode", {"Name": "An episode", "Type": "Movie"}, False),
 ])
-async def test_an_id_the_server_gave_to_another_title_is_not_believed(db_session, title, believed):
+async def test_an_id_the_server_gave_to_another_title_is_not_believed(db_session, played, title, believed):
     """Installed again, it counts from one."""
-    db_session.add(an_episode("k1", "512", duration_ticks=HOUR))
+    db_session.add(an_episode("k1", "512", item_name=played, duration_ticks=HOUR))
     await db_session.commit()
 
-    await repair(db_session, a_server([{"Id": "512", "Type": "Episode", "SeriesId": "SERIES-1", **title}]))
+    await repair(db_session, a_server([
+        {"Id": "512", "Type": "Episode", "SeriesId": "SERIES-1", "SeriesName": "Test Series", **title},
+    ]))
 
     assert await by_key(db_session, PlaybackSession.series_id) == {"k1": "SERIES-1" if believed else None}
+
+
+@pytest.mark.asyncio
+async def test_a_server_installed_again_gives_no_play_to_the_series_next_door(db_session):
+    """Two series of one name, side by side: one file more before them, and every id moves by one."""
+    db_session.add_all([
+        an_episode(f"first-{n}", str(500 + n), item_name=f"First story {n}", episode_number=n, duration_ticks=HOUR + n * TICK)
+        for n in range(1, 6)
+    ])
+    await db_session.commit()
+    both = [("490", f"First story {n}", n) for n in range(2, 5)] + [("505", f"Second story {n}", n) for n in range(1, 4)]
+    held = [
+        {
+            "Id": str(500 + n), "Type": "Episode", "Name": name, "SeriesId": series_id, "SeriesName": "Test Series",
+            "ParentIndexNumber": 1, "IndexNumber": number, "RunTimeTicks": HOUR + number * TICK,
+        } for n, (series_id, name, number) in enumerate(both, start=1)
+    ]
+    # The fourth id is now the second series itself, and the fifth one of its episodes.
+    held[3] = {"Id": "504", "Type": "Series", "Name": "Test Series"}
+
+    await repair(db_session, a_server(held, episodes={"504": held[4:]}))
+
+    assert set((await by_key(db_session, PlaybackSession.series_id)).values()) == {None}
+
+
+@pytest.mark.asyncio
+async def test_a_play_does_not_answer_for_another_under_its_id(db_session):
+    """Both say the same but for the length: the id was another episode's before the server was installed again."""
+    db_session.add_all([
+        an_episode("before", "512", item_name="Episode 1", duration_ticks=2 * HOUR),
+        an_episode("since", "512", item_name="Episode 1", duration_ticks=HOUR),
+    ])
+    await db_session.commit()
+
+    await repair(db_session, a_server([{"Id": "512", **EPISODE, **_IN_PLACE, "Name": "Episode 1"}]))
+
+    assert await by_key(db_session, PlaybackSession.series_id) == {"before": None, "since": "SERIES-1"}
 
 
 @pytest.mark.asyncio

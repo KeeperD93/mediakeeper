@@ -6,10 +6,11 @@ time played and nothing else, so nothing tells whether such a play went to the e
 
 What is written stays for good, as only what is missing is ever asked about. So a title is
 believed when the server holds it under that very id and it is still the one played: an id
-counts from one on a server installed again, and the name of a series is no proof, since a
-remake bears the name of the one it replaced. Whatever is in doubt stays empty. A title the
-server recreated is not for here either: ``recreated`` runs just before, and moves the plays it
-proves to be of a series onto its id.
+counts from one on a server installed again, and lands on another episode, often of the series
+next to it. The name of a series is no proof, since a remake bears the name of the one it
+replaced: the episode itself has to be the same. Whatever is in doubt stays empty, and is asked
+about again. A title the server recreated is not for here either: ``recreated`` runs just before,
+and moves the plays it proves to be of a series onto its id.
 
 One question answers both for a whole batch of titles, with the periodic library-cache pass.
 No XP and no trophy comes out of it: the length stays apart from ``duration_ticks``, and no play
@@ -27,7 +28,7 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from services.settings import get_active_media_source
-from services.title_evidence import Clues, plain, same_runtime
+from services.title_evidence import Clues, plain, same_runtime, same_title
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -52,10 +53,12 @@ _WITHOUT_LENGTH = and_(
     PlaybackSession.watched_seconds > 0,
     or_(*(PlaybackSession.session_key.startswith(prefix, autoescape=True) for prefix in IMPORTED_SESSION_KEY_PREFIXES)),
 )
-# What a play says of its title. Plays that say the same are filled in together.
+# What a play says of its title. Plays that say the same are filled in together: all that proves
+# the title is here, or one play would answer for another.
 _SAID = (
     PlaybackSession.item_id, PlaybackSession.item_type, PlaybackSession.item_name,
     PlaybackSession.series_name, PlaybackSession.season_number, PlaybackSession.episode_number,
+    PlaybackSession.duration_ticks,
 )
 
 
@@ -66,7 +69,7 @@ class _Server:
     def __init__(self, url: str, api_key: str) -> None:
         self._url, self._headers = url, {"X-Emby-Token": api_key}
         self._client = get_internal_client()
-        self._episodes: dict[str, dict[tuple[int, int], int]] = {}
+        self._episodes: dict[str, list[dict]] = {}
         self._gone = False
         self.calls = 0
 
@@ -98,22 +101,13 @@ class _Server:
                 found |= dict.fromkeys(batch, {}) | {str(item.get("Id") or ""): item for item in items}
         return found
 
-    async def episode_length(self, series_id: str, season: int | None, number: int | None) -> int | None:
-        """The length of an episode known by its numbers alone, its series being read once."""
-        if season is None or number is None:
-            return None
+    async def episodes(self, series_id: str) -> list[dict]:
+        """The episodes of a series, read once."""
         if series_id not in self._episodes:
-            lengths: dict[tuple[int, int], int] = {}
-            twice = set()
-            for item in await self._items(
+            self._episodes[series_id] = await self._items(
                 f"/Shows/{series_id}/Episodes", {"Fields": "RunTimeTicks", "Limit": str(_MAX_EPISODES)},
-            ) or []:
-                key = (item.get("ParentIndexNumber"), item.get("IndexNumber"))
-                if key in lengths:
-                    twice.add(key)  # two episodes under one number cannot be told apart
-                lengths[key] = item.get("RunTimeTicks") or 0
-            self._episodes[series_id] = {key: ticks for key, ticks in lengths.items() if key not in twice}
-        return self._episodes[series_id].get((season, number))
+            ) or []
+        return self._episodes[series_id]
 
 
 def _same_name(said: str | None, held: str | None) -> bool:
@@ -121,37 +115,48 @@ def _same_name(said: str | None, held: str | None) -> bool:
     return plain(said) != "" and plain(said) == plain(held)
 
 
-def _same_numbers(play: Row, title: Mapping) -> bool:
+def _numbers(play: Row) -> tuple[int, int] | None:
     numbers = (play.season_number, play.episode_number)
-    return None not in numbers and numbers == (title.get("ParentIndexNumber"), title.get("IndexNumber"))
+    return None if None in numbers else numbers
 
 
-def _is_series(title: Mapping) -> bool:
-    """An import can name the series in place of its episode."""
-    return title.get("Type") == _SERIES
+def _has_numbers(numbers: tuple[int, int] | None, episode: Mapping) -> bool:
+    return numbers is not None and numbers == (episode.get("ParentIndexNumber"), episode.get("IndexNumber"))
 
 
-def _is_the_one_played(play: Row, title: Mapping) -> bool:
-    """Whether the server still holds, under that id, what was played."""
-    if play.item_type != _EPISODE:
-        return title.get("Type") == play.item_type and _same_name(play.item_name, title.get("Name"))
-    if _is_series(title):
-        return _same_name(play.series_name, title.get("Name"))
-    if title.get("Type") != _EPISODE:
-        return False
-    if _same_name(play.series_name, title.get("SeriesName")):
+def _is_the_episode(play: Row, episode: Mapping, *, same_series: bool) -> bool:
+    """By its own title. One that has none, « Episode 5 », has to be at the same place and last
+    the same, and so does any episode of a series that bears another name now."""
+    played = Clues.of([play.item_name], [play.duration_ticks])
+    held = Clues.of([episode.get("Name")], [episode.get("RunTimeTicks")])
+    titled = same_title(played, held)
+    if titled and same_series:
         return True
-    # A series renamed since: the same place in it, and the same length.
-    played, held = (Clues.of(runtimes=[ticks]) for ticks in (play.duration_ticks, title.get("RunTimeTicks")))
-    return _same_numbers(play, title) and same_runtime(played, held)
+    in_place = _has_numbers(_numbers(play), episode) and same_runtime(played, held)
+    return in_place and (titled is None if same_series else bool(titled))
 
 
-async def _length(play: Row, title: Mapping, server: _Server) -> int | None:
-    if _is_series(title):
-        return await server.episode_length(play.item_id, play.season_number, play.episode_number)
-    if play.item_type == _EPISODE and not (_same_numbers(play, title) or _same_name(play.item_name, title.get("Name"))):
-        return None
-    return title.get("RunTimeTicks")
+async def _described(play: Row, title: Mapping, server: _Server) -> tuple[str, int]:
+    """The series and the length of what was played, each empty when in doubt: ``title`` is what
+    the server holds under that id today."""
+    if play.item_type != _EPISODE:
+        known = title.get("Type") == play.item_type and _same_name(play.item_name, title.get("Name"))
+        return "", (title.get("RunTimeTicks") or 0) if known else 0
+    if title.get("Type") == _SERIES:
+        # An import can name the series in place of its episode, which the series then has to hold.
+        same_series = _same_name(play.series_name, title.get("Name"))
+        numbers = _numbers(play)
+        episodes = [
+            episode for episode in (await server.episodes(play.item_id) if same_series else [])
+            if (numbers is None or _has_numbers(numbers, episode)) and _is_the_episode(play, episode, same_series=True)
+        ]
+        # Two episodes that cannot be told apart are of the same series, and may not last the same.
+        length = episodes[0].get("RunTimeTicks") if len(episodes) == 1 else None
+        return play.item_id if episodes else "", length or 0
+    known = title.get("Type") == _EPISODE and _is_the_episode(
+        play, title, same_series=_same_name(play.series_name, title.get("SeriesName")),
+    )
+    return (str(title.get("SeriesId") or ""), title.get("RunTimeTicks") or 0) if known else ("", 0)
 
 
 def _due(item_ids: Iterable[str]) -> list[str]:
@@ -213,8 +218,7 @@ async def repair_play_titles(db: AsyncSession) -> dict:
 
     plays = (await db.execute(
         select(
-            *_SAID, PlaybackSession.duration_ticks,
-            _WITHOUT_SERIES.label("no_series"), _WITHOUT_LENGTH.label("no_length"),
+            *_SAID, _WITHOUT_SERIES.label("no_series"), _WITHOUT_LENGTH.label("no_length"),
         ).where(or_(_WITHOUT_SERIES, _WITHOUT_LENGTH)).distinct()
     )).all()
     # The answers can take minutes: they are awaited without a connection of the pool.
@@ -226,12 +230,10 @@ async def repair_play_titles(db: AsyncSession) -> dict:
         title = titles.get(play.item_id)
         if title is None:
             continue
-        known = _is_the_one_played(play, title)
+        series_id, length = await _described(play, title, server)
         if play.no_series:
-            series_id = str(title.get("Id" if _is_series(title) else "SeriesId") or "") if known else ""
             series.append((play, series_id)) if series_id else still_missing.add(play.item_id)
         if play.no_length:
-            length = await _length(play, title, server) if known else None
             lengths.append((play, length)) if length else still_missing.add(play.item_id)
     _space_out(titles, still_missing)
     await _fill(db, PlaybackSession.series_id, _WITHOUT_SERIES, series)

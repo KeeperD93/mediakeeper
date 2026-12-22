@@ -126,8 +126,7 @@ async def test_a_play_keeps_the_series_the_collector_sees(db_session):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("named", [
     {"Id": "SERIES-1", "Type": "Series", "Name": "Test Series"},
-    {"Id": "EP-2", **EPISODE, "ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR},
-    {"Id": "EP-2", **EPISODE, "Name": "An episode", "RunTimeTicks": HOUR},
+    {"Id": "EP-2", **EPISODE, "RunTimeTicks": HOUR},
 ])
 async def test_an_imported_episode_is_described_whatever_its_entry_names(db_session, named):
     """The series in place of the episode, or the episode itself: the media server settles it."""
@@ -136,7 +135,7 @@ async def test_an_imported_episode_is_described_whatever_its_entry_names(db_sess
         "ActivityDateInserted": "2026-01-01T20:00:00Z", "NowPlayingItemId": named["Id"], "EpisodeId": "EP-2",
         "SeriesName": "Test Series", "NowPlayingItemName": "Test Series - S01E02 - An episode",
     }]})
-    listing = {"SERIES-1": [{"ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR}]}
+    listing = {"SERIES-1": [{"Name": "An episode", "ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": HOUR}]}
 
     await repair(db_session, a_server([named], episodes=listing))
 
