@@ -37,8 +37,8 @@
 }
 .ru-import-panel .atl-close,
 .ru-create-panel .atl-close {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -51,10 +51,19 @@
   cursor: pointer;
   flex-shrink: 0;
 }
-.ru-import-panel .atl-close:hover,
-.ru-create-panel .atl-close:hover {
-  background: rgb(239, 68, 68, 0.15);
-  color: #ef4444;
+@media (min-width: 768px) {
+  .ru-import-panel .atl-close,
+  .ru-create-panel .atl-close {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (hover: hover) {
+  .ru-import-panel .atl-close:hover,
+  .ru-create-panel .atl-close:hover {
+    background: rgb(var(--color-error-strong-rgb), 0.15);
+    color: var(--color-error-strong);
+  }
 }
 .ru-import-panel .atl-body,
 .ru-create-panel .atl-body {
@@ -66,7 +75,7 @@
   color: var(--text-muted);
   padding: 0 1.25rem;
   font-size: var(--text-sm);
-  margin: 0 0 0.5rem;
+  margin: 0.75rem 0 0.5rem;
 }
 
 .atl-fade-enter-active,
@@ -104,8 +113,10 @@
   border-radius: var(--radius-btn);
   cursor: pointer;
 }
-.ru-import-row label:hover {
-  background: var(--bg-tertiary);
+@media (hover: hover) {
+  .ru-import-row label:hover {
+    background: var(--bg-tertiary);
+  }
 }
 .ru-import-row label:has(input:disabled) {
   background: none;
