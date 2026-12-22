@@ -33,8 +33,17 @@
             </p>
             <label>
               <span>{{ $t('requestsAdmin.users.drawer.notify.titleField') }} *</span>
-              <input v-model="title" type="text" maxlength="120" required />
+              <input
+                v-model="title"
+                type="text"
+                maxlength="120"
+                required
+                :aria-describedby="hintId"
+              />
             </label>
+            <p :id="hintId" class="ru-help">
+              {{ $t('requestsAdmin.users.drawer.notify.titleHint') }}
+            </p>
             <label>
               <span>{{ $t('requestsAdmin.users.drawer.notify.body') }} *</span>
               <textarea v-model="body" class="ru-textarea" rows="5" maxlength="1000" required />
@@ -75,6 +84,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'sent'])
 const titleId = useId()
+const hintId = useId()
 
 const { t } = useI18n()
 const { showToast } = useToast()

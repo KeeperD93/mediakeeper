@@ -13,8 +13,12 @@ function readState() {
   return Notification.permission
 }
 
+// One browser, one answer: whoever asked for it, everybody reads the same.
+const state = ref(null)
+
 export function useBrowserNotifications() {
-  const state = ref(readState())
+  // Changed in the browser's own settings meanwhile, it is read again.
+  state.value = readState()
 
   /** Open the browser's own question; resolves once the person answered or closed it. */
   async function request() {

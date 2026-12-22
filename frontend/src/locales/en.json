@@ -806,6 +806,7 @@
         "series_not_found": "series not found, or several series carry that name",
         "episode_not_found": "episode missing from the new listing, or listed twice",
         "movie_not_found": "film not found, or several films carry that name",
+        "title_uncertain": "same name, but nothing proves it is the same title",
         "nothing_to_match_on": "neither a series name nor a title on record",
         "lookup_failed": "the media server did not answer for this title"
       }
@@ -2644,7 +2645,7 @@
           "export": "GDPR export",
           "exportHelp": "Downloads every record we keep on this user (profile + counts).",
           "notify": "Send a notification",
-          "notifyHelp": "Pushes a targeted notification to the user's bell.",
+          "notifyHelp": "Sends this user a message: in their bell, and on the devices where they turned notifications on.",
           "sessions": "Active sessions",
           "sessionsHelp": "Invalidates this user's MediaKeeper tokens. They will need to sign back into MediaKeeper. Emby sessions are not affected.",
           "forceLogout": "Force logout",
@@ -2745,6 +2746,7 @@
         "notify": {
           "target": "Recipient: {name}",
           "titleField": "Title",
+          "titleHint": "The title shows on the locked screen of their devices. The message itself is read in the bell.",
           "body": "Message",
           "send": "Send"
         }
@@ -3458,7 +3460,7 @@
         "avatar": {
           "eyebrow": "Optional",
           "title": "A picture for your profile?",
-          "sub": "It goes with your username on the leaderboard, in the chat and your profile."
+          "sub": "It goes with your username on the leaderboard, at movie nights and on your profile."
         },
         "done": {
           "eyebrow": "All set",
@@ -3473,6 +3475,7 @@
           "language": "The portal's language",
           "visibility": "Public or private profile",
           "features": "What you can do here",
+          "progress": "Your progress",
           "help": "Help, with pictures",
           "expiry": "The end date of your access",
           "notifications": "Notifications (optional)",
@@ -3483,7 +3486,7 @@
       },
       "name": {
         "resetInfo": "Meanwhile, other members see a temporary name drawn at random.",
-        "warning": "Choose it carefully: this username is shown to every member (overall leaderboard, cinema room, comments). Once confirmed, you can't change it for 6 months.",
+        "warning": "Choose it carefully: this username is shown to every member (leaderboard, chat, movie nights). Once confirmed, you can't change it for 6 months.",
         "label": "Username",
         "placeholderNew": "Your username",
         "placeholderReset": "Your new username",
@@ -3509,7 +3512,6 @@
       },
       "language": {
         "defaultHint": "Follows the language the administrator chose, currently {lang}.",
-        "defaultHintUnknown": "Follows the language the administrator chose.",
         "ownHint": "The portal, recommendations and trailers switch to English.",
         "now": {
           "fr": "French",
@@ -3526,7 +3528,7 @@
         "publicHint": "Other members can open your profile, and you appear on the leaderboard.",
         "recommended": "Default",
         "private": "Private",
-        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to an event.",
+        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event.",
         "privateXp": "Your experience points keep counting: if you go public again, you get your place on the leaderboard back.",
         "privateChat": "Your username stays visible where you write, in the chat for instance."
       },
@@ -3621,24 +3623,19 @@
         "level": "Current level",
         "noLimit": "No limit",
         "levelValue": "{level} · {xp} XP",
-        "reminder": "A month before the end, this reminder also shows at the top of \"Today's digest\".",
-        "none": "Your access has no end date for now. If the administrator sets one, it will show here, and a reminder will appear a month before in \"Today's digest\"."
+        "reminder": "A month before the end, the bell lets you know, and this reminder shows at the top of \"Today's digest\".",
+        "none": "Your access has no end date for now. If the administrator sets one, it will show here. A month before, the bell will let you know, and a reminder will appear in \"Today's digest\"."
       },
       "notifications": {
-        "usesTitle": "What they are for",
-        "uses": {
-          "requests": "A title you requested is available",
-          "issues": "Someone replies to an issue you reported",
-          "invitations": "You are invited to a movie night or an event",
-          "news": "News about Emby and MediaKeeper"
-        },
         "enable": "Turn on notifications",
         "enabled": "Notifications are on for this device.",
         "denied": "Your browser blocks notifications for this site. You can allow them later in its settings.",
         "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
         "unsupported": "This browser does not offer notifications here. On iPhone or iPad, first add the portal to the home screen (Share, then \"Add to Home Screen\"), then open it from its icon.",
+        "instanceOff": "Notifications on devices are switched off on this server. The portal's bell still lets you know.",
+        "failed": "Notifications could not be turned on for this device. Try again, or turn them on later in your Settings.",
         "confirmTitle": "Are you sure?",
-        "confirmText": "You won't get news about Emby, MediaKeeper, your requests and your invitations.",
+        "confirmText": "Nothing will reach this device while the portal is closed: you will have to open it and look at the bell.",
         "continueWithout": "Continue without",
         "retry": "Try again",
         "changeLater": "You can come back to these choices at any time in your Settings, Notifications tab."
@@ -3696,8 +3693,8 @@
           "languageDefault": "Default ({lang})",
           "public": "Public",
           "private": "Private",
-          "notifyOn": "On",
-          "notifyOff": "Off",
+          "notifyOn": "On for this device",
+          "notifyOff": "Off for this device",
           "notifyUnavailable": "Not available on this device",
           "genres": "None for now | 1 genre chosen | {n} genres chosen",
           "avatarEmby": "Picture from your Emby account",
@@ -3807,6 +3804,69 @@
         "rate_limited": "Too many quick edits, slow down"
       }
     },
+    "notificationChoices": {
+      "title": "What notifies you",
+      "hint": "Uncheck what you do not want to hear about. Locked lines always notify you.",
+      "allOn": "All on",
+      "someOn": "{n} of {total}",
+      "always": "Always on",
+      "loadFailed": "Your choices could not be loaded.",
+      "saveFailed": "That choice was not saved. Try again.",
+      "families": {
+        "requests": "Your requests",
+        "tickets": "Your issues",
+        "parties": "Movie nights",
+        "lists": "Your lists",
+        "chat": "Chat",
+        "library": "Library",
+        "progress": "Your progress",
+        "account": "Your account",
+        "server": "Server",
+        "staff": "For the team"
+      },
+      "situations": {
+        "request_approved": "Your request is approved",
+        "request_available": "Your request is available",
+        "request_season_available": "A season you requested is available",
+        "request_rejected": "Your request is rejected",
+        "ticket_replied": "A reply to your issue",
+        "ticket_resolved": "Your issue is resolved",
+        "report_handled": "Your report has been handled",
+        "event_invitation": "Movie night invitation",
+        "event_accepted": "Someone accepts your invitation",
+        "event_declined": "Someone declines your invitation",
+        "event_cancelled": "A movie night is cancelled",
+        "event_removed": "You are taken off a movie night",
+        "event_room_open": "Your movie night starts in 15 minutes",
+        "list_copied": "Someone copies one of your lists",
+        "list_contributor_added": "You are added to a list",
+        "chat_mention": "Someone writes your name in the chat",
+        "list_item_available": "A title from your lists lands in the library",
+        "favorite_genre_added": "New titles in your favorite genres",
+        "achievement_unlocked": "You unlock a trophy",
+        "level_up": "You gain a level",
+        "xp_boost_started": "An XP boost starts",
+        "leaderboard_top3": "You enter the month's top 3",
+        "leaderboard_month": "Your final rank for the month",
+        "streak_at_risk": "Your run of days ends tonight",
+        "new_device_sign_in": "Sign-in from a new device",
+        "sign_in_refused": "Refused sign-in attempts",
+        "password_changed": "Your password was changed",
+        "display_name_reset": "Your username was reset",
+        "access_ending": "Your access is coming to an end",
+        "maintenance_started": "The portal goes into maintenance",
+        "news_published": "A news item comes out",
+        "portal_version_released": "A new portal version",
+        "admin_message": "A message from the administration",
+        "new_request": "A new request",
+        "ticket_created": "A new issue is reported",
+        "ticket_answered": "A member replies to an issue",
+        "chat_message_reported": "A chat message is reported",
+        "duplicate_found": "Duplicate found",
+        "health_problem": "A problem on the Health page",
+        "account_expired": "A member's access has expired"
+      }
+    },
     "notifications": {
       "title": "Notifications",
       "empty": "No notifications",
@@ -3824,9 +3884,10 @@
         "requestAvailable": "\"{title}\" is now available on Emby!",
         "requestRejected": "Your request \"{title}\" has been rejected",
         "requestRejectedReason": "Your request \"{title}\" has been rejected. Reason: {reason}",
-        "ticketCreated": "New ticket: \"{title}\"",
-        "ticketReplied": "An admin replied to your ticket \"{title}\"",
-        "ticketResolved": "Your ticket \"{title}\" has been resolved",
+        "ticketCreated": "New issue: \"{title}\"",
+        "ticketAnswered": "A member replied to their issue \"{title}\"",
+        "ticketReplied": "An admin replied to your issue \"{title}\"",
+        "ticketResolved": "Your issue \"{title}\" has been resolved",
         "chatMessageReported": "Message reported by {from}: \"{excerpt}\"",
         "adminMessage": "Admin message: \"{title}\"",
         "listCopied": "Someone copied one of your lists",
@@ -3966,6 +4027,7 @@
         "unsubscribe": "Unsubscribe",
         "cancel": "Cancel event",
         "cancelConfirm": "Cancel this event?",
+        "loadFailed": "This event cannot be opened.",
         "fullRefused": "The evening is full: the last seat has just been taken.",
         "removeMember": "Remove this participant",
         "conflictWarning": "You already have another event at this time",
@@ -4034,6 +4096,7 @@
         "showEpisodes": "Show the episodes of {season}"
       },
       "detail": {
+        "loadFailed": "This issue cannot be opened.",
         "openedAt": "Opened on:",
         "updatedAt": "Updated:",
         "changeStatus": "Change status",
@@ -4548,6 +4611,7 @@
         "on": "Notifications are on for this device.",
         "off": "Notifications are off for this device.",
         "enable": "Turn notifications on",
+        "enableFailed": "Notifications could not be turned on for this device. Try again.",
         "disable": "Turn off here",
         "test": "Send a test",
         "testSent": "Test sent to {n} device | Test sent to {n} devices",
@@ -4634,7 +4698,7 @@
         "public": "Public",
         "publicHint": "Visible in the leaderboard and viewable by other users.",
         "private": "Private",
-        "privateHint": "Hidden from the leaderboard, profile not viewable, and not invitable to events.",
+        "privateHint": "Hidden from the leaderboard, profile not viewable, and not invitable to private events.",
         "publicLocked": "Visibility forced by an administrator."
       },
       "account": {

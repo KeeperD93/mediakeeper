@@ -28,12 +28,14 @@ export const PORTAL_CATEGORY = Object.freeze({
 } as const)
 
 /**
- * What a portal address asks to open over its page, as `?open=…`: neither has a
+ * What a portal address asks to open over its page, as `?open=…`: none of them has a
  * page of its own. The addresses of the pushed messages carry these words too.
  */
 export const PORTAL_OVERLAY = Object.freeze({
   DIGEST: 'digest',
   CHAT: 'chat',
+  BELL: 'notifications',
+  EVENT: 'event',
 } as const)
 
 export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]

@@ -24,6 +24,7 @@ from constants.push import (
 from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT
+from services.portal.push._keys import account_mark, read_keys
 
 logger = logging.getLogger("mediakeeper.portal.push")
 
@@ -95,6 +96,33 @@ async def forget_device(db: AsyncSession, user_id: int, *, endpoint: str) -> boo
         )
     )
     return bool(result.rowcount)
+
+
+async def holds_device(db: AsyncSession, user_id: int, *, endpoint: str) -> bool:
+    """Whether the device at this address is this account's."""
+    return await db.scalar(
+        select(PushSubscription.id).where(
+            PushSubscription.user_id == user_id, PushSubscription.endpoint == endpoint,
+        )
+    ) is not None
+
+
+async def release_device(
+    db: AsyncSession, *, endpoint: str, unless_held_by: int | None = None,
+) -> str | None:
+    """Drop the device at this address, whoever holds it: only the browser knows its own
+    address. The mark of whoever held it comes back, for the browser to know them
+    again; ``None`` when nobody did, or when ``unless_held_by`` does."""
+    holder = await db.scalar(
+        select(PushSubscription.user_id).where(PushSubscription.endpoint == endpoint)
+    )
+    if holder is None or holder == unless_held_by:
+        return None
+    # Of this account alone: another one may take the address over meanwhile.
+    if not await forget_device(db, holder, endpoint=endpoint):
+        return None
+    keys = await read_keys(db)
+    return account_mark(keys, holder) if keys else None
 
 
 async def devices_of(db: AsyncSession, user_id: int) -> list[PushSubscription]:
