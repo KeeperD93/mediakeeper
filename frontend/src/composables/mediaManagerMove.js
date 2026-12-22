@@ -19,7 +19,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
-import { resolveApiError } from './useApi'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
@@ -59,7 +59,7 @@ export async function dropOnCat(destCat) {
     const rootData = await apiGet(`/api/media/rootpath/${destCat}`)
     if (rootData?.error) {
       console.error('[mediaManagerMove.dropOnCategory] backend error', rootData.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(rootData.error), TOAST_TYPE.ERR)
       return
     }
     await _checkAndMove(filesToMove, rootData.path)
@@ -158,9 +158,10 @@ export async function _execMoveFiles(filesToMove, dest, overwrite) {
       return
     }
     failed++
-    // A rate limit's own toast already says it: its reason resolves to nothing.
     const code = r.value?.error || r.reason?.message
-    const reason = code ? resolveApiError(code) : _t('common.unknownError')
+    console.error('[mediaManagerMove.execMoveFiles] move failed', code)
+    // A rate limit's own toast already says it: its reason resolves to nothing.
+    const reason = mediaManagerErrorMessage(code)
     if (reason) errors.push(`${filesToMove[i]?.name || '?'} : ${reason}`)
   })
   if (ok > 0) _recordMoveHistory(filesToMove, dest, results)

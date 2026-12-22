@@ -26,6 +26,7 @@ import {
   newFileThresholdMs,
   _autoSearchState,
 } from './mediaManagerState'
+import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useConfirm } from '@/composables/useConfirm'
@@ -56,7 +57,7 @@ export async function addCategory(label, path) {
     const data = await res.json()
     if (data.error) {
       console.error('[mediaManagerNavigation.addCategory] backend error', data.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       return false
     }
     if (data.categories) CATS.value = data.categories
@@ -72,7 +73,7 @@ export async function removeCategory(key) {
     const data = await res.json()
     if (data.error) {
       console.error('[mediaManagerNavigation.removeCategory] backend error', data.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       return false
     }
     if (data.categories) CATS.value = data.categories
@@ -96,7 +97,7 @@ export async function reorderCategories(orderedKeys) {
     const data = await res.json()
     if (data.error) {
       console.error('[mediaManagerNavigation.reorderCategories] backend error', data.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
       CATS.value = snapshot
       return false
     }
@@ -361,13 +362,14 @@ export async function deleteFile(idx) {
     const data = await res.json()
     if (data.error) {
       console.error('[mediaManagerNavigation.deleteFile] backend error', data.error)
-      showToast(_t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
+      showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
     } else {
       showToast(_t('mediaManager.deleted'), TOAST_TYPE.OK)
       loadFiles()
     }
-  } catch {
-    showToast(_t('common.networkError'), TOAST_TYPE.ERR)
+  } catch (e) {
+    console.error('[mediaManagerNavigation.deleteFile] request failed', e)
+    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
   }
 }
 export async function deleteSelected() {
