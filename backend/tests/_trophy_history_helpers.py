@@ -131,9 +131,10 @@ def _play_row(rng: random.Random, n: int, who: tuple[str, str], at: datetime, ti
 
 
 async def insert_rows(db, model, rows: list[dict]) -> None:
-    """Straight to the table: a value left at ``None`` stays so instead of taking the default."""
+    """Straight to the table. A value given as ``None`` stays so: left out, a play without a
+    start would take the moment of the run, and what it gives would change with the hour."""
     if rows:
-        await db.execute(insert(model), rows)
+        await db.execute(insert(model), rows, execution_options={"render_nulls": True})
 
 
 async def make_history(db, seed: int, *, plays: int = 300, days: int = 420) -> dict[str, int]:

@@ -8,8 +8,9 @@ import csv
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
+from models.playback_stats import PlaybackSession
 from models.portal.achievement import UserAchievement
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
@@ -62,6 +63,8 @@ def test_the_reference_holds_every_trophy_once():
 async def test_four_ordinary_players(db_session):
     await _settle(db_session, "Europe/Paris")
     ids = await make_history(db_session, seed=11)
+    # Without a start for good, not dated by the hour the suite runs at.
+    assert await db_session.scalar(select(func.count(PlaybackSession.id)).where(PlaybackSession.started_at.is_(None)))
     await make_accounts(db_session, 11, ids)
     for name, user_id in ids.items():
         _assert_as_pinned(name, await _outcome(db_session, user_id))

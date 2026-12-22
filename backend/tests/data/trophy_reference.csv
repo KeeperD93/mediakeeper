@@ -139,7 +139,7 @@ secret_valentine,1*,0,0,0,0
 secret_no_life,1*,1*,1*,1*,1*
 secret_purist,98*,5,2,1,3
 secret_allnight,1*,1*,1*,1*,1*
-secret_dedication,400*,1,0,0,0
+secret_dedication,400*,0,0,0,0
 secret_newyear,1*,0,0,1*,0
 secret_classic,1*,1*,1*,1*,1*
 secret_insomnia,1614*,62,38,16,19
