@@ -3,13 +3,15 @@ from datetime import datetime, timezone, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.portal.event import InvitationStatus, MKEvent, MKEventInvitation
+from core.datetimes import assume_utc
+from models.portal.event import MKEvent, MKEventInvitation
 from services.portal.mk_events_utils import (
     MAX_PARTICIPANTS,
     ROOM_OPEN_BEFORE_MIN,
     _count_seated,
     _serialize_event,
     is_event_terminated,
+    room_refusal,
 )
 
 
@@ -26,7 +28,7 @@ async def enter_room(
     before scheduled_at and beyond.
 
     The ``MKEvent`` row is locked via ``SELECT ... FOR UPDATE`` so the
-    open-window check → membership check → free-seat scan → seat
+    membership check → open-window check → free-seat scan → seat
     assignment → ``room_opened_at`` stamp run as a single atomic
     sequence. Two concurrent enter_room calls on the same event cannot
     pick the same seat under PostgreSQL. SQLite accepts ``FOR UPDATE``
@@ -44,10 +46,6 @@ async def enter_room(
         return {"error": "not_found"}
 
     now = datetime.now(timezone.utc)
-    open_at = event.scheduled_at - timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
-    if now < open_at:
-        await db.rollback()
-        return {"error": "room_not_open", "open_at": open_at.isoformat()}
     # Hard time-based cutoff: an event nobody marked ``done`` (no
     # autonomous closer job exists today) used to stay reachable
     # forever. After ``ROOM_CLOSE_AFTER_HOURS`` past ``scheduled_at``,
@@ -62,13 +60,19 @@ async def enter_room(
         .where(
             MKEventInvitation.event_id == event_id,
             MKEventInvitation.user_id == user_id,
-            MKEventInvitation.status == InvitationStatus.ACCEPTED.value,
         )
         .with_for_update()
     )).scalar_one_or_none()
-    if not inv:
+    # Before the doors: whoever has no place here is told now, not at opening time.
+    refusal = room_refusal(inv)
+    if refusal:
         await db.rollback()
-        return {"error": "not_member"}
+        return {"error": refusal}
+
+    open_at = assume_utc(event.scheduled_at) - timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
+    if assume_utc(now) < open_at:
+        await db.rollback()
+        return {"error": "room_not_open", "open_at": open_at.isoformat()}
 
     # Per-event capacity replaces the legacy 50-seat pool. The
     # admin-tunable bounds are enforced at create time; this clamp is

@@ -1,8 +1,10 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRooms } from '@/composables/portal/useRooms'
+import { EVENT_ERROR } from '@/constants/events'
 
 const HEARTBEAT_INTERVAL_MS = 5_000
 const CSRF_COOKIE = 'mk_csrf'
+const NO_LONGER_A_GUEST = [EVENT_ERROR.NOT_MEMBER, EVENT_ERROR.REMOVED]
 
 function _readCsrfCookie() {
   if (typeof document === 'undefined') return ''
@@ -11,8 +13,9 @@ function _readCsrfCookie() {
 }
 
 /**
- * Cinema room presence heartbeat. While mounted, pings the backend
- * every 5 s so peers see the seated avatar; on tear-down, fires a
+ * Cinema room presence heartbeat. While mounted and `eventIdRef` holds an
+ * id, pings the backend every 5 s so peers see the seated avatar; one no
+ * longer invited is handed to `onRemoved(code)`. On tear-down, fires a
  * best-effort ``/leave`` so the seat row keeps its ``seat_index`` but
  * the avatar disappears immediately.
  *
@@ -29,7 +32,7 @@ function _readCsrfCookie() {
  *      glitch) — the backend's 15 s presence window expires anyway and
  *      peers see the avatar fade. The seat itself stays reserved.
  */
-export function usePresenceHeartbeat(eventIdRef) {
+export function usePresenceHeartbeat(eventIdRef, onRemoved) {
   const { heartbeat, leaveRoom } = useRooms()
 
   let timer = null
@@ -44,9 +47,9 @@ export function usePresenceHeartbeat(eventIdRef) {
     if (!id) return
     try {
       await heartbeat(id)
-    } catch {
-      // Network glitch — next tick retries. A repeated 403 means the
-      // viewer was kicked, the room view will handle the redirect.
+    } catch (err) {
+      // Anything else is a glitch: the next tick retries.
+      if (NO_LONGER_A_GUEST.includes(err.message)) onRemoved(err.message)
     }
   }
 

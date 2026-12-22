@@ -107,6 +107,8 @@ utilisateurs.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
 - Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
+- Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
+- Soirées ciné — arrivé en avance, ta place t'attend : tu es assis dès l'ouverture de la salle.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.

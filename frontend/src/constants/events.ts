@@ -25,9 +25,18 @@ export const INVITATION_STATUS = Object.freeze({
 
 export type InvitationStatus = (typeof INVITATION_STATUS)[keyof typeof INVITATION_STATUS]
 
+/** The cinema room opens this long before the event (`ROOM_OPEN_BEFORE_MIN`). */
+export const ROOM_OPEN_BEFORE_MS = 15 * 60 * 1000
+
 /** Error codes of the events API that a screen acts on, mirrored from the backend. */
 export const EVENT_ERROR = Object.freeze({
-  FULL: 'event_full',
+  ENDED: 'event_ended',
+  FORBIDDEN: 'forbidden',
+  NOT_FOUND: 'not_found',
+  NOT_MEMBER: 'not_member',
+  REMOVED: 'removed_user',
+  ROOM_FULL: 'room_full',
+  ROOM_NOT_OPEN: 'room_not_open',
 } as const)
 
 export type EventError = (typeof EVENT_ERROR)[keyof typeof EVENT_ERROR]

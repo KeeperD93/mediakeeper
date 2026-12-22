@@ -3885,6 +3885,9 @@
       "errors": {
         "event_ended": "Event ended — the cinema room is closed.",
         "not_member": "You haven't accepted this room's invitation.",
+        "removed_user": "The host removed you from this event.",
+        "not_found": "This event no longer exists.",
+        "load_failed": "The room could not open. Check your connection, then try again.",
         "launch_unavailable": "Launch temporarily unavailable, please retry."
       },
       "marathon": {
@@ -3932,7 +3935,11 @@
         "invalid_kind": "Invalid type",
         "max_participants_required": "Pick a capacity",
         "max_participants_step_violation": "Capacity must be a multiple of 5",
-        "max_participants_out_of_range": "Capacity outside the allowed bounds"
+        "max_participants_out_of_range": "Capacity outside the allowed bounds",
+        "event_full": "The evening is full: the last seat has just been taken.",
+        "event_ended": "This event is over.",
+        "removed_user": "The host removed you from this event.",
+        "not_found": "This event no longer exists."
       },
       "detail": {
         "scheduled": "Scheduled for",
@@ -3954,7 +3961,6 @@
         "unsubscribe": "Unsubscribe",
         "cancel": "Cancel event",
         "cancelConfirm": "Cancel this event?",
-        "fullRefused": "The evening is full: the last seat has just been taken.",
         "removeMember": "Remove this participant",
         "conflictWarning": "You already have another event at this time",
         "enterRoom": "Enter the room",

@@ -322,9 +322,7 @@ async def advance_marathon(
 
 
 def _raise_presence(err: PresenceError) -> None:
-    raise HTTPException(
-        status_code=err.status_code, detail={"error": err.detail},
-    )
+    raise HTTPException(status_code=err.status_code, detail=err.detail) from err
 
 
 @router.post("/rooms/{event_id}/heartbeat")

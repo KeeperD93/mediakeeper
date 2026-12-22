@@ -105,6 +105,8 @@ This section intentionally has no date so it is not shown to users.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Movie nights — the windows (creation, detail) work entirely from the keyboard.
+- Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
+- Movie nights — when you arrive early, you are seated as soon as the room opens.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.

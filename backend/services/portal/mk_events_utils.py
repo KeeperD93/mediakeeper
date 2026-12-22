@@ -239,6 +239,15 @@ async def _serialize_event(
     }
 
 
+def room_refusal(inv: MKEventInvitation | None) -> str | None:
+    """Why this invitation does not open the cinema room, None when it does. A guest the
+    host removed is told so, not that they never accepted."""
+    status = inv.status if inv else None
+    if status == InvitationStatus.ACCEPTED.value:
+        return None
+    return "removed_user" if status == InvitationStatus.REMOVED.value else "not_member"
+
+
 async def _count_seated(db: AsyncSession, event_id: int) -> int:
     """Return how many accepted invitations currently hold a seat.
 

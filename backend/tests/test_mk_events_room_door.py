@@ -1,0 +1,106 @@
+"""The door of the cinema room, by the answers a page really gets.
+
+The page reads the refusal's code to tell a removed guest from a room not open yet: a
+code that changes, or comes in another shape, leaves it blank.
+"""
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from models.portal.event import EventStatus, InvitationStatus, MKEvent, MKEventInvitation
+from services.portal.mk_events_utils import ROOM_CLOSE_AFTER_HOURS, ROOM_OPEN_BEFORE_MIN
+from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+
+OPEN = timedelta(minutes=ROOM_OPEN_BEFORE_MIN - 10)
+EARLY = timedelta(days=1)
+OVER = -timedelta(hours=ROOM_CLOSE_AFTER_HOURS + 1)
+
+ACCEPTED = InvitationStatus.ACCEPTED.value
+REMOVED = InvitationStatus.REMOVED.value
+
+
+async def _guest_at_the_door(client, db, *, starts_in: timedelta, status: str | None, kind="private"):
+    """An event and its guest, signed in; no invitation at all when ``status`` is None."""
+    host, _ = await make_portal_user(db, username="alice")
+    guest, _ = await make_portal_user(db, username="bob")
+    event = MKEvent(
+        creator_user_id=host.id,
+        title="Movie Night",
+        kind=kind,
+        tmdb_ids=[{"tmdb_id": 12345, "media_type": "movie", "title": "Test Movie"}],
+        scheduled_at=datetime.now(UTC) + starts_in,
+        status=EventStatus.SCHEDULED.value,
+        max_participants=5,
+    )
+    db.add(event)
+    await db.flush()
+    invitation = None
+    if status:
+        invitation = MKEventInvitation(
+            event_id=event.id, user_id=guest.id, status=status, invite_count=1,
+        )
+        db.add(invitation)
+    await db.commit()
+    client.cookies.set(PORTAL_COOKIE, portal_token(guest.username))
+    return event, invitation
+
+
+@pytest.mark.parametrize(("starts_in", "status", "kind", "refusal"), [
+    (OPEN, REMOVED, "private", (403, "removed_user")),
+    (OPEN, REMOVED, "public", (403, "removed_user")),
+    (EARLY, REMOVED, "private", (403, "removed_user")),  # told now, not when the doors open
+    (OPEN, InvitationStatus.DECLINED.value, "private", (403, "not_member")),
+    (OPEN, InvitationStatus.PENDING.value, "private", (403, "not_member")),
+    (EARLY, None, "public", (403, "not_member")),
+    (EARLY, ACCEPTED, "private", (400, "room_not_open")),
+    (OVER, ACCEPTED, "private", (400, "event_ended")),
+    (OVER, REMOVED, "private", (400, "event_ended")),
+])
+async def test_the_door_says_why_it_stays_shut(
+    client, db_session, starts_in, status, kind, refusal,
+):
+    event, _ = await _guest_at_the_door(
+        client, db_session, starts_in=starts_in, status=status, kind=kind,
+    )
+
+    r = await client.post(f"/api/portal/events/rooms/{event.id}/enter")
+
+    assert (r.status_code, r.json()["detail"]) == refusal
+
+
+async def test_an_event_that_is_gone_says_so(client, db_session):
+    await _guest_at_the_door(client, db_session, starts_in=OPEN, status=ACCEPTED)
+
+    r = await client.post("/api/portal/events/rooms/999999/enter")
+
+    assert (r.status_code, r.json()["detail"]) == (404, "not_found")
+
+
+async def test_nobody_is_present_before_they_are_seated(client, db_session):
+    event, invitation = await _guest_at_the_door(
+        client, db_session, starts_in=EARLY, status=ACCEPTED,
+    )
+
+    r = await client.post(f"/api/portal/events/rooms/{event.id}/heartbeat")
+
+    assert (r.status_code, r.json()["detail"]) == (409, "not_seated")
+    await db_session.refresh(invitation)
+    assert invitation.last_seen_at is None
+
+
+async def test_a_guest_removed_from_their_seat_is_told_by_the_next_heartbeat(client, db_session):
+    event, invitation = await _guest_at_the_door(
+        client, db_session, starts_in=OPEN, status=ACCEPTED,
+    )
+    entered = await client.post(f"/api/portal/events/rooms/{event.id}/enter")
+    assert entered.status_code == 200, entered.text
+    beat = f"/api/portal/events/rooms/{event.id}/heartbeat"
+    assert (await client.post(beat)).status_code == 200
+
+    await db_session.refresh(invitation)
+    invitation.status = REMOVED
+    invitation.seat_index = None
+    await db_session.commit()
+    r = await client.post(beat)
+
+    assert (r.status_code, r.json()["detail"]) == (403, "removed_user")
