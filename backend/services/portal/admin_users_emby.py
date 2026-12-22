@@ -46,7 +46,7 @@ from .admin_users_constants import (
     SOURCE_EMBY,
     SOURCE_LOCAL,
 )
-from .emby_link_holders import Account, load_accounts, others_on, take_link
+from .emby_link_holders import Account, free_emby_user, load_accounts
 
 
 async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
@@ -216,8 +216,7 @@ async def import_selected_emby_users(
         if emby_id in linked:
             skipped += 1
             continue
-        for holder in others_on(accounts, emby_id, None):
-            await take_link(db, holder, trace)
+        await free_emby_user(db, accounts, emby_id, None, trace)
 
         # Idempotent insert — survives a parallel import on the same name.
         user = await _insert_user_or_fetch(db, emby_name)
@@ -319,7 +318,7 @@ async def create_local_user(
     )).scalar_one_or_none()
     if existing:
         return {"error": "username_taken"}
-    # An Emby password never opens a local account: an Emby user of the same name
+    # An Emby password never opens this account: an Emby user of the same name
     # could then neither sign in nor be imported. Also compared through capitals
     # then small letters, where look-alikes meet ("ſ" and "s", the Kelvin sign and
     # "k"), even mixed in one name. Not checked when Emby cannot be reached (the

@@ -106,15 +106,18 @@ async def _close_access(db: AsyncSession, account: Account) -> None:
         account.profile.tokens_invalidated_at = account.user.tokens_invalidated_at = now_utc()
 
 
-async def take_link(db: AsyncSession, account: Account, trace: dict[str, Any]) -> None:
-    """Leave the account without a link, before its media-server user goes to another: left on
-    one switched off, it would still refuse that person at sign-in."""
-    if account.keeps_its_link:
-        await _close_access(db, account)
-    account.profile.emby_user_id = None
-    await record_audit(
-        db, target_user_id=account.user.id, action=ACTION_USER_EMBY_LINK_CHANGED, commit=False, **trace,
-    )
+async def free_emby_user(
+    db: AsyncSession, accounts: list[Account], emby_user_id: str, account: Account | None, trace: dict[str, Any],
+) -> None:
+    """Take this media-server user back from every other account, before they go to this one:
+    left on one switched off, the link would still refuse them at sign-in."""
+    for other in others_on(accounts, emby_user_id, account):
+        if other.keeps_its_link:
+            await _close_access(db, other)
+        other.profile.emby_user_id = None
+        await record_audit(
+            db, target_user_id=other.user.id, action=ACTION_USER_EMBY_LINK_CHANGED, commit=False, **trace,
+        )
 
 
 async def give_link(

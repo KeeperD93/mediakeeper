@@ -32,12 +32,12 @@ from .admin_users_constants import (
 )
 from .emby_link_holders import (
     Account,
+    free_emby_user,
     give_link,
     is_disabled,
     load_accounts,
     mirror,
     others_on,
-    take_link,
 )
 
 
@@ -105,8 +105,7 @@ async def _link_chosen(
         return refusal
     if _in_the_way(accounts, emby_user_id, account)["holder"]:
         return ERR_LINK_HELD
-    for other in others_on(accounts, emby_user_id, account):
-        await take_link(db, other, trace)
+    await free_emby_user(db, accounts, emby_user_id, account, trace)
     if _is_linked(account, emby_user_id):
         mirror(account.profile, emby_user)
     else:

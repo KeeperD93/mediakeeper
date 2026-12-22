@@ -55,7 +55,7 @@ async def _sync(db) -> dict:
 
 async def _links(db) -> dict[str, str | None]:
     rows = await db.execute(select(User.username, UserProfile.emby_user_id).join(User, User.id == UserProfile.user_id))
-    return dict(rows.tuples().all())
+    return dict(rows.all())
 
 
 def _shown(result: dict) -> list[tuple]:
