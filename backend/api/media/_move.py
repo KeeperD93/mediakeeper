@@ -10,6 +10,7 @@ from models.user import User
 from services.media_manager import (
     MEDIA_FOLDERS,
     check_move_conflicts,
+    count_files,
     create_folders_batch,
     delete_file,
     move_file,
@@ -78,12 +79,19 @@ async def delete(req: DeleteRequest, _: User = Depends(get_current_user)):
 class BatchDeleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: list[str] = Field(max_length=1000)
+    # The files counted in these folders when the user was asked to confirm.
+    expected_files: int | None = Field(None, ge=0)
 
 
 @router.post("/delete-batch")
 async def delete_batch(req: BatchDeleteRequest, _: User = Depends(get_current_user)):
-    """Delete several files/folders at once."""
+    """Delete several files/folders at once, or none if their folders hold more or less than was said."""
     logger.info("[DELETE-BATCH] %s items", len(req.paths))
+    if req.expected_files is not None:
+        found = (await count_files(req.paths))["files"]
+        if found != req.expected_files:
+            logger.warning("[DELETE-BATCH] %s files said, %s found: nothing deleted", req.expected_files, found)
+            return {"error": "contents_changed", "results": [], "deleted": 0, "errors": len(req.paths)}
     results = []
     for p in req.paths:
         r = await delete_file(p)

@@ -37,7 +37,7 @@ export interface ConfirmOptions {
    * A line still being worked out when the prompt shows, which cannot be
    * accepted before it is there. ``text`` must not fail.
    */
-  detail?: { pending: string; text: Promise<string> }
+  detail?: { pending: string; text: Promise<string> } | null
 }
 
 interface ConfirmState {

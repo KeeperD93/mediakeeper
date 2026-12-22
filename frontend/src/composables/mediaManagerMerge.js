@@ -1,5 +1,5 @@
 import { apiPost, showToast, _t } from './mediaManagerState'
-import { describeContents } from './mediaManagerListing'
+import { countContents } from './mediaManagerListing'
 import { baseName } from './mediaManagerHelpers'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useConfirm } from '@/composables/useConfirm'
@@ -23,7 +23,7 @@ export async function renameOrAsk(route, body) {
     items: [source, existing].map(path => _t('mediaManager.folderNamed', { name: baseName(path) })),
     detail: {
       pending: _t('mediaManager.countingFiles'),
-      text: describeContents([source, existing]),
+      text: countContents([source, existing]).then(c => c.sentence),
     },
     variant: 'danger',
     confirmLabel: _t('mediaManager.mergeCta'),

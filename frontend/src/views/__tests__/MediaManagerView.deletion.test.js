@@ -82,7 +82,7 @@ describe('MediaManagerView — the question before a deletion', () => {
     })
     await accept()
     expect(page.asked).toEqual([
-      ['delete-batch', { paths: ['/media/dl/Extras', '/media/dl/Pack'] }],
+      ['delete-batch', { paths: ['/media/dl/Extras', '/media/dl/Pack'], expected_files: 40 }],
     ])
   })
 
@@ -153,6 +153,26 @@ describe('MediaManagerView — the question before a deletion', () => {
 })
 
 describe('MediaManagerView — after a deletion', () => {
+  it('says that nothing went away when the folder holds something else by now', async () => {
+    answers['delete-batch'] = { error: 'contents_changed', results: [] }
+    await deleteRow('Pack')
+
+    await accept()
+
+    expect(messages()).toEqual([TEXTS.errors.contents_changed])
+  })
+
+  it('goes by no number when the folder could not be counted', async () => {
+    answers['folder-contents'] = () => {
+      throw new Error('http_500')
+    }
+    await deleteRow('Pack')
+
+    await accept()
+
+    expect(page.asked).toEqual([['delete-batch', { paths: ['/media/dl/Pack'] }]])
+  })
+
   it('says why some files stayed, once for each reason', async () => {
     answers['delete-batch'] = {
       results: [{ success: true }, { error: 'delete_failed' }, { error: 'delete_failed' }],

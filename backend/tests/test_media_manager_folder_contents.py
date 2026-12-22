@@ -147,3 +147,32 @@ async def test_a_malformed_request_is_refused(authed_client, body):
     r = await authed_client.post("/api/media/folder-contents", json=body)
 
     assert r.status_code == 422
+
+
+async def _delete(client, expected: int | None, *paths: Path) -> dict:
+    body = {"paths": [str(p) for p in paths]}
+    if expected is not None:
+        body["expected_files"] = expected
+    return (await client.post("/api/media/delete-batch", json=body)).json()
+
+
+async def test_a_file_that_landed_since_the_question_is_not_deleted_with_the_folder(root, authed_client):
+    _write(root, "Pack/E01.mkv", "Other/E01.mkv")
+    counted = (await _contents(authed_client, root / "Pack", root / "Other"))["files"]
+    _write(root, "Pack/new.srt")
+
+    answer = await _delete(authed_client, counted, root / "Other", root / "Pack")
+
+    assert answer["error"] == "contents_changed"
+    assert answer["deleted"] == 0
+    assert sorted(p.name for p in root.rglob("*") if p.is_file()) == ["E01.mkv", "E01.mkv", "new.srt"]
+
+
+@pytest.mark.parametrize("expected", [1, None])
+async def test_what_was_counted_goes_away_with_the_files_chosen_beside(root, authed_client, expected):
+    _write(root, "Pack/E01.mkv", "Film.mkv", "Kept.mkv")
+
+    answer = await _delete(authed_client, expected, root / "Pack", root / "Film.mkv")
+
+    assert answer["deleted"] == 2
+    assert [p.name for p in root.iterdir()] == ["Kept.mkv"]

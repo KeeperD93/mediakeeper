@@ -34,10 +34,11 @@ export async function collectFiles(found, cat, sub, stopped = () => false) {
 }
 
 /**
- * What these folders hold, in a sentence for a question about them: the list
- * shows neither their inside nor every kind of file. Never fails.
+ * What these folders hold: ``files``, unknown when they could not be counted,
+ * and a ``sentence`` for the question about them, since the list shows neither
+ * their inside nor every kind of file. Never fails.
  */
-export async function describeContents(paths) {
+export async function countContents(paths) {
   try {
     const { files, hidden, complete } = await apiPost('/api/media/folder-contents', { paths })
     const counted = _t(
@@ -45,9 +46,10 @@ export async function describeContents(paths) {
       { count: files, hidden },
       files,
     )
-    return complete ? counted : `${counted} ${_t('mediaManager.folderContentsPartial')}`
+    const partial = _t('mediaManager.folderContentsPartial')
+    return { files, sentence: complete ? counted : `${counted} ${partial}` }
   } catch (e) {
-    console.error('[mediaManagerListing.describeContents] folders not counted', e)
-    return _t('mediaManager.folderContentsUnknown')
+    console.error('[mediaManagerListing.countContents] folders not counted', e)
+    return { sentence: _t('mediaManager.folderContentsUnknown') }
   }
 }

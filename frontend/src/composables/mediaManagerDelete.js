@@ -8,7 +8,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
-import { describeContents } from './mediaManagerListing'
+import { countContents } from './mediaManagerListing'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -25,27 +25,29 @@ function _label(f) {
 // ``targets`` are the entries themselves: whatever the list becomes while the
 // question is on screen, what it names is what goes away.
 async function _askAndDelete(targets) {
-  const folders = targets.filter(f => f.type === FILE_TYPE.FOLDER)
+  const folders = targets.filter(f => f.type === FILE_TYPE.FOLDER).map(f => f.path)
+  const counted = folders.length ? countContents(folders) : null
   const ok = await mkConfirm({
     title: _t('common.confirmTitle.delete'),
     message: _t('mediaManager.confirmDelete', { count: targets.length }, targets.length),
     items: targets.map(_label),
-    detail: folders.length
-      ? {
-          pending: _t('mediaManager.countingFiles'),
-          text: describeContents(folders.map(f => f.path)),
-        }
-      : undefined,
+    detail: counted && {
+      pending: _t('mediaManager.countingFiles'),
+      text: counted.then(c => c.sentence),
+    },
     variant: 'danger',
     confirmLabel: _t('common.delete'),
   })
   if (!ok) return
   setProgress(30)
   try {
-    const { results } = await apiPost('/api/media/delete-batch', {
+    // The number the user agreed to: with another one by now, nothing is deleted.
+    const { error, results } = await apiPost('/api/media/delete-batch', {
       paths: targets.map(f => f.path),
+      expected_files: (await counted)?.files,
     })
-    _tellResults(results)
+    if (error) showToast(mediaManagerErrorMessage(error), TOAST_TYPE.ERR, 8000)
+    else _tellResults(results)
   } catch (e) {
     console.error('[mediaManagerDelete.askAndDelete] request failed', e)
     showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
