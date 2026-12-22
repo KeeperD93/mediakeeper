@@ -4720,7 +4720,7 @@
         "errorGeneric": "L'action a échoué"
       },
       "adultMarks": {
-        "intro": "Un titre validé disparaît de la recherche, de l'accueil et des suggestions pour les membres qui masquent les contenus adultes, et ils ne peuvent plus le demander. Un titre refusé reste visible et ne peut plus être signalé.",
+        "intro": "Un titre validé disparaît de la recherche, de l'accueil et des suggestions pour les membres qui masquent les contenus adultes, et ils ne peuvent plus le demander. Quand les demandes de contenu adulte sont désactivées dans les paramètres, aucun membre ne peut le demander. Un titre refusé reste visible et ne peut plus être signalé.",
         "tabPending": "En attente",
         "tabConfirmed": "Validés",
         "tabRejected": "Refusés",
