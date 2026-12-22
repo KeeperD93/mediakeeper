@@ -36,6 +36,7 @@ class _Copy:
     source: Path
     target: Path
     state: State
+    folder: int  # the number of the folder around: a mount point left empty has another
 
     @property
     def content(self) -> Path:
@@ -54,7 +55,8 @@ def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
     source is gone or changed: it may be all that is left. It then gets a name
     one can see, and ``MoveStopped`` says so.
     """
-    copy = _Copy(target.with_name(f".mediakeeper-{uuid4().hex}.part"), source, target, state)
+    scratch = target.with_name(f".mediakeeper-{uuid4().hex}.part")
+    copy = _Copy(scratch, source, target, state, target.parent.stat().st_ino)
     _write_note(copy)
     try:
         # Closed to the other accounts; Emby skips a folder that holds a ``.ignore`` file.
@@ -103,7 +105,9 @@ def _settle_or_raise(note: Path) -> None:
     if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):
         logger.warning("[MOVE] Note of an interrupted copy ignored: %r", note.name)
         return
-    copy = _Copy(scratch, Path(told["source"]), scratch.with_name(told["target"]), told["state"])
+    copy = _Copy(
+        scratch, Path(told["source"]), scratch.with_name(told["target"]), told["state"], told["folder"],
+    )
     logger.info("[MOVE] Settling an interrupted copy (%s): %r", _rescue(copy) or "erased", scratch)
     _discard(copy)
 
@@ -111,7 +115,7 @@ def _settle_or_raise(note: Path) -> None:
 def _write_note(copy: _Copy) -> None:
     told = {
         "scratch": str(copy.scratch), "source": str(copy.source),
-        "target": copy.target.name, "state": copy.state,
+        "target": copy.target.name, "state": copy.state, "folder": copy.folder,
     }
     try:
         _NOTES_DIR.mkdir(exist_ok=True)
@@ -150,9 +154,6 @@ def _visible_names(target: Path, *, folder: bool) -> Iterator[Path]:
 def _discard(copy: _Copy) -> None:
     """Remove a scratch folder, then its note: while the first may stay, so does the second."""
     scratch = copy.scratch
-    if not scratch.parent.is_dir():
-        logger.warning("[MOVE] Volume gone, scratch folder left for the next start: %r", scratch)
-        return
     try:
         if scratch.is_dir():
             # The copy of a read-only folder would not let its content go. A share
@@ -161,6 +162,9 @@ def _discard(copy: _Copy) -> None:
                 with contextlib.suppress(OSError):
                     os.chmod(folder, 0o700)
             shutil.rmtree(scratch)
+        elif scratch.parent.stat().st_ino != copy.folder:
+            logger.warning("[MOVE] Volume away, scratch folder left for another start: %r", scratch)
+            return
         copy.note.unlink(missing_ok=True)
     except OSError:
         logger.warning("[MOVE] Scratch folder left for the next start: %r", scratch, exc_info=True)

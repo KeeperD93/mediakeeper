@@ -74,7 +74,10 @@ def test_a_copy_killed_half_way_loses_nothing_and_is_cleared_at_the_next_start(r
 def _note(name: str, path: Path) -> Path:
     _scratch._NOTES_DIR.mkdir(exist_ok=True)
     note = _scratch._NOTES_DIR / name
-    told = {"scratch": str(path), "source": "nowhere", "target": "Test Movie.mkv", "state": [40, 0]}
+    told = {
+        "scratch": str(path), "source": "nowhere", "target": "Test Movie.mkv", "state": [40, 0],
+        "folder": path.parent.stat().st_ino if path.parent.exists() else 0,
+    }
     note.write_text(json.dumps(told))
     return note
 
@@ -162,6 +165,26 @@ def test_a_volume_that_leaves_during_the_copy_is_cleared_once_back(root):
     start_again()
 
     assert os.listdir(root / "Unplugged") == []
+
+
+def test_a_mount_point_left_empty_is_not_its_volume(root):
+    """The folder around still answers once the disk has left: nothing was erased for all that."""
+    disk = root / "Usb"
+    source = write_file(root / "Test Movie.mkv", "whole film")
+    disk.mkdir()
+    with _scratch.scratch_beside(disk / "Test Movie.mkv", source, state_of(source)) as copy:
+        write_file(copy, "half a copy")
+        disk.rename(root / "in a drawer")
+        disk.mkdir()
+    start_again()
+    assert len(os.listdir(_scratch._NOTES_DIR)) == 1
+
+    disk.rmdir()
+    (root / "in a drawer").rename(disk)
+    start_again()
+
+    assert os.listdir(disk) == []
+    assert os.listdir(_scratch._NOTES_DIR) == []
 
 
 def test_starting_without_any_note_is_fine(root):
