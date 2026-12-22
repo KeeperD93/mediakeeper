@@ -72,6 +72,20 @@ async def test_only_an_imported_play_learns_how_long_its_title_lasts(db_session)
 
 
 @pytest.mark.asyncio
+async def test_every_imported_title_learns_its_length_in_one_pass(db_session):
+    """Several are written at once, and what comes after them is still reached."""
+    db_session.add_all([an_import(f"film-{n}", f"MOVIE-{n}", item_name=f"Test Movie {n}") for n in range(3)])
+    await db_session.commit()
+
+    result = await repair(db_session, a_server([
+        {"Id": f"MOVIE-{n}", "Type": "Movie", "Name": f"Test Movie {n}", "RunTimeTicks": (n + 1) * HOUR} for n in range(3)
+    ]))
+
+    assert result["lengths"] == 3
+    assert await by_key(db_session, PlaybackSession.runtime_ticks) == {f"js_film-{n}": (n + 1) * HOUR for n in range(3)}
+
+
+@pytest.mark.asyncio
 async def test_a_length_changes_nothing_a_player_sees_or_earns(db_session):
     """No XP, no trophy, no title counted as watched, and the screens still see an imported play."""
     db_session.add(an_import("film", "MOVIE-1", seconds=2 * 3600))

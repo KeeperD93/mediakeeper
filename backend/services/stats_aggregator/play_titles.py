@@ -47,7 +47,8 @@ _WITHOUT_SERIES = and_(PlaybackSession.item_type == _EPISODE, PlaybackSession.se
 # A play of no time at all says nothing about its title: its length would only mislead.
 _WITHOUT_LENGTH = and_(
     PlaybackSession.runtime_ticks.is_(None),
-    PlaybackSession.item_type.in_(WATCH_ITEM_TYPES),
+    # Not an IN: the updates sent together cannot carry its list.
+    or_(*(PlaybackSession.item_type == kind for kind in sorted(WATCH_ITEM_TYPES))),
     PlaybackSession.watched_seconds > 0,
     or_(*(PlaybackSession.session_key.startswith(prefix, autoescape=True) for prefix in IMPORTED_SESSION_KEY_PREFIXES)),
 )
