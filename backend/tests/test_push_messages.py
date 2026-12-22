@@ -68,6 +68,7 @@ PAYLOADS = {
     NOTIF_REQUEST_AVAILABLE: BELL_PAYLOAD,
     kinds_of.NOTIF_REQUEST_REJECTED: BELL_PAYLOAD | {"reason": "Test reason"},
     kinds_of.NOTIF_TICKET_CREATED: TICKET | {"issue_type": "audio", "requester_id": 3},
+    kinds_of.NOTIF_TICKET_ANSWERED: TICKET,
     kinds_of.NOTIF_TICKET_REPLIED: TICKET,
     kinds_of.NOTIF_TICKET_RESOLVED: TICKET | {"status": "resolved"},
     NOTIF_EVENT_INVITATION: INVITATION,
@@ -178,6 +179,7 @@ def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(la
     assert "Test Movie" not in str(_sent(kinds_of.NOTIF_NEW_REQUEST, language))
     assert "Test report" not in str(_sent(NOTIF_REPORT_HANDLED, language))
     assert "Test Movie" not in str(_sent(kinds_of.NOTIF_TICKET_CREATED, language))
+    assert "Test Movie" not in str(_sent(kinds_of.NOTIF_TICKET_ANSWERED, language))
     reported = str(_sent(kinds_of.NOTIF_CHAT_MESSAGE_REPORTED, language))
     assert "Test words" not in reported and "Alice" not in reported
     assert "Test reason" not in str(_sent(kinds_of.NOTIF_REQUEST_REJECTED, language))

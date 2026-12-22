@@ -26,6 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
 - Moderation — handling a member's report (feedback, chat message) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
+- Issues — a member's reply on their ticket lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 

@@ -3812,6 +3812,7 @@
         "requestRejected": "Your request \"{title}\" has been rejected",
         "requestRejectedReason": "Your request \"{title}\" has been rejected. Reason: {reason}",
         "ticketCreated": "New ticket: \"{title}\"",
+        "ticketAnswered": "A member replied to their ticket \"{title}\"",
         "ticketReplied": "An admin replied to your ticket \"{title}\"",
         "ticketResolved": "Your ticket \"{title}\" has been resolved",
         "chatMessageReported": "Message reported by {from}: \"{excerpt}\"",

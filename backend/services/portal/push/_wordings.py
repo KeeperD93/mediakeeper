@@ -40,6 +40,7 @@ from constants.notifications import (
     NOTIF_REQUEST_SEASON_AVAILABLE,
     NOTIF_SIGN_IN_REFUSED,
     NOTIF_STREAK_AT_RISK,
+    NOTIF_TICKET_ANSWERED,
     NOTIF_TICKET_CREATED,
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
@@ -100,6 +101,10 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_TICKET_CREATED: {
         "fr": ("Un nouveau problème", "Il attend votre réponse dans le portail."),
         "en": ("A new issue", "It is waiting for your answer on the portal."),
+    },
+    NOTIF_TICKET_ANSWERED: {
+        "fr": ("Un membre répond à un problème", "Sa réponse vous attend dans le portail."),
+        "en": ("A member replied to an issue", "Their reply is waiting for you on the portal."),
     },
     NOTIF_EVENT_INVITATION: {
         "fr": ("Invitation à une soirée ciné", "{from} vous invite : {title}"),

@@ -26,6 +26,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
 - Modération — traiter un signalement d'un membre (remontée, message du chat) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
+- Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 

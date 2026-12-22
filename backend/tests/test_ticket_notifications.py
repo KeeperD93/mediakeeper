@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 from constants.notifications import (
+    NOTIF_TICKET_ANSWERED,
     NOTIF_TICKET_CREATED,
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
@@ -74,6 +75,33 @@ async def test_a_new_ticket_goes_to_the_administrators_who_can_still_sign_in(db_
         "ticket_id": ticket, "title": "Test Movie", "tmdb_id": None, "media_type": "other",
         "issue_type": "audio", "priority": "minor", "requester_id": people["alice"],
     }
+
+
+@pytest.mark.asyncio
+async def test_what_its_author_answers_goes_to_the_administrators(db_session, people, ticket):
+    assert (await add_reply(db_session, ticket, people["alice"], "Still late"))["success"]
+
+    lines = await told(db_session, NOTIF_TICKET_ANSWERED)
+    # Not to its author, nor to the moderator, who does not see the tickets.
+    assert [line.user_id for line in lines] == [people["owner"], people["helper"]]
+    assert lines[0].payload == {
+        "ticket_id": ticket, "title": "Test Movie", "tmdb_id": None, "media_type": "other",
+    }
+    assert await told(db_session, NOTIF_TICKET_REPLIED) == []
+
+
+@pytest.mark.asyncio
+async def test_an_administrator_s_words_tell_the_others_on_their_own_ticket_alone(
+    db_session, people, ticket
+):
+    await _answer(db_session, ticket, people)
+    assert await told(db_session, NOTIF_TICKET_ANSWERED) == []
+
+    own = (await create_ticket(db_session, people["owner"], BROKEN))["id"]
+    await add_reply(db_session, own, people["owner"], "Still late", is_admin=True)
+
+    lines = await told(db_session, NOTIF_TICKET_ANSWERED)
+    assert [line.user_id for line in lines] == [people["helper"]]
 
 
 @pytest.mark.asyncio

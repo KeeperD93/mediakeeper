@@ -21,6 +21,7 @@ from services.portal.avatars import avatar_public_url
 from services.portal.media_title_localize import localize_titles
 from services.portal.ticket_notifications import (
     tell_new_ticket,
+    tell_ticket_answer,
     tell_ticket_reply,
     tell_ticket_settled,
 )
@@ -146,9 +147,10 @@ async def add_reply(
         content=strip_tags_and_trim(content, 2000),
     )
     db.add(reply)
-    # The owner's own replies tell them nothing, and a purged one (FK ``SET
-    # NULL``) has no bell left.
-    if ticket.user_id is not None and user_id != ticket.user_id:
+    if user_id == ticket.user_id:
+        await tell_ticket_answer(db, ticket)
+    # A purged owner (FK ``SET NULL``) has no bell left.
+    elif ticket.user_id is not None:
         await tell_ticket_reply(db, ticket)
     await db.commit()
     return {"success": True, "id": reply.id}

@@ -21,6 +21,7 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.REQUEST_REJECTED]: mediaPage,
   [NOTIF_TYPE.REQUEST_SEASON_AVAILABLE]: mediaPage,
   [NOTIF_TYPE.TICKET_CREATED]: ticketPage,
+  [NOTIF_TYPE.TICKET_ANSWERED]: ticketPage,
   [NOTIF_TYPE.TICKET_REPLIED]: ticketPage,
   [NOTIF_TYPE.TICKET_RESOLVED]: ticketPage,
   // No page per list to deep-link to.

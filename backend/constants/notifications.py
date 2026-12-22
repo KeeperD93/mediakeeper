@@ -65,6 +65,7 @@ __all__ = [
     "NOTIF_REQUEST_SEASON_AVAILABLE",
     "NOTIF_SIGN_IN_REFUSED",
     "NOTIF_STREAK_AT_RISK",
+    "NOTIF_TICKET_ANSWERED",
     "NOTIF_TICKET_CREATED",
     "NOTIF_TICKET_REPLIED",
     "NOTIF_TICKET_RESOLVED",
@@ -85,6 +86,7 @@ NOTIF_REQUEST_APPROVED: Final[str] = "request_approved"
 NOTIF_REQUEST_AVAILABLE: Final[str] = "request_available"
 NOTIF_REQUEST_REJECTED: Final[str] = "request_rejected"
 NOTIF_TICKET_CREATED: Final[str] = "ticket_created"
+NOTIF_TICKET_ANSWERED: Final[str] = "ticket_answered"
 NOTIF_TICKET_REPLIED: Final[str] = "ticket_replied"
 NOTIF_TICKET_RESOLVED: Final[str] = "ticket_resolved"
 NOTIF_CHAT_MESSAGE_REPORTED: Final[str] = "chat_message_reported"
@@ -241,6 +243,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_NEW_REQUEST: Situation(FAMILY_STAFF, admin_only=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, admin_only=True),
+    NOTIF_TICKET_ANSWERED: Situation(FAMILY_STAFF, admin_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_DUPLICATE_FOUND: Situation(FAMILY_STAFF, backoffice_only=True),
     NOTIF_HEALTH_PROBLEM: Situation(FAMILY_STAFF, backoffice_only=True),

@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import (
+    NOTIF_TICKET_ANSWERED,
     NOTIF_TICKET_CREATED,
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
@@ -29,20 +30,26 @@ def _about(ticket: Ticket) -> dict:
     }
 
 
+async def _tell_the_team(db: AsyncSession, ticket: Ticket, kind: str, payload: dict) -> None:
+    """Every administrator, but the one whose ticket it is."""
+    team = [admin for admin in await portal_admins(db) if admin != ticket.user_id]
+    await notifs.create_many(db, team, kind, payload)
+
+
 async def tell_new_ticket(db: AsyncSession, ticket: Ticket) -> None:
-    """Every administrator hears of it, but the one who filed it."""
     async with notifs.best_effort(db, "a new ticket"):
-        await notifs.create_many(
-            db,
-            [admin for admin in await portal_admins(db) if admin != ticket.user_id],
-            NOTIF_TICKET_CREATED,
-            {
-                **_about(ticket),
-                "issue_type": ticket.issue_type,
-                "priority": ticket.priority,
-                "requester_id": ticket.user_id,
-            },
-        )
+        await _tell_the_team(db, ticket, NOTIF_TICKET_CREATED, {
+            **_about(ticket),
+            "issue_type": ticket.issue_type,
+            "priority": ticket.priority,
+            "requester_id": ticket.user_id,
+        })
+
+
+async def tell_ticket_answer(db: AsyncSession, ticket: Ticket) -> None:
+    """Its author wrote on it again: the administrators hear of it."""
+    async with notifs.best_effort(db, "an answer on a ticket"):
+        await _tell_the_team(db, ticket, NOTIF_TICKET_ANSWERED, _about(ticket))
 
 
 async def _just_told(db: AsyncSession, ticket: Ticket, kind: str) -> list[int]:
