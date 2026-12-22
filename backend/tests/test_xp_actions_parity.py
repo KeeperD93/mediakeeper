@@ -7,7 +7,7 @@ would hide an action that does.
 import re
 from pathlib import Path
 
-from services.portal.xp._grants import ACHIEVEMENT_XP_ACTION, ACTIVITY_XP_ACTIONS
+from constants.xp_actions import BOOSTABLE_XP_ACTIONS
 from services.portal.xp._watch import WATCH_XP_ACTIONS
 
 _FRONT_CONSTANTS = Path(__file__).resolve().parents[2] / "frontend/src/constants/xpActions.ts"
@@ -21,7 +21,7 @@ def _offered(name: str) -> set[str]:
 
 
 def test_a_bonus_offers_exactly_the_actions_that_pay() -> None:
-    assert _offered("XP_ACTIONS") == {ACHIEVEMENT_XP_ACTION, *ACTIVITY_XP_ACTIONS}
+    assert _offered("XP_ACTIONS") == set(BOOSTABLE_XP_ACTIONS)
 
 
 def test_a_library_leaves_exactly_the_watch_actions() -> None:

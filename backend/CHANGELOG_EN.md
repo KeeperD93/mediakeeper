@@ -66,6 +66,7 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered.
+- XP bonus — a bonus that pays nothing is no longer announced to members.
 - XP bonus, Featured, Configuration — a failed save is announced, the screen goes back as it was.
 - News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.

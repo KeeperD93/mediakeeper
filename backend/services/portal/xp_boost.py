@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.xp_actions import BOOSTABLE_XP_ACTIONS
 from core.datetimes import assume_utc
 from models.playback_stats import LibraryCache
 from models.portal.xp_boost import XpBoostEvent
@@ -124,25 +125,40 @@ async def get_active_multiplier(
     return multiplier_at(events, action, at, library_id)
 
 
-async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[dict]:
-    """The events running at ``now`` as the daily digest lists them. ``ends_local`` is
-    the end on the clock of ``zone``, without offset, shown as is to every viewer;
-    an empty ``actions`` means every action counts, and an empty ``libraries`` every
-    library. The names are read only when an event running then is limited to some."""
-    events = await _running_events(db, now)
+async def paying_boosts(
+    db: AsyncSession, events: Iterable[XpBoostEvent],
+) -> list[tuple[XpBoostEvent, list[str], list[str]]]:
+    """The ``events`` that can pay something, the only ones worth telling members about,
+    each with the actions and the names of the libraries it is limited to.
+
+    Empty actions mean every action counts, and empty libraries every library. The
+    names are read only when an event is limited to some.
+    """
+    events = list(events)
     names = (
         await load_library_names(db)
         if any(limited_to_libraries(ev) for ev in events) else {}
     )
-    boosts = []
+    paying = []
     for ev in events:
-        actions = _limited_to(ev)
-        if actions == []:
-            continue  # a filter of separators only matches no action: nothing to announce
-        limited_to = limited_to_libraries(ev)
-        libraries = [names[lib_id] for lib_id in limited_to or () if lib_id in names]
-        if limited_to and not libraries:
-            continue  # every library it named is gone: it pays nothing, nothing to announce
+        only_actions = _limited_to(ev)
+        actions = [action for action in only_actions or () if action in BOOSTABLE_XP_ACTIONS]
+        if only_actions is not None and not actions:
+            continue  # only separators, or actions that have stopped earning anything
+        only_libraries = limited_to_libraries(ev)
+        libraries = [names[lib_id] for lib_id in only_libraries or () if lib_id in names]
+        if only_libraries and not libraries:
+            continue  # every library it named is gone
+        paying.append((ev, actions, libraries))
+    return paying
+
+
+async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[dict]:
+    """The events running at ``now`` as the daily digest lists them (``paying_boosts``).
+    ``ends_local`` is the end on the clock of ``zone``, without offset, shown as is to
+    every viewer."""
+    boosts = []
+    for ev, actions, libraries in await paying_boosts(db, await _running_events(db, now)):
         ends = _parse_dt(ev.ends_at)
         boosts.append({
             "id": ev.id,
@@ -151,7 +167,7 @@ async def active_boosts(db: AsyncSession, now: datetime, zone: tzinfo) -> list[d
             "multiplier": ev.multiplier,
             "ends_at": ends.isoformat(timespec="seconds"),
             "ends_local": to_local(ends, zone).replace(tzinfo=None).isoformat(timespec="seconds"),
-            "actions": actions or [],
+            "actions": actions,
             "libraries": libraries,
         })
     return boosts

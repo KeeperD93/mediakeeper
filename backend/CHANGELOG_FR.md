@@ -66,6 +66,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Bonus d'XP — seules les actions qui rapportent sont proposées.
+- Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.
 - Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
 - Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
