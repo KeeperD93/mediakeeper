@@ -50,6 +50,9 @@
               />
               <div class="pt-bell-body">
                 <div class="pt-bell-text">{{ labelForNotification(n, t) }}</div>
+                <div v-if="messageOfNotification(n)" class="pt-bell-message">
+                  {{ messageOfNotification(n) }}
+                </div>
                 <div class="pt-bell-time">{{ timeAgoForNotification(n.created_at, t) }}</div>
               </div>
             </button>
@@ -77,6 +80,7 @@ import PortalLoadMore from './PortalLoadMore.vue'
 import {
   iconComponentForNotification,
   labelForNotification,
+  messageOfNotification,
   timeAgoForNotification,
 } from '@/utils/portal/notificationLabel'
 import { PORTAL_OVERLAY } from '@/constants/portal'

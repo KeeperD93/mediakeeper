@@ -37,12 +37,10 @@ const wz = inject(ONBOARDING_WIZARD_KEY)
 const headingId = inject(ONBOARDING_HEADING_KEY)
 const groupName = useId()
 
-// « Default » says which language that is today, when the server told us.
+// « Default » says which language that is today.
 const defaultHint = computed(() =>
-  wz.instanceLanguage
-    ? t('portal.wizard.language.defaultHint', {
-        lang: t(`portal.wizard.language.now.${wz.instanceLanguage}`),
-      })
-    : t('portal.wizard.language.defaultHintUnknown'),
+  t('portal.wizard.language.defaultHint', {
+    lang: t(`portal.wizard.language.now.${wz.instanceLanguage}`),
+  }),
 )
 </script>

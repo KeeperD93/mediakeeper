@@ -47,7 +47,8 @@ async def read_choices(
 
 
 @router.patch("")
-@limiter.limit("20/minute", key_func=portal_user_or_ip_key)
+# One call for each box moved: room for a hand going down the whole list.
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
 async def set_choices(
     request: Request,
     data: Choices,

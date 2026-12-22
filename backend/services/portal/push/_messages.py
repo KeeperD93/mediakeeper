@@ -6,22 +6,22 @@ themselves are in :mod:`._wordings`, one entry per language for every type, and
 the parity test holds the pair together.
 
 A pushed type also says where its notification leads and, for one that expires,
-which field tells when. The fields it cannot go without are the ones its wording
-and its destination name, so the sender itself holds no per-type knowledge.
+which field tells when (:mod:`._destinations`). The fields it cannot go without are
+the ones its wording and its destination name, so the sender itself holds no
+per-type knowledge.
 """
 from datetime import UTC, datetime
 from string import Formatter
 from typing import Final
 
 from core.datetimes import assume_utc
+from services.portal.push._destinations import DESTINATIONS, EXPIRES_AT, LASTS
 from services.portal.push._wordings import (
-    DESTINATIONS,
-    EXPIRES_AT,
-    LASTS,
     OTHERWISE,
     SECOND_WAY,
     TEST,
     TEXTS,
+    WITHOUT_TITLE,
 )
 
 __all__ = [
@@ -65,10 +65,10 @@ def _wording(kind: str, language: str) -> tuple[str, str]:
     return wordings.get(language) or wordings[FALLBACK_LANGUAGE]
 
 
-def message_for(kind: str, language: str, *, url: str, **fields: str) -> dict[str, str]:
+def message_for(kind: str, language: str, *, url: str) -> dict[str, str]:
     """The payload the service worker shows for ``kind``, in ``language``."""
     title, body = _wording(kind, language)
-    return {"title": title, "body": body.format(**fields) if fields else body, "url": url}
+    return {"title": title, "body": body, "url": url}
 
 
 def _fields_in(template: str) -> set[str]:
@@ -82,9 +82,12 @@ def _shown(value: object) -> str:
     return f"{value:g}" if isinstance(value, float) else str(value).strip()
 
 
-def payload_for(kind: str, language: str, bell_payload: dict) -> dict[str, str] | None:
+def payload_for(
+    kind: str, language: str, bell_payload: dict, *, secret_title: bool = False,
+) -> dict[str, str] | None:
     """The payload for a bell notification of ``kind``, or ``None`` when its own
-    payload lacks what the wording and the destination need.
+    payload lacks what the wording and the destination need. ``secret_title`` leaves
+    out the title of the film, the series or the event it is about.
 
     A notification whose media was purged, or written before a field existed,
     stays on the bell rather than going out pointing nowhere.
@@ -93,13 +96,19 @@ def payload_for(kind: str, language: str, bell_payload: dict) -> dict[str, str] 
         return None
     way = kind + OTHERWISE if kind in SECOND_WAY and SECOND_WAY[kind](bell_payload) else kind
     destination = DESTINATIONS.get(way, DESTINATIONS[kind])
-    needed = _fields_in(destination) | _fields_in(_wording(way, language)[1])
+    title, body = _wording(way, language)
+    if secret_title and way in WITHOUT_TITLE:
+        neutral = WITHOUT_TITLE[way]
+        body = neutral.get(language) or neutral[FALLBACK_LANGUAGE]
+    needed = _fields_in(destination) | _fields_in(body)
     fields = {name: _shown(bell_payload.get(name)) for name in needed}
     if not all(fields.values()):
         return None
     if "title" in fields:
         fields["title"] = fields["title"][:TITLE_MAX_CHARS]
-    return message_for(way, language, url=destination.format(**fields), **fields)
+    return {
+        "title": title, "body": body.format(**fields), "url": destination.format(**fields),
+    }
 
 
 def seconds_left(kind: str, bell_payload: dict) -> int | None:

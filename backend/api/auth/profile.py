@@ -12,16 +12,16 @@ from constants.security import UNKNOWN_CLIENT_IP
 from core.database import get_db
 from core.proxy import get_client_ip
 from core.rate_limit import admin_user_or_ip_key, limiter
-from core.security import create_access_token, hash_password, verify_password
+from core.security import create_access_token, decode_access_token, hash_password, verify_password
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal import notifications as notifs
+from services.portal import notifications as notifs, push
 from services.security import ensure_not_blocked, record_failure, record_success
 
-from ._cookies import PORTAL_COOKIE_NAME, _clear_jwt_cookie, _set_jwt_cookie
+from ._cookies import COOKIE_NAME, PORTAL_COOKIE_NAME, _clear_jwt_cookie, _set_jwt_cookie
 from ._csrf import clear_csrf_cookie, ensure_csrf_cookie, require_csrf, rotate_csrf_cookie
 from ._deps import get_current_user
-from ._schemas import ChangePasswordRequest, LocaleRequest, PreferencesRequest, TableColumnsRequest
+from ._schemas import ChangePasswordRequest, LocaleRequest, LogoutRequest, PreferencesRequest, TableColumnsRequest
 
 logger = logging.getLogger("mediakeeper.api.auth")
 router = APIRouter()
@@ -134,22 +134,50 @@ async def refresh_token(
     return {"success": True}
 
 
+def _carries_a_session(request: Request) -> bool:
+    """Whether somebody is signed in on this browser, on either side. A visitor who got
+    hold of a device's address stops nothing with it."""
+    tokens = (request.cookies.get(name, "") for name in (COOKIE_NAME, PORTAL_COOKIE_NAME))
+    return any(decode_access_token(token) for token in tokens)
+
+
+async def _stop_notifications(db: AsyncSession, endpoint: str) -> str | None:
+    """The mark this browser may know the account by later. Best effort: a database that
+    fails keeps nobody signed in, and the browser lets go of its own side anyway."""
+    try:
+        mark = await push.release_device(db, endpoint=endpoint)
+        await db.commit()
+    except Exception as exc:
+        # Its text could hold the address. What was half done goes with the session.
+        logger.error("[LOGOUT] Notifications not stopped on a browser: %s", type(exc).__name__)
+        return None
+    return mark
+
+
 @router.post("/logout")
 async def logout(
     request: Request,
     response: Response,
+    data: LogoutRequest | None = None,
     csrf_protected: None = Depends(require_csrf),
+    db: AsyncSession = Depends(get_db),
 ):
     """Delete the admin JWT cookie AND any Requests session.
 
     Not clearing ``rq_token`` here would leave an admin who logs out
     of MediaKeeper still connected to the Requests area in the same
     browser — a possible bypass of the intended separation.
+
+    The notifications of this browser stop in the same request, a page closed right
+    after the click sending no second one.
     """
+    mark = None
+    if data and data.endpoint and _carries_a_session(request):
+        mark = await _stop_notifications(db, data.endpoint)
     _clear_jwt_cookie(response)
     response.delete_cookie(key=PORTAL_COOKIE_NAME, path="/")
     clear_csrf_cookie(response)
-    return {"success": True}
+    return {"success": True, "mark": mark}
 
 
 @router.get("/preferences")

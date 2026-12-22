@@ -77,6 +77,59 @@ describe('NotificationBell — request notifications', () => {
   )
 })
 
+describe('NotificationBell — opened by a notification of the phone', () => {
+  const arriveOn = async query => {
+    mocks.apiGet.mockResolvedValue({ items: [] })
+    mocks.route.query = query
+    const w = buildBell()
+    await flushPromises()
+    mocks.route.query = {}
+    return w
+  }
+
+  it('opens itself for what is read there and nowhere else', async () => {
+    const w = await arriveOn({ open: 'notifications' })
+
+    const panel = document.querySelector('.pt-bell-popup')
+    expect(panel).not.toBeNull()
+    // Placed under its button, though it opened as the page was still being built.
+    expect(panel.style.top).toMatch(/px$/)
+    expect(document.activeElement).toBe(panel)
+    w.unmount()
+  })
+
+  it('opens the event the address names, and none without a number', async () => {
+    const event = w => w.findComponent({ name: 'EventDetailModal' })
+
+    const named = await arriveOn({ open: 'event', event: '3' })
+    expect(event(named).props('eventId')).toBe(3)
+    expect(document.querySelector('.pt-bell-popup')).toBeNull()
+    named.unmount()
+
+    const broken = await arriveOn({ open: 'event', event: 'x' })
+    expect(event(broken).exists()).toBe(false)
+    broken.unmount()
+  })
+})
+
+describe('NotificationBell — a message from the administration', () => {
+  it('shows what they wrote, not its title alone', async () => {
+    const lines = [
+      { id: 1, type: 'admin_message', payload: { title: 'Test title', body: 'Two\nlines' } },
+      { id: 2, type: 'list_copied', payload: {} },
+    ]
+    mocks.apiGet.mockResolvedValue({ items: lines.map(n => ({ ...n, read: true })) })
+    const w = buildBell()
+
+    await w.get('.pt-bell').trigger('click')
+    await flushPromises()
+
+    const texts = [...document.querySelectorAll('.pt-bell-message')].map(el => el.textContent)
+    expect(texts.map(text => text.trim())).toEqual(['Two\nlines'])
+    w.unmount()
+  })
+})
+
 describe('NotificationBell — progression notifications', () => {
   beforeEach(() => {
     mocks.push.mockClear()

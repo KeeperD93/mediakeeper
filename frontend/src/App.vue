@@ -84,13 +84,15 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { fetchApiResponse } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
 import { useBackendHealth } from '@/composables/useBackendHealth'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { usePushDevice } from '@/composables/portal/usePushDevice'
 import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
 import { Check, CirclePlay, TriangleAlert, X } from 'lucide-vue-next'
 // `?inline` forces Vite to embed the asset as a base64 data URL inside
@@ -104,12 +106,21 @@ const { toasts, removeToast } = useToast()
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
-const { logout } = useAuth()
+const { isAuthenticated, logout } = useAuth()
+const { isPortalAuth } = usePortalAuth()
+const { resume } = usePushDevice()
 
 const { backendDown, start, stop } = useBackendHealth({
   fetchApiResponse,
   router,
   logout,
+})
+
+// Wherever they land, whoever is back on a device they signed out of gets their
+// notifications again.
+const signedIn = computed(() => isAuthenticated.value || isPortalAuth.value)
+watch(signedIn, now => {
+  if (now) resume().catch(err => console.error('[App.resume]', err))
 })
 
 function syncDocumentTitle() {
