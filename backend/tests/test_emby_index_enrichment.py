@@ -107,6 +107,66 @@ async def test_a_title_tmdb_did_not_answer_for_stays_to_ask(db_session, tmdb, fa
 
 
 @pytest.mark.asyncio
+async def test_tmdb_down_is_left_alone_and_what_it_said_before_is_kept(db_session, tmdb):
+    tmdb.answers |= {1: SAGA, **dict.fromkeys(range(2, 40), ConnectionError("Test TMDB down"))}
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 40)])
+    await db_session.commit()
+
+    counts = await _enrich.enrich_index(db_session, "key")
+    await db_session.rollback()
+
+    assert tmdb.asked == [f"movie/{n}" for n in range(1, 7)]
+    assert counts == {"enriched": 1, "left_to_enrich": 38, "left_watched": 0}
+    assert (await _index(db_session))["film-1"].collection_id == 77
+
+
+@pytest.mark.asyncio
+async def test_titles_tmdb_never_answers_for_do_not_hold_the_others_back(db_session, tmdb):
+    tmdb.answers |= dict.fromkeys(range(1, 7), 500)
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 9)])
+    await db_session.commit()
+
+    assert (await _enrich.enrich_index(db_session, "key"))["enriched"] == 0
+    assert (await _enrich.enrich_index(db_session, "key"))["enriched"] == 2
+    assert tmdb.asked[5:8] == ["movie/6", "movie/7", "movie/8"]
+
+
+@pytest.mark.asyncio
+async def test_no_connection_is_held_while_tmdb_is_asked(db_session, tmdb, monkeypatch):
+    held = []
+    ask = _enrich._ask_tmdb
+
+    async def note(*args):
+        held.append(db_session.in_transaction())
+        return await ask(*args)
+
+    monkeypatch.setattr(_enrich, "_ask_tmdb", note)
+    monkeypatch.setattr(_enrich, "_BATCH", 2)
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 6)])
+
+    assert (await _enrich.enrich_index(db_session, "key"))["enriched"] == 5
+    assert held == [False] * 5
+
+
+@pytest.mark.asyncio
+async def test_an_answer_is_not_given_to_a_title_identified_again_meanwhile(db_session, tmdb, monkeypatch):
+    tmdb.answers[1] = SAGA
+    db_session.add(_title("film-1", 1))
+    await db_session.commit()
+    ask = _enrich._ask_tmdb
+
+    async def identified_again(*args):
+        await _upsert_index(db_session, "film-1", 2, "movie", "Test Movie")
+        await db_session.commit()
+        return await ask(*args)
+
+    monkeypatch.setattr(_enrich, "_ask_tmdb", identified_again)
+    assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 1
+    title = (await _index(db_session))["film-1"]
+    assert (title.tmdb_id, title.collection_id, title.enriched_at) == (2, None, None)
+
+
+@pytest.mark.asyncio
 async def test_a_language_already_there_is_never_overwritten(db_session, tmdb):
     tmdb.answers[1] = SAGA
     db_session.add(_title("film-1", 1, original_language="ja"))

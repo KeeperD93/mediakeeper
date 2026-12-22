@@ -169,9 +169,11 @@ def _reset_media_categories_cache():
 
 @pytest.fixture(autouse=True)
 def _reset_title_waits(monkeypatch):
-    """Which titles the media server knew nothing of: the ids of one test are those of the next."""
+    """Which titles the media server or TMDB did not answer for: the ids of one test are those of the next."""
+    from services.portal.emby_index import _enrich
     from services.stats_aggregator import play_titles
     monkeypatch.setattr(play_titles, "_waits", {})
+    monkeypatch.setattr(_enrich, "_unanswered", set())
 
 
 @pytest.fixture(autouse=True)
