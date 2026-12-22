@@ -3856,6 +3856,23 @@
         "account_expired": "A member's access has expired"
       }
     },
+    "notificationTiming": {
+      "title": "When to notify you",
+      "hint": "For your phones and your browsers. The portal’s bell always keeps everything.",
+      "quiet": "Do not disturb",
+      "quietHint": "Nothing reaches your devices during the hours you pick: it all waits for you in the bell.",
+      "quietFrom": "From",
+      "quietUntil": "to",
+      "quietClash": "Pick two different hours.",
+      "summary": "One summary a day",
+      "summaryHint": "One notification a day instead of all the others, and only when there is something new.",
+      "summaryAt": "Every day at",
+      "summaryWaits": "This hour falls during “Do not disturb”: your summary will arrive at {time}.",
+      "crossing": "Always reach you at once: a maintenance, the security of your account and the reminder of a movie night you are going to.",
+      "zone": "These hours are the server’s: {zone}.",
+      "loadFailed": "These settings could not be loaded.",
+      "saveFailed": "That setting was not saved. Try again."
+    },
     "notifications": {
       "title": "Notifications",
       "empty": "No notifications",

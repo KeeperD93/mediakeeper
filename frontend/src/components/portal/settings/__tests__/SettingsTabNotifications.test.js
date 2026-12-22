@@ -31,9 +31,12 @@ const push = {
   sendTest: vi.fn(async () => ({ reached: 1, gone: 0 })),
 }
 vi.mock('@/composables/portal/usePushDevice', () => ({ usePushDevice: () => push }))
-// The list has its own tests: here, that the tab shows it.
+// The list and the hours have their own tests: here, that the tab shows them.
 vi.mock('@/components/portal/NotificationChoices.vue', () => ({
   default: { name: 'NotificationChoices', props: ['level'], template: '<ul />' },
+}))
+vi.mock('@/components/portal/settings/NotificationTiming.vue', () => ({
+  default: { name: 'NotificationTiming', template: '<div />' },
 }))
 
 async function tab({
@@ -113,7 +116,13 @@ describe('what notifies the member', () => {
     const wrapper = await tab(where)
 
     expect(wrapper.text()).toContain('portal.notificationChoices.hint')
-    expect(wrapper.findComponent({ name: 'NotificationChoices' }).props('level')).toBe(4)
+    const choices = wrapper.getComponent({ name: 'NotificationChoices' })
+    expect(choices.props('level')).toBe(4)
+    // When comes after what: the hours sit under the list.
+    const hours = wrapper.getComponent({ name: 'NotificationTiming' })
+    expect(choices.element.compareDocumentPosition(hours.element)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
   })
 })
 

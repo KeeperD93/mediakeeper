@@ -3856,6 +3856,23 @@
         "account_expired": "L’accès d’un membre a expiré"
       }
     },
+    "notificationTiming": {
+      "title": "Quand vous prévenir",
+      "hint": "Pour vos téléphones et vos navigateurs. La cloche du portail, elle, garde toujours tout.",
+      "quiet": "Ne pas déranger",
+      "quietHint": "Rien n’arrive sur vos appareils pendant les heures choisies : tout vous attend dans la cloche.",
+      "quietFrom": "De",
+      "quietUntil": "à",
+      "quietClash": "Choisissez deux heures différentes.",
+      "summary": "Un seul résumé par jour",
+      "summaryHint": "Une notification par jour au lieu de toutes les autres, et seulement s’il y a du nouveau.",
+      "summaryAt": "Chaque jour à",
+      "summaryWaits": "Cette heure tombe pendant « Ne pas déranger » : votre résumé arrivera à {time}.",
+      "crossing": "Arrivent toujours aussitôt : une maintenance, la sécurité de votre compte et le rappel d’une soirée ciné à laquelle vous participez.",
+      "zone": "Ces heures sont celles du serveur : {zone}.",
+      "loadFailed": "Ces réglages n’ont pas pu être chargés.",
+      "saveFailed": "Ce réglage n’a pas été enregistré. Réessayez."
+    },
     "notifications": {
       "title": "Notifications",
       "empty": "Aucune notification",

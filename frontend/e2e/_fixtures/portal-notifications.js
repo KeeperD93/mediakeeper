@@ -81,6 +81,16 @@ export const NOTIFICATION_FAMILIES = [
   },
 ]
 
+/** The hours of a member who never set any. */
+export const NOTIFICATION_TIMING = {
+  quiet_enabled: false,
+  quiet_from: '23:00',
+  quiet_until: '07:00',
+  summary_enabled: false,
+  summary_at: '09:00',
+  timezone: 'Europe/Paris',
+}
+
 const on = (pathname, body) => ({
   name: pathname,
   match: url => url.pathname === pathname,
@@ -90,6 +100,7 @@ const on = (pathname, body) => ({
 /** The choices, and an instance that can send, with no device of the viewer's yet. */
 export const notificationHandlers = () => [
   on('/api/portal/notification-settings', { families: NOTIFICATION_FAMILIES }),
+  on('/api/portal/notification-settings/timing', NOTIFICATION_TIMING),
   on('/api/portal/push/key', { key: 'test-key', ready: true, mark: 'test-mark' }),
   on('/api/portal/push/devices', { devices: [] }),
 ]
