@@ -69,7 +69,8 @@ export function portalLayoutHandlers({
 } = {}) {
   return [
     pathHandler('portal-auth-me-authenticated', '/api/portal/auth/me', {
-      profile: { ...profile },
+      // The portal speaks the viewer's own language, else the instance's, as on the server.
+      profile: { ...profile, effective_language: profile.language ?? profile.instance_language },
       unread_news_count: unreadNewsCount,
       ui: { ...ui },
       gdpr: { ...gdpr },
