@@ -80,6 +80,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
+- Déconnexion — la page se recharge : notifications et compteurs du compte précédent ne restent plus.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

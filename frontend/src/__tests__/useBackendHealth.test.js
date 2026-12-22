@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { useBackendHealth } from '@/composables/useBackendHealth'
+import { STORAGE_KEYS } from '@/constants/storage'
 
 function makeRouter({ name = 'home' } = {}) {
   return {
@@ -19,8 +20,6 @@ function makeDeps(overrides = {}) {
     fetchApiResponse: overrides.fetchApiResponse ?? vi.fn(),
     router,
     logout: overrides.logout ?? vi.fn().mockResolvedValue(undefined),
-    showToast: overrides.showToast ?? vi.fn(),
-    t: overrides.t ?? (key => key),
     reload: overrides.reload ?? vi.fn(),
     setInterval: overrides.setInterval ?? vi.fn(() => 1),
     clearInterval: overrides.clearInterval ?? vi.fn(),
@@ -30,6 +29,7 @@ function makeDeps(overrides = {}) {
 describe('useBackendHealth', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
   })
 
   it('initial state: not down, no boot id stored', () => {
@@ -108,9 +108,8 @@ describe('useBackendHealth', () => {
 
     const logout = vi.fn().mockResolvedValue(undefined)
     const router = makeRouter()
-    const showToast = vi.fn()
     const reload = vi.fn()
-    const deps = makeDeps({ fetchApiResponse, logout, router, showToast, reload })
+    const deps = makeDeps({ fetchApiResponse, logout, router, reload })
     const h = useBackendHealth(deps)
 
     await h.tick()
@@ -121,7 +120,8 @@ describe('useBackendHealth', () => {
     await h.tick()
     expect(logout).toHaveBeenCalledTimes(1)
     expect(router.push).toHaveBeenCalledWith('/login')
-    expect(showToast).toHaveBeenCalledWith('app.rebuilt_logout', 'info')
+    // The sign-in page says why, once loaded.
+    expect(sessionStorage.getItem(STORAGE_KEYS.APP_UPDATED)).toBe('1')
     expect(reload).not.toHaveBeenCalled()
     expect(h.backendDown.value).toBe(false)
   })

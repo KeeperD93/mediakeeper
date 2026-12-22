@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from '@/constants/storage'
-import { openSignInPage } from '@/utils/signInPage'
+import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 
 const SAFE_METHODS = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
 
@@ -79,6 +79,11 @@ export function extractDetailCode(data: unknown, fallback: string): string {
 }
 
 function leaveForSignIn(): never {
+  // Already on the way: a sign-out gets its 401s too, from the calls still running.
+  if (isLeavingForSignIn()) {
+    openSignInPage()
+    throw new Error(SESSION_ENDED)
+  }
   try {
     sessionStorage.setItem(STORAGE_KEYS.SESSION_EXPIRED, '1')
   } catch {

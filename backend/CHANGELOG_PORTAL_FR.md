@@ -102,6 +102,7 @@ utilisateurs.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
+- Déconnexion — la page se recharge : notifications et compteurs du compte précédent ne restent plus.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

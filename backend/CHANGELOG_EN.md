@@ -80,6 +80,7 @@ This section intentionally has no date so it is not shown to users.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
+- Sign-out — the page reloads: the previous account's notifications and counters no longer linger.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

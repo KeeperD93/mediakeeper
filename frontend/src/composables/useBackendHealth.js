@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { STORAGE_KEYS } from '@/constants/storage'
 
 const FAIL_THRESHOLD = 3
 const POLL_INTERVAL_MS = 5000
@@ -15,8 +16,6 @@ export function useBackendHealth({
   fetchApiResponse,
   router,
   logout,
-  showToast,
-  t,
   reload = () => window.location.reload(),
   setInterval: setIntervalFn = (cb, ms) => setInterval(cb, ms),
   clearInterval: clearIntervalFn = id => clearInterval(id),
@@ -34,8 +33,11 @@ export function useBackendHealth({
     } catch {
       /* ignore — UI redirect is the priority */
     }
-    if (showToast && t) {
-      showToast(t('app.rebuilt_logout'), 'info')
+    try {
+      // Said on the sign-in page: a full load takes this one's toasts away.
+      sessionStorage.setItem(STORAGE_KEYS.APP_UPDATED, '1')
+    } catch {
+      /* ignore */
     }
     try {
       await router.push('/login')

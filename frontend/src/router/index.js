@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { fetchApiResponse } from '@/composables/useApi'
 import { prefersReducedMotion } from '@/composables/usePrefersReducedMotion'
+import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 import { adminRoutes } from './routes/admin'
 import { portalRoutes } from './routes/portal'
 
@@ -74,6 +75,19 @@ const router = createRouter({
     }
     return { top: 0, behavior: 'instant' }
   },
+})
+
+// Any way out to the sign-in page (sign-out, expired session, restarted server) loads it
+// in full, so that nothing of the account stays (utils/signInPage). A sign-out chooses
+// the address; anything else keeps the one already on its way.
+router.beforeEach((to, from) => {
+  const leaving = isLeavingForSignIn()
+  const signIn = to.name === 'login' && from.matched.length > 0 && from.name !== 'login'
+  if (!leaving && !signIn) return true
+  // Without its hash: going back to an address that has one would load nothing.
+  if (signIn && (!leaving || to.query.logged_out)) openSignInPage(to.fullPath.split('#')[0])
+  else openSignInPage()
+  return new Promise(() => {}) // Never settles: this page is going away.
 })
 
 // Auth guard

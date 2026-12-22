@@ -5,12 +5,13 @@
  * reconnect relies on both.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { SESSION_ENDED, fetchApiResponse } from '@/composables/apiClient'
+import { SESSION_ENDED } from '@/composables/apiClient'
 import { STORAGE_KEYS } from '@/constants/storage'
 
 const PORTAL_CALL = '/api/portal/chat/unread'
 
 describe('fetchApiResponse — expired session', () => {
+  let fetchApiResponse
   let calls
   let fakeLocation
 
@@ -26,7 +27,10 @@ describe('fetchApiResponse — expired session', () => {
     )
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // A page leaves for the sign-in once: a new one for each test.
+    vi.resetModules()
+    ;({ fetchApiResponse } = await import('@/composables/apiClient'))
     calls = []
     sessionStorage.clear()
     fakeLocation = { pathname: '/portal/requests', search: '?tab=open', href: '' }
@@ -85,5 +89,16 @@ describe('fetchApiResponse — expired session', () => {
       `/login?redirect=${encodeURIComponent('/portal/requests?tab=open')}`,
     )
     expect(sessionStorage.getItem(STORAGE_KEYS.SESSION_EXPIRED)).toBe('1')
+  })
+
+  it('leaves a sign-out its own page when a call still running gets a 401', async () => {
+    const { openSignInPage } = await import('@/utils/signInPage')
+    openSignInPage('/login?logged_out=1')
+    answerWith(401, 401)
+
+    await expect(fetchApiResponse(PORTAL_CALL)).rejects.toThrow(SESSION_ENDED)
+
+    expect(fakeLocation.href).toBe('/login?logged_out=1')
+    expect(sessionStorage.getItem(STORAGE_KEYS.SESSION_EXPIRED)).toBeNull()
   })
 })
