@@ -3953,6 +3953,7 @@
         "unsubscribe": "Unsubscribe",
         "cancel": "Cancel event",
         "cancelConfirm": "Cancel this event?",
+        "loadFailed": "This event cannot be opened.",
         "fullRefused": "The evening is full: the last seat has just been taken.",
         "removeMember": "Remove this participant",
         "conflictWarning": "You already have another event at this time",

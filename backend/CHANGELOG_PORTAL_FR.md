@@ -56,6 +56,7 @@ utilisateurs.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
+- Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.

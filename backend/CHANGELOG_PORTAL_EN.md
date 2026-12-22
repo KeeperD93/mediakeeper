@@ -54,6 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
 - Bell — a message from the administration shows in full, no longer its title alone.
+- Events — one that was deleted or closed no longer stays stuck on "Loading".
 - Issues — ticket dates: colons placed right in English and French.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.
