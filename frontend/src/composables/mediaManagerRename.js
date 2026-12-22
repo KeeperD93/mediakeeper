@@ -19,6 +19,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles, applyRenameInPlace } from './mediaManagerNavigation'
+import { baseName } from './mediaManagerHelpers'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { takeTurn } from './mediaManagerTurns'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -99,12 +100,12 @@ export async function execRename() {
         fileRenameStatus.value = { ...fileRenameStatus.value, [n.path]: 'done' }
         historyItems.push({
           oldName: n.oldName,
-          newName: n.name,
+          newName: baseName(results[0].new_path),
           path: n.path,
-          newPath: results[0].new_path || '',
+          newPath: results[0].new_path,
           state: n.state,
         })
-        applyRenameInPlace(n.path, n.name, results[0].new_path)
+        applyRenameInPlace(n.path, results[0].new_path)
         ok++
       } else {
         console.error('[mediaManagerRename.execRename] backend error', results[0]?.error)

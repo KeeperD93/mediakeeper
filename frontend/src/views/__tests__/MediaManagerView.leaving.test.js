@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
 import { setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import { openFolderModal } from '@/composables/mediaManagerFolderModal'
@@ -12,9 +13,11 @@ import {
   click,
   enter,
   file,
+  fire,
   folder,
   hold,
   listed,
+  messages,
   mountMediaManager,
   row,
   tick,
@@ -119,6 +122,58 @@ describe('MediaManagerView — left with a window about its folder', () => {
     expect(page.asked).toEqual([
       ['rename-folder', { cat: 'series', subpath: 'Test Show', new_name: 'New Show' }],
     ])
+  })
+})
+
+describe('MediaManagerView — a name the server writes otherwise', () => {
+  beforeEach(async () => {
+    answers['files/series?subpath=Show - Reborn'] = [file('S01E01.mkv', '/media/series/x')]
+    answers['rename-folder'] = { success: true, new_path: '/media/series/Show - Reborn' }
+    answers.rename = answers['rename-folder']
+    page = await mountMediaManager(answers)
+    setCat('series')
+    await flushPromises()
+  })
+
+  it.each([
+    [
+      '"Rename folder"',
+      async () => {
+        openRenameFolderModal()
+        state.renameFolderValue.value = 'Show: Reborn?'
+        await flushPromises()
+        await click('.mr-btn-primary')
+      },
+    ],
+    [
+      '"Organize folders"',
+      async () => {
+        openFolderModal()
+        state.folderSeriesName.value = 'Show: Reborn?'
+        await flushPromises()
+        await click('.mf-btn-primary')
+      },
+    ],
+  ])('is the one %s opens', async (_name, rename) => {
+    await enter('Test Show')
+
+    await rename()
+
+    expect(state.subPath.value).toBe('Show - Reborn')
+    expect(listed()).toEqual(['S01E01.mkv'])
+  })
+
+  it('is the one the right-click menu announces', async () => {
+    await fire(row('Test Show'), 'contextmenu')
+    await click('.mm-ctx-item')
+    const input = document.querySelector('.mm-inline-rename-body input')
+    input.value = 'Show: Reborn?'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    await click('.mm-ctx-rename-modal .mm-btn-accent')
+
+    expect(messages()).toEqual([fr.mediaManager.renamed.replace('{name}', 'Show - Reborn')])
   })
 })
 

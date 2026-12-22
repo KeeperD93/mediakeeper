@@ -31,6 +31,7 @@ import {
   _autoSearchState,
 } from './mediaManagerState'
 import { fetchListing } from './mediaManagerListing'
+import { baseName } from './mediaManagerHelpers'
 import { takeTurn } from './mediaManagerTurns'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -142,9 +143,14 @@ export const newFilesCount = computed(() => {
 })
 
 // ─── NAVIGATION ───
-/** Whether the list still shows that folder, for a request to know once answered. */
-export const isOpen = (cat, sub) =>
-  !multiCatMode.value && activeCat.value === cat && subPath.value === sub
+/**
+ * The folder ``sub`` is now at ``newPath``: the page follows if it still shows
+ * it. The server may have written the name otherwise than it was typed.
+ */
+export function followRename(cat, sub, newPath) {
+  if (multiCatMode.value || activeCat.value !== cat || subPath.value !== sub) return
+  subPath.value = [...sub.split('/').slice(0, -1), baseName(newPath)].join('/')
+}
 
 // What belongs to the place shown goes with it, at once and before the next one
 // answers: nothing of it can be ticked, named or deleted from there.
@@ -276,11 +282,10 @@ export async function loadTags() {
 // A full loadFiles() re-applies the alphabetical sort and pops the
 // renamed file to the top whenever its new (cleaner) name compares
 // lower than its messy siblings — surprising the user mid-batch.
-export function applyRenameInPlace(oldPath, newName, newPath) {
-  const target = newPath || oldPath.replace(/[^/]+$/, newName)
+export function applyRenameInPlace(oldPath, newPath) {
   // New arrays, so that the row on screen follows: its old name may already be
   // that of another file of the batch.
-  const renamed = f => (f.path === oldPath ? { ...f, name: newName, path: target } : f)
+  const renamed = f => (f.path === oldPath ? { ...f, name: baseName(newPath), path: newPath } : f)
   files.value = files.value.map(renamed)
   filtered.value = filtered.value.map(renamed)
   if (namingIssues.value[oldPath]) {

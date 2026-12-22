@@ -21,8 +21,8 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { sanitize, detectSeasonNum } from './mediaManagerHelpers'
-import { loadFiles, isOpen } from './mediaManagerNavigation'
+import { baseName, sanitize, detectSeasonNum } from './mediaManagerHelpers'
+import { loadFiles, followRename } from './mediaManagerNavigation'
 import { renameOrAsk } from './mediaManagerMerge'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -185,8 +185,7 @@ export async function execFolderOrganize() {
           ? _t('mediaManager.seasonsCreated', { count: active.length })
           : _t('mediaManager.done')
   showToast(msg, TOAST_TYPE.OK)
-  if (toRename && isOpen(cat, sub))
-    subPath.value = [...sub.split('/').slice(0, -1), seriesName].join('/')
+  if (toRename) followRename(cat, sub, seriesPath)
   loadFiles()
 }
 
@@ -231,7 +230,7 @@ export async function execRenameAllFolders() {
   folderExistingDirs.value = folderExistingDirs.value.map(d => {
     const path = renamed.get(d.path)
     if (!path) return d
-    const name = path.slice(path.lastIndexOf('/') + 1)
+    const name = baseName(path)
     return { name, path, newName: name }
   })
   loadFiles()

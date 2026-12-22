@@ -1,11 +1,11 @@
 import { apiPost, showToast, _t } from './mediaManagerState'
 import { describeContents } from './mediaManagerListing'
+import { baseName } from './mediaManagerHelpers'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useConfirm } from '@/composables/useConfirm'
 
 const mkConfirm = useConfirm()
 const NOT_AGREED = 'merge_not_agreed'
-const nameOf = path => path.slice(path.lastIndexOf('/') + 1)
 
 /**
  * Renames through ``route``. When another folder has the new name, the server
@@ -19,8 +19,8 @@ export async function renameOrAsk(route, body) {
   const { source_path: source, existing_path: existing } = data
   const agreed = await mkConfirm({
     title: _t('mediaManager.mergeTitle'),
-    message: _t('mediaManager.mergeQuestion', { name: nameOf(existing) }),
-    items: [source, existing].map(path => _t('mediaManager.folderNamed', { name: nameOf(path) })),
+    message: _t('mediaManager.mergeQuestion', { name: baseName(existing) }),
+    items: [source, existing].map(path => _t('mediaManager.folderNamed', { name: baseName(path) })),
     detail: {
       pending: _t('mediaManager.countingFiles'),
       text: describeContents([source, existing]),
@@ -31,6 +31,6 @@ export async function renameOrAsk(route, body) {
   if (!agreed) return null
   const merged = await apiPost(url, { ...body, merge: true })
   if (merged.merged)
-    showToast(_t('mediaManager.folderMerged', { name: nameOf(existing) }), TOAST_TYPE.OK, 8000)
+    showToast(_t('mediaManager.folderMerged', { name: baseName(existing) }), TOAST_TYPE.OK, 8000)
   return merged
 }

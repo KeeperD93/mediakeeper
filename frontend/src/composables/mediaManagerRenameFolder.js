@@ -9,7 +9,8 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { loadFiles, isOpen } from './mediaManagerNavigation'
+import { loadFiles, followRename } from './mediaManagerNavigation'
+import { baseName } from './mediaManagerHelpers'
 import { renameOrAsk } from './mediaManagerMerge'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -35,9 +36,12 @@ export async function execRenameFolder() {
       console.error('[mediaManagerRenameFolder.execRenameFolder] backend error', data.error)
       showToast(mediaManagerErrorMessage(data.error), TOAST_TYPE.ERR)
     } else if (data) {
-      if (isOpen(cat, sub)) subPath.value = [...sub.split('/').slice(0, -1), newName].join('/')
+      followRename(cat, sub, data.new_path)
       if (!data.merged)
-        showToast(_t('mediaManager.folderRenamed', { name: newName }), TOAST_TYPE.OK)
+        showToast(
+          _t('mediaManager.folderRenamed', { name: baseName(data.new_path) }),
+          TOAST_TYPE.OK,
+        )
     }
   } catch (e) {
     console.error('[mediaManagerRenameFolder.execRenameFolder] request failed', e)
