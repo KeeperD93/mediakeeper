@@ -122,8 +122,18 @@ async def _handler_library_notifications(db: AsyncSession) -> dict:
 
 async def _handler_portal_announcements(db: AsyncSession) -> dict:
     """Tell the members what is owed to them at a date rather than on an action."""
+    from api.portal_changelog import PORTAL_VERSION
     from services.portal.account_notifications import warn_of_ending_access
-    return {"endings": await warn_of_ending_access(db)}
+    from services.portal.server_notifications import (
+        announce_live_news,
+        announce_new_version,
+    )
+
+    return {
+        "news": await announce_live_news(db),
+        "version": await announce_new_version(db, PORTAL_VERSION),
+        "endings": await warn_of_ending_access(db),
+    }
 
 
 async def _handler_event_room_opening(db: AsyncSession) -> dict:

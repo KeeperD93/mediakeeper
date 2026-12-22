@@ -22,7 +22,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
-- Planificateur — nouvelle tâche : prévenir un membre 30, 7 et 1 jour avant la fin de son accès.
+- Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
+- Maintenance — l'activer prévient les membres, une seule fois.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

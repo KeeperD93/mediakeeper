@@ -10,6 +10,8 @@ import {
   Megaphone,
   MessageSquare,
   MonitorSmartphone,
+  Newspaper,
+  Rocket,
   ShieldAlert,
   Sparkles,
   Target,
@@ -17,6 +19,7 @@ import {
   TrendingUp,
   Trophy,
   UserPen,
+  Wrench,
   Zap,
 } from 'lucide-vue-next'
 import { NOTIF_TYPE } from '@/constants/notifications'
@@ -41,6 +44,9 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.PASSWORD_CHANGED) return KeyRound
   if (type === NOTIF_TYPE.DISPLAY_NAME_RESET) return UserPen
   if (type === NOTIF_TYPE.ACCESS_ENDING) return CalendarClock
+  if (type === NOTIF_TYPE.MAINTENANCE_STARTED) return Wrench
+  if (type === NOTIF_TYPE.NEWS_PUBLISHED) return Newspaper
+  if (type === NOTIF_TYPE.PORTAL_VERSION) return Rocket
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -164,6 +170,12 @@ export function labelForNotification(n, t) {
     // The date rather than the days left: it stays true however late it is read.
     case NOTIF_TYPE.ACCESS_ENDING:
       return t('portal.notifications.tpl.accessEnding', { date: localizedDate(p.ends_at) })
+    case NOTIF_TYPE.MAINTENANCE_STARTED:
+      return t('portal.notifications.tpl.maintenanceStarted')
+    case NOTIF_TYPE.NEWS_PUBLISHED:
+      return t('portal.notifications.tpl.newsPublished', { title: p.title || '' })
+    case NOTIF_TYPE.PORTAL_VERSION:
+      return t('portal.notifications.tpl.portalVersion', { version: p.version ?? '?' })
     default:
       return n.type
   }

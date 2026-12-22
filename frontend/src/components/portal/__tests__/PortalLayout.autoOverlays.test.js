@@ -12,7 +12,7 @@ import { WIZARD_MODE } from '@/constants/portalOnboarding'
 const profile = ref(null)
 const ui = ref({})
 // Reactive, as vue-router's: the page follows a move off the maintenance page.
-const route = reactive({ name: 'portal-home' })
+const route = reactive({ name: 'portal-home', query: {} })
 const checkPortalAuth = vi.fn().mockResolvedValue(true)
 const apiGet = vi.fn()
 
@@ -55,6 +55,7 @@ const mounted = []
 afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   route.name = 'portal-home'
+  route.query = {}
 })
 
 async function visit(initial, stubs = {}) {
@@ -149,6 +150,16 @@ describe('PortalLayout.vue, the first-login wizard', () => {
 })
 
 describe('PortalLayout.vue, the window that opens by itself', () => {
+  it('opens when the address asks for it, wherever the member already is', async () => {
+    const wrapper = await visit(player())
+    expect(digest(wrapper).props('open')).toBe(false)
+
+    route.query = { open: 'digest' }
+    await nextTick()
+
+    expect(digest(wrapper).props('open')).toBe(true)
+  })
+
   it('opens on a visit without the wizard', async () => {
     const wrapper = await visit(player())
 

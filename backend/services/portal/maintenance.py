@@ -17,7 +17,10 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_MAINTENANCE_STARTED
 from models.settings import Setting
+from services.portal import notifications as notifs
+from services.portal.notification_audience import portal_members
 
 logger = logging.getLogger("mediakeeper.portal.maintenance")
 
@@ -96,8 +99,13 @@ async def update_maintenance_settings(
     enabled: bool | None = None,
     text_fr: str | None = None,
     text_en: str | None = None,
+    admin_user_id: int | None = None,
 ) -> dict:
-    """Upsert any subset of maintenance settings. Returns the refreshed dict."""
+    """Upsert any subset of maintenance settings. Returns the refreshed dict.
+
+    Turning the mode on tells the members, all but the ``admin_user_id`` who
+    did; saving it again while it is on, or its texts, tells nobody.
+    """
     updates: dict[str, str] = {}
     if enabled is not None:
         updates["maintenance.enabled"] = "true" if enabled else "false"
@@ -106,14 +114,26 @@ async def update_maintenance_settings(
     if text_en is not None:
         updates["maintenance.text_en"] = text_en.strip()
 
+    turned_on = False
     for key, val in updates.items():
+        # Locked and read again: of two saves at once, one turns it on.
         row = (await db.execute(
-            select(Setting).where(Setting.key == key)
+            select(Setting)
+            .where(Setting.key == key)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )).scalar_one_or_none()
+        if key == "maintenance.enabled":
+            turned_on = bool(enabled) and not _parse_bool(row.value if row else None)
         if row:
             row.value = val
         else:
             db.add(Setting(key=key, value=val))
+    if turned_on:
+        async with notifs.best_effort(db, NOTIF_MAINTENANCE_STARTED):
+            await notifs.create_many(
+                db, await portal_members(db, but=admin_user_id), NOTIF_MAINTENANCE_STARTED,
+            )
     if updates:
         await db.commit()
         logger.info("[MAINTENANCE] updated keys=%s", list(updates.keys()))

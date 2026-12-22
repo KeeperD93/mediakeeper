@@ -2,7 +2,7 @@
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,8 +44,8 @@ def _validate_window(start_at, end_at) -> None:
         raise NewsInputError(START_AT_MUST_PRECEDE_END_AT)
 
 
-def _active_window_clause(now):
-    """SQLAlchemy clause keeping rows that overlap ``now``."""
+def live_at(now: datetime) -> ColumnElement[bool]:
+    """The clause keeping the news on show at ``now``."""
     return (
         ((News.start_at.is_(None)) | (News.start_at <= now))
         & ((News.end_at.is_(None)) | (News.end_at > now))
@@ -85,7 +85,7 @@ async def list_news(
 
     if respect_schedule:
         now = datetime.now(UTC)
-        active = _active_window_clause(now)
+        active = live_at(now)
         query = query.where(active)
         count_q = count_q.where(active)
 
@@ -112,7 +112,7 @@ async def get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
     result = await db.execute(
         select(News)
         .where(News.id.notin_(subq))
-        .where(_active_window_clause(now))
+        .where(live_at(now))
         .order_by(News.pinned.desc(), News.id.desc())
         .limit(10)
     )
@@ -124,7 +124,7 @@ async def list_active_for_user(db: AsyncSession, user_id: int, *, limit: int) ->
     rows = await db.execute(
         select(News, NewsRead.id)
         .outerjoin(NewsRead, (NewsRead.news_id == News.id) & (NewsRead.user_id == user_id))
-        .where(_active_window_clause(datetime.now(UTC)))
+        .where(live_at(datetime.now(UTC)))
         .order_by(News.pinned.desc(), News.id.desc())
         .limit(limit)
     )

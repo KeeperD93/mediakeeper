@@ -17,7 +17,7 @@ const read = (locale, type, payload) => {
   return labelForNotification({ type, payload }, t)
 }
 
-describe('the lines of the account family', () => {
+describe('the lines of the bell', () => {
   it.each([
     ['new_device_sign_in', { device: 'Firefox · Linux' }, 'Firefox · Linux'],
     ['new_device_sign_in', { device: null }, 'non reconnu'],
@@ -25,6 +25,9 @@ describe('the lines of the account family', () => {
     ['password_changed', {}, 'mot de passe'],
     ['display_name_reset', {}, 'pseudo'],
     ['access_ending', { ends_at: '2026-01-31T12:00:00Z', days_left: 7 }, '2026'],
+    ['maintenance_started', {}, 'maintenance'],
+    ['news_published', { title: 'Test news' }, 'Test news'],
+    ['portal_version_released', { version: '1.2.3' }, '1.2.3'],
   ])('%s reads in both languages, with its own icon', (type, payload, words) => {
     const line = read('fr', type, payload)
 

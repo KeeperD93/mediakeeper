@@ -1,5 +1,5 @@
 import { NOTIF_TYPE } from '@/constants/notifications'
-import { PORTAL_CATEGORY, PORTAL_TAB } from '@/constants/portal'
+import { PORTAL_CATEGORY, PORTAL_OVERLAY, PORTAL_TAB } from '@/constants/portal'
 
 const mediaPage = p =>
   p.tmdb_id && p.media_type
@@ -43,6 +43,14 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.PASSWORD_CHANGED]: accountTab,
   [NOTIF_TYPE.ACCESS_ENDING]: accountTab,
   [NOTIF_TYPE.DISPLAY_NAME_RESET]: settingsTab('identity'),
+  // Read once the portal is back.
+  [NOTIF_TYPE.MAINTENANCE_STARTED]: () => ({ name: PORTAL_TAB.HOME }),
+  // The news have no page: today's digest holds them.
+  [NOTIF_TYPE.NEWS_PUBLISHED]: () => ({
+    name: PORTAL_TAB.HOME,
+    query: { open: PORTAL_OVERLAY.DIGEST },
+  }),
+  [NOTIF_TYPE.PORTAL_VERSION]: () => ({ name: PORTAL_TAB.CHANGELOG }),
   [NOTIF_TYPE.EVENT_ROOM_OPEN]: p =>
     p.event_id ? { name: PORTAL_TAB.ROOM, params: { id: p.event_id } } : null,
 })

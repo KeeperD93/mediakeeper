@@ -47,6 +47,12 @@ def _version_key(version: str) -> tuple[int, int, int, int, int] | None:
     return int(major), int(minor), int(patch), _STAGE_RANK[stage], int(number)
 
 
+def is_newer_version(version: str, than: str) -> bool:
+    """Whether ``version`` comes after ``than``; false when either cannot be read."""
+    key, known = _version_key(version), _version_key(than)
+    return key is not None and known is not None and key > known
+
+
 def _is_stable(key: tuple[int, int, int, int, int]) -> bool:
     return key[3] == _STABLE_RANK
 

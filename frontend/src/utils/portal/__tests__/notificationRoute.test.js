@@ -17,6 +17,13 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.PASSWORD_CHANGED, {}, account],
     [NOTIF_TYPE.ACCESS_ENDING, { ends_at: '2026-01-31T12:00:00Z' }, account],
     [NOTIF_TYPE.DISPLAY_NAME_RESET, {}, { name: 'portal-settings', hash: '#identity' }],
+    [NOTIF_TYPE.MAINTENANCE_STARTED, {}, { name: 'portal-home' }],
+    [
+      NOTIF_TYPE.NEWS_PUBLISHED,
+      { news_id: 4, title: 'Test news' },
+      { name: 'portal-home', query: { open: 'digest' } },
+    ],
+    [NOTIF_TYPE.PORTAL_VERSION, { version: '1.2.3' }, { name: 'portal-changelog' }],
   ])('%s leads to its page', (type, payload, route) => {
     expect(routeForNotification({ type, payload })).toEqual(route)
   })

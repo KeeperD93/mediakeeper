@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Final
 
 __all__ = [
+    "ANNOUNCED_VERSION_SETTING",
     "FAMILY_ACCOUNT",
     "FAMILY_LIBRARY",
     "FAMILY_LISTS",
@@ -43,8 +44,11 @@ __all__ = [
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
     "NOTIF_LIST_ITEM_AVAILABLE",
+    "NOTIF_MAINTENANCE_STARTED",
+    "NOTIF_NEWS_PUBLISHED",
     "NOTIF_NEW_DEVICE",
     "NOTIF_PASSWORD_CHANGED",
+    "NOTIF_PORTAL_VERSION",
     "NOTIF_REQUEST_APPROVED",
     "NOTIF_REQUEST_AVAILABLE",
     "NOTIF_REQUEST_REJECTED",
@@ -90,6 +94,9 @@ NOTIF_SIGN_IN_REFUSED: Final[str] = "sign_in_refused"
 NOTIF_PASSWORD_CHANGED: Final[str] = "password_changed"  # noqa: S105 -- notification slug, not a credential value
 NOTIF_DISPLAY_NAME_RESET: Final[str] = "display_name_reset"
 NOTIF_ACCESS_ENDING: Final[str] = "access_ending"
+NOTIF_MAINTENANCE_STARTED: Final[str] = "maintenance_started"
+NOTIF_NEWS_PUBLISHED: Final[str] = "news_published"
+NOTIF_PORTAL_VERSION: Final[str] = "portal_version_released"
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
 # that never sent one: the first pass takes the month then closing as done, so
@@ -101,6 +108,11 @@ LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 # the first pass sets the mark and says nothing, so a fresh install does not
 # pour its whole library into every bell.
 LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
+
+# The last portal version the members were told about. A migration sets it on an
+# instance that already had accounts; empty, the instance is new, and the version
+# it starts on is news to nobody.
+ANNOUNCED_VERSION_SETTING: Final[str] = "portal.announced_version"
 
 # How the settings screen groups its lines, in the order it shows them. Each
 # key has its own label and hint in the locales.
@@ -177,6 +189,9 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_PASSWORD_CHANGED: Situation(FAMILY_ACCOUNT, mandatory=True),
     NOTIF_DISPLAY_NAME_RESET: Situation(FAMILY_ACCOUNT, mandatory=True),
     NOTIF_ACCESS_ENDING: Situation(FAMILY_ACCOUNT, mandatory=True),
+    NOTIF_MAINTENANCE_STARTED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_NEWS_PUBLISHED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_PORTAL_VERSION: Situation(FAMILY_SERVER),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_TICKET_CREATED: Situation(FAMILY_STAFF, staff_only=True),
     NOTIF_CHAT_MESSAGE_REPORTED: Situation(FAMILY_STAFF, staff_only=True),
