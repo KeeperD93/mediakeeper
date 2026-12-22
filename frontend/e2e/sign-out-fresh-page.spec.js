@@ -82,6 +82,40 @@ test('a member who signs in after another finds their own account', async ({ pag
   expect(tracker.unexpected).toEqual([])
 })
 
+test('a sign-out the server did not confirm is said, and works at the next try', async ({
+  page,
+}) => {
+  let restarting = true
+  let signedIn = true
+  await mockApi(page, {
+    overrides: [
+      on('/api/portal/auth/me', route =>
+        signedIn ? jsonResponse({ profile: ALICE, unread_news_count: 0 })(route) : REFUSED(route),
+      ),
+      on('/api/auth/logout', route => {
+        if (restarting) return route.fulfill({ status: 502, contentType: 'text/html', body: '502' })
+        signedIn = false
+        return jsonResponse({ success: true })(route)
+      }),
+      ...portalLayoutHandlers(),
+      ...portalListsHandlers(),
+    ],
+  })
+  await page.goto('/portal/lists')
+  await page.locator('.pt-avatar-trigger').click()
+  await markPage(page)
+
+  await page.locator('.pt-avatar-pop-item--danger').click()
+  await expect(page.locator('.mk-toast-msg')).toHaveText(/has not confirmed the sign-out/)
+  expect(await isSamePage(page)).toBe(true)
+  await page.locator('.pt-avatar-trigger').click()
+  await expect(page.locator('.pt-avatar-pop-name')).toHaveText('Alice')
+
+  restarting = false
+  await page.locator('.pt-avatar-pop-item--danger').click()
+  await expectSignedOut(page)
+})
+
 test('an admin gets a fresh sign-in page too', async ({ page }) => {
   let signedIn = true
   await mockApi(page, {

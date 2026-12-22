@@ -19,7 +19,7 @@ function makeDeps(overrides = {}) {
   return {
     fetchApiResponse: overrides.fetchApiResponse ?? vi.fn(),
     router,
-    logout: overrides.logout ?? vi.fn().mockResolvedValue(undefined),
+    logout: overrides.logout ?? vi.fn().mockResolvedValue(true),
     reload: overrides.reload ?? vi.fn(),
     setInterval: overrides.setInterval ?? vi.fn(() => 1),
     clearInterval: overrides.clearInterval ?? vi.fn(),
@@ -106,7 +106,7 @@ describe('useBackendHealth', () => {
       .mockResolvedValueOnce({ ok: false })
       .mockResolvedValueOnce(jsonResponse({ status: 'ok', boot_id: 'BBB' }))
 
-    const logout = vi.fn().mockResolvedValue(undefined)
+    const logout = vi.fn().mockResolvedValue(true)
     const router = makeRouter()
     const reload = vi.fn()
     const deps = makeDeps({ fetchApiResponse, logout, router, reload })
@@ -124,6 +124,22 @@ describe('useBackendHealth', () => {
     expect(sessionStorage.getItem(STORAGE_KEYS.APP_UPDATED)).toBe('1')
     expect(reload).not.toHaveBeenCalled()
     expect(h.backendDown.value).toBe(false)
+  })
+
+  it('loads the new version in place when the logout is not confirmed', async () => {
+    const fetchApiResponse = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', boot_id: 'AAA' }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', boot_id: 'BBB' }))
+    const deps = makeDeps({ fetchApiResponse, logout: vi.fn().mockResolvedValue(false) })
+    const h = useBackendHealth(deps)
+
+    await h.tick()
+    await h.tick()
+
+    expect(deps.reload).toHaveBeenCalledTimes(1)
+    expect(deps.router.push).not.toHaveBeenCalled()
+    expect(sessionStorage).toHaveLength(0)
   })
 
   it('falls back to reload when the response carries no boot_id (legacy backend)', async () => {

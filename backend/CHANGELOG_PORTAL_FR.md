@@ -106,6 +106,7 @@ utilisateurs.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — la nouvelle version s'affiche dès le prochain chargement de la page.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
+- Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

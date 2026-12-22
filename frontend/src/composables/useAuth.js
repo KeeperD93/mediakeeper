@@ -95,17 +95,22 @@ export function useAuth() {
   }
 
   /**
-   * Logout
+   * Logout. True once the server has confirmed it. Until then the session may still be
+   * open: nothing changes here, so nobody leaves the device thinking otherwise.
    */
   async function logout() {
     try {
-      await fetchApiResponse('/api/auth/logout', {
+      const res = await fetchApiResponse('/api/auth/logout', {
         method: 'POST',
         retryOn401: false,
         redirectOn401: false,
       })
-    } catch {
-      /* ignore */
+      // A proxy page sent in the server's place is not JSON, and confirms nothing.
+      const data = await res.json()
+      if (!data.success) throw new Error(extractDetailCode(data, `http_${res.status}`))
+    } catch (e) {
+      console.error('[useAuth.logout]', e)
+      return false
     }
     try {
       sessionStorage.setItem(STORAGE_KEYS.JUST_LOGGED_OUT, '1')
@@ -119,6 +124,7 @@ export function useAuth() {
     // already clears rq_token server-side, but the composable keeps
     // a module-scoped ref that survives page transitions.
     usePortalAuth().clearPortalAuth()
+    return true
   }
 
   /**

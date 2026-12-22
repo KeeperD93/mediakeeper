@@ -85,6 +85,7 @@ This section intentionally has no date so it is not shown to users.
 - Updates — the new version shows on the next page load.
 - Password — a refused change says which rule is not met.
 - Browser's Back — an account's page no longer returns once it is signed out.
+- Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

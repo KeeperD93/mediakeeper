@@ -443,6 +443,7 @@
     "reconnecting": "Reconnexion au serveur…",
     "officialSite": "Site officiel",
     "justLoggedOut": "Vous avez été déconnecté.",
+    "logoutFailed": "Déconnexion non confirmée par le serveur. Réessayez avant de laisser cet appareil.",
     "sessionExpired": "Session expirée, veuillez vous reconnecter.",
     "errors": {
       "failed": "Connexion impossible pour le moment. Réessayez.",

@@ -28,10 +28,10 @@ export function useBackendHealth({
   async function handleRebuilt() {
     backendDown.value = false
     knownBootId = null
-    try {
-      await logout()
-    } catch {
-      /* ignore — UI redirect is the priority */
+    // Not confirmed: the session stands, and the new version loads in place.
+    if (!(await logout())) {
+      reload()
+      return
     }
     try {
       // Said on the sign-in page: a full load takes this one's toasts away.

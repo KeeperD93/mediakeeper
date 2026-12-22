@@ -443,6 +443,7 @@
     "reconnecting": "Reconnecting to server…",
     "officialSite": "Official website",
     "justLoggedOut": "You have been signed out.",
+    "logoutFailed": "The server has not confirmed the sign-out. Try again before leaving this device.",
     "sessionExpired": "Session expired, please log in again.",
     "errors": {
       "failed": "Couldn't sign in right now. Please try again.",
