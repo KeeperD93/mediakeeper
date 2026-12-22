@@ -140,33 +140,27 @@ async def send_test_notification(
         # attempted, and the caller reads the same "nobody reached" as a failure.
         return {"reached": 0, "gone": 0}
 
-    # Read the columns before any delete below: the rows must not be touched
-    # again once one of them is gone.
+    # Read the columns before the rows are written to below.
     boxes = [(d.endpoint, d.p256dh, d.auth) for d in devices]
     payload = push.message_for(push.TEST, locale, url="/portal")
+    # Ends the read transaction, hence hands the connection back: the sends
+    # last as long as the slowest device, and must not keep it meanwhile.
+    await db.commit()
 
-    # Sent side by side: one slow push service would otherwise hold the request
-    # for its own timeout, once per device the person owns.
-    outcomes = await asyncio.gather(
-        *(
-            push.send_to_device(
+    async def send(endpoint: str, p256dh: str, auth: str) -> str:
+        async with push.place_for(user.id):
+            return await push.send_to_device(
                 endpoint, p256dh=p256dh, auth=auth, payload=payload, keys=keys
             )
-            for endpoint, p256dh, auth in boxes
-        )
-    )
 
-    reached = 0
-    gone = 0
-    # The rows are touched here, one at a time: a session is not concurrent.
-    for (endpoint, _p256dh, _auth), outcome in zip(boxes, outcomes, strict=True):
-        if outcome == SENT:
-            reached += 1
-        elif outcome == GONE:
-            await push.drop_gone_device(db, endpoint=endpoint)
-            gone += 1
+    # Side by side, so that one slow push service does not hold up the others. A
+    # device set aside is tried too: taking a test is what brings it back.
+    outcomes = await asyncio.gather(*(send(*box) for box in boxes))
+    await push.record_outcomes(
+        db, [(box[0], outcome) for box, outcome in zip(boxes, outcomes, strict=True)],
+    )
     await db.commit()
-    return {"reached": reached, "gone": gone}
+    return {"reached": outcomes.count(SENT), "gone": outcomes.count(GONE)}
 
 
 @router.get("/devices")

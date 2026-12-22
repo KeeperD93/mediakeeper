@@ -79,6 +79,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
+import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
 import PortalNav from './PortalNav.vue'
 import PortalBottomNav from './PortalBottomNav.vue'
 import HomeFab from './HomeFab.vue'
@@ -89,7 +90,7 @@ import PortalDailyDigestOverlay from './PortalDailyDigestOverlay.vue'
 import PortalHelpOverlay from './PortalHelpOverlay.vue'
 import PortalOnboardingWizard from './wizard/PortalOnboardingWizard.vue'
 import { USER_ROLE } from '@/constants/auth'
-import { PORTAL_TAB } from '@/constants/portal'
+import { PORTAL_OVERLAY, PORTAL_TAB } from '@/constants/portal'
 import { WIZARD_MODE } from '@/constants/portalOnboarding'
 
 const route = useRoute()
@@ -136,6 +137,7 @@ const helpOpen = ref(false)
 function onOpenDailyDigest() {
   dailyDigestOpen.value = true
 }
+useOpenFromUrl(PORTAL_OVERLAY.DIGEST, onOpenDailyDigest)
 
 function onDigestClose() {
   dailyDigestOpen.value = false

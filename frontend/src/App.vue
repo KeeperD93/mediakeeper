@@ -100,7 +100,7 @@ import reconnectLogo from '@/assets/icons/mk-logo-96.png?inline'
 
 import '@/assets/styles/app-shell.css'
 
-const { toasts, removeToast, showToast } = useToast()
+const { toasts, removeToast } = useToast()
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -110,8 +110,6 @@ const { backendDown, start, stop } = useBackendHealth({
   fetchApiResponse,
   router,
   logout,
-  showToast,
-  t,
 })
 
 function syncDocumentTitle() {

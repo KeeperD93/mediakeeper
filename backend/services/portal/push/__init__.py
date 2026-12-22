@@ -1,8 +1,9 @@
 """Push delivery — the instance's keys, the encryption, the rows, and one send.
 
 Modules group the chain by responsibility: ``_crypto`` holds the two standards,
-``_keys`` the instance's pair, ``_store`` the rows, ``_messages`` the wordings,
-``_send`` the request itself, ``_dispatch`` the bell's own graft point.
+``_keys`` the instance's pair, ``_store`` the rows, ``_wordings`` what is said,
+``_messages`` one message made from it, ``_send`` the request itself, ``_lanes``
+how many of them run at once, ``_dispatch`` the bell's own graft point.
 """
 from services.portal.push._crypto import (
     InvalidSubscription,
@@ -15,14 +16,16 @@ from services.portal.push._crypto import (
 )
 from services.portal.push._dispatch import queue_for_devices, ready_keys
 from services.portal.push._keys import VapidKeys, ensure_keys, read_keys
+from services.portal.push._label import device_label
+from services.portal.push._lanes import place_for
 from services.portal.push._messages import TEST, message_for
 from services.portal.push._send import send_to_device
 from services.portal.push._store import (
     devices_of,
-    drop_gone_device,
     fleet_overview,
     forget_device,
     forget_device_by_id,
+    record_outcomes,
     save_device,
 )
 
@@ -32,8 +35,8 @@ __all__ = [
     "VapidKeys",
     "b64url_decode",
     "b64url_encode",
+    "device_label",
     "devices_of",
-    "drop_gone_device",
     "encrypt_payload",
     "ensure_keys",
     "fleet_overview",
@@ -41,9 +44,11 @@ __all__ = [
     "forget_device_by_id",
     "generate_key_pair",
     "message_for",
+    "place_for",
     "queue_for_devices",
     "read_keys",
     "ready_keys",
+    "record_outcomes",
     "save_device",
     "seal",
     "send_to_device",

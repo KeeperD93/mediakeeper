@@ -20,12 +20,15 @@ utilisateurs.
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
+- Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
+- Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
+- Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
 - Aide — articles de départ aussi en anglais.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
-- Notifications — une demande devenue disponible prévient aussi ton téléphone, portail fermé.
+- Notifications — sur ton téléphone aussi, portail fermé : demande disponible, progression, bibliothèque, compte, serveur, chat.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 
@@ -54,6 +57,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
+- Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
 - Badges épinglés — deux épinglages rapprochés ne s'écrasent plus.
@@ -86,6 +90,7 @@ utilisateurs.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
+- Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
@@ -101,6 +106,16 @@ utilisateurs.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
+- Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
+- Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
+- Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
+- Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
+- Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
+- Application installée — hors connexion, elle garde la dernière version ouverte.
+- Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

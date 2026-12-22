@@ -46,15 +46,15 @@ export function useStatsTools() {
       const fd = new FormData()
       fd.append('file', file)
       const res = await apiFetch('/api/stats/import/jellystats', { method: 'POST', body: fd })
-      const d = res && (await res.json())
-      importStatus.value = d && {
+      const d = await res.json()
+      importStatus.value = {
         type: TOAST_TYPE.OK,
         text: t('stats.importResult', {
           imported: t('stats.playsImported', d.playback_imported),
           skipped: t('stats.duplicatesIgnored', d.playback_skipped),
         }),
       }
-      if (d) loadTotals()
+      loadTotals()
     } catch (e) {
       importStatus.value = errStatus(
         failure('importJellystats', e, 'common.apiError.import_failed'),
@@ -74,11 +74,11 @@ export function useStatsTools() {
     purgeStatus.value = { type: TOAST_TYPE.INFO, text: t('stats.purging') }
     try {
       const d = await apiPost('/api/stats/import/jellystats/purge')
-      purgeStatus.value = d && {
+      purgeStatus.value = {
         type: TOAST_TYPE.OK,
         text: t('stats.playsPurged', d.total_purged),
       }
-      if (d) loadTotals()
+      loadTotals()
     } catch (e) {
       purgeStatus.value = errStatus(failure('purgeJellystats', e, 'common.apiError.deleteFailed'))
     }
@@ -91,7 +91,7 @@ export function useStatsTools() {
     repairError.value = ''
     try {
       const d = await apiPost('/api/stats/migrate/library-names')
-      if (d?.error) repairError.value = t(REPAIR_ERROR_KEYS[d.error] || 'common.error')
+      if (d.error) repairError.value = t(REPAIR_ERROR_KEYS[d.error] || 'common.error')
       else repairResult.value = d
     } catch (e) {
       console.error('[useStatsTools.repairLibraryNames]', e)
@@ -102,10 +102,8 @@ export function useStatsTools() {
   }
 
   // One line of feedback for a finished episode-genre repair: the server's own
-  // reason, or how many rows were filled in. No answer at all means the session
-  // expired and a redirect follows, so the "running" line is dropped.
+  // reason, or how many rows were filled in.
   function genresOutcome(d) {
-    if (!d) return null
     if (d.error) {
       return { type: TOAST_TYPE.ERR, text: t(REPAIR_ERROR_KEYS[d.error] || 'common.error') }
     }

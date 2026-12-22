@@ -14,6 +14,7 @@ from ._paths import (  # noqa: F401 -- cross-module re-exports consumed by api/m
     _validate_name,
     _validate_path,
 )
+from ._scratch import clear_interrupted_copies
 from .categories import MEDIA_FOLDERS, get_categories, load_categories, save_categories
 from .files import count_files, list_files
 from .move import (
@@ -47,6 +48,7 @@ __all__ = [
     "build_season_folder_name",
     "build_series_folder_name",
     "check_move_conflicts",
+    "clear_interrupted_copies",
     "count_files",
     "create_folders_batch",
     "delete_file",

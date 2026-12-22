@@ -217,6 +217,7 @@ def _log_deployment_mode() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application startup / shutdown."""
+    from services.media_manager import clear_interrupted_copies
     from services.subtitle_sources.opensubtitles_source import OpenSubtitlesSource
     from services.subtitle_sources.registry import register_source
 
@@ -244,6 +245,7 @@ async def lifespan(app: FastAPI):
     rotate_logs_if_needed()
     await apply_runtime_settings()
     await prime_watchlist_cache()
+    await asyncio.to_thread(clear_interrupted_copies)
 
     try:
         from core.database import AsyncSessionLocal

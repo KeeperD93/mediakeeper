@@ -19,3 +19,13 @@ export type SignInError = (typeof SIGN_IN_ERROR)[keyof typeof SIGN_IN_ERROR]
 
 /** Shortest new password the server accepts (`ChangePasswordRequest` in `api/auth/_schemas.py`). */
 export const PASSWORD_MIN_LENGTH = 12
+
+/** Rule a refused new password breaks (codes of the same `ChangePasswordRequest`). */
+export const PASSWORD_RULE_ERRORS: readonly string[] = Object.freeze([
+  'password_too_short',
+  'password_too_long',
+  'password_no_upper',
+  'password_no_digit',
+  'password_no_special',
+  'password_few_unique',
+])

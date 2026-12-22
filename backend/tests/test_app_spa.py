@@ -1,6 +1,7 @@
 """SPA static file containment + 404-fallback routing tests."""
 from __future__ import annotations
 
+import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
@@ -53,6 +54,24 @@ def test_spa_fallback_serves_index_for_client_routes(tmp_path):
     assert resp.headers["content-type"].startswith("text/html")
 
 
+@pytest.mark.parametrize("path", ["/", "/portal/lists", "/index.html"])
+def test_the_app_page_is_checked_for_a_newer_version_each_time(tmp_path, path):
+    """Otherwise a browser reuses its copy after an update, and the files it names are gone."""
+    client = TestClient(_build_spa_app(tmp_path))
+
+    assert client.get(path).headers["cache-control"] == "no-cache"
+
+
+def test_other_files_keep_the_browser_s_own_caching(tmp_path):
+    client = TestClient(_build_spa_app(tmp_path))
+    (tmp_path / "frontend-dist" / "manifest.json").write_text("{}", encoding="utf-8")
+
+    for path in ("/manifest.json", "/assets/app-REALHASH.js"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert "cache-control" not in resp.headers
+
+
 def test_spa_fallback_keeps_json_404_for_api_miss(tmp_path):
     """An unmatched /api/* path must stay a JSON 404, never the HTML shell."""
     client = TestClient(_build_spa_app(tmp_path))
@@ -77,11 +96,10 @@ def test_spa_fallback_does_not_mask_missing_hashed_asset(tmp_path):
     assert real.status_code == 200
 
 
-def test_register_spa_does_not_shadow_per_route_limits(tmp_path):
+def test_register_spa_adds_no_catch_all_route(tmp_path):
     """The SPA fallback must be a 404 exception handler, NOT a catch-all route:
-    a ``/{full_path:path}`` route would shadow slowapi's per-route limit lookup
-    (the bug this design fixes), making every /api route fall back to the global
-    default limit."""
+    a ``/{full_path:path}`` route would count every page and file against the
+    general rate limit."""
     app = _build_spa_app(tmp_path)
 
     route_paths = {getattr(r, "path", None) for r in app.routes}

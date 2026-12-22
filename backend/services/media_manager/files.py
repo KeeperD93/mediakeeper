@@ -6,10 +6,14 @@ from pathlib import Path
 
 from services.path_config import is_path_within_backup_dir
 
-from ._paths import VIDEO_EXTENSIONS, _ensure_within_media_roots
+from ._io import _REBUILT_BY_THE_SYSTEM, _is_link
+from ._paths import (
+    VIDEO_EXTENSIONS,
+    _ensure_within_media_roots,
+    _entry_within_media_roots,
+)
 from .categories import MEDIA_FOLDERS
 from .naming import format_size
-from .rename import _REBUILT_BY_THE_SYSTEM
 
 logger = logging.getLogger("mediakeeper.media_manager.files")
 
@@ -110,9 +114,11 @@ def _count_files(paths: list[str]) -> dict:
     files = hidden = 0
     unreadable: list[object] = []
     for path in paths:
-        folder = _ensure_within_media_roots(path)
+        folder = _entry_within_media_roots(path)
         if folder is None:
             unreadable.append(path)
+            continue
+        if _is_link(folder):  # deleted alone: what it leads to stays
             continue
         for root, dirs, names in os.walk(folder, onerror=unreadable.append):
             dirs[:] = [d for d in dirs if d not in _REBUILT_BY_THE_SYSTEM]

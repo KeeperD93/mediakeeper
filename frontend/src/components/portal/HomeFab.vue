@@ -90,8 +90,10 @@
 import { ref, computed, onMounted, onBeforeUnmount, useId } from 'vue'
 import ChatPanel from './ChatPanel.vue'
 import EventCreateModal from './EventCreateModal.vue'
+import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { PORTAL_OVERLAY } from '@/constants/portal'
 import { CalendarPlus, Dices, MessageSquare, Plus } from 'lucide-vue-next'
 
 defineEmits(['open-surprise'])
@@ -107,15 +109,20 @@ const subId = useId()
 const chatAllowed = computed(() => profile.value?.chat_enabled !== false)
 const showMainBadge = computed(() => !open.value && chatAllowed.value && unreadCount.value > 0)
 
-function onChat() {
+function openChat() {
   if (!chatAllowed.value) return
-  chatOpen.value = !chatOpen.value
-  if (chatOpen.value) markRead()
-  open.value = false
+  chatOpen.value = true
+  markRead()
 }
 function closeChat() {
   chatOpen.value = false
 }
+function onChat() {
+  if (chatOpen.value) closeChat()
+  else openChat()
+  open.value = false
+}
+useOpenFromUrl(PORTAL_OVERLAY.CHAT, openChat)
 
 // Close the FAB menu when clicking anywhere outside the cluster.
 function onClickOutside(e) {

@@ -91,6 +91,51 @@ async def test_a_notification_rolled_back_never_leaves(db_session, reader):
     deliver.assert_not_called()
 
 
+def _sent(deliver) -> list[int]:
+    return [q.payload["request_id"] for call in deliver.call_args_list for q in call.args[0]]
+
+
+@pytest.mark.asyncio
+async def test_a_savepoint_released_sends_nothing_before_the_transaction_lands(db_session, reader):
+    reader_id = reader.id
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        async with db_session.begin_nested():
+            await bell.create(db_session, reader_id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+            async with db_session.begin_nested():
+                pass
+        deliver.assert_not_called()
+        await db_session.rollback()
+        await db_session.commit()
+        deliver.assert_not_called()
+
+        async with db_session.begin_nested():
+            await bell.create(db_session, reader_id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+        await db_session.commit()
+
+    assert _sent(deliver) == [7]
+
+
+@pytest.mark.asyncio
+async def test_a_savepoint_undone_takes_back_its_own_notifications_only(db_session, reader):
+    async def tell(request_id: int) -> None:
+        payload = BELL_PAYLOAD | {"request_id": request_id}
+        await bell.create(db_session, reader.id, NOTIF_REQUEST_AVAILABLE, payload)
+
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        await tell(1)
+        with pytest.raises(RuntimeError):
+            async with db_session.begin_nested():
+                await tell(2)
+                async with db_session.begin_nested():
+                    await tell(3)
+                raise RuntimeError("synthetic failure")
+        async with db_session.begin_nested():
+            await tell(4)
+        await db_session.commit()
+
+    assert _sent(deliver) == [1, 4]
+
+
 @pytest.mark.asyncio
 async def test_a_type_no_device_is_told_about_queues_nothing(db_session, reader):
     with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
@@ -211,7 +256,7 @@ async def test_the_message_is_written_in_the_reader_s_own_language(
 async def test_a_send_that_breaks_leaves_the_next_reader_served(
     db_session, reader, make_user, monkeypatch
 ):
-    """One reader's failure takes neither the batch nor its own writes along."""
+    """A fault of ours on one send takes neither the batch nor its records along."""
     bob = await make_user("bob", role="user")
     db_session.add(PushSubscription(
         user_id=bob.id, endpoint=THIRD_ENDPOINT, p256dh=P256DH, auth=AUTH,
@@ -219,19 +264,16 @@ async def test_a_send_that_breaks_leaves_the_next_reader_served(
     ))
     await db_session.commit()
     monkeypatch.setattr(_dispatch, "AsyncSessionLocal", _factory(db_session))
-    send = AsyncMock(side_effect=[SENT, GONE, SENT])
+    send = AsyncMock(side_effect=[RuntimeError("unreadable key"), GONE, SENT])
     monkeypatch.setattr(_dispatch, "send_to_device", send)
-    # Breaks for the first reader only, once its gone device was already dropped.
-    monkeypatch.setattr(_dispatch, "stamp_reached", AsyncMock(side_effect=[RuntimeError("db"), None]))
 
     await _dispatch._deliver([
         _dispatch._Queued(user_id=reader.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD),
         _dispatch._Queued(user_id=bob.id, kind=NOTIF_REQUEST_AVAILABLE, payload=BELL_PAYLOAD),
     ])
 
-    # The second reader was served all the same...
     assert send.await_count == 3
-    # ... and the first reader's dropped device came back with the rollback.
-    assert {d.endpoint for d in await _devices(db_session)} == {
-        ENDPOINT, OTHER_ENDPOINT, THIRD_ENDPOINT,
-    }
+    # What the others came to is written down, and nothing about the broken one.
+    first, second = await _devices(db_session)
+    assert (first.endpoint, first.last_error_at) == (ENDPOINT, None)
+    assert second.endpoint == THIRD_ENDPOINT

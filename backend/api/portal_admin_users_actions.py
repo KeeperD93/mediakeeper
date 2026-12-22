@@ -281,7 +281,7 @@ async def post_notify(
 
 
 @router.post("/{profile_id}/reset-password")
-@limiter.limit("3/minute", key_func=ip_key)
+@limiter.shared_limit("3/minute", scope="reset-password", key_func=ip_key)
 async def post_reset_password(
     profile_id: int,
     request: Request,

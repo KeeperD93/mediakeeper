@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
+from constants.notifications import ANNOUNCEMENT_MARKS
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
@@ -20,8 +21,9 @@ logger = logging.getLogger("mediakeeper.backup")
 
 ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 
-# Not the configuration a backup carries: an old announcement date would announce
-# already announced media again, an old retention would delete what today's one keeps.
+# Not the configuration a backup carries: an old announcement date, or an older mark of
+# what the members were told, would announce it all again; an old retention would delete
+# what today's one keeps.
 # The pause days and the last sign of life go with the watch history, which stays.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
@@ -33,6 +35,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "setup.onboarding_done",
     "subtitle_auto.last_check",
     "system.last_alive_at",
+    *ANNOUNCEMENT_MARKS,
 })
 
 # Restore never writes the Fernet key automatically: an operator must extract

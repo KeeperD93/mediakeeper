@@ -148,7 +148,6 @@ async function submit() {
   error.value = ''
   try {
     const res = await api.createLocalUser({ ...form })
-    if (!res) return // The session ended: the page is leaving for the sign-in.
     if (res.error) {
       showRefusal(res.error)
       return
