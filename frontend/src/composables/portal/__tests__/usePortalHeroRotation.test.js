@@ -12,6 +12,7 @@ import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 
 import { usePortalHeroRotation } from '@/composables/portal/usePortalHeroRotation'
+import { openWindow } from '@/__tests__/_openWindow'
 
 const HERO_MIN_INTERVAL_MS = 10000
 
@@ -141,6 +142,38 @@ describe('usePortalHeroRotation', () => {
     vi.advanceTimersByTime(HERO_MIN_INTERVAL_MS * 3)
 
     expect(api.heroIndex.value).toBe(0)
+  })
+
+  it('holds no timer behind a window, then starts a full turn once it is closed', async () => {
+    const { api } = makeHost(items)
+    api.startHeroRotation()
+    vi.advanceTimersByTime(HERO_MIN_INTERVAL_MS / 2)
+
+    const close = openWindow()
+    await nextTick()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(HERO_MIN_INTERVAL_MS * 3)
+    expect(api.heroIndex.value).toBe(0)
+
+    close()
+    await nextTick()
+    vi.advanceTimersByTime(HERO_MIN_INTERVAL_MS - 1)
+    expect(api.heroIndex.value).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(api.heroIndex.value).toBe(1)
+  })
+
+  it('waits for the window to close when the banner loads behind it', async () => {
+    const { api } = makeHost(items)
+    const close = openWindow()
+    api.startHeroRotation()
+    vi.advanceTimersByTime(HERO_MIN_INTERVAL_MS * 2)
+    expect(api.heroIndex.value).toBe(0)
+
+    close()
+    await nextTick()
+    vi.advanceTimersByTime(HERO_MIN_INTERVAL_MS)
+    expect(api.heroIndex.value).toBe(1)
   })
 
   it('stops the rotation when the page is left', () => {

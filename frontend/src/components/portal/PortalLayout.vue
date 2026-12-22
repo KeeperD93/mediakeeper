@@ -1,6 +1,9 @@
 <template>
   <a href="#main-content" class="mk-skip-link">{{ $t('common.skipToMain') }}</a>
-  <div class="pt-layout" :class="{ 'pt-layout--bare': isMaintenancePage }">
+  <div
+    class="pt-layout"
+    :class="{ 'pt-layout--bare': isMaintenancePage, 'pt-layout--still': homeBehindWindow }"
+  >
     <PortalNav
       v-if="!isMaintenancePage"
       :active-tab="activeTab"
@@ -80,6 +83,7 @@ import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
 import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
+import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import PortalNav from './PortalNav.vue'
 import PortalBottomNav from './PortalBottomNav.vue'
 import HomeFab from './HomeFab.vue'
@@ -156,6 +160,7 @@ function onOpenHelp() {
 }
 
 const activeTab = computed(() => route.name || PORTAL_TAB.HOME)
+const homeBehindWindow = computed(() => activeTab.value === PORTAL_TAB.HOME && isKeyboardTrapped())
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
 // First-login gate: the whole tour once per account, admins included; else the
 // name alone when an admin reset it (never owed by an admin). Until it is done,
@@ -226,6 +231,14 @@ onMounted(() => {
      and locks the layout. `clip` just clips without creating a scroll
      context — the document keeps scrolling normally. */
   overflow-x: clip;
+}
+/* The home behind a window stops moving: under a blurred backdrop, each change there is
+   blurred again. The windows are out of the layout, theirs go on. `!important`: each
+   `animation` shorthand sets it running again, and the built sheets may put it last. */
+.pt-layout--still :deep(*),
+.pt-layout--still :deep(*::before),
+.pt-layout--still :deep(*::after) {
+  animation-play-state: paused !important;
 }
 .pt-main {
   min-height: calc(100vh - 64px);

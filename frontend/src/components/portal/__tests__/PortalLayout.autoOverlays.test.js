@@ -8,6 +8,7 @@ import PortalNav from '@/components/portal/PortalNav.vue'
 import PortalOnboardingWizard from '@/components/portal/wizard/PortalOnboardingWizard.vue'
 import { USER_ROLE } from '@/constants/auth'
 import { WIZARD_MODE } from '@/constants/portalOnboarding'
+import { openWindow } from '@/__tests__/_openWindow'
 
 const profile = ref(null)
 const ui = ref({})
@@ -212,5 +213,28 @@ describe('PortalLayout.vue, with the real daily digest', () => {
 
     // Fresh: the digest of the hour may still carry the name from before.
     expect(urls()).toEqual([DIGEST_MANUAL])
+  })
+})
+
+describe('PortalLayout.vue, behind a window', () => {
+  const isStill = wrapper => wrapper.get('.pt-layout').classes('pt-layout--still')
+
+  it('holds the home still until the window is closed, and that page only', async () => {
+    const wrapper = await visit(player())
+    expect(isStill(wrapper)).toBe(false)
+
+    const close = openWindow()
+    await nextTick()
+    expect(isStill(wrapper)).toBe(true)
+
+    // Another page plays its entrance once: cut short, it would stay half hidden.
+    route.name = 'portal-leaderboard'
+    await nextTick()
+    expect(isStill(wrapper)).toBe(false)
+
+    route.name = 'portal-home'
+    close()
+    await nextTick()
+    expect(isStill(wrapper)).toBe(false)
   })
 })

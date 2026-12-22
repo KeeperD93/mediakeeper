@@ -1,4 +1,4 @@
-import { watch, nextTick, onBeforeUnmount, type Ref } from 'vue'
+import { watch, nextTick, onBeforeUnmount, shallowReactive, type Ref } from 'vue'
 
 export interface UseFocusTrapOptions {
   active: Ref<boolean>
@@ -20,9 +20,12 @@ const FOCUSABLE_SELECTOR = [
 
 // Open traps, the last opened on top. It alone answers the keyboard: a key pressed
 // in a window opened above another must not act on both.
-const openTraps: Array<(event: KeyboardEvent) => void> = []
+const openTraps = shallowReactive<Array<(event: KeyboardEvent) => void>>([])
 
-/** Whether a window holds the keyboard: a page's own shortcuts wait until it closes. */
+/**
+ * Whether a window holds the keyboard: a page's own shortcuts wait until it closes, and
+ * so does what moves by itself behind it. Reactive: a computed or a watch follows it.
+ */
 export function isKeyboardTrapped(): boolean {
   return openTraps.length > 0
 }
