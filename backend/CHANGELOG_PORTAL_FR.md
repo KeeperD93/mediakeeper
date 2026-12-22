@@ -30,6 +30,7 @@ utilisateurs.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
 - Notifications — choisis ce qui te prévient, dans Paramètres ou à la première connexion.
 - Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
+- Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
@@ -64,6 +65,8 @@ utilisateurs.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
+- Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
+- Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.

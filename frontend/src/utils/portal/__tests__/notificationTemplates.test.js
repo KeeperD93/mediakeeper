@@ -47,4 +47,14 @@ describe('the lines of the bell', () => {
     expect(read('en', type, payload)).not.toBe(line)
     expect(iconComponentForNotification(type)).not.toBe(Bell)
   })
+
+  it.each(['ticket_created', 'ticket_answered', 'ticket_replied', 'ticket_resolved'])(
+    '%s calls it an issue, as the screens do',
+    type => {
+      const payload = { ticket_id: 9, title: 'Test Movie' }
+
+      expect(read('fr', type, payload)).toMatch(/problème.*"Test Movie"/)
+      expect(read('en', type, payload)).toMatch(/issue.*"Test Movie"/)
+    },
+  )
 })

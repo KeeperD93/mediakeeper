@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
 - Notifications — choose what notifies you, in Settings or at your first sign-in.
 - Notifications — signing out stops them on that device; they resume there when you sign back in.
+- Notifications — another account signs in on the device: those of the one before stop there.
 - Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
 - Notifications — coming one after the other, they reach your phone as one.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
@@ -62,6 +63,8 @@ This section intentionally has no date so it is not shown to users.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
+- Issues — one that was deleted no longer stays stuck on "Loading".
+- Bell — from an open issue, it does lead to another one.
 - Issues — ticket dates: colons placed right in English and French.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.

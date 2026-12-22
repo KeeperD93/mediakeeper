@@ -46,15 +46,11 @@ export function usePushDevice() {
   const { apiFetch, apiGet, apiPost, apiDelete } = useApi()
   const { state, request } = useBrowserNotifications()
 
-  // Asked around a sign-in or a sign-out: a refusal must not send to the sign-in page.
-  async function ask(path, options) {
-    const res = await apiFetch(`/api/portal/push/${path}`, { redirectOn401: false, ...options })
-    return res.json()
-  }
-
   /** The public key to subscribe with, the account's mark, and whether a send can work. */
   async function readKey() {
-    const answer = await ask('key')
+    // Asked at a sign-in too: a refusal must not send back to the sign-in page.
+    const res = await apiFetch('/api/portal/push/key', { redirectOn401: false })
+    const answer = await res.json()
     instanceReady.value = Boolean(answer.ready)
     return answer
   }
@@ -136,32 +132,44 @@ export function usePushDevice() {
     }
   }
 
-  /**
-   * Somebody signs out, their session still open: the portal stops sending here, whoever
-   * that was for, and their mark stays for their notifications to start again with them.
-   */
-  async function pause() {
-    const subscription = await currentSubscription()
-    if (!subscription) return
-    const { mark } = await ask('release', {
-      method: 'POST',
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
-    })
-    if (mark) addPausedMark(mark)
-    registered.value = false
+  /** Where this browser's notifications arrive, for a sign-out to stop them. */
+  async function address() {
+    return (await currentSubscription())?.endpoint ?? null
   }
 
-  /** Signed out: the browser lets go of its box as well, and nothing can reach it. */
-  async function letGo() {
+  /**
+   * Signed out, and the portal sends nothing here any more: the browser lets go as well.
+   * The mark of whoever they were for stays, for them to start again with that account.
+   */
+  async function letGo(mark) {
+    if (mark) addPausedMark(mark)
+    registered.value = false
     await (await currentSubscription())?.unsubscribe()
   }
 
-  /** Signed in: their notifications start again where a sign-out of theirs stopped them. */
+  /**
+   * Somebody is signed in: what this browser still got for another account stops, and
+   * their own notifications start again where they had been stopped.
+   */
   async function resume() {
+    await sendAwayTheOneBefore()
     const marks = pausedMarks()
     if (!marks.length || state.value !== NOTIFY_STATE.GRANTED) return
     const { mark } = await readKey()
     if (marks.includes(mark)) await registerCurrentDevice()
+  }
+
+  // Their session ran out here, nobody signed out: the portal alone knows whose box it is.
+  async function sendAwayTheOneBefore() {
+    const endpoint = await address()
+    if (!endpoint) return
+    const res = await apiFetch('/api/portal/push/release', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+      redirectOn401: false,
+    })
+    const { mark } = await res.json()
+    if (mark) await letGo(mark)
   }
 
   async function loadDevices() {
@@ -201,7 +209,7 @@ export function usePushDevice() {
     refresh,
     enable,
     disable,
-    pause,
+    address,
     letGo,
     resume,
     loadDevices,

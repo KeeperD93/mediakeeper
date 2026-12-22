@@ -3516,7 +3516,7 @@
         "publicHint": "Other members can open your profile, and you appear on the leaderboard.",
         "recommended": "Default",
         "private": "Private",
-        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to an event.",
+        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event.",
         "privateXp": "Your experience points keep counting: if you go public again, you get your place on the leaderboard back.",
         "privateChat": "Your username stays visible where you write, in the chat for instance."
       },
@@ -3823,7 +3823,6 @@
         "event_invitation": "Movie night invitation",
         "event_accepted": "Someone accepts your invitation",
         "event_declined": "Someone declines your invitation",
-        "event_modified": "A movie night changes its date or title",
         "event_cancelled": "A movie night is cancelled",
         "event_removed": "You are taken off a movie night",
         "event_room_open": "Your movie night starts in 15 minutes",
@@ -3890,10 +3889,10 @@
         "requestAvailable": "\"{title}\" is now available on Emby!",
         "requestRejected": "Your request \"{title}\" has been rejected",
         "requestRejectedReason": "Your request \"{title}\" has been rejected. Reason: {reason}",
-        "ticketCreated": "New ticket: \"{title}\"",
-        "ticketAnswered": "A member replied to their ticket \"{title}\"",
-        "ticketReplied": "An admin replied to your ticket \"{title}\"",
-        "ticketResolved": "Your ticket \"{title}\" has been resolved",
+        "ticketCreated": "New issue: \"{title}\"",
+        "ticketAnswered": "A member replied to their issue \"{title}\"",
+        "ticketReplied": "An admin replied to your issue \"{title}\"",
+        "ticketResolved": "Your issue \"{title}\" has been resolved",
         "chatMessageReported": "Message reported by {from}: \"{excerpt}\"",
         "adminMessage": "Admin message: \"{title}\"",
         "listCopied": "Someone copied one of your lists",
@@ -4102,6 +4101,7 @@
         "showEpisodes": "Show the episodes of {season}"
       },
       "detail": {
+        "loadFailed": "This issue cannot be opened.",
         "openedAt": "Opened on:",
         "updatedAt": "Updated:",
         "changeStatus": "Change status",
@@ -4703,7 +4703,7 @@
         "public": "Public",
         "publicHint": "Visible in the leaderboard and viewable by other users.",
         "private": "Private",
-        "privateHint": "Hidden from the leaderboard, profile not viewable, and not invitable to events.",
+        "privateHint": "Hidden from the leaderboard, profile not viewable, and not invitable to private events.",
         "publicLocked": "Visibility forced by an administrator."
       },
       "account": {

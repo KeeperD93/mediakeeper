@@ -21,6 +21,7 @@ from models.portal.push_subscription import PushSubscription
 from models.portal.ticket import Ticket, TicketReply
 from models.user import User
 from services.portal import notifications as notifs
+from services.portal.notification_prefs import save_choices
 from services.portal.push import _dispatch, ensure_keys
 from services.portal.tickets import add_reply, create_ticket, update_ticket_status
 from services.settings._kv import set_settings_map
@@ -59,6 +60,21 @@ async def _bell_of(db, user_id: int) -> list[tuple[str, int]]:
         .where(MKNotification.user_id == user_id).order_by(MKNotification.id)
     )
     return [(row.type, row.payload["ticket_id"]) for row in rows]
+
+
+async def _age(db, kind: str) -> None:
+    """What was told is no longer fresh."""
+    long_ago = datetime.now(UTC) - timedelta(seconds=TICKET_NEWS_WINDOW_SECONDS + 5)
+    await db.execute(
+        update(MKNotification).where(MKNotification.type == kind).values(created_at=long_ago)
+    )
+
+
+async def _titles(send, running) -> list[str]:
+    """What the phone rang for, once everything left running is over."""
+    for left in running:
+        await left
+    return [call.kwargs["payload"]["title"] for call in send.await_args_list]
 
 
 @pytest.mark.asyncio
@@ -121,14 +137,77 @@ async def test_an_answer_and_its_settling_at_once_make_one_line(
 
 
 @pytest.mark.asyncio
+async def test_an_answer_after_the_member_read_that_it_is_settled_is_told(
+    db_session, people, ticket, phone
+):
+    send, running = phone
+    await update_ticket_status(db_session, ticket, "resolved")
+    await notifs.mark_all_read(db_session, people["alice"])
+    await db_session.commit()
+
+    await _answer(db_session, ticket, people)
+
+    assert await _bell_of(db_session, people["alice"]) == [
+        (NOTIF_TICKET_RESOLVED, ticket), (NOTIF_TICKET_REPLIED, ticket),
+    ]
+    assert await _titles(send, running) == ["Une réponse à votre problème"]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_already_read_is_not_taken_back(db_session, people, ticket):
+    await _answer(db_session, ticket, people)
+    await notifs.mark_all_read(db_session, people["alice"])
+
+    await update_ticket_status(db_session, ticket, "resolved")
+
+    assert await _bell_of(db_session, people["alice"]) == [
+        (NOTIF_TICKET_REPLIED, ticket), (NOTIF_TICKET_RESOLVED, ticket),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_settled_by_mistake_then_answered_the_member_hears_the_answer_alone(
+    db_session, people, ticket, phone
+):
+    send, running = phone
+    await update_ticket_status(db_session, ticket, "resolved")
+    # A later line, or SQLite would give the number of the one taken back to the next.
+    await notifs.create(db_session, people["owner"], NOTIF_TICKET_CREATED, {"ticket_id": 0})
+    await update_ticket_status(db_session, ticket, "in_progress")
+    assert await _bell_of(db_session, people["alice"]) == []
+
+    await _answer(db_session, ticket, people)
+
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)]
+    assert await _titles(send, running) == ["Une réponse à votre problème"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("steps", [("resolved", "closed"), ("closed", "resolved")])
+async def test_a_ticket_settled_twice_over_is_told_once(db_session, people, ticket, phone, steps):
+    send, running = phone
+    for step in steps:
+        await update_ticket_status(db_session, ticket, step)
+
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_RESOLVED, ticket)]
+    assert await _titles(send, running) == ["Votre problème est traité"]
+
+
+@pytest.mark.asyncio
+async def test_what_a_member_was_told_a_while_ago_stays_on_their_bell(db_session, people, ticket):
+    await update_ticket_status(db_session, ticket, "resolved")
+    await _age(db_session, NOTIF_TICKET_RESOLVED)
+
+    await update_ticket_status(db_session, ticket, "in_progress")
+
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_RESOLVED, ticket)]
+
+
+@pytest.mark.asyncio
 async def test_an_older_answer_and_that_of_another_ticket_stay(db_session, people, ticket):
     other = (await create_ticket(db_session, people["alice"], BROKEN))["id"]
     await _answer(db_session, ticket, people)
-    long_ago = datetime.now(UTC) - timedelta(seconds=TICKET_NEWS_WINDOW_SECONDS + 5)
-    await db_session.execute(
-        update(MKNotification)
-        .where(MKNotification.type == NOTIF_TICKET_REPLIED).values(created_at=long_ago)
-    )
+    await _age(db_session, NOTIF_TICKET_REPLIED)
     await _answer(db_session, other, people)
 
     await update_ticket_status(db_session, ticket, "resolved")
@@ -218,11 +297,20 @@ async def test_the_phone_gets_one_message_for_both(
     if settled:
         await update_ticket_status(db_session, ticket, "resolved")
 
-    for left in running:
-        await left
-
-    assert [call.kwargs["payload"]["title"] for call in send.await_args_list] == titles
+    assert await _titles(send, running) == titles
     assert send.await_args.kwargs["payload"]["url"] == f"/portal/tickets/{ticket}"
+
+
+@pytest.mark.asyncio
+async def test_what_its_reader_turned_off_meanwhile_does_not_ring(
+    db_session, people, ticket, phone
+):
+    send, running = phone
+    await _answer(db_session, ticket, people)
+    await save_choices(db_session, people["alice"], {NOTIF_TICKET_REPLIED: False})
+
+    assert await _titles(send, running) == []
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_REPLIED, ticket)]
 
 
 @pytest.mark.asyncio
@@ -234,7 +322,4 @@ async def test_an_answer_read_on_the_bell_meanwhile_does_not_ring(
     await notifs.mark_all_read(db_session, people["alice"])
     await db_session.commit()
 
-    for left in running:
-        await left
-
-    send.assert_not_awaited()
+    assert await _titles(send, running) == []

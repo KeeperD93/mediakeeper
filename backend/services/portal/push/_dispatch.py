@@ -148,8 +148,8 @@ class _Letter:
 
 
 async def _deliver_later(queued: list[_Queued]) -> None:
-    """Send what nothing took the place of meanwhile: the lines still on the bell,
-    and not read there since."""
+    """Send what nothing took the place of meanwhile: the lines still on the bell, and not
+    read there since. Whether their reader turned them off is read as they leave."""
     await asyncio.sleep(TICKET_NEWS_WINDOW_SECONDS)
     async with AsyncSessionLocal() as db:
         unread = await _unread(db, [q.row_id for q in queued])

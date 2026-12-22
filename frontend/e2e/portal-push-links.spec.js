@@ -1,10 +1,10 @@
 // Where a notification of the phone leads when what it is about has no page of its own:
-// the bell opened over the portal, or the window of an event. Fictional viewer, every API
-// call mocked.
+// the bell opened over the portal, or the window of an event; and what is said when it can
+// no longer be opened. Fictional viewer, every API call mocked.
 
 import { test, expect } from '@playwright/test'
 import { jsonResponse } from './_fixtures/api-mocks.js'
-import { mockAuthenticatedPortal } from './_fixtures/portal-auth-mocks.js'
+import { mockAuthenticatedPortal, portalTicketsHandlers } from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 
 const MESSAGE = {
@@ -68,6 +68,17 @@ test('opens the event it names', async ({ page }) => {
   await expect(page.locator('.pt-evd-title')).toHaveText('Test Movie night')
   await expect(page).toHaveURL(/\/portal$/)
   expect(tracker.unexpected).toEqual([])
+})
+
+test('says when the issue can no longer be opened', async ({ page }) => {
+  await arriveOn(page, '/portal/tickets/12', [
+    ...portalTicketsHandlers(),
+    on('/api/portal/tickets/12', { detail: 'ticket_not_found' }, 404),
+  ])
+
+  await expect(page.getByRole('alert')).toHaveText('This issue cannot be opened.')
+  await page.locator('.ptd-back').click()
+  await expect(page).toHaveURL(/\/portal\/tickets$/)
 })
 
 test('says when the event can no longer be opened', async ({ page }) => {

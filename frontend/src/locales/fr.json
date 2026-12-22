@@ -3516,7 +3516,7 @@
         "publicHint": "Les autres membres peuvent ouvrir votre profil, et vous apparaissez dans le classement.",
         "recommended": "Par défaut",
         "private": "Privé",
-        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement.",
+        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement privé.",
         "privateXp": "Vos points d’expérience continuent de compter : si vous repassez en public, vous retrouvez votre place dans le classement.",
         "privateChat": "Votre pseudo reste visible là où vous écrivez, par exemple dans le chat."
       },
@@ -3823,7 +3823,6 @@
         "event_invitation": "Invitation à une soirée ciné",
         "event_accepted": "Quelqu’un accepte votre invitation",
         "event_declined": "Quelqu’un décline votre invitation",
-        "event_modified": "Une soirée change de date ou de titre",
         "event_cancelled": "Une soirée est annulée",
         "event_removed": "On vous retire d’une soirée",
         "event_room_open": "Votre soirée commence dans 15 minutes",
@@ -3890,10 +3889,10 @@
         "requestAvailable": "\"{title}\" est maintenant disponible sur Emby !",
         "requestRejected": "Votre demande \"{title}\" a été refusée",
         "requestRejectedReason": "Votre demande \"{title}\" a été refusée. Motif : {reason}",
-        "ticketCreated": "Nouveau ticket : \"{title}\"",
-        "ticketAnswered": "Un membre a répondu à son ticket \"{title}\"",
-        "ticketReplied": "Un admin a répondu à votre ticket \"{title}\"",
-        "ticketResolved": "Votre ticket \"{title}\" a été résolu",
+        "ticketCreated": "Nouveau problème : \"{title}\"",
+        "ticketAnswered": "Un membre a répondu à son problème \"{title}\"",
+        "ticketReplied": "Un admin a répondu à votre problème \"{title}\"",
+        "ticketResolved": "Votre problème \"{title}\" a été résolu",
         "chatMessageReported": "Message signalé par {from} : \"{excerpt}\"",
         "adminMessage": "Message admin : \"{title}\"",
         "listCopied": "Quelqu'un a copié une de vos listes",
@@ -4102,6 +4101,7 @@
         "showEpisodes": "Afficher les épisodes de {season}"
       },
       "detail": {
+        "loadFailed": "Ce problème ne peut pas être ouvert.",
         "openedAt": "Ouvert le :",
         "updatedAt": "Mise à jour :",
         "changeStatus": "Changer le statut",
@@ -4703,7 +4703,7 @@
         "public": "Public",
         "publicHint": "Visible dans le classement et consultable par les autres utilisateurs.",
         "private": "Privé",
-        "privateHint": "Invisible du classement, profil non consultable, et non invitable aux événements.",
+        "privateHint": "Invisible du classement, profil non consultable, et non invitable aux événements privés.",
         "publicLocked": "Visibilité forcée par un administrateur."
       },
       "account": {

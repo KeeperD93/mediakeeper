@@ -181,6 +181,42 @@ describe('the lines', () => {
     expect(box.element.checked).toBe(false)
     expect(mocks.showToast).toHaveBeenCalledTimes(1)
   })
+
+  it('save the others when one among them is no longer theirs', async () => {
+    const first = heldSave()
+    const wrapper = await list()
+    await boxOf(wrapper, 'genres préférés').setValue(true)
+    await boxOf(wrapper, 'Votre demande est acceptée').setValue(false)
+    await boxOf(wrapper, 'Votre demande est disponible').setValue(false)
+    mocks.apiPatch.mockImplementation(async (_url, { situations }) => {
+      if ('request_available' in situations) throw new Error('invalid_situation')
+    })
+
+    first.ok()
+    await flushPromises()
+
+    expect(patched().slice(2)).toEqual([{ request_approved: false }, { request_available: false }])
+    expect(boxOf(wrapper, 'Votre demande est acceptée').element.checked).toBe(false)
+    expect(boxOf(wrapper, 'Votre demande est disponible').element.checked).toBe(true)
+    expect(mocks.showToast).toHaveBeenCalledTimes(1)
+  })
+
+  it('show a choice still on its way when the list was left meanwhile', async () => {
+    const save = heldSave()
+    const left = await list()
+    await boxOf(left, 'Votre demande est acceptée').setValue(false)
+    left.unmount()
+
+    const back = await list()
+    expect(mocks.apiGet).toHaveBeenCalledTimes(1)
+    const [requests, ...others] = families()
+    requests.situations[0].enabled = false
+    mocks.apiGet.mockResolvedValue({ families: [requests, ...others] })
+    save.ok()
+    await flushPromises()
+
+    expect(boxOf(back, 'Votre demande est acceptée').element.checked).toBe(false)
+  })
 })
 
 it('offers another try when the list cannot be read', async () => {

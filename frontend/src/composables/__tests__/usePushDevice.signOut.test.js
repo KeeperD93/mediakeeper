@@ -16,33 +16,38 @@ const subscribed = () => apiPost.mock.calls.some(([url]) => url.endsWith('/subsc
 beforeEach(resetBench)
 
 describe('signing out', () => {
-  it('has the portal stop, and keeps nothing but the mark it answers', async () => {
+  it('gives the portal the address to stop at, and leaves it as it is until then', async () => {
     const subscription = box()
     browser({ subscription })
-    portal({ released: MARK })
     const push = await load()
 
-    await push.pause()
+    await expect(push.address()).resolves.toBe(BOX.endpoint)
 
-    expect(apiFetch).toHaveBeenCalledWith('/api/portal/push/release', {
-      redirectOn401: false,
-      method: 'POST',
-      body: JSON.stringify({ endpoint: BOX.endpoint }),
-    })
+    // The session stands if the sign-out fails, and its notifications with it.
+    expect(subscription.unsubscribe).not.toHaveBeenCalled()
+    expect(stored()).toBeNull()
+  })
+
+  it('lets go once it is over, and keeps nothing but the mark the portal answered', async () => {
+    const subscription = box()
+    browser({ subscription })
+    portal({ held: true })
+    const push = await load()
+    await push.refresh()
+
+    await push.letGo(MARK)
+
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(push.registered.value).toBe(false)
     expect(stored()).toEqual([MARK])
     expect(localStorage).toHaveLength(1)
-    // The session may stand if the sign-out fails: the browser lets go once it is over.
-    expect(subscription.unsubscribe).not.toHaveBeenCalled()
-    await push.letGo()
-    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1)
   })
 
   it('remembers each account that did, once', async () => {
     browser({ subscription: box() })
     paused('mark-of-bob', MARK)
-    portal({ released: MARK })
 
-    await (await load()).pause()
+    await (await load()).letGo(MARK)
 
     expect(stored()).toEqual(['mark-of-bob', MARK])
   })
@@ -50,19 +55,17 @@ describe('signing out', () => {
   it('remembers nobody when the box was held for nobody', async () => {
     browser({ subscription: box() })
 
-    await (await load()).pause()
+    await (await load()).letGo(null)
 
     expect(stored()).toBeNull()
   })
 
-  it('asks nothing where notifications were never turned on', async () => {
+  it('has no address where notifications were never turned on', async () => {
     browser()
     const push = await load()
 
-    await push.pause()
-    await push.letGo()
-
-    expect(apiFetch).not.toHaveBeenCalled()
+    await expect(push.address()).resolves.toBeNull()
+    await expect(push.letGo(null)).resolves.toBeUndefined()
   })
 })
 
@@ -78,6 +81,36 @@ describe('signing in', () => {
     expect(subscribed()).toBe(true)
     expect(push.registered.value).toBe(true)
     expect(stored()).toEqual(['mark-of-bob'])
+  })
+
+  it('stops those of the account before, and keeps its mark for its return', async () => {
+    const subscription = box()
+    const { pushManager } = browser({ subscription })
+    portal({ released: 'mark-of-bob' })
+    const push = await load()
+
+    await push.resume()
+
+    expect(apiFetch).toHaveBeenCalledWith('/api/portal/push/release', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint: BOX.endpoint }),
+      redirectOn401: false,
+    })
+    // What a push service still holds for them must not ring either.
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(stored()).toEqual(['mark-of-bob'])
+    expect(pushManager.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('touches nothing when the box is their own', async () => {
+    const subscription = box()
+    browser({ subscription })
+    const push = await load()
+
+    await push.resume()
+
+    expect(subscription.unsubscribe).not.toHaveBeenCalled()
+    expect(stored()).toBeNull()
   })
 
   it('leaves another account to turn them on itself', async () => {

@@ -241,6 +241,11 @@
 }
 
 @container dd (min-width: 640px) {
+  /* Nothing to touch in this list: closer rows, for the whole welcome to show at once. */
+  .wz-plan li {
+    min-height: 0;
+    padding-block: var(--portal-space-1);
+  }
   .wz-feats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

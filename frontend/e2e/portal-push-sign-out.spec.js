@@ -1,6 +1,6 @@
 // Notifications on a shared device: a sign-out stops them, they start again by themselves
 // for the account that left, another one turns them on itself, and a session that runs out
-// stops nothing. Real pages and sign-ins; the push service and the portal are stand-ins.
+// stops nothing until another account signs in. Real pages and sign-ins; the push service and the portal are stand-ins.
 // Fictional members.
 
 import { test, expect } from '@playwright/test'
@@ -9,6 +9,7 @@ import {
   DEFAULT_VIEWER_PROFILE,
   portalLayoutHandlers,
   portalSettingsHandlers,
+  signInAnswer,
 } from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 import { notificationHandlers } from './_fixtures/portal-notifications.js'
@@ -62,26 +63,30 @@ async function portal(page) {
       on('/api/portal/auth/me', () => ({ profile: profile(), unread_news_count: 0 })),
       on('/api/auth/portal-login', ({ username }) => {
         member = username
-        return { scope: 'portal', profile: profile() }
+        return signInAnswer(profile())
       }),
       {
         name: 'sign-out',
         match: url => url.pathname === '/api/auth/logout',
         handler: route => {
+          const { endpoint } = route.request().postDataJSON()
+          const mark = MARKS[boxes.get(endpoint)] ?? null
+          boxes.delete(endpoint)
           member = null
-          return jsonResponse({ success: true })(route)
+          return jsonResponse({ success: true, mark })(route)
         },
       },
       on('/api/portal/push/key', () => ({ key: KEY, ready: true, mark: MARKS[member] })),
       on('/api/portal/push/held', ({ endpoint }) => ({ held: boxes.get(endpoint) === member })),
+      on('/api/portal/push/release', ({ endpoint }) => {
+        const holder = boxes.get(endpoint)
+        if (!holder || holder === member) return { mark: null }
+        boxes.delete(endpoint)
+        return { mark: MARKS[holder] }
+      }),
       on('/api/portal/push/subscribe', ({ endpoint }) => {
         boxes.set(endpoint, member)
         return { ok: true }
-      }),
-      on('/api/portal/push/release', ({ endpoint }) => {
-        const holder = boxes.get(endpoint)
-        boxes.delete(endpoint)
-        return { mark: MARKS[holder] ?? null }
       }),
       ...portalLayoutHandlers(),
       ...portalSettingsHandlers(),
@@ -90,8 +95,15 @@ async function portal(page) {
     ],
   })
 
+  const askToSignOut = async () => {
+    await page.locator('.pt-avatar-trigger').click()
+    await page.locator('.pt-avatar-pop-item--danger').click()
+  }
+
   return {
     served: () => [...boxes.values()],
+    signedIn: () => member,
+    askToSignOut,
     expire: () => (member = null),
     signIn: async name => {
       await page.locator('input[autocomplete="username"]').fill(name)
@@ -100,8 +112,7 @@ async function portal(page) {
       await expect(page.locator('.pt-avatar-trigger')).toBeVisible()
     },
     signOut: async () => {
-      await page.locator('.pt-avatar-trigger').click()
-      await page.locator('.pt-avatar-pop-item--danger').click()
+      await askToSignOut()
       await page.waitForURL('**/login?logged_out=1')
     },
     openSettings: async () => {
@@ -141,7 +152,24 @@ test('stop when a member signs out, and start again for that member alone', asyn
   await expect(await device.openSettings()).toHaveText(ON)
 })
 
-test('go on when a session runs out, without passing for the next member’s', async ({ page }) => {
+test('stop with the session, in the one request that outlives the page', async ({ page }) => {
+  const device = await portal(page)
+  await page.goto('/login?redirect=/portal')
+  await device.signIn('Alice')
+  const state = await device.openSettings()
+  await page.getByRole('button', { name: 'Turn notifications on' }).click()
+  await expect(state).toHaveText(ON)
+
+  // Closed right after the click, a page sends no second request behind the first.
+  const asked = page.waitForRequest(request => request.method() === 'POST')
+  await device.askToSignOut()
+  expect(new URL((await asked).url()).pathname).toBe('/api/auth/logout')
+
+  await expect.poll(device.signedIn).toBeNull()
+  expect(device.served()).toEqual([])
+})
+
+test('go on when a session runs out, until another member signs in', async ({ page }) => {
   const device = await portal(page)
   await page.goto('/login?redirect=/portal')
   await device.signIn('Alice')
@@ -155,8 +183,16 @@ test('go on when a session runs out, without passing for the next member’s', a
   expect(device.served()).toEqual(['Alice'])
 
   await device.signIn('Bob')
+  await expect.poll(device.served).toEqual([])
   await expect(await device.openSettings()).toHaveText(OFF)
   await page.getByRole('button', { name: 'Turn notifications on' }).click()
   await expect(state).toHaveText(ON)
   expect(device.served()).toEqual(['Bob'])
+
+  // Nobody signed Alice out here: hers start again with her, in place of Bob's.
+  device.expire()
+  await page.goto('/portal/settings')
+  await page.waitForURL('**/login?redirect=**')
+  await device.signIn('Alice')
+  await expect.poll(device.served).toEqual(['Alice'])
 })

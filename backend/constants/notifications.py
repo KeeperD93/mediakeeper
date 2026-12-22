@@ -118,8 +118,9 @@ NOTIF_DUPLICATE_FOUND: Final[str] = "duplicate_found"
 NOTIF_HEALTH_PROBLEM: Final[str] = "health_problem"
 NOTIF_ACCOUNT_EXPIRED: Final[str] = "account_expired"
 
-# An answer to a ticket and its being settled this close together make one
-# notification, the second. So an answer waits that long before it goes to a phone.
+# An answer to a ticket and its being settled this close together make one notification,
+# the second, and a ticket reopened by then was never settled. So both wait that long
+# before they go to a phone.
 TICKET_NEWS_WINDOW_SECONDS: Final[int] = 60
 
 # The month a recap last went out for, as ``YYYY-MM``. Empty on an instance
@@ -206,6 +207,7 @@ class Situation:
 
 
 # Every situation a member can be told about today, in the order they read.
+# NOTIF_EVENT_MODIFIED has no line until a screen lets somebody edit an event.
 SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_APPROVED: Situation(FAMILY_REQUESTS),
     NOTIF_REQUEST_AVAILABLE: Situation(FAMILY_REQUESTS),
@@ -217,7 +219,6 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_EVENT_INVITATION: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_ACCEPTED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_DECLINED: Situation(FAMILY_PARTIES),
-    NOTIF_EVENT_MODIFIED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_CANCELLED: Situation(FAMILY_PARTIES),
     NOTIF_EVENT_REMOVED: Situation(FAMILY_PARTIES),
     # The start is a quarter of an hour away, and they said yes to it.

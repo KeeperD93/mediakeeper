@@ -92,6 +92,7 @@ test.describe('The first-login wizard on a computer', () => {
 
     const welcome = await layout(page)
     expectSame(welcome.panel.height, welcome.designHeight, 'window height')
+    expect(welcome.designHeight, 'never higher than this, whatever a step holds').toBe(800)
     expectSame(welcome.panel.top, welcome.screen - welcome.panel.bottom, 'gap above and below')
     // Only the window's border under the footer.
     expect(welcome.foot.bottom).toBeLessThanOrEqual(welcome.panel.bottom)

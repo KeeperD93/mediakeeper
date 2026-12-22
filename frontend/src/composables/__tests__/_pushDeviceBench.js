@@ -44,7 +44,7 @@ export function browser({ permission = 'granted', subscription = null, worker = 
   return { pushManager, made }
 }
 
-/** What the portal says: its key, whose box this is, who held the one let go of. */
+/** What the portal says: its key, whose box this is, and who it was taken back from. */
 export function portal({
   key = KEY,
   ready = true,

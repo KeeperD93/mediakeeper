@@ -1,7 +1,7 @@
 /**
- * The accounts whose notifications stopped here because somebody signed out, for them to
- * start again when the same account is back. Each one is a mark the server made: the
- * browser cannot tell from it who that was.
+ * The accounts whose notifications stopped here because somebody signed out, or another
+ * account signed in, for them to start again when the same account is back. Each one is a
+ * mark the server made: the browser cannot tell from it who that was.
  */
 import { STORAGE_KEYS } from '@/constants/storage'
 

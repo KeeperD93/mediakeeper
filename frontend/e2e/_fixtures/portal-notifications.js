@@ -24,7 +24,6 @@ export const NOTIFICATION_FAMILIES = [
       'event_invitation',
       'event_accepted',
       'event_declined',
-      'event_modified',
       'event_cancelled',
       'event_removed',
       'event_room_open',
