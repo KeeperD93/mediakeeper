@@ -12,7 +12,7 @@ title whose pairing is not certain is reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
-comes out of shape rolls the whole relink back.
+comes out of shape rolls the whole relink back. ``_journal`` keeps what was moved.
 
 Shared by the manual ``/api/stats/migrate/recreated-items`` endpoint and the
 periodic library-cache refresh, like ``repair_library_names`` next door.
@@ -29,6 +29,7 @@ from models.playback_stats import (
     PlaybackSession,
 )
 from services.settings import get_active_media_source
+from services.stats_aggregator.recreated._journal import journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
 from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._stores import (
@@ -113,7 +114,7 @@ async def _renamed_series(client, url: str, api_key: str, series: dict[str, str]
 
 
 async def repair_recreated_items(
-    db: AsyncSession, *, apply: bool = False, collect_details: bool = False,
+    db: AsyncSession, *, apply: bool = False, collect_details: bool = False, admin_user_id: int | None = None,
 ) -> dict:
     """Find the titles the server recreated and, with ``apply``, relink them.
 
@@ -158,6 +159,7 @@ async def repair_recreated_items(
         result["details"] = pairing.details
 
     if apply and pairs:
+        await journal_relink(db, pairs, names, admin_user_id=admin_user_id)
         rewritten = await _rewrite(db, pairs, names)
         stores, problem = await rewrite_stores(db, pairs, pairing.series)
         if problem:
