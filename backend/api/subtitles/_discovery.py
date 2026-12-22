@@ -5,18 +5,23 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
-from core.database import AsyncSessionLocal, get_db
+from core.database import AsyncSessionLocal, get_db, release_connection
 from models.user import User
 from services.opensubtitles import (
     get_available_counts,
     get_quota,
     get_series_matrix,
-    remove_stream,
+    remove_streams,
     scan_missing_subtitles,
     suggest_subtitle_path,
 )
 
-from ._schemas import AvailableCountRequest, BatchRemoveStreamRequest, ScanRequest
+from ._schemas import (
+    AvailableCountRequest,
+    BatchRemoveStreamsRequest,
+    RemoveStreamsOperation,
+    ScanRequest,
+)
 
 router = APIRouter()
 
@@ -90,41 +95,24 @@ _MAX_CONCURRENT_REMUX = 2
 
 @router.post("/batch-remove-streams")
 async def batch_remove_streams(
-    req: BatchRemoveStreamRequest,
+    req: BatchRemoveStreamsRequest,
+    db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """Bulk-delete embedded streams (audio/subtitle) via ffmpeg remux.
+    """Delete embedded tracks (audio/subtitle) of several files, one remux per file.
 
-    Ops are grouped by item and the groups run concurrently (bounded by
-    ``_MAX_CONCURRENT_REMUX``). Same-item ops stay serialised within their group
-    — two remuxes must never touch the same file at once — and each group uses
+    The files run concurrently, bounded by ``_MAX_CONCURRENT_REMUX``, each with
     its own DB session since an ``AsyncSession`` can't be shared across
-    concurrent coroutines.
+    concurrent coroutines. One result per operation, in the order received.
     """
-    results: dict[str, list[dict]] = {"success": [], "failed": []}
-    by_item: dict[str, list[int]] = {}
-    for op in req.operations:
-        if not op.item_id or op.stream_index < 0:
-            results["failed"].append({"item_id": op.item_id, "error": "invalid_params"})
-            continue
-        by_item.setdefault(op.item_id, []).append(op.stream_index)
-
+    # The one the sign-in was checked with: each file opens its own.
+    await release_connection(db)
     sem = asyncio.Semaphore(_MAX_CONCURRENT_REMUX)
 
-    async def _process_item(item_id: str, indices: list[int]) -> list[tuple[str, dict]]:
-        out: list[tuple[str, dict]] = []
+    async def _process(op: RemoveStreamsOperation) -> dict:
+        streams = [stream.model_dump() for stream in op.streams]
         async with sem, AsyncSessionLocal() as item_db:
-            for stream_index in indices:
-                r = await remove_stream(item_db, item_id, stream_index)
-                if r.get("success"):
-                    out.append(("success", {"item_id": item_id, "stream_index": stream_index}))
-                else:
-                    out.append(("failed", {"item_id": item_id, "error": r.get("error", "unknown")}))
-        return out
+            result = await remove_streams(item_db, op.item_id, streams, op.file_size)
+        return {"item_id": op.item_id, **result}
 
-    for group in await asyncio.gather(
-        *(_process_item(iid, idx) for iid, idx in by_item.items())
-    ):
-        for bucket, payload in group:
-            results[bucket].append(payload)
-    return results
+    return {"results": await asyncio.gather(*(_process(op) for op in req.operations))}

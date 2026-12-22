@@ -3,9 +3,8 @@ unknown body fields (``ConfigDict(extra="forbid")``) so a probing payload on
 these destructive mutations (write/delete .srt, remove embedded streams,
 create a category) is rejected with 422 instead of being silently ignored.
 
-The free-form ``list[dict]`` payloads (``BatchDownloadRequest.items``,
-``BatchRemoveStreamRequest.operations``) keep their unrestricted inner keys —
-``extra="forbid"`` only guards the top-level model fields here.
+Only the top-level fields are checked here: ``test_subtitle_batch_submodels``
+covers the inner objects of the batch payloads.
 """
 from __future__ import annotations
 
@@ -15,24 +14,28 @@ from pydantic import ValidationError
 from api.media._categories import CategoryRequest
 from api.subtitles._schemas import (
     BatchDownloadRequest,
-    BatchRemoveStreamRequest,
+    BatchRemoveStreamsRequest,
     DeleteRequest,
     DownloadRequest,
     FixEncodingRequest,
     ProfileRequest,
-    RemoveStreamRequest,
-    RemoveStreamsBatchRequest,
+    RemoveStreamsOperation,
     ShiftSrtRequest,
 )
+
+OPERATION = {
+    "item_id": "i",
+    "file_size": 9,
+    "streams": [{"index": 1, "type": "audio", "language": "eng", "title": ""}],
+}
 
 
 @pytest.mark.parametrize("model, valid", [
     (CategoryRequest, {"label": "Films", "path": "/m"}),
     (DownloadRequest, {"file_id": 1, "destination": "/x.srt"}),
     (DeleteRequest, {"path": "/x.srt"}),
-    (RemoveStreamRequest, {"item_id": "i", "stream_index": 1}),
-    (RemoveStreamsBatchRequest, {"item_id": "i", "stream_indices": [1, 2]}),
-    (BatchRemoveStreamRequest, {"operations": [{"item_id": "i", "stream_index": 1}]}),
+    (RemoveStreamsOperation, OPERATION),
+    (BatchRemoveStreamsRequest, {"operations": [OPERATION]}),
     (BatchDownloadRequest, {"items": [{"imdb_id": "tt1"}]}),
     (ShiftSrtRequest, {"path": "/x.srt", "offset_ms": 100}),
     (FixEncodingRequest, {"path": "/x.srt"}),

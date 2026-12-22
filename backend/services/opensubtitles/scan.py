@@ -101,6 +101,8 @@ async def search_streams_in_library(
                             "type": s_type,
                             "language": s.get("Language") or "?",
                             "title": s.get("Title") or s.get("DisplayTitle") or "",
+                            # The name written in the file: a removal checks it, not Emby's label.
+                            "track_title": s.get("Title") or "",
                             "codec": s.get("Codec", ""),
                             "channels": channels if s_type == "audio" else 0,
                             "is_default": s.get("IsDefault", False),
@@ -125,6 +127,7 @@ async def search_streams_in_library(
                             "episode": item.get("IndexNumber"),
                             "year": item.get("ProductionYear"),
                             "file_path": file_path,
+                            "file_size": sources[0].get("Size") or 0,
                             "matching_streams": matching_streams,
                         })
                         need_collect -= 1

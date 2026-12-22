@@ -54,6 +54,8 @@
           :audio-streams="!item._isGroup && expandedId === item.item_id ? itemAudio : []"
           :selectable="selectMode"
           :is-selected="selectedItems.some(s => s.emby_item_id === item.item_id)"
+          :removing="removing"
+          :backups="backups"
           @toggle="onItemClick(item)"
           @search="searchForItem(item)"
           @download="downloadForItem($event, item)"
@@ -61,7 +63,7 @@
           @show-matrix="showMatrix($event)"
           @compare="openComparator($event)"
           @select-item="toggleItemSelect(item)"
-          @remove-stream="removeStream($event)"
+          @remove-stream="removeStream(item, $event)"
         />
       </div>
 
@@ -160,6 +162,8 @@ const {
   downloadForItem,
   deleteSubtitle,
   removeStream,
+  removing,
+  backups,
   toggleSelectMode,
   toggleItemSelect,
   startBatch,

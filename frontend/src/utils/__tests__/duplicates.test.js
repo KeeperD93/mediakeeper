@@ -3,10 +3,13 @@ import {
   bestSource,
   doubKey,
   formatBytes,
+  formatDuration,
   getDeleteTargets,
+  getRuleDeletions,
   isBest,
   reclaimableFor,
   scoreColor,
+  shortPath,
   srcScore,
 } from '@/utils/duplicates'
 
@@ -57,6 +60,8 @@ describe('formatBytes', () => {
 describe('doubKey', () => {
   it('combines id and source count', () => {
     expect(doubKey({ id: 'm1', sources: [1, 2] })).toBe('m1_2')
+    // A copy out of sight still counts, or an ignored title would come back.
+    expect(doubKey({ id: 'm1', copies: 3, sources: [1, 2] })).toBe('m1_3')
   })
 })
 
@@ -87,5 +92,35 @@ describe('getDeleteTargets', () => {
   it('returns nothing without rules or with a single source', () => {
     expect(getDeleteTargets(item, [])).toEqual([])
     expect(getDeleteTargets({ sources: [hi] }, [{ field: 'keep_largest' }])).toEqual([])
+  })
+})
+
+describe('getRuleDeletions', () => {
+  const rules = [{ field: 'keep_largest' }]
+  const deletions = sources =>
+    getRuleDeletions({ sources }, rules).map(({ src, kept }) => [src.path, kept.map(k => k.path)])
+
+  it('compares only the files of one programme', () => {
+    const double = { path: '/3', size_bytes: 9e9, version: 1 }
+    const [big, small] = [hi, lo].map(s => ({ ...s, version: 0 }))
+    expect(deletions([big, double, small])).toEqual([['/2', ['/1']]])
+    expect(deletions([big, double])).toEqual([])
+    // The space to win back follows the same line.
+    expect(reclaimableFor({ sources: [big, double] })).toBe('0 Mo')
+  })
+
+  it('leaves a file that another title also lists', () => {
+    expect(deletions([hi, { ...lo, shared: true }])).toEqual([])
+    // It may still be the one that stays.
+    expect(deletions([{ ...hi, shared: true }, lo])).toEqual([['/2', ['/1']]])
+  })
+})
+
+describe('labels', () => {
+  it('names a file with its folder, and a length in hours', () => {
+    expect(shortPath('/media/Films/Test Movie/a.mkv')).toBe('Test Movie/a.mkv')
+    expect(shortPath('D:\\Films\\a.mkv')).toBe('Films/a.mkv')
+    expect(formatDuration(1500)).toBe('25 min')
+    expect(formatDuration(7500)).toBe('2 h 05')
   })
 })

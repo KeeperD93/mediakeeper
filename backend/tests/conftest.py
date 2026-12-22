@@ -153,6 +153,15 @@ def _reset_media_categories_cache():
 
 
 @pytest.fixture(autouse=True)
+def _reset_duplicates(monkeypatch):
+    """An empty list of duplicates, and a deletion lock of this test's own:
+    a lock stays bound to the first event loop that waited on it."""
+    from services import duplicates
+    monkeypatch.setattr(duplicates, "_cache", {"items": None, "at": 0.0})
+    monkeypatch.setattr(duplicates, "_deletion_lock", asyncio.Lock())
+
+
+@pytest.fixture(autouse=True)
 def _reset_top20_caches():
     """Drop the module-level Top 20 result cache + series-id memo between
     tests so a cached payload from one test never leaks into another that

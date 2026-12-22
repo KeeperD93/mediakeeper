@@ -1,4 +1,5 @@
 """Search + download a subtitle + existing subtitles."""
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,8 +16,6 @@ from services.opensubtitles import (
     delete_external_subtitle,
     download_subtitle,
     get_existing_subtitles,
-    remove_stream,
-    remove_streams_batch,
     search_subtitles,
 )
 from services.path_config import validate_path_in_roots
@@ -25,8 +24,6 @@ from services.subtitle_history import record_download as svc_record_download
 from ._schemas import (
     DeleteRequest,
     DownloadRequest,
-    RemoveStreamRequest,
-    RemoveStreamsBatchRequest,
     SearchRequest,
 )
 
@@ -72,7 +69,9 @@ async def download(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    result = await download_subtitle(db, req.file_id, req.destination, req.media_duration_sec)
+    result = await download_subtitle(
+        db, req.file_id, req.destination, req.media_duration_sec, overwrite=req.overwrite,
+    )
 
     if result.get("success") and req.item_id:
         # Refresh Emby
@@ -132,24 +131,4 @@ async def delete_sub(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    return delete_external_subtitle(req.path)
-
-
-@router.post("/remove-stream")
-async def remove_stream_route(
-    req: RemoveStreamRequest,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Delete one embedded audio/subtitle stream via ffmpeg remux."""
-    return await remove_stream(db, req.item_id, req.stream_index)
-
-
-@router.post("/remove-streams-batch")
-async def remove_streams_batch_route(
-    req: RemoveStreamsBatchRequest,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Delete several embedded streams in a single ffmpeg remux."""
-    return await remove_streams_batch(db, req.item_id, req.stream_indices)
+    return await asyncio.to_thread(delete_external_subtitle, req.path)

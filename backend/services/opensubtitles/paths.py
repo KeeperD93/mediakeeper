@@ -3,11 +3,9 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.path_config import (
-    get_existing_media_path_roots,
-    is_path_within_backup_dir,
-    validate_path_in_roots,
-)
+from services.media_manager._paths import _entry_within_media_roots
+from services.path_config import get_configured_path_roots, get_existing_media_path_roots, is_path_within_backup_dir
+
 from ._constants import logger, _SUBTITLE_FILE_EXTENSIONS
 
 
@@ -54,10 +52,23 @@ async def _get_local_path_roots(db: AsyncSession | None) -> list[Path]:
     return roots
 
 
+def _common_tail(a: tuple[str, ...], b: tuple[str, ...]) -> int:
+    """How many names two paths share, counted from the file."""
+    count = 0
+    for left, right in zip(reversed(a), reversed(b), strict=False):
+        if left != right:
+            break
+        count += 1
+    return count
+
+
 async def _resolve_local_path(
     db: AsyncSession | None, emby_path: str, roots: list[Path] | None = None
 ) -> str:
     """Translate an Emby path to the local path accessible inside the container.
+
+    Two libraries may hold the same folder and file names: the file that shares
+    the longest end of path with Emby's is taken, and none when two share as much.
 
     Returns an empty string when no candidate inside the configured media
     roots matches the Emby path. Callers must treat ``""`` as a refusal
@@ -101,11 +112,12 @@ async def _resolve_local_path(
     except ValueError:
         logger.warning("[opensubtitles] Invalid path components: %r", emby_path)
         return ""
+    found: dict[Path, int] = {}
     for root in roots:
         for i in range(1, len(parts)):
             try:
-                sub_path = Path(*parts[i:])
-                candidate = (root / sub_path).resolve(strict=False)
+                named = root / Path(*parts[i:])
+                candidate = named.resolve(strict=False)
             except (ValueError, OSError, RuntimeError):
                 continue
             if not candidate.exists():
@@ -114,9 +126,15 @@ async def _resolve_local_path(
             # return a candidate that ended up inside the backup zone.
             if is_path_within_backup_dir(candidate):
                 continue
-            return str(candidate)
+            found[candidate] = max(found.get(candidate, 0), _common_tail(parts, named.parts))
 
-    logger.warning("[opensubtitles] Path not resolved locally: %s", emby_path)
+    closest = [path for path, shared in found.items() if shared == max(found.values())]
+    if len(closest) == 1:
+        return str(closest[0])
+    if closest:
+        logger.warning("[opensubtitles] Several files could be %s, none taken: %s", emby_path, closest)
+    else:
+        logger.warning("[opensubtitles] Path not resolved locally: %s", emby_path)
     return ""
 
 
@@ -150,24 +168,20 @@ def suggest_subtitle_path(media_path: str, language: str) -> str:
     return str(p.with_suffix(f".{lang_short}.srt"))
 
 
-def delete_external_subtitle(filepath: str, allow_any_path: bool = False) -> dict:
-    """Delete an external subtitle file from disk."""
+def delete_external_subtitle(filepath: str) -> dict:
+    """Delete a subtitle file of a media folder, or the link that leads to one."""
+    # Not the folders of the media manager: a library may be in none of them.
+    entry = _entry_within_media_roots(filepath, get_configured_path_roots())
+    if entry is None:
+        return {"error": "path_outside_configured_zones"}
+    if entry.suffix.lower() not in _SUBTITLE_FILE_EXTENSIONS:
+        return {"error": _normalize_path_validation_error("file_type_not_allowed")}
     try:
-        if allow_any_path:
-            p = Path(filepath).expanduser().resolve(strict=False)
-        else:
-            p, path_error = validate_path_in_roots(
-                filepath,
-                allow_missing=False,
-                must_be_dir=False,
-                allowed_suffixes=_SUBTITLE_FILE_EXTENSIONS,
-                label="Subtitle file",
-            )
-            if path_error:
-                return {"error": _normalize_path_validation_error(path_error)}
-        p.unlink()
-        logger.info("[opensubtitles] Deleted subtitle: %s", p)
-        return {"success": True, "path": str(p)}
-    except Exception:
+        entry.unlink()
+    except FileNotFoundError:
+        return {"error": "path_not_found"}
+    except OSError:
         logger.exception("[opensubtitles] Delete external subtitle failed")
         return {"error": "delete_failed"}
+    logger.info("[opensubtitles] Deleted subtitle: %s", entry)
+    return {"success": True}

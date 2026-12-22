@@ -1,5 +1,7 @@
 """Pydantic schemas for the subtitle endpoints."""
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SearchRequest(BaseModel):
@@ -33,6 +35,7 @@ class DownloadRequest(BaseModel):
     from_trusted: bool = False
     ai_translated: bool = False
     media_duration_sec: float = 0  # pour detection desync
+    overwrite: bool = False  # set once the user agreed to replace the file in place
 
 
 class DeleteRequest(BaseModel):
@@ -40,16 +43,20 @@ class DeleteRequest(BaseModel):
     path: str
 
 
-class RemoveStreamRequest(BaseModel):
+class ShownStream(BaseModel):
+    """An embedded track as the screen showed it."""
     model_config = ConfigDict(extra="forbid")
-    item_id: str
-    stream_index: int
+    index: int = Field(ge=0)
+    type: Literal["audio", "subtitle"]
+    language: str = Field(max_length=64)
+    title: str = Field(max_length=4096)
 
 
-class RemoveStreamsBatchRequest(BaseModel):
+class RemoveStreamsOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    item_id: str
-    stream_indices: list[int]
+    item_id: str = Field(min_length=1, max_length=64)
+    streams: list[ShownStream] = Field(min_length=1, max_length=500)
+    file_size: int = Field(ge=0)  # that of the file when its tracks were read
 
 
 class ScanRequest(BaseModel):
@@ -125,12 +132,6 @@ class AuditRequest(BaseModel):
     checks: list[str] = ["missing", "forced", "image_only"]
 
 
-class BatchRemoveStreamOperation(BaseModel):
+class BatchRemoveStreamsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    item_id: str
-    stream_index: int
-
-
-class BatchRemoveStreamRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    operations: list[BatchRemoveStreamOperation]
+    operations: list[RemoveStreamsOperation] = Field(min_length=1, max_length=1000)

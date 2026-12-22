@@ -2,6 +2,7 @@ import { reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useAuth } from './useAuth'
 import { useApi } from './useApi'
 import { useRouter } from 'vue-router'
+import { doubKey } from '@/utils/duplicates'
 
 /**
  * Live counters shared across the sidebar.
@@ -52,7 +53,7 @@ async function fetchCounters(api) {
     const ignoredKeys = Array.isArray(ignored) ? new Set(ignored.map(i => i.key)) : null
     counters.duplicates =
       Array.isArray(duplicates) && ignoredKeys
-        ? duplicates.filter(item => !ignoredKeys.has(`${item.id}_${item.sources.length}`)).length
+        ? duplicates.filter(item => !ignoredKeys.has(doubKey(item))).length
         : 0
     counters.watchlistMissing = watchlist?.total_missing || 0
     const liveSessions = Array.isArray(sessions) ? sessions : []

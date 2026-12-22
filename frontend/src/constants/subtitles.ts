@@ -13,6 +13,9 @@ export const STREAM_TYPE = Object.freeze({
 
 export type StreamType = (typeof STREAM_TYPE)[keyof typeof STREAM_TYPE]
 
+// The answer to a download when a file already carries the subtitle's name.
+export const SUBTITLE_EXISTS = 'subtitle_exists'
+
 export const SUB_LIB_STATUS = Object.freeze({
   MISSING: 'missing',
   FORCED: 'forced',

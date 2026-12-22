@@ -43,7 +43,7 @@ async def test_a_season_of_130_episodes_is_renamed_to_the_last(authed_client, mo
 
 @pytest.mark.parametrize("route", [
     "api.duplicates.add_history",
-    "api.media._move.delete",
+    "api.duplicates.delete_copies",
     "api.media._move.move",
     "api.media._move.move_overwrite",
     "api.media._rename.build_movie",
@@ -51,7 +51,7 @@ async def test_a_season_of_130_episodes_is_renamed_to_the_last(authed_client, mo
     "api.media._rename.rename_folder",
     "api.media._tmdb.tmdb_search_movie",
 ])
-def test_routes_called_once_per_item_allow_sixty_a_second(route):
+def test_routes_called_back_to_back_allow_sixty_a_second(route):
     [limit] = limiter._route_limits[route]
     assert (limit.limit.amount, limit.limit.GRANULARITY.seconds) == (3600, 60)
 

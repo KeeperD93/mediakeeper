@@ -1,18 +1,20 @@
 """Playback des sous-titres et pistes audio existants (ffprobe + Emby + externes)."""
 import asyncio
 import json as _json
+import os
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from ._constants import logger
+from ._external import scan_external_subtitles
 from .paths import _empty_existing_payload, _resolve_local_path
 from .streams import (
     _extract_first_emby_item,
     _parse_emby_media_streams,
     _parse_ffprobe_streams,
-    _scan_external_subtitles,
 )
 
 
@@ -71,13 +73,14 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         return _empty_existing_payload()
 
     local_path = await _resolve_local_path(db, file_path)
+    await release_connection(db)  # ffprobe may take 30 s
     logger.info("[opensubtitles] existing: emby=%s local=%s", file_path, local_path)
 
     if not local_path:
         # The resolver refused the Emby-reported path (outside configured
         # media roots, inside backup zone, or unresolvable). Falling back
         # to ffprobe on "" would launch the subprocess with an empty
-        # argument, and _scan_external_subtitles("") would iterate the
+        # argument, and scan_external_subtitles("") would iterate the
         # process CWD for .srt files — neither is acceptable. Use the
         # Emby-reported MediaStreams as the sole source instead.
         fallback_streams, fallback_audio = _parse_emby_media_streams(media_streams)
@@ -92,7 +95,10 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
     audio_streams = []
     analysis_source = "ffprobe"
     data = None
+    file_size = 0
     try:
+        # Before the tracks: a file replaced meanwhile then no longer has this size.
+        file_size = await asyncio.to_thread(os.path.getsize, local_path)
         proc = await asyncio.create_subprocess_exec(
             "ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", local_path,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -121,12 +127,13 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
     if analysis_source == "emby":
         streams, audio_streams = _parse_emby_media_streams(media_streams)
 
-    streams.extend(_scan_external_subtitles(local_path))
+    streams.extend(await asyncio.to_thread(scan_external_subtitles, local_path))
 
     return {
         "streams": streams,
         "audio_streams": audio_streams,
         "file_path": local_path,
+        "file_size": file_size,
         "media_duration_sec": round(media_duration_sec, 1),
         "analysis_source": analysis_source,
     }

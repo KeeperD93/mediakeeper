@@ -10,6 +10,8 @@ from .config import _get_emby_config
 
 logger = logging.getLogger("mediakeeper.emby")
 
+_TICKS_PER_SECOND = 10_000_000
+
 
 async def refresh_library(db: AsyncSession) -> dict:
     """Start a full scan of the Emby/Jellyfin library."""
@@ -130,6 +132,20 @@ def _item_group_key(item: dict) -> str:
     return f"name_{item.get('Name')}_{m_year}"
 
 
+def _listed_episodes(item: dict) -> tuple[int | None, int, int] | None:
+    """The season, first and last episode the media server gives an item."""
+    first = item.get("IndexNumber")
+    if item.get("Type") != "Episode" or first is None:
+        return None
+    return item.get("ParentIndexNumber"), first, item.get("IndexNumberEnd") or first
+
+
+def _loose_id(item: dict) -> str | None:
+    """The item's own id when a bare name is all that groups it with others."""
+    by_name_alone = _item_group_key(item) == f"name_{item.get('Name')}_"
+    return str(item.get("Id")) if by_name_alone else None
+
+
 def _collect_sources(group: list) -> dict:
     """Deduplicate a group's sources by path and enrich metadata."""
     all_sources: dict = {}
@@ -161,6 +177,9 @@ def _collect_sources(group: list) -> dict:
                 "size_bytes": size_bytes or 0,
                 "height": height,
                 "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
+                "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
+                "listed_episodes": _listed_episodes(item),
+                "loose_id": _loose_id(item),
             }
     return all_sources
 

@@ -3,19 +3,20 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { useConfirm } from '@/composables/useConfirm'
-import { bestSource, doubKey, formatBytes, getDeleteTargets } from '@/utils/duplicates'
+import { useDuplicateDeletions } from '@/composables/useDuplicateDeletions'
+import { doubKey, formatBytes, reclaimableBytes } from '@/utils/duplicates'
 
 export function useDuplicates() {
   const { t } = useI18n()
-  const { apiGet, apiFetch, apiPost } = useApi()
+  const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
-  const mkConfirm = useConfirm()
 
   const duplicates = ref([])
   const loading = ref(true)
   const refreshing = ref(false)
   const ignoredItems = ref([])
+  // null until answered: without it, a title set aside would pass for one to clean.
+  const ignoredRead = ref(null)
   const history = ref([])
   const historyCursor = ref(null)
   const historyHasMore = ref(false)
@@ -47,35 +48,23 @@ export function useDuplicates() {
     duplicates.value.filter(d => !ignoredKeys.value.has(doubKey(d))),
   )
 
-  const totalReclaimable = computed(() => {
-    let total = 0
-    for (const item of activeDuplicates.value) {
-      const best = bestSource(item)
-      if (!best) continue
-      total += item.sources
-        .filter(s => s.path !== best.path)
-        .reduce((a, s) => a + (s.size_bytes || 0), 0)
-    }
-    return formatBytes(total)
-  })
-
-  const rulesMatchCount = computed(() => {
-    let count = 0
-    for (const item of activeDuplicates.value) count += getDeleteTargets(item, rules.value).length
-    return count
-  })
-  async function applyRules() {
-    let totalDel = 0
-    for (const item of [...activeDuplicates.value]) {
-      const targets = getDeleteTargets(item, rules.value)
-      for (const src of targets) {
-        if (await deleteSource(item, src, true)) totalDel++
-      }
-    }
-    if (totalDel) showToast(t('duplicates.filesDeletedByRules', { count: totalDel }), TOAST_TYPE.OK)
-  }
+  const totalReclaimable = computed(() =>
+    formatBytes(activeDuplicates.value.reduce((sum, item) => sum + reclaimableBytes(item), 0)),
+  )
 
   let _duplicatesLastLoad = 0
+  async function readDuplicates(force) {
+    const d = await apiGet('/api/duplicates' + (force ? '?force=true' : ''))
+    if (!d) return
+    duplicates.value = d
+    _duplicatesLastLoad = Date.now()
+    // Persist the timestamp on every successful fetch (initial mount
+    // included) so the label has something to show before the user
+    // has clicked « Détecter ». Imprecise by ±backend-cache-TTL until
+    // `data.last_detection` is exposed server-side.
+    lastDetection.value = _duplicatesLastLoad
+    localStorage.setItem(LAST_DETECTION_KEY, String(_duplicatesLastLoad))
+  }
   async function loadDuplicates(force = false) {
     if (!force && duplicates.value.length > 0 && Date.now() - _duplicatesLastLoad < 60000) {
       loading.value = false
@@ -84,18 +73,7 @@ export function useDuplicates() {
     if (force) refreshing.value = true
     else loading.value = true
     try {
-      const d = await apiGet('/api/duplicates' + (force ? '?force=true' : ''))
-      if (d) {
-        duplicates.value = d
-        _duplicatesLastLoad = Date.now()
-        // Persist the timestamp on every successful fetch (initial mount
-        // included) so the label has something to show before the user
-        // has clicked « Détecter ». Imprecise by ±backend-cache-TTL until
-        // `data.last_detection` is exposed server-side.
-        const now = Date.now()
-        lastDetection.value = now
-        localStorage.setItem(LAST_DETECTION_KEY, String(now))
-      }
+      await readDuplicates(force)
     } catch {
       showToast(t('duplicates.errorDetection'), TOAST_TYPE.ERR)
     } finally {
@@ -110,8 +88,10 @@ export function useDuplicates() {
     try {
       const d = await apiGet('/api/duplicates/ignored')
       if (Array.isArray(d)) ignoredItems.value = d
-    } catch {
-      /* silent: background fetch, list stays empty */
+      ignoredRead.value = Array.isArray(d)
+    } catch (e) {
+      console.error('[useDuplicates.loadIgnored]', e)
+      ignoredRead.value = false
     }
   }
   // Cursor-paginated history: ``append=true`` fetches+appends the next page.
@@ -171,68 +151,17 @@ export function useDuplicates() {
       showToast(t('common.networkError'), TOAST_TYPE.ERR)
     }
   }
-  async function deleteSource(item, src, skipConfirm = false) {
-    if (!skipConfirm) {
-      const ok = await mkConfirm({
-        title: t('common.confirmTitle.delete'),
-        message: `${t('duplicates.deleteFile')}\n${src.path}`,
-        variant: 'danger',
-        confirmLabel: t('common.delete'),
-      })
-      if (!ok) return false
-    }
-    try {
-      const res = await apiFetch('/api/media/delete', {
-        method: 'POST',
-        body: JSON.stringify({ path: src.path }),
-      })
-      const data = await res.json()
-      if (data.error) {
-        console.error('[useDuplicates.deleteSource] backend error', data.error)
-        showToast(t('common.apiError.unknown', { status: '' }), TOAST_TYPE.ERR)
-        return false
-      }
-      try {
-        await apiPost('/api/duplicates/history/add', {
-          entries: [
-            {
-              title: item.title,
-              filename: src.name,
-              size_bytes: src.size_bytes || 0,
-              action: 'deleted',
-            },
-          ],
-        })
-      } catch {
-        /* silent: history tracking is best-effort */
-      }
-      if (!skipConfirm) showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
-      item.sources = item.sources.filter(s => s.path !== src.path)
-      if (item.sources.length <= 1)
-        duplicates.value = duplicates.value.filter(d => d.id !== item.id)
-      historyStats.value.total_deleted++
-      historyStats.value.total_bytes_freed += src.size_bytes || 0
-      return true
-    } catch {
-      showToast(t('common.networkError'), TOAST_TYPE.ERR)
-      return false
-    }
-  }
-  async function keepSource(item, keepSrc) {
-    const toDelete = item.sources.filter(s => s.path !== keepSrc.path)
-    if (!toDelete.length) return
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.keepOne'),
-      message: t('duplicates.keepConfirm', { n: toDelete.length }),
-      variant: 'warn',
-    })
-    if (!confirmed) return
-    let deletedCount = 0
-    for (const src of toDelete) {
-      if (await deleteSource(item, src, true)) deletedCount++
-    }
-    if (deletedCount) showToast(t('duplicates.cleaned', { n: deletedCount }), TOAST_TYPE.OK)
-  }
+  const { deleting, rulesMatchCount, applyRules, deleteSource, keepSource } = useDuplicateDeletions(
+    {
+      duplicates,
+      activeDuplicates,
+      ignoredRead,
+      rules,
+      historyStats,
+      readDuplicates,
+      loadHistoryStats,
+    },
+  )
   function refresh() {
     loadDuplicates(true)
   }
@@ -242,11 +171,13 @@ export function useDuplicates() {
     loading,
     refreshing,
     ignoredItems,
+    ignoredRead,
     history,
     historyHasMore,
     loadingMoreHistory,
     historyStats,
     rules,
+    deleting,
     lastDetection,
     activeDuplicates,
     totalReclaimable,

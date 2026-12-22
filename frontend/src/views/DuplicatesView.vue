@@ -24,12 +24,21 @@
             <button
               v-if="activeDuplicates.length && rules.length"
               class="doub-btn doub-btn-accent"
+              :disabled="deleting || !rulesMatchCount"
               @click="applyRules"
             >
-              <Zap class="ic" />
+              <span v-if="deleting" class="mk-spin mk-spin-14" />
+              <Zap v-else class="ic" />
               {{ $t('duplicates.applyRules', { count: rulesMatchCount }) }}
             </button>
           </div>
+        </div>
+
+        <div v-if="ignoredRead === false" class="doub-notice" role="alert">
+          {{ $t('duplicates.ignoredUnread') }}
+          <button class="doub-btn doub-btn-secondary" @click="loadIgnored">
+            {{ $t('common.retry') }}
+          </button>
         </div>
 
         <!-- Loading / Empty -->
@@ -113,11 +122,13 @@ const {
   loading,
   refreshing,
   ignoredItems,
+  ignoredRead,
   history,
   historyHasMore,
   loadingMoreHistory,
   historyStats,
   rules,
+  deleting,
   lastDetection,
   activeDuplicates,
   totalReclaimable,

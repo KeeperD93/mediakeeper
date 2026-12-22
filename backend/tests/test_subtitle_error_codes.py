@@ -21,7 +21,6 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-
 _LEAK_MARKER = "/secret/path"
 
 
@@ -109,9 +108,7 @@ async def test_resolve_remove_target_returns_short_code_on_exception(monkeypatch
         "services.emby._get_emby_config",
         new=AsyncMock(return_value=("http://emby", "key")),
     ):
-        ctx, err = await remove_module._resolve_remove_target(
-            db=None, item_id="123", require_single=0,
-        )
+        ctx, err = await remove_module._resolve_remove_target(db=None, item_id="123")
 
     assert ctx == {}
     assert err == {"error": "resolve_target_failed"}
@@ -121,17 +118,14 @@ async def test_resolve_remove_target_returns_short_code_on_exception(monkeypatch
 # services/opensubtitles/paths.py — delete_external_subtitle
 
 
-def test_delete_external_subtitle_returns_short_code_on_exception(tmp_path):
+def test_delete_external_subtitle_returns_short_code_on_exception(monkeypatch, tmp_path):
     from services.opensubtitles.paths import delete_external_subtitle
 
-    # File does not exist -> p.unlink() raises FileNotFoundError, caught
-    # by the broad except and mapped to the short code.
-    missing = tmp_path / "ghost.srt"
+    monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(tmp_path))
+    (tmp_path / "folder.srt").mkdir()  # no system unlinks a folder
 
-    result = delete_external_subtitle(str(missing), allow_any_path=True)
-
-    assert result == {"error": "delete_failed"}
-    assert str(missing) not in str(result)
+    assert delete_external_subtitle(str(tmp_path / "folder.srt")) == {"error": "delete_failed"}
+    assert delete_external_subtitle(str(tmp_path / "ghost.srt")) == {"error": "path_not_found"}
 
 
 # services/subtitle_tools/encoding.py — fix_encoding
@@ -187,20 +181,20 @@ async def test_safe_remux_returns_short_code_on_ffmpeg_failure(monkeypatch, tmp_
     """FFmpeg returns rc != 0 with stderr embedding a path-like leak: the
     short ``ffmpeg_failed`` code must reach the caller, the stderr stays
     server-side via ``logger.error``."""
-    from services.opensubtitles import _remux
+    from services.opensubtitles import _ffmpeg, _remux
 
     source = tmp_path / "movie.mkv"
     source.write_bytes(b"fake bytes")
 
     leaky_stderr = f"ffmpeg cannot open {_LEAK_MARKER}/source.mkv".encode()
 
-    async def _fake_subprocess(_cmd, _timeout):
-        return 1, leaky_stderr
+    async def _fake_subprocess(cmd, _timeout):
+        return (0, b"{}", b"") if cmd[0] == "ffprobe" else (1, b"", leaky_stderr)
 
-    monkeypatch.setattr(_remux, "_run_subprocess", _fake_subprocess)
+    monkeypatch.setattr(_ffmpeg, "_run_subprocess", _fake_subprocess)
     monkeypatch.setattr(_remux, "_check_remux_disk_space", lambda _src: None)
 
-    error, rollback = await _remux._safe_remux(source, [0])
+    error, rollback = await _remux._safe_remux(source, [], source.stat().st_size)
 
     assert error == "ffmpeg_failed"
     assert _LEAK_MARKER not in str(error)
@@ -211,7 +205,7 @@ async def test_safe_remux_returns_short_code_on_ffmpeg_failure(monkeypatch, tmp_
 async def test_safe_remux_returns_short_code_on_unexpected_exception(monkeypatch, tmp_path):
     """An unexpected exception inside the try block must surface as the
     short ``remux_error`` code with no embedded message."""
-    from services.opensubtitles import _remux
+    from services.opensubtitles import _ffmpeg, _remux
 
     source = tmp_path / "movie.mkv"
     source.write_bytes(b"fake bytes")
@@ -219,10 +213,10 @@ async def test_safe_remux_returns_short_code_on_unexpected_exception(monkeypatch
     async def _raising_subprocess(_cmd, _timeout):
         raise RuntimeError(f"{_LEAK_MARKER} unexpected ffmpeg crash")
 
-    monkeypatch.setattr(_remux, "_run_subprocess", _raising_subprocess)
+    monkeypatch.setattr(_ffmpeg, "_run_subprocess", _raising_subprocess)
     monkeypatch.setattr(_remux, "_check_remux_disk_space", lambda _src: None)
 
-    error, rollback = await _remux._safe_remux(source, [0])
+    error, rollback = await _remux._safe_remux(source, [], source.stat().st_size)
 
     assert error == "remux_error"
     assert _LEAK_MARKER not in str(error)

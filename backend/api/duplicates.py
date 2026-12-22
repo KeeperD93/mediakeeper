@@ -1,25 +1,19 @@
-import time
-import logging
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
+from constants.duplicate_errors import KEPT_ELSEWHERE
 from core.database import get_db
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
-from services.emby import get_duplicates
+from services.duplicates import delete_copy, list_duplicates
 from api.auth import get_current_user
 from models.user import User
 from models.ignored_duplicate import IgnoredDoublon
 from models.duplicate_cleanup import DoublonCleanup
 
-logger = logging.getLogger("mediakeeper.api.duplicates")
 router = APIRouter(prefix="/api/duplicates", tags=["duplicates"])
-
-_duplicates_cache: list | None = None
-_duplicates_cache_ts: float = 0
-_DUPLICATES_TTL = 300
 
 
 @router.get("")
@@ -28,14 +22,44 @@ async def fetch_duplicates(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    global _duplicates_cache, _duplicates_cache_ts
-    now = time.monotonic()
-    if not force and _duplicates_cache is not None and (now - _duplicates_cache_ts) < _DUPLICATES_TTL:
-        return _duplicates_cache
-    result = await get_duplicates(db)
-    _duplicates_cache = result
-    _duplicates_cache_ts = now
-    return result
+    return await list_duplicates(db, force)
+
+
+class ShownCopy(BaseModel):
+    """A copy as the screen showed it, 0 for what the media server does not say."""
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=4096)
+    size_bytes: int = Field(default=0, ge=0)
+    duration_s: int = Field(default=0, ge=0)
+
+
+class CopyToDelete(ShownCopy):
+    # The versions the user was told would stay: one of them must be on the disk.
+    kept: list[ShownCopy] = Field(min_length=1, max_length=1000)
+    # Set once the user was told that the version kept is another programme.
+    despite_difference: bool = False
+
+
+class DeleteCopiesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    copies: list[CopyToDelete] = Field(min_length=1, max_length=100)
+
+
+@router.post("/delete")
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = Depends(get_current_user)):
+    """Delete copies one by one, each only if another version of the title remains.
+
+    One result per copy, in the order received: ``success`` or an ``error`` code."""
+    kept_paths = {other.path for copy in req.copies for other in copy.kept}
+    results = []
+    for copy in req.copies:
+        if copy.path in kept_paths:
+            results.append({"error": KEPT_ELSEWHERE})
+            continue
+        kept = [other.model_dump() for other in copy.kept]
+        results.append(await delete_copy(copy.model_dump(), kept, copy.despite_difference))
+    return {"results": results}
 
 
 @router.get("/count")
@@ -44,20 +68,15 @@ async def count_duplicates(
     _: User = Depends(get_current_user),
 ):
     """Return the number of non-ignored duplicates."""
-    global _duplicates_cache, _duplicates_cache_ts
-    now = time.monotonic()
-    if _duplicates_cache is None or (now - _duplicates_cache_ts) >= _DUPLICATES_TTL:
-        _duplicates_cache = await get_duplicates(db)
-        _duplicates_cache_ts = now
-    all_duplicates = _duplicates_cache if isinstance(_duplicates_cache, list) else []
+    all_duplicates = await list_duplicates(db)
     # Fetch the ignored keys
     ignored_res = await db.execute(select(IgnoredDoublon.doublon_key))
     ignored_keys = {r[0] for r in ignored_res.all()}
     # Generate the key for each duplicate and filter
-    # Frontend format: {id}_{number_de_sources}
+    # Frontend format: {id}_{number of copies the media server names}
     active = 0
     for d in all_duplicates:
-        key = f"{d.get('id','')}_{len(d.get('sources', []))}" if isinstance(d, dict) else str(d)
+        key = f"{d['id']}_{d['copies']}"
         if key not in ignored_keys:
             active += 1
     return {"count": active, "total": len(all_duplicates), "ignored": len(ignored_keys)}
