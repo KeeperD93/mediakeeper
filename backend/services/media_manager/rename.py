@@ -19,11 +19,23 @@ from .categories import MEDIA_FOLDERS
 logger = logging.getLogger("mediakeeper.media_manager")
 
 
-async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
+async def _merge_subfolder(item: Path, target: Path, claimed: tuple[Path, ...]) -> dict:
+    """Merge a folder into the one that has its name, or into the place a link of that name leads to."""
+    linked = _ensure_within_media_roots(str(target))
+    if linked is None:
+        return {"error": "path_not_allowed"}
+    if in_use(linked, but=claimed):
+        return {"error": "item_busy"}
+    with claim(linked):
+        return await _merge_folder_into(str(item), str(target), (*claimed, linked))
+
+
+async def _merge_folder_into(src_path: str, dest_path: str, claimed: tuple[Path, ...] = ()) -> dict:
     """Merge src into dest, then delete src — only if every move succeeded.
 
     Nothing in ``dest`` is ever replaced: what carries a name already taken
     there stays in ``src``, and the answer says so (``merge_kept_same_names``).
+    ``claimed`` is what the caller keeps to itself, both folders included.
 
     Defense-in-depth: ``_ensure_within_media_roots`` validates and returns
     the resolved ``Path`` for both src and dest. All downstream filesystem
@@ -75,7 +87,7 @@ async def _merge_folder_into(src_path: str, dest_path: str) -> dict:
             target = dest / item.name
             # A link is never opened: its content belongs to another folder.
             if item.is_dir() and not _is_link(item) and target.is_dir():
-                sub = await _merge_folder_into(str(item), str(target))
+                sub = await _merge_subfolder(item, target, claimed)
                 moved += sub.get("moved", 0)
                 if sub.get("error") not in (None, "merge_kept_same_names"):
                     failed += 1
@@ -182,7 +194,7 @@ async def apply_rename(old_path: str, new_name: str) -> dict:
                     pass
 
                 if src.is_dir() and not _is_link(src) and dest.is_dir():
-                    merge_result = await _merge_folder_into(str(src), str(dest))
+                    merge_result = await _merge_folder_into(str(src), str(dest), places)
                     if merge_result.get("success"):
                         logger.info("[RENAME] Merge succeeded: %s → %s", old_path, dest)
                         return {"success": True, "new_path": str(dest), "merged": True}

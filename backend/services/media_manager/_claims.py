@@ -13,19 +13,23 @@ def is_claimed(path: Path) -> bool:
     return path in _claimed
 
 
-def in_use(*paths: Path) -> bool:
-    """Whether an operation works on one of these paths, on a folder above it or inside it."""
+def in_use(*paths: Path, but: tuple[Path, ...] = ()) -> bool:
+    """Whether an operation works on one of these paths, on a folder above it or inside it.
+
+    ``but`` holds what the caller claimed itself.
+    """
     return any(
         path == held or path in held.parents or held in path.parents
-        for path in paths for held in _claimed
+        for path in paths for held in _claimed.difference(but)
     )
 
 
 @contextmanager
 def claim(*paths: Path) -> Iterator[None]:
     """Keep these paths, with all they hold, to one operation."""
-    _claimed.update(paths)
+    added = set(paths) - _claimed  # an operation may claim a path twice
+    _claimed.update(added)
     try:
         yield
     finally:
-        _claimed.difference_update(paths)
+        _claimed.difference_update(added)

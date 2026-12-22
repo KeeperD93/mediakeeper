@@ -164,6 +164,35 @@ async def test_nothing_is_merged_through_a_link_into_a_folder_being_deleted(root
     assert files_left(root / "Show") == {"E02.mkv": "only copy"}
 
 
+async def test_nothing_enters_through_a_link_inside_the_merged_folder(root, meanwhile):
+    """``All/Test Show`` leads into the folder being deleted: one level below what the merge names."""
+    write_file(root / "Old" / "Test Show" / "E01.mkv", "to delete")
+    write_file(root / "Series" / "Test Show" / "E02.mkv", "only copy")
+    (root / "All").mkdir()
+    link_folder(root / "All" / "Test Show", root / "Old" / "Test Show")
+
+    deleted, merged = await meanwhile(
+        move_mod, "_force_delete", media_manager.delete_file(str(root / "Old")),
+        lambda: media_manager.apply_rename(str(root / "Series"), "All"),
+    )
+
+    assert deleted == {"success": True}
+    assert merged["error"] == "destination_exists_merge_failed"
+    assert files_left(root / "Series") == {"Test Show/E02.mkv": "only copy"}
+
+
+async def test_a_merge_still_goes_through_a_link_inside_its_own_folder(root):
+    write_file(root / "Old" / "S01" / "E02.mkv", "episode 2")
+    write_file(root / "New" / "Season 1" / "E01.mkv", "episode 1")
+    link_folder(root / "New" / "S01", root / "New" / "Season 1")
+
+    result = await media_manager.apply_rename(str(root / "Old"), "New")
+
+    assert result["merged"] is True
+    assert files_left(root / "New" / "Season 1") == {"E01.mkv": "episode 1", "E02.mkv": "episode 2"}
+    assert _claims._claimed == set()
+
+
 async def test_files_side_by_side_do_not_wait_for_each_other(root, meanwhile):
     first = write_file(root / "Downloads" / "E01.mkv", "episode 1")
     second = write_file(root / "Downloads" / "E02.mkv", "episode 2")
