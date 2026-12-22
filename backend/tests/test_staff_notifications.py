@@ -195,13 +195,20 @@ async def test_a_new_duplicate_is_told_once_over_the_scans(db_session, team):
     await db_session.rollback()
     # Same groups again, in another order, one with a third copy, and after a
     # scan the media server did not answer.
-    for found in ([_duplicate(2), _duplicate(1)], [], [_duplicate(1, 3), _duplicate(2)]):
+    for found in ([_duplicate(2), _duplicate(1)], None, [_duplicate(1, 3), _duplicate(2)]):
         assert await tell_new_duplicates(db_session, found) == 0
 
     rows = await told(db_session, NOTIF_DUPLICATE_FOUND)
     assert [(n.user_id, n.payload) for n in rows] == [
         (team["owner"], {"count": 1, "title": "Test Movie 2"}),
     ]
+
+
+@pytest.mark.asyncio
+async def test_the_first_duplicate_of_a_library_that_had_none_is_news(db_session, team):
+    assert await tell_new_duplicates(db_session, []) == 0
+
+    assert await tell_new_duplicates(db_session, [_duplicate(1)]) == 1
 
 
 @pytest.mark.asyncio
@@ -234,10 +241,11 @@ async def test_the_scheduled_scan_tells_what_it_finds(db_session, team, monkeypa
         }
 
     films = [film("a", "1"), film("b", "1")]
+    answer = {"status_code": 200, "json": lambda: {"Items": films}}
 
     class FakeClient:
         async def get(self, *_args, **_kwargs):
-            return AsyncMock(status_code=200, json=lambda: {"Items": films})
+            return AsyncMock(**answer)
 
     monkeypatch.setattr(library, "_get_emby_config", AsyncMock(return_value=("http://emby.test", "key")))
     monkeypatch.setattr(library, "get_internal_client", lambda: FakeClient())
@@ -245,5 +253,14 @@ async def test_the_scheduled_scan_tells_what_it_finds(db_session, team, monkeypa
     assert await _handlers._handler_duplicates(db_session) == {"new": 0}
     films += [film("c", "2"), film("d", "2")]
     assert await _handlers._handler_duplicates(db_session) == {"new": 1}
+
+    # A server that refuses, or answers before its library is there, changes nothing.
+    for broken in ({"status_code": 503}, {"json": lambda: {"Items": []}}):
+        with monkeypatch.context() as down:
+            for field, value in broken.items():
+                down.setitem(answer, field, value)
+            assert await library.get_duplicates(db_session) == []
+            assert await _handlers._handler_duplicates(db_session) == {"new": 0}
+    assert await _handlers._handler_duplicates(db_session) == {"new": 0}
 
     assert (await told(db_session, NOTIF_DUPLICATE_FOUND))[0].payload["title"] == "Test Movie 2"

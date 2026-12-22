@@ -76,13 +76,13 @@ def _batch(titles: list[str]) -> dict:
     return {"count": len(titles), "title": titles[0] if len(titles) == 1 else ""}
 
 
-async def tell_new_duplicates(db: AsyncSession, duplicates: list[dict]) -> int:
+async def tell_new_duplicates(db: AsyncSession, duplicates: list[dict] | None) -> int:
     """Tell of the duplicates this scan holds and the previous one did not.
 
-    A scan that finds none is left out: it answers the same when the media
-    server is out of reach, and forgetting what is known would tell it all again.
+    A scan that read nothing, ``None``, is left out: forgetting what is known
+    would tell it all again at the next one.
     """
-    if not duplicates:
+    if duplicates is None:
         return 0
     held = await _held_setting(db, DUPLICATES_KNOWN_SETTING)
     groups = [entry["group"] for entry in duplicates]

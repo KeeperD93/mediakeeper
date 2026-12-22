@@ -15,9 +15,9 @@ async def _handler_watchlist(db: AsyncSession) -> None:
 
 
 async def _handler_duplicates(db: AsyncSession) -> dict:
-    from services.emby import get_duplicates
+    from services.emby import scan_duplicates
     from services.portal.staff_notifications import tell_new_duplicates
-    found = await get_duplicates(
+    found = await scan_duplicates(
         db, progress_cb=lambda c, t, label: update_progress("duplicates_scan", c, t, label),
     )
     return {"new": await tell_new_duplicates(db, found)}

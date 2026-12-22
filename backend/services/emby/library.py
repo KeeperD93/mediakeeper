@@ -193,10 +193,16 @@ def _build_duplicate_entry(key: str, group: list, all_sources: dict) -> dict:
 
 
 async def get_duplicates(db: AsyncSession, progress_cb=None) -> list:
-    """Detect duplicate media (movies or episodes) on Emby."""
+    """Duplicate media (movies or episodes) on Emby, none when it cannot be read."""
+    return await scan_duplicates(db, progress_cb) or []
+
+
+async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
+    """The same, telling a library without duplicates from one nothing was read
+    of, for which it answers ``None``."""
     cfg = await _get_emby_config(db)
     if not cfg:
-        return []
+        return None
 
     url, api_key = cfg
     headers = {"X-Emby-Token": api_key}
@@ -214,9 +220,11 @@ async def get_duplicates(db: AsyncSession, progress_cb=None) -> list:
             timeout=30.0
         )
         if res.status_code != 200:
-            return []
+            return None
 
         items = res.json().get("Items", [])
+        if not items:
+            return None
         total_items = len(items)
         grouped: dict[str, list] = {}
 
@@ -237,8 +245,8 @@ async def get_duplicates(db: AsyncSession, progress_cb=None) -> list:
 
         return duplicates
     except Exception:
-        logger.exception("Error get_duplicates")
-        return []
+        logger.exception("Error scan_duplicates")
+        return None
 
 
 async def search_series_id(db: AsyncSession, series_name: str) -> str | None:
