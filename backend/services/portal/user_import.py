@@ -22,6 +22,7 @@ from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
+from services.emby.users import emby_avatar_url
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
 from services.portal.emby_links import link_refusal
@@ -121,7 +122,7 @@ async def ensure_user_for_emby_session(
             ):
                 profile.emby_user_id = emby_user_id
                 if not profile.avatar_url:
-                    profile.avatar_url = f"/api/emby/user-image/{emby_user_id}"
+                    profile.avatar_url = emby_avatar_url(emby_user_id)
                 if not profile.source:
                     profile.source = SOURCE_EMBY
                 db.add(profile)
@@ -171,7 +172,6 @@ async def ensure_user_for_emby_session(
             .limit(1)
         )).scalars().first()
 
-    avatar_url = f"/api/emby/user-image/{emby_user_id}" if emby_user_id else None
     # Anonymized pseudo as display name — never the Emby login (kept on
     # ``User.username``). Public surfaces must not derive the identifier.
     unique_name = await resolve_unique_display_name(
@@ -180,7 +180,7 @@ async def ensure_user_for_emby_session(
     profile = UserProfile(
         user_id=user.id,
         display_name=unique_name,
-        avatar_url=avatar_url,
+        avatar_url=emby_avatar_url(emby_user_id),
         role=ROLE_VIEWER,
         source=SOURCE_EMBY,
         emby_user_id=emby_user_id or None,

@@ -29,7 +29,7 @@ from core.security import (
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
-from services.emby.users import email_from_emby_user, list_emby_users
+from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.portal.profiles import resolve_unique_display_name
@@ -229,7 +229,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
             "is_disabled": bool((eu.get("Policy") or {}).get("IsDisabled")),
             "last_login_date": eu.get("LastLoginDate"),
             "last_activity_date": eu.get("LastActivityDate"),
-            "avatar_url": f"/api/emby/user-image/{emby_id}" if emby_id else None,
+            "avatar_url": emby_avatar_url(emby_id),
         })
     items.sort(key=lambda u: u["username"].lower())
     return {"items": items, "total_emby": len(emby_users)}
@@ -290,7 +290,7 @@ async def import_selected_emby_users(
             db,
             user_id=user.id,
             display_name=unique_name,
-            avatar_url=f"/api/emby/user-image/{emby_id}",
+            avatar_url=emby_avatar_url(emby_id),
             role=ROLE_VIEWER,
             source=SOURCE_EMBY,
             emby_user_id=emby_id,

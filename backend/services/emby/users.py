@@ -17,6 +17,12 @@ from .config import _get_emby_config
 logger = logging.getLogger("mediakeeper.emby.users")
 
 
+def emby_avatar_url(emby_user_id: str | None) -> str | None:
+    """Where the app serves the picture of an Emby user (``core_routes``), which answers
+    204 when there is none: harmless for an account without one."""
+    return f"/api/emby/user-image/{emby_user_id}" if emby_user_id else None
+
+
 def _looks_like_email(value: str) -> bool:
     """Minimal sanity gate (not RFC validation): exactly one ``@``, a
     dotted domain, no whitespace, within the column width."""

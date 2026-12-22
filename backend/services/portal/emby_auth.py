@@ -11,7 +11,7 @@ from core.security import create_access_token
 from models.user import User
 from models.user_preferences import UserPreference
 from models.portal.profile import UserProfile
-from services.emby.users import email_from_emby_user
+from services.emby.users import email_from_emby_user, emby_avatar_url
 from services.portal.admin_users_constants import SOURCE_LOCAL
 from services.portal.emby_links import link_refusal
 from services.portal.gdpr_erased import load_erased_identities
@@ -194,7 +194,7 @@ async def authenticate_emby_user(
     # admins see the right picture when browsing the user list.
     needs_commit = False
     if not profile.avatar_url:
-        profile.avatar_url = f"/api/emby/user-image/{emby_user_id}"
+        profile.avatar_url = emby_avatar_url(emby_user_id)
         db.add(profile)
         needs_commit = True
     # Backfill the Emby GUID on profiles that pre-date migration 035, so

@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
 from services.settings import get_active_media_source
+from services.emby.users import emby_avatar_url
 from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import avatar_public_url
 from constants.playback import TICKS_PER_SECOND
@@ -12,7 +13,6 @@ from models.portal.profile import UserProfile
 
 from ._helpers import _apply_filters
 from .exclusions import _get_exclusion_filters
-from .playback import _emby_user_image_url
 from .users_admin import _get_hidden_users
 
 
@@ -64,7 +64,7 @@ async def get_users_stats(db: AsyncSession, page: int = 1, per_page: int = 30,
             "avatar_url": (
                 avatar_public_url(row.avatar_custom_path)
                 if row.avatar_custom_path
-                else (row.avatar_url or _emby_user_image_url(row.emby_user_id))
+                else (row.avatar_url or emby_avatar_url(row.emby_user_id))
             ),
         }
         for row in mk_profile_rows
@@ -165,7 +165,7 @@ async def get_users_stats(db: AsyncSession, page: int = 1, per_page: int = 30,
         level = mk_profile["level"] if mk_profile else 1
         # Emby-only users (no MK profile) still get their Emby-proxied photo,
         # matching the Top widgets / Sessions / 24h strip (no silhouette gap).
-        avatar_url = mk_profile["avatar_url"] if mk_profile else _emby_user_image_url(uid)
+        avatar_url = mk_profile["avatar_url"] if mk_profile else emby_avatar_url(uid)
 
         users_data.append({
             "user_id": uid,
