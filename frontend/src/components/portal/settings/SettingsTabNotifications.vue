@@ -86,6 +86,12 @@
     <h3 class="pt-settings-section-title">{{ $t('portal.notificationChoices.title') }}</h3>
     <p class="pt-settings-section-sub">{{ $t('portal.notificationChoices.hint') }}</p>
     <NotificationChoices :level="4" />
+
+    <hr class="pn-divider" />
+
+    <h3 class="pt-settings-section-title">{{ $t('portal.notificationTiming.title') }}</h3>
+    <p class="pt-settings-section-sub">{{ $t('portal.notificationTiming.hint') }}</p>
+    <NotificationTiming />
   </div>
 </template>
 
@@ -94,6 +100,7 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BellOff, BellRing } from 'lucide-vue-next'
 import NotificationChoices from '@/components/portal/NotificationChoices.vue'
+import NotificationTiming from '@/components/portal/settings/NotificationTiming.vue'
 import { usePushDevice } from '@/composables/portal/usePushDevice'
 import { useToast } from '@/composables/useToast'
 import { NOTIFY_STATE } from '@/constants/portalOnboarding'

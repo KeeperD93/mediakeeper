@@ -1929,6 +1929,7 @@
       "progress_notifications": "Progression notifications",
       "library_notifications": "Library arrival notifications",
       "event_room_opening": "Movie night reminders",
+      "notification_summary": "Daily notification summary",
       "portal_announcements": "Portal announcements",
       "clear_image_cache": "Clear image cache"
     },
@@ -1950,6 +1951,7 @@
     "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
     "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library.",
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
+    "notification_summary": "Sends their daily summary to the members who picked one, each at their own hour, and the grouped notifications a restart left waiting.",
     "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
@@ -3868,6 +3870,23 @@
         "health_problem": "A problem on the Health page",
         "account_expired": "A member's access has expired"
       }
+    },
+    "notificationTiming": {
+      "title": "When to notify you",
+      "hint": "For your phones and your browsers. The portal’s bell always keeps everything.",
+      "quiet": "Do not disturb",
+      "quietHint": "Nothing reaches your devices during the hours you pick: it all waits for you in the bell.",
+      "quietFrom": "From",
+      "quietUntil": "to",
+      "quietClash": "Pick two different hours.",
+      "summary": "One summary a day",
+      "summaryHint": "One notification a day instead of all the others, and only when there is something new.",
+      "summaryAt": "Every day at",
+      "summaryWaits": "This hour falls during “Do not disturb”: your summary will arrive at {time}.",
+      "crossing": "Always reach you at once: a maintenance, the security of your account and the reminder of a movie night you are going to.",
+      "zone": "These hours are the server’s: {zone}.",
+      "loadFailed": "These settings could not be loaded.",
+      "saveFailed": "That setting was not saved. Try again."
     },
     "notifications": {
       "title": "Notifications",

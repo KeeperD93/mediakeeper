@@ -19,6 +19,7 @@ from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
 from models.portal.login_history import UserLoginHistory
+from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.social import (
@@ -60,6 +61,24 @@ async def collect_full_user_data(
             "updated_at": iso(pref.updated_at),
         }
         if pref else None
+    )
+
+    told = (await db.execute(
+        select(UserNotificationSettings).where(UserNotificationSettings.user_id == uid)
+    )).scalar_one_or_none()
+    out["user_notification_settings"] = (
+        {
+            "situations": told.situations,
+            "quiet_enabled": told.quiet_enabled,
+            "quiet_from": told.quiet_from.isoformat(),
+            "quiet_until": told.quiet_until.isoformat(),
+            "summary_enabled": told.summary_enabled,
+            "summary_at": told.summary_at.isoformat(),
+            "summary_from": iso(told.summary_from),
+            "summary_settled_at": iso(told.summary_settled_at),
+            "updated_at": iso(told.updated_at),
+        }
+        if told else None
     )
 
     lists = (await db.execute(

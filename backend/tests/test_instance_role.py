@@ -41,8 +41,8 @@ from services.scheduler._scheduler import Scheduler
 
 ACTS_OUTSIDE = {
     "backup_auto", "emby_refresh", "event_room_opening", "expire_users", "fulfill_requests",
-    "library_notifications", "notifications", "portal_announcements", "progress_notifications",
-    "subtitle_auto",
+    "library_notifications", "notification_summary", "notifications", "portal_announcements",
+    "progress_notifications", "subtitle_auto",
 }
 RUN_URL = "/api/scheduler/tasks/{}/run"
 WAIT_SECONDS = 5

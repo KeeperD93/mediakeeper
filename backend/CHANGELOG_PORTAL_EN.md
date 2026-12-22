@@ -31,6 +31,9 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — another account signs in on the device: those of the one before stop there.
 - Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
 - Notifications — locked screen: never the title of a public movie night nor an adult title.
+- Notifications — coming one after the other, they reach your phone as one.
+- Notifications — "Do not disturb" and "One summary a day", to set in Settings.
+- Personal data — the export includes your notification choices.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
@@ -38,7 +41,7 @@ This section intentionally has no date so it is not shown to users.
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
-- Help — Notifications (choices, devices, iPhone) and Events (reminder) articles brought up to date.
+- Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
@@ -58,6 +61,7 @@ This section intentionally has no date so it is not shown to users.
 - Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
+- Settings — checkboxes keep their full size on a phone.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".

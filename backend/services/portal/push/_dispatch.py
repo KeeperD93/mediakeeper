@@ -7,34 +7,45 @@ reach a phone — so it rides on the session's commit, then runs detached: read
 what to send on a session of its own, close it, send, and open another to write
 down what came of it. No database connection waits on a push service, of which
 there are as many as the members care to name.
+
+What may leave then, and what waits to leave with others, is settled by :mod:`._rules`
+and :mod:`._windows`.
 """
 import asyncio
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
-from sqlalchemy import event, select
+from sqlalchemy import ColumnElement, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from constants.notification_timing import DAILY_SUMMARY
 from constants.notifications import TICKET_NEWS_WINDOW_SECONDS
-from constants.push import PUSH_ENABLED_SETTING
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
 from core.instance_role import may_reach_outside
 from models.portal.event import MKNotification
-from services.portal._reader_names import languages_of
-from services.portal.admin_settings import get_portal_flag
-from services.portal.notification_prefs import readers_of
+from models.portal.push_subscription import PushSubscription
+from models.portal.push_window import PushWindow
+from services.portal.push._audience import Audience, audience_of
 from services.portal.push._destinations import HELD_BACK
-from services.portal.push._keys import VapidKeys, read_keys
+from services.portal.push._grouped import and_more, worth_sending
+from services.portal.push._keys import VapidKeys, ready_keys
 from services.portal.push._lanes import place_for
 from services.portal.push._messages import is_pushed, payload_for, seconds_left
+from services.portal.push._rules import Rule
 from services.portal.push._secret_titles import secret_titles
 from services.portal.push._send import send_to_device
 from services.portal.push._store import ready_devices, record_outcomes
+from services.portal.push._windows import Group, admit, left_behind, take
 from services.portal.push._wordings import WITHOUT_TITLE
 
 logger = logging.getLogger("mediakeeper.portal.push")
+
+# Lines of the bell, by reader and kind besides their number: a database put back from a
+# backup gives the same numbers again, to anybody.
+type _Unread = dict[tuple[int, str, int], dict]
 
 # Where a session keeps what it owes the devices until it commits.
 _PENDING_KEY = "portal_push_pending"
@@ -113,24 +124,6 @@ def _on_rollback(session: Session) -> None:
     pending[:] = [q for q in pending if q.depth < depth]
 
 
-async def ready_keys(db: AsyncSession) -> VapidKeys | None:
-    """This instance's keys, or ``None`` when it cannot or must not send.
-
-    The one answer to "can a message leave this instance": the administrator's
-    switch, a key pair, and a contact to sign with. Never generates a pair: an
-    instance no browser asked yet has no device to send to either.
-    """
-    if not await get_portal_flag(db, PUSH_ENABLED_SETTING):
-        return None
-    keys = await read_keys(db)
-    if keys is None:
-        return None
-    if not keys.subject:
-        logger.warning("[PUSH] No contact set and no portal origin: nothing sent")
-        return None
-    return keys
-
-
 @dataclass(frozen=True)
 class _Letter:
     """One message to one device, everything it takes to send it read already."""
@@ -143,32 +136,75 @@ class _Letter:
 
 
 async def _deliver_later(queued: list[_Queued]) -> None:
-    """Send what nothing took the place of meanwhile: the lines still on the bell, not
-    read there since, and that their reader did not turn off either."""
+    """Send what nothing took the place of meanwhile: the lines still on the bell, and not
+    read there since. Whether their reader turned them off is read as they leave."""
     await asyncio.sleep(TICKET_NEWS_WINDOW_SECONDS)
     async with AsyncSessionLocal() as db:
-        waiting = set(await db.scalars(
-            select(MKNotification.id).where(
-                MKNotification.id.in_([q.row_id for q in queued]),
-                MKNotification.read.is_(False),
-            )
-        ))
-        still = [
-            q for q in queued
-            if q.row_id in waiting and await readers_of(db, [q.user_id], q.kind)
-        ]
-    if still:
+        unread = await _unread(db, [q.row_id for q in queued])
+    if still := [q for q in queued if (q.user_id, q.kind, q.row_id) in unread]:
         await _deliver(still)
 
 
+async def _unread(db: AsyncSession, row_ids: list[int]) -> _Unread:
+    """Of these lines, those still on the bell and not read there, each with what it says."""
+    rows = await db.execute(
+        select(
+            MKNotification.user_id, MKNotification.type, MKNotification.id, MKNotification.payload,
+        ).where(MKNotification.id.in_(row_ids), MKNotification.read.is_(False))
+    )
+    return {(user_id, kind, row_id): payload or {} for user_id, kind, row_id, payload in rows.all()}
+
+
 async def _deliver(queued: list[_Queued]) -> None:
-    """Push every queued notification to every device of its reader."""
+    """Push the queued notifications whose turn it is to every device of their reader."""
     async with AsyncSessionLocal() as db:
         keys = await ready_keys(db)
-        letters = await _letters(db, queued) if keys else []
+        letters, to_close = await _letters(db, queued) if keys else ([], {})
+        await db.commit()
+    # One wait for all that end together, as those of an announcement do: one for each
+    # member would take every connection of the instance at that moment.
+    for closes_at, window_ids in to_close.items():
+        safe_create_task(
+            _close_later(closes_at, window_ids), name="portal.push.close_later", logger=logger,
+        )
+    await _post(letters, keys)
+
+
+async def _close_later(closes_at: datetime, window_ids: list[int]) -> None:
+    await asyncio.sleep((closes_at - datetime.now(UTC)).total_seconds())
+    # Their end as well: closed by somebody else, one may be open again by now.
+    await close_windows(PushWindow.id.in_(window_ids), PushWindow.closes_at == closes_at)
+
+
+async def close_windows(*which: ColumnElement[bool]) -> int:
+    """Send what waits in these windows, one message for each, and say how many had any.
+    By default those a restart left behind: the others are awaited where they opened."""
+    now = datetime.now(UTC)
+    async with AsyncSessionLocal() as db:
+        groups = await take(db, *(which or left_behind(now)))
+        keys = await ready_keys(db) if groups else None
+        letters = await _group_letters(db, groups, now) if keys else []
+        await db.commit()
+    await _post(letters, keys)
+    return len(groups)
+
+
+async def push_to(messages: dict[int, dict[str, str]]) -> None:
+    """Send each of these members the message written for them, on every device. No rule
+    is read here: whoever writes the message answers for its hour."""
+    async with AsyncSessionLocal() as db:
+        keys = await ready_keys(db) if messages else None
+        devices = await ready_devices(db, messages) if keys else {}
+    await _post([
+        letter for user_id, boxes in devices.items()
+        for letter in _addressed(_Queued(user_id, DAILY_SUMMARY, {}), messages[user_id], boxes)
+    ], keys)
+
+
+async def _post(letters: list[_Letter], keys: VapidKeys | None) -> None:
+    """Send these letters, and write down what came of each."""
     if not letters:
         return
-
     outcomes = await asyncio.gather(*(_send(letter, keys) for letter in letters))
     came_of = [
         (letter.endpoint, outcome)
@@ -179,29 +215,102 @@ async def _deliver(queued: list[_Queued]) -> None:
         await db.commit()
 
 
-async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
-    """What there is to send, read in one go however many readers there are."""
-    readers = {item.user_id for item in queued}
-    devices = await ready_devices(db, readers)
-    if not devices:
-        return []
-    languages = await languages_of(db, readers)
-    queued = [item for item in queued if item.user_id in devices]
+def _addressed(item: _Queued, message: dict[str, str], boxes: list[PushSubscription]) -> list[_Letter]:
+    return [_Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in boxes]
+
+
+async def _written(db: AsyncSession, audience: Audience, items: list[_Queued]) -> list[_Letter]:
+    """What each of these says, for every device of its reader. Whatever was locked is let
+    go: checking a title may ask elsewhere, and gives the connection back meanwhile."""
     secrets = await secret_titles(
-        db, [item.payload if item.kind in WITHOUT_TITLE else {} for item in queued],
+        db, [item.payload if item.kind in WITHOUT_TITLE else {} for item in items],
     )
     letters: list[_Letter] = []
-    for item, secret in zip(queued, secrets, strict=True):
+    for item, secret in zip(items, secrets, strict=True):
         message = payload_for(
-            item.kind, languages[item.user_id], item.payload, secret_title=secret,
+            item.kind, audience.languages[item.user_id], item.payload, secret_title=secret,
         )
         if message is None:
             logger.warning("[PUSH] A %s notification carries too little to be sent", item.kind)
             continue
-        letters += [
-            _Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in devices[item.user_id]
-        ]
+        letters += _addressed(item, message, audience.devices[item.user_id])
     return letters
+
+
+async def _letters(
+    db: AsyncSession, queued: list[_Queued],
+) -> tuple[list[_Letter], dict[datetime, list[int]]]:
+    """What there is to send now, and the windows to come back to for the rest, by their end."""
+    now = datetime.now(UTC)
+    audience = await audience_of(db, {item.user_id for item in queued})
+    crossing: list[_Queued] = []
+    grouped: list[_Queued] = []
+    for item in queued:
+        if item.user_id not in audience.devices:
+            continue
+        rule = audience.rule(item.user_id, item.kind, now)
+        if rule is Rule.CROSSES:
+            crossing.append(item)
+        elif rule is Rule.GROUPED:
+            grouped.append(item)
+    leaving, to_close = await _admitted(db, grouped, now)
+    return await _written(db, audience, crossing + leaving), to_close
+
+
+async def _admitted(
+    db: AsyncSession, grouped: list[_Queued], now: datetime,
+) -> tuple[list[_Queued], dict[datetime, list[int]]]:
+    """What the windows let leave now. All of it when they fail, an account deleted right
+    then being enough: a few messages too many are better than none."""
+    try:
+        # Undone alone: a whole rollback would expire the devices already read.
+        async with db.begin_nested():
+            return await admit(db, grouped, now)
+    except Exception as exc:
+        logger.error("[PUSH] %d notification(s) sent without grouping: %s", len(grouped), exc)
+        return grouped, {}
+
+
+async def _group_letters(db: AsyncSession, groups: list[Group], now: datetime) -> list[_Letter]:
+    """What these groups leave as, for the readers who may still be told: at the end of
+    their window as much as now, which a restart may have put off."""
+    audience = await audience_of(db, {group.user_id for group in groups})
+    unread = await _unread(db, [row_id for group in groups for row_id in group.waiting])
+    letters: list[_Letter] = []
+    alone: list[_Queued] = []
+    for group in groups:
+        try:
+            item, message = _left_of(group, audience, unread, now)
+        except Exception as exc:
+            # A damaged line costs its own group, emptied like the others, and no other.
+            logger.error("[PUSH] A group of %s notifications was dropped: %r", group.kind, exc)
+            continue
+        if message:
+            letters += _addressed(item, message, audience.devices[group.user_id])
+        elif item:
+            alone.append(item)
+    return letters + await _written(db, audience, alone)
+
+
+def _left_of(
+    group: Group, audience: Audience, unread: _Unread, now: datetime,
+) -> tuple[_Queued | None, dict[str, str] | None]:
+    """The line this group goes by, and the message that counts them: no message for a line
+    left alone, which says what it is, and no line when there is nobody or nothing to tell."""
+    if group.user_id not in audience.devices or any(
+        audience.rule(group.user_id, group.kind, at) is not Rule.GROUPED
+        for at in (group.closes_at, now)
+    ):
+        return None, None
+    theirs = [(group.user_id, group.kind, row_id) for row_id in group.waiting]
+    lines = worth_sending(group.kind, [unread[line] for line in theirs if line in unread])
+    if not lines:
+        return None, None
+    # The group means something for as long as the line that lasts the longest.
+    item = _Queued(group.user_id, group.kind, lines[-1])
+    if len(lines) == 1:
+        return item, None
+    return item, and_more(group.kind, audience.languages[group.user_id], len(lines))
 
 
 async def _send(letter: _Letter, keys: VapidKeys) -> str | None:

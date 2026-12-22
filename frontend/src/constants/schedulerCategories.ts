@@ -40,6 +40,7 @@ export const SCHEDULER_CATEGORIES: Readonly<Record<SchedulerCategoryKey, Schedul
         'progress_notifications',
         'library_notifications',
         'event_room_opening',
+        'notification_summary',
         'portal_announcements',
       ]),
     }),

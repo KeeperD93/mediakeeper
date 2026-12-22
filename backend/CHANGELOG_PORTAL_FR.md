@@ -33,6 +33,9 @@ utilisateurs.
 - Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
+- Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
+- Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
+- Données personnelles — l'export inclut tes choix de notifications.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
@@ -40,7 +43,7 @@ utilisateurs.
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
-- Aide — articles Notifications (choix, appareils, iPhone) et Événements (rappel) remis à jour.
+- Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
@@ -60,6 +63,7 @@ utilisateurs.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
+- Paramètres — cases à cocher à leur vraie taille sur téléphone.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
