@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.daily_digest import EXPIRY_WARNING_DAYS
@@ -20,8 +20,10 @@ from constants.notifications import (
     NOTIF_SIGN_IN_REFUSED,
 )
 from constants.security import SIGN_IN_SCOPES
+from core.account_names import fold_account_name
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.security import SecurityAttempt
@@ -44,9 +46,11 @@ ENDING_MILESTONES: Final[tuple[int, ...]] = (EXPIRY_WARNING_DAYS, 7, 1)
 ENDING_NOTICE_HOUR: Final[int] = 10
 
 
-def announce_sign_in(user_id: int, attempt_id: int) -> None:
-    """Have the owner told if the sign-in just logged came from a new device."""
-    _detach(tell_of_new_device, user_id, attempt_id)
+def announce_sign_in(user_id: int, attempt_id: int, last_agent: str | None) -> None:
+    """Have the owner told if the sign-in just logged came from a new device.
+
+    ``last_agent`` is what the browser of the sign-in before announced."""
+    _detach(tell_of_new_device, user_id, attempt_id, last_agent)
 
 
 def announce_refused_tries(name: str) -> None:
@@ -54,7 +58,7 @@ def announce_refused_tries(name: str) -> None:
     _detach(tell_of_refused_tries, name)
 
 
-def _detach(tell: Callable[..., Awaitable[bool]], *args: int | str) -> None:
+def _detach(tell: Callable[..., Awaitable[bool]], *args: int | str | None) -> None:
     async def run() -> None:
         async with AsyncSessionLocal() as db:
             await tell(db, *args)
@@ -62,26 +66,45 @@ def _detach(tell: Callable[..., Awaitable[bool]], *args: int | str) -> None:
     safe_create_task(run(), name=f"portal.{tell.__name__}", logger=logger)
 
 
-async def _devices_before(db: AsyncSession, attempt: SecurityAttempt, username: str) -> set[str | None]:
-    """The devices this account signed in from before ``attempt``.
+def _device(agent: str | None) -> str:
+    return device_label(agent) or ""
 
-    Read under the account's name and under the one just typed, which the
-    media server may know it by.
-    """
-    agents = await db.scalars(
-        select(SecurityAttempt.user_agent)
+
+async def _known(db: AsyncSession, user_id: int) -> set[tuple[str, str]]:
+    """The names and devices this account signed in with."""
+    rows = await db.execute(
+        select(AccountSignIn.name, AccountSignIn.device).where(AccountSignIn.user_id == user_id)
+    )
+    return {(name, device) for name, device in rows}
+
+
+async def _known_from_the_log(
+    db: AsyncSession, user: User, attempt: SecurityAttempt, last_agent: str | None,
+) -> set[tuple[str, str]]:
+    """The same for an account nothing was kept of yet, from what is left of the
+    sign-in log and the browser its profile remembers. A line older than the
+    account is that of whoever had its name before."""
+    names = {user.username.lower(), attempt.username}
+    lines = await db.execute(
+        select(SecurityAttempt.username, SecurityAttempt.user_agent)
         .where(
-            SecurityAttempt.username.in_({username.lower(), attempt.username}),
+            SecurityAttempt.username.in_(names),
             SecurityAttempt.scope.in_(SIGN_IN_SCOPES),
             SecurityAttempt.success == 1,
+            SecurityAttempt.created_at >= user.created_at,
             SecurityAttempt.id < attempt.id,
         )
         .distinct()
     )
-    return {device_label(agent) for agent in agents}
+    known = {(name, _device(agent)) for name, agent in lines}
+    if last_agent:
+        known.add((user.username.lower(), _device(last_agent)))
+    return known
 
 
-async def tell_of_new_device(db: AsyncSession, user_id: int, attempt_id: int) -> bool:
+async def tell_of_new_device(
+    db: AsyncSession, user_id: int, attempt_id: int, last_agent: str | None = None,
+) -> bool:
     """Tell an account it was just signed in to from a device it never used.
 
     A device is a browser and a system, never an address, which changes on its
@@ -89,40 +112,53 @@ async def tell_of_new_device(db: AsyncSession, user_id: int, attempt_id: int) ->
     nothing.
     """
     attempt = await db.get(SecurityAttempt, attempt_id)
-    username = await db.scalar(select(User.username).where(User.id == user_id))
-    device = device_label(attempt.user_agent)
-    known = await _devices_before(db, attempt, username)
-    if not known or device in known:
+    this_one = (attempt.username, _device(attempt.user_agent))
+    if this_one in await _known(db, user_id):
         return False
 
     # Two sign-ins at once from the same device: the second waits here, then
     # finds what the first one wrote.
-    await db.execute(select(User.id).where(User.id == user_id).with_for_update())
-    told = await db.scalars(
-        select(MKNotification.payload).where(
-            MKNotification.user_id == user_id, MKNotification.type == NOTIF_NEW_DEVICE,
-        )
+    user = await db.get(User, user_id, with_for_update=True)
+    kept = await _known(db, user_id)
+    known = kept or await _known_from_the_log(db, user, attempt, last_agent)
+    db.add_all(
+        AccountSignIn(user_id=user_id, name=name, device=device)
+        for name, device in (known | {this_one}) - kept
     )
-    if any(payload["device"] == device for payload in told):
-        return False
-    await notifs.create(db, user_id, NOTIF_NEW_DEVICE, {"device": device})
+    is_new = bool(known) and this_one[1] not in {device for _, device in known}
+    if is_new:
+        await notifs.create(db, user_id, NOTIF_NEW_DEVICE, {"device": this_one[1]})
     await db.commit()
-    return True
+    return is_new
+
+
+async def _owners_of(db: AsyncSession, name: str) -> list[int]:
+    """The live accounts a sign-in under ``name`` would open: those that carry it,
+    and those that signed in with it, the media server knowing them by it."""
+    accounts = await db.execute(select(User.id, User.username).where(ACTIVE_ACCOUNT))
+    folded = fold_account_name(name)
+    carry_it = {user_id for user_id, username in accounts if fold_account_name(username) == folded}
+    used_it = await db.scalars(
+        select(AccountSignIn.user_id)
+        .join(User, User.id == AccountSignIn.user_id)
+        .where(AccountSignIn.name == name, ACTIVE_ACCOUNT)
+    )
+    return sorted(carry_it | set(used_it))
 
 
 async def tell_of_refused_tries(db: AsyncSession, name: str) -> bool:
     """Tell the owner of ``name`` that sign-ins to their account were refused."""
-    user_id = await db.scalar(
-        select(User.id).where(func.lower(User.username) == name, ACTIVE_ACCOUNT).with_for_update()
-    )
-    if user_id is None:
-        return False
-    quiet_from = datetime.now(UTC) - REFUSED_TRIES_QUIET
-    if await notifs.told_since(db, user_id, NOTIF_SIGN_IN_REFUSED, quiet_from):
-        return False
-    await notifs.create(db, user_id, NOTIF_SIGN_IN_REFUSED)
+    told = False
+    for user_id in await _owners_of(db, name):
+        # Two blocks at once on the same name: the second waits, then reads.
+        await db.execute(select(User.id).where(User.id == user_id).with_for_update())
+        quiet_from = datetime.now(UTC) - REFUSED_TRIES_QUIET
+        if await notifs.told_since(db, user_id, NOTIF_SIGN_IN_REFUSED, quiet_from):
+            continue
+        await notifs.create(db, user_id, NOTIF_SIGN_IN_REFUSED)
+        told = True
     await db.commit()
-    return True
+    return told
 
 
 async def _milestones_told(db: AsyncSession, user_ids: list[int]) -> dict[tuple[int, str], int]:

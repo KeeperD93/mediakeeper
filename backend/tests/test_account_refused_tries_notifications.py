@@ -102,6 +102,39 @@ async def test_an_attack_that_goes_on_is_told_once_a_day(db_session, member):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("username", "typed"),
+    # An accented capital, which not every database lower-cases, and an accent
+    # written as a letter then its mark.
+    [("\u00c9lodie", "\u00c9lodie"), ("ZO\u00cb", "zo\u00eb"), ("ren\u00e9", "rene\u0301")],
+)
+async def test_an_owner_is_found_whatever_the_letters_of_the_name(
+    client, db_session, monkeypatch, username, typed
+):
+    let_them_run(db_session, monkeypatch)
+    member = await add_member(db_session, username, emby_id="emby-id-b")
+
+    await _wrong_tries(client, FAIL_BLOCK_THRESHOLD, name=typed)
+
+    assert [n.user_id for n in await told(db_session, NOTIF_SIGN_IN_REFUSED)] == [member.id]
+
+
+@pytest.mark.asyncio
+async def test_an_account_the_media_server_renamed_is_found_by_the_name_it_signs_in_with(
+    client, db_session, member
+):
+    """It keeps its first name here, which nobody types any more."""
+    with media_server(ACCEPTED):
+        assert (await sign_in(client, "new-name")).status_code == 200
+        await settle()
+    limiter.reset()
+
+    await _wrong_tries(client, FAIL_BLOCK_THRESHOLD, name="new-name")
+
+    assert [n.user_id for n in await told(db_session, NOTIF_SIGN_IN_REFUSED)] == [member.id]
+
+
+@pytest.mark.asyncio
 async def test_a_closed_account_is_told_nothing(db_session, make_user):
     closed = await make_user("alice")
     closed.is_active = False

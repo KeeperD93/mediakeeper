@@ -1,8 +1,10 @@
 """An account hears about a sign-in from a device it never used, once, and the
 sign-in itself never waits for it nor depends on it."""
 import pytest
+from sqlalchemy import delete
 
 from constants.notifications import NOTIF_NEW_DEVICE
+from models.user import User
 from services.portal import account_notifications
 from services.portal.account_notifications import tell_of_new_device
 from services.security import record_failure, record_success
@@ -17,6 +19,7 @@ from tests._signin_media_server_helpers import (
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/1.2.3 Safari/537.36"
 CHROME_LATER = CHROME.replace("1.2.3", "4.5.6")
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:1.2) Gecko/20100101 Firefox/1.2"
+PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 1_2 like Mac OS X) Version/1.2 Mobile Safari/604.1"
 HOME, AWAY = "198.51.100.1", "203.0.113.9"
 
 
@@ -123,7 +126,50 @@ async def test_a_device_nothing_names_is_told_as_such(db_session, make_user, age
     await _signs_in(db_session, alice, CHROME)
 
     assert await _signs_in(db_session, alice, agent) is True
-    assert (await told(db_session, NOTIF_NEW_DEVICE))[0].payload == {"device": None}
+    assert (await told(db_session, NOTIF_NEW_DEVICE))[0].payload == {"device": ""}
+
+
+@pytest.mark.asyncio
+async def test_an_account_from_before_is_compared_with_what_the_log_still_says(db_session, make_user):
+    alice = await make_user("alice")
+    # Signed in before anything was kept of it, under her name then under another.
+    for agent in (CHROME, FIREFOX):
+        await record_success(db_session, HOME, "alice", "portal", agent)
+
+    assert await _signs_in(db_session, alice, FIREFOX) is False
+    assert await _signs_in(db_session, alice, PHONE) is True
+
+
+@pytest.mark.asyncio
+async def test_a_dormant_account_whose_log_was_emptied_still_hears_of_an_intruder(
+    client, db_session, monkeypatch
+):
+    let_them_run(db_session, monkeypatch)
+    member = await add_member(db_session, "member-a", emby_id="emby-id-a", last_login_user_agent=CHROME)
+
+    with media_server(ACCEPTED):
+        for agent in (FIREFOX, CHROME):
+            client.headers["User-Agent"] = agent
+            assert (await sign_in(client)).status_code == 200
+            await settle()
+
+    # The intruder's, and not the one its owner always used.
+    rows = await told(db_session, NOTIF_NEW_DEVICE)
+    assert [(n.user_id, n.payload["device"]) for n in rows] == [(member.id, "Firefox · Linux")]
+
+
+@pytest.mark.asyncio
+async def test_a_name_given_to_somebody_else_starts_from_nothing(db_session, make_user):
+    first = await make_user("alice")
+    await _signs_in(db_session, first, CHROME)
+    await db_session.execute(delete(User).where(User.id == first.id))
+    await db_session.commit()
+    db_session.expunge_all()
+
+    second = await make_user("alice")
+
+    assert await _signs_in(db_session, second, FIREFOX) is False
+    assert await told(db_session, NOTIF_NEW_DEVICE) == []
 
 
 @pytest.mark.asyncio

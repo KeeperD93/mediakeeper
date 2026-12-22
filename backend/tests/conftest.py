@@ -202,11 +202,15 @@ def _reset_diagnostic_log_sentinels():
 
 
 @pytest.fixture(autouse=True)
-def _no_detached_sign_in_notices(monkeypatch):
-    """Signing in schedules the owner's notices on a session of their own, outside
-    the test database. Only the tests about them put the real ones back."""
+def _nothing_runs_detached(monkeypatch):
+    """Signing in schedules the owner's notices, and a commit the messages to the
+    phones, on sessions of their own, outside the test database. Only the tests
+    about them put the real ones back, or call what these would have run."""
     monkeypatch.setattr("api.auth._portal.announce_sign_in", lambda *_: None)
     monkeypatch.setattr("api.auth._portal.announce_refused_tries", lambda *_: None)
+    monkeypatch.setattr(
+        "services.portal.push._dispatch.safe_create_task", lambda coro, **_: coro.close(),
+    )
 
 
 @pytest.fixture(autouse=True)

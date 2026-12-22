@@ -79,12 +79,13 @@ async def _stamp_login(
     *,
     client_ip: str,
     user_agent: str | None,
-) -> None:
+) -> str | None:
     """Stamp the UserProfile with this sign-in, admin or member, so the admin
     "Users" page shows a real last sign-in (otherwise the profile only sees /me
     pings). Takes an id, not the account: a commit that fails in its flush
     expires every loaded object, which the failure log could not read back.
-    Best effort: a failure is logged and rolled back, the sign-in goes on."""
+    Best effort: a failure is logged and rolled back, the sign-in goes on.
+    Returns the browser the previous stamp held."""
     try:
         profile = (
             await db.execute(
@@ -92,7 +93,8 @@ async def _stamp_login(
             )
         ).scalar_one_or_none()
         if not profile:
-            return
+            return None
+        last_agent = profile.last_login_user_agent
         now = datetime.now(timezone.utc)
         profile.last_login_at = now
         profile.last_seen_at = now
@@ -100,17 +102,19 @@ async def _stamp_login(
         profile.last_login_user_agent = (user_agent or "")[:255] or None
         db.add(profile)
         await db.commit()
+        return last_agent
     except Exception:
         logger.exception("[LOGIN] Profile stamp failed for user_id=%s", user_id)
         await db.rollback()
+        return None
 
 
 async def _finish_sign_in(
     db: AsyncSession, user_id: int, attempt_id: int, client_ip: str, user_agent: str | None,
 ) -> None:
     """The last of a sign-in: its stamp, and its owner told if the device is new."""
-    await _stamp_login(db, user_id, client_ip=client_ip, user_agent=user_agent)
-    announce_sign_in(user_id, attempt_id)
+    last_agent = await _stamp_login(db, user_id, client_ip=client_ip, user_agent=user_agent)
+    announce_sign_in(user_id, attempt_id, last_agent)
 
 
 async def _count_refused_try(

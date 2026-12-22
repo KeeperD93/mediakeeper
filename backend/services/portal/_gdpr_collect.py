@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
@@ -295,6 +296,13 @@ async def collect_full_user_data(
             "created_at": _iso(a.created_at),
         }
         for a in sign_ins
+    ]
+
+    out["account_sign_ins"] = [
+        {"name": s.name, "device": s.device, "first_seen_at": _iso(s.first_seen_at)}
+        for s in await db.scalars(
+            select(AccountSignIn).where(AccountSignIn.user_id == uid).order_by(AccountSignIn.id)
+        )
     ]
 
     return out
