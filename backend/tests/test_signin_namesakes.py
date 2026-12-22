@@ -4,6 +4,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from core.rate_limit import limiter
 from models.portal.profile import UserProfile
 from models.security import SecurityBlock
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
@@ -143,6 +144,27 @@ async def test_a_namesake_of_the_administrator_cannot_try_their_password_for_fre
     assert await failures(db_session) == ["admin"] * 3
     assert (blocked.status_code, blocked.json()["detail"]) == (429, "login_blocked")
     assert (await db_session.execute(select(SecurityBlock.scope).distinct())).scalars().all() == ["admin"]
+
+
+async def test_a_member_named_like_the_administrator_never_blocks_their_whole_address(
+    client, admin_user, db_session,
+):
+    """Their own password is right every time: it may block the name, not the household."""
+    await add_member(db_session, "member-a", emby_id=THEIR_ID)
+    await add_member(db_session, "member-b", emby_id="emby-id-b")
+
+    with media_server(ACCEPTED):
+        theirs = [(await sign_in(client, "admin", "Their-Own-1!")).status_code for _ in range(3)]
+    limiter.reset()
+    with media_server(httpx.Response(200, json={"User": {"Id": "emby-id-b"}})):
+        neighbour = await sign_in(client, "member-b", "any")
+    named = await sign_in(client, "admin", ADMIN_PASSWORD)
+
+    assert theirs == [200] * 3
+    assert neighbour.status_code == 200
+    assert (named.status_code, named.json()["detail"]) == (429, "login_blocked")
+    blocks = (await db_session.execute(select(SecurityBlock.ip, SecurityBlock.username))).all()
+    assert [tuple(block) for block in blocks] == [(None, "admin")]
 
 
 @pytest.mark.parametrize(("own_account", "answer"), [

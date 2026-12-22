@@ -249,13 +249,16 @@ async def record_failure(
     username: str | None,
     scope: str,
     user_agent: str | None = None,
+    *,
+    on_address: bool = True,
 ) -> bool:
-    """Log a failed attempt, then decide whether to alert or auto-block.
+    """Log a failed attempt, then decide whether to alert or auto-block. ``on_address``
+    False: it may block the name, not everyone who signs in from there.
 
     Returns whether it got the name blocked, somebody's or not.
     """
     await _record_failed_attempt(db, ip, username, scope, user_agent)
-    ip_failures = await _count_recent_ip_failures(db, ip, scope)
+    ip_failures = await _count_recent_ip_failures(db, ip, scope) if on_address else 0
     username_failures = await _count_recent_username_failures(db, username, scope)
     if ip_failures >= FAIL_BLOCK_THRESHOLD:
         await _auto_block(

@@ -227,17 +227,20 @@ async def portal_login(
     local_password_guessed = admin_listed and not imported
     failure_scope = "admin" if local_password_guessed else "portal"
 
-    async def count_local_guess() -> None:
+    async def count_local_guess(*, on_address: bool = False) -> None:
         # Accepted by the media server or not, the password was not the admin's own:
         # uncounted, a namesake there could try any number of them by changing theirs.
+        # Accepted, it only counts on the name: at that address, nobody guessed wrong.
         if local_password_guessed:
-            await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
+            await _count_refused_try(
+                db, client_ip, tracking_username, "admin", user_agent, on_address=on_address,
+            )
 
     try:
         # Only callers falling into the Emby cascade face portal blocks.
         await ensure_not_blocked(db, client_ip, tracking_username, "portal")
     except HTTPException:
-        await count_local_guess()
+        await count_local_guess(on_address=True)
         raise
 
     try:
