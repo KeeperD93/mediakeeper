@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import {
+  ADMIN_SIGN_IN_ANSWER,
   DEFAULT_VIEWER_PROFILE,
   portalLayoutHandlers,
   portalListsHandlers,
@@ -20,13 +21,6 @@ const member = (id, name) => ({
 })
 const ALICE = member(101, 'Alice')
 const BOB = member(102, 'Bob')
-const ADMIN = {
-  scope: 'admin',
-  id: 1,
-  username: 'alice',
-  role: 'admin',
-  must_change_password: false,
-}
 
 const on = (pathname, handler) => ({
   name: pathname,
@@ -120,7 +114,9 @@ test('an admin gets a fresh sign-in page too', async ({ page }) => {
   let signedIn = true
   await mockApi(page, {
     overrides: [
-      on('/api/auth/me', route => (signedIn ? jsonResponse(ADMIN)(route) : REFUSED(route))),
+      on('/api/auth/me', route =>
+        signedIn ? jsonResponse(ADMIN_SIGN_IN_ANSWER)(route) : REFUSED(route),
+      ),
       on('/api/auth/logout', route => {
         signedIn = false
         return jsonResponse({ success: true })(route)

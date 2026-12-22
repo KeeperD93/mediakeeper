@@ -6,9 +6,19 @@ from pathlib import Path
 import pytest
 
 from tests._portal_profile_helpers import PORTAL_COOKIE, portal_token
-from tests._signin_media_server_helpers import ACCEPTED, add_member, media_server, sign_in
+from tests._signin_media_server_helpers import (
+    ACCEPTED,
+    ADMIN_PASSWORD,
+    add_member,
+    media_server,
+    sign_in,
+)
 
-FAKE_SIGN_IN = Path(__file__).resolve().parents[2] / "frontend/e2e/_fixtures/signed-in-member.json"
+FIXTURES = Path(__file__).resolve().parents[2] / "frontend/e2e/_fixtures"
+
+
+def _fake(who: str) -> dict:
+    return json.loads((FIXTURES / f"signed-in-{who}.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -31,8 +41,15 @@ async def test_a_sign_in_gives_the_profile_auth_me_gives(client, answer):
 
 
 async def test_the_browser_tests_sign_in_with_the_same_answer(answer):
-    fake = json.loads(FAKE_SIGN_IN.read_text(encoding="utf-8"))
+    fake = _fake("member")
 
     assert fake.keys() == answer.keys()
     assert fake["profile"].keys() == answer["profile"].keys()
     assert fake["ui"].keys() == answer["ui"].keys()
+
+
+async def test_an_administrator_signs_in_there_with_the_same_answer_too(client, admin_user):
+    response = await sign_in(client, "admin", ADMIN_PASSWORD)
+
+    assert response.status_code == 200, response.text
+    assert _fake("admin").keys() == response.json().keys()
