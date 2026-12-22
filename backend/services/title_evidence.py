@@ -1,0 +1,132 @@
+"""Whether what was played and a title of the library are the same work, once the id no longer
+says so: two titles can bear one name, a remake and the one it replaced.
+
+A runtime near the other proves little: the episodes of two short series often last the same,
+give or take a few seconds. Their own titles do not coincide, and neither do, film by film, the
+year in a file name or a runtime to the second.
+"""
+import re
+import unicodedata
+from collections import Counter
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
+from functools import reduce
+from math import inf
+from operator import or_
+
+from constants.playback import TICKS_PER_SECOND
+
+# How many runtimes must agree to the second, and how different from each other, when the titles
+# say nothing: a whole series can hold to one length, and so can another.
+SAME_FILES_SHARE = 0.8
+SAME_FILES_RUNTIMES = 3
+
+# What stands for the title of an episode that has none, its digits left out.
+_PLACEHOLDERS = frozenset({
+    "", "e", "ep", "se", "episode", "episodio", "capitulo", "capitolo", "chapitre", "chapter", "folge", "teil",
+    "aflevering", "deel", "odcinek", "avsnitt", "bolum", "partie", "part", "parte", "act", "acte",
+    "pilot", "pilote", "piloto", "finale", "final", "tba", "tbd", "unknown", "inconnu",
+    "第話", "第回", "第集", "話", "回", "集",
+})
+_YEAR = re.compile(r"(?<![0-9A-Za-z])(?:19|20)\d{2}(?![0-9A-Za-z])")
+
+
+def plain(name: str | None) -> str:
+    """A name without case, accents, spaces nor punctuation, in any alphabet."""
+    decomposed = unicodedata.normalize("NFKD", (name or "").casefold())
+    return "".join(char for char in decomposed if char.isalnum())
+
+
+@dataclass(frozen=True)
+class Clues:
+    """What is known of one title: all that the history kept of an id, or the library of a file."""
+
+    titles: frozenset[str] = frozenset()
+    runtimes: frozenset[int] = frozenset()
+    files: frozenset[str] = frozenset()
+
+    @classmethod
+    def of(
+        cls, titles: Iterable[str | None] = (), runtimes: Iterable[int | None] = (), files: Iterable[str | None] = (),
+    ) -> "Clues":
+        return cls(*(frozenset(known for known in kind if known) for kind in (titles, runtimes, files)))
+
+
+def _own_titles(clues: Clues) -> set[str]:
+    titles = map(plain, clues.titles)
+    return {title for title in titles if re.sub(r"\d+", "", title) not in _PLACEHOLDERS}
+
+
+def _same_title(past: Clues, now: Clues) -> bool | None:
+    """``None`` when either side has no title of its own: « Episode 1 » is anybody's."""
+    known, listed = _own_titles(past), _own_titles(now)
+    return not known.isdisjoint(listed) if known and listed else None
+
+
+def same_runtime(past: Clues, now: Clues) -> bool:
+    return any(abs(known - listed) <= TICKS_PER_SECOND for known in past.runtimes for listed in now.runtimes)
+
+
+def _same_file(past: Clues, now: Clues) -> bool:
+    """The name alone can be anybody's too: « S01E01.mkv »."""
+    return not past.files.isdisjoint(now.files) and same_runtime(past, now)
+
+
+def _same_files(episodes: Collection[tuple[Clues, Clues]]) -> bool:
+    """The runtimes agree to the second, on lengths different enough not to be chance: the files
+    of a folder renamed, whatever language their titles are now in."""
+    timed = [(past, now) for past, now in episodes if past.runtimes and now.runtimes]
+    agreed = [now for past, now in timed if same_runtime(past, now)]
+    lengths, last = 0, -inf
+    for runtime in sorted(max(now.runtimes) for now in agreed):
+        if runtime - last > TICKS_PER_SECOND:
+            lengths, last = lengths + 1, runtime
+    return lengths >= SAME_FILES_RUNTIMES and len(agreed) >= SAME_FILES_SHARE * len(timed)
+
+
+@dataclass(frozen=True)
+class SeriesProof:
+    """What the episodes of a series say of it together, then of each of them."""
+
+    # ``None`` when nothing tells.
+    same: bool | None
+    by_files: bool
+
+    def covers(self, past: Clues, now: Clues) -> bool:
+        """Whether an episode of the series is still the one listed there: the number of a
+        special, above all, can be given to another."""
+        if not self.same:
+            return False
+        titled = _same_title(past, now)
+        if titled or not past.files.isdisjoint(now.files):
+            return True
+        return (titled is None or self.by_files) and same_runtime(past, now)
+
+
+def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:
+    """Whether two series of one name are one, from the episodes that share a number: what was
+    played, then what is listed.
+
+    Half of those that can be compared is enough: episodes get replaced, renumbered and
+    retitled, and one that differs must not lose the others.
+    """
+    votes = [True if _same_file(past, now) else _same_title(past, now) for past, now in episodes]
+    votes = [vote for vote in votes if vote is not None]
+    by_files = _same_files(episodes)
+    if by_files or (votes and sum(votes) * 2 >= len(votes)):
+        return SeriesProof(True, by_files)
+    return SeriesProof(False if votes else None, by_files)
+
+
+def same_film(past: Clues, now: Clues, year: int | None) -> bool:
+    """Whether two films of one name are one: the year in the name of the file played, which a
+    longer cut or a better copy keeps, or else the runtime to the second."""
+    in_title = reduce(or_, (Counter(_YEAR.findall(title)) for title in past.titles | now.titles), Counter())
+    named = {int(found) for file in past.files for found in Counter(_YEAR.findall(file)) - in_title}
+    if year and named:
+        if year in named:
+            return True
+        # Two countries do not always agree on the year.
+        if all(abs(found - year) > 1 for found in named):
+            return False
+    return same_runtime(past, now)
