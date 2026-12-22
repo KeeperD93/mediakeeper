@@ -146,9 +146,10 @@ async def _handler_notification_summary(db: AsyncSession) -> dict:
     from services.portal.notification_summary import send_due_summaries
     from services.portal.push import close_windows
 
+    # The summaries first: trouble with the groups is no reason to keep them.
     return {
-        "groups": await close_windows(),
         "summaries": await send_due_summaries(db),
+        "groups": await close_windows(),
     }
 
 

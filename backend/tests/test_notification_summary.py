@@ -27,6 +27,7 @@ from models.portal.request import MediaRequest
 from models.portal.ticket import Ticket, TicketReply
 from services.portal import notification_summary
 from services.portal import notifications as bell
+from services.portal import push
 from services.portal._summary_texts import (
     FAMILIES,
     LINES,
@@ -248,7 +249,22 @@ async def test_the_task_sends_both_the_summaries_and_what_a_restart_left(bench, 
     async with AsyncSession(bench.db.bind, expire_on_commit=False) as db:
         assert await _handler_notification_summary(db) == {"groups": 1, "summaries": 1}
 
-    assert [name.rsplit("/", 1)[1] for name, _ in bench.got] == ["bob-phone", "bob-phone", "alice-phone"]
+    assert [name.rsplit("/", 1)[1] for name, _ in bench.got] == ["bob-phone", "alice-phone", "bob-phone"]
+
+
+async def test_trouble_with_the_groups_fails_the_task_but_keeps_no_summary(bench, alice, monkeypatch):
+    async def trouble():
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr(push, "close_windows", trouble)
+    await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
+    bench.now = january(15, 9)
+
+    async with AsyncSession(bench.db.bind, expire_on_commit=False) as db:
+        with pytest.raises(RuntimeError):
+            await _handler_notification_summary(db)
+
+    assert bench.bodies == ["Non lues dans la cloche : le chat (1)"]
 
 
 def test_the_task_runs_every_minute_and_waits_behind_no_scan():

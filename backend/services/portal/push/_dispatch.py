@@ -259,24 +259,39 @@ async def _group_letters(db: AsyncSession, groups: list[Group], now: datetime) -
     letters: list[_Letter] = []
     alone: list[_Queued] = []
     for group in groups:
-        if group.user_id not in audience.devices or any(
-            audience.rule(group.user_id, group.kind, at) is not Rule.GROUPED
-            for at in (group.closes_at, now)
-        ):
+        try:
+            item, message = _left_of(group, audience, unread, now)
+        except Exception as exc:
+            # A damaged line costs its own group, emptied like the others, and no other.
+            logger.error("[PUSH] A group of %s notifications was dropped: %r", group.kind, exc)
             continue
-        lines = worth_sending(
-            group.kind, [unread[row_id] for row_id in group.waiting if row_id in unread],
-        )
-        if not lines:
-            continue
-        # The group means something for as long as the line that lasts the longest.
-        item = _Queued(group.user_id, group.kind, lines[-1])
-        if len(lines) == 1:
+        if message:
+            letters += _addressed(item, message, audience.devices[group.user_id])
+        elif item:
             alone.append(item)
-            continue
-        message = and_more(group.kind, audience.languages[group.user_id], len(lines))
-        letters += _addressed(item, message, audience.devices[group.user_id])
     return letters + await _written(db, audience, alone)
+
+
+def _left_of(
+    group: Group, audience: Audience, unread: dict[int, dict], now: datetime,
+) -> tuple[_Queued | None, dict[str, str] | None]:
+    """The line this group goes by, and the message that counts them: no message for a line
+    left alone, which says what it is, and no line when there is nobody or nothing to tell."""
+    if group.user_id not in audience.devices or any(
+        audience.rule(group.user_id, group.kind, at) is not Rule.GROUPED
+        for at in (group.closes_at, now)
+    ):
+        return None, None
+    lines = worth_sending(
+        group.kind, [unread[row_id] for row_id in group.waiting if row_id in unread],
+    )
+    if not lines:
+        return None, None
+    # The group means something for as long as the line that lasts the longest.
+    item = _Queued(group.user_id, group.kind, lines[-1])
+    if len(lines) == 1:
+        return item, None
+    return item, and_more(group.kind, audience.languages[group.user_id], len(lines))
 
 
 async def _send(letter: _Letter, keys: VapidKeys) -> str | None:
