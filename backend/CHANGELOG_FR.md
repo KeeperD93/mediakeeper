@@ -28,6 +28,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Téléphone — administrateurs prévenus d'une demande à valider et d'un problème de Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
+- Portail, page d'un titre — voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

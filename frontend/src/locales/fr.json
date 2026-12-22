@@ -5160,6 +5160,26 @@
       "daysAgo": "il y a {n}j"
     },
     "detail": {
+      "viewers": {
+        "title": "Qui a vu ce titre ?",
+        "seenBy": "Vu par",
+        "people": "{n} personne, voir le détail | {n} personnes, voir le détail",
+        "startedBy": "Commencé par {n} personne | Commencé par {n} personnes",
+        "legend": {
+          "movie": "« Vu » : regardé jusqu'au bout. « Lancé » : chaque démarrage.",
+          "tv": "« Vu » : épisodes regardés jusqu'au bout, revisionnages compris. « Lancé » : chaque démarrage."
+        },
+        "progress": "Avancement",
+        "progressUnknown": "Avancement inconnu",
+        "episodes": "{seen} / {available} épisodes vus",
+        "episodesUnknown": "Aucun épisode vu | {n} épisode vu | {n} épisodes vus",
+        "seen": "Jamais vu en entier | Vu {n} fois | Vu {n} fois",
+        "launched": "Lancé {n} fois | Lancé {n} fois",
+        "watched": "Temps regardé : {time}",
+        "last": "Dernier visionnage : {date}",
+        "empty": "Personne n'a encore lancé ce titre.",
+        "error": "Les visionnages de ce titre n'ont pas pu être lus."
+      },
       "adultReport": {
         "action": "Signaler comme adulte",
         "waiting": "Signalé, en attente de vérification",

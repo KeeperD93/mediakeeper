@@ -118,7 +118,10 @@
           </button>
         </div>
 
-        <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
+        <div class="dh-foot">
+          <ReportAdultButton :media="media" @confirmed="$emit('adult-confirmed')" />
+          <TitleViewers :media="media" />
+        </div>
       </div>
     </div>
   </section>
@@ -132,6 +135,7 @@ import { REQUEST_STATUS } from '@/constants/requests'
 import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
 import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
+import TitleViewers from '@/components/portal/detail/viewers/TitleViewers.vue'
 import { formatCountry, formatLanguage } from '@/utils/formatIntlLabel'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { safeHref } from '@/utils/safeUrl'
@@ -222,5 +226,17 @@ const availability = computed(() => {
   font-size: var(--portal-text-xs);
   line-height: 1.35;
   color: var(--portal-text-body-muted);
+}
+.dh-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+@media (min-width: 768px) {
+  .dh-foot {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--portal-space-2);
+  }
 }
 </style>
