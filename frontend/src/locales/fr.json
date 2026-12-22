@@ -2733,6 +2733,7 @@
         "notify": {
           "target": "Destinataire : {name}",
           "titleField": "Titre",
+          "titleHint": "Le titre s'affiche sur l'écran verrouillé de ses appareils. Le message, lui, se lit dans la cloche.",
           "body": "Message",
           "send": "Envoyer"
         }

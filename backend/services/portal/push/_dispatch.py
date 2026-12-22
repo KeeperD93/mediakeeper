@@ -28,8 +28,10 @@ from services.portal.push._destinations import HELD_BACK
 from services.portal.push._keys import VapidKeys, read_keys
 from services.portal.push._lanes import place_for
 from services.portal.push._messages import is_pushed, payload_for, seconds_left
+from services.portal.push._secret_titles import secret_titles
 from services.portal.push._send import send_to_device
 from services.portal.push._store import ready_devices, record_outcomes
+from services.portal.push._wordings import WITHOUT_TITLE
 from services.settings import get_portal_default_language
 
 logger = logging.getLogger("mediakeeper.portal.push")
@@ -183,16 +185,21 @@ async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
     if not devices:
         return []
     languages = await _languages_of(db, readers)
+    queued = [item for item in queued if item.user_id in devices]
+    secrets = await secret_titles(
+        db, [item.payload if item.kind in WITHOUT_TITLE else {} for item in queued],
+    )
     letters: list[_Letter] = []
-    for item in queued:
-        boxes = devices.get(item.user_id)
-        if not boxes:
-            continue
-        message = payload_for(item.kind, languages[item.user_id], item.payload)
+    for item, secret in zip(queued, secrets, strict=True):
+        message = payload_for(
+            item.kind, languages[item.user_id], item.payload, secret_title=secret,
+        )
         if message is None:
             logger.warning("[PUSH] A %s notification carries too little to be sent", item.kind)
             continue
-        letters += [_Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in boxes]
+        letters += [
+            _Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in devices[item.user_id]
+        ]
     return letters
 
 

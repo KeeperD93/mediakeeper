@@ -1,7 +1,8 @@
 """What each pushed message says, in both languages.
 
 Read on a locked screen, by whoever looks at it: a message says what happened,
-never the device, the reason or the content behind it. Those wait on the bell.
+never the device, the reason or the content behind it. Those wait on the bell. So does
+a title a screen must not show (``WITHOUT_TITLE``).
 """
 from collections.abc import Callable
 from typing import Final
@@ -247,5 +248,62 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_HEALTH_PROBLEM + OTHERWISE: {
         "fr": ("Page Santé", "{count} fichiers de la bibliothèque ont un nouveau problème."),
         "en": ("Health page", "{count} files of the library have a new problem."),
+    },
+}
+
+_IN_THE_PORTAL: Final[dict[str, str]] = {
+    "fr": "Les détails sont dans le portail.",
+    "en": "The details are on the portal.",
+}
+
+# What the body says instead when the title is one to keep off a locked screen
+# (:mod:`._secret_titles`): every wording that names a film, a series or an event.
+WITHOUT_TITLE: Final[dict[str, dict[str, str]]] = {
+    NOTIF_REQUEST_APPROVED: _IN_THE_PORTAL,
+    NOTIF_REQUEST_AVAILABLE: _IN_THE_PORTAL,
+    NOTIF_REQUEST_REJECTED: _IN_THE_PORTAL,
+    NOTIF_REQUEST_SEASON_AVAILABLE: {
+        "fr": "La saison {season} est maintenant disponible.",
+        "en": "Season {season} is now available.",
+    },
+    NOTIF_LIST_ITEM_AVAILABLE: {
+        "fr": "Il est dans la bibliothèque.",
+        "en": "It is in the library.",
+    },
+    NOTIF_TICKET_REPLIED: {
+        "fr": "Un administrateur vous a répondu.",
+        "en": "An administrator replied to you.",
+    },
+    NOTIF_TICKET_RESOLVED: {
+        "fr": "Le problème que vous avez signalé est traité.",
+        "en": "The issue you reported is resolved.",
+    },
+    NOTIF_EVENT_INVITATION: {
+        "fr": "{from} vous invite.",
+        "en": "{from} invites you.",
+    },
+    NOTIF_EVENT_ACCEPTED: {
+        "fr": "{from} participe à votre soirée.",
+        "en": "{from} is coming to your movie night.",
+    },
+    NOTIF_EVENT_DECLINED: {
+        "fr": "{from} ne participe pas à votre soirée.",
+        "en": "{from} is not coming to your movie night.",
+    },
+    NOTIF_EVENT_MODIFIED: {
+        "fr": "Une soirée où vous allez a été modifiée.",
+        "en": "A movie night you are going to was changed.",
+    },
+    NOTIF_EVENT_CANCELLED: {
+        "fr": "Une soirée où vous alliez n'aura pas lieu.",
+        "en": "A movie night you were going to will not take place.",
+    },
+    NOTIF_EVENT_REMOVED: {
+        "fr": "On vous a retiré d'une soirée.",
+        "en": "You were taken off a movie night.",
+    },
+    NOTIF_EVENT_ROOM_OPEN: {
+        "fr": "Votre soirée commence dans moins de 15 minutes.",
+        "en": "Your movie night starts in less than 15 minutes.",
     },
 }

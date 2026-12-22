@@ -30,6 +30,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — signing out stops them on that device; they resume there when you sign back in.
 - Notifications — another account signs in on the device: those of the one before stop there.
 - Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
+- Notifications — locked screen: never the title of a public movie night nor an adult title.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden.

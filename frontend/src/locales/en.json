@@ -2733,6 +2733,7 @@
         "notify": {
           "target": "Recipient: {name}",
           "titleField": "Title",
+          "titleHint": "The title shows on the locked screen of their devices. The message itself is read in the bell.",
           "body": "Message",
           "send": "Send"
         }

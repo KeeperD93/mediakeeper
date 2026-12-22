@@ -32,6 +32,7 @@ utilisateurs.
 - Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
 - Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
+- Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher.
