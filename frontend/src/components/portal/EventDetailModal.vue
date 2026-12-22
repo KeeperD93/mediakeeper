@@ -121,7 +121,7 @@ import EventDetailActions from './EventDetailActions.vue'
 import EventGuestList from './EventGuestList.vue'
 import { EVENT_STATUS, INVITATION_STATUS, ROOM_OPEN_BEFORE_MS } from '@/constants/events'
 import { isTv } from '@/constants/media'
-import { resolveScopedError } from '@/composables/useApi'
+import { resolveApiError, resolveScopedError } from '@/composables/useApi'
 import { X } from 'lucide-vue-next'
 import { localizedDateTime } from '@/utils/datetime'
 
@@ -204,6 +204,20 @@ async function load() {
   if (document.activeElement === document.body) panelRef.value?.focus()
 }
 
+async function open() {
+  try {
+    await load()
+  } catch (err) {
+    // Deleted since, or closed to this member: there is nothing to keep on screen.
+    console.error('[EventDetailModal.open]', err)
+    // Empty for what was already told: too many calls, or a session that is over.
+    if (resolveApiError(err.message)) {
+      showToast(t('portal.mkEvents.detail.loadFailed'), TOAST_TYPE.WARN)
+    }
+    emit('close')
+  }
+}
+
 // The window follows the server, whatever it answered; an event closed since closes it.
 async function reload() {
   try {
@@ -269,5 +283,5 @@ const formatFull = iso =>
     minute: '2-digit',
   })
 
-onMounted(load)
+onMounted(open)
 </script>

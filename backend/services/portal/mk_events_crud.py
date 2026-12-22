@@ -223,13 +223,14 @@ async def list_for_user(
 ) -> list[dict]:
     """
     Calendar view: every event the user is involved in (created or
-    invited) PLUS every public scheduled event in the future, even
-    if not yet accepted.
+    invited, unless the host removed them) PLUS every public scheduled
+    event in the future, even if not yet accepted.
     """
     now = datetime.now(timezone.utc)
     invited_ids = (await db.execute(
         select(MKEventInvitation.event_id).where(
             MKEventInvitation.user_id == user_id,
+            MKEventInvitation.status != InvitationStatus.REMOVED.value,
         )
     )).scalars().all()
 

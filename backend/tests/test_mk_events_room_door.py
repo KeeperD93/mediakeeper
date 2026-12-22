@@ -76,6 +76,26 @@ async def test_an_event_that_is_gone_says_so(client, db_session):
     assert (r.status_code, r.json()["detail"]) == (404, "not_found")
 
 
+@pytest.mark.parametrize(("status", "kind", "listed"), [
+    (ACCEPTED, "private", True),
+    (InvitationStatus.DECLINED.value, "private", True),
+    (REMOVED, "private", False),
+    (REMOVED, "public", True),
+])
+async def test_a_private_event_leaves_the_calendar_of_a_removed_guest(
+    client, db_session, status, kind, listed,
+):
+    event, _ = await _guest_at_the_door(
+        client, db_session, starts_in=EARLY, status=status, kind=kind,
+    )
+
+    items = (await client.get("/api/portal/events/rooms")).json()["items"]
+    one = await client.get(f"/api/portal/events/rooms/{event.id}")
+
+    assert [item["id"] for item in items] == ([event.id] if listed else [])
+    assert one.status_code == (200 if listed else 403)
+
+
 async def test_nobody_is_present_before_they_are_seated(client, db_session):
     event, invitation = await _guest_at_the_door(
         client, db_session, starts_in=EARLY, status=ACCEPTED,

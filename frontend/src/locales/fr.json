@@ -3973,6 +3973,7 @@
         "unsubscribe": "Se désinscrire",
         "cancel": "Annuler l'événement",
         "cancelConfirm": "Annuler cet événement ?",
+        "loadFailed": "Cet événement ne peut pas être ouvert.",
         "removeMember": "Retirer ce participant",
         "conflictWarning": "Vous avez déjà un autre événement à cette heure",
         "enterRoom": "Entrer dans la salle",
