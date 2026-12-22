@@ -79,9 +79,9 @@ describe('signInErrorMessage', () => {
     )
   })
 
-  it('sends whoever is linked to no account to the administrator', () => {
+  it('tells everyone alike whom no account is linked to, an administrator included', () => {
     expect(message('account_not_linked')).toBe(
-      "Ce compte Emby n'est pas relié au portail. Contactez l'administrateur.",
+      "Ce compte Emby n'est pas relié à MediaKeeper. Essayez votre mot de passe MediaKeeper, ou contactez l'administrateur.",
     )
   })
 

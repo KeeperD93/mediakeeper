@@ -474,7 +474,7 @@
       "login_rate_limited": "Trop de tentatives en peu de temps. Réessayez dans un instant.",
       "rateLimitedWait": "Trop de tentatives en peu de temps. Réessayez dans {wait}.",
       "account_disabled": "Ce compte n'est plus actif. Contactez l'administrateur.",
-      "account_not_linked": "Ce compte Emby n'est pas relié au portail. Contactez l'administrateur.",
+      "account_not_linked": "Ce compte Emby n'est pas relié à MediaKeeper. Essayez votre mot de passe MediaKeeper, ou contactez l'administrateur.",
       "media_server_not_configured": "Connexion des membres indisponible : aucun serveur média n'est configuré.",
       "media_server_unreachable": "Le serveur média ne répond pas. Réessayez dans quelques minutes."
     }

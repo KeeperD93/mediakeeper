@@ -474,7 +474,7 @@
       "login_rate_limited": "Too many attempts in a short time. Try again in a moment.",
       "rateLimitedWait": "Too many attempts in a short time. Try again in {wait}.",
       "account_disabled": "This account is no longer active. Contact the administrator.",
-      "account_not_linked": "This Emby account isn't linked to the portal. Contact the administrator.",
+      "account_not_linked": "This Emby account isn't linked to MediaKeeper. Try your MediaKeeper password, or contact the administrator.",
       "media_server_not_configured": "Member sign-in is unavailable: no media server is set up.",
       "media_server_unreachable": "The media server isn't responding. Try again in a few minutes."
     }
