@@ -1,0 +1,73 @@
+/**
+ * What a member is told about: the situations the server lists for them, by family, each
+ * with their choice. Read by the settings and by the first-login wizard, where a change
+ * is saved as soon as it is made.
+ */
+import { ref } from 'vue'
+import { resolveApiError, useApi } from '@/composables/useApi'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
+
+const SETTINGS_URL = '/api/portal/notification-settings'
+
+export function useNotificationChoices() {
+  const { apiGet, apiPatch } = useApi()
+  const { showToast } = useToast()
+  const families = ref([])
+  const loading = ref(false)
+  const failed = ref(false)
+
+  // By situation: what the server holds, and what it has not been told yet.
+  const held = {}
+  let waiting = {}
+  let saving = false
+
+  const lines = () => families.value.flatMap(family => family.situations)
+
+  async function load() {
+    loading.value = true
+    failed.value = false
+    try {
+      families.value = (await apiGet(SETTINGS_URL)).families
+      for (const line of lines()) held[line.kind] = line.enabled
+    } catch (err) {
+      console.error('[useNotificationChoices.load]', err)
+      failed.value = true
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // One request at a time, with whatever changed during the one before: two at once could
+  // land in the wrong order, and a quick hand would soon meet the rate limit.
+  async function save() {
+    saving = true
+    while (Object.keys(waiting).length) {
+      const sent = waiting
+      waiting = {}
+      try {
+        await apiPatch(SETTINGS_URL, { situations: sent })
+        Object.assign(held, sent)
+      } catch (err) {
+        console.error('[useNotificationChoices.save]', err)
+        for (const line of lines()) {
+          // Changed again meanwhile, it has another try coming.
+          if (line.kind in sent && !(line.kind in waiting)) line.enabled = held[line.kind]
+        }
+        showToast(
+          resolveApiError(err.message, 'portal.notificationChoices.saveFailed'),
+          TOAST_TYPE.ERR,
+        )
+      }
+    }
+    saving = false
+  }
+
+  function choose(line, enabled) {
+    line.enabled = enabled
+    waiting[line.kind] = enabled
+    if (!saving) save()
+  }
+
+  return { families, loading, failed, load, choose }
+}

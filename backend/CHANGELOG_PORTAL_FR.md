@@ -28,6 +28,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
 - Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
+- Notifications — choisis ce qui te prévient, dans Paramètres ou à la première connexion.
 - Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
 - Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.

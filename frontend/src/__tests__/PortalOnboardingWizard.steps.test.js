@@ -1,18 +1,15 @@
 /**
  * First-login wizard: what each step shows and keeps (language, visibility, account end,
- * notifications, genres, image) and how the recap reads it. Fictional member « Alice ».
+ * genres, image) and how the recap reads it. Fictional member « Alice ».
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
 import {
   api,
   applyPortalLocale,
   auth,
-  heading,
   member,
   next,
   openWizard,
-  plain,
   resetBench,
   serverAnswers,
   showToast,
@@ -40,7 +37,6 @@ const TITLE = {
   language: 'Dans quelle langue préférez-vous le portail ?',
   visibility: 'Qui peut voir votre profil ?',
   expiry: 'Jusqu’à quand votre compte est-il ouvert ?',
-  notifications: 'Voulez-vous être prévenu ?',
   genres: 'Qu’aimez-vous regarder ?',
   avatar: 'Une image pour votre profil ?',
   done: 'C’est parti, Alice !',
@@ -150,71 +146,6 @@ describe('PortalOnboardingWizard, the account end', () => {
   })
 })
 
-describe('PortalOnboardingWizard, the notifications', () => {
-  function browser(permission, answer = permission) {
-    const Notification = { permission, requestPermission: vi.fn() }
-    Notification.requestPermission.mockImplementation(async () => {
-      Notification.permission = answer
-      return answer
-    })
-    vi.stubGlobal('Notification', Notification)
-    vi.stubGlobal('isSecureContext', true)
-    return Notification
-  }
-
-  it('asks the browser, then goes on without a word once allowed', async () => {
-    const notification = browser('default', 'granted')
-    const wrapper = await stepOf(TITLE.notifications)
-
-    await wrapper.get('.wz-ask').trigger('click')
-    await flushPromises()
-
-    expect(notification.requestPermission).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('.wz-note--ok').text()).toBe('Notifications activées sur cet appareil.')
-    await next(wrapper)
-    expect(heading(wrapper)).toBe(TITLE.genres)
-  })
-
-  it('asks « are you sure? » before going on without them', async () => {
-    browser('default')
-    const wrapper = await stepOf(TITLE.notifications)
-
-    await next(wrapper)
-    expect(heading(wrapper)).toBe(TITLE.notifications)
-    const confirm = wrapper.get('.wz-confirm')
-    expect(plain(confirm.text())).toContain('Êtes-vous sûr ?')
-    expect(confirm.text()).toContain('Réessayer')
-    // Read once, through the focus, with its reason: no alert announcing it again.
-    const title = confirm.get('.wz-confirm-t')
-    expect(document.activeElement).toBe(title.element)
-    expect(confirm.get(`#${title.attributes('aria-describedby')}`).text()).toMatch(/^Vous ne/)
-    expect(confirm.attributes('role')).toBeUndefined()
-
-    await confirm.findAll('.wz-ghost').at(-1).trigger('click')
-    expect(heading(wrapper)).toBe(TITLE.genres)
-  })
-
-  it('offers no retry once the browser refused for good', async () => {
-    browser('default', 'denied')
-    const wrapper = await stepOf(TITLE.notifications)
-
-    await wrapper.get('.wz-ask').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.get('.wz-confirm').text()).not.toContain('Réessayer')
-    expect(wrapper.text()).toContain('Votre navigateur bloque les notifications de ce site.')
-  })
-
-  it('explains a browser without them, and goes on without asking', async () => {
-    vi.stubGlobal('isSecureContext', true)
-    const wrapper = await stepOf(TITLE.notifications)
-
-    expect(wrapper.text()).toContain('Sur iPhone ou iPad, ajoutez d’abord le portail')
-    await next(wrapper)
-    expect(heading(wrapper)).toBe(TITLE.genres)
-  })
-})
-
 describe('PortalOnboardingWizard, genres and image', () => {
   it('keeps the genres of Settings, with their TMDB ids', async () => {
     const wrapper = await stepOf(TITLE.genres, member({ favorite_genres: [35] }))
@@ -256,7 +187,7 @@ describe('PortalOnboardingWizard, genres and image', () => {
     api.apiFetch.mockRejectedValue(new Error('avatar_too_large'))
     await next(wrapper)
 
-    expect(api.apiFetch.mock.calls[0][0]).toBe('/api/portal/profiles/me/avatar')
+    expect(api.apiFetch.mock.lastCall[0]).toBe('/api/portal/profiles/me/avatar')
     expect(showToast).toHaveBeenCalledWith(
       'Votre image n’a pas pu être envoyée. Recommencez dans Paramètres › Identité.',
       'warn',

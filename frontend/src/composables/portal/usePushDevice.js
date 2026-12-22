@@ -77,13 +77,7 @@ export function usePushDevice() {
     return registered.value
   }
 
-  /**
-   * Hand this browser's box to the portal, the permission being already given.
-   *
-   * Split from :func:`enable` so the wizard, which asks for the permission on
-   * its own to drive its own step, registers through this very same code rather
-   * than a second copy of it.
-   */
+  /** Hand this browser's box to the portal, the permission being already given. */
   async function registerCurrentDevice() {
     busy.value = true
     try {
@@ -206,7 +200,6 @@ export function usePushDevice() {
     checkInstance,
     refresh,
     enable,
-    registerCurrentDevice,
     disable,
     pause,
     letGo,
