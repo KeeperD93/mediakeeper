@@ -154,6 +154,34 @@ async def test_an_hour_in_the_quiet_hours_waits_for_their_end(bench, alice):
         assert await bench.summaries() == 1
 
 
+@pytest.mark.parametrize("picked, night, last, change, leaves", [
+    # Turned on in the evening, the night moves the one of that day to its end.
+    (time(23, 30), False, january(14, 23, 30), {"quiet_enabled": True}, january(16, 7)),
+    # Turned off, it gives back the hour picked, but the day had its own at seven.
+    (time(23, 30), True, january(15, 7), {"quiet_enabled": False}, january(16, 23, 30)),
+    # Only moved, by one end or the other.
+    (time(23, 30), True, january(15, 7), {"quiet_until": time(6)}, january(16, 6)),
+    (time(22, 30), True, january(14, 22, 30), {"quiet_from": time(22)}, january(16, 7)),
+])
+async def test_a_change_of_the_quiet_hours_never_sends_one_at_once(
+    bench, make_user, picked, night, last, change, leaves,
+):
+    bob = (await make_user("bob", role="user")).id
+    await bench.give_phone(
+        bob, "bob-phone", summary_enabled=True, summary_at=picked, quiet_enabled=night,
+        summary_from=january(10, 0).date(), summary_settled_at=last,
+    )
+    bench.now = january(15, 20)
+    await bench.tell(bob, NOTIF_CHAT_MENTION, BY_BOB)
+    await bench.pick(bob, **change)
+
+    for early in (january(15, 20, 1), leaves - timedelta(minutes=1)):
+        bench.now = early
+        assert await bench.summaries() == 0
+    bench.now = leaves
+    assert await bench.summaries() == 1
+
+
 async def test_a_late_one_never_breaks_the_night(bench, alice):
     await bench.pick(alice, quiet_enabled=True)
     await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)

@@ -75,11 +75,12 @@ async def save_timing(db: AsyncSession, user_id: int, wanted: dict[str, bool | t
     if timing.quiet_from == timing.quiet_until:
         await db.rollback()
         return None
+    # The hour it really leaves at, which the quiet hours move as much as the member does.
     if timing.summary_enabled and (
-        not before.summary_enabled or timing.summary_at != before.summary_at
+        not before.summary_enabled or timing.summary_hour != before.summary_hour
     ):
         here = to_local(datetime.now(UTC), await get_instance_zone(db))
-        # Its hour gone by today, the first one is tomorrow's: turning it on sends nothing.
+        # That hour gone by today, the first one is tomorrow's: no change sends one at once.
         gone_by = here.time() >= timing.summary_hour
         row.summary_from = here.date() + timedelta(days=gone_by)
     await db.commit()
