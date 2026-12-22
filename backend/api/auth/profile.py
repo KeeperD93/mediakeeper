@@ -36,6 +36,9 @@ MAX_TABLE_PREFS = 50
 
 
 @router.get("/me")
+# Per account, here and on ``/refresh``: refused because of a neighbour behind the
+# same address, a signed-in admin would be sent to the sign-in page.
+@limiter.limit("120/minute", key_func=admin_user_or_ip_key)
 async def get_me(
     request: Request,
     response: Response,
@@ -117,6 +120,7 @@ async def change_password(
 
 
 @router.post("/refresh")
+@limiter.limit("120/minute", key_func=admin_user_or_ip_key)
 async def refresh_token(
     request: Request,
     response: Response,

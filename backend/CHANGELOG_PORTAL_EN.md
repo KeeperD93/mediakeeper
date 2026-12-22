@@ -55,6 +55,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
+- Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
 - Pinned badges — two pins in quick succession no longer overwrite each other.
@@ -87,6 +88,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
+- Trailers — several playing at the same time no longer block the portal.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.

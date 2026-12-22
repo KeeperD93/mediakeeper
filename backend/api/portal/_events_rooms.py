@@ -283,7 +283,7 @@ def _raise_marathon(err: MarathonError) -> None:
 
 
 @router.get("/rooms/{event_id}/marathon-progress")
-@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+@limiter.shared_limit("60/minute", scope="room-progress", key_func=portal_user_or_ip_key)
 async def get_marathon_progress(
     request: Request,
     event_id: int,
@@ -330,7 +330,7 @@ def _raise_presence(err: PresenceError) -> None:
 @router.post("/rooms/{event_id}/heartbeat")
 # Heartbeat is called every 5 s per open cinema tab; 60/min per-user
 # leaves room for one missed tick + a quick reconnect without 429s.
-@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+@limiter.shared_limit("60/minute", scope="room-heartbeat", key_func=portal_user_or_ip_key)
 async def heartbeat_mk_room(
     request: Request,
     event_id: int,
@@ -371,7 +371,11 @@ async def advance_self_mk_room(
 
 
 @router.get("/rooms/{event_id}/messages")
+# Every viewer's page asks 35 times a minute (chat and seat bubbles): counted by
+# address, four of them at home would pass the default. Same number, per member.
+@limiter.shared_limit("120/minute", scope="room-messages", key_func=portal_user_or_ip_key)
 async def list_mk_messages(
+    request: Request,
     event_id: int,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
