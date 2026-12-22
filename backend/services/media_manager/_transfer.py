@@ -11,7 +11,7 @@ import os
 import shutil
 from pathlib import Path
 
-from ._copies import State, is_unchanged, state_of
+from ._copies import State, is_unchanged, is_whole, state_of
 from ._io import (
     MoveStopped,
     _flush_folder,
@@ -60,6 +60,10 @@ def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
             os.symlink(aim, copy)
         else:
             _copy(src, copy)
+            # What the source loses is what this copy holds: never on trust.
+            if not is_whole(copy, before):
+                logger.warning("[MOVE] The copy is not the same as its source: %r", src)
+                raise MoveStopped("copy_mismatch")
         if not is_unchanged(src, before):
             logger.warning("[MOVE] Changed while it was copied: %r", src)
             raise MoveStopped("copy_mismatch")
@@ -88,9 +92,6 @@ def _copy(src: Path, copy: Path) -> None:
         # A full disk may only say so here, and the source goes on the strength of it.
         with copy.open("rb+") as copied:
             os.fsync(copied.fileno())
-        if copy.stat().st_size != src.stat().st_size:
-            logger.warning("[MOVE] Copy of another size than its source: %r", src)
-            raise MoveStopped("copy_mismatch")
     try:
         shutil.copystat(src, copy)
     except OSError as exc:

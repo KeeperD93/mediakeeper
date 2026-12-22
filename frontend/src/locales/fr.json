@@ -1500,7 +1500,7 @@
       "check_conflicts_failed": "Impossible de vérifier si ces fichiers existent déjà dans le dossier de destination.",
       "move_failed": "Le déplacement a échoué : vérifiez les droits d'accès et l'espace disque.",
       "move_overwrite_failed": "Le remplacement a échoué, l'ancien fichier est intact : vérifiez les droits d'accès et l'espace disque.",
-      "copy_mismatch": "La copie ne correspond pas à l'original, sans doute modifié entre-temps : rien n'a été déplacé, réessayez.",
+      "copy_mismatch": "La copie n'est pas identique à l'original (deux noms ne diffèrent peut-être que par une majuscule) : rien n'a été déplacé.",
       "source_changed": "L'original a changé ou disparu pendant la copie : ce qui était copié est gardé à l'arrivée, vérifiez les deux dossiers.",
       "copy_set_aside": "L'original a changé ou disparu pendant la copie. Le nom étant pris, la copie est gardée à côté, suivie de « (MediaKeeper) ».",
       "source_kept": "La copie est à l'arrivée, mais l'original est resté, en entier ou en partie : vérifiez les deux dossiers.",

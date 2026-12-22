@@ -1500,7 +1500,7 @@
       "check_conflicts_failed": "Could not check whether these files already exist in the destination folder.",
       "move_failed": "The move failed: check the access rights and the disk space.",
       "move_overwrite_failed": "The replacement failed, the old file is intact: check the access rights and the disk space.",
-      "copy_mismatch": "The copy does not match the original, probably changed meanwhile: nothing was moved, try again.",
+      "copy_mismatch": "The copy is not the same as the original (two names may differ only by a capital letter): nothing was moved.",
       "source_changed": "The original changed or went away during the copy: what was copied is kept in the destination, check both folders.",
       "copy_set_aside": "The original changed or went away during the copy. The name being taken, the copy is kept beside it, marked (MediaKeeper).",
       "source_kept": "The copy is in the destination, but the original stayed, in whole or in part: check both folders.",

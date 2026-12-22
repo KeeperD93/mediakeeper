@@ -15,6 +15,7 @@ import pytest
 
 from services import media_manager
 from services.media_manager import _scratch
+from services.media_manager._copies import is_whole
 from tests._media_helpers import files_left, single_media_root, write_file
 
 pytestmark = pytest.mark.asyncio
@@ -140,6 +141,39 @@ async def test_a_copy_shorter_than_its_source_is_thrown_away(root, two_volumes, 
 
     assert result == {"error": "copy_mismatch"}
     assert files_left(root) == before
+
+
+async def test_an_episode_missing_from_the_copy_is_never_erased(root, two_volumes, monkeypatch):
+    """Out of its folder while it is read, put back as it was: the source looks unchanged."""
+    show = root / "Downloads" / "Test Show"
+    for season in ("S01", "S02", "S03"):
+        write_file(show / season / "E01.mkv", f"{season} E01")
+    borrowed = write_file(show / "S02" / "E02.mkv", "S02 E02, only copy")
+    before = files_left(root)
+    copy, elsewhere = shutil.copyfile, root / "Downloads" / "converter.tmp"
+
+    def borrow_then_give_back(src, dst, **options):
+        match Path(src).parent.name:
+            case "S01":
+                borrowed.rename(elsewhere)
+            case "S03":
+                elsewhere.rename(borrowed)
+        return copy(src, dst, **options)
+
+    monkeypatch.setattr(shutil, "copyfile", borrow_then_give_back)
+    result = await media_manager.move_file(str(show), str(root / "Movies"))
+
+    assert result == {"error": "copy_mismatch"}
+    assert files_left(root) == before
+    assert os.listdir(root / "Movies") == []
+
+
+async def test_one_file_under_two_names_is_not_a_whole_copy(tmp_path):
+    """Two names apart by a capital letter, on a disk that takes them for one."""
+    write_file(tmp_path / "copy" / "E01.mkv", "same size")
+
+    assert is_whole(tmp_path / "copy", {"E01.mkv": [9, 0]})
+    assert not is_whole(tmp_path / "copy", {"E01.mkv": [9, 0], "e01.mkv": [9, 0]})
 
 
 async def test_a_folder_whose_copy_stops_half_way_is_untouched(root, two_volumes, monkeypatch):

@@ -29,6 +29,20 @@ def is_unchanged(path: Path, state: State) -> bool:
         return False
 
 
+def is_whole(copy: Path, state: State) -> bool:
+    """Whether a copy holds all that its source held: every name, as many of them, each file of its size."""
+    try:
+        if isinstance(state, dict):
+            held = [p for p in copy.iterdir() if p.name not in _REBUILT_BY_THE_SYSTEM]
+            # Counted as well: a disk that ignores the case finds one file under two names.
+            return len(held) == len(state) and all(is_whole(copy / name, inside) for name, inside in state.items())
+        if isinstance(state, str):
+            return os.readlink(copy) == state
+        return copy.lstat().st_size == state[0]
+    except OSError:
+        return False
+
+
 def drop_halves(copy: Path, state: State | None) -> bool:
     """Leave only whole files in a copy cut short, and tell whether it holds any."""
     if copy.is_dir() and not _is_link(copy):
