@@ -3,7 +3,6 @@
 The live check, the profile update and the first-login wizard all ask
 ``judge_display_name``: a name the check accepts is a name the save accepts.
 """
-import re
 import unicodedata
 from datetime import UTC, datetime
 
@@ -15,6 +14,7 @@ from models.portal.profile import UserProfile
 from services.portal import strip_tags_and_trim
 from services.portal._pseudo_words import generate_pseudo, pseudo_word_pairs
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.display_name_reserved import is_reserved_display_name, words_of
 from services.portal.display_name_text import (
     display_name_key,
     display_name_readings,
@@ -24,43 +24,15 @@ from services.portal.display_name_text import (
     is_emoji,
     latin_reading,
     min_length,
-    plain_letters,
     visible_length,
 )
 from services.portal.profile_serializers import display_name_locked_until
-
-# Only the admin role may wear these, or anything that reads like them.
-RESERVED_DISPLAY_NAMES = frozenset({
-    "admin", "administrator", "administrateur", "root",
-})
 
 # Names that pass for the team: no member may pick one, alone. Who has one already keeps it.
 TEAM_DISPLAY_NAMES = frozenset({"MediaKeeper", "Mod\u00e9rateur", "Moderator", "Support", "Staff"})
 
 _TEAM_SKELETONS = frozenset(display_name_skeleton(n) for n in TEAM_DISPLAY_NAMES)
-_RESERVED_SKELETONS = frozenset(display_name_skeleton(n) for n in RESERVED_DISPLAY_NAMES)
 _DIGITS = "0123456789"
-
-
-def _spelled(word: str) -> str:
-    """Pattern of ``word`` in plain letters cut into pieces by bars: a cut may fall
-    anywhere, and the shapes ``display_name_skeleton`` makes one are the same letter."""
-    shapes = {"m": r"(?:m|r\|?n)", "i": "[il1]", "o": "[o0]"}
-    return r"\|?".join(shapes.get(letter, letter) for letter in word)
-
-
-# « admin » opens every admin title and closes their compounds (sysadmin, SUPERADMIN):
-# it is reserved where a piece starts or ends, not inside one (« Badminton »), where only
-# « administr » is (« Superadministratrice »). « root » only between two cuts, so
-# « Groot » and « Rootkit » stay free. One pattern, one scan: a name can read much longer
-# than it is.
-_RESERVED_RUN = re.compile("|".join((
-    rf"\|{_spelled('admin')}", rf"{_spelled('admin')}\|",
-    _spelled("administr"), rf"\|{_spelled('root')}\|",
-)))
-# Spaces narrower than the one between two words: six-per-em, punctuation, thin, hair,
-# narrow no-break and mathematical.
-_THIN_SPACES = str.maketrans("", "", "\u2006\u2008\u2009\u200a\u202f\u205f")
 # Alphabets whose letters pass for one another: a word in two of them can wear a name it
 # is not. A Chinese character or a Georgian heart beside a Latin name fools nobody.
 _PASSING_FOR_LATIN = frozenset({"LATIN", "CYRILLIC", "GREEK", "COPTIC", "ARMENIAN", "CHEROKEE", "LISU"})
@@ -72,68 +44,6 @@ _GREEK_GUESTS = frozenset({
     0x03C0, 0x03C6, 0x03C8, 0x03C9, 0x03DE, 0x03DF,
 })
 _PROVISIONAL_PAIRS = frozenset(display_name_skeleton(pair) for pair in pseudo_word_pairs())
-
-
-def _kind(ch: str) -> str:
-    """Letter (marks included), digit, or neither."""
-    category = unicodedata.category(ch)[0]
-    return "L" if category in "LM" else "N" if category == "N" else ""
-
-
-def _words(name: str) -> list[str]:
-    """Runs of letters, digits and marks."""
-    words: list[str] = []
-    current = ""
-    for ch in name:
-        if _kind(ch):
-            current += ch
-        elif current:
-            words.append(current)
-            current = ""
-    return [*words, current] if current else words
-
-
-def _pieces(word: str) -> list[str]:
-    """A word cut where letters meet digits, where a small letter meets a capital
-    (letters without case between them aside), and before the last capital of a
-    run of capitals followed by a small letter (« ITAdmin »: « IT », « Admin »)."""
-    pieces: list[str] = []
-    current, kind, after_small = "", "", False
-    for ch in word:
-        if current and (_kind(ch) != kind or (ch.isupper() and after_small)):
-            pieces.append(current)
-            current, after_small = "", False
-        elif ch.islower() and len(current) >= 2 and current[-1].isupper() and current[-2].isupper():
-            pieces.append(current[:-1])
-            current = current[-1]
-        current += ch
-        kind = _kind(ch)
-        if ch.islower() or ch.isupper():
-            after_small = ch.islower()
-    return [*pieces, current] if current else pieces
-
-
-def _holds_reserved(name: str) -> bool:
-    # Digits only pad a word: dropped before 0 and 1 could read as o and i.
-    if display_name_skeleton(name.strip(_DIGITS)) in _RESERVED_SKELETONS:
-        return True
-    for chunk in name.split():
-        pieces = [plain_letters(piece) for word in _words(chunk) for piece in _pieces(word)]
-        if _RESERVED_RUN.search("|".join(["", *filter(None, pieces), ""])):
-            return True
-    return False
-
-
-def is_reserved_display_name(name: str) -> bool:
-    """A reserved name or a look-alike of one, alone or inside the name: any run of
-    neighbouring pieces between two spaces, as a sign or an emoji does not part
-    words (« Admin MediaKeeper », « ITAdmin », « Root1 », « AdMinistratrice »,
-    « SUPERADMIN », « Bob Ad-min »), in Latin letters or in any drawn like them. A space
-    too thin to be seen parts nothing either."""
-    return any(
-        _holds_reserved(text) or _holds_reserved(latin_reading(text))
-        for text in {name, name.translate(_THIN_SPACES)}
-    )
 
 
 def is_team_display_name(name: str) -> bool:
@@ -156,7 +66,7 @@ def mixes_scripts(name: str) -> bool:
     """One word holds letters of two alphabets that pass for one another, as a Latin word
     with a Cyrillic letter in it. Two words may each have their own, and every other
     script, digits, signs and emoji go with any."""
-    return any(len({_alphabet(ch) for ch in word} - {None}) > 1 for word in _words(name))
+    return any(len({_alphabet(ch) for ch in word} - {None}) > 1 for word in words_of(name))
 
 
 def looks_provisional(name: str) -> bool:

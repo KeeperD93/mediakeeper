@@ -10,11 +10,11 @@ import pytest
 
 from scripts.build_lookalike_table import render
 from services.portal._display_name_lookalikes import LOOKALIKES
-from services.portal.display_name_rules import (
+from services.portal.display_name_reserved import (
     RESERVED_DISPLAY_NAMES,
     is_reserved_display_name,
-    mixes_scripts,
 )
+from services.portal.display_name_rules import mixes_scripts
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 CHECK_URL = "/api/portal/profiles/me/check-username"
