@@ -27,8 +27,13 @@ def _is_link(path: Path) -> bool:
 def _sync_delete(path: Path) -> None:
     """Portable deletion with read-only permission handling.
 
-    Works on Linux, macOS and Windows.
+    Works on Linux, macOS and Windows. A link goes alone, what it leads to stays.
     """
+    if _is_link(path):
+        # No ``chmod`` on a refusal: it would change the original.
+        path.unlink()
+        return
+
     def _onexc(func, fpath, _exc):
         try:
             logger.warning("[DELETE] Permission denied on %r, attempting chmod", fpath)

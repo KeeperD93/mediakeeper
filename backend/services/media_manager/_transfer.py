@@ -35,15 +35,25 @@ async def _fast_move(src: str, target: str, *, replace: bool = False) -> None:
 
 
 def _sync_move(src: Path, target: Path, *, replace: bool) -> None:
-    try:
-        _put_in_place(src, target, replace=replace)
-    except OSError as exc:
-        # Tried rather than guessed: two mounts of one volume share a device
-        # number, and the rename is refused all the same.
-        if exc.errno != errno.EXDEV:
-            raise
+    if _aimed_from(src, target.parent) is None:
+        try:
+            _put_in_place(src, target, replace=replace)
+            return
+        except OSError as exc:
+            # Tried rather than guessed: two mounts of one volume share a device
+            # number, and the rename is refused all the same.
+            if exc.errno != errno.EXDEV:
+                raise
         logger.info("[MOVE] Between two volumes, copying: %r → %r", src, target)
-        _move_by_copy(src, target, replace=replace)
+    _move_by_copy(src, target, replace=replace)
+
+
+def _aimed_from(src: Path, folder: Path) -> str | None:
+    """What a relative link must say to lead to the same place from ``folder``;
+    ``None`` when nothing has to change."""
+    if not _is_link(src) or src.parent == folder or os.path.isabs(os.readlink(src)):
+        return None
+    return os.path.relpath(os.path.realpath(src), folder)
 
 
 def _put_in_place(src: Path, target: Path, *, replace: bool) -> None:
@@ -59,7 +69,10 @@ def _move_by_copy(src: Path, target: Path, *, replace: bool) -> None:
     before = _state(src)
     with scratch_beside(target) as scratch:
         copy = scratch / "content"
-        _copy(src, copy)
+        if aim := _aimed_from(src, target.parent):
+            os.symlink(aim, copy)
+        else:
+            _copy(src, copy)
         if _state(src) != before:
             logger.warning("[MOVE] Changed while it was copied: %r", src)
             raise MoveStopped("copy_mismatch")

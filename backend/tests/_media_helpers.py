@@ -5,9 +5,16 @@ fresh temp directory (previously each file carried its own copy).
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
+import pytest
+
 from services import media_manager
+
+needs_symlinks = pytest.mark.skipif(
+    os.name == "nt", reason="Windows refuses these links without a privilege",
+)
 
 
 def single_media_root(monkeypatch, tmp_path: Path, *, key: str = "media") -> Path:
@@ -27,6 +34,16 @@ def write_file(path: Path, content: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
     return path
+
+
+def link_folder(link: Path, folder: Path) -> None:
+    """Make ``link`` lead to a folder, through a junction where Windows refuses a symbolic link."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(folder), str(link))
+    else:
+        link.symlink_to(folder, target_is_directory=True)
 
 
 def files_left(folder: Path) -> dict[str, str]:

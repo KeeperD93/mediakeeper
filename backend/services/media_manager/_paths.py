@@ -3,6 +3,7 @@ import os
 import re
 from pathlib import Path
 
+from ._io import _is_link
 from .categories import MEDIA_FOLDERS
 from services.path_config import (
     get_configured_path_roots,
@@ -96,6 +97,32 @@ def _ensure_within_media_roots(path: str) -> Path | None:
             return Path(root_real)
         if resolved.startswith(root_real + os.sep):
             return Path(resolved)
+    return None
+
+
+def _entry_within_media_roots(path: str) -> Path | None:
+    """Same barrier, for what gets moved, renamed or deleted: a link stands for itself.
+
+    Everything ``_ensure_within_media_roots`` refuses is refused here first,
+    what a link leads to included. The place of the entry then goes through a
+    barrier of its own: the folders above it are resolved, its name is not, and
+    it must be inside a media root, never the root itself, nor among the backups.
+
+    **Caller contract** — same as above: only the returned ``Path`` is used.
+    """
+    resolved = _ensure_within_media_roots(path)
+    if resolved is None:
+        return None
+    parent, name = os.path.split(os.path.expanduser(path).rstrip("/" + os.sep))
+    if name in {"", os.curdir, os.pardir}:  # names a folder through what it holds
+        return None
+    entry = os.path.normpath(os.path.join(os.path.realpath(parent), name))
+    for root in _media_roots():
+        if entry.startswith(os.path.realpath(str(root)) + os.sep):
+            place = Path(entry)
+            if is_path_within_backup_dir(place.parent):
+                return None
+            return place if _is_link(place) else resolved
     return None
 
 

@@ -2,9 +2,15 @@
 import logging
 from pathlib import Path
 
+from services.path_config import holds_backup_dir
+
 from ._claims import claim, in_use, is_claimed
 from ._io import _force_delete, _name_taken
-from ._paths import _ensure_within_media_roots, _validate_name
+from ._paths import (
+    _ensure_within_media_roots,
+    _entry_within_media_roots,
+    _validate_name,
+)
 from ._transfer import MoveStopped, _fast_move
 from .naming import format_size
 
@@ -12,11 +18,12 @@ logger = logging.getLogger("mediakeeper.media_manager")
 
 
 async def delete_file(path: str) -> dict:
-    target = _ensure_within_media_roots(path)
-    if target is None:
+    """Delete a file, a folder with all it holds, or a link and nothing else."""
+    target = _entry_within_media_roots(path)
+    if target is None or holds_backup_dir(target):
         return {"error": "path_not_allowed"}
 
-    if not target.exists():
+    if not _name_taken(target):
         return {"error": "not_found"}
     if in_use(target):
         return {"error": "item_busy"}
@@ -117,8 +124,8 @@ def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) ->
     # Nor does a folder take the place of a file: no single step does both.
     if name_taken and src.is_dir():
         return "destination_exists"
-    # A link to the file being moved: replaced by it, both would be gone.
-    if target.exists() and target.samefile(src):
+    # A link and what it leads to: one replaced by the other, both would be gone.
+    if target.exists() and src.exists() and target.samefile(src):
         return "already_in_folder"
     if in_use(src, target):
         return "item_busy"
@@ -128,13 +135,13 @@ def _why_it_cannot_move(src: Path, dest: Path, target: Path, overwrite: bool) ->
 async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
     tag = "MOVE-OW" if overwrite else "MOVE"
     logger.info("[%s] %r → %r", tag, src_path, dest_folder)
-    src = _ensure_within_media_roots(src_path)
+    src = _entry_within_media_roots(src_path)
     dest = _ensure_within_media_roots(dest_folder)
-    if src is None or dest is None:
+    if src is None or dest is None or holds_backup_dir(src):
         logger.warning("[%s] Containment rejected: src=%r dest=%r", tag, src_path, dest_folder)
         return {"error": "path_not_allowed"}
 
-    if not src.exists():
+    if not _name_taken(src):
         logger.warning("[%s] Source not found: %r", tag, src_path)
         return {"error": "source_not_found"}
     if not dest.is_dir():
@@ -142,11 +149,10 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
         return {"error": "destination_not_a_directory"}
 
     try:
-        # Never resolved: a link of that name is what gets replaced, not the
-        # file it leads to. One that leads out of the roots is refused.
-        target = dest / src.name
-        if _ensure_within_media_roots(str(target)) is None:
-            logger.warning("[%s] Target escape: %r", tag, target)
+        # A link of that name is what gets replaced, not the file it leads to.
+        target = _entry_within_media_roots(str(dest / src.name))
+        if target is None:
+            logger.warning("[%s] Target escape: %r in %r", tag, src.name, dest_folder)
             return {"error": "path_not_allowed"}
 
         # No await between this check and the claim: a second operation on the
@@ -183,13 +189,10 @@ async def check_move_conflicts(file_names: list[str], dest_folder: str) -> dict:
             name_err = _validate_name(name)
             if name_err:
                 return {"error": name_err}
-            target_candidate = dest / name
-            target = target_candidate.resolve(strict=False)
-            try:
-                target.relative_to(dest)
-            except ValueError:
+            target = _entry_within_media_roots(str(dest / name))
+            if target is None:
                 return {"error": "path_not_allowed"}
-            if target.exists():
+            if _name_taken(target):
                 size = target.stat().st_size if target.is_file() else 0
                 conflicts.append({
                     "name": name,

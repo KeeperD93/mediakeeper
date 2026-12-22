@@ -15,7 +15,7 @@ from services import media_manager
 from services.media_manager import _claims
 from services.media_manager import move as move_mod
 from services.media_manager import rename as rename_mod
-from tests._media_helpers import files_left, single_media_root, write_file
+from tests._media_helpers import files_left, link_folder, single_media_root, write_file
 
 pytestmark = pytest.mark.asyncio
 
@@ -147,6 +147,21 @@ async def test_nothing_enters_a_folder_being_deleted(root, meanwhile):
     assert deleted == {"success": True}
     assert moved == _BUSY
     assert files_left(root) == {"Downloads/E02.mkv": "only copy"}
+
+
+async def test_nothing_is_merged_through_a_link_into_a_folder_being_deleted(root, meanwhile):
+    write_file(root / "Old" / "E01.mkv", "to delete")
+    write_file(root / "Show" / "E02.mkv", "only copy")
+    link_folder(root / "Linked", root / "Old")
+
+    deleted, merged = await meanwhile(
+        move_mod, "_force_delete", media_manager.delete_file(str(root / "Old")),
+        lambda: media_manager.apply_rename(str(root / "Show"), "Linked"),
+    )
+
+    assert deleted == {"success": True}
+    assert merged == _BUSY
+    assert files_left(root / "Show") == {"E02.mkv": "only copy"}
 
 
 async def test_files_side_by_side_do_not_wait_for_each_other(root, meanwhile):
