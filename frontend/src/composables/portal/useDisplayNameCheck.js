@@ -11,7 +11,8 @@ import {
   NAME_SUGGESTIONS_SHOWN,
 } from '@/constants/portalOnboarding'
 
-export function useDisplayNameCheck() {
+/** @param {{ suggestionsShown?: number }} [options] free names kept from the server's list */
+export function useDisplayNameCheck({ suggestionsShown = NAME_SUGGESTIONS_SHOWN } = {}) {
   const { apiGet } = useApi()
   const state = reactive({
     name: '',
@@ -53,7 +54,7 @@ export function useDisplayNameCheck() {
         if (mine !== ticket) return
         state.reason = res?.reason || NAME_CHECK_FAILED
         state.lockedUntil = res?.locked_until || null
-        state.suggestions = (res?.suggestions || []).slice(0, NAME_SUGGESTIONS_SHOWN)
+        state.suggestions = (res?.suggestions || []).slice(0, suggestionsShown)
       } catch {
         if (mine === ticket) state.reason = NAME_CHECK_FAILED
       } finally {

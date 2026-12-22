@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 import pytest_asyncio
 
+from services.portal.avatars import MAX_AVATAR_BYTES
 from tests._portal_profile_helpers import (
     PORTAL_COOKIE, make_portal_user, portal_token,
 )
@@ -54,6 +55,21 @@ async def test_avatar_upload_rejects_bad_extension(client, db_session, avatar_st
     )
     assert resp.status_code == 400
     assert resp.json()["detail"] == "avatar_extension_not_allowed"
+
+
+@pytest.mark.asyncio
+async def test_a_photo_over_the_limit_says_so_and_the_current_one_stays(client, db_session, avatar_storage):
+    user, _ = await make_portal_user(db_session, username="alice")
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+    url, header = "/api/portal/profiles/me/avatar", b"\x89PNG\r\n\x1a\n"
+    small = await client.post(url, files={"file": ("a.png", io.BytesIO(header), "image/png")})
+    stored = small.json()["avatar_custom_path"]
+
+    big = io.BytesIO(header + bytes(MAX_AVATAR_BYTES))
+    resp = await client.post(url, files={"file": ("b.png", big, "image/png")})
+
+    assert (resp.status_code, resp.json()["detail"]) == (413, "avatar_too_large")
+    assert [path.name for path in avatar_storage.iterdir()] == [stored]
 
 
 @pytest.mark.asyncio

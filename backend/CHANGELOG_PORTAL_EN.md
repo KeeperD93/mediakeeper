@@ -45,7 +45,7 @@ This section intentionally has no date so it is not shown to users.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
-- Usernames — reserved words, look-alikes and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 
@@ -55,6 +55,7 @@ This section intentionally has no date so it is not shown to users.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
+- Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
 - Bell — a message from the administration shows in full, no longer its title alone.
@@ -70,6 +71,8 @@ This section intentionally has no date so it is not shown to users.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
 - Pinned badges — two pins in quick succession no longer overwrite each other.
+- Settings — a new photo no longer clears the news badge, the Privacy tab or unsaved text.
+- Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
 - Numbers — written in the app's language, no longer the browser's.
@@ -90,8 +93,12 @@ This section intentionally has no date so it is not shown to users.
 - Events — replying to an invitation from a deleted host no longer fails.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
-- Usernames — "taken" spots accents, capitals and look-alikes; an existing duplicate or refused username is chosen again.
+- Usernames — "taken" spots accents, capitals, look-alikes and rare letters; an existing duplicate or refused username is chosen again.
 - Usernames — trying a username no longer reveals an administrator's sign-in name.
+- Settings — Identity: a refused photo says why (too large, format, empty file).
+- Settings — Identity: the message by the username always matches the last text typed.
+- Usernames — an emptied username is refused with a message, no longer ignored.
+- Usernames — "MediaKeeper", "Modérateur", "Modératrice", "Moderator", "Support" and "Staff" can no longer be picked.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.

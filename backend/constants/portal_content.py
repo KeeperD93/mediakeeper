@@ -11,3 +11,6 @@ START_AT_MUST_PRECEDE_END_AT: Final[str] = "start_at_must_precede_end_at"
 # Languages a Help article is written in; the editor writes the French one.
 HELP_LANGS: Final[tuple[str, ...]] = ("fr", "en")
 HELP_SOURCE_LANG: Final[str] = "fr"
+
+# Setting: the starter articles this instance was given once, as a JSON list of slugs.
+HELP_STARTERS_GIVEN_SETTING: Final[str] = "portal.help.starters_given"
