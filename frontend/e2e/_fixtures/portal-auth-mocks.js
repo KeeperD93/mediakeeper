@@ -8,40 +8,30 @@
 //
 // No secrets, no real users, no third-party hosts.
 
+import { readFileSync } from 'node:fs'
 import { mockApi, jsonResponse } from './api-mocks.js'
 
-// Fictional viewer used by every authenticated smoke test. Override
-// individual fields via ``mockAuthenticatedPortal({ profile: { ... } })``
+// What the server answers to a member's sign-in, field for field: a server test keeps the
+// file in step with the real answer.
+const SIGNED_IN = JSON.parse(
+  readFileSync(new URL('./signed-in-member.json', import.meta.url), 'utf8'),
+)
+
+// Fictional viewer used by every authenticated smoke test, its first-login wizard done.
+// Override individual fields via ``mockAuthenticatedPortal({ profile: { ... } })``
 // when a test needs a different role/locale/feature flag.
-export const DEFAULT_VIEWER_PROFILE = Object.freeze({
-  id: 101,
-  user_id: 101,
-  username: 'e2e.viewer',
-  display_name: 'E2E Viewer',
-  role: 'user',
-  language: 'en',
-  instance_language: 'en',
-  chat_enabled: false,
-  has_backoffice_access: false,
-  display_name_must_set: false,
-  // The first-login wizard is done: the pages under test are not hidden behind it.
-  onboarding_pending: false,
-  hide_adult: true,
-  is_public: true,
-  bio: '',
-  avatar_url: null,
-  avatar_custom_path: null,
-  avatar_is_custom: false,
-  selected_title: null,
-  avatar_effect: null,
-  selected_badges: [],
-  favorite_genres: [],
+export const DEFAULT_VIEWER_PROFILE = Object.freeze(SIGNED_IN.profile)
+
+/** The server's answer to the sign-in of this member. */
+export const signInAnswer = (profile = DEFAULT_VIEWER_PROFILE) => ({
+  ...SIGNED_IN,
+  username: profile.display_name.toLowerCase(),
+  profile,
 })
 
 // Fictional portal admin, for the admin-only pages (requests queue).
 export const ADMIN_VIEWER_PROFILE = Object.freeze({
   ...DEFAULT_VIEWER_PROFILE,
-  username: 'e2e.admin',
   display_name: 'E2E Admin',
   role: 'admin',
 })
@@ -108,7 +98,7 @@ export function portalSettingsHandlers({ profile = DEFAULT_VIEWER_PROFILE } = {}
       locked: false,
       locked_until: null,
       lock_days: 180,
-      current: profile.display_name || profile.username || '',
+      current: profile.display_name,
     }),
     pathHandler('portal-titles', '/api/portal/profiles/me/titles', {
       titles: [],

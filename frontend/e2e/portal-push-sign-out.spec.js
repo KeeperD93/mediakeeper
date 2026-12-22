@@ -9,6 +9,7 @@ import {
   DEFAULT_VIEWER_PROFILE,
   portalLayoutHandlers,
   portalSettingsHandlers,
+  signInAnswer,
 } from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 import { notificationHandlers } from './_fixtures/portal-notifications.js'
@@ -62,7 +63,7 @@ async function portal(page) {
       on('/api/portal/auth/me', () => ({ profile: profile(), unread_news_count: 0 })),
       on('/api/auth/portal-login', ({ username }) => {
         member = username
-        return { scope: 'portal', profile: profile() }
+        return signInAnswer(profile())
       }),
       {
         name: 'sign-out',
