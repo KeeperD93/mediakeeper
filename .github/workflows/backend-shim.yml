@@ -11,6 +11,7 @@ on:
       - 'backend/**'
       - 'entrypoint.sh'
       - 'pytest.ini'
+      - '.coveragerc'
       - 'ruff.toml'
       - 'ruff-baseline.json'
       - '.github/workflows/backend.yml'

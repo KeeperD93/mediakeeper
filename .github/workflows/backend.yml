@@ -7,6 +7,7 @@ on:
       - 'backend/**'
       - 'entrypoint.sh'
       - 'pytest.ini'
+      - '.coveragerc'
       - 'ruff.toml'
       - 'ruff-baseline.json'
       - '.github/workflows/backend.yml'
@@ -15,6 +16,7 @@ on:
       - 'backend/**'
       - 'entrypoint.sh'
       - 'pytest.ini'
+      - '.coveragerc'
       - 'ruff.toml'
       - 'ruff-baseline.json'
       - '.github/workflows/backend.yml'
@@ -60,7 +62,8 @@ jobs:
 
       - name: Run pytest with coverage
         # "auto" counts physical cores only: 2 workers on the runner's 4 CPUs.
-        run: pytest -n logical --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=50
+        # The threshold sits just under the measured value: raise it with the coverage.
+        run: pytest -n logical --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=82
         env:
           PYTHONPATH: ${{ github.workspace }}
 

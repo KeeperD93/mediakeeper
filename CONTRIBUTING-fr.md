@@ -176,8 +176,8 @@ npm run test:coverage           # + rapport de couverture
 cd backend
 pytest                          # suite complète
 pytest -n auto                  # suite complète, en parallèle (bien plus rapide)
-pytest --cov                    # + couverture
 pytest tests/test_auth_login.py -v   # fichier spécifique
+cd .. && pytest --cov           # + couverture, depuis la racine du dépôt
 ```
 
 **Tout nouvel endpoint API doit avoir au moins un test.**

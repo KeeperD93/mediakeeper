@@ -176,8 +176,8 @@ npm run test:coverage           # + coverage report
 cd backend
 pytest                          # full suite
 pytest -n auto                  # full suite, in parallel (much faster)
-pytest --cov                    # + coverage
 pytest tests/test_auth_login.py -v   # specific file
+cd .. && pytest --cov           # + coverage, from the repository root
 ```
 
 **Every new API endpoint must have at least one test.**
