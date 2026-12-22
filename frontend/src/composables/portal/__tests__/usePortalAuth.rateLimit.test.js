@@ -39,7 +39,8 @@ describe('usePortalAuth — rate limit', () => {
     auth.setPortalAuth({ username: 'alice' })
     h.fetchApiResponse.mockResolvedValue(answer429({ error: 'Rate limit exceeded' }))
 
-    expect(await auth.checkPortalAuth()).toBe(true)
+    expect(await auth.checkPortalAuth()).toBeNull()
+    expect(auth.isPortalAuth.value).toBe(true)
     expect(auth.profile.value).toEqual({ username: 'alice' })
   })
 

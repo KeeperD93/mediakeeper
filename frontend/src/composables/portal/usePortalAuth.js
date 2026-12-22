@@ -68,8 +68,6 @@ export function usePortalAuth() {
         setPortalAuth(res.data.profile, res.data.unread_news_count || 0, res.data.ui, res.data.gdpr)
         return true
       }
-      // Too many calls says nothing of the session: whoever is signed in stays so.
-      if (res.status === 429) return isPortalAuth.value
     } catch {
       return null
     }
