@@ -23,14 +23,9 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
-import {
-  loadFiles,
-  saveTags,
-  checkedFiles,
-  checkedDirs,
-  shownPlace,
-} from './mediaManagerNavigation'
+import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
+import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -56,11 +51,10 @@ function _whyNoFile({ hidden, unreadable }, emptyKey) {
   return _t(emptyKey)
 }
 
-export async function expandCheckedFolders() {
-  const place = shownPlace.value
+async function _expandCheckedFolders(wanted) {
   const found = await _listCheckedFolders()
   const allFiles = found.files
-  if (shownPlace.value !== place) return null
+  if (!wanted()) return null
   if (!allFiles.length) {
     showToast(_whyNoFile(found, 'mediaManager.noFilesInSelectedFolders'), TOAST_TYPE.ERR)
     return null
@@ -164,15 +158,17 @@ export async function extractFromSubfolders() {
 // ─── NAME GENERATION ───
 export async function doMatch(addMode = false) {
   if (!selectedTmdb.value) return
+  // Another place, "Clear" or another request ends this one.
+  const wanted = takeTurn('names')
   const item = selectedTmdb.value
   const fr = item.title || ''
   const year = item.year || ''
   if (addMode) {
-    await _doMatchFromTMDB(item, fr)
+    await _doMatchFromTMDB(item, fr, wanted)
   } else {
     let matchFiles
     if (checkedDirs.value.length > 0) {
-      matchFiles = await expandCheckedFolders()
+      matchFiles = await _expandCheckedFolders(wanted)
       if (!matchFiles) return
     } else if (checkedFiles.value.length > 0) {
       matchFiles = checkedFiles.value
@@ -190,7 +186,8 @@ export async function doMatch(addMode = false) {
       return
     }
     newNames.value = []
-    await _doMatchFromFiles(item, fr, year, matchFiles)
+    await _doMatchFromFiles(item, fr, year, matchFiles, wanted)
+    if (!wanted()) return
     const tagsToSave = {}
     newNames.value.forEach(n => {
       if (n.category) {
@@ -221,7 +218,7 @@ export async function doMatch(addMode = false) {
   })
 }
 
-async function _doMatchFromTMDB(item, fr) {
+async function _doMatchFromTMDB(item, fr, wanted) {
   const lang = anomalyRules.value._tmdbLang || 'fr-FR'
   const langParam = `?language=${encodeURIComponent(lang)}`
   const seasonsToLoad = []
@@ -231,6 +228,7 @@ async function _doMatchFromTMDB(item, fr) {
   } else seasonsToLoad.push(currentSeason.value)
   for (const sNum of seasonsToLoad) {
     const eps = await apiGet(`/api/media/tmdb/tv/${item.id}/season/${sNum}${langParam}`)
+    if (!wanted()) return
     const sn = String(sNum).padStart(2, '0')
     if (!Array.isArray(eps)) continue
     eps.forEach(ep => {
@@ -251,7 +249,7 @@ async function _doMatchFromTMDB(item, fr) {
   }
 }
 
-async function _doMatchFromFiles(item, fr, year, matchFiles) {
+async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   if (searchType.value === 'movie') {
     for (const f of matchFiles) {
       const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
@@ -289,6 +287,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles) {
         body: JSON.stringify({ title, year: movieYear, ext }),
       })
       const d = await res.json()
+      if (!wanted()) return
       newNames.value.push({
         name: d.name,
         ext: ext.replace('.', ''),
@@ -319,6 +318,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles) {
       allEps[sNum] = []
     }
   }
+  if (!wanted()) return
   matchFiles.forEach(f => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
     let fileSeason = null,

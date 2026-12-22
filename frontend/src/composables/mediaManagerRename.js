@@ -20,6 +20,7 @@ import {
 } from './mediaManagerState'
 import { loadFiles, applyRenameInPlace } from './mediaManagerNavigation'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { takeTurn } from './mediaManagerTurns'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useConfirm } from '@/composables/useConfirm'
@@ -224,5 +225,6 @@ export function removeRight(i) {
   newNames.value.splice(i, 1)
 }
 export function clearRight() {
+  takeTurn('names') // or those still being generated would come back
   newNames.value = []
 }

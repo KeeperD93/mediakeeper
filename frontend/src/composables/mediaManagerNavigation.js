@@ -31,6 +31,7 @@ import {
   _autoSearchState,
 } from './mediaManagerState'
 import { fetchListing } from './mediaManagerListing'
+import { takeTurn } from './mediaManagerTurns'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -141,36 +142,41 @@ export const newFilesCount = computed(() => {
 })
 
 // ─── NAVIGATION ───
-/** Where the list is, for a request to know, once answered, whether it still is. */
-export const shownPlace = computed(() =>
-  [multiCatMode.value, activeCat.value, subPath.value].join('/'),
-)
+/** Whether the list still shows that folder, for a request to know once answered. */
 export const isOpen = (cat, sub) =>
   !multiCatMode.value && activeCat.value === cat && subPath.value === sub
 
+// What belongs to the place shown goes with it, at once and before the next one
+// answers: nothing of it can be ticked, named or deleted from there.
+function _forget() {
+  takeTurn('search')
+  takeTurn('names')
+  files.value = []
+  filtered.value = []
+  hiddenCount.value = 0
+  checked.value = new Set()
+  newNames.value = []
+  expandedMode.value = false
+  selectedTmdb.value = null
+  tmdbResults.value = []
+  showSeasonPanel.value = false
+}
+
 /** The windows about the place shown close with the page: it opens elsewhere next time. */
 export function leavePage() {
+  _forget()
   modalRenameFolderShow.value = false
   modalFolders.value.show = false
 }
 
 function _open(sub) {
   subPath.value = sub
-  // Gone before the next place answers: nothing there can be ticked or deleted meanwhile.
-  files.value = []
-  filtered.value = []
-  hiddenCount.value = 0
-  checked.value = new Set()
-  expandedMode.value = false
-  selectedTmdb.value = null
-  tmdbResults.value = []
-  showSeasonPanel.value = false
+  _forget()
   _autoSearchState.dirChangePending = true
   loadFiles()
 }
 export function setCat(key) {
   activeCat.value = key
-  newNames.value = []
   multiCatMode.value = false
   namingIssues.value = {}
   analysisActive.value = false
@@ -183,7 +189,6 @@ export function enterDir(dir) {
   _open(subPath.value ? `${subPath.value}/${dir.name}` : dir.name)
 }
 export function navRoot() {
-  newNames.value = []
   _open('')
 }
 export function navTo(idx) {
@@ -335,6 +340,8 @@ export function toggleCheck(idx) {
   if (s.has(idx)) s.delete(idx)
   else s.add(idx)
   checked.value = s
+  // The film found, or still being searched for, is that of the files ticked before.
+  takeTurn('search')
   selectedTmdb.value = null
   tmdbResults.value = []
   showSeasonPanel.value = false

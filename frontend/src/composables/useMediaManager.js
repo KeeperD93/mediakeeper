@@ -137,13 +137,7 @@ import {
   autoSearch,
   fuzzyTmdbSearch,
 } from './mediaManagerTmdb'
-import {
-  expandCheckedFolders,
-  cancelExtraction,
-  extractFromSubfolders,
-  doMatch,
-  dropOnTmdb,
-} from './mediaManagerMatch'
+import { cancelExtraction, extractFromSubfolders, doMatch, dropOnTmdb } from './mediaManagerMatch'
 import {
   startRename,
   execRename,
@@ -314,7 +308,6 @@ export function useMediaManager() {
     hideTooltip,
     autoSearch,
     doMatch,
-    expandCheckedFolders,
     dropOnTmdb,
     startRename,
     execRename,
