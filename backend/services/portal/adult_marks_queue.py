@@ -1,10 +1,12 @@
 """What the admin reads of the titles marked as adult: the queue and its bell line."""
+from collections import defaultdict
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.adult_marks import MARK_PENDING
 from constants.requests import OPEN_REQUEST_STATUSES
-from models.portal.adult_mark import AdultMark
+from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.user import User
@@ -19,6 +21,18 @@ async def _names(db: AsyncSession, user_ids: set[int]) -> dict[int, str]:
     return {row.id: row.display_name or row.username for row in rows}
 
 
+async def _reporters(db: AsyncSession, mark_ids: list[int]) -> dict[int, list[int]]:
+    """Who reported each title, the first one first."""
+    rows = await db.execute(
+        select(AdultMarkReport.mark_id, AdultMarkReport.user_id)
+        .where(AdultMarkReport.mark_id.in_(mark_ids)).order_by(AdultMarkReport.id)
+    )
+    reporters = defaultdict(list)
+    for row in rows:
+        reporters[row.mark_id].append(row.user_id)
+    return reporters
+
+
 async def _requested(db: AsyncSession, tmdb_ids: set[int]) -> set[tuple[int, str]]:
     rows = await db.execute(
         select(MediaRequest.tmdb_id, MediaRequest.media_type).where(
@@ -30,14 +44,16 @@ async def _requested(db: AsyncSession, tmdb_ids: set[int]) -> set[tuple[int, str
 
 
 async def list_marks(db: AsyncSession, status: str) -> list[dict]:
-    """The titles in this state, latest first. Names are read here, never stored: a
-    reporter who left has none (``reporter`` is null)."""
+    """The titles in this state, latest first. Names are read here, never stored: once
+    everybody who reported a title has left, ``reporters`` is empty."""
     marks = (await db.execute(
         select(AdultMark).where(AdultMark.status == status)
         .order_by(func.coalesce(AdultMark.reviewed_at, AdultMark.created_at).desc(), AdultMark.id.desc())
     )).scalars().all()
+    reporters = await _reporters(db, [m.id for m in marks])
     names = await _names(db, {
-        uid for m in marks for uid in (m.reporter_user_id, m.reviewer_user_id) if uid
+        *(uid for user_ids in reporters.values() for uid in user_ids),
+        *(m.reviewer_user_id for m in marks if m.reviewer_user_id),
     })
     requested = await _requested(db, {m.tmdb_id for m in marks})
     return [
@@ -49,7 +65,7 @@ async def list_marks(db: AsyncSession, status: str) -> list[dict]:
             "year": m.year,
             "poster_url": m.poster_url,
             "status": m.status,
-            "reporter": names.get(m.reporter_user_id),
+            "reporters": [names[uid] for uid in reporters[m.id]],
             "reviewer": names.get(m.reviewer_user_id),
             "created_at": m.created_at.isoformat(),
             "reviewed_at": m.reviewed_at.isoformat() if m.reviewed_at else None,

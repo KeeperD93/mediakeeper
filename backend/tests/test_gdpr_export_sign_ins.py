@@ -31,7 +31,7 @@ PROFILE_LEFT_OUT = {
 TABLES_EXPORTED = {
     "user_profiles", "user_preferences", "user_lists", "user_list_items", "user_ratings",
     "user_achievements", "release_reminders", "chat_messages", "media_requests", "watch_party_participants",
-    "adult_marks",
+    "adult_mark_reports",
 }
 TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",
@@ -48,7 +48,9 @@ TABLES_NOT_EXPORTED_YET = {
     "user_notification_settings",
 }
 # Only ever point at the admin who acted, never at the person the row is about.
-TABLES_NAMING_THE_ADMIN = {"security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist"}
+TABLES_NAMING_THE_ADMIN = {
+    "security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist", "adult_marks",
+}
 
 
 async def _profile(db_session, user) -> UserProfile:

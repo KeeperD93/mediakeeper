@@ -46,7 +46,6 @@ _EXPECTED: dict[tuple[str, str], str] = {
     ("user_list_history",  "user_id"):            "SET NULL",
     ("security_blocks",    "created_by"):         "SET NULL",
     ("feedback_reports",   "reporter_user_id"):   "SET NULL",
-    ("adult_marks",        "reporter_user_id"):   "SET NULL",
     ("adult_marks",        "reviewer_user_id"):   "SET NULL",
     # ── CASCADE: rows that die with the owner ──
     ("user_profiles",            "user_id"): "CASCADE",
@@ -68,6 +67,7 @@ _EXPECTED: dict[tuple[str, str], str] = {
     ("news_reads",               "user_id"): "CASCADE",
     ("push_subscriptions",       "user_id"): "CASCADE",
     ("user_notification_settings", "user_id"): "CASCADE",
+    ("adult_mark_reports",       "user_id"): "CASCADE",
 }
 
 

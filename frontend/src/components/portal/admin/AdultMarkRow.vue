@@ -30,7 +30,7 @@
           {{ t('portal.admin.adultMarks.requested') }}
         </span>
       </div>
-      <p class="amr-who">{{ who('reportedBy', mark.reporter, mark.created_at) }}</p>
+      <p class="amr-who">{{ who('reportedBy', reporters, mark.created_at) }}</p>
       <p v-if="mark.reviewed_at" class="amr-who">
         {{ who(isConfirmed ? 'confirmedBy' : 'rejectedBy', mark.reviewer, mark.reviewed_at) }}
       </p>
@@ -82,7 +82,9 @@ const { t, locale } = useI18n()
 const isConfirmed = computed(() => props.mark.status === ADULT_MARK_STATUS.CONFIRMED)
 const isRejected = computed(() => props.mark.status === ADULT_MARK_STATUS.REJECTED)
 
-// No name left: the account was erased, its reports and decisions were not.
+const reporters = computed(() => new Intl.ListFormat(locale.value).format(props.mark.reporters))
+
+// No name left: the account was erased, the title and the decision were not.
 const who = (key, name, iso) =>
   t(`portal.admin.adultMarks.${key}`, {
     name: name || t('portal.admin.adultMarks.deletedAccount'),

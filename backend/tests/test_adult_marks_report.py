@@ -14,9 +14,9 @@ from constants.adult_marks import (
 )
 from models.portal.audit import AdminAuditLog
 from services.portal import adult_marks
-from services.portal.adult_marks import confirm_title, report_title
+from services.portal.adult_marks import confirm_title, decide_mark, report_title
 from services.portal.adult_marks_cache import confirmed_marks
-from tests._adult_marks_helpers import REPORT_URL, add_mark, marks, sign_in
+from tests._adult_marks_helpers import REPORT_URL, add_mark, marks, reports, sign_in
 
 pytestmark = pytest.mark.asyncio
 
@@ -47,7 +47,8 @@ async def test_a_member_s_report_waits_and_hides_nothing(client, db_session, ali
     assert (mark.title, mark.year, mark.poster_url) == (
         "Test Movie", 2024, "https://image.tmdb.org/t/p/w300/a.jpg",
     )
-    assert (mark.reporter_user_id, mark.reviewer_user_id, mark.reviewed_at) == (alice.id, None, None)
+    assert (mark.reviewer_user_id, mark.reviewed_at) == (None, None)
+    assert await reports(db_session) == [(1, "movie", alice.id)]
     assert await confirmed_marks() == frozenset()
 
 
@@ -56,20 +57,7 @@ async def test_reporting_twice_changes_nothing(client, db_session, alice):
 
     assert [a.json() for a in answers] == [{"status": "received"}] * 2
     assert len(await marks(db_session)) == 1
-
-
-async def test_the_answer_never_says_that_somebody_else_reported_the_title(client, db_session, make_user, alice):
-    await client.post(REPORT_URL, json=FILM)
-    await make_user("bob", role="viewer")
-    sign_in(client, "bob")
-
-    known = await client.post(REPORT_URL, json=FILM)
-    fresh = await client.post(REPORT_URL, json={**FILM, "tmdb_id": 2})
-
-    assert (known.status_code, known.json()) == (fresh.status_code, fresh.json())
-    first, second = await marks(db_session)
-    assert first.reporter_user_id == alice.id
-    assert second.tmdb_id == 2
+    assert await reports(db_session) == [(1, "movie", alice.id)]
 
 
 @pytest.mark.parametrize("status", [MARK_REJECTED, MARK_CONFIRMED])
@@ -78,7 +66,8 @@ async def test_a_title_already_reviewed_does_not_come_back(client, db_session, a
 
     assert (await client.post(REPORT_URL, json=FILM)).json() == {"status": "already_reviewed"}
     (mark,) = await marks(db_session)
-    assert (mark.status, mark.reporter_user_id) == (status, None)
+    assert mark.status == status
+    assert await reports(db_session) == []
     tmdb.assert_not_awaited()
 
 
@@ -89,19 +78,14 @@ async def test_a_film_and_a_series_with_the_same_number_are_two_titles(client, d
     assert [m.media_type for m in await marks(db_session)] == ["movie", "tv"]
 
 
-async def test_ten_titles_at_most_wait_per_member(client, db_session, make_user, alice):
+async def test_ten_titles_at_most_wait_per_member(client, db_session, alice):
     for n in range(MAX_PENDING_PER_MEMBER):
-        await add_mark(db_session, 100 + n, status=MARK_PENDING, reporter_user_id=alice.id)
-    bob = await make_user("bob", role="viewer")
-    await add_mark(db_session, 1, status=MARK_PENDING, reporter_user_id=bob.id)
+        await add_mark(db_session, 100 + n, status=MARK_PENDING, reporters=(alice.id,))
 
     refused = await client.post(REPORT_URL, json={**FILM, "tmdb_id": 2})
-    known = await client.post(REPORT_URL, json=FILM)
     own = await client.post(REPORT_URL, json={**FILM, "tmdb_id": 100})
 
     assert (refused.status_code, refused.json()["detail"]) == (409, "too_many_pending_reports")
-    # Same refusal on a title Bob reported: another answer would give him away.
-    assert (known.status_code, known.json()) == (refused.status_code, refused.json())
     assert own.json() == {"status": "received"}
 
     # A title reviewed leaves room for another.
@@ -111,21 +95,22 @@ async def test_ten_titles_at_most_wait_per_member(client, db_session, make_user,
     assert (await client.post(REPORT_URL, json={**FILM, "tmdb_id": 2})).status_code == 200
 
 
-async def test_two_reports_at_once_make_one_row(db_session, make_user):
+async def test_two_reports_at_once_make_one_row_and_two_signatures(db_session, make_user):
     """Bob's report is saved between Alice's look and her own insertion."""
     alice, bob = await make_user("alice", role="viewer"), await make_user("bob", role="viewer")
     alice_id, bob_id = alice.id, bob.id
     real_count = adult_marks._pending_count
 
     async def bob_reports_first(db, user_id):
-        await add_mark(db_session, 1, status=MARK_PENDING, reporter_user_id=bob_id)
+        await add_mark(db_session, 1, status=MARK_PENDING, reporters=(bob_id,))
         return await real_count(db, user_id)
 
     with patch.object(adult_marks, "_pending_count", bob_reports_first):
         answer = await report_title(db_session, user_id=alice_id, tmdb_id=1, media_type="movie")
 
     assert answer == {"status": "received"}
-    assert [m.reporter_user_id for m in await marks(db_session)] == [bob_id]
+    assert len(await marks(db_session)) == 1
+    assert await reports(db_session) == [(1, "movie", bob_id), (1, "movie", alice_id)]
 
 
 async def test_a_report_landing_just_after_a_rejection_does_not_reopen_it(db_session, make_user):
@@ -168,7 +153,8 @@ async def test_an_admin_s_own_report_hides_the_title_at_once(client, db_session,
 
     assert (answer.status_code, answer.json()) == (200, {"status": "confirmed"})
     (mark,) = await marks(db_session)
-    assert (mark.status, mark.reporter_user_id, mark.reviewer_user_id) == (MARK_CONFIRMED, admin.id, admin.id)
+    assert (mark.status, mark.reviewer_user_id) == (MARK_CONFIRMED, admin.id)
+    assert await reports(db_session) == [(1, "movie", admin.id)]
     assert mark.reviewed_at is not None
     assert await confirmed_marks() == {(1, "movie")}
 
@@ -176,14 +162,25 @@ async def test_an_admin_s_own_report_hides_the_title_at_once(client, db_session,
 @pytest.mark.parametrize("status", [MARK_PENDING, MARK_REJECTED])
 async def test_an_admin_s_report_settles_a_title_already_known(client, db_session, make_user, status):
     alice = await make_user("alice", role="viewer")
-    await add_mark(db_session, 1, status=status, reporter_user_id=alice.id)
-    await make_user("root", role="admin")
+    await add_mark(db_session, 1, status=status, reporters=(alice.id,))
+    admin = await make_user("root", role="admin")
     sign_in(client, "root")
 
     assert (await client.post(REPORT_URL, json=FILM)).json() == {"status": "confirmed"}
 
+    assert [m.status for m in await marks(db_session)] == [MARK_CONFIRMED]
+    assert await reports(db_session) == [(1, "movie", alice.id), (1, "movie", admin.id)]
+
+
+async def test_an_admin_can_hide_again_a_title_they_brought_back(client, db_session, make_user):
+    admin = await make_user("root", role="admin")
+    sign_in(client, "root")
+    await client.post(REPORT_URL, json=FILM)
     (mark,) = await marks(db_session)
-    assert (mark.status, mark.reporter_user_id) == (MARK_CONFIRMED, alice.id)
+    await decide_mark(db_session, mark.id, status=MARK_REJECTED, expected=MARK_CONFIRMED, admin_user_id=admin.id)
+
+    assert (await client.post(REPORT_URL, json=FILM)).json() == {"status": "confirmed"}
+    assert await reports(db_session) == [(1, "movie", admin.id)]
 
 
 @pytest.mark.parametrize("role", ["viewer", "moderator"])
@@ -209,7 +206,8 @@ async def test_a_decision_is_written_to_the_admin_log_once(client, db_session, m
 
 async def test_the_memory_is_emptied_even_when_the_save_is_cut_short(db_session, make_user):
     admin_id = (await make_user("root", role="admin")).id
-    with patch.object(db_session, "commit", AsyncMock(side_effect=ConnectionError("lost"))), \
+    # The first one only gives the connection back while TMDB answers.
+    with patch.object(db_session, "commit", AsyncMock(side_effect=[None, ConnectionError("lost")])), \
          patch.object(adult_marks, "forget_confirmed_marks") as forget, \
          pytest.raises(ConnectionError):
         await confirm_title(db_session, admin_user_id=admin_id, tmdb_id=1, media_type="movie")

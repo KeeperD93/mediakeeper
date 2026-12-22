@@ -14,7 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import Achievement, UserAchievement
-from models.portal.adult_mark import AdultMark
+from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
 from models.portal.login_history import UserLoginHistory
@@ -189,19 +189,21 @@ async def collect_full_user_data(
     ]
 
     # What the admin decided about these titles is theirs, not the reporter's.
-    marks = (await db.execute(
-        select(AdultMark).where(AdultMark.reporter_user_id == uid).order_by(AdultMark.id)
-    )).scalars().all()
-    out["adult_marks"] = [
+    reports = await db.execute(
+        select(AdultMarkReport, AdultMark)
+        .join(AdultMark, AdultMark.id == AdultMarkReport.mark_id)
+        .where(AdultMarkReport.user_id == uid).order_by(AdultMarkReport.id)
+    )
+    out["adult_mark_reports"] = [
         {
-            "id": m.id,
-            "tmdb_id": m.tmdb_id,
-            "media_type": m.media_type,
-            "title": m.title,
-            "year": m.year,
-            "created_at": iso(m.created_at),
+            "id": report.id,
+            "tmdb_id": mark.tmdb_id,
+            "media_type": mark.media_type,
+            "title": mark.title,
+            "year": mark.year,
+            "created_at": iso(report.created_at),
         }
-        for m in marks
+        for report, mark in reports
     ]
 
     participations = (await db.execute(

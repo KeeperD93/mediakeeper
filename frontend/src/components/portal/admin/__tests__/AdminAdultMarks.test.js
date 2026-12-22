@@ -30,7 +30,7 @@ const mark = (over = {}) => ({
   year: 2024,
   poster_url: 'https://image.tmdb.org/t/p/w300/a.jpg',
   status: 'pending',
-  reporter: 'Alice',
+  reporters: ['Alice'],
   reviewer: null,
   created_at: '2026-01-02T10:00:00Z',
   reviewed_at: null,
@@ -83,10 +83,16 @@ describe('AdminAdultMarks — list', () => {
   })
 
   it('says a title is already requested, and that a reporter is gone', async () => {
-    await mountWith([mark({ requested: true, reporter: null })])
+    await mountWith([mark({ requested: true, reporters: [] })])
 
     expect(rows()[0].find('.amr-pill--requested').text()).toBe('Déjà demandé')
     expect(rows()[0].find('.amr-who').text()).toContain('Signalé par un compte supprimé')
+  })
+
+  it('names everybody who reported the title', async () => {
+    await mountWith([mark({ reporters: ['Alice', 'Bob', 'Carol'] })])
+
+    expect(rows()[0].find('.amr-who').text()).toContain('Signalé par Alice, Bob et Carol le')
   })
 
   it('has its own words for each empty tab', async () => {

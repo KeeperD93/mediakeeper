@@ -126,8 +126,8 @@ async def test_the_page_tells_a_member_about_their_own_waiting_report_only(
     client, db_session, make_user, tmdb_detail,
 ):
     alice, bob = await make_user("alice", role="viewer"), await make_user("bob", role="viewer")
-    film = await add_mark(db_session, 1, status=MARK_PENDING, reporter_user_id=alice.id)
-    await add_mark(db_session, 1, "tv", status=MARK_PENDING, reporter_user_id=bob.id)
+    film = await add_mark(db_session, 1, status=MARK_PENDING, reporters=(alice.id,))
+    await add_mark(db_session, 1, "tv", status=MARK_PENDING, reporters=(bob.id,))
 
     async def reported(name: str) -> list[bool]:
         sign_in(client, name)

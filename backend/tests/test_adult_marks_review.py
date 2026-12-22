@@ -45,10 +45,10 @@ async def test_each_tab_holds_its_own_titles_latest_first(authed_client, db_sess
 async def test_a_row_says_who_and_whether_the_title_is_already_requested(
     authed_client, db_session, make_user, admin_user,
 ):
-    alice = await make_user("alice", role="viewer")
+    alice, bob = await make_user("alice", role="viewer"), await make_user("bob", role="viewer")
     await add_mark(
         db_session, 1, year=2024, status=MARK_CONFIRMED, created_at=DAY, reviewed_at=DAY,
-        reporter_user_id=alice.id, reviewer_user_id=admin_user.id,
+        reporters=(alice.id, bob.id), reviewer_user_id=admin_user.id,
     )
     await add_mark(db_session, 1, "tv", status=MARK_CONFIRMED, reviewed_at=DAY.replace(day=1))
     await add_mark(db_session, 2, status=MARK_CONFIRMED, reviewed_at=DAY.replace(month=1, day=1))
@@ -61,7 +61,7 @@ async def test_a_row_says_who_and_whether_the_title_is_already_requested(
     film, *others = await _tab(authed_client, "confirmed")
 
     assert (film["title"], film["year"], film["media_type"]) == ("Test Movie", 2024, "movie")
-    assert (film["reporter"], film["reviewer"], film["requested"]) == ("alice", "admin", True)
+    assert (film["reporters"], film["reviewer"], film["requested"]) == (["alice", "bob"], "admin", True)
     assert film["reviewed_at"].startswith("2026-01-02")
     # Neither the series with the same number nor a request already refused.
     assert [row["requested"] for row in others] == [False, False]
@@ -69,12 +69,12 @@ async def test_a_row_says_who_and_whether_the_title_is_already_requested(
 
 async def test_a_reporter_who_left_has_no_name_left(authed_client, db_session, make_user):
     alice = await make_user("alice", role="viewer")
-    await add_mark(db_session, 1, status=MARK_PENDING, reporter_user_id=alice.id)
+    await add_mark(db_session, 1, status=MARK_PENDING, reporters=(alice.id,))
     await db_session.execute(delete(User).where(User.id == alice.id))
     await db_session.commit()
 
     (row,) = await _tab(authed_client, "pending")
-    assert (row["tmdb_id"], row["reporter"]) == (1, None)
+    assert (row["tmdb_id"], row["reporters"]) == (1, [])
 
 
 @pytest.mark.parametrize("before, after", [

@@ -6,7 +6,7 @@ A report hides nothing: ``adult_filter`` only reads the titles an admin confirme
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,8 @@ from constants.adult_marks import (
     REPORT_CONFIRMED,
     REPORT_RECEIVED,
 )
-from models.portal.adult_mark import AdultMark
+from core.database import release_connection
+from models.portal.adult_mark import AdultMark, AdultMarkReport
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_ADULT_MARK_CONFIRMED,
@@ -60,7 +61,8 @@ async def _find(
 
 async def _title_from_tmdb(db: AsyncSession, tmdb_id: int, media_type: str) -> dict | None:
     """What the admin will read in the queue. Asked of TMDB, never of the browser,
-    or a member could dress up any title as another."""
+    or a member could dress up any title as another. Nothing may be locked yet."""
+    await release_connection(db)
     detail = await get_media_detail(media_type, tmdb_id, db)
     title = (detail.get("title") or "").strip()
     if not title:
@@ -74,23 +76,28 @@ async def _title_from_tmdb(db: AsyncSession, tmdb_id: int, media_type: str) -> d
 
 
 async def _insert_or_find(
-    db: AsyncSession, tmdb_id: int, media_type: str, reporter_user_id: int, title: dict,
+    db: AsyncSession, tmdb_id: int, media_type: str, title: dict,
 ) -> AdultMark:
-    """The new pending row, or the one a simultaneous report wrote first, locked."""
-    mark = AdultMark(
-        tmdb_id=tmdb_id, media_type=media_type, status=MARK_PENDING,
-        reporter_user_id=reporter_user_id, **title,
-    )
+    """The title's new pending row, or the one already there, locked."""
+    mark = AdultMark(tmdb_id=tmdb_id, media_type=media_type, status=MARK_PENDING, **title)
     try:
         async with db.begin_nested():
             db.add(mark)
             await db.flush()
         return mark
     except IntegrityError:
-        existing = await _find(db, tmdb_id, media_type, lock=True)
-        if existing is None:  # not a duplicate: the account is being erased
-            raise
-        return existing
+        return await _find(db, tmdb_id, media_type, lock=True)
+
+
+async def _sign(db: AsyncSession, mark: AdultMark, user_id: int) -> None:
+    """Add this member to those who reported the title, once. ``mark`` is locked, or not
+    visible to anybody else yet: nobody signs it meanwhile."""
+    signed = select(AdultMarkReport.id).where(
+        AdultMarkReport.mark_id == mark.id, AdultMarkReport.user_id == user_id,
+    )
+    if (await db.execute(signed)).first() is None:
+        db.add(AdultMarkReport(mark_id=mark.id, user_id=user_id))
+        await db.flush()
 
 
 async def _lock_reports_of(db: AsyncSession, user_id: int) -> None:
@@ -103,53 +110,60 @@ async def _lock_reports_of(db: AsyncSession, user_id: int) -> None:
     )
 
 
-async def _pending_count(db: AsyncSession, user_id: int) -> int:
-    return (await db.execute(
-        select(func.count(AdultMark.id)).where(
-            AdultMark.reporter_user_id == user_id, AdultMark.status == MARK_PENDING,
-        )
-    )).scalar_one()
+def _waiting_reports_of(user_id: int) -> Select:
+    """Their own reports only: somebody else's is not theirs to know about."""
+    return (
+        select(AdultMarkReport.id)
+        .join(AdultMark, AdultMark.id == AdultMarkReport.mark_id)
+        .where(AdultMarkReport.user_id == user_id, AdultMark.status == MARK_PENDING)
+    )
 
 
 async def has_pending_report(
     db: AsyncSession, user_id: int, tmdb_id: int, media_type: str,
 ) -> bool:
-    """Their own report only: somebody else's is not theirs to know about."""
     return (await db.execute(
-        select(AdultMark.id).where(
-            AdultMark.tmdb_id == tmdb_id, AdultMark.media_type == media_type,
-            AdultMark.reporter_user_id == user_id, AdultMark.status == MARK_PENDING,
-        )
+        _waiting_reports_of(user_id)
+        .where(AdultMark.tmdb_id == tmdb_id, AdultMark.media_type == media_type)
     )).first() is not None
 
 
+async def _pending_count(db: AsyncSession, user_id: int) -> int:
+    waiting = _waiting_reports_of(user_id).subquery()
+    return (await db.execute(select(func.count()).select_from(waiting))).scalar_one()
+
+
 async def _record_report(
-    db: AsyncSession, user_id: int, tmdb_id: int, media_type: str, title: dict | None,
+    db: AsyncSession, user_id: int, tmdb_id: int, media_type: str, title: dict,
 ) -> dict:
-    mark = await _find(db, tmdb_id, media_type)
-    if mark and mark.status != MARK_PENDING:
-        return {"status": REPORT_ALREADY_REVIEWED}
-    if mark and mark.reporter_user_id == user_id:
-        return {"status": REPORT_RECEIVED}
-    # Checked before saying "received" for a title somebody else reported: at the
-    # cap, a different answer would give that report away.
+    if await has_pending_report(db, user_id, tmdb_id, media_type):
+        return {"status": REPORT_RECEIVED}  # a double click, its twin came first
     if await _pending_count(db, user_id) >= MAX_PENDING_PER_MEMBER:
         return {"error": ERR_TOO_MANY_PENDING}
-    mark = mark or await _insert_or_find(db, tmdb_id, media_type, user_id, title)
-    received = mark.status == MARK_PENDING
-    return {"status": REPORT_RECEIVED if received else REPORT_ALREADY_REVIEWED}
+    mark = await _insert_or_find(db, tmdb_id, media_type, title)
+    if mark.status != MARK_PENDING:
+        return {"status": REPORT_ALREADY_REVIEWED}
+    await _sign(db, mark, user_id)
+    return {"status": REPORT_RECEIVED}
 
 
 async def report_title(
     db: AsyncSession, *, user_id: int, tmdb_id: int, media_type: str,
 ) -> dict:
-    """A member's report: the title joins the admin's queue, once."""
-    title = None
-    if await _find(db, tmdb_id, media_type) is None:
-        # Before the lock: no row and no queue waits on a network call.
-        title = await _title_from_tmdb(db, tmdb_id, media_type)
-        if title is None:
-            return {"error": ERR_TITLE_UNAVAILABLE}
+    """A member's report: the title joins the admin's queue, once.
+
+    A title nobody reported and one waiting since somebody else's report go through the
+    same steps, the call to TMDB included: neither the answer, nor the time it takes,
+    nor a failure tells them apart.
+    """
+    mark = await _find(db, tmdb_id, media_type)
+    if mark and mark.status != MARK_PENDING:
+        return {"status": REPORT_ALREADY_REVIEWED}
+    if await has_pending_report(db, user_id, tmdb_id, media_type):
+        return {"status": REPORT_RECEIVED}
+    title = await _title_from_tmdb(db, tmdb_id, media_type)
+    if title is None:
+        return {"error": ERR_TITLE_UNAVAILABLE}
     await _lock_reports_of(db, user_id)
     result = await _record_report(db, user_id, tmdb_id, media_type, title)
     await db.commit()
@@ -167,10 +181,11 @@ async def confirm_title(
         title = await _title_from_tmdb(db, tmdb_id, media_type)
         if title is None:
             return {"error": ERR_TITLE_UNAVAILABLE}
-        mark = await _insert_or_find(db, tmdb_id, media_type, admin_user_id, title)
+        mark = await _insert_or_find(db, tmdb_id, media_type, title)
     if mark.status == MARK_CONFIRMED:
         await db.rollback()  # nothing to save: only releases the row
     else:
+        await _sign(db, mark, admin_user_id)
         await _decide(
             db, mark, MARK_CONFIRMED,
             admin_user_id=admin_user_id, ip=ip, user_agent=user_agent,

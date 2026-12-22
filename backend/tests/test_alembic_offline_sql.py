@@ -97,7 +97,10 @@ def test_offline_sql_renders_088():
     assert "CREATE TABLE adult_marks" in sql
     assert "status VARCHAR(20) DEFAULT 'pending' NOT NULL" in sql
     assert "CONSTRAINT uq_adult_marks_media UNIQUE (tmdb_id, media_type)" in sql
-    assert "FOREIGN KEY(reporter_user_id) REFERENCES users (id) ON DELETE SET NULL" in sql
     assert "FOREIGN KEY(reviewer_user_id) REFERENCES users (id) ON DELETE SET NULL" in sql
     assert "CREATE INDEX ix_adult_marks_status ON adult_marks (status)" in sql
-    assert "CREATE INDEX ix_adult_marks_reporter_user_id ON adult_marks (reporter_user_id)" in sql
+    assert "CREATE TABLE adult_mark_reports" in sql
+    assert "CONSTRAINT uq_adult_mark_reports_member UNIQUE (mark_id, user_id)" in sql
+    assert "FOREIGN KEY(mark_id) REFERENCES adult_marks (id) ON DELETE CASCADE" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    assert "CREATE INDEX ix_adult_mark_reports_user_id ON adult_mark_reports (user_id)" in sql
