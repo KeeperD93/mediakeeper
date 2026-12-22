@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useSubtitles } from '@/composables/useSubtitles'
 import { useStreamRemoval } from '@/composables/useStreamRemoval'
+import { useSubtitleFiles } from '@/composables/useSubtitleFiles'
 
 /**
  * Per-episode subtitle/audio management used inside SubSeriesOverlay:
@@ -19,6 +20,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
   const { showToast } = useToast()
   const { defaultLanguagesParam, loadQuota, translateError } = useSubtitles()
   const { removing, backups, removeStreams } = useStreamRemoval()
+  const { downloadSubtitle, deleteSubtitle } = useSubtitleFiles()
 
   const selectedEp = ref(null)
   const epSubs = ref(null)
@@ -105,7 +107,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
     downloading.value = result.file_id
     lastDlResult.value = null
     try {
-      const d = await apiPost('/api/subtitles/download', {
+      const d = await downloadSubtitle({
         file_id: result.file_id,
         destination: dest,
         item_id: ep.item_id,
@@ -140,18 +142,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
   }
 
   async function deleteSub(sub) {
-    if (removing.value) return
-    removing.value = true
-    try {
-      const d = await apiPost('/api/subtitles/delete', { path: sub.path })
-      if (d && d.success) {
-        showToast(t('common.success'), TOAST_TYPE.OK)
-        epSubs.value = epSubs.value.filter(s => s.index !== sub.index)
-      }
-    } catch (e) {
-      console.warn('[useEpisodeSubDetail.deleteSub] delete failed', e)
-    }
-    removing.value = false
+    if (await deleteSubtitle(sub)) epSubs.value = epSubs.value.filter(s => s.path !== sub.path)
   }
 
   function toggleRemove(index) {

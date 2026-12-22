@@ -1,8 +1,12 @@
 """Subtitle search, download, and user quota."""
+import asyncio
+import os
+import uuid
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.subtitle_errors import SUBTITLE_EXISTS
 from core.http_client import get_external_client
 from services.path_config import validate_path_in_roots
 
@@ -108,14 +112,34 @@ async def search_subtitles(
         return {"error": "search_failed", "results": []}
 
 
+def _write_subtitle(dest: Path, content: bytes, overwrite: bool) -> None:
+    """Write a subtitle whole, or leave the file that carries its name as it was.
+
+    Raises ``FileExistsError`` when there is one and *overwrite* is not set."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not overwrite:
+        dest.touch(exist_ok=False)
+    tmp_path = dest.with_name(f".mk-{uuid.uuid4().hex}.tmp")
+    try:
+        tmp_path.write_bytes(content)
+        os.replace(tmp_path, dest)
+    except OSError:
+        tmp_path.unlink(missing_ok=True)
+        if not overwrite:
+            dest.unlink(missing_ok=True)
+        raise
+
+
 async def download_subtitle(
     db: AsyncSession,
     file_id: int,
     destination_path: str,
     media_duration_sec: float = 0,
     allow_any_path: bool = False,
+    overwrite: bool = False,
 ) -> dict:
     """Download a subtitle and write it to disk.
+    A file already there is only replaced with *overwrite*.
     If media_duration_sec > 0, check sync after writing.
     Automatically converts encoding to UTF-8 if needed.
     """
@@ -136,6 +160,10 @@ async def download_subtitle(
             )
             if path_error:
                 return {"error": _normalize_path_validation_error(path_error)}
+
+        # Before the download: each one is taken from the user's quota.
+        if not overwrite and await asyncio.to_thread(dest.exists):
+            return {"error": SUBTITLE_EXISTS}
 
         client = get_external_client()
 
@@ -168,8 +196,10 @@ async def download_subtitle(
                 if len(content) > MAX_SUBTITLE_BYTES:
                     return {"error": "subtitle_too_large"}
 
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(bytes(content))
+        try:
+            await asyncio.to_thread(_write_subtitle, dest, bytes(content), overwrite)
+        except FileExistsError:
+            return {"error": SUBTITLE_EXISTS}
 
         logger.info("[opensubtitles] Downloaded subtitle → %s", dest)
 

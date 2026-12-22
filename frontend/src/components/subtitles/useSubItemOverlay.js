@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useSubtitles } from '@/composables/useSubtitles'
 import { useStreamRemoval } from '@/composables/useStreamRemoval'
+import { useSubtitleFiles } from '@/composables/useSubtitleFiles'
 
 export function useSubItemOverlay(props, emit) {
   const { t } = useI18n()
@@ -12,6 +13,7 @@ export function useSubItemOverlay(props, emit) {
   const { showToast } = useToast()
   const { defaultLanguagesParam, loadQuota, translateError } = useSubtitles()
   const { removing, backups, removeStreams } = useStreamRemoval()
+  const { downloadSubtitle, deleteSubtitle } = useSubtitleFiles()
 
   const subs = ref(null)
   const audio = ref([])
@@ -104,7 +106,7 @@ export function useSubItemOverlay(props, emit) {
     downloading.value = result.file_id
     lastDlResult.value = null
     try {
-      const d = await apiPost('/api/subtitles/download', {
+      const d = await downloadSubtitle({
         file_id: result.file_id,
         destination: dest,
         item_id: props.item.item_id,
@@ -142,18 +144,7 @@ export function useSubItemOverlay(props, emit) {
   }
 
   async function deleteSub(sub) {
-    if (removing.value) return
-    removing.value = true
-    try {
-      const d = await apiPost('/api/subtitles/delete', { path: sub.path })
-      if (d && d.success) {
-        showToast(t('common.success'), TOAST_TYPE.OK)
-        subs.value = subs.value.filter(s => s.index !== sub.index)
-      }
-    } catch (e) {
-      console.warn('[useSubItemOverlay.deleteSub] delete failed', e)
-    }
-    removing.value = false
+    if (await deleteSubtitle(sub)) subs.value = subs.value.filter(s => s.path !== sub.path)
   }
 
   function toggleRemove(index) {

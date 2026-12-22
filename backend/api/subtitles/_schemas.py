@@ -35,6 +35,7 @@ class DownloadRequest(BaseModel):
     from_trusted: bool = False
     ai_translated: bool = False
     media_duration_sec: float = 0  # pour detection desync
+    overwrite: bool = False  # set once the user agreed to replace the file in place
 
 
 class DeleteRequest(BaseModel):

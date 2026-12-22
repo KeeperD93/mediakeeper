@@ -68,7 +68,9 @@ async def download(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    result = await download_subtitle(db, req.file_id, req.destination, req.media_duration_sec)
+    result = await download_subtitle(
+        db, req.file_id, req.destination, req.media_duration_sec, overwrite=req.overwrite,
+    )
 
     if result.get("success") and req.item_id:
         # Refresh Emby

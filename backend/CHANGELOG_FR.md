@@ -38,6 +38,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Doublons — les règles demandent confirmation ; la dernière version d'un titre n'est jamais supprimée.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
+- Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.

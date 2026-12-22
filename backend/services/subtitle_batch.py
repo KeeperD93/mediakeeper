@@ -5,6 +5,7 @@ import asyncio
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.subtitle_errors import SUBTITLE_EXISTS
 from services.opensubtitles import search_subtitles, download_subtitle
 from services.subtitle_history import record_download
 
@@ -200,6 +201,12 @@ async def batch_download(
                         for it in items[i + 1:]
                     ])
                     break
+            elif dl.get("error") == SUBTITLE_EXISTS:
+                _batch_state["skipped"].append({
+                    "item_id": item.get("emby_item_id", ""),
+                    "media_name": item.get("media_name", ""),
+                    "reason": SUBTITLE_EXISTS,
+                })
             else:
                 _batch_state["failed"].append({
                     "item_id": item.get("emby_item_id", ""),

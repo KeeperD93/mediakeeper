@@ -24,7 +24,10 @@ async def compare_subtitles(
         with tempfile.NamedTemporaryFile(suffix=".srt", delete=False) as tmp:
             tmp_path = tmp.name
 
-        dl_result = await download_subtitle(db, file_id, tmp_path, allow_any_path=True)
+        # The temporary file exists, empty: the download takes its place.
+        dl_result = await download_subtitle(
+            db, file_id, tmp_path, allow_any_path=True, overwrite=True,
+        )
         if not dl_result.get("success"):
             return {"error": f"download_failed_{label}", "detail": dl_result.get("error", "")}
 

@@ -268,6 +268,7 @@ import SubBackupNotice from './SubBackupNotice.vue'
 import SubOsResultRow from './SubOsResultRow.vue'
 import SubDownloadModal from './SubDownloadModal.vue'
 import { useSubStreamSearch } from '@/composables/useSubStreamSearch'
+import { useSubtitleFiles } from '@/composables/useSubtitleFiles'
 import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import { Calendar, Film, Search, Trash2, X } from 'lucide-vue-next'
 
@@ -282,6 +283,7 @@ const { t } = useI18n()
 const { apiGet, apiPost } = useApi()
 const { showToast } = useToast()
 const { loadQuota, defaultLanguages, defaultLanguagesParam, translateError } = useSubtitles()
+const { downloadSubtitle } = useSubtitleFiles()
 
 const searchMode = ref('subtitles')
 
@@ -421,7 +423,7 @@ async function confirmDownload(dest) {
   downloading.value = r.file_id
   downloadModal.value = null
   try {
-    const d = await apiPost('/api/subtitles/download', {
+    const d = await downloadSubtitle({
       file_id: r.file_id,
       destination: dest,
       media_name: r.feature_title || '',

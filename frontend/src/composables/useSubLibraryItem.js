@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useSubtitles } from '@/composables/useSubtitles'
 import { useStreamRemoval } from '@/composables/useStreamRemoval'
+import { useSubtitleFiles } from '@/composables/useSubtitleFiles'
 
 export function useSubLibraryItem(state) {
   const { t } = useI18n()
@@ -12,6 +13,7 @@ export function useSubLibraryItem(state) {
   const { showToast } = useToast()
   const { defaultLanguagesParam, loadQuota, translateError } = useSubtitles()
   const { removing, backups, streamLabel, removeStreams } = useStreamRemoval()
+  const { downloadSubtitle, deleteSubtitle: deleteFile } = useSubtitleFiles()
   const itemFileSize = ref(0)
 
   const {
@@ -87,7 +89,7 @@ export function useSubLibraryItem(state) {
     downloading.value = result.file_id
     lastDownloadResult.value = null
     try {
-      const d = await apiPost('/api/subtitles/download', {
+      const d = await downloadSubtitle({
         file_id: result.file_id,
         destination: dest,
         item_id: item.item_id,
@@ -122,15 +124,7 @@ export function useSubLibraryItem(state) {
   }
 
   async function deleteSubtitle(sub) {
-    try {
-      const d = await apiPost('/api/subtitles/delete', { path: sub.path })
-      if (d && d.success) {
-        showToast(t('common.success'), TOAST_TYPE.OK)
-        itemSubs.value = itemSubs.value.filter(s => s.index !== sub.index)
-      }
-    } catch (e) {
-      console.warn('[useSubLibraryItem.deleteSubtitle] delete failed', e)
-    }
+    if (await deleteFile(sub)) itemSubs.value = itemSubs.value.filter(s => s.path !== sub.path)
   }
 
   function removeStream(item, stream) {
