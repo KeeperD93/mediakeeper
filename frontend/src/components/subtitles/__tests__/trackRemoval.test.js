@@ -25,6 +25,7 @@ let files
 let removals
 let refusal
 let unreadable
+let noAnswer
 let mounted
 
 const numbered = tracks => tracks.map((t, index) => ({ ...t, index }))
@@ -99,6 +100,7 @@ beforeEach(async () => {
   removals = []
   refusal = null
   unreadable = false
+  noAnswer = false
   mounted = []
   vi.stubGlobal(
     'fetch',
@@ -107,7 +109,8 @@ beforeEach(async () => {
       let body = {}
       if (route === 'search-streams') body = search()
       else if (route === 'batch-remove-streams')
-        body = { results: JSON.parse(options.body).operations.map(remove) }
+        if (noAnswer) return new Response('<html>504</html>', { status: 504 })
+        else body = { results: JSON.parse(options.body).operations.map(remove) }
       else if (route.startsWith('existing/'))
         if (unreadable) throw new TypeError('Failed to fetch')
         else body = existing(route.replace('existing/', ''))
@@ -224,6 +227,25 @@ describe('track lists of a title', () => {
     expect(notice).toContain('.m1.rollback-1.mkv')
     // The list was read again: nothing stays selected by its former number.
     expect(all('.sd-sub-row')).toHaveLength(2)
+    expect(all('.sd-sub-check:checked')).toHaveLength(0)
+  })
+
+  it('an answer that never came does not say that nothing was done', async () => {
+    noAnswer = true
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await show(SubItemOverlay, {
+      visible: true,
+      item: { item_id: 'm1', name: 'Test Movie', type: 'Movie' },
+    })
+    files.m1.tracks = files.m1.tracks.filter(t => t.language !== 'ger') // the removal went on
+
+    await click(rowOf('GER').querySelector('input'))
+    await click(document.querySelector('.sd-batch-del'))
+    await accept()
+
+    expect(toasts().at(-1)).toContain('the removal may still be running')
+    // The tracks were read again.
+    expect(rowOf('GER')).toBeUndefined()
     expect(all('.sd-sub-check:checked')).toHaveLength(0)
   })
 

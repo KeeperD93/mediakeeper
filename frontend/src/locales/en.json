@@ -2287,6 +2287,7 @@
     "audioTrack": "the audio track",
     "subtitleTrack": "the subtitle track",
     "filesLeftAsIs": "{count} file left as it was. {reason} | {count} files left as they were. {reason}",
+    "removalUnconfirmed": "The server did not answer in time, the removal may still be running. Open the title again in a few minutes.",
     "backupKept": "Copy of the original kept for at least {days} days, in the file's folder. To go back, put it in the file's place: | {count} copies of the originals kept for at least {days} days, each in its file's folder. To go back, put them in their files' place:",
     "removeSelected": "Remove ({count})",
     "removeBatchConfirm": "Remove {count} track(s) from the file?",

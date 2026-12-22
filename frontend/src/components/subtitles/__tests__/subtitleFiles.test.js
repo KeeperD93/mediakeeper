@@ -5,6 +5,7 @@ import i18n from '@/i18n'
 import { useToast } from '@/composables/useToast'
 import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
 import SubItemOverlay from '@/components/subtitles/SubItemOverlay.vue'
+import SubSeriesOverlay from '@/components/subtitles/SubSeriesOverlay.vue'
 
 const external = language => ({
   index: -1,
@@ -41,7 +42,12 @@ beforeEach(async () => {
       const route = String(url).replace('/api/subtitles/', '')
       let body = {}
       if (route.startsWith('existing/'))
-        body = { streams: ['fr', 'es'].map(external), file_path: '/media/movie.mkv', file_size: 9 }
+        body = {
+          streams: ['fr', 'es'].map(external),
+          file_path: '/media/movie.mkv',
+          file_size: 9,
+          media_duration_sec: 3600,
+        }
       else if (route === 'search') body = { results: [FOUND] }
       else if (route in answers) {
         const request = JSON.parse(options.body)
@@ -103,6 +109,27 @@ it('a downloaded subtitle out of step with the video says so, with its correctio
 
   expect(document.querySelector('.sub-desync-banner').textContent).toContain('+3s')
   expect(document.querySelector('.si-shift-bar')).not.toBeNull()
+})
+
+it('a subtitle for an episode is compared with the length of that episode', async () => {
+  answers.download = () => ({ success: true, path: '/media/movie.fr.srt' })
+  mounted[1].unmount()
+  mounted[1] = mount(SubSeriesOverlay, {
+    props: {
+      visible: true,
+      seriesName: 'Test Show',
+      episodes: [{ item_id: 'e1', name: 'Pilot', season: 1, episode: 1 }],
+    },
+    global: { plugins: [i18n] },
+    attachTo: document.body,
+  })
+  await click(document.querySelector('.so-season-header'))
+  await click(document.querySelector('.so-ep-row'))
+
+  await click(document.querySelector('.so-search-btn'))
+  await click(document.querySelector('.sub-os-dl-btn'))
+
+  expect(sent[0]).toMatchObject({ item_id: 'e1', media_duration_sec: 3600 })
 })
 
 describe('deleting an external subtitle', () => {

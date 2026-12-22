@@ -27,6 +27,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
   const epAudio = ref([])
   const epFilePath = ref('')
   const epFileSize = ref(0)
+  const epDuration = ref(0)
   const epResults = ref([])
   const epSearching = ref(false)
   const downloading = ref(null)
@@ -71,6 +72,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
     epAudio.value = d?.audio_streams || []
     epFilePath.value = d?.file_path || ep.file_path || ''
     epFileSize.value = d?.file_size || 0
+    epDuration.value = d?.media_duration_sec || 0
   }
 
   async function searchEp() {
@@ -125,6 +127,7 @@ export function useEpisodeSubDetail({ seriesNameRef, onDownloaded }) {
         foreign_parts_only: result.foreign_parts_only || false,
         from_trusted: result.from_trusted || false,
         ai_translated: result.ai_translated || false,
+        media_duration_sec: epDuration.value,
       })
       if (d && d.success) {
         showToast(t('subtitles.downloaded'), TOAST_TYPE.OK)

@@ -2287,6 +2287,7 @@
     "audioTrack": "la piste audio",
     "subtitleTrack": "la piste de sous-titres",
     "filesLeftAsIs": "{count} fichier laissé tel quel. {reason} | {count} fichiers laissés tels quels. {reason}",
+    "removalUnconfirmed": "Le serveur n'a pas répondu à temps, le retrait se poursuit peut-être. Rouvrez le titre dans quelques minutes.",
     "backupKept": "Copie de l'original gardée au moins {days} jours, dans le dossier du fichier. Pour revenir en arrière, remettez-la à sa place : | {count} copies des originaux gardées au moins {days} jours, chacune dans le dossier de son fichier. Pour revenir en arrière, remettez-les à leur place :",
     "removeSelected": "Supprimer ({count})",
     "removeBatchConfirm": "Supprimer {count} piste(s) du fichier ?",

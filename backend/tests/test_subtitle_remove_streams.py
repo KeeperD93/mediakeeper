@@ -5,6 +5,7 @@ what is left on the disk.
 """
 import asyncio
 import json
+import os
 import shutil
 from types import SimpleNamespace
 
@@ -63,6 +64,7 @@ async def test_a_second_removal_from_the_first_list_is_refused(bench):
     {"index": 1, "type": "audio", "language": "eng", "title": "Commentary"},
     {"index": 5, "type": "subtitle", "language": "fre", "title": ""},
     {"index": 9, "type": "audio", "language": "eng", "title": ""},
+    {"index": 1, "type": "audio", "language": "slk", "title": ""},
 ])
 async def test_a_number_that_is_not_the_track_shown_is_refused(bench, track):
     assert await bench.remove(streams=[*shown(3), track]) == {"error": "stream_changed"}
@@ -71,13 +73,31 @@ async def test_a_number_that_is_not_the_track_shown_is_refused(bench, track):
     bench.assert_only(TRACKS)
 
 
-@pytest.mark.parametrize("language", ["fr", "fra", "FRE", "fr-CA"])
-async def test_a_language_may_be_spelled_otherwise(bench, language):
+@pytest.mark.parametrize("held, language", [
+    ("fre", "fr"), ("fre", "fra"), ("fre", "FRE"), ("fre", "fr-CA"), ("slo", "sk"), ("slk", "slo"), ("per", "fas"),
+])
+async def test_a_language_may_be_spelled_otherwise(bench, held, language):
     """The media server and ffprobe do not always write a language the same way."""
-    track = {"index": 5, "type": "subtitle", "language": language, "title": " Full "}
+    bench.movie.write_text(f"video\naudio eng\nsubtitle {held} Full")
+    track = {"index": 2, "type": "subtitle", "language": language, "title": " Full "}
 
-    assert (await bench.remove(streams=[track]))["success"] is True
-    assert read_tracks(bench.movie) == _without(5)
+    result = await bench.remove(streams=[track], size=bench.movie.stat().st_size)
+
+    assert result["success"] is True
+    assert read_tracks(bench.movie) == ["video", "audio eng"]
+
+
+@pytest.mark.parametrize("held, shown_title, leaves", [
+    ("CC", "", True), ("cc", "", True), ("Commentary", "", False), ("", "CC", False), ("CC", "Full", False),
+])
+async def test_only_the_title_cc_may_go_unlisted(bench, held, shown_title, leaves):
+    """The media server lists that one track without its title."""
+    bench.movie.write_text(f"video\naudio eng\nsubtitle eng {held}".rstrip())
+    track = {"index": 2, "type": "subtitle", "language": "eng", "title": shown_title}
+
+    result = await bench.remove(streams=[track], size=bench.movie.stat().st_size)
+
+    assert result.get("error") == (None if leaves else "stream_changed")
 
 
 @pytest.mark.parametrize("language", ["?", "und", ""])
@@ -100,6 +120,33 @@ async def test_a_version_arrived_meanwhile_is_not_overwritten(bench):
     assert await bench.remove(1) == {"error": "file_changed"}
 
     bench.assert_only(["video", "audio jpn"])
+
+
+async def test_a_version_of_the_same_size_and_date_is_not_overwritten(bench, tmp_path):
+    """Put there with its own date kept: only the file itself tells it is another one."""
+    dates = bench.movie.stat().st_atime_ns, bench.movie.stat().st_mtime_ns
+    other = tmp_path / "other.mkv"
+    other.write_bytes(bench.movie.read_bytes().replace(b"fre", b"jpn"))
+    os.utime(other, ns=dates)
+    content = read_tracks(other)
+    bench.state.during_ffmpeg = lambda: other.replace(bench.movie)
+
+    assert await bench.remove(1) == {"error": "file_changed"}
+
+    assert bench.movie.stat().st_size == bench.size
+    bench.assert_only(content)
+
+
+async def test_a_version_arrived_while_the_tracks_were_read(authed_client, bench):
+    """The screen shows the tracks of the old file: its size must not be that of the new one."""
+    bench.state.also_probed = lambda answer, remuxed: bench.movie.write_text("video\naudio jpn\naudio kor")
+
+    listed = (await authed_client.get("/api/subtitles/existing/item-1")).json()
+    bench.state.also_probed = lambda answer, remuxed: None
+
+    assert [t["language"] for t in listed["audio_streams"]] == ["eng", "ger", "fre"]
+    assert await bench.remove(1, size=listed["file_size"]) == {"error": "file_changed"}
+    bench.assert_only(["video", "audio jpn", "audio kor"])
 
 
 async def test_a_file_moved_away_meanwhile_does_not_come_back(bench, tmp_path):

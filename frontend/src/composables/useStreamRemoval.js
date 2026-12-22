@@ -77,7 +77,8 @@ export function useStreamRemoval() {
       report(results)
     } catch (e) {
       console.error('[useStreamRemoval.removeStreams]', e)
-      showToast(resolveApiError(e.message, 'common.error'), TOAST_TYPE.ERR)
+      // ffmpeg may still be at work: a big file outlasts the patience of a proxy.
+      showToast(resolveApiError(e.message, 'subtitles.removalUnconfirmed'), TOAST_TYPE.WARN)
     }
     try {
       await reload(results)

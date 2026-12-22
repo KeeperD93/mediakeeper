@@ -14,6 +14,9 @@ gle ga;glg gl;guj gu;hrv hr;kan kn;kaz kk;khm km;kur ku;lao lo;lat la;lav lv;lit
 mon mn;nep ne;nno nn;nob nb;pan pa;sin si;slv sl;som so;srp sr;swa sw;tam ta;tel te;tgl tl;urd ur;uzb uz;zul zu"""
 _ONE_CODE = {code: group.split()[0] for group in _CODES.replace("\n", "").split(";") for code in group.split()}
 
+# A title Emby drops from what it lists.
+_UNLISTED_TITLE = "cc"
+
 
 def one_code(code: str) -> str:
     """One spelling per language (``fr``, ``fra`` → ``fre``), none when unknown.
@@ -32,10 +35,11 @@ def _title(text: str | None) -> str:
 
 
 def _is_shown(track: dict, held: dict) -> bool:
+    title, shown_title = _title(held["title"]), _title(track["title"])
     return (
         held["type"] == track["type"]
         and _language(held["language"]) == _language(track["language"])
-        and _title(held["title"]) == _title(track["title"])
+        and (title == shown_title or (not shown_title and title.lower() == _UNLISTED_TITLE))
     )
 
 
