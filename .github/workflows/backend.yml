@@ -30,6 +30,7 @@ jobs:
   tests:
     name: pytest + coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -120,6 +121,7 @@ jobs:
   migration-drift:
     name: alembic replay + model drift
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     services:
       postgres:
