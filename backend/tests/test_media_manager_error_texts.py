@@ -43,25 +43,34 @@ def _strings(node: ast.AST) -> set[str]:
     }
 
 
+def _handed_back(function: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    """The strings a function returns."""
+    returned = (n.value for n in ast.walk(function) if isinstance(n, ast.Return) and n.value)
+    return set().union(*map(_strings, returned))
+
+
+def _codes_of(node: ast.AST) -> set[str]:
+    """The error codes this one node of the source gives."""
+    match node:
+        case ast.Dict(keys=keys, values=values):
+            errors = (
+                value for key, value in zip(keys, values, strict=True)
+                if isinstance(key, ast.Constant) and key.value == "error"
+            )
+            return set().union(*map(_strings, errors))
+        case ast.Assign(targets=[ast.Name(id="error")], value=value):
+            return _strings(value)
+        case ast.Call(func=ast.Name(id="HTTPException")):
+            return _strings(node)
+        # A helper hands its code back as ``str | None``, alone or in a tuple.
+        case ast.FunctionDef(returns=ast.AST()) | ast.AsyncFunctionDef(returns=ast.AST()):
+            return _handed_back(node) if "str | None" in ast.unparse(node.returns) else set()
+    return set()
+
+
 def _codes(source: Path) -> set[str]:
-    codes: set[str] = set()
-    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-        match node:
-            case ast.Dict(keys=keys, values=values):
-                for key, value in zip(keys, values, strict=True):
-                    if isinstance(key, ast.Constant) and key.value == "error":
-                        codes |= _strings(value)
-            case ast.Assign(targets=[ast.Name(id="error")], value=value):
-                codes |= _strings(value)
-            case ast.Call(func=ast.Name(id="HTTPException")):
-                codes |= _strings(node)
-            # A helper hands its code back as ``str | None``, alone or in a tuple.
-            case ast.FunctionDef(returns=ast.AST()) | ast.AsyncFunctionDef(returns=ast.AST()):
-                if "str | None" in ast.unparse(node.returns):
-                    for child in ast.walk(node):
-                        if isinstance(child, ast.Return) and child.value:
-                            codes |= _strings(child.value)
-    return codes
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    return set().union(*map(_codes_of, ast.walk(tree)))
 
 
 _CODES = set().union(*map(_codes, _SOURCES))
