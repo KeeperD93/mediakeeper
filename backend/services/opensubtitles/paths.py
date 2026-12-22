@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.media_manager._paths import _entry_within_media_roots
-from services.path_config import get_existing_media_path_roots, is_path_within_backup_dir
+from services.path_config import get_configured_path_roots, get_existing_media_path_roots, is_path_within_backup_dir
 
 from ._constants import logger, _SUBTITLE_FILE_EXTENSIONS
 
@@ -170,7 +170,8 @@ def suggest_subtitle_path(media_path: str, language: str) -> str:
 
 def delete_external_subtitle(filepath: str) -> dict:
     """Delete a subtitle file of a media folder, or the link that leads to one."""
-    entry = _entry_within_media_roots(filepath)
+    # Not the folders of the media manager: a library may be in none of them.
+    entry = _entry_within_media_roots(filepath, get_configured_path_roots())
     if entry is None:
         return {"error": "path_outside_configured_zones"}
     if entry.suffix.lower() not in _SUBTITLE_FILE_EXTENSIONS:

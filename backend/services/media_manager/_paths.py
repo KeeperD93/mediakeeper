@@ -60,7 +60,7 @@ def _is_allowed_path(path: str) -> bool:
     return True
 
 
-def _ensure_within_media_roots(path: str) -> Path | None:
+def _ensure_within_media_roots(path: str, roots: list[Path] | None = None) -> Path | None:
     """Return the resolved ``Path`` if it lives under a configured media root, else ``None``.
 
     Containment is ``os.path.realpath`` + a ``startswith(root + os.sep)`` prefix
@@ -76,6 +76,9 @@ def _ensure_within_media_roots(path: str) -> Path | None:
     lives under a legitimate media root, paths inside it are refused —
     media-manager must never be a vector to read or mutate backup files.
 
+    ``roots`` replaces the media folders for a caller that has its own: an empty
+    list allows nothing, and the backups stay out whatever it holds.
+
     **Caller contract** — to keep the taint flow broken, callers MUST use the
     returned ``Path`` for every downstream filesystem operation (``exists``,
     ``is_dir``, ``samefile``, ``resolve``, ``rename``, ``iterdir``, ``unlink``,
@@ -87,7 +90,7 @@ def _ensure_within_media_roots(path: str) -> Path | None:
         return None
     if is_path_within_backup_dir(resolved):
         return None
-    for root in _media_roots():
+    for root in _media_roots() if roots is None else roots:
         try:
             root_real = os.path.realpath(str(root))
         except (ValueError, OSError, RuntimeError):
@@ -101,7 +104,7 @@ def _ensure_within_media_roots(path: str) -> Path | None:
     return None
 
 
-def _entry_within_media_roots(path: str) -> Path | None:
+def _entry_within_media_roots(path: str, roots: list[Path] | None = None) -> Path | None:
     """Same barrier, for what gets moved, renamed or deleted: a link stands for itself.
 
     Everything ``_ensure_within_media_roots`` refuses is refused here first,
@@ -109,16 +112,16 @@ def _entry_within_media_roots(path: str) -> Path | None:
     barrier of its own: the folders above it are resolved, its name is not, and
     it must be inside a media root, never the root itself, nor among the backups.
 
-    **Caller contract** — same as above: only the returned ``Path`` is used.
+    ``roots`` and **Caller contract** — same as above: only the returned ``Path`` is used.
     """
-    resolved = _ensure_within_media_roots(path)
+    resolved = _ensure_within_media_roots(path, roots)
     if resolved is None:
         return None
     parent, name = os.path.split(os.path.expanduser(path).rstrip("/" + os.sep))
     if name in {"", os.curdir, os.pardir}:  # names a folder through what it holds
         return None
     entry = os.path.normpath(os.path.join(os.path.realpath(parent), name))
-    for root in _media_roots():
+    for root in _media_roots() if roots is None else roots:
         if entry.startswith(os.path.realpath(str(root)) + os.sep):
             place = Path(entry)
             if is_path_within_backup_dir(place.parent):
