@@ -1,8 +1,8 @@
 <template>
   <div class="dd-box wz-plan">
     <ol :aria-label="$t('portal.wizard.welcome.planLabel')">
-      <li v-for="step in PLAN" :key="step" :class="{ 'is-opt': OPTIONAL.includes(step) }">
-        {{ $t(`portal.wizard.welcome.plan.${step}`) }}
+      <li v-for="item in PLAN" :key="item.key" :class="{ 'is-opt': item.optional }">
+        {{ $t(`portal.wizard.welcome.plan.${item.key}`) }}
       </li>
     </ol>
   </div>
@@ -10,9 +10,18 @@
 </template>
 
 <script setup>
-import { FULL_TOUR, WIZARD_STEP as S } from '@/constants/portalOnboarding'
+import { WIZARD_STEP as S } from '@/constants/portalOnboarding'
 
-// The counted steps, as the tour walks them, the optional ones marked.
-const PLAN = FULL_TOUR.filter(step => step !== S.WELCOME && step !== S.DONE)
-const OPTIONAL = [S.NOTIFICATIONS, S.GENRES, S.AVATAR]
+// The counted steps, the optional ones marked.
+const PLAN = [
+  { key: S.NAME },
+  { key: S.LANGUAGE },
+  { key: S.VISIBILITY },
+  { key: S.FEATURES },
+  { key: S.HELP },
+  { key: S.EXPIRY },
+  { key: S.NOTIFICATIONS, optional: true },
+  { key: S.GENRES, optional: true },
+  { key: S.AVATAR, optional: true },
+]
 </script>

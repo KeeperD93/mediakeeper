@@ -90,10 +90,7 @@
         <PrivacyTab v-else-if="activeTab === 'privacy'" />
       </div>
 
-      <!-- The notifications are saved as they are chosen: the bar would say the opposite,
-           unless another tab left something to save. -->
       <footer
-        v-if="dirty || activeTab !== 'notifications'"
         class="pt-settings-savebar dp-reveal-item dp-reveal-item--d4"
         :class="{ 'pt-settings-savebar--dirty': dirty }"
       >

@@ -1,4 +1,4 @@
-"""What each pushed message says, in both languages.
+"""What each pushed message says, in both languages, and the page it opens.
 
 Read on a locked screen, by whoever looks at it: a message says what happened,
 never the device, the reason or the content behind it. Those wait on the bell.
@@ -9,23 +9,14 @@ from typing import Final
 from constants.notifications import (
     NOTIF_ACCESS_ENDING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
-    NOTIF_ADMIN_MESSAGE,
     NOTIF_CHAT_MENTION,
-    NOTIF_CHAT_MESSAGE_REPORTED,
     NOTIF_DISPLAY_NAME_RESET,
-    NOTIF_EVENT_ACCEPTED,
-    NOTIF_EVENT_CANCELLED,
-    NOTIF_EVENT_DECLINED,
-    NOTIF_EVENT_INVITATION,
-    NOTIF_EVENT_MODIFIED,
-    NOTIF_EVENT_REMOVED,
     NOTIF_EVENT_ROOM_OPEN,
     NOTIF_FAVORITE_GENRE_ADDED,
     NOTIF_HEALTH_PROBLEM,
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
-    NOTIF_LIST_CONTRIBUTOR_ADDED,
     NOTIF_LIST_ITEM_AVAILABLE,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_NEW_DEVICE,
@@ -34,16 +25,10 @@ from constants.notifications import (
     NOTIF_PASSWORD_CHANGED,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
-    NOTIF_REQUEST_APPROVED,
     NOTIF_REQUEST_AVAILABLE,
-    NOTIF_REQUEST_REJECTED,
     NOTIF_REQUEST_SEASON_AVAILABLE,
     NOTIF_SIGN_IN_REFUSED,
     NOTIF_STREAK_AT_RISK,
-    NOTIF_TICKET_ANSWERED,
-    NOTIF_TICKET_CREATED,
-    NOTIF_TICKET_REPLIED,
-    NOTIF_TICKET_RESOLVED,
     NOTIF_XP_BOOST_STARTED,
 )
 
@@ -73,10 +58,6 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "fr": ("MediaKeeper", "Les notifications fonctionnent sur cet appareil."),
         "en": ("MediaKeeper", "Notifications are working on this device."),
     },
-    NOTIF_REQUEST_APPROVED: {
-        "fr": ("Votre demande est acceptée", "Votre demande pour {title} a été acceptée."),
-        "en": ("Your request is approved", "Your request for {title} was approved."),
-    },
     NOTIF_REQUEST_AVAILABLE: {
         "fr": ("Votre demande est disponible", "{title} est maintenant disponible."),
         "en": ("Your request is available", "{title} is now available."),
@@ -85,59 +66,10 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "fr": ("Une saison est disponible", "{title} : la saison {season} est maintenant disponible."),
         "en": ("A season is available", "{title}: season {season} is now available."),
     },
-    # Without the reason, which waits on the bell.
-    NOTIF_REQUEST_REJECTED: {
-        "fr": ("Votre demande est refusée", "Votre demande pour {title} a été refusée."),
-        "en": ("Your request is rejected", "Your request for {title} was rejected."),
-    },
-    NOTIF_TICKET_REPLIED: {
-        "fr": ("Une réponse à votre problème", "{title} : un administrateur vous a répondu."),
-        "en": ("A reply to your issue", "{title}: an administrator replied to you."),
-    },
-    NOTIF_TICKET_RESOLVED: {
-        "fr": ("Votre problème est traité", "{title} : le problème que vous avez signalé est traité."),
-        "en": ("Your issue is resolved", "{title}: the issue you reported is resolved."),
-    },
-    NOTIF_TICKET_CREATED: {
-        "fr": ("Un nouveau problème", "Il attend votre réponse dans le portail."),
-        "en": ("A new issue", "It is waiting for your answer on the portal."),
-    },
-    NOTIF_TICKET_ANSWERED: {
-        "fr": ("Un membre répond à un problème", "Sa réponse vous attend dans le portail."),
-        "en": ("A member replied to an issue", "Their reply is waiting for you on the portal."),
-    },
-    NOTIF_EVENT_INVITATION: {
-        "fr": ("Invitation à une soirée ciné", "{from} vous invite : {title}"),
-        "en": ("Movie night invitation", "{from} invites you: {title}"),
-    },
-    NOTIF_EVENT_ACCEPTED: {
-        "fr": ("Invitation acceptée", "{from} participe à votre soirée {title}."),
-        "en": ("Invitation accepted", "{from} is coming to your movie night {title}."),
-    },
-    NOTIF_EVENT_DECLINED: {
-        "fr": ("Invitation déclinée", "{from} ne participe pas à votre soirée {title}."),
-        "en": ("Invitation declined", "{from} is not coming to your movie night {title}."),
-    },
-    NOTIF_EVENT_MODIFIED: {
-        "fr": ("Une soirée a changé", "La soirée {title} a été modifiée."),
-        "en": ("A movie night has changed", "The movie night {title} was changed."),
-    },
-    NOTIF_EVENT_CANCELLED: {
-        "fr": ("Une soirée est annulée", "La soirée {title} n'aura pas lieu."),
-        "en": ("A movie night is cancelled", "The movie night {title} will not take place."),
-    },
-    NOTIF_EVENT_REMOVED: {
-        "fr": ("Vous ne participez plus à une soirée", "On vous a retiré de la soirée {title}."),
-        "en": ("You are off a movie night", "You were taken off the movie night {title}."),
-    },
     # "Less than": still true on a phone that takes the message ten minutes late.
     NOTIF_EVENT_ROOM_OPEN: {
         "fr": ("La salle est ouverte", "{title} commence dans moins de 15 minutes."),
         "en": ("The room is open", "{title} starts in less than 15 minutes."),
-    },
-    NOTIF_LIST_CONTRIBUTOR_ADDED: {
-        "fr": ("Une liste à plusieurs", "On vous a ajouté à une liste."),
-        "en": ("A shared list", "You were added to a list."),
     },
     NOTIF_LIST_ITEM_AVAILABLE: {
         "fr": ("Un titre de vos listes est arrivé", "{title} est dans la bibliothèque."),
@@ -220,17 +152,9 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "fr": ("Nouvelle version du portail", "Découvrez les nouveautés de la version {version}."),
         "en": ("New portal version", "See what is new in version {version}."),
     },
-    NOTIF_ADMIN_MESSAGE: {
-        "fr": ("Message de l'administration", "À lire dans le portail : {title}"),
-        "en": ("Message from the administration", "To read on the portal: {title}"),
-    },
     NOTIF_CHAT_MENTION: {
         "fr": ("On parle de vous dans le chat", "{from} a écrit votre pseudo."),
         "en": ("Your name came up in the chat", "{from} wrote it."),
-    },
-    NOTIF_CHAT_MESSAGE_REPORTED: {
-        "fr": ("Un message du chat est signalé", "À vérifier dans le portail."),
-        "en": ("A chat message was reported", "To be looked at on the portal."),
     },
     NOTIF_REPORT_HANDLED: {
         "fr": ("Signalement traité", "Un de vos signalements a été traité."),
@@ -248,4 +172,49 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "fr": ("Page Santé", "{count} fichiers de la bibliothèque ont un nouveau problème."),
         "en": ("Health page", "{count} files of the library have a new problem."),
     },
+}
+
+_MEDIA_PAGE: Final[str] = "/portal/media/{media_type}/{tmdb_id}"
+_ACCOUNT_TAB: Final[str] = "/portal/settings#account"
+
+# The bell types a push follows, each with the page it opens: the one the bell
+# opens too. A type missing here stays on the bell.
+DESTINATIONS: Final[dict[str, str]] = {
+    NOTIF_REQUEST_AVAILABLE: _MEDIA_PAGE,
+    NOTIF_REQUEST_SEASON_AVAILABLE: _MEDIA_PAGE,
+    NOTIF_EVENT_ROOM_OPEN: "/portal/rooms/{event_id}",
+    NOTIF_LIST_ITEM_AVAILABLE: _MEDIA_PAGE,
+    NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: "/portal/lists",
+    NOTIF_FAVORITE_GENRE_ADDED: "/portal/category/recently-added",
+    NOTIF_ACHIEVEMENT_UNLOCKED: "/portal/me",
+    NOTIF_LEVEL_UP: "/portal/me",
+    NOTIF_XP_BOOST_STARTED: "/portal",
+    NOTIF_LEADERBOARD_TOP3: "/portal/leaderboard",
+    NOTIF_LEADERBOARD_MONTH: "/portal/leaderboard",
+    NOTIF_STREAK_AT_RISK: "/portal/me",
+    NOTIF_NEW_DEVICE: _ACCOUNT_TAB,
+    NOTIF_SIGN_IN_REFUSED: _ACCOUNT_TAB,
+    NOTIF_PASSWORD_CHANGED: _ACCOUNT_TAB,
+    NOTIF_DISPLAY_NAME_RESET: "/portal/settings#identity",
+    NOTIF_ACCESS_ENDING: _ACCOUNT_TAB,
+    NOTIF_MAINTENANCE_STARTED: "/portal",
+    NOTIF_NEWS_PUBLISHED: "/portal?open=digest",
+    NOTIF_PORTAL_VERSION: "/portal/changelog",
+    NOTIF_CHAT_MENTION: "/portal?open=chat",
+    NOTIF_REPORT_HANDLED: "/portal",
+    NOTIF_NEW_REQUEST: "/portal/requests",
+    NOTIF_HEALTH_PROBLEM: "/health",
+}
+
+# The types that mean nothing long after they were sent, in seconds: a maintenance
+# is over by then, or its members have seen it for themselves.
+LASTS: Final[dict[str, int]] = {NOTIF_MAINTENANCE_STARTED: 2 * 3600}
+
+# The types that mean nothing past a moment, each with the field of the bell
+# payload that holds that moment.
+EXPIRES_AT: Final[dict[str, str]] = {
+    NOTIF_EVENT_ROOM_OPEN: "scheduled_at",
+    NOTIF_XP_BOOST_STARTED: "ends_at",
+    NOTIF_STREAK_AT_RISK: "until",
+    NOTIF_ACCESS_ENDING: "ends_at",
 }

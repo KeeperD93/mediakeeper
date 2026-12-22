@@ -26,9 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
-- Notifications — choose what notifies you, in Settings or at your first sign-in.
-- Notifications — signing out stops them on that device; they resume there when you sign back in.
-- Notifications — all of them on your phone too, portal closed, except a copy of one of your lists.
+- Notifications — on your phone too, portal closed: request available, progress, library, account, server, chat.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden.
@@ -36,7 +34,7 @@ This section intentionally has no date so it is not shown to users.
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
-- Help — Notifications (choices, devices, iPhone) and Events (reminder) articles brought up to date.
+- Help — Notifications article brought up to date (per-device permission, iPhone, refusal).
 - Watch XP — 20 XP per hour of a title watched to the end.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
@@ -56,8 +54,6 @@ This section intentionally has no date so it is not shown to users.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
 - Bell — a message from the administration shows in full, no longer its title alone.
-- Notifications — an issue answered and settled within a minute lets you know only once.
-- Events — one that was deleted or closed no longer stays stuck on "Loading".
 - Issues — ticket dates: colons placed right in English and French.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.

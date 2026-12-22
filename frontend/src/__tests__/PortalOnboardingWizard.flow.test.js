@@ -85,19 +85,6 @@ describe('PortalOnboardingWizard, the window', () => {
     expect(wrapper.emitted('done')).toBeUndefined()
   })
 
-  it('announces every step it goes through, in the order it does', async () => {
-    serverAnswers({ verdicts: { Alice: { reason: 'current', available: true } } })
-    const wrapper = await open(member())
-    const plan = wrapper.findAll('.wz-plan li').map(line => line.text())
-    expect(plan).toHaveLength(10)
-    expect(plan.slice(3, 6)).toEqual([
-      'Ce que vous pouvez faire ici',
-      'Votre progression',
-      'Les aides, en images',
-    ])
-    expect(plan.filter(line => line.startsWith('portal.'))).toEqual([])
-  })
-
   it('counts the ten steps between welcome and done, and moves the focus to each title', async () => {
     serverAnswers()
     const wrapper = await open(member())

@@ -73,9 +73,24 @@
   display: none;
 }
 
-/* Notifications: the browser's question, then what to be told about */
-.wz-choices-hint {
-  margin-bottom: var(--portal-space-3);
+/* Notifications: what they bring, then the browser's question */
+.wz-uses {
+  padding: var(--portal-space-3-5) var(--portal-space-4);
+}
+.wz-uses ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--portal-space-2-5);
+  margin: var(--portal-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wz-uses li {
+  display: flex;
+  align-items: center;
+  gap: var(--portal-space-3);
+  font-size: var(--portal-text-base);
+  color: var(--portal-text-secondary-solid);
 }
 .wz-ask {
   align-self: flex-start;

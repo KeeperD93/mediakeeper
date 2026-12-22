@@ -11,7 +11,6 @@ const account = { name: 'portal-settings', hash: '#account' }
 describe('routeForNotification', () => {
   it.each([
     [NOTIF_TYPE.TICKET_CREATED, { ticket_id: 9 }, ticket],
-    [NOTIF_TYPE.TICKET_ANSWERED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.TICKET_REPLIED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.TICKET_RESOLVED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.LIST_COPIED, {}, { name: 'portal-lists' }],

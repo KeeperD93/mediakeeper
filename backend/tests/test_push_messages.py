@@ -6,7 +6,6 @@ parity check covers them. This test is what holds the pair together.
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs
 
 import pytest
 
@@ -15,11 +14,9 @@ from constants.notifications import (
     NOTIF_ACCESS_ENDING,
     NOTIF_ACCOUNT_EXPIRED,
     NOTIF_DUPLICATE_FOUND,
-    NOTIF_EVENT_INVITATION,
     NOTIF_EVENT_ROOM_OPEN,
     NOTIF_FAVORITE_GENRE_ADDED,
     NOTIF_HEALTH_PROBLEM,
-    NOTIF_LIST_COPIED,
     NOTIF_LIST_ITEM_AVAILABLE,
     NOTIF_NEW_DEVICE,
     NOTIF_REPORT_HANDLED,
@@ -30,7 +27,6 @@ from constants.notifications import (
 )
 from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 from services.portal.push import TEST, message_for
-from services.portal.push._destinations import DESTINATIONS, EXPIRES_AT
 from services.portal.push._messages import (
     FALLBACK_LANGUAGE,
     TITLE_MAX_CHARS,
@@ -40,7 +36,7 @@ from services.portal.push._messages import (
     payload_for,
     seconds_left,
 )
-from services.portal.push._wordings import OTHERWISE
+from services.portal.push._wordings import DESTINATIONS, EXPIRES_AT, OTHERWISE
 
 EXPECTED_LANGUAGES = {"fr", "en"}
 FRONT = Path(__file__).resolve().parents[2] / "frontend/src"
@@ -58,27 +54,12 @@ ROOM_PAYLOAD = {
     "title": "Test Movie night",
     "scheduled_at": "2026-01-01T21:00:00+00:00",
 }
-INVITATION = ROOM_PAYLOAD | {"kind": "private", "from": "Bob"}
-TICKET = {"ticket_id": 9, "title": "Test Movie", "tmdb_id": 12345, "media_type": "movie"}
 ENDING = {"ends_at": "2026-01-31T12:00:00+00:00"}
 # Every pushed type, with its bell payload as whoever writes it hands it over;
 # under its second name, a payload that calls for the second wording.
 PAYLOADS = {
-    kinds_of.NOTIF_REQUEST_APPROVED: BELL_PAYLOAD,
     NOTIF_REQUEST_AVAILABLE: BELL_PAYLOAD,
-    kinds_of.NOTIF_REQUEST_REJECTED: BELL_PAYLOAD | {"reason": "Test reason"},
-    kinds_of.NOTIF_TICKET_CREATED: TICKET | {"issue_type": "audio", "requester_id": 3},
-    kinds_of.NOTIF_TICKET_ANSWERED: TICKET,
-    kinds_of.NOTIF_TICKET_REPLIED: TICKET,
-    kinds_of.NOTIF_TICKET_RESOLVED: TICKET | {"status": "resolved"},
-    NOTIF_EVENT_INVITATION: INVITATION,
-    kinds_of.NOTIF_EVENT_ACCEPTED: {"event_id": 3, "title": "Test Movie night", "from": "Bob"},
-    kinds_of.NOTIF_EVENT_DECLINED: {"event_id": 3, "title": "Test Movie night", "from": "Bob"},
-    kinds_of.NOTIF_EVENT_MODIFIED: ROOM_PAYLOAD,
-    kinds_of.NOTIF_EVENT_CANCELLED: {"event_id": 3, "title": "Test Movie night"},
-    kinds_of.NOTIF_EVENT_REMOVED: {"event_id": 3, "title": "Test Movie night"},
     NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD,
-    kinds_of.NOTIF_LIST_CONTRIBUTOR_ADDED: {"list_id": 5, "by_user_id": 3},
     kinds_of.NOTIF_REQUEST_SEASON_AVAILABLE: BELL_PAYLOAD | {"media_type": "tv", "season": 2},
     NOTIF_LIST_ITEM_AVAILABLE: BELL_PAYLOAD,
     NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: {"count": 4},
@@ -100,9 +81,7 @@ PAYLOADS = {
     kinds_of.NOTIF_NEWS_PUBLISHED: {"news_id": 4, "title": "Test news"},
     kinds_of.NOTIF_NEWS_PUBLISHED + OTHERWISE: {"count": 4},
     kinds_of.NOTIF_PORTAL_VERSION: {"version": "1.2.3"},
-    kinds_of.NOTIF_ADMIN_MESSAGE: {"title": "Test subject", "body": "Test text"},
     kinds_of.NOTIF_CHAT_MENTION: {"from": "Alice"},
-    kinds_of.NOTIF_CHAT_MESSAGE_REPORTED: {"reporter_name": "Alice", "excerpt": "Test words"},
     NOTIF_REPORT_HANDLED: {"title": "Test report"},
     kinds_of.NOTIF_NEW_REQUEST: BELL_PAYLOAD,
     NOTIF_HEALTH_PROBLEM: {"count": 1, "title": "Test Show"},
@@ -178,12 +157,6 @@ def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(la
     # What a member asks for is theirs, not for whoever sees an administrator's phone.
     assert "Test Movie" not in str(_sent(kinds_of.NOTIF_NEW_REQUEST, language))
     assert "Test report" not in str(_sent(NOTIF_REPORT_HANDLED, language))
-    assert "Test Movie" not in str(_sent(kinds_of.NOTIF_TICKET_CREATED, language))
-    assert "Test Movie" not in str(_sent(kinds_of.NOTIF_TICKET_ANSWERED, language))
-    reported = str(_sent(kinds_of.NOTIF_CHAT_MESSAGE_REPORTED, language))
-    assert "Test words" not in reported and "Alice" not in reported
-    assert "Test reason" not in str(_sent(kinds_of.NOTIF_REQUEST_REJECTED, language))
-    assert "Test text" not in str(_sent(kinds_of.NOTIF_ADMIN_MESSAGE, language))
     assert "Test Show" not in str(_sent(NOTIF_HEALTH_PROBLEM, language))
 
 
@@ -210,7 +183,7 @@ def test_every_message_opens_a_page_the_front_has():
         path, _, query = address.partition("#")[0].partition("?")
         assert any(page.fullmatch(path) for page in pages), address
         if query:
-            assert f"'{parse_qs(query)['open'][0]}'" in overlays, address
+            assert f"'{query.removeprefix('open=')}'" in overlays, address
 
 
 def test_the_available_request_points_at_the_media_page_and_names_it():
@@ -225,16 +198,6 @@ def test_the_open_room_points_at_the_room():
         "title": "La salle est ouverte",
         "body": "Test Movie night commence dans moins de 15 minutes.",
         "url": "/portal/rooms/3",
-    }
-
-
-def test_an_invitation_opens_its_event_over_the_portal():
-    message = payload_for(NOTIF_EVENT_INVITATION, "fr", INVITATION)
-    assert message == {
-        "title": "Invitation à une soirée ciné",
-        "body": "Bob vous invite : Test Movie night",
-        # The window finds which event under its own name.
-        "url": "/portal?open=event&event=3",
     }
 
 
@@ -284,9 +247,9 @@ def test_a_very_long_title_is_cut_before_it_is_sent():
     assert "A" * (TITLE_MAX_CHARS + 1) not in message["body"]
 
 
-def test_everything_goes_to_the_phones_but_what_can_wait_for_the_bell():
-    assert {kind for kind in SITUATIONS if not is_pushed(kind)} == {
-        NOTIF_LIST_COPIED, NOTIF_DUPLICATE_FOUND, NOTIF_ACCOUNT_EXPIRED,
-    }
+def test_a_type_the_bell_knows_but_no_device_does_is_not_pushed():
+    assert is_pushed(NOTIF_REQUEST_AVAILABLE)
+    for kind in ("ticket_replied", NOTIF_DUPLICATE_FOUND, NOTIF_ACCOUNT_EXPIRED):
+        assert not is_pushed(kind)
     # The test wording is sent by the button, never followed from the bell.
     assert not is_pushed(TEST)

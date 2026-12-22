@@ -14,21 +14,25 @@ HELP_GENERAL: list[dict] = [
         "fr": {
             "title": "Les notifications — à quoi servent-elles ?",
             "body_html": """
-<p>Les notifications te tiennent au courant de tout ce qui te concerne sur le portail. Elles arrivent dans la <strong>cloche</strong>, en haut de l'écran, et aussi sur ton téléphone ou ton navigateur, portail fermé, si tu les y actives.</p>
-<p><strong>Choisir ce qui te prévient :</strong> dans <strong>Paramètres → Notifications</strong>, la partie <strong>« Ce qui vous prévient »</strong> range tout par famille : tes demandes, tes problèmes, les soirées ciné, tes listes, le chat, la bibliothèque, ta progression, ton compte, le serveur. Touche une famille pour l'ouvrir, puis décoche ce dont tu ne veux pas être prévenu. C'est enregistré aussitôt, pour la cloche comme pour tous tes appareils.</p>
+<p>Les notifications te tiennent au courant de tout ce qui te concerne sur le portail, sans avoir à le rafraîchir.</p>
+<p><strong>Ce qui te notifie :</strong></p>
 <ul>
-  <li>Ce que tu décoches ne s'affiche <strong>plus du tout</strong>, même dans la cloche. Rien n'est perdu : tes demandes restent sur « Mon profil », tes problèmes dans « Problèmes », les soirées dans le calendrier.</li>
-  <li>Les lignes marquées <strong>« Toujours activé »</strong> ne se décochent pas : la sécurité de ton compte et la fin de ton accès, la maintenance, les actualités et les messages de l'administration.</li>
-  <li>Deux lignes sont décochées au départ : les nouveaux titres dans tes genres préférés, et ta série de jours qui s'arrête ce soir.</li>
+  <li>Une de tes demandes change de statut (validée, en cours, disponible, refusée).</li>
+  <li>Le contenu que tu as demandé est <strong>maintenant disponible</strong> sur Emby.</li>
+  <li>Quelqu'un te <strong>répond</strong> sur un ticket ou un commentaire.</li>
+  <li>Tu débloques un <strong>trophée</strong>.</li>
+  <li>Tu changes de <strong>palier de niveau</strong>.</li>
+  <li>Tu es <strong>invité à un événement</strong> (watch party, événement saisonnier).</li>
+  <li>Une de tes <strong>listes collaboratives</strong> est modifiée.</li>
 </ul>
-<p><strong>Sur ton téléphone ou ton navigateur :</strong> toujours dans <strong>Paramètres → Notifications</strong>, le bouton <strong>« Activer les notifications »</strong> demande l'autorisation à l'appareil que tu utilises, puis l'ajoute à la liste de tes appareils. Le bouton <strong>« Envoyer un essai »</strong> vérifie qu'elles arrivent vraiment, portail fermé.</p>
+<p><strong>Sur ton téléphone ou ton navigateur :</strong> dans <strong>Paramètres → Notifications</strong>, le bouton <strong>« Activer les notifications »</strong> demande l'autorisation à l'appareil que tu utilises, puis l'ajoute à la liste de tes appareils. Le bouton <strong>« Envoyer un essai »</strong> vérifie qu'elles arrivent vraiment, portail fermé.</p>
 <ul>
   <li>À refaire sur <strong>chaque appareil</strong> : l'autorisation ne vaut que pour celui que tu utilises.</li>
   <li>Sur <strong>iPhone et iPad</strong>, ajoute d'abord le portail à ton écran d'accueil, puis ouvre-le depuis son icône.</li>
   <li>Si tu as refusé l'autorisation, le navigateur ne la redemande jamais : il faut la rétablir dans ses réglages, puis revenir ici.</li>
-  <li>Quand tu <strong>te déconnectes</strong>, cet appareil ne reçoit plus rien. Tes notifications y reprennent toutes seules quand tu t'y reconnectes.</li>
-  <li>Une seule chose reste dans la cloche : quelqu'un a copié une de tes listes.</li>
+  <li>Pour l'instant, seules les <strong>demandes devenues disponibles</strong> partent sur l'appareil ; les autres suivront.</li>
 </ul>
+<p>Les notifications de la cloche, elles, arrivent dans tous les cas : ce que tu actives sur un appareil ne change rien à ce que tu retrouves en ouvrant le portail.</p>
 """.strip(),
         },
     },
@@ -103,7 +107,7 @@ HELP_MISC: list[dict] = [
 </ol>
 <p><strong>Le moment venu :</strong> 15 minutes avant le début, le bouton <strong>« Entrer dans la salle »</strong> apparaît pour les inscrits. La salle s'ouvre dans un nouvel onglet : tu y retrouves les autres participants, le bouton pour lancer le film et le <strong>« Chat de la salle »</strong>.</p>
 <p><strong>Annuler :</strong> si tu as créé l'événement, ouvre-le et touche <strong>« Annuler l'événement »</strong>.</p>
-<p><strong>Notifications</strong> (la cloche, et tes appareils si tu les y as activées) : tu es prévenu quand on t'invite, quand un invité répond à ton événement, quand un événement auquel tu es inscrit est annulé, si l'organisateur te retire, et <strong>15 minutes avant le début</strong>, quand la salle ouvre. Un événement public est annoncé à tous les membres.</p>
+<p><strong>Notifications</strong> (la cloche) : tu es prévenu quand on t'invite, quand un invité répond à ton événement, quand un événement auquel tu es inscrit est annulé, ou si l'organisateur te retire. Un événement public est annoncé à tous les membres.</p>
 <p>Participer ne rapporte pas d'XP en plus (le film regardé compte comme d'habitude). Créer des événements fait avancer les trophées <strong>« Organisateur »</strong>.</p>
 """.strip(),
         },

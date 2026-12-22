@@ -1,21 +1,35 @@
 <template>
-  <div v-if="wz.notify.on" class="wz-note wz-note--ok" role="status">
+  <div class="dd-box wz-uses">
+    <span class="dd-eyebrow dd-muted">{{ $t('portal.wizard.notifications.usesTitle') }}</span>
+    <ul>
+      <li v-for="use in USES" :key="use.key">
+        <span class="wz-ic wz-ic--sm" :class="`wz-tone--${use.tone}`">
+          <component :is="use.icon" :size="16" aria-hidden="true" />
+        </span>
+        {{ $t(`portal.wizard.notifications.uses.${use.key}`) }}
+      </li>
+    </ul>
+  </div>
+
+  <div v-if="state === NOTIFY_STATE.GRANTED" class="wz-note wz-note--ok" role="status">
     <BellRing :size="18" aria-hidden="true" />
     <p>{{ $t('portal.wizard.notifications.enabled') }}</p>
   </div>
-  <div v-else-if="wz.notify.impossible" class="wz-note">
+  <div v-else-if="unavailable" class="wz-note">
     <Info :size="18" aria-hidden="true" />
-    <p>{{ $t(`portal.wizard.notifications.${wz.notify.state}`) }}</p>
+    <p>{{ $t(`portal.wizard.notifications.${state}`) }}</p>
   </div>
   <template v-else>
-    <p v-if="denied" class="wz-where">{{ $t('portal.wizard.notifications.denied') }}</p>
-    <button v-else type="button" class="wz-ghost wz-ask" @click="ask">
+    <button
+      v-if="state === NOTIFY_STATE.DEFAULT"
+      type="button"
+      class="wz-ghost wz-ask"
+      @click="ask"
+    >
       <Bell :size="16" aria-hidden="true" />
       {{ $t('portal.wizard.notifications.enable') }}
     </button>
-    <p v-if="wz.notify.failed" class="wz-msg wz-msg--err" role="alert">
-      {{ $t('portal.wizard.notifications.failed') }}
-    </p>
+    <p v-else class="wz-where">{{ $t('portal.wizard.notifications.denied') }}</p>
 
     <div v-if="wz.notify.confirm" class="wz-note wz-note--warn wz-confirm">
       <BellOff :size="18" aria-hidden="true" />
@@ -30,7 +44,7 @@
         </p>
         <p :id="confirmTextId">{{ $t('portal.wizard.notifications.confirmText') }}</p>
         <div class="wz-confirm-actions">
-          <button v-if="!denied" type="button" class="wz-ghost" @click="ask">
+          <button v-if="state === NOTIFY_STATE.DEFAULT" type="button" class="wz-ghost" @click="ask">
             {{ $t('portal.wizard.notifications.retry') }}
           </button>
           <button type="button" class="wz-ghost" @click="wz.leaveNotifications()">
@@ -41,27 +55,39 @@
     </div>
   </template>
 
-  <section :aria-labelledby="choicesId">
-    <h2 :id="choicesId" class="wz-ft">{{ $t('portal.notificationChoices.title') }}</h2>
-    <p class="wz-fd wz-choices-hint">{{ $t('portal.notificationChoices.hint') }}</p>
-    <NotificationChoices :level="3" />
-  </section>
-
   <p class="wz-where">{{ $t('portal.wizard.notifications.changeLater') }}</p>
 </template>
 
 <script setup>
 import { computed, inject, nextTick, ref, useId, watch } from 'vue'
-import { Bell, BellOff, BellRing, Info } from 'lucide-vue-next'
+import {
+  Bell,
+  BellOff,
+  BellRing,
+  CalendarHeart,
+  Info,
+  LifeBuoy,
+  Newspaper,
+  Sparkles,
+} from 'lucide-vue-next'
 import { ONBOARDING_WIZARD_KEY } from '@/composables/portal/useOnboardingWizard'
 import { NOTIFY_STATE } from '@/constants/portalOnboarding'
-import NotificationChoices from '../NotificationChoices.vue'
+
+// What the portal will tell, once the person allows it on this device.
+const USES = [
+  { key: 'requests', icon: Sparkles, tone: 'green' },
+  { key: 'issues', icon: LifeBuoy, tone: 'blue' },
+  { key: 'invitations', icon: CalendarHeart, tone: 'pink' },
+  { key: 'news', icon: Newspaper, tone: 'accent' },
+]
 
 const wz = inject(ONBOARDING_WIZARD_KEY)
 const confirmTitleRef = ref(null)
 const confirmTextId = useId()
-const choicesId = useId()
-const denied = computed(() => wz.notify.state === NOTIFY_STATE.DENIED)
+const state = computed(() => wz.notify.state)
+const unavailable = computed(() =>
+  [NOTIFY_STATE.INSECURE, NOTIFY_STATE.UNSUPPORTED].includes(state.value),
+)
 
 const ask = () => wz.notify.ask()
 

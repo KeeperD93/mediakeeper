@@ -39,14 +39,6 @@ export function member(overrides = {}) {
   }
 }
 
-// One family, one line: the list itself has its own tests.
-const FAMILIES = [
-  {
-    key: 'requests',
-    situations: [{ kind: 'request_approved', enabled: true, mandatory: false }],
-  },
-]
-
 /** The server's live verdicts, by name; `username-state` says whether the name is locked. */
 export function serverAnswers({ verdicts = {}, lock = null } = {}) {
   api.apiGet.mockImplementation(async url => {
@@ -55,7 +47,6 @@ export function serverAnswers({ verdicts = {}, lock = null } = {}) {
         ? { locked: true, locked_until: lock, must_set: false, lock_days: 180 }
         : { locked: false, locked_until: null, must_set: false, lock_days: 180 }
     }
-    if (url.endsWith('/notification-settings')) return { families: structuredClone(FAMILIES) }
     const name = decodeURIComponent(url.split('name=')[1])
     return {
       available: false,
@@ -65,8 +56,6 @@ export function serverAnswers({ verdicts = {}, lock = null } = {}) {
       ...verdicts[name],
     }
   })
-  // The push key: an instance that can send.
-  api.apiFetch.mockResolvedValue({ json: async () => ({ key: 'test-key', ready: true }) })
 }
 
 export function resetBench() {
@@ -75,7 +64,6 @@ export function resetBench() {
   api.apiGet.mockReset()
   api.apiPost.mockReset()
   api.apiPut.mockReset()
-  api.apiPatch.mockReset()
   api.apiFetch.mockReset()
   auth.replaceProfile.mockReset()
   i18n.global.locale.value = 'fr'

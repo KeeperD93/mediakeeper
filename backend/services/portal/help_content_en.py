@@ -7,21 +7,25 @@ HELP_EN: dict[str, dict[str, str]] = {
     "les-notifications": {
         "title": "Notifications — what are they for?",
         "body_html": """
-<p>Notifications keep you up to date with everything that concerns you on the portal. They arrive in the <strong>bell</strong>, at the top of the screen, and on your phone or your browser too, portal closed, if you turn them on there.</p>
-<p><strong>Choosing what notifies you:</strong> under <strong>Settings → Notifications</strong>, the <strong>“What notifies you”</strong> part sorts everything by family: your requests, your issues, movie nights, your lists, the chat, the library, your progress, your account, the server. Tap a family to open it, then uncheck what you do not want to hear about. It is saved at once, for the bell and for all your devices.</p>
+<p>Notifications keep you up to date with everything that concerns you on the portal, without refreshing it.</p>
+<p><strong>What notifies you:</strong></p>
 <ul>
-  <li>What you uncheck no longer shows <strong>at all</strong>, not even in the bell. Nothing is lost: your requests stay on “My profile”, your issues under “Issues”, movie nights in the calendar.</li>
-  <li>The lines marked <strong>“Always on”</strong> cannot be unchecked: the security of your account and the end of your access, maintenance, the news and the messages from the administration.</li>
-  <li>Two lines start unchecked: new titles in your favorite genres, and your run of days ending tonight.</li>
+  <li>One of your requests changes status (approved, in progress, available, rejected).</li>
+  <li>The content you requested is <strong>now available</strong> on Emby.</li>
+  <li>Someone <strong>replies</strong> to one of your tickets or comments.</li>
+  <li>You unlock a <strong>trophy</strong>.</li>
+  <li>You reach a new <strong>level tier</strong>.</li>
+  <li>You are <strong>invited to an event</strong> (watch party, seasonal event).</li>
+  <li>One of your <strong>collaborative lists</strong> changes.</li>
 </ul>
-<p><strong>On your phone or your browser:</strong> still under <strong>Settings → Notifications</strong>, the <strong>“Turn notifications on”</strong> button asks the device you are using for permission, then adds it to your list of devices. The <strong>“Send a test”</strong> button checks that they really arrive, portal closed.</p>
+<p><strong>On your phone or your browser:</strong> under <strong>Settings → Notifications</strong>, the <strong>“Turn notifications on”</strong> button asks the device you are using for permission, then adds it to your list of devices. The <strong>“Send a test”</strong> button checks that they really arrive, portal closed.</p>
 <ul>
   <li>To do again on <strong>every device</strong>: permission only covers the one you are using.</li>
   <li>On <strong>iPhone and iPad</strong>, add the portal to your home screen first, then open it from its icon.</li>
   <li>If you refused permission, the browser never asks again: you have to restore it in its settings, then come back here.</li>
-  <li>When you <strong>sign out</strong>, this device gets nothing any more. Your notifications start again on it by themselves when you sign back in there.</li>
-  <li>One thing only stays in the bell: somebody copied one of your lists.</li>
+  <li>For now, only <strong>requests that became available</strong> go out to the device; the others will follow.</li>
 </ul>
+<p>The bell's notifications arrive either way: what you turn on for a device changes nothing to what you find when you open the portal.</p>
 """.strip(),
     },
     "regarder-du-contenu-surprise": {
@@ -70,7 +74,7 @@ HELP_EN: dict[str, dict[str, str]] = {
 </ol>
 <p><strong>When the time comes:</strong> 15 minutes before the start, the <strong>“Enter the room”</strong> button shows for the people taking part. The room opens in a new tab: you find the other participants there, the button to start the movie and the <strong>“Room chat”</strong>.</p>
 <p><strong>Cancelling:</strong> if you created the event, open it and tap <strong>“Cancel event”</strong>.</p>
-<p><strong>Notifications</strong> (the bell, and your devices if you turned them on there): you are told when someone invites you, when a guest replies to your event, when an event you joined is cancelled, if the organizer removes you, and <strong>15 minutes before the start</strong>, when the room opens. A public event is announced to every member.</p>
+<p><strong>Notifications</strong> (the bell): you are told when someone invites you, when a guest replies to your event, when an event you joined is cancelled, or if the organizer removes you. A public event is announced to every member.</p>
 <p>Taking part gives no extra XP (the movie you watch counts as usual). Creating events moves the <strong>“Organizer”</strong> trophies forward.</p>
 """.strip(),
     },

@@ -79,9 +79,8 @@ export const NAME_SUGGESTIONS_SHOWN = 3
 /** The live check could not get an answer (network, rate limit). */
 export const NAME_CHECK_FAILED = 'error'
 
-/** What the browser allows for notifications on this page, and the server's own switch. */
+/** What the browser allows for notifications on this page. */
 export const NOTIFY_STATE = Object.freeze({
-  INSTANCE_OFF: 'instanceOff',
   INSECURE: 'insecure',
   UNSUPPORTED: 'unsupported',
   DEFAULT: 'default',

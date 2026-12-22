@@ -73,6 +73,10 @@
   height: var(--portal-wizard-icon-tile);
   border-radius: var(--portal-radius-md);
 }
+.wz-ic--sm {
+  width: var(--portal-wizard-icon-tile-sm);
+  height: var(--portal-wizard-icon-tile-sm);
+}
 .wz-tone--accent {
   color: var(--portal-accent-light);
   background: rgb(var(--portal-accent-500-rgb), 0.2);

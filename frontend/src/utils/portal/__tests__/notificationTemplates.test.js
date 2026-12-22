@@ -33,7 +33,6 @@ describe('the lines of the bell', () => {
     ['report_handled', { title: 'Test report' }, 'Test report'],
     ['report_handled', {}, 'message du chat'],
     ['new_request', { title: 'Test Movie' }, 'Test Movie'],
-    ['ticket_answered', { ticket_id: 9, title: 'Test Movie' }, 'Test Movie'],
     ['duplicate_found', { count: 1, title: 'Test Movie' }, 'Test Movie'],
     ['duplicate_found', { count: 12, title: '' }, '12'],
     ['health_problem', { count: 1, title: 'Test Show' }, 'Test Show'],

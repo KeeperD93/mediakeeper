@@ -11,7 +11,6 @@ import { ref } from 'vue'
 import { useBrowserNotifications } from '@/composables/portal/useBrowserNotifications'
 import { useApi } from '@/composables/useApi'
 import { NOTIFY_STATE } from '@/constants/portalOnboarding'
-import { addPausedMark, dropPausedMark, pausedMarks } from '@/utils/portal/pausedPush'
 
 const registered = ref(false)
 const devices = ref([])
@@ -28,35 +27,23 @@ function keyToBytes(raw) {
   return Uint8Array.from(binary, character => character.charCodeAt(0))
 }
 
-/**
- * What the portal subscribes this browser with. Null on a page served without a worker
- * (waiting for one to be `ready` would last forever), and on iPhone and iPad until the
- * portal is added to the home screen.
- */
-async function pushManager() {
-  const registration = await navigator.serviceWorker?.getRegistration()
-  return registration?.pushManager ?? null
-}
-
 async function currentSubscription() {
-  return (await (await pushManager())?.getSubscription()) ?? null
+  // Absent on a page the browser serves without a worker, and on iOS until the
+  // portal is added to the home screen.
+  if (!('serviceWorker' in navigator)) return null
+  const registration = await navigator.serviceWorker.ready
+  return registration.pushManager.getSubscription()
 }
 
 export function usePushDevice() {
-  const { apiFetch, apiGet, apiPost, apiDelete } = useApi()
+  const { apiGet, apiPost, apiDelete } = useApi()
   const { state, request } = useBrowserNotifications()
 
-  // Asked around a sign-in or a sign-out: a refusal must not send to the sign-in page.
-  async function ask(path, options) {
-    const res = await apiFetch(`/api/portal/push/${path}`, { redirectOn401: false, ...options })
-    return res.json()
-  }
-
-  /** The public key to subscribe with, the account's mark, and whether a send can work. */
+  /** The public key to subscribe with, and what the instance says of itself. */
   async function readKey() {
-    const answer = await ask('key')
-    instanceReady.value = Boolean(answer.ready)
-    return answer
+    const answer = await apiGet('/api/portal/push/key')
+    instanceReady.value = Boolean(answer?.ready)
+    return answer?.key || ''
   }
 
   /** Whether a message can leave this instance at all. */
@@ -65,31 +52,29 @@ export function usePushDevice() {
     return instanceReady.value
   }
 
-  /**
-   * Whether this browser's box is held for this account. The browser alone cannot say: it
-   * keeps the box of whoever signed in before, and one removed from another device.
-   */
+  /** Whether this browser already handed its box over. */
   async function refresh() {
-    const subscription = await currentSubscription()
-    const answer =
-      subscription && (await apiPost('/api/portal/push/held', { endpoint: subscription.endpoint }))
-    registered.value = Boolean(answer?.held)
+    registered.value = Boolean(await currentSubscription())
     return registered.value
   }
 
-  /** Hand this browser's box to the portal, the permission being already given. */
+  /**
+   * Hand this browser's box to the portal, the permission being already given.
+   *
+   * Split from :func:`enable` so the wizard, which asks for the permission on
+   * its own to drive its own step, registers through this very same code rather
+   * than a second copy of it.
+   */
   async function registerCurrentDevice() {
     busy.value = true
     try {
-      const { key, mark } = await readKey()
-      const manager = await pushManager()
-      if (!key || !manager) return false
+      const key = await readKey()
+      if (!key) return false
 
-      // A worker that was only just installed cannot subscribe yet.
-      await navigator.serviceWorker.ready
+      const registration = await navigator.serviceWorker.ready
       const subscription =
-        (await manager.getSubscription()) ||
-        (await manager.subscribe({
+        (await registration.pushManager.getSubscription()) ||
+        (await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: keyToBytes(key),
         }))
@@ -100,7 +85,6 @@ export function usePushDevice() {
         p256dh: box.keys.p256dh,
         auth: box.keys.auth,
       })
-      dropPausedMark(mark)
       registered.value = true
       return true
     } finally {
@@ -134,34 +118,6 @@ export function usePushDevice() {
     } finally {
       busy.value = false
     }
-  }
-
-  /**
-   * Somebody signs out, their session still open: the portal stops sending here, whoever
-   * that was for, and their mark stays for their notifications to start again with them.
-   */
-  async function pause() {
-    const subscription = await currentSubscription()
-    if (!subscription) return
-    const { mark } = await ask('release', {
-      method: 'POST',
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
-    })
-    if (mark) addPausedMark(mark)
-    registered.value = false
-  }
-
-  /** Signed out: the browser lets go of its box as well, and nothing can reach it. */
-  async function letGo() {
-    await (await currentSubscription())?.unsubscribe()
-  }
-
-  /** Signed in: their notifications start again where a sign-out of theirs stopped them. */
-  async function resume() {
-    const marks = pausedMarks()
-    if (!marks.length || state.value !== NOTIFY_STATE.GRANTED) return
-    const { mark } = await readKey()
-    if (marks.includes(mark)) await registerCurrentDevice()
   }
 
   async function loadDevices() {
@@ -200,10 +156,8 @@ export function usePushDevice() {
     checkInstance,
     refresh,
     enable,
+    registerCurrentDevice,
     disable,
-    pause,
-    letGo,
-    resume,
     loadDevices,
     forget,
     sendTest,

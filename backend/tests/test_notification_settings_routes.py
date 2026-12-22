@@ -135,24 +135,6 @@ async def test_a_choice_is_kept_and_read_back(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_a_member_may_go_down_the_whole_list_in_one_go(client, db_session):
-    user = await _sign_in(client, db_session)
-    lines = [
-        line for family in (await client.get(URL)).json()["families"]
-        for line in family["situations"] if not line["mandatory"]
-    ]
-    assert len(lines) > 20
-
-    answers = [
-        await client.patch(URL, json={"situations": {line["kind"]: not line["enabled"]}})
-        for line in lines
-    ]
-
-    assert {answer.status_code for answer in answers} == {200}
-    assert len(await _stored(db_session, user.id)) == len(lines)
-
-
-@pytest.mark.asyncio
 async def test_the_lines_the_body_leaves_out_keep_their_state(client, db_session):
     user = await _sign_in(client, db_session)
 
