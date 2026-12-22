@@ -13,6 +13,10 @@ from _subtitle_fakes import _FakeResponse
 from services import duplicates
 from services.emby import library as emby_library
 
+# The most a test may wait for requests that run side by side: one that never
+# comes back must fail the test, not freeze the whole run.
+SIDE_BY_SIDE_S = 5
+
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
@@ -94,9 +98,10 @@ async def test_two_requests_at_once_leave_one_copy(authed_client, media, monkeyp
 
     monkeypatch.setattr(duplicates, "delete_file", slow_delete)
 
-    results = await asyncio.gather(
-        _delete(authed_client, first, second), _delete(authed_client, second, first),
-    )
+    async with asyncio.timeout(SIDE_BY_SIDE_S):
+        results = await asyncio.gather(
+            _delete(authed_client, first, second), _delete(authed_client, second, first),
+        )
 
     assert sorted(results, key=str) == [{"error": "no_other_copy"}, {"success": True}]
     assert len(list(media.rglob("*.mkv"))) == 1
@@ -219,11 +224,12 @@ async def test_a_list_asked_before_a_deletion_is_not_kept_after_it(authed_client
     _media_server(monkeypatch, first, second, before_answer=before_answer)
     real_copies = duplicates._with_real_copies
     monkeypatch.setattr(duplicates, "_with_real_copies", lambda items: items)  # read before the deletion
-    slow_list = asyncio.create_task(_listed(authed_client))
-    await asked.wait()
-    await _delete(authed_client, second, first)
-    answer.set()
-    await slow_list
+    async with asyncio.timeout(SIDE_BY_SIDE_S):
+        slow_list = asyncio.create_task(_listed(authed_client))
+        await asked.wait()
+        await _delete(authed_client, second, first)
+        answer.set()
+        await slow_list
     monkeypatch.setattr(duplicates, "_with_real_copies", real_copies)
 
     assert await _listed(authed_client) == []
