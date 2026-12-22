@@ -14,14 +14,14 @@ from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import get_instance_zone, to_local
 from services.portal.achievements_utils import (
-    _build_pause_user_filter,
-    _build_playback_user_filter,
+    PlayerIdentity,
     _normalize_library_name,
+    _player_identity,
     _session_duration_seconds,
 )
 from services.portal.exclusions import load_exclusion_entries, title_filters
 from services.portal.monthly_ranking import contested_ranks, finished_month_rankings
-from services.portal.playback_owner import single_holder_ids
+from services.portal.playback_owner import played_by, single_holder_ids
 from services.portal.streak_pauses import load_paused_days
 
 from ._counters import COUNTERS, count_counters, date_counters
@@ -68,11 +68,12 @@ async def load_player(
     ``dated`` also reads the moments a check has no use for: when each request was made, each
     list shared, each level reached. Trophies held and the catalogue are the caller's to add.
     """
-    played = await _build_playback_user_filter(db, user_id)
+    identity = await _player_identity(db, user_id)
+    played = played_by(PlaybackSession, *identity)
     if played is None:
         return None
     asked = _Asked(
-        db=db, user_id=user_id, keys=keys, dated=dated, played=played,
+        db=db, user_id=user_id, identity=identity, keys=keys, dated=dated, played=played,
         excluded=await load_exclusion_entries(db), zone=await get_instance_zone(db),
     )
     needs = {need for key in keys for need in RULES[key].needs}
@@ -136,9 +137,10 @@ def on_clock(plays: Iterable[Play], zone: tzinfo) -> list[Play]:
     return [play._replace(local_start=to_local(play.started_at, zone)) for play in plays]
 
 
-async def load_others(db: AsyncSession, played: ColumnElement[bool]) -> Others:
+async def load_others(db: AsyncSession, played: ColumnElement[bool], live: bool = True) -> Others:
     """Every play that is not this player's: the clause negated, so both sides agree on where
-    one player stops. A profile sharing their media server account is somebody else."""
+    one player stops. A profile sharing their media server account is somebody else.
+    ``live`` is the one ``played`` was built with."""
     rows = (await db.execute(select(
         PlaybackSession.user_id, func.lower(PlaybackSession.user_name), PlaybackSession.item_id,
         PlaybackSession.started_at, PlaybackSession.ended_at,
@@ -146,7 +148,7 @@ async def load_others(db: AsyncSession, played: ColumnElement[bool]) -> Others:
     return Others(
         [OtherPlay(user_id, name, item_id, to_utc(started), to_utc(ended))
          for user_id, name, item_id, started, ended in rows],
-        await single_holder_ids(db),
+        await single_holder_ids(db, live),
     )
 
 
@@ -156,6 +158,7 @@ class _Asked:
 
     db: AsyncSession
     user_id: int
+    identity: PlayerIdentity
     keys: Collection[str]
     dated: bool
     played: ColumnElement[bool]
@@ -189,7 +192,7 @@ async def _titles(asked: _Asked) -> dict:
 
 
 async def _others(asked: _Asked) -> dict:
-    return {"others": await load_others(asked.db, asked.played)}
+    return {"others": await load_others(asked.db, asked.played, asked.identity.live)}
 
 
 async def _paused_days(asked: _Asked) -> dict:
@@ -202,7 +205,7 @@ async def _breaks(asked: _Asked) -> dict:
     rows = (await asked.db.execute(
         select(PlaybackPauseEvent.resumed_at, PlaybackPauseEvent.duration_seconds)
         .where(
-            await _build_pause_user_filter(asked.db, asked.user_id),
+            played_by(PlaybackPauseEvent, *asked.identity),
             PlaybackPauseEvent.resumed_at.isnot(None),
             *title_filters(PlaybackPauseEvent.item_name, asked.excluded),
         )

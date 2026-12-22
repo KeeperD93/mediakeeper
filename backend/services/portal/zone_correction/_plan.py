@@ -11,12 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
+from models.playback_stats import PlaybackSession
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
-from services.portal.achievements_utils import _build_playback_user_filter
-from services.portal.playback_owner import player_key
+from services.portal.achievements_utils import _player_identity
+from services.portal.playback_owner import played_by, player_key
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.trophy_rules import load_others, load_plays
 from services.portal.xp import (
@@ -66,11 +67,12 @@ async def _player_plays(db: AsyncSession, ctx: Context, user_id: int) -> PlayerP
     A profile with no account at all matches nothing: ``played`` is then ``None``,
     which no query may carry — an absent WHERE would read the whole table.
     """
-    played = await _build_playback_user_filter(db, user_id)
+    identity = await _player_identity(db, user_id)
+    played = played_by(PlaybackSession, *identity)
     if played is None:
         return PlayerPlays()
     plays, every_play = await load_plays(db, played, ctx.excluded, ctx.zone)
-    others = await load_others(db, played)
+    others = await load_others(db, played, identity.live)
     return PlayerPlays(
         plays=plays,
         every_play=every_play,

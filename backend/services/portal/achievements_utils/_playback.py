@@ -1,4 +1,6 @@
 """Helpers over PlaybackSession: user filters, watch time."""
+from typing import NamedTuple
+
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,18 +9,26 @@ from core.datetimes import to_utc
 from models.playback_stats import PlaybackPauseEvent, PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.playback_owner import played_by
 
 
-async def _player_identity(db: AsyncSession, user_id: int) -> tuple[str | None, str | None]:
-    """The Emby id and the login :func:`played_by` needs, ``(None, None)`` for no account."""
+class PlayerIdentity(NamedTuple):
+    """What :func:`played_by` needs to know of an account, nothing for no account."""
+
+    emby_user_id: str | None = None
+    login: str | None = None
+    live: bool = True
+
+
+async def _player_identity(db: AsyncSession, user_id: int) -> PlayerIdentity:
     row = (await db.execute(
-        select(UserProfile.emby_user_id, User.username)
+        select(UserProfile.emby_user_id, User.username, ACTIVE_ACCOUNT)
         .select_from(User)
         .outerjoin(UserProfile, UserProfile.user_id == User.id)
         .where(User.id == user_id)
     )).first()
-    return (row.emby_user_id, row.username) if row else (None, None)
+    return PlayerIdentity(*row) if row else PlayerIdentity()
 
 
 async def _build_playback_user_filter(db: AsyncSession, user_id: int):
