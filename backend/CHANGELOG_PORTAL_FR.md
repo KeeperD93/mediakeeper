@@ -63,6 +63,8 @@ utilisateurs.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
 - Badges épinglés — deux épinglages rapprochés ne s'écrasent plus.
+- Paramètres — changer de photo n'efface plus la pastille des actualités, l'onglet Confidentialité ni une saisie en cours.
+- Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.

@@ -1,13 +1,14 @@
-/** The settings page's form: the live check of the username it relies on. */
+/** The settings page's form: the live check of the username, and what a save leaves. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 const apiGet = vi.fn()
+const apiPut = vi.fn()
 vi.mock('@/composables/useApi', () => ({
   fetchApiResponse: vi.fn(),
   useApi: () => ({
     apiGet,
-    apiPut: vi.fn(),
+    apiPut,
     apiDelete: vi.fn(),
     apiFetch: vi.fn(),
     loading: { value: false },
@@ -27,12 +28,43 @@ function settings() {
 beforeEach(() => {
   vi.useFakeTimers()
   apiGet.mockReset()
+  apiPut.mockReset()
   usePortalAuth().setPortalAuth({ display_name: 'Alice', bio: '' })
 })
 afterEach(() => {
   scope?.stop()
   usePortalAuth().clearPortalAuth()
   vi.useRealTimers()
+})
+
+describe('usePortalSettings, save', () => {
+  it('shows the name as the server stored it, with nothing left to save', async () => {
+    apiPut.mockResolvedValue({ display_name: 'Bobby', bio: '' })
+    const { form, dirty, save } = settings()
+
+    form.display_name = '  Bobby '
+    expect(dirty.value).toBe(true)
+    expect((await save()).ok).toBe(true)
+
+    expect(apiPut).toHaveBeenCalledWith('/api/portal/profiles/me', { display_name: '  Bobby ' })
+    expect(form.display_name).toBe('Bobby')
+    expect(dirty.value).toBe(false)
+  })
+
+  it('keeps what is typed while the save is under way', async () => {
+    let answer
+    apiPut.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const { form, dirty, save } = settings()
+
+    form.bio = 'Hello'
+    const saved = save()
+    form.bio = 'Hello there'
+    answer({ display_name: 'Alice', bio: 'Hello' })
+    await saved
+
+    expect(form.bio).toBe('Hello there')
+    expect(dirty.value).toBe(true)
+  })
 })
 
 describe('usePortalSettings, live check of the username', () => {

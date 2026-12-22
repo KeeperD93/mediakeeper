@@ -164,7 +164,7 @@ const ALL_TABS = [
 const { t } = useI18n()
 const { showToast } = useToast()
 const { apiGet } = useApi()
-const { profile: profileData, gdpr, setPortalAuth } = usePortalAuth()
+const { profile: profileData, gdpr, replaceProfile } = usePortalAuth()
 const route = useRoute()
 const router = useRouter()
 
@@ -247,16 +247,14 @@ async function onSave() {
 }
 
 function onAvatarChanged(payload) {
-  // The endpoint returns the updated avatar fields; we re-issue the
-  // current portal-auth state so every consumer of `profile` rerenders.
+  // The endpoint returns the avatar fields alone.
   if (!profileData.value || !payload) return
-  const merged = {
+  replaceProfile({
     ...profileData.value,
     avatar_url: payload.avatar_url,
     avatar_custom_path: payload.avatar_custom_path ?? null,
     avatar_is_custom: !!payload.avatar_custom_path,
-  }
-  setPortalAuth(merged)
+  })
 }
 
 function updateField(key, value) {

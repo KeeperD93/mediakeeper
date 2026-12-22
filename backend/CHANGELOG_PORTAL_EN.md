@@ -61,6 +61,8 @@ This section intentionally has no date so it is not shown to users.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
 - Pinned badges — two pins in quick succession no longer overwrite each other.
+- Settings — a new photo no longer clears the news badge, the Privacy tab or unsaved text.
+- Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
 - Numbers — written in the app's language, no longer the browser's.

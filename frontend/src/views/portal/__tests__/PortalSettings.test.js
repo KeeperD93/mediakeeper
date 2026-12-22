@@ -1,4 +1,4 @@
-/** The settings page: what a refused username shows, and in which field. */
+/** The settings page: a refused username, and a new photo that leaves the rest alone. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -44,6 +44,25 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.apiGet.mockResolvedValue({})
   usePortalAuth().setPortalAuth(ALICE, 3, { feedback_enabled: true }, { enabled: true })
+})
+
+describe('PortalSettings.vue, new photo', () => {
+  it('keeps the news count, the instance options, the Privacy tab and what is typed', async () => {
+    const { wrapper, identity } = await open()
+    const auth = usePortalAuth()
+    const before = { ui: { ...auth.ui.value }, gdpr: { ...auth.gdpr.value } }
+
+    identity().vm.$emit('update-field', 'bio', 'Not saved yet')
+    identity().vm.$emit('avatar-changed', { avatar_url: '/a.png', avatar_custom_path: 'a.png' })
+    await flushPromises()
+
+    expect(auth.profile.value).toMatchObject({ avatar_url: '/a.png', avatar_is_custom: true })
+    expect(auth.unreadNewsCount.value).toBe(3)
+    expect(auth.ui.value).toEqual(before.ui)
+    expect(auth.gdpr.value).toEqual(before.gdpr)
+    expect(wrapper.text()).toContain('portal.settings.tabs.privacy')
+    expect(identity().props('form').bio).toBe('Not saved yet')
+  })
 })
 
 describe('PortalSettings.vue, refused username', () => {

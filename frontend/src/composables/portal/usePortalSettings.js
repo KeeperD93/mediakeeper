@@ -60,7 +60,7 @@ export function usePortalSettings() {
   const { apiGet, apiDelete, apiFetch } = useApi()
 
   const form = reactive(snapshot(profile.value))
-  let pristine = snapshot(profile.value)
+  const pristine = ref(snapshot(profile.value))
 
   const saving = ref(false)
   const lastSaveError = ref(null)
@@ -78,30 +78,26 @@ export function usePortalSettings() {
     refuse: refuseUsername,
   } = useDisplayNameCheck({ suggestionsShown: SUGGESTIONS_SHOWN })
 
+  const edited = k => !deepEqual(form[k], pristine.value[k])
+
+  // The profile also changes without a save (a new photo, the session read again):
+  // what is being typed stays.
   watch(profile, next => {
     if (!next) return
-    Object.assign(form, snapshot(next))
-    pristine = snapshot(next)
+    const fresh = snapshot(next)
+    for (const k of FIELDS) if (!edited(k)) form[k] = fresh[k]
+    pristine.value = fresh
   })
 
-  const dirty = computed(() => {
-    for (const k of FIELDS) {
-      if (!deepEqual(form[k], pristine[k])) return true
-    }
-    return false
-  })
+  const dirty = computed(() => FIELDS.some(edited))
 
   function discard() {
-    Object.assign(form, pristine)
+    Object.assign(form, pristine.value)
     lastSaveError.value = null
   }
 
   function buildPayload() {
-    const payload = {}
-    for (const k of FIELDS) {
-      if (!deepEqual(form[k], pristine[k])) payload[k] = form[k]
-    }
-    return payload
+    return Object.fromEntries(FIELDS.filter(edited).map(k => [k, form[k]]))
   }
 
   async function save() {
@@ -111,7 +107,14 @@ export function usePortalSettings() {
     try {
       const payload = buildPayload()
       const updated = await updateProfile(payload)
-      if (updated) pristine = snapshot(updated)
+      if (updated) {
+        const fresh = snapshot(updated)
+        // The server may store a field otherwise than it was typed (a trimmed name).
+        for (const k of Object.keys(payload)) {
+          if (deepEqual(form[k], payload[k])) form[k] = fresh[k]
+        }
+        pristine.value = fresh
+      }
       return { ok: true, profile: updated }
     } catch (err) {
       const detail = err?.data?.detail || err?.message || 'unknown'
