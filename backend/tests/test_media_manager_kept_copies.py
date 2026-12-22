@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from services import media_manager
-from services.media_manager import _scratch
+from services.media_manager import _scratch, _transfer
 from services.media_manager._copies import is_unchanged, state_of
 from tests._media_helpers import files_left, start_again, write_file
 from tests._media_volumes import MOVES, during_the_copy, root, two_volumes  # noqa: F401 -- fixtures
@@ -169,6 +169,22 @@ async def test_a_long_name_leaves_room_for_the_mark(root, two_volumes, during_th
     assert result == {"error": "copy_set_aside"}
     assert sorted(files_left(root).values()) == ["new", "old"]
     assert all(len(kept.encode()) <= 255 for kept in os.listdir(root / "Movies"))
+
+
+async def test_a_source_changed_once_its_copy_is_in_place_stays(root, two_volumes, monkeypatch):
+    movie = write_file(root / "Downloads" / "Test Movie.mkv", "old version")
+    flush = _transfer._flush_folder
+
+    def flush_then_change(folder):
+        flush(folder)
+        movie.write_text("new version, only copy")
+
+    monkeypatch.setattr(_transfer, "_flush_folder", flush_then_change)
+
+    assert await media_manager.move_file(str(movie), str(root / "Movies")) == {"error": "source_kept"}
+    assert files_left(root) == {
+        "Downloads/Test Movie.mkv": "new version, only copy", "Movies/Test Movie.mkv": "old version",
+    }
 
 
 async def test_what_lands_after_the_copy_is_not_removed_with_the_source(root, two_volumes, monkeypatch):

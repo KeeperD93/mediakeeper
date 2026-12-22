@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from core import app_startup
-from services import media_manager
 from services.media_manager import _scratch
 from services.media_manager._copies import state_of
 from tests._media_helpers import files_left, single_media_root, start_again, write_file

@@ -135,6 +135,19 @@ async def test_a_move_never_takes_the_name_a_rename_is_giving(root, meanwhile, m
     assert files_left(root) == {"Movies/Test Movie.mkv": "renamed", "Downloads/Test Movie.mkv": "moved"}
 
 
+async def test_a_file_being_renamed_is_left_alone(root, meanwhile):
+    movie = write_file(root / "Movies" / "old name.mkv", "only copy")
+
+    renamed, deleted = await meanwhile(
+        rename_mod, "_fast_move", media_manager.apply_rename(str(movie), "Test Movie.mkv"),
+        lambda: media_manager.delete_file(str(movie)),
+    )
+
+    assert renamed["success"] is True
+    assert deleted == _BUSY
+    assert files_left(root) == {"Movies/Test Movie.mkv": "only copy"}
+
+
 async def test_nothing_enters_a_folder_being_deleted(root, meanwhile):
     write_file(root / "Old" / "E01.mkv", "to delete")
     late = write_file(root / "Downloads" / "E02.mkv", "only copy")
