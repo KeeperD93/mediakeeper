@@ -67,14 +67,19 @@ async def read_public_key(
 ):
     """The public half a browser needs to subscribe, and whether a send can work.
 
-    Generates this instance's pair on the very first call, so an instance where
-    nobody ever turns notifications on never holds a key it does not use.
-    ``ready`` is false when the administrator turned notifications off, or when
-    nothing says who to reach the operator at: the member is told rather than
-    left waiting for a message that cannot leave.
+    Generates this instance's pair on the very first call. ``ready`` is false when
+    the administrator turned notifications off, or when nothing says who to reach the
+    operator at: the member is told rather than left waiting for a message that
+    cannot leave. ``mark`` is what a browser they signed out of recognises them by
+    (``push.release_device``).
     """
+    user, _ = up
     keys = await push.ensure_keys(db)
-    return {"key": keys.public_raw, "ready": (await push.ready_keys(db)) is not None}
+    return {
+        "key": keys.public_raw,
+        "ready": (await push.ready_keys(db)) is not None,
+        "mark": push.account_mark(keys, user.id),
+    }
 
 
 @router.post("/subscribe")
@@ -118,6 +123,37 @@ async def unsubscribe_device(
         raise HTTPException(status_code=404, detail="not_found")
     await db.commit()
     return {"ok": True}
+
+
+@router.post("/held")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def is_device_held(
+    request: Request,
+    data: DeviceAddress,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Whether this browser's notifications are the signed-in account's: the browser
+    itself cannot tell, its address being the same for whoever uses it."""
+    user, _ = up
+    return {"held": await push.holds_device(db, user.id, endpoint=data.endpoint)}
+
+
+@router.post("/release")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def release_from_the_account_before(
+    request: Request,
+    data: DeviceAddress,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Somebody is signed in on this browser: the notifications it still gets for another
+    account, whose session ran out here, stop. The mark of that account comes back, for
+    them to start again with it; ``null`` when there was nothing to stop."""
+    user, _ = up
+    mark = await push.release_device(db, endpoint=data.endpoint, unless_held_by=user.id)
+    await db.commit()
+    return {"mark": mark}
 
 
 @router.post("/test")

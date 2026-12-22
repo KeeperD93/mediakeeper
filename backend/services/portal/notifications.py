@@ -61,7 +61,7 @@ async def create(
     await db.flush()
     # Reaches the phones once this transaction commits; a no-op for a type no
     # device is told about.
-    queue_for_devices(db, user_id, notif_type, payload or {})
+    queue_for_devices(db, n)
     return n
 
 
@@ -92,8 +92,8 @@ async def create_many(
     ]
     db.add_all(rows)
     await db.flush()
-    for uid in user_ids:
-        queue_for_devices(db, uid, notif_type, payload or {})
+    for row in rows:
+        queue_for_devices(db, row)
     return len(rows)
 
 

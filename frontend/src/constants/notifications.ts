@@ -12,6 +12,7 @@ export const NOTIF_TYPE = Object.freeze({
   PARTIALLY_AVAILABLE: 'partially_available',
   NEW_REQUEST: 'new_request',
   TICKET_CREATED: 'ticket_created',
+  TICKET_ANSWERED: 'ticket_answered',
   TICKET_REPLIED: 'ticket_replied',
   TICKET_RESOLVED: 'ticket_resolved',
   EVENT_ROOM_OPEN: 'event_room_open',

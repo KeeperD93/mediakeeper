@@ -27,7 +27,7 @@ from core.security import (
 )
 from models.user import User
 from services.portal.maintenance import is_maintenance_enabled
-from services.portal.profiles import resolve_admin_identity, serialize_profile
+from services.portal.profiles import resolve_admin_identity, serialize_profile_with_effective_lang
 
 from ._cookies import _set_portal_jwt_cookie, _set_jwt_cookie
 from ._csrf import rotate_csrf_cookie
@@ -242,7 +242,9 @@ async def portal_login(
     portal_profile = portal_session["profile"]
     portal_user_id = portal_user.id
     portal_username = portal_user.username
-    portal_profile_payload = serialize_profile(portal_profile, user=portal_user)
+    # The whole profile /auth/me gives: the portal opens on this one, its first
+    # sign-in guide included.
+    portal_profile_payload = await serialize_profile_with_effective_lang(db, portal_profile, user=portal_user)
     unread_count = await _safe_get_unread_news_count(db, portal_user_id)
     ui_flags = await _safe_serialize_portal_ui_flags(db, portal_profile)
 

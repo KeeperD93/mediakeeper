@@ -80,6 +80,12 @@
         </button>
       </li>
     </ul>
+
+    <hr class="pn-divider" />
+
+    <h3 class="pt-settings-section-title">{{ $t('portal.notificationChoices.title') }}</h3>
+    <p class="pt-settings-section-sub">{{ $t('portal.notificationChoices.hint') }}</p>
+    <NotificationChoices :level="4" />
   </div>
 </template>
 
@@ -87,6 +93,7 @@
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BellOff, BellRing } from 'lucide-vue-next'
+import NotificationChoices from '@/components/portal/NotificationChoices.vue'
 import { usePushDevice } from '@/composables/portal/usePushDevice'
 import { useToast } from '@/composables/useToast'
 import { NOTIFY_STATE } from '@/constants/portalOnboarding'
@@ -119,9 +126,18 @@ function dateOf(device) {
 }
 
 async function turnOn() {
-  if (await enable()) {
+  let on = false
+  try {
+    on = await enable()
+  } catch (err) {
+    console.error('[SettingsTabNotifications.turnOn]', err)
+  }
+  if (on) {
     await loadDevices()
     showToast(t('portal.settings.notifications.on'), TOAST_TYPE.OK)
+  } else if (state.value === NOTIFY_STATE.GRANTED) {
+    // The browser said yes and the portal did not follow: not the person's refusal.
+    showToast(t('portal.settings.notifications.enableFailed'), TOAST_TYPE.ERR)
   }
 }
 
@@ -146,10 +162,11 @@ async function runTest() {
   await loadDevices()
 }
 
-onMounted(async () => {
-  await checkInstance()
-  await refresh()
-  await loadDevices()
+// Each on its own: one that fails must not leave the others unread.
+onMounted(() => {
+  for (const read of [checkInstance, refresh, loadDevices]) {
+    read().catch(err => console.error('[SettingsTabNotifications]', err))
+  }
 })
 </script>
 

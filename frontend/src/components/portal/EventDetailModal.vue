@@ -154,6 +154,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { resolveApiError } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useRouter } from 'vue-router'
 import { useRooms } from '@/composables/portal/useRooms'
@@ -243,6 +244,20 @@ async function load() {
   event.value = await getOne(props.eventId)
 }
 
+async function open() {
+  try {
+    await load()
+  } catch (err) {
+    // Deleted since, or closed to this member: there is nothing to keep on screen.
+    console.error('[EventDetailModal.open]', err)
+    // Empty for what was already told: too many calls, or a session that is over.
+    if (resolveApiError(err.message)) {
+      showToast(t('portal.mkEvents.detail.loadFailed'), TOAST_TYPE.WARN)
+    }
+    emit('close')
+  }
+}
+
 async function respond(decision) {
   const res = await respondSvc(props.eventId, decision)
   // The seats are held by the server now: an accept can come back refused when the
@@ -288,5 +303,5 @@ function formatFull(iso) {
   }
 }
 
-onMounted(load)
+onMounted(open)
 </script>

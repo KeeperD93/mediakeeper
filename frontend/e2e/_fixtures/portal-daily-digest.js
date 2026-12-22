@@ -3,7 +3,11 @@
 
 import { expect } from '@playwright/test'
 import { jsonResponse } from './api-mocks.js'
-import { mockAuthenticatedPortal, portalListsHandlers } from './portal-auth-mocks.js'
+import {
+  DEFAULT_VIEWER_PROFILE,
+  mockAuthenticatedPortal,
+  portalListsHandlers,
+} from './portal-auth-mocks.js'
 
 const hoursAgo = hours => new Date(Date.now() - hours * 3600e3).toISOString()
 
@@ -127,6 +131,7 @@ export async function openDigest(page, compact) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
   const tracker = await mockAuthenticatedPortal(page, {
+    profile: { ...DEFAULT_VIEWER_PROFILE, language: 'fr' },
     pageHandlers: portalListsHandlers(),
     extraOverrides: [
       {
