@@ -118,14 +118,19 @@ describe('media manager — a failure the server explains', () => {
         return dropOnCat('series')
       },
     ],
-    ['a deletion', 'delete', { error: 'not_found' }, TEXTS.not_found, () => deleteFile(FILE)],
+    [
+      'a deletion',
+      'delete-batch',
+      { results: [{ error: 'not_found' }] },
+      TEXTS.not_found,
+      () => deleteFile(FILE),
+    ],
     [
       'a deletion the disk refuses',
-      'delete',
-      { detail: 'delete_failed' },
+      'delete-batch',
+      { results: [{ error: 'delete_failed' }] },
       TEXTS.delete_failed,
       () => deleteFile(FILE),
-      500,
     ],
     [
       'a new tab',

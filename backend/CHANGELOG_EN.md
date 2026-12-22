@@ -37,7 +37,8 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — deleting, moving or extracting only touches the chosen files, even if the list changes.
 - Media Manager — Delete in "New names" only removes the suggested names.
 - Media Manager — "Organize folders" refuses two identical names; merged folders are announced.
-- Media Manager — a full or unreadable folder is no longer called empty; deleting it tells its contents.
+- Media Manager — a full or unreadable folder is no longer called empty.
+- Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — a failed move, rename or deletion now says why.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.

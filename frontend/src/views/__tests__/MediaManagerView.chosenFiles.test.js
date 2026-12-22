@@ -6,12 +6,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
-import { useToast } from '@/composables/useToast'
 import { loadFiles, setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import { _checkAndMove } from '@/composables/mediaManagerMove'
 import { execRenameFolder, openRenameFolderModal } from '@/composables/mediaManagerMoveModal'
 import { execRename } from '@/composables/mediaManagerRename'
-import { file, folder, mountMediaManager } from './mediaManagerPage'
+import {
+  click,
+  enter,
+  file,
+  fire,
+  folder,
+  hold,
+  listed,
+  messages,
+  mountMediaManager,
+  row,
+} from './mediaManagerPage'
 
 const EPISODES = [1, 2, 3].map(n => file(`S01E0${n}.mkv`, '/media/dl'))
 const GONE = fr.mediaManager.noLongerListed.replace('{name}', 'S01E02.mkv')
@@ -29,36 +39,9 @@ beforeEach(async () => {
 })
 afterEach(() => page.unmount())
 
-const messages = () => useToast().toasts.value.map(toast => toast.message)
-const rows = () => [...document.querySelectorAll('.mm-file-row')]
-const listed = () => rows().map(row => row.querySelector('.mm-fname').title)
-const row = name => rows().find(r => r.querySelector('.mm-fname').title === name)
-
-async function click(target) {
-  const element = typeof target === 'string' ? document.querySelector(target) : target
-  element.click()
-  await flushPromises()
-}
-async function fire(element, type) {
-  element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
-  await flushPromises()
-}
 // "Extract" or "Move", at the end of the toolbar while something is ticked.
 const clickTickedAction = () =>
   click([...document.querySelectorAll('.mm-toolbar .mm-btn-accent')].at(-1))
-// An answer that waits for ``release()``.
-function hold(route, answer) {
-  let release
-  const released = new Promise(resolve => (release = resolve))
-  answers[route] = async () => {
-    await released
-    return answer
-  }
-  return async () => {
-    release()
-    await flushPromises()
-  }
-}
 // What a move ending behind an open window does to the list.
 async function reloadWithout(...names) {
   answers['files/dl'] = EPISODES.filter(f => !names.includes(f.name))
@@ -68,7 +51,7 @@ async function reloadWithout(...names) {
 
 describe('MediaManagerView — the list shown is that of the open tab', () => {
   it('ignores a list that answers after another tab was opened', async () => {
-    const releaseMovies = hold('files/movies', [file('Test Movie.mkv', '/media/movies')])
+    const releaseMovies = hold(answers, 'files/movies', [file('Test Movie.mkv', '/media/movies')])
 
     await page.press('ArrowRight')
     await page.press('ArrowRight')
@@ -79,7 +62,7 @@ describe('MediaManagerView — the list shown is that of the open tab', () => {
   })
 
   it('ignores the list of every tab once one of them was opened', async () => {
-    const releaseSeries = hold('files/series', [folder('Test Show', '/media/series')])
+    const releaseSeries = hold(answers, 'files/series', [folder('Test Show', '/media/series')])
 
     toggleMultiCat()
     setCat('movies')
@@ -89,7 +72,7 @@ describe('MediaManagerView — the list shown is that of the open tab', () => {
   })
 
   it('leaves nothing of the previous tab to delete while the next one loads', async () => {
-    hold('files/movies', [])
+    hold(answers, 'files/movies', [])
 
     await page.press('ArrowRight')
     const tickAll = document.querySelector('.mm-chkbox')
@@ -118,7 +101,7 @@ describe('MediaManagerView — right-click menu', () => {
     await click('.mm-ctx-danger')
     await click('.mk-confirm-btn-confirm')
 
-    expect(page.asked).toEqual([['delete', { path: '/media/dl/S01E02.mkv' }]])
+    expect(page.asked).toEqual([['delete-batch', { paths: ['/media/dl/S01E02.mkv'] }]])
   })
 
   it('opens the move window on that file', async () => {
@@ -245,7 +228,7 @@ describe('MediaManagerView — moving', () => {
   })
 
   it('shows the folders of the tab opened last in the move window', async () => {
-    const releaseMovies = hold('files/movies', [folder('Movie Folder', '/media/movies')])
+    const releaseMovies = hold(answers, 'files/movies', [folder('Movie Folder', '/media/movies')])
     await click(row('S01E02.mkv').querySelector('.mm-row-move'))
     const tabs = document.querySelectorAll('.mv-cat-row')
 
@@ -276,8 +259,8 @@ describe('MediaManagerView — renaming several files', () => {
     await flushPromises()
 
     expect(listed()).toEqual(['S01E00.mkv', 'S01E02.mkv', 'S01E03.mkv'])
-    await click(rows()[0].querySelector('.mm-row-del'))
-    expect(page.question()).toContain('S01E00.mkv')
+    await click(row('S01E00.mkv').querySelector('.mm-row-del'))
+    expect(page.question().items).toEqual(['S01E00.mkv'])
     last.resolve()
     await flushPromises()
   })
@@ -295,14 +278,13 @@ describe('MediaManagerView — another tab opened meanwhile', () => {
     answers['files/series?subpath=Test Show'] = [file('kept.mkv', '/media/series/Test Show')]
     await loadFiles()
     await flushPromises()
-    row('Pack').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
-    await flushPromises()
+    await enter('Pack')
     state.checked.value = new Set([0, 1])
     await flushPromises()
   })
 
   it('extracts the files of the folders that were ticked', async () => {
-    const release = hold('files/dl?subpath=Pack/A Show', [])
+    const release = hold(answers, 'files/dl?subpath=Pack/A Show', [])
     await clickTickedAction()
 
     setCat('series')
@@ -317,7 +299,7 @@ describe('MediaManagerView — another tab opened meanwhile', () => {
     state.searchType.value = 'movie'
     state.selectedTmdb.value = { id: 1, title: 'Test Movie', type: 'movie', year: '2020' }
     await flushPromises()
-    const release = hold('files/dl?subpath=Pack/A Show', [])
+    const release = hold(answers, 'files/dl?subpath=Pack/A Show', [])
     await click('.mm-center-actions .mm-btn-full')
 
     setCat('series')
@@ -341,7 +323,7 @@ describe('MediaManagerView — another tab opened meanwhile', () => {
   })
 
   it('a folder renamed does not rename the place opened since', async () => {
-    const release = hold('rename-folder', { success: true })
+    const release = hold(answers, 'rename-folder', { success: true })
     openRenameFolderModal()
     state.renameFolderValue.value = 'New Pack'
     const renaming = execRenameFolder()

@@ -2,6 +2,7 @@
 import { vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import i18n from '@/i18n'
+import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
 import MediaManagerView from '@/views/MediaManagerView.vue'
 import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
@@ -20,6 +21,45 @@ const { toasts, removeToast } = useToast()
 export const file = (name, dir) => ({ name, path: `${dir}/${name}`, type: 'file', size: 1 })
 export const folder = (name, dir) => ({ name, path: `${dir}/${name}`, type: 'folder', size: 0 })
 
+/** The form of a media manager text for one or several, its values filled in. */
+export const text = (key, form, values = {}) =>
+  Object.entries(values).reduce(
+    (sentence, [name, value]) => sentence.replace(`{${name}}`, value),
+    fr.mediaManager[key].split(' | ')[form],
+  )
+
+export const messages = () => toasts.value.map(toast => toast.message)
+
+const rows = () => [...document.querySelectorAll('.mm-file-row')]
+export const listed = () => rows().map(row => row.querySelector('.mm-fname').title)
+export const row = name => rows().find(r => r.querySelector('.mm-fname').title === name)
+
+export async function click(target) {
+  const element = typeof target === 'string' ? document.querySelector(target) : target
+  element.click()
+  await flushPromises()
+}
+export async function fire(element, type, init) {
+  element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }))
+  await flushPromises()
+}
+export const tick = name => fire(row(name), 'click', { detail: 1 })
+export const enter = name => fire(row(name), 'click', { detail: 2 })
+
+/** An answer that waits for the returned ``release()``. */
+export function hold(answers, route, answer) {
+  let release
+  const released = new Promise(resolve => (release = resolve))
+  answers[route] = async body => {
+    await released
+    return typeof answer === 'function' ? answer(body) : answer
+  }
+  return async () => {
+    release()
+    await flushPromises()
+  }
+}
+
 const listing = answer => (Array.isArray(answer) ? { items: answer, hidden: 0 } : answer)
 
 /**
@@ -35,7 +75,7 @@ export async function mountMediaManager(answers, { keepPlace = false } = {}) {
     'check-move-conflicts': { conflicts: [] },
     'build/movie': body => ({ name: `${body.title} (${body.year})${body.ext}` }),
     'folder-contents': { files: 0, hidden: 0, complete: true },
-    'delete-batch': body => ({ deleted: body.paths.length, errors: 0 }),
+    'delete-batch': body => ({ results: body.paths.map(path => ({ path, success: true })) }),
   }
   TABS.forEach(tab => {
     defaults[`rootpath/${tab.key}`] = { path: tab.path }
@@ -81,7 +121,18 @@ export async function mountMediaManager(answers, { keepPlace = false } = {}) {
 
   return {
     asked,
-    question: () => document.querySelector('.mk-confirm-message')?.textContent.trim() ?? null,
+    // The confirmation on screen, ``null`` when there is none.
+    question() {
+      const panel = document.querySelector('.mk-confirm-panel')
+      return (
+        panel && {
+          message: panel.querySelector('.mk-confirm-message').textContent.trim(),
+          items: [...panel.querySelectorAll('.mk-confirm-items li')].map(li => li.textContent),
+          detail: panel.querySelector('.mk-confirm-detail')?.textContent.trim() ?? null,
+          acceptable: !panel.querySelector('.mk-confirm-btn-confirm').disabled,
+        }
+      )
+    },
     // From the focused element, as a browser does.
     async press(key) {
       const target = document.activeElement ?? document.body

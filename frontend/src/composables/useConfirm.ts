@@ -28,18 +28,28 @@ export type ConfirmVariant = 'danger' | 'warn' | 'info'
 export interface ConfirmOptions {
   title?: string
   message?: string
+  /** What the answer is about, one per line, in a list that scrolls. */
+  items?: readonly string[]
   variant?: ConfirmVariant
   confirmLabel?: string
   cancelLabel?: string
+  /**
+   * A line still being worked out when the prompt shows, which cannot be
+   * accepted before it is there. ``text`` must not fail.
+   */
+  detail?: { pending: string; text: Promise<string> }
 }
 
 interface ConfirmState {
   open: boolean
   title: string
   message: string
+  items: readonly string[]
   variant: ConfirmVariant
   confirmLabel: string
   cancelLabel: string
+  detail: string
+  pending: boolean
 }
 
 // Module-scope singleton state (shared across all useConfirm() callers)
@@ -47,9 +57,12 @@ const state = ref<ConfirmState>({
   open: false,
   title: '',
   message: '',
+  items: [],
   variant: 'info',
   confirmLabel: '',
   cancelLabel: '',
+  detail: '',
+  pending: false,
 })
 
 interface PendingConfirm {
@@ -70,7 +83,7 @@ const VARIANTS: readonly ConfirmVariant[] = ['danger', 'warn', 'info']
 const OPTION_KEYS = ['title', 'message', 'variant', 'confirmLabel', 'cancelLabel'] as const
 
 const sameOptions = (a: ConfirmOptions, b: ConfirmOptions): boolean =>
-  OPTION_KEYS.every(key => a[key] === b[key])
+  OPTION_KEYS.every(key => a[key] === b[key]) && a.items?.join('\n') === b.items?.join('\n')
 
 function render(opts: ConfirmOptions): void {
   const variant: ConfirmVariant =
@@ -80,10 +93,16 @@ function render(opts: ConfirmOptions): void {
     open: true,
     title: opts.title || '',
     message: opts.message || '',
+    items: opts.items || [],
     variant,
     confirmLabel: opts.confirmLabel || '',
     cancelLabel: opts.cancelLabel || '',
+    detail: opts.detail?.pending || '',
+    pending: Boolean(opts.detail),
   }
+  opts.detail?.text.then(detail => {
+    if (current?.opts === opts) state.value = { ...state.value, detail, pending: false }
+  })
 }
 
 function open(opts: ConfirmOptions = {}): Promise<boolean> {
@@ -134,7 +153,7 @@ export function _useConfirmState(): ConfirmInternal {
   return {
     state: readonly(state),
     accept: () => {
-      if (Date.now() >= acceptableFrom) close(true)
+      if (!state.value.pending && Date.now() >= acceptableFrom) close(true)
     },
     cancel: () => close(false),
   }
