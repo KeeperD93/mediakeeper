@@ -67,12 +67,11 @@ async def read_public_key(
 ):
     """The public half a browser needs to subscribe, and whether a send can work.
 
-    Generates this instance's pair on the very first call, so an instance where
-    nobody ever turns notifications on never holds a key it does not use.
-    ``ready`` is false when the administrator turned notifications off, or when
-    nothing says who to reach the operator at: the member is told rather than
-    left waiting for a message that cannot leave. ``mark`` is what a browser they
-    signed out of recognises them by (``release_browser``).
+    Generates this instance's pair on the very first call. ``ready`` is false when
+    the administrator turned notifications off, or when nothing says who to reach the
+    operator at: the member is told rather than left waiting for a message that
+    cannot leave. ``mark`` is what a browser they signed out of recognises them by
+    (``release_browser``).
     """
     user, _ = up
     keys = await push.ensure_keys(db)

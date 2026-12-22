@@ -1,9 +1,9 @@
 """The instance's VAPID key pair and the contact it signs with.
 
-Generated the first time a browser asks for the public half, not at boot: an
-instance where nobody ever turns notifications on never holds a key it does not
-use. The private half goes through the settings layer under a ``.secret`` name,
-so it is encrypted at rest like every other secret of the project.
+Generated the first time a browser asks for the public half, not at boot: the
+first sign-in guide and the settings do as they open. The private half goes through
+the settings layer under a ``.secret`` name, so it is encrypted at rest like every
+other secret of the project.
 """
 import hashlib
 import hmac

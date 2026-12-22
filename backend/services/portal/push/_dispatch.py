@@ -113,9 +113,8 @@ async def ready_keys(db: AsyncSession) -> VapidKeys | None:
     """This instance's keys, or ``None`` when it cannot or must not send.
 
     The one answer to "can a message leave this instance": the administrator's
-    switch, a key pair, and a contact to sign with. Never generates a pair — an
-    instance whose members never turned notifications on holds none, and a
-    notification is no reason to create one.
+    switch, a key pair, and a contact to sign with. Never generates a pair: an
+    instance no browser asked yet has no device to send to either.
     """
     if not await get_portal_flag(db, PUSH_ENABLED_SETTING):
         return None

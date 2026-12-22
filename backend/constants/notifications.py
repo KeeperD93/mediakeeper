@@ -156,7 +156,7 @@ ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
 })
 
 # How the settings screen groups its lines, in the order it shows them. Each
-# key has its own label and hint in the locales.
+# family and each situation has its name in the locales (portal.notificationChoices).
 FAMILY_REQUESTS: Final[str] = "requests"
 FAMILY_TICKETS: Final[str] = "tickets"
 FAMILY_PARTIES: Final[str] = "parties"
