@@ -33,7 +33,8 @@ class ProfileUpdate(BaseModel):
     # ``avatar_url`` is intentionally omitted: a custom MediaKeeper avatar is
     # uploaded via POST /me/avatar (see api/portal/profile_settings.py),
     # while the Emby-proxied URL is owned by the auth flow.
-    display_name: str | None = Field(None, min_length=1, max_length=50)
+    # No minimum here: the name's own rules refuse an empty one, with their code.
+    display_name: str | None = Field(None, max_length=50)
     bio: str | None = Field(None, max_length=500)
     favorite_genres: list[int] | None = None
     selected_badges: list[str] | None = Field(None, max_length=5)

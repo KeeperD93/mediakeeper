@@ -16,6 +16,7 @@ from models.user import User
 from services.emby.users import set_emby_user_enabled
 from services.portal.display_name_rules import (
     is_display_name_taken,
+    is_team_display_name,
     same_name,
     stored_name_refused,
 )
@@ -42,15 +43,16 @@ from .admin_users_serialize import now_utc
 async def _owe_a_name_if_no_member_may_wear_it(db: AsyncSession, profile: UserProfile) -> None:
     """A former admin keeps their name only if a member may wear it. An admin's
     stored name may be their sign-in name (only the admin label is shown), a
-    reserved name, or one another member shows (the unique name key would refuse
-    it at the save). Otherwise they pick a new one at the next visit."""
+    reserved name, one that passes for the team, or one another member shows (the
+    unique name key would refuse it at the save). Otherwise they pick a new one at
+    the next visit."""
     with db.no_autoflush:  # the role change must not reach the key before the check
         user = await db.get(User, profile.user_id)
         taken = await is_display_name_taken(
             db, profile.display_name or "", exclude_user_id=profile.user_id,
         )
-    shows_sign_in = same_name(profile.display_name or "", user.username)
-    if shows_sign_in or taken or stored_name_refused(profile):
+    name = profile.display_name or ""
+    if same_name(name, user.username) or taken or stored_name_refused(profile) or is_team_display_name(name):
         profile.display_name_must_set = True
 
 

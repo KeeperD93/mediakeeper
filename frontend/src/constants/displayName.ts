@@ -5,6 +5,7 @@
 export const DISPLAY_NAME_REASON = Object.freeze({
   INVALID: 'invalid',
   TOO_SHORT: 'too_short',
+  MIXED_SCRIPTS: 'mixed_scripts',
   GENERATED: 'generated',
   PREVIOUS: 'previous',
   RESERVED: 'reserved',
@@ -27,6 +28,7 @@ export const DISPLAY_NAME_FLAGS: Readonly<
   [DISPLAY_NAME_REASON.TAKEN]: { tone: 'err', key: `${IDENTITY}.usernameTaken` },
   [DISPLAY_NAME_REASON.RESERVED]: { tone: 'err', key: `${IDENTITY}.usernameReserved` },
   [DISPLAY_NAME_REASON.TOO_SHORT]: { tone: 'err', key: `${IDENTITY}.usernameTooShort` },
+  [DISPLAY_NAME_REASON.MIXED_SCRIPTS]: { tone: 'err', key: `${IDENTITY}.usernameMixedScripts` },
   [DISPLAY_NAME_REASON.INVALID]: { tone: 'err', key: `${IDENTITY}.usernameInvalid` },
   [DISPLAY_NAME_REASON.LOCKED]: { tone: 'err', key: `${IDENTITY}.usernameLockedShort` },
   [DISPLAY_NAME_REASON.GENERATED]: { tone: 'err', key: `${IDENTITY}.usernameGenerated` },

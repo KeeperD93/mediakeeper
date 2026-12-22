@@ -54,7 +54,7 @@ async def test_columns_follow_the_name_and_the_flag(db_session):
 @pytest.mark.parametrize(("stored", "candidate"), [
     (chr(0xC9) + "lodie", chr(0xE9) + "LODIE"),  # non-ASCII capital
     ("Zo" + chr(0xE9), "Zoe" + chr(0x0301)),  # decomposed form
-    ("Alice", chr(0x0410) + "lice"),  # Cyrillic capital A
+    ("Copa", chr(0x0421) + chr(0x043E) + chr(0x0440) + chr(0x0430)),  # all Cyrillic, drawn the same
     ("Zoe", "Zo" + chr(0xE9)),  # same skeleton
     ("Nico", "N1co"),
 ])
@@ -62,6 +62,46 @@ async def test_a_name_another_member_shows_is_taken(client, db_session, stored, 
     await make_portal_user(db_session, username="bob", display_name=stored)
     await _login(client, db_session, username="carol", display_name="Carol")
     assert await _verdict(client, candidate) == "taken"
+
+
+MISHA, MILA = "\u041c\u0438\u0448\u0430", "\u041c\u0438\u043b\u0430"
+LI_NA = "\u674e\u5a1c"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("stored", "candidate"), [
+    (MISHA, MILA),
+    (MISHA, "\u041b\u044e\u0434\u043c\u0438\u043b\u0430"),  # Lyudmila
+    ("\u041f\u0430\u0448\u0430", "\u0414\u0430\u0448\u0430"),  # Pasha, Dasha
+    ("\u041a\u0430\u0442\u044f", "Kat"),  # Katya
+    ("\u0391\u03bb\u03ad\u03be\u03b7\u03c2", "\u0395\u03bb\u03ad\u03bd\u03b7"),  # Alexis, Eleni
+    ("\u0645\u062d\u0645\u062f", "\u062d\u0645\u062f"),  # Mohammed, Hamad
+    ("\u05d3\u05e0\u05d9\u05d0\u05dc", "\u05d3\u05e0\u05d4"),  # Daniel, Dana
+    ("\u0e21\u0e32\u0e25\u0e35", "\u0e21\u0e32\u0e25\u0e32"),  # Mali, Mala: a vowel sign apart
+    ("\u0930\u092e\u093e", "\u0930\u093e\u092e"),  # Rama, Ram
+    ("\u304b\u306a\u3048", "\u304c\u306a\u3048"),  # Kanae, Ganae: a voiced mark apart
+    (LI_NA + "88", "\u738b\u4f1f88"),  # Li Na, Wang Wei
+    ("R\u0416n", "RIn"),
+])
+async def test_two_names_of_another_alphabet_live_side_by_side(client, db_session, stored, candidate):
+    await make_portal_user(db_session, username="bob", display_name=stored)
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, candidate) == "free"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("copy, reason", [
+    (MISHA + "!", "taken"),
+    (MISHA.upper(), "taken"),
+    (MISHA[:2] + "-" + MISHA[2:], "taken"),
+    (MISHA[:3] + chr(0x0301) + MISHA[3:], "taken"),  # an accent
+    ("M" + MISHA[1:], "mixed_scripts"),  # a Latin M
+])
+async def test_a_copy_in_the_same_alphabet_is_still_spotted(client, db_session, copy, reason):
+    await make_portal_user(db_session, username="misha", display_name=MISHA)
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, copy) == reason
+    assert (await client.put(ME_URL, json={"display_name": copy})).json()["detail"] == f"display_name_{reason}"
 
 
 @pytest.mark.asyncio
@@ -192,6 +232,7 @@ async def test_a_missing_profile_takes_the_admin_role_from_the_configuration(
     ("Administrateur", True),  # reserved for admins
     ("Olivia", True),  # the sign-in name, as stored for an admin
     ("0livia", True),  # reads as the sign-in name
+    ("Support", True),  # passes for the team
     ("Captain Nemo", False),
 ])
 async def test_a_former_admin_keeps_only_a_name_a_member_may_wear(db_session, admin_name, owes_a_name):

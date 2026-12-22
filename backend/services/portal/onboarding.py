@@ -5,9 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants import display_name as dn
 from models.portal.profile import UserProfile
-from services.portal.display_name_rules import clean_display_name
 from services.portal.profiles import update_profile
 
 
@@ -16,8 +14,8 @@ async def complete_onboarding(db: AsyncSession, user_id: int, choices: dict) -> 
     it finished, in one transaction.
 
     The row is locked so a double submit saves once; a wizard already finished is
-    left as it is. A refused name raises the save's own ``display_name_<verdict>``
-    error and writes nothing, an empty one too: the wizard never ends without one.
+    left as it is. A refused name, an empty one included, raises the save's own
+    ``display_name_<verdict>`` error and writes nothing.
     Choices left out of ``choices`` keep their stored value.
     """
     stmt = select(UserProfile).where(UserProfile.user_id == user_id)
@@ -35,12 +33,6 @@ async def complete_onboarding(db: AsyncSession, user_id: int, choices: dict) -> 
     if profile.forced_public and choices.get("is_public") is False:
         await db.rollback()
         raise HTTPException(status_code=403, detail="profile_visibility_locked")
-    # The save skips a name that cleans down to nothing; here it would end the wizard.
-    if not clean_display_name(choices.get("display_name")):
-        await db.rollback()
-        raise HTTPException(
-            status_code=dn.REFUSAL_STATUS[dn.INVALID], detail=f"display_name_{dn.INVALID}",
-        )
     profile.onboarding_completed_at = datetime.now(UTC)
     try:
         return await update_profile(db, profile, choices)
