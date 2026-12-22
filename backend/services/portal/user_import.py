@@ -26,7 +26,7 @@ from services.emby.users import emby_avatar_url
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
 from services.portal.emby_links import (
-    fill_empty_link,
+    hold_link,
     links_seen_changing,
     lock_emby_links,
     name_is_enough,
@@ -126,7 +126,7 @@ async def ensure_user_for_emby_session(
                 profile, existing, await links_seen_changing(db, existing.id),
                 await load_erased_identities(db), emby_user_id, emby_username,
             ):
-                if await fill_empty_link(db, profile, existing, emby_user_id, emby_username):
+                if await hold_link(db, profile, existing, emby_user_id, emby_username):
                     profile.avatar_url = profile.avatar_url or emby_avatar_url(emby_user_id)
                 await db.commit()
         return existing

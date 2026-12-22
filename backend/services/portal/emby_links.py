@@ -1,4 +1,4 @@
-"""Which accounts may be linked to a media-server user, and how an empty link gets filled.
+"""Which accounts may be linked to a media-server user, and what holds a link while it is used.
 
 Whoever signs in as that user opens the linked account, so every path that writes the link
 asks here first.
@@ -71,20 +71,24 @@ def name_is_enough(
     )
 
 
-async def fill_empty_link(
+async def hold_link(
     db: AsyncSession, profile: UserProfile, user: User, emby_user_id: str, emby_username: str,
 ) -> bool:
-    """Write the link ``name_is_enough`` allowed, unless this account or this media-server
-    user got another one meanwhile. The caller commits."""
+    """Whether this account is still this media-server user's, which nobody can change before
+    the caller commits. An empty link ``name_is_enough`` allowed is written, unless this
+    account or this media-server user got another one meanwhile."""
+    was_empty = not profile.emby_user_id
     await lock_emby_links(db)
     await db.refresh(profile, attribute_names=["emby_user_id"])
+    if profile.emby_user_id or not was_empty:
+        return profile.emby_user_id == emby_user_id
     others = await db.execute(
         select(UserProfile, User.username)
         .join(User, User.id == UserProfile.user_id)
         .where(UserProfile.emby_user_id == emby_user_id)
         .execution_options(populate_existing=True)
     )
-    if profile.emby_user_id or any(opens_by_link(other, name) for other, name in others):
+    if any(opens_by_link(other, name) for other, name in others):
         return False
     profile.emby_user_id, profile.source = emby_user_id, SOURCE_EMBY
     await record_audit(

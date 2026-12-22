@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.portal.audit import AdminAuditLog
 from models.portal.event import (
     EventStatus,
     InvitationStatus,
@@ -23,12 +24,14 @@ from models.portal.request import MediaRequest
 from models.portal.xp_ledger import XpLedger
 from services.portal.admin_users_emby import import_selected_emby_users
 from services.portal.admin_users_links import link_emby_accounts
+from services.portal.emby_auth import authenticate_emby_user
 from services.portal.mk_events_room import enter_room
 from services.portal.requests import create_request
 from services.portal.user_import import ensure_user_for_emby_session
 from services.portal.xp import grant_xp
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
+from tests._signin_media_server_helpers import accepted, media_server
 
 pytestmark = needs_postgres
 
@@ -112,3 +115,15 @@ async def test_an_emby_user_several_administrators_link_at_once_opens_one_accoun
 
     holders = select(func.count()).select_from(UserProfile).where(UserProfile.emby_user_id == "emby-erin")
     assert await db_session.scalar(holders) == 1
+
+
+async def test_a_member_s_first_sign_ins_at_once_all_enter_and_link_them_once(db_session):
+    erin, _ = await make_portal_user(db_session, username="erin", emby_user_id=None)
+
+    with media_server(accepted("erin", "emby-erin")):
+        sessions = await _at_once(
+            db_session, lambda db, name: authenticate_emby_user(db, name, "any"), *["erin"] * 4,
+        )
+
+    assert [session["user"].id for session in sessions] == [erin.id] * 4
+    assert await db_session.scalar(select(func.count()).select_from(AdminAuditLog)) == 1

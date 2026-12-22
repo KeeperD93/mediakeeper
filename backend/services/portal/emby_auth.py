@@ -15,7 +15,7 @@ from services.emby.users import email_from_emby_user, emby_avatar_url
 from services.portal.account_state import in_service, never_let_in, opens_by_link
 from services.portal.admin_users_constants import SOURCE_EMBY
 from services.portal.emby_links import (
-    fill_empty_link,
+    hold_link,
     links_seen_changing,
     name_is_enough,
 )
@@ -188,30 +188,19 @@ async def authenticate_emby_user(
         logger.warning("[EMBY_AUTH] Expired account: %r", username)
         raise AccountInactive
 
-    needs_commit = False
-    if not profile.emby_user_id:
-        if not await fill_empty_link(db, profile, user, emby_user_id, emby_name):
-            logger.warning("[EMBY_AUTH] Login refused: %r changed hands meanwhile", username)
-            raise AccountNotLinked
-        needs_commit = True
-    elif profile.source != SOURCE_EMBY:
-        # A member's account made by hand in an older version: the media server opens it.
-        profile.source = SOURCE_EMBY
-        needs_commit = True
+    if not await hold_link(db, profile, user, emby_user_id, emby_name):
+        logger.warning("[EMBY_AUTH] Login refused: %r changed hands meanwhile", username)
+        raise AccountNotLinked
+    # A member's account made by hand in an older version says "local".
+    profile.source = SOURCE_EMBY
     # Keep the avatar in sync with Emby on every successful login so
     # admins see the right picture when browsing the user list.
     if not profile.avatar_url:
         profile.avatar_url = emby_avatar_url(emby_user_id)
-        db.add(profile)
-        needs_commit = True
     # Fill the email from Emby Connect on first sight; never clobber an
     # address an admin typed in manually.
-    if not profile.email:
-        emby_email = email_from_emby_user(emby_user)
-        if emby_email:
-            profile.email = emby_email
-            db.add(profile)
-            needs_commit = True
+    if not profile.email and (emby_email := email_from_emby_user(emby_user)):
+        profile.email = emby_email
 
     # Backfill a UserPreference row on first login if none exists yet
     # (covers pre-import users or rows created before this safeguard).
@@ -220,12 +209,10 @@ async def authenticate_emby_user(
     )).scalar_one_or_none()
     if not pref_exists:
         db.add(UserPreference(user_id=user.id))
-        needs_commit = True
 
-    if needs_commit:
-        await db.commit()
-
+    # Dated before the link can change again: whoever changes it next closes this session too.
     token = create_access_token({"sub": user.username, "scope": "portal"})
+    await db.commit()
     # Authenticated path: log the numeric user id instead of the
     # PII-bearing username. Failure branches above keep the username
     # clear on purpose for enumeration / brute-force diagnostics.

@@ -7,12 +7,18 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.rate_limit import limiter
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.security import SecurityBlock
-from services.portal import admin_users_expiration, emby_links, user_import
+from services.portal import (
+    admin_users_expiration,
+    emby_auth,
+    emby_links,
+    user_import,
+)
 from services.portal.admin_users_actions import set_account_active
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
@@ -149,6 +155,60 @@ async def test_a_link_made_during_the_first_sign_in_wins(db_session, monkeypatch
         await authenticate_emby_user(db_session, "member-a", "any")
 
     assert (await _link(db_session, older), await _link(db_session, chosen)) == (None, THEIR_ID)
+
+
+async def test_whoever_loses_the_link_during_their_sign_in_does_not_enter(db_session, monkeypatch):
+    """Let in, they would hold a session dated after the change that signs them out."""
+    owner = await add_member(db_session, "member-a", emby_id="emby-id-owner")
+
+    async def meanwhile(*_):
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as elsewhere:
+            await _give_their_id_to(elsewhere, monkeypatch, owner)
+        return False
+
+    monkeypatch.setattr(admin_users_expiration, "expire_profile_if_due", meanwhile)
+    with media_server(accepted("member-a", "emby-id-owner")), pytest.raises(AccountNotLinked):
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert await _link(db_session, owner) == THEIR_ID
+
+
+async def test_a_member_who_signs_in_twice_at_once_the_first_time_enters_twice(db_session, monkeypatch):
+    user = await add_member(db_session, "member-a")
+
+    async def meanwhile(*_):
+        monkeypatch.setattr(admin_users_expiration, "expire_profile_if_due", AsyncMock(return_value=False))
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as elsewhere:
+            await authenticate_emby_user(elsewhere, "member-a", "any")
+        return False
+
+    monkeypatch.setattr(admin_users_expiration, "expire_profile_if_due", meanwhile)
+    with media_server(ACCEPTED):
+        session = await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert session["user"].id == user.id
+    assert len((await db_session.scalars(select(AdminAuditLog))).all()) == 1
+
+
+@pytest.mark.parametrize("emby_id", [None, THEIR_ID])
+async def test_a_session_is_dated_while_no_link_can_change(db_session, monkeypatch, emby_id):
+    """A change that comes next is then dated after it, and closes it."""
+    await add_member(db_session, "member-a", emby_id=emby_id)
+    order = []
+
+    def noted(step, real):
+        def call(*args, **kwargs):
+            order.append(step)
+            return real(*args, **kwargs)
+        return call
+
+    monkeypatch.setattr(emby_links, "lock_until_commit", noted("lock", AsyncMock()))
+    monkeypatch.setattr(emby_auth, "create_access_token", noted("dated", emby_auth.create_access_token))
+    monkeypatch.setattr(db_session, "commit", noted("commit", db_session.commit))
+    with media_server(ACCEPTED):
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert order == ["lock", "dated", "commit"]
 
 
 async def test_a_link_made_during_the_first_play_wins(db_session, monkeypatch):
