@@ -102,6 +102,7 @@ This section intentionally has no date so it is not shown to users.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: the previous account's notifications and counters no longer linger.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
+- Updates — the new version shows on the next page load.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
