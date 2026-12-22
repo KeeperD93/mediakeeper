@@ -1,4 +1,4 @@
-"""Whose play it is, and under which name."""
+"""Whose play it is, and under which name: nobody rather than the wrong person."""
 import json
 
 import pytest
@@ -74,16 +74,44 @@ async def test_a_member_whose_access_ended_did_watch_it(db_session):
     assert list(await film_viewers(db_session)) == ["alice"]
 
 
-async def test_a_closed_account_leaves_a_shared_id_to_the_live_one(db_session):
+@pytest.mark.parametrize(("closed", "name", "shown"), [
+    # Between closed accounts, only the name on the play tells.
+    (("paul", "lea"), "lea", ["lea"]),
+    (("paul", "lea"), "stranger", []),
+    # The live one holds the id, unless the play names the closed one.
+    (("lea",), "paul", ["paul"]),
+    (("lea",), "renamed", ["paul"]),
+    (("lea",), "lea", []),
+])
+async def test_two_accounts_on_one_media_server_id(db_session, closed, name, shown):
     await index(db_session, "film-1")
-    await make_portal_user(db_session, username="old", emby_user_id="shared")
-    await make_portal_user(db_session, username="new", emby_user_id="shared")
-    await play(db_session, "old", emby_id="shared")
-    await play(db_session, "new", emby_id="shared", days=1)
-    await _close(db_session, "old")
+    for username in ("paul", "lea"):
+        await make_portal_user(db_session, username=username, emby_user_id="shared")
+    await play(db_session, name, emby_id="shared")
+    for username in closed:
+        await _close(db_session, username)
 
-    found = await film_viewers(db_session)
-    assert {name: v["launches"] for name, v in found.items()} == {"new": 2}
+    assert list(await film_viewers(db_session)) == shown
+
+
+async def test_two_sign_in_names_that_only_differ_by_case_name_nobody(db_session):
+    await index(db_session, "film-1")
+    await make_portal_user(db_session, username="Alice", display_name="Alice 1", emby_user_id="shared")
+    await make_portal_user(db_session, username="alice", display_name="Alice 2", emby_user_id="shared")
+    await play(db_session, "alice", emby_id="shared")
+
+    assert await film_viewers(db_session) == {}
+
+
+async def test_an_empty_media_server_id_links_nobody(db_session):
+    await index(db_session, "film-1")
+    await make_portal_user(db_session, username="alice", emby_user_id="")
+    for days, name in enumerate(("stranger", "alice")):
+        row = await play(db_session, name, days=days)
+        row.user_id = ""
+    await db_session.commit()
+
+    assert {name: v["launches"] for name, v in (await film_viewers(db_session)).items()} == {"alice": 1}
 
 
 async def test_a_deleted_account_is_gone(db_session):

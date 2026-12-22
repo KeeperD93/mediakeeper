@@ -17,7 +17,8 @@ router = APIRouter()
 async def _administrator(
     up: tuple[User, UserProfile] = Depends(get_current_profile),
 ) -> None:
-    """404 and not 403: a member is not told that viewing habits can be read here."""
+    """The 404 of an unknown title for anybody else, before the title is even looked up:
+    the route is no secret, what it knows about a title is."""
     if up[1].role != ROLE_ADMIN:
         raise HTTPException(status_code=404, detail="not_found")
 

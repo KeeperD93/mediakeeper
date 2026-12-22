@@ -4,10 +4,11 @@ Same figures as Statistics for the plays it counts: a launch is one play of the 
 time is the measured one, never the clock. Watched means finished, as ``PlaybackCompletion``
 records it: a title ticked by hand in the media server was not played.
 """
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Float, case, cast, func, select
+from sqlalchemy import ColumnElement, Float, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_MEDIA_TV
@@ -61,8 +62,9 @@ class _Viewer:
 async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> list:
     """The plays ``clause`` selects, added up per account, file and runtime, in one query."""
     lowered_name = func.lower(PlaybackSession.user_name)
+    named = lowered_name == func.lower(User.username)
     keys = (
-        User.id.label("account_id"), User.is_active,
+        User.id.label("account_id"), User.is_active, named.label("named"),
         PlaybackSession.user_id.label("emby_user_id"), lowered_name.label("emby_name"),
         PlaybackSession.item_id, PlaybackSession.item_name, PlaybackSession.series_name,
         PlaybackSession.season_number, PlaybackSession.episode_number,
@@ -84,7 +86,8 @@ async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> li
         .outerjoin(PlaybackCompletion, PlaybackCompletion.session_id == PlaybackSession.id)
         .where(
             clause,
-            UserProfile.deleted_at.is_(None),
+            # An empty id links nobody: only the name can claim such a play.
+            or_(PlaybackSession.user_id != "", named),
             PlaybackSession.user_id.not_in(await _get_hidden_users(db)),
             *await get_exclusion_filters(db),
         )
@@ -93,11 +96,26 @@ async def _plays_by_account(db: AsyncSession, clause: ColumnElement[bool]) -> li
 
 
 def _owned(rows: list) -> list:
-    """One owner per play: a closed account leaves its media server id to the live one."""
-    owners: dict[tuple[str, str], int] = {}
-    for row in sorted(rows, key=lambda row: (not row.is_active, row.account_id)):
-        owners.setdefault((row.emby_user_id, row.emby_name), row.account_id)
-    return [row for row in rows if owners[row.emby_user_id, row.emby_name] == row.account_id]
+    """Each play under one account, or none when several could claim it.
+
+    ``played_by`` settles it between live accounts, but also answers for the closed ones,
+    kept here because their owners did watch the title. Among the accounts of one id, the
+    sign-in name on the play decides, then being the only live one. A play that names a
+    closed account while another is live could be of either: nobody is shown.
+    """
+    claims = defaultdict(dict)
+    for row in rows:
+        claims[row.emby_user_id, row.emby_name][row.account_id] = row
+
+    owners = {}
+    for play, accounts in claims.items():
+        holders = accounts.values()
+        live = [row for row in holders if row.is_active]
+        named = [row for row in holders if row.named]
+        best = named or live or list(holders)
+        if len(best) == 1 and (not live or best[0].is_active):
+            owners[play] = best[0].account_id
+    return [row for row in rows if owners.get((row.emby_user_id, row.emby_name)) == row.account_id]
 
 
 async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lang: str) -> dict:
@@ -124,7 +142,7 @@ async def get_title_viewers(db: AsyncSession, media_type: str, tmdb_id: int, lan
             viewer.episodes.add(watched_episode(held, row))
 
     profiles = (await db.execute(
-        select(UserProfile).where(UserProfile.user_id.in_(viewers))
+        select(UserProfile).where(UserProfile.user_id.in_(viewers), UserProfile.deleted_at.is_(None))
     )).scalars()
     latest_first = sorted(
         profiles, key=lambda profile: viewers[profile.user_id].last_watched_at, reverse=True,
