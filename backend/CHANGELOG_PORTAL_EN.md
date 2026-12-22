@@ -107,6 +107,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — the windows (creation, detail) work entirely from the keyboard.
 - Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
 - Movie nights — when you arrive early, you are seated as soon as the room opens.
+- Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.

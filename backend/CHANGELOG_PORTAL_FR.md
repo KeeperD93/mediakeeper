@@ -109,6 +109,7 @@ utilisateurs.
 - Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
 - Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
 - Soirées ciné — arrivé en avance, ta place t'attend : tu es assis dès l'ouverture de la salle.
+- Soirées ciné — les invités se cherchent par pseudo ; le nom de connexion ne trouve plus personne.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.

@@ -124,7 +124,7 @@ async def is_invitable(db: AsyncSession, user_id: int) -> bool:
     """True iff ``user_id`` may be added as an event guest: an active,
     public, non-admin portal profile.
 
-    Mirrors the invite picker's visibility filter (``search_users``) so a
+    Mirrors the invite picker's visibility filter (``search_members``) so a
     private profile or the admin account can never be invited — even via a
     direct API call or a crafted ``invitees`` payload — honouring the
     "private profile = not invitable" contract.

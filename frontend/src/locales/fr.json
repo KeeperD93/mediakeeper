@@ -3919,7 +3919,7 @@
         "date": "Date",
         "time": "Heure",
         "invitees": "Invités",
-        "inviteesPlaceholder": "Rechercher un utilisateur...",
+        "inviteesPlaceholder": "Rechercher un pseudo...",
         "comment": "Commentaire",
         "commentPlaceholder": "Apportez vos pop-corn !",
         "capacity": "Nombre de places",
