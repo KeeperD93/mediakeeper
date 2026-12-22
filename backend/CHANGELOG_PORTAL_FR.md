@@ -105,6 +105,7 @@ utilisateurs.
 - Déconnexion — la page se recharge : notifications et compteurs du compte précédent ne restent plus.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — la nouvelle version s'affiche dès le prochain chargement de la page.
+- Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

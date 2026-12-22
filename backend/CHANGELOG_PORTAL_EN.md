@@ -103,6 +103,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — the page reloads: the previous account's notifications and counters no longer linger.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — the new version shows on the next page load.
+- Browser's Back — an account's page no longer returns once it is signed out.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

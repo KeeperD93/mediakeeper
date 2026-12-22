@@ -5,11 +5,13 @@ import router from './router'
 import i18n, { initializeLocale } from './i18n'
 import { setToastRouter } from './composables/useToast'
 import { listenForAppInstall } from './composables/portal/useAppInstall'
+import { guardRestoredPage } from './utils/restoredPage'
 import './styles/main.css'
 import './assets/mediamanager.css'
 
 // The browser's install offer can come before the app is mounted: listen from the start.
 listenForAppInstall()
+guardRestoredPage()
 
 async function bootstrap() {
   await initializeLocale()

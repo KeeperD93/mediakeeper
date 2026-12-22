@@ -1,25 +1,20 @@
 /**
  * Leaving for the sign-in page: a full load, so nothing an account left in memory
- * reaches the next one, not even through the browser's Back button.
+ * reaches the next one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let fakeLocation
 let signInPage
 
-const restored = persisted => Object.assign(new Event('pageshow'), { persisted })
-
 beforeEach(async () => {
   vi.resetModules()
-  fakeLocation = { href: '', reload: vi.fn() }
+  fakeLocation = { href: '' }
   vi.stubGlobal('location', fakeLocation)
   signInPage = await import('@/utils/signInPage')
 })
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  document.body.innerHTML = ''
-})
+afterEach(() => vi.unstubAllGlobals())
 
 describe('openSignInPage', () => {
   it('loads the address, and says from then on that the page is leaving', () => {
@@ -40,17 +35,15 @@ describe('openSignInPage', () => {
     expect(fakeLocation.href).toBe('/login?logged_out=1')
   })
 
-  it('leaves an empty page behind, loaded again if Back brings it from memory', () => {
-    document.body.innerHTML = '<main>Alice</main>'
-    signInPage.openSignInPage('/login?logged_out=1')
-    expect(document.body.textContent).toBe('Alice')
+  it('goes to an address settled earlier, and lets the page live again if it stays', () => {
+    signInPage.chooseSignInPage('/login?redirect=/portal')
+    expect(signInPage.isLeavingForSignIn()).toBe(true)
+    expect(fakeLocation.href).toBe('')
 
-    window.dispatchEvent(new Event('pagehide'))
-    expect(document.body.textContent).toBe('')
+    signInPage.openSignInPage()
+    expect(fakeLocation.href).toBe('/login?redirect=/portal')
 
-    window.dispatchEvent(restored(false))
-    expect(fakeLocation.reload).not.toHaveBeenCalled()
-    window.dispatchEvent(restored(true))
-    expect(fakeLocation.reload).toHaveBeenCalled()
+    signInPage.stayOnPage()
+    expect(signInPage.isLeavingForSignIn()).toBe(false)
   })
 })
