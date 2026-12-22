@@ -135,6 +135,8 @@ utilisateurs.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
+- Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
+- Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

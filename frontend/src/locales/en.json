@@ -806,6 +806,7 @@
         "series_not_found": "series not found, or several series carry that name",
         "episode_not_found": "episode missing from the new listing, or listed twice",
         "movie_not_found": "film not found, or several films carry that name",
+        "title_uncertain": "same name, but nothing proves it is the same title",
         "nothing_to_match_on": "neither a series name nor a title on record",
         "lookup_failed": "the media server did not answer for this title"
       }
@@ -5243,6 +5244,27 @@
       "daysAgo": "{n}d ago"
     },
     "detail": {
+      "viewers": {
+        "title": "Who watched this title?",
+        "seenBy": "Watched by",
+        "people": "{n} person, see the details | {n} people, see the details",
+        "startedBy": "Launched by {n} person | Launched by {n} people",
+        "legend": {
+          "movie": "“Watched”: played to the end. “Launched”: every start.",
+          "tv": "“Watched”: episodes played to the end, rewatches included. “Launched”: every start."
+        },
+        "progress": "Progress",
+        "progressUnknown": "Progress unknown",
+        "episodes": "{seen} / {available} episodes watched",
+        "episodesUnknown": "No episode watched | {n} episode watched | {n} episodes watched",
+        "seen": "Never watched to the end | Watched {n} time | Watched {n} times",
+        "imported": "{n} imported viewing, end unknown | {n} imported viewings, end unknown",
+        "launched": "Launched {n} time | Launched {n} times",
+        "watched": "Time watched: {time}",
+        "last": "Last watched: {date}",
+        "empty": "Nobody has started this title yet.",
+        "error": "The plays of this title could not be read."
+      },
       "adultReport": {
         "action": "Report as adult",
         "waiting": "Reported, waiting for review",

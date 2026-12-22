@@ -45,6 +45,11 @@ async function openTitle(page, { profile = DEFAULT_VIEWER_PROFILE, answer }) {
       at('trailer', '/api/portal/trailers/resolve', jsonResponse(null)),
       at('availability', '/api/portal/availability', jsonResponse({ results: {} })),
       at('request-status', '/api/portal/requests/batch-status', jsonResponse({ results: {} })),
+      at(
+        'viewers',
+        '/api/portal/catalog/viewers/movie/12345',
+        jsonResponse({ viewers: [], episodes_available: null }),
+      ),
       at('adult-report', REPORT_ROUTE, route => {
         sent.push(route.request().postDataJSON())
         if (answer === 'confirmed') film.is_adult = true
