@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import errno
 import os
+import shutil
 from pathlib import Path
 
 import pytest
 
 from services import media_manager
-from tests._media_helpers import files_left, write_file
+from tests._media_helpers import files_left, start_again, write_file
 from tests._media_volumes import root, two_volumes  # noqa: F401 -- fixtures
 
 pytestmark = pytest.mark.asyncio
@@ -16,31 +17,37 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.fixture
 def flushed(monkeypatch, tmp_path):
-    """The folders flushed, by name, as on Linux: Windows does not open them, a file stands for each."""
+    """The folders flushed, by name, and the answers some of them must give."""
     names: list[str] = []
-    handles: dict[int, str] = {}
-    open_, fsync = os.open, os.fsync
-    names_refused: dict[str, int] = {}
+    refused: dict[str, int] = {}
+    folders: dict[int, str] = {}
+    open_, fsync, close = os.open, os.fsync, os.close
 
     def open_folder(path, flags, *args, **options):
-        if not Path(path).is_dir():
-            return open_(path, flags, *args, **options)
-        handle = open_(tmp_path / f"folder {len(names)}", os.O_RDWR | os.O_CREAT)
-        handles[handle] = Path(path).name
+        try:
+            handle = open_(path, flags, *args, **options)
+        except PermissionError:  # Windows opens no folder: a file stands for it
+            if not Path(path).is_dir():
+                raise
+            handle = open_(tmp_path / f"folder {len(names)}", os.O_RDWR | os.O_CREAT)
+        if Path(path).is_dir():
+            folders[handle] = Path(path).name
         return handle
 
     def flush(handle):
-        name = handles.pop(handle, None)
-        if name is None:
-            names.append("a file")
-            return fsync(handle)
-        names.append(name)
-        if why := names_refused.get(name):
+        names.append(folders.get(handle, "a file"))
+        if why := refused.get(names[-1]):
             raise OSError(why, os.strerror(why))
+        fsync(handle)
+
+    def close_folder(handle):
+        folders.pop(handle, None)
+        close(handle)
 
     monkeypatch.setattr(os, "open", open_folder)
     monkeypatch.setattr(os, "fsync", flush)
-    return names, names_refused
+    monkeypatch.setattr(os, "close", close_folder)
+    return names, refused
 
 
 async def test_everything_copied_reaches_the_disk_before_the_source_goes(root, two_volumes, flushed, monkeypatch):
@@ -88,3 +95,24 @@ async def test_a_system_that_cannot_flush_a_folder_still_moves(root, two_volumes
 
     assert (await media_manager.move_file(str(movie), str(root / "Movies")))["success"] is True
     assert files_left(root) == {"Movies/Test Movie.mkv": "only copy"}
+
+
+async def test_a_disk_gone_read_only_is_cleared_at_the_next_start(root, two_volumes, flushed, monkeypatch):
+    """What an error of the disk often ends in: then nothing can be erased either."""
+    write_file(root / "Downloads" / "Test Show" / "S01" / "E01.mkv", "episode 1")
+    flushed[1]["S01"] = errno.EIO
+
+    def read_only(*_args, **_how):
+        raise OSError(errno.EROFS, "Read-only file system")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(shutil, "rmtree", read_only)
+        result = await media_manager.move_file(str(root / "Downloads" / "Test Show"), str(root / "Movies"))
+    assert result == {"error": "move_failed"}
+    assert files_left(root / "Downloads") == {"Test Show/S01/E01.mkv": "episode 1"}
+    assert len(os.listdir(root / "Movies")) == 1
+
+    start_again()
+
+    assert files_left(root) == {"Downloads/Test Show/S01/E01.mkv": "episode 1"}
+    assert os.listdir(root / "Movies") == []
