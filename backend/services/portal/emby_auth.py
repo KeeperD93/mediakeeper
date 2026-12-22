@@ -78,8 +78,8 @@ async def _imported_account(
     if len(by_id) == 1:
         return by_id[0][0], by_id[0][1]
     if by_id:
-        # A rename followed by the id sync can link two profiles to one server
-        # account: only the name typed can tell which, never a guess.
+        # A rename followed by the id sync of older versions left two profiles on one
+        # server account: only the name typed can tell which, never a guess.
         for user, profile in by_id:
             if user.username.lower() == username.lower():
                 return user, profile

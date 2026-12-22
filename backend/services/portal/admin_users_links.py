@@ -3,11 +3,13 @@
 Whoever signs in as the linked Emby user opens the account: two live members never share
 one, and a link leaves an account only on an administrator's say.
 """
+from collections import Counter
 from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.account_names import fold_account_name
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
@@ -90,17 +92,29 @@ async def release_emby_id(db: AsyncSession, emby_user_id: str, trace: dict[str, 
         )
 
 
+def _mirror(profile: UserProfile, emby_user: dict[str, Any]) -> Counter:
+    """Bring the account in line with the Emby user it is linked to: whether they are blocked
+    there, and their email when it has none. Counts what changed."""
+    changed = Counter()
+    if profile.emby_is_disabled != _is_disabled(emby_user):
+        profile.emby_is_disabled = _is_disabled(emby_user)
+        changed["disabled_synced"] += 1
+    if not profile.email and (email := email_from_emby_user(emby_user)):
+        profile.email = email
+        changed["emails_synced"] += 1
+    return changed
+
+
 async def _give(
     db: AsyncSession, profile: UserProfile, user: User, emby_user: dict[str, Any], trace: dict[str, Any],
-) -> None:
+) -> Counter:
     """Link the account to this Emby user. It may change hands: whoever came in as the
     former one is signed out, and their devices stop getting its notifications."""
     emby_user_id, previous = emby_user["Id"], profile.emby_user_id
     if not profile.avatar_url or profile.avatar_url == emby_avatar_url(previous):
         profile.avatar_url = emby_avatar_url(emby_user_id)
     profile.emby_user_id = emby_user_id
-    profile.emby_is_disabled = _is_disabled(emby_user)
-    profile.email = profile.email or email_from_emby_user(emby_user)
+    changed = _mirror(profile, emby_user)
     if previous:
         await db.execute(delete(PushSubscription).where(PushSubscription.user_id == user.id))
         # Only on an account in use: on one never let in, the date would have the sign-in
@@ -114,6 +128,7 @@ async def _give(
         },
         commit=False, **trace,
     )
+    return changed
 
 
 async def _link_chosen(
@@ -159,3 +174,74 @@ async def link_emby_accounts(
             refused.append({"profile_id": profile_id, "error": error})
     await db.commit()
     return {"ok": True, "linked": len(links) - len(refused), "refused": refused}
+
+
+def _to_settle(
+    profile: UserProfile, user: User, namesake: dict[str, Any], linked: dict[str, Any] | None,
+    holder: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """A link the sync leaves to the administrator, with what they need to judge it."""
+    return {
+        "profile_id": profile.id,
+        "username": user.username,
+        "emby_user_id": namesake["Id"],
+        "emby_username": namesake["Name"],
+        # Today's link: gone from the media server, or leading to this other user.
+        "gone": bool(profile.emby_user_id and not linked),
+        "linked_to": linked["Name"] if linked else None,
+        "holder": holder,
+    }
+
+
+async def sync_emby_links(
+    db: AsyncSession, *, admin_user_id: int | None, ip: str | None = None, user_agent: str | None = None,
+) -> dict[str, Any]:
+    """Match every member with their Emby user. A local account serves administration only: it
+    is left out even when an Emby user bears its name.
+
+    An empty link is filled by name. One already there never changes here: when it leads
+    nowhere any more, or to someone who no longer bears the member's name, the Emby user who
+    does is reported under ``changes`` (``link_emby_accounts`` makes the ones chosen)."""
+    emby_users = await _emby_users(db)
+    if not emby_users:
+        return {"error": ERR_NO_EMBY_USERS}
+    erased = await load_erased_identities(db)
+    by_name = {
+        fold_account_name(emby_user["Name"]): emby_user for emby_user in emby_users.values()
+        if not is_erased(erased, emby_user["Id"], emby_user["Name"])
+    }
+    holders = await _holders(db)
+    trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
+    counts: Counter = Counter()
+    changes = []
+    members = await db.execute(
+        select(UserProfile, User)
+        .join(User, User.id == UserProfile.user_id)
+        .where(UserProfile.source != SOURCE_LOCAL, UserProfile.deleted_at.is_(None))
+        .order_by(User.username)
+    )
+    for profile, user in members.all():
+        linked = emby_users.get(profile.emby_user_id)
+        namesake = by_name.get(fold_account_name(user.username))
+        holder = holders.get(namesake["Id"]) if namesake else None
+        if linked:
+            mirrored = _mirror(profile, linked)
+            counts.update(mirrored)
+            counts["updated" if mirrored else "already_linked"] += 1
+            if namesake and namesake is not linked and not (holder and holder["live"]):
+                changes.append(_to_settle(profile, user, namesake, linked, holder))
+        elif not namesake:
+            counts["unmatched"] += 1
+        elif profile.emby_user_id or holder:
+            changes.append(_to_settle(profile, user, namesake, linked, holder))
+        else:
+            counts.update(await _give(db, profile, user, namesake, trace))
+            counts["updated"] += 1
+            holders[namesake["Id"]] = {"profile_id": profile.id, "username": user.username, "live": user.is_active}
+    await db.commit()
+    return {
+        "ok": True,
+        **{key: counts[key] for key in ("updated", "already_linked", "unmatched", "disabled_synced", "emails_synced")},
+        "total_emby": len(emby_users),
+        "changes": changes,
+    }

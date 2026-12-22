@@ -1,9 +1,9 @@
 """Two live profiles on one Emby account: each earns on their own plays, and each
 counts as somebody else.
 
-A rename on the media server followed by "Sync Emby IDs" can leave two MediaKeeper
-profiles holding the same ``emby_user_id``. ``played_by`` then tells their rows apart
-by the name the row carries, and these tests pin both sides of that line:
+A rename on the media server followed by the "Sync Emby IDs" of older versions left two
+MediaKeeper profiles holding the same ``emby_user_id``. ``played_by`` tells their rows
+apart by the name the row carries, and these tests pin both sides of that line:
 
 * the hours of the neighbour never count toward the observed player's own trophies
   (the all-nighter, the no-life, the king of the month, the correction tool),

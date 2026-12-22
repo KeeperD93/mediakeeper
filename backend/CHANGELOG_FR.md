@@ -107,6 +107,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.
+- Utilisateurs — « Synchroniser les ID Emby » montre les liens à changer et attend votre accord.
 - Utilisateurs — fenêtres sur téléphone : croix plus grande, ligne touchée qui ne reste plus éclairée.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.

@@ -133,8 +133,8 @@ async def test_login_does_not_clobber_existing_email(db_session):
 
 
 @pytest.mark.asyncio
-async def test_backfill_pass_fills_email(db_session):
-    from services.portal.admin_users_emby import backfill_emby_user_ids
+async def test_the_id_sync_fills_email(db_session):
+    from services.portal.admin_users_links import sync_emby_links
 
     _user, profile = await _seed_emby_profile(db_session, username="Erin")
 
@@ -143,10 +143,10 @@ async def test_backfill_pass_fills_email(db_session):
         "Policy": {"IsDisabled": False},
     }]
     with patch(
-        "services.portal.admin_users_emby.list_emby_users",
+        "services.portal.admin_users_links.list_emby_users",
         new=AsyncMock(return_value=emby_users),
     ):
-        res = await backfill_emby_user_ids(db_session)
+        res = await sync_emby_links(db_session, admin_user_id=None)
     assert res.get("ok")
     assert res.get("emails_synced") == 1
     await db_session.refresh(profile)

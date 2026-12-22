@@ -1,82 +1,231 @@
-"""The "Sync Emby ids" action links Emby profiles by name and leaves local accounts alone."""
-from unittest.mock import AsyncMock, patch
+"""The "Sync Emby ids" action fills the empty links of the members, and only reports the ones
+it would have to change: whoever holds the link enters the account."""
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
 
+from core.security import create_access_token
+from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.admin_users_emby import backfill_emby_user_ids
+from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
+from services.portal.gdpr_erased import _identity_keys
 from services.portal.xp import account_earns
+from services.settings import set_setting
 
-EMBY_USERS = [
-    {"Id": "emby-12345", "Name": "admin", "ConnectUserName": "admin@example.com", "Policy": {"IsDisabled": True}},
-    {"Id": "emby-67890", "Name": "alice", "ConnectUserName": "alice@example.com", "Policy": {"IsDisabled": False}},
-]
+pytestmark = pytest.mark.asyncio
+
+ALICE = {"Id": "emby-67890", "Name": "alice", "ConnectUserName": "alice@example.com", "Policy": {"IsDisabled": False}}
+ADMIN = {"Id": "emby-12345", "Name": "admin", "ConnectUserName": "admin@example.com", "Policy": {"IsDisabled": True}}
 
 
-async def _profile(db, name: str, *, source: str, emby_user_id: str | None = None) -> int:
+@pytest.fixture
+def emby(monkeypatch):
+    """Sets what the media server lists."""
+    def lists(*users: dict) -> None:
+        monkeypatch.setattr(
+            "services.portal.admin_users_links.list_emby_users", AsyncMock(return_value=list(users)),
+        )
+    return lists
+
+
+async def _member(db, name: str, emby_user_id: str | None = None, *, source: str = "emby", **profile) -> UserProfile:
     user = User(username=name, hashed_password="x", is_active=True, must_change_password=False)
     db.add(user)
     await db.flush()
-    db.add(UserProfile(
+    created = UserProfile(
         user_id=user.id, display_name=name, role="viewer", account_active=True, source=source,
-        emby_user_id=emby_user_id,
-    ))
+        emby_user_id=emby_user_id, **profile,
+    )
+    db.add(created)
     await db.commit()
-    return user.id
+    return created
 
 
-async def _link(db, user_id: int) -> tuple:
+async def _sync(db) -> dict:
+    result = await sync_emby_links(db, admin_user_id=1)
     db.expire_all()
-    return (await db.execute(
-        select(UserProfile.source, UserProfile.emby_user_id, UserProfile.emby_is_disabled, UserProfile.email)
-        .where(UserProfile.user_id == user_id)
-    )).one()
+    return result
 
 
-@pytest.mark.asyncio
-async def test_a_local_account_bearing_an_emby_name_is_never_linked(db_session):
-    admin = await _profile(db_session, "Admin", source="local")
-    alice = await _profile(db_session, "alice", source="emby")
-
-    with patch("services.portal.admin_users_emby.list_emby_users", new=AsyncMock(return_value=EMBY_USERS)):
-        result = await backfill_emby_user_ids(db_session)
-
-    assert (result["updated"], result["already_linked"], result["unmatched"]) == (1, 0, 0)
-    assert tuple(await _link(db_session, admin)) == ("local", None, None, None)
-    assert await account_earns(db_session, admin) is False
-    assert tuple(await _link(db_session, alice)) == ("emby", "emby-67890", False, "alice@example.com")
-    assert await account_earns(db_session, alice) is True
+async def _links(db) -> dict[str, str | None]:
+    rows = await db.execute(select(User.username, UserProfile.emby_user_id).join(User, User.id == UserProfile.user_id))
+    return dict(rows.tuples().all())
 
 
-@pytest.mark.asyncio
-async def test_a_profile_nobody_uses_does_not_block_the_real_one(db_session):
-    # Emby reinstalled, the account first named Alice2: the collector made a profile for it.
-    alice = await _profile(db_session, "Alice", source="emby", emby_user_id="emby-old")
-    await _profile(db_session, "Alice2", source="emby", emby_user_id="emby-new")
-    emby = [{"Id": "emby-new", "Name": "Alice", "Policy": {}}]
-
-    with patch("services.portal.admin_users_emby.list_emby_users", new=AsyncMock(return_value=emby)):
-        result = await backfill_emby_user_ids(db_session)
-
-    assert (result["updated"], result["unmatched"]) == (1, 1)
-    assert (await _link(db_session, alice)).emby_user_id == "emby-new"
-
-
-@pytest.mark.asyncio
-async def test_a_profile_keeps_syncing_with_its_own_id_or_a_free_one(db_session):
-    # The profile's own id stays usable, and Emby reinstalled gives a new id nobody holds.
-    alice = await _profile(db_session, "alice", source="emby", emby_user_id="emby-67890")
-    bob = await _profile(db_session, "bob", source="emby", emby_user_id="emby-old")
-    emby = [
-        {"Id": "emby-67890", "Name": "alice", "Policy": {"IsDisabled": False}},
-        {"Id": "emby-new", "Name": "bob", "Policy": {"IsDisabled": False}},
+def _shown(result: dict) -> list[tuple]:
+    return [
+        (row["username"], row["emby_user_id"], row["gone"], row["linked_to"], row["holder"] and row["holder"]["username"])
+        for row in result["changes"]
     ]
 
-    with patch("services.portal.admin_users_emby.list_emby_users", new=AsyncMock(return_value=emby)):
-        result = await backfill_emby_user_ids(db_session)
 
-    assert result["unmatched"] == 0
-    assert (await _link(db_session, alice)).emby_user_id == "emby-67890"
-    assert (await _link(db_session, bob)).emby_user_id == "emby-new"
+async def test_a_local_account_bearing_an_emby_name_is_never_linked(db_session, emby):
+    admin = await _member(db_session, "Admin", source="local")
+    alice = await _member(db_session, "alice")
+    admin_id, alice_id = admin.user_id, alice.user_id
+    emby(ADMIN, ALICE)
+
+    result = await _sync(db_session)
+
+    assert (result["updated"], result["already_linked"], result["unmatched"], result["changes"]) == (1, 0, 0, [])
+    assert await _links(db_session) == {"Admin": None, "alice": "emby-67890"}
+    assert await account_earns(db_session, admin_id) is False
+    assert await account_earns(db_session, alice_id) is True
+
+
+async def test_an_empty_link_is_filled_and_leaves_a_trace(db_session, emby):
+    alice = await _member(db_session, "Alice")
+    user_id = alice.user_id
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    assert (result["updated"], result["emails_synced"], result["disabled_synced"]) == (1, 1, 1)
+    await db_session.refresh(alice)
+    assert (alice.emby_user_id, alice.emby_is_disabled, alice.email) == ("emby-67890", False, "alice@example.com")
+    trail = (await db_session.execute(select(AdminAuditLog))).scalar_one()
+    assert (trail.target_user_id, trail.admin_user_id, trail.action) == (user_id, 1, "user.emby_link_changed")
+
+
+@pytest.mark.parametrize(("login", "emby_name"), [("\u00c9lodie", " e\u0301lodie"), ("E\u0301lodie", "\u00e9lodie")])
+async def test_a_name_is_matched_whatever_its_accents_are_made_of(db_session, emby, login, emby_name):
+    """The import takes the two spellings for one name: the sync must find the same member."""
+    await _member(db_session, login)
+    emby({"Id": "emby-elodie", "Name": emby_name})
+
+    assert (await _sync(db_session))["updated"] == 1
+    assert await _links(db_session) == {login: "emby-elodie"}
+
+
+async def test_after_a_reinstall_every_link_waits_for_the_administrator(db_session, emby):
+    for name in ("alice", "bob"):
+        await _member(db_session, name, f"former-{name}")
+    emby(ALICE, {"Id": "emby-bob", "Name": "Bob"})
+
+    result = await _sync(db_session)
+
+    assert _shown(result) == [("alice", "emby-67890", True, None, None), ("bob", "emby-bob", True, None, None)]
+    assert (result["updated"], result["already_linked"], result["unmatched"]) == (0, 0, 0)
+    assert await _links(db_session) == {"alice": "former-alice", "bob": "former-bob"}
+    assert (await db_session.scalars(select(AdminAuditLog))).all() == []
+
+    chosen = [(row["profile_id"], row["emby_user_id"]) for row in result["changes"]]
+    assert (await link_emby_accounts(db_session, chosen, admin_user_id=1))["linked"] == 2
+    db_session.expire_all()
+    assert await _links(db_session) == {"alice": "emby-67890", "bob": "emby-bob"}
+    assert (await _sync(db_session))["changes"] == []
+
+
+async def test_a_name_given_to_somebody_else_changes_nobody(db_session, emby):
+    """Bob is now called Alice on the media server, and a newcomer is called Bob."""
+    await _member(db_session, "Alice", "emby-alice-gone")
+    await _member(db_session, "Bob", "emby-bob")
+    emby({"Id": "emby-bob", "Name": "Alice"}, {"Id": "emby-newcomer", "Name": "Bob"})
+
+    result = await _sync(db_session)
+
+    assert await _links(db_session) == {"Alice": "emby-alice-gone", "Bob": "emby-bob"}
+    assert _shown(result) == [
+        ("Alice", "emby-bob", True, None, "Bob"), ("Bob", "emby-newcomer", False, "Alice", None),
+    ]
+    assert [row["holder"] and row["holder"]["live"] for row in result["changes"]] == [True, None]
+
+
+async def test_a_member_renamed_on_emby_keeps_their_link_in_line(db_session, emby):
+    alice = await _member(db_session, "alice", "emby-67890", email="kept@example.com")
+    emby({**ALICE, "Name": "Alicia", "Policy": {"IsDisabled": True}})
+
+    result = await _sync(db_session)
+
+    assert (result["updated"], result["unmatched"], result["changes"]) == (1, 0, [])
+    await db_session.refresh(alice)
+    assert (alice.emby_is_disabled, alice.email) == (True, "kept@example.com")
+    assert (await _sync(db_session))["already_linked"] == 1
+
+
+async def test_nothing_is_copied_from_a_namesake_the_account_is_not_linked_to(db_session, emby):
+    alice = await _member(db_session, "alice", "emby-own")
+    emby({"Id": "emby-own", "Name": "Alicia", "Policy": {"IsDisabled": False}}, {**ALICE, "Policy": {"IsDisabled": True}})
+
+    await _sync(db_session)
+
+    await db_session.refresh(alice)
+    assert (alice.emby_user_id, alice.emby_is_disabled, alice.email) == ("emby-own", False, None)
+
+
+async def test_a_name_two_members_answer_to_is_not_brought_up_when_both_links_work(db_session, emby):
+    await _member(db_session, "alice", "emby-own")
+    await _member(db_session, "bob", "emby-67890")
+    emby({"Id": "emby-own", "Name": "Alicia"}, ALICE)
+
+    assert (await _sync(db_session))["changes"] == []
+
+
+async def test_an_empty_link_never_takes_an_emby_user_from_another_account(db_session, emby):
+    await _member(db_session, "alice")
+    left = await _member(db_session, "old-alice", "emby-67890")
+    (await db_session.get(User, left.user_id)).is_active = False
+    await db_session.commit()
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    assert _shown(result) == [("alice", "emby-67890", False, None, "old-alice")]
+    assert result["changes"][0]["holder"]["live"] is False
+    assert await _links(db_session) == {"alice": None, "old-alice": "emby-67890"}
+
+
+@pytest.mark.parametrize("link", [None, "emby-gone"])
+async def test_someone_erased_at_their_request_is_neither_linked_nor_offered(db_session, emby, link):
+    """Renamed on the media server like a member since."""
+    await _member(db_session, "alice", link)
+    for key in _identity_keys("emby-67890", None):
+        await set_setting(db_session, key, "1")
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    assert (result["unmatched"], result["changes"]) == (1, [])
+    assert await _links(db_session) == {"alice": link}
+
+
+async def test_a_deleted_account_is_left_alone(db_session, emby):
+    await _member(db_session, "alice", deleted_at=datetime.now(UTC))
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    assert (result["updated"], result["unmatched"], result["changes"]) == (0, 0, [])
+    assert await _links(db_session) == {"alice": None}
+
+
+async def test_two_accounts_a_capital_apart_do_not_share_the_one_they_both_match(db_session, emby):
+    await _member(db_session, "Alice")
+    await _member(db_session, "alice")
+    emby(ALICE)
+
+    result = await _sync(db_session)
+
+    assert sorted((await _links(db_session)).values(), key=str) == [None, "emby-67890"]
+    assert result["changes"][0]["holder"]["live"] is True
+
+
+async def test_the_route_signs_the_trail_with_the_administrator(client, admin_user, db_session, emby):
+    await _member(db_session, "alice")
+    emby(ALICE)
+    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+
+    resp = await client.post("/api/portal/admin/users/emby/sync-ids")
+
+    assert (resp.status_code, resp.json()["updated"], resp.json()["changes"]) == (200, 1, [])
+    assert (await db_session.scalars(select(AdminAuditLog.admin_user_id))).one() == admin_user.id
+
+
+async def test_no_answer_from_the_media_server_changes_nothing(db_session, emby):
+    await _member(db_session, "alice", "emby-67890")
+    emby()
+
+    assert await _sync(db_session) == {"error": "no_source"}

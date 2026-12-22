@@ -99,6 +99,13 @@
     <RuEmbyImportOverlay :open="importOpen" @close="importOpen = false" @imported="onImported" />
 
     <RuLocalCreateModal :open="createOpen" @close="createOpen = false" @created="onCreated" />
+
+    <RuEmbyChangesModal
+      :changes="linkChanges"
+      :busy="syncing"
+      @close="linkChanges = []"
+      @apply="applyLinkChanges"
+    />
   </div>
 </template>
 
@@ -111,6 +118,7 @@ import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
 import { usePortalAdminUsers } from '@/composables/portal/usePortalAdminUsers'
+import { useEmbyLinkSync } from '@/composables/portal/useEmbyLinkSync'
 import { downloadJsonFile } from '@/composables/portal/useFileDownload'
 import {
   BULK_ACTION,
@@ -126,6 +134,7 @@ import RuUsersCards from './RuUsersCards.vue'
 import RuBulkBar from './RuBulkBar.vue'
 import RuUserDrawer from './RuUserDrawer.vue'
 import RuEmbyImportOverlay from './RuEmbyImportOverlay.vue'
+import RuEmbyChangesModal from './RuEmbyChangesModal.vue'
 import RuLocalCreateModal from './RuLocalCreateModal.vue'
 import RuStatsBanner from './RuStatsBanner.vue'
 
@@ -136,6 +145,12 @@ const { t } = useI18n()
 const { showToast } = useToast()
 const confirm = useConfirm()
 const api = usePortalAdminUsers()
+const {
+  syncing,
+  changes: linkChanges,
+  sync: onSyncEmbyIds,
+  apply: applyLinkChanges,
+} = useEmbyLinkSync(reload)
 
 const filters = reactive({
   search: '',
@@ -161,7 +176,6 @@ const selectedIds = ref([])
 const drawerProfileId = ref(null)
 const importOpen = ref(false)
 const createOpen = ref(false)
-const syncing = ref(false)
 const stats = ref(null)
 const tagOptions = ref([])
 
@@ -283,29 +297,6 @@ function openImport() {
 }
 function openCreate() {
   createOpen.value = true
-}
-
-async function onSyncEmbyIds() {
-  syncing.value = true
-  try {
-    const res = await api.syncEmbyIds()
-    if (res?.error) {
-      showToast(t(`requestsAdmin.users.errors.${res.error}`, t('common.error')), TOAST_TYPE.ERR)
-      return
-    }
-    showToast(
-      t('requestsAdmin.users.toasts.embyIdsSynced', {
-        updated: res?.updated || 0,
-        already: res?.already_linked || 0,
-        unmatched: res?.unmatched || 0,
-        emails: res?.emails_synced || 0,
-      }),
-      TOAST_TYPE.OK,
-    )
-    await reload()
-  } finally {
-    syncing.value = false
-  }
 }
 
 async function onBulkAction({ action, payload = null }) {

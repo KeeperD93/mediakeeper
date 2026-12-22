@@ -2501,6 +2501,8 @@
         "bulkNoChange": "No changes applied",
         "embyIdsSynced": "{updated} account(s) linked to Emby, {already} already up-to-date, {unmatched} unmatched, {emails} email(s) retrieved",
         "embyLinked": "Account linked to Emby",
+        "embyChangesDone": "{linked} account(s) linked to Emby",
+        "embyChangesPartly": "{linked} account(s) linked to Emby, {refused} refused: run the sync again",
         "forceLogoutDone": "Sessions invalidated",
         "displayNameResetDone": "Display name reset scheduled"
       },
@@ -2769,6 +2771,17 @@
         "opens": "Whoever uses this Emby account will enter this account, and what they watch will count here.",
         "signsOut": "Devices signed in to this account will be signed out and stop getting its notifications.",
         "releases": "{name} will lose this link."
+      },
+      "embyChanges": {
+        "title": "Emby links to check",
+        "intro": "These members are not linked to the Emby account that bears their name. Link them only if it really is the same person.",
+        "effect": "A member whose link is replaced is signed out of their devices, which stop getting their notifications.",
+        "gone": "Their former Emby account no longer exists.",
+        "linkedTo": "Linked today to “{emby}”, still on Emby.",
+        "none": "No link today.",
+        "held": "The Emby account “{emby}” is already linked to {name}.",
+        "releases": "The Emby account “{emby}” is linked to {name}, who no longer uses it and will lose this link.",
+        "apply": "Link ({count})"
       },
       "drawerLocal": {
         "title": "New administration account",

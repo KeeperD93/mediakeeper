@@ -2501,6 +2501,8 @@
         "bulkNoChange": "Aucune modification appliquée",
         "embyIdsSynced": "{updated} compte(s) liés à Emby, {already} déjà à jour, {unmatched} non trouvés, {emails} email(s) récupéré(s)",
         "embyLinked": "Compte relié à Emby",
+        "embyChangesDone": "{linked} compte(s) relié(s) à Emby",
+        "embyChangesPartly": "{linked} compte(s) relié(s) à Emby, {refused} refusé(s) : relancez la synchronisation",
         "forceLogoutDone": "Sessions invalidées",
         "displayNameResetDone": "Reset du pseudo programmé"
       },
@@ -2769,6 +2771,17 @@
         "opens": "La personne qui utilise ce compte Emby entrera dans ce compte, et ses lectures y compteront.",
         "signsOut": "Les appareils connectés à ce compte seront déconnectés et ne recevront plus ses notifications.",
         "releases": "{name} perdra ce lien."
+      },
+      "embyChanges": {
+        "title": "Liens Emby à vérifier",
+        "intro": "Ces membres ne sont pas reliés au compte Emby qui porte leur nom. Reliez-les seulement s'il s'agit bien de la même personne.",
+        "effect": "Un membre dont le lien est remplacé est déconnecté de ses appareils, qui ne reçoivent plus ses notifications.",
+        "gone": "Son ancien compte Emby n'existe plus.",
+        "linkedTo": "Relié aujourd'hui à « {emby} », toujours présent sur Emby.",
+        "none": "Aucun lien aujourd'hui.",
+        "held": "Le compte Emby « {emby} » est déjà relié à {name}.",
+        "releases": "Le compte Emby « {emby} » est relié à {name}, qui ne s'en sert plus et perdra ce lien.",
+        "apply": "Relier ({count})"
       },
       "drawerLocal": {
         "title": "Nouveau compte d'administration",
