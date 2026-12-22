@@ -50,10 +50,10 @@ _CHOICE_BEHIND: Final[dict[str, str]] = {
 
 
 async def _unread(
-    db: AsyncSession, user_id: int, since: datetime,
+    db: AsyncSession, user_id: int, since: datetime, choices: dict | None,
 ) -> tuple[dict[str, int], set[str]]:
     """How many lines wait on the bell, by family as the settings list them, and the kinds
-    of those written since ``since``."""
+    of those written since ``since``. Less those their reader turned off meanwhile."""
     rows = (await db.execute(
         select(
             MKNotification.type, func.count(MKNotification.id), func.max(MKNotification.created_at),
@@ -62,7 +62,10 @@ async def _unread(
         .group_by(MKNotification.type)
     )).all()
     # A kind the settings do not list has no family to go by: the bell alone tells it.
-    rows = [row for row in rows if row.type in SITUATIONS]
+    rows = [
+        row for row in rows if (situation := SITUATIONS.get(row.type))
+        and (situation.mandatory or allows(row.type, choices))
+    ]
     counted: Counter[str] = Counter()
     for kind, count, _ in rows:
         counted[SITUATIONS[kind].family] += count
@@ -75,13 +78,13 @@ async def _write(
 ) -> dict[str, str] | None:
     """This member's summary, or ``None`` when nothing is new: no line of the bell came
     since the last one, still unread and not told on the phone at once."""
-    unread, fresh = await _unread(db, user_id, since)
-    if not fresh - CROSSING:
-        return None
-    profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
     choices = await db.scalar(
         select(UserNotificationSettings.situations).where(UserNotificationSettings.user_id == user_id)
     )
+    unread, fresh = await _unread(db, user_id, since, choices)
+    if not fresh - CROSSING:
+        return None
+    profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
     told = await headlines(
         db, profile, now=now, zone=zone, since=since, news_limit=None, for_you_limit=None,
     )

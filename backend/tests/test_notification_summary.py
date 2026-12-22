@@ -12,7 +12,9 @@ from constants.notifications import (
     FAMILY_ORDER,
     NOTIF_CHAT_MENTION,
     NOTIF_EVENT_MODIFIED,
+    NOTIF_LEVEL_UP,
     NOTIF_MAINTENANCE_STARTED,
+    NOTIF_NEWS_PUBLISHED,
     NOTIF_PORTAL_VERSION,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_TICKET_REPLIED,
@@ -192,6 +194,22 @@ async def test_what_a_member_turned_off_does_not_come_back_through_it(bench, ali
     assert bench.bodies[0].split("\n") == [
         "Une de vos demandes est acceptée", "Non lues dans la cloche : le chat (1)",
     ]
+
+
+async def test_nor_do_the_lines_written_before_it_was_turned_off(bench, alice):
+    await bench.tell(alice, NOTIF_LEVEL_UP, {"level": 3})
+    await bench.tell(alice, NOTIF_PORTAL_VERSION, {"version": "1.2.3"})
+    row = await bench.db.scalar(select(UserNotificationSettings))
+    row.situations = {NOTIF_LEVEL_UP: False, NOTIF_PORTAL_VERSION: False, NOTIF_NEWS_PUBLISHED: False}
+    await bench.db.commit()
+    bench.now = january(15, 9)
+    assert await bench.summaries() == 0
+
+    # Nobody can turn the news off, whatever their row holds.
+    await bench.tell(alice, NOTIF_NEWS_PUBLISHED, {"title": "Test news", "count": 1})
+    bench.now = january(16, 9)
+    assert await bench.summaries() == 1
+    assert bench.bodies == ["Non lues dans la cloche : le serveur (1)"]
 
 
 async def test_turned_back_on_after_months_it_does_not_tell_them(bench, alice):
