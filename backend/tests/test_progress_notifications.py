@@ -189,7 +189,10 @@ async def test_a_boost_that_just_opened_is_announced_to_the_players(db_session):
     for player in (alice, bob):
         rows = await _bell(db_session, player.id, NOTIF_XP_BOOST_STARTED)
         assert len(rows) == 1
-        assert rows[0].payload == {"name": "Test Boost", "multiplier": 2.0}
+        payload = dict(rows[0].payload)
+        # A phone that wakes up after the end is not told a boost is running.
+        assert datetime.fromisoformat(payload.pop("ends_at")) > datetime.now(timezone.utc)
+        assert payload == {"name": "Test Boost", "multiplier": 2.0}
 
 
 @pytest.mark.asyncio
@@ -427,7 +430,10 @@ async def test_a_run_of_days_at_stake_is_told_in_the_evening(db_session):
 
     rows = await _bell(db_session, player.id, NOTIF_STREAK_AT_RISK)
     assert len(rows) == 1
-    assert rows[0].payload == {"days": 3}
+    assert rows[0].payload["days"] == 3
+    left = datetime.fromisoformat(rows[0].payload["until"]) - datetime.now(timezone.utc)
+    # Until midnight, on the clock of the instance: the run is over then.
+    assert timedelta(0) < left <= timedelta(hours=3)
 
 
 @pytest.mark.asyncio

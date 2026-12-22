@@ -5,7 +5,7 @@ runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +20,7 @@ from constants.notifications import (
     NOTIF_STREAK_AT_RISK,
     NOTIF_XP_BOOST_STARTED,
 )
+from core.datetimes import assume_utc
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
@@ -120,7 +121,11 @@ async def announce_started_boosts(db: AsyncSession) -> int:
                 db,
                 members,
                 NOTIF_XP_BOOST_STARTED,
-                {"name": boost.name, "multiplier": boost.multiplier},
+                {
+                    "name": boost.name,
+                    "multiplier": boost.multiplier,
+                    "ends_at": assume_utc(boost.ends_at).isoformat(),
+                },
             )
         # Marked even when nobody could be told: the window is open, and the
         # boost stops being news whether or not anybody was there to hear it.
@@ -221,6 +226,7 @@ async def warn_streaks_about_to_break(db: AsyncSession) -> int:
         return 0
     today = now_local.date()
     since = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    midnight = since + timedelta(days=1)
     excluded = await get_exclusion_filters(db)
     paused = await load_paused_days(db)
 
@@ -237,7 +243,8 @@ async def warn_streaks_about_to_break(db: AsyncSession) -> int:
             continue
         if await notifs.told_since(db, user_id, NOTIF_STREAK_AT_RISK, since):
             continue
-        if await notifs.create(db, user_id, NOTIF_STREAK_AT_RISK, {"days": run}):
+        payload = {"days": run, "until": midnight.isoformat()}
+        if await notifs.create(db, user_id, NOTIF_STREAK_AT_RISK, payload):
             told += 1
     if told:
         await db.commit()

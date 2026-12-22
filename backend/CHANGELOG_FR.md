@@ -26,6 +26,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Maintenance — l'activer prévient les membres, une seule fois.
 - Modération — traiter un signalement (bug, suggestion, message du chat) prévient son auteur.
 - Cloche du portail — administrateurs prévenus : demande à valider, doublon, problème de Santé, compte expiré.
+- Téléphone — administrateurs prévenus d'une demande à valider et d'un problème de Santé.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

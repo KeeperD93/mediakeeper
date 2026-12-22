@@ -26,6 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Maintenance — turning it on tells the members, once.
 - Moderation — handling a report (bug, suggestion, chat message) tells its author.
 - Portal bell — administrators are told: a request to settle, a duplicate, a Health problem, an expired account.
+- Phone — administrators are told of a request to settle and of a Health problem.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

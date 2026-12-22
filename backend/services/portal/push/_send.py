@@ -47,6 +47,9 @@ def _serialize(payload: dict) -> bytes:
 
 
 def _headers(endpoint: str, keys: VapidKeys, expires_in: int | None) -> dict[str, str]:
+    # Normal urgency lets a sleeping phone take the message when it next wakes
+    # up. One that would be dropped before the usual wait is over cannot wait.
+    hurried = expires_in is not None and expires_in < PUSH_TTL_SECONDS
     return {
         "Authorization": vapid_authorization(
             endpoint,
@@ -56,10 +59,8 @@ def _headers(endpoint: str, keys: VapidKeys, expires_in: int | None) -> dict[str
         ),
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        "TTL": str(expires_in or PUSH_TTL_SECONDS),
-        # Normal urgency lets a sleeping phone take the message when it next
-        # wakes up. One that expires cannot wait for that.
-        "Urgency": "high" if expires_in else "normal",
+        "TTL": str(expires_in if hurried else PUSH_TTL_SECONDS),
+        "Urgency": "high" if hurried else "normal",
     }
 
 
@@ -76,7 +77,7 @@ async def send_to_device(
     :mod:`constants.push`.
 
     ``expires_in`` is for a message that means nothing past that many seconds:
-    the push service drops it then, and hurries until then.
+    under a day, the push service drops it then, and hurries until then.
 
     No answer of a push service, and no key a browser handed over, raises here:
     the caller gets an outcome to act on. A broken instance key does raise, that

@@ -26,7 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
 - Settings — Notifications tab: turn them on per device, send a test, list the devices.
-- Notifications — a request that became available now reaches your phone too, portal closed.
+- Notifications — on your phone too, portal closed: requests, progress, library, account, server, chat.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 

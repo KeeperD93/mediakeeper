@@ -118,6 +118,16 @@ async def test_a_message_that_expires_is_dropped_then_and_hurried_until_then(dev
 
 
 @pytest.mark.asyncio
+async def test_a_message_good_for_more_than_a_day_waits_like_any_other(device_key, keys):
+    _, captured = await _send(
+        [_FakeResponse(201)], device_key=device_key, keys=keys, expires_in=7 * 86400
+    )
+
+    assert captured[0]["headers"]["TTL"] == "86400"
+    assert captured[0]["headers"]["Urgency"] == "normal"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("status", [200, 202])
 async def test_the_other_accepting_answers_also_count_as_sent(status, device_key, keys):
     outcome, _captured = await _send([_FakeResponse(status)], device_key=device_key, keys=keys)

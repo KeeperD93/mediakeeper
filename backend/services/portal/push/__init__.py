@@ -1,8 +1,9 @@
 """Push delivery — the instance's keys, the encryption, the rows, and one send.
 
 Modules group the chain by responsibility: ``_crypto`` holds the two standards,
-``_keys`` the instance's pair, ``_store`` the rows, ``_messages`` the wordings,
-``_send`` the request itself, ``_dispatch`` the bell's own graft point.
+``_keys`` the instance's pair, ``_store`` the rows, ``_wordings`` what is said,
+``_messages`` one message made from it, ``_send`` the request itself,
+``_dispatch`` the bell's own graft point.
 """
 from services.portal.push._crypto import (
     InvalidSubscription,
