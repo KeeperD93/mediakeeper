@@ -138,6 +138,11 @@ def test_no_letter_of_the_table_disguises_a_reserved_name():
     "\u0639\u0645\u0631123",  # Omar and digits
     "\u0930\u093e\u0939\u0941\u0932",  # Rahul, in Hindi
     "\u13e3\u13b3\u13a9",  # Tsalagi, in Cherokee
+    "Sa\u03b5id", "Dda \u03a3mer", "Mez\u03b3an", "Ta\u03b5rabt",  # Kabyle, with Greek letters
+    "\uc720\ub098\u3061\u3083\u3093",  # Yuna-chan: Korean and Japanese
+    "\u0394elta", "\u03a9mega", "\u00b5seb",  # Greek letters like no Latin one, the micro sign
+    "\u10e6Zo\u00e9\u10e6", "Zo\u00e9\u03df", "\u0950Zo\u00e9", "\u0b13Zo\u00e9\u0b13",  # signs of other scripts
+    "Zo\u00e9" + chr(0x1065A), chr(0x131A9) + "Zo\u00e9" + chr(0x131AA),
     "\u0141ukasz", "\u0110\u1ee9cAnh", "\u00d8yvind", "Bob\u30c4",
 ])
 def test_names_of_real_people_stay_free(name):
@@ -152,6 +157,9 @@ def test_names_of_real_people_stay_free(name):
     IVAN_PRO,
     "Bob " + chr(0x054D) + "arah",  # the second word alone
     chr(0xFF21) + chr(0x043B) + chr(0x0438),  # a full-width Latin A before Cyrillic
+    chr(0x0410) + chr(0x03BB) + chr(0x03B9) + chr(0x03BA) + chr(0x03B7),  # Cyrillic A, then Greek
+    chr(0xA4EE) + "lice",  # Lisu
+    "Ali" + chr(0x13DF) + "e",  # Cherokee
 ])
 async def test_a_word_in_two_alphabets_is_refused_by_the_check_and_the_save(client, db_session, name):
     await _login(client, db_session, username="carol", display_name="Carol")

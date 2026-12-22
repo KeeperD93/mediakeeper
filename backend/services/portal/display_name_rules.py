@@ -57,13 +57,16 @@ _RESERVED_RUN = re.compile("|".join((
 # Spaces narrower than the one between two words: six-per-em, punctuation, thin, hair,
 # narrow no-break and mathematical.
 _THIN_SPACES = str.maketrans("", "", "\u2006\u2008\u2009\u200a\u202f\u205f")
-# Scripts one word may hold together: Latin letters beside Chinese, Japanese or Korean
-# (UTS 39, « highly restrictive »). The last two names are signs of Japanese writing.
-_WRITTEN_TOGETHER = (
-    frozenset({"LATIN", "CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC", "MASU"}),
-    frozenset({"LATIN", "CJK", "BOPOMOFO"}),
-    frozenset({"LATIN", "CJK", "HANGUL"}),
-)
+# Alphabets whose letters pass for one another: a word in two of them can wear a name it
+# is not. A Chinese character or a Georgian heart beside a Latin name fools nobody.
+_PASSING_FOR_LATIN = frozenset({"LATIN", "CYRILLIC", "GREEK", "COPTIC", "ARMENIAN", "CHEROKEE", "LISU"})
+# Greek letters at home in a Latin word: gamma, epsilon and Sigma, which Kabyle writes
+# with, and those that look like no Latin letter (Delta, Omega, pi, mu, koppa).
+_GREEK_GUESTS = frozenset({
+    0x0393, 0x03A3, 0x03B3, 0x03B5,
+    0x0394, 0x039E, 0x03A0, 0x03A6, 0x03A8, 0x03A9, 0x03B4, 0x03BB, 0x03BC, 0x03BE,
+    0x03C0, 0x03C6, 0x03C8, 0x03C9, 0x03DE, 0x03DF,
+})
 _PROVISIONAL_PAIRS = frozenset(display_name_skeleton(pair) for pair in pseudo_word_pairs())
 
 
@@ -129,24 +132,21 @@ def is_reserved_display_name(name: str) -> bool:
     )
 
 
-def _script(letter: str) -> str:
-    """First word of the letter's Unicode name, a full-width or styled one read as the
-    plain letter."""
-    return unicodedata.name(unicodedata.normalize("NFKC", letter)[0], "").split(" ")[0]
+def _alphabet(ch: str) -> str | None:
+    """Which alphabet that passes for Latin a letter belongs to, by the first word of its
+    Unicode name, a full-width or styled one read as the plain letter."""
+    if unicodedata.category(ch) not in ("Lu", "Ll", "Lt", "Lo") or is_emoji(ch):
+        return None
+    letter = unicodedata.normalize("NFKC", ch)[0]
+    script = unicodedata.name(letter, "").split(" ")[0]
+    return script if script in _PASSING_FOR_LATIN and ord(letter) not in _GREEK_GUESTS else None
 
 
 def mixes_scripts(name: str) -> bool:
-    """One word holds letters of scripts nobody writes together, as a Latin word with a
-    Cyrillic letter in it. Two words may each have their own script, and digits, signs
-    and emoji go with any."""
-    for word in _words(name):
-        scripts = {
-            _script(ch) for ch in word
-            if unicodedata.category(ch) in ("Lu", "Ll", "Lt", "Lo") and not is_emoji(ch)
-        }
-        if len(scripts) > 1 and not any(scripts <= together for together in _WRITTEN_TOGETHER):
-            return True
-    return False
+    """One word holds letters of two alphabets that pass for one another, as a Latin word
+    with a Cyrillic letter in it. Two words may each have their own, and every other
+    script, digits, signs and emoji go with any."""
+    return any(len({_alphabet(ch) for ch in word} - {None}) > 1 for word in _words(name))
 
 
 def looks_provisional(name: str) -> bool:
@@ -211,9 +211,9 @@ async def is_display_name_taken(
     db: AsyncSession, candidate: str, *, exclude_user_id: int | None = None,
 ) -> bool:
     """Another member shows this name, or one that reads the same: the same key,
-    or a stored skeleton the candidate can be taken for. Staff hold the name they picked like anyone
-    else; an account that still owes one holds none. An unlocked read: the unique
-    key refuses the second of two saves."""
+    or a stored skeleton the candidate can be taken for. Staff hold the name they
+    picked like anyone else; an account that still owes one holds none. An unlocked
+    read: the unique key refuses the second of two saves."""
     key = display_name_key(candidate)
     if not key:
         return False
