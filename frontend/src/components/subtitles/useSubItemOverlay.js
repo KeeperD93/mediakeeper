@@ -130,10 +130,10 @@ export function useSubItemOverlay(props, emit) {
       })
       if (d && d.success) {
         showToast(t('subtitles.downloaded'), TOAST_TYPE.OK)
-        lastDlResult.value = d
         loadQuota()
         emit('downloaded')
         await loadDetails()
+        lastDlResult.value = d // after the reload, which clears it
       } else if (d && d.error) {
         showToast(translateError(d.error), TOAST_TYPE.ERR)
       }

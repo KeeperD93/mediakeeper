@@ -94,6 +94,17 @@ describe('downloading over a subtitle already there', () => {
   })
 })
 
+it('a downloaded subtitle out of step with the video says so, with its correction', async () => {
+  const desync = { desynced: true, delta_sec: 3, srt_duration_sec: 63, media_duration_sec: 60 }
+  answers.download = () => ({ success: true, path: '/media/movie.fr.srt', desync })
+
+  await click(document.querySelector('.si-search-btn'))
+  await click(document.querySelector('.sub-os-dl-btn'))
+
+  expect(document.querySelector('.sub-desync-banner').textContent).toContain('+3s')
+  expect(document.querySelector('.si-shift-bar')).not.toBeNull()
+})
+
 describe('deleting an external subtitle', () => {
   it('asks first, then takes only that one off the list', async () => {
     answers.delete = () => ({ success: true })

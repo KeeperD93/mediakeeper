@@ -40,6 +40,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — a file holding two episodes is no longer taken for a copy of the first.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
 - Subtitles — replacing or deleting a subtitle file asks first.
+- Subtitles — a download out of step shows its warning and correction again.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - Player sheet — the XP history can no longer show a negative total.
