@@ -181,7 +181,8 @@ async def test_a_kept_copy_never_takes_the_place_of_the_old_file(root, two_volum
     }
 
 
-async def test_a_season_that_leaves_during_its_copy_keeps_its_whole_episodes(root, two_volumes, monkeypatch):
+@pytest.mark.parametrize("said", [True, False], ids=["with an error", "without a word"])
+async def test_a_season_that_leaves_during_its_copy_keeps_its_whole_episodes(root, two_volumes, monkeypatch, said):
     season = root / "Downloads" / "Test.Show.S01"
     for n in (1, 2, 3):
         write_file(season / f"E0{n}.mkv", f"episode {n}")
@@ -195,7 +196,8 @@ async def test_a_season_that_leaves_during_its_copy_keeps_its_whole_episodes(roo
             return copy(src, dst, **options)
         Path(dst).write_text("epi")
         shutil.rmtree(season)
-        raise OSError(errno.EIO, "Input/output error")
+        if said:
+            raise OSError(errno.EIO, "Input/output error")
 
     monkeypatch.setattr(shutil, "copyfile", cleaned_up_at_the_second)
     result = await media_manager.move_file(str(season), str(root / "Movies"))
