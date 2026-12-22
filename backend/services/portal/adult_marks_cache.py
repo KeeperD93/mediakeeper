@@ -1,39 +1,52 @@
 """The titles an admin confirmed as adult by hand, held in memory for ``adult_filter``.
 
-Every list, search and request reads them, so they are fetched once and forgotten as
-soon as an admin decides something. The expiry is only a net, for a database changed
-behind the application's back (a dump loaded by hand).
+Every list, search and request needs them, so none of those asks the database: they
+are read at startup, then again each time a decision is saved.
 """
+import asyncio
+
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.adult_marks import MARK_CONFIRMED
 from core.database import AsyncSessionLocal
-from core.ttl_cache import TTLCache, clear_tmdb_lists
 from models.portal.adult_mark import AdultMark
 from services.portal.adult_filter import MarkedTitles
 
-_CONFIRMED_TTL_SEC = 15 * 60
-_KEY = "confirmed"
+_known: MarkedTitles | None = None
+_reads = 0  # how many reads of the database have begun
+_kept = 0  # the one ``_known`` comes from
+_first_read = asyncio.Lock()
 
-_confirmed = TTLCache(_CONFIRMED_TTL_SEC)
 
-
-async def _load() -> MarkedTitles:
-    # Never the caller's session: some lists fetch their two halves in parallel on it.
-    async with AsyncSessionLocal() as db:
-        rows = await db.execute(
-            select(AdultMark.tmdb_id, AdultMark.media_type)
-            .where(AdultMark.status == MARK_CONFIRMED)
-        )
-        return frozenset((row.tmdb_id, row.media_type) for row in rows)
+async def refresh_confirmed_marks(db: AsyncSession) -> MarkedTitles:
+    """Read them again. Of two reads at once the last begun is kept, whichever ends
+    last: it began after every decision the other one could know of."""
+    global _known, _kept, _reads
+    _reads += 1
+    this_read = _reads
+    rows = await db.execute(
+        select(AdultMark.tmdb_id, AdultMark.media_type)
+        .where(AdultMark.status == MARK_CONFIRMED)
+    )
+    marks = frozenset((row.tmdb_id, row.media_type) for row in rows)
+    if this_read > _kept:
+        _known, _kept = marks, this_read
+    return marks
 
 
 async def confirmed_marks() -> MarkedTitles:
-    return await _confirmed.get_or_set(_KEY, _load)
+    if _known is not None:
+        return _known
+    async with _first_read:
+        if _known is not None:
+            return _known
+        # Never the caller's session: some lists fetch their two halves at once on it.
+        async with AsyncSessionLocal() as db:
+            return await refresh_confirmed_marks(db)
 
 
 def forget_confirmed_marks() -> None:
-    """Call once a decision is saved. The TMDB lists go too: they are kept already
-    filtered, for up to six hours."""
-    _confirmed.invalidate()
-    clear_tmdb_lists()
+    """Trust the memory no longer: the next reader asks the database."""
+    global _known, _kept
+    _known, _kept = None, _reads

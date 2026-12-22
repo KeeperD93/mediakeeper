@@ -11,10 +11,10 @@ from datetime import date, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_external_client
-from core.ttl_cache import cached_tmdb_list
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
-from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
+from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult, drop_marked
 from services.portal.adult_marks_cache import confirmed_marks
+from services.portal.discover_cache import kept_tmdb_list
 from services.portal.runtime_cache import resolve_runtimes
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -30,7 +30,7 @@ _LIST_TTL_SEC = 15 * 60
 _OSCARS_TTL_SEC = 6 * 60 * 60
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_trending(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
@@ -43,39 +43,39 @@ async def get_trending(
     )
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_popular_movies(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
     # /discover (not /movie/popular) so the adult-keyword filter can apply.
-    return await _fetch_list_params(db, "/discover/movie", page, {
+    return await _fetch_page(db, "/discover/movie", page, {
         "sort_by": "popularity.desc",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_popular_tv(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
-    return await _fetch_list_params(db, "/discover/tv", page, {
+    return await _fetch_page(db, "/discover/tv", page, {
         "sort_by": "popularity.desc",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_top_rated(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
-    return await _fetch_list_params(db, "/discover/movie", page, {
+    return await _fetch_page(db, "/discover/movie", page, {
         "sort_by": "vote_average.desc",
         "vote_count.gte": "300",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_top_rated_year(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
@@ -85,12 +85,12 @@ async def get_top_rated_year(
     import datetime
     year = datetime.datetime.now(datetime.timezone.utc).year
     movies, tv = await asyncio.gather(
-        _fetch_list_params(db, "/discover/movie", page, {
+        _fetch_page(db, "/discover/movie", page, {
             "sort_by": "vote_average.desc",
             "vote_count.gte": "50",
             "primary_release_year": str(year),
         }, include_adult=include_adult, hide_genreless=hide_genreless, language=language),
-        _fetch_list_params(db, "/discover/tv", page, {
+        _fetch_page(db, "/discover/tv", page, {
             "sort_by": "vote_average.desc",
             "vote_count.gte": "30",
             "first_air_date_year": str(year),
@@ -100,7 +100,7 @@ async def get_top_rated_year(
     return mixed[:20]
 
 
-@cached_tmdb_list(_OSCARS_TTL_SEC)
+@kept_tmdb_list(_OSCARS_TTL_SEC)
 async def get_oscar_winners(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
@@ -113,7 +113,7 @@ async def get_oscar_winners(
     import random
     pool: list[dict] = []
     for p in range(1, 6):
-        chunk = await _fetch_list_params(db, "/discover/movie", p, {
+        chunk = await _fetch_page(db, "/discover/movie", p, {
             "sort_by": "vote_average.desc",
             "vote_count.gte": "500",
             "with_keywords": "207317",
@@ -138,20 +138,20 @@ async def get_oscar_winners(
     return unique[:20]
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_family(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
     """Family-friendly movies (genre 10751) by popularity, with a votes floor."""
-    return await _fetch_list_params(db, "/discover/movie", page, {
+    return await _fetch_page(db, "/discover/movie", page, {
         "sort_by": "popularity.desc",
         "with_genres": "10751",
         "vote_count.gte": "200",
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_upcoming(
     db: AsyncSession, page: int = 1, *, language: str | None = None,
     include_adult: bool = False, hide_genreless: bool = True,
@@ -161,13 +161,13 @@ async def get_upcoming(
     today = date.today().isoformat()
     future = (date.today() + timedelta(days=90)).isoformat()
     movies, tv = await asyncio.gather(
-        _fetch_list_params(db, "/discover/movie", page, {
+        _fetch_page(db, "/discover/movie", page, {
             "sort_by": "popularity.desc",
             "primary_release_date.gte": today,
             "primary_release_date.lte": future,
             "vote_count.gte": "0",
         }, include_adult=include_adult, hide_genreless=hide_genreless, language=language),
-        _fetch_list_params(db, "/discover/tv", page, {
+        _fetch_page(db, "/discover/tv", page, {
             "sort_by": "popularity.desc",
             "first_air_date.gte": today,
             "first_air_date.lte": future,
@@ -178,7 +178,7 @@ async def get_upcoming(
     return mixed[:20]
 
 
-@cached_tmdb_list(_LIST_TTL_SEC)
+@kept_tmdb_list(_LIST_TTL_SEC)
 async def get_by_provider(
     db: AsyncSession,
     provider_id: int,
@@ -190,7 +190,7 @@ async def get_by_provider(
     hide_genreless: bool = True,
 ) -> list[dict]:
     """Discover by watch provider (Netflix=8, Prime=9, Disney+=337, HBO=384, Hulu=15, Apple=350)."""
-    return await _fetch_list_params(db, f"/discover/{media_type}", page, {
+    return await _fetch_page(db, f"/discover/{media_type}", page, {
         "sort_by": "popularity.desc",
         "with_watch_providers": str(provider_id),
         "watch_region": "FR",
@@ -226,13 +226,25 @@ async def _fetch_list(
     language: str | None = None, include_adult: bool = False,
     hide_genreless: bool = True,
 ) -> list[dict]:
-    return await _fetch_list_params(
+    return await _fetch_page(
         db, endpoint, page, {}, include_adult=include_adult,
         hide_genreless=hide_genreless, language=language,
     )
 
 
 async def _fetch_list_params(
+    db: AsyncSession, endpoint: str, page: int, extra_params: dict,
+    *, include_adult: bool = False, **options,
+) -> list[dict]:
+    """One page of a list nobody keeps in memory: ``_fetch_page``, minus the titles
+    confirmed as adult by hand when the viewer hides adult content."""
+    items = await _fetch_page(
+        db, endpoint, page, extra_params, include_adult=include_adult, **options,
+    )
+    return items if include_adult else drop_marked(items, await confirmed_marks())
+
+
+async def _fetch_page(
     db: AsyncSession,
     endpoint: str,
     page: int,
@@ -244,6 +256,7 @@ async def _fetch_list_params(
 ) -> list[dict]:
     """
     Fetch a TMDB discover list with optional adult-content filtering.
+    The titles confirmed by hand are left in: see ``discover_cache``.
 
     ``language`` (a viewer locale) is normalized via ``tmdb_language`` so
     overviews and titles come back in the caller's preferred locale. When
@@ -252,8 +265,7 @@ async def _fetch_list_params(
 
     ``include_adult`` controls BOTH the TMDB query params (``include_adult``,
     ``without_keywords``) AND the post-filter that drops whatever those
-    params miss: the ``adult`` flag, explicit wording, the titles confirmed
-    by hand and, unless
+    params miss: the ``adult`` flag, explicit wording and, unless
     ``hide_genreless`` is off, titles with no genre at all (see
     ``adult_filter.is_adult_item``). When False (default,
     safe), adult content is excluded on both sides. When True, adult items
@@ -261,8 +273,6 @@ async def _fetch_list_params(
     in their Portal profile).
     """
     api_key = await _get_tmdb_key(db)
-    # Outside the ``try``: a failed read must not leave an empty list in the cache.
-    marked = frozenset() if include_adult else await confirmed_marks()
     try:
         client = get_external_client()
         params = {
@@ -301,7 +311,7 @@ async def _fetch_list_params(
             # here rather than per-route so every list, category and
             # personalised row inherits it — see adult_filter.
             out = drop_adult(
-                out, hide_adult=True, marked=marked, hide_genreless=hide_genreless,
+                out, hide_adult=True, marked=frozenset(), hide_genreless=hide_genreless,
             )
         await resolve_runtimes(out)
         return out

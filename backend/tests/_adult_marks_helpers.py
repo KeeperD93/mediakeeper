@@ -10,6 +10,9 @@ from tests._portal_profile_helpers import PORTAL_COOKIE, portal_token
 
 REPORT_URL = "/api/portal/catalog/adult-report"
 
+FILM = {"id": 1, "title": "Test Movie", "genre_ids": [18], "poster_path": "/a.jpg"}
+OTHER_FILM = {"id": 2, "title": "Test Movie 2", "genre_ids": [18], "poster_path": "/b.jpg"}
+
 
 async def add_mark(db, tmdb_id: int, media_type: str = "movie", *, status: str = MARK_CONFIRMED, **values) -> AdultMark:
     """A row written straight to the database, as if decided earlier."""
@@ -34,3 +37,17 @@ def tmdb_client(results: list[dict]) -> AsyncMock:
 
 def sign_in(client, username: str) -> None:
     client.cookies.set(PORTAL_COOKIE, portal_token(username))
+
+
+def serve_lists(monkeypatch) -> AsyncMock:
+    """TMDB answering two harmless films to the lists and the categories."""
+    client = tmdb_client([FILM, OTHER_FILM])
+    for module in ("discover_lists", "discover_categories"):
+        monkeypatch.setattr(f"services.portal.{module}.get_external_client", lambda: client)
+        monkeypatch.setattr(f"services.portal.{module}._get_tmdb_key", AsyncMock(return_value="k"))
+        monkeypatch.setattr(f"services.portal.{module}.resolve_runtimes", AsyncMock())
+    return client
+
+
+def ids(items) -> list[int]:
+    return [item["tmdb_id"] for item in items]

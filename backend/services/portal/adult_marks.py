@@ -29,7 +29,10 @@ from services.portal.admin_users_constants import (
     ACTION_ADULT_MARK_CONFIRMED,
     ACTION_ADULT_MARK_REJECTED,
 )
-from services.portal.adult_marks_cache import forget_confirmed_marks
+from services.portal.adult_marks_cache import (
+    forget_confirmed_marks,
+    refresh_confirmed_marks,
+)
 from services.portal.image_urls import safe_image_url
 from services.tmdb import get_media_detail
 
@@ -219,9 +222,11 @@ async def _decide(
     )
     try:
         await db.commit()
-    finally:
-        # Even when the commit is cut short: the database may have saved it.
+        await refresh_confirmed_marks(db)
+    except BaseException:
+        # Cut short, the decision may be saved all the same: the database will say.
         forget_confirmed_marks()
+        raise
     logger.info(
         "[ADULT_MARKS] %s:%s %s -> %s by user_id=%s",
         mark.media_type, mark.tmdb_id, previous, status, admin_user_id,

@@ -166,13 +166,25 @@ def _reset_top20_caches():
 
 @pytest.fixture(autouse=True)
 def _isolate_confirmed_marks(monkeypatch):
-    """The titles confirmed as adult are read on a session of their own: point it at the
-    test database, and forget what an earlier test confirmed or listed."""
+    """The titles confirmed as adult are first read on a session of their own: point it
+    at the test database, and forget what an earlier test confirmed or listed."""
+    from core.ttl_cache import TTLCache
     from services.portal import adult_marks_cache as _marks
+    from services.portal import discover_lists as _lists
     monkeypatch.setattr(_marks, "AsyncSessionLocal", _TestSession)
-    _marks.forget_confirmed_marks()
+    kept_lists = [
+        fn._cache for fn in vars(_lists).values()
+        if isinstance(getattr(fn, "_cache", None), TTLCache)
+    ]
+
+    def forget() -> None:
+        _marks.forget_confirmed_marks()
+        for cache in kept_lists:
+            cache.invalidate()
+
+    forget()
     yield
-    _marks.forget_confirmed_marks()
+    forget()
 
 
 @pytest.fixture(autouse=True)

@@ -86,6 +86,16 @@ def has_adult_wording(*texts: str | None) -> bool:
     return any(_ADULT_WORD_RE.search(t) for t in texts if t)
 
 
+def _is_marked(item: dict, marked: MarkedTitles) -> bool:
+    return (item.get("tmdb_id"), item.get("media_type")) in marked
+
+
+def drop_marked(items: list[dict], marked: MarkedTitles) -> list[dict]:
+    """Remove the titles confirmed by hand, for a list the other nets already went
+    through before it was kept in memory."""
+    return [it for it in items if not _is_marked(it, marked)]
+
+
 def is_adult_item(
     item: dict, *, marked: MarkedTitles, hide_genreless: bool = True,
 ) -> bool:
@@ -102,7 +112,7 @@ def is_adult_item(
     flag for the "no genre at all" net — the one that can hide an obscure,
     poorly filled-in title by mistake.
     """
-    if item.get("adult") or (item.get("tmdb_id"), item.get("media_type")) in marked:
+    if item.get("adult") or _is_marked(item, marked):
         return True
     if has_adult_wording(
         item.get("title"), item.get("original_title"), item.get("overview"),
