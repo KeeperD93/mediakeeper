@@ -1,4 +1,4 @@
-"""Migration 092: what is now remembered of a watched title.
+"""Migration 093: what is now remembered of a watched title.
 
 The database is built from the current models, which already hold everything:
 the round trip downgrade → upgrade is what proves the migration adds it back.
@@ -9,8 +9,8 @@ from alembic import command
 
 from tests._migration_helpers import alembic_db_at
 
-REVISION = "092_a_watched_title_is_remembered"
-PREVIOUS = "091_help_what_notifies_you"
+REVISION = "093_a_watched_title_is_remembered"
+PREVIOUS = "092_names_in_other_alphabets_stay_apart"
 ADDED = {
     "playback_sessions": {"series_id", "runtime_ticks"},
     "playback_completions": {"series_id"},

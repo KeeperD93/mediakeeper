@@ -21,15 +21,15 @@ them. Those removed before this are gone for good.
 Nullable with no backfill beyond that: only the media server and TMDB know, and a
 migration cannot depend on them. The periodic passes fill in what is already here.
 
-Revision ID: 092_a_watched_title_is_remembered
-Revises: 091_help_what_notifies_you
+Revision ID: 093_a_watched_title_is_remembered
+Revises: 092_names_in_other_alphabets_stay_apart
 Create Date: 2026-12-22
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "092_a_watched_title_is_remembered"
-down_revision = "091_help_what_notifies_you"
+revision = "093_a_watched_title_is_remembered"
+down_revision = "092_names_in_other_alphabets_stay_apart"
 branch_labels = None
 depends_on = None
 

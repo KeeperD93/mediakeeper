@@ -14,92 +14,61 @@ from models.portal.profile import UserProfile
 from services.portal import strip_tags_and_trim
 from services.portal._pseudo_words import generate_pseudo, pseudo_word_pairs
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.display_name_reserved import is_reserved_display_name, words_of
 from services.portal.display_name_text import (
     display_name_key,
+    display_name_readings,
     display_name_skeleton,
     has_ink,
     hides_text,
+    is_emoji,
+    latin_reading,
     min_length,
     visible_length,
 )
 from services.portal.profile_serializers import display_name_locked_until
 
-# Only the admin role may wear these, or anything that reads like them.
-RESERVED_DISPLAY_NAMES = frozenset({
-    "admin", "administrator", "administrateur", "root",
+# Names that pass for the team: no member may pick one, alone. Who has one already keeps it.
+TEAM_DISPLAY_NAMES = frozenset({
+    "MediaKeeper", "Mod\u00e9rateur", "Mod\u00e9ratrice", "Moderator", "Support", "Staff",
 })
 
-_RESERVED_SKELETONS = frozenset(display_name_skeleton(n) for n in RESERVED_DISPLAY_NAMES)
-# « admin » opens every admin title (administrator, administratrice…) and closes their
-# compounds (sysadmin, SUPERADMIN): a run of pieces that starts or ends with it is
-# reserved, not one that only holds it (« Badminton »). « root » only as a whole run,
-# so « Groot » and « Rootkit » stay free.
-_ADMIN = display_name_skeleton("admin")
+_TEAM_SKELETONS = frozenset(display_name_skeleton(n) for n in TEAM_DISPLAY_NAMES)
 _DIGITS = "0123456789"
+# Alphabets whose letters pass for one another: a word in two of them can wear a name it
+# is not. A Chinese character or a Georgian heart beside a Latin name fools nobody.
+_PASSING_FOR_LATIN = frozenset({"LATIN", "CYRILLIC", "GREEK", "COPTIC", "ARMENIAN", "CHEROKEE", "LISU"})
+# Greek letters at home in a Latin word: gamma, epsilon and Sigma, which Kabyle writes
+# with, and those that look like no Latin letter (Delta, Omega, pi, mu, koppa).
+_GREEK_GUESTS = frozenset({
+    0x0393, 0x03A3, 0x03B3, 0x03B5,
+    0x0394, 0x039E, 0x03A0, 0x03A6, 0x03A8, 0x03A9, 0x03B4, 0x03BB, 0x03BC, 0x03BE,
+    0x03C0, 0x03C6, 0x03C8, 0x03C9, 0x03DE, 0x03DF,
+})
 _PROVISIONAL_PAIRS = frozenset(display_name_skeleton(pair) for pair in pseudo_word_pairs())
 
 
-def _kind(ch: str) -> str:
-    """Letter (marks included), digit, or neither."""
-    category = unicodedata.category(ch)[0]
-    return "L" if category in "LM" else "N" if category == "N" else ""
+def is_team_display_name(name: str) -> bool:
+    """A team name or a look-alike of one, as the whole name: « Staffy » and « Support
+    Lyon » stay free."""
+    return not _TEAM_SKELETONS.isdisjoint(map(display_name_skeleton, (name, latin_reading(name))))
 
 
-def _words(name: str) -> list[str]:
-    """Runs of letters, digits and marks."""
-    words: list[str] = []
-    current = ""
-    for ch in name:
-        if _kind(ch):
-            current += ch
-        elif current:
-            words.append(current)
-            current = ""
-    return [*words, current] if current else words
+def _alphabet(ch: str) -> str | None:
+    """Which alphabet that passes for Latin a letter belongs to, by the first word of its
+    Unicode name, a full-width or styled one read as the plain letter."""
+    if unicodedata.category(ch) not in ("Lu", "Ll", "Lt", "Lo") or is_emoji(ch):
+        return None
+    letter = unicodedata.normalize("NFKC", ch)[0]
+    script = unicodedata.name(letter, "").split(" ")[0]
+    return script if script in _PASSING_FOR_LATIN and ord(letter) not in _GREEK_GUESTS else None
 
 
-def _pieces(word: str) -> list[str]:
-    """A word cut where letters meet digits, where a small letter meets a capital
-    (letters without case between them aside), and before the last capital of a
-    run of capitals followed by a small letter (« ITAdmin »: « IT », « Admin »)."""
-    pieces: list[str] = []
-    current, kind, after_small = "", "", False
-    for ch in word:
-        if current and (_kind(ch) != kind or (ch.isupper() and after_small)):
-            pieces.append(current)
-            current, after_small = "", False
-        elif ch.islower() and len(current) >= 2 and current[-1].isupper() and current[-2].isupper():
-            pieces.append(current[:-1])
-            current = current[-1]
-        current += ch
-        kind = _kind(ch)
-        if ch.islower() or ch.isupper():
-            after_small = ch.islower()
-    return [*pieces, current] if current else pieces
-
-
-def _reads_reserved(text: str) -> bool:
-    # Digits only pad a word: dropped before 0 and 1 could read as o and i.
-    skeleton = display_name_skeleton(text.strip(_DIGITS))
-    return bool(skeleton) and (
-        skeleton in _RESERVED_SKELETONS or skeleton.startswith(_ADMIN) or skeleton.endswith(_ADMIN)
-    )
-
-
-def is_reserved_display_name(name: str) -> bool:
-    """A reserved name or a look-alike of one, alone or inside the name: any run of
-    neighbouring pieces between two spaces, as a sign or an emoji does not part
-    words (« Admin MediaKeeper », « ITAdmin », « Root1 », « AdMinistratrice »,
-    « SUPERADMIN », « Bob Ad-min »)."""
-    if display_name_skeleton(name.strip(_DIGITS)) in _RESERVED_SKELETONS:
-        return True
-    for chunk in name.split():
-        pieces = [piece for word in _words(chunk) for piece in _pieces(word)]
-        for start in range(len(pieces)):
-            for end in range(start + 1, len(pieces) + 1):
-                if _reads_reserved("".join(pieces[start:end])):
-                    return True
-    return False
+def mixes_scripts(name: str) -> bool:
+    """One word holds letters of two alphabets that pass for one another, as a Latin word
+    with a Cyrillic letter in it. Two words may each have their own, and every other
+    script, digits, signs and emoji go with any."""
+    return any(len({_alphabet(ch) for ch in word} - {None}) > 1 for word in words_of(name))
 
 
 def looks_provisional(name: str) -> bool:
@@ -138,9 +107,8 @@ def clean_display_name(raw: str | None) -> str:
 
 
 def same_name(a: str, b: str) -> bool:
-    """The same name to the eye: equal once folded, or equal non-empty skeletons."""
-    skeleton = display_name_skeleton(a)
-    return display_name_key(a) == display_name_key(b) or (bool(skeleton) and skeleton == display_name_skeleton(b))
+    """The same name to the eye: equal once folded, or read as the same skeleton."""
+    return display_name_key(a) == display_name_key(b) or bool(display_name_readings(a) & display_name_readings(b))
 
 
 def is_display_name_locked(profile: UserProfile) -> bool:
@@ -165,16 +133,16 @@ async def is_display_name_taken(
     db: AsyncSession, candidate: str, *, exclude_user_id: int | None = None,
 ) -> bool:
     """Another member shows this name, or one that reads the same: the same key,
-    or the same non-empty skeleton. Staff hold the name they picked like anyone
-    else; an account that still owes one holds none. An unlocked read: the unique
-    key refuses the second of two saves."""
+    or a stored skeleton the candidate can be taken for. Staff hold the name they
+    picked like anyone else; an account that still owes one holds none. An unlocked
+    read: the unique key refuses the second of two saves."""
     key = display_name_key(candidate)
     if not key:
         return False
-    skeleton = display_name_skeleton(candidate)
-    same = UserProfile.display_name_key == key
-    if skeleton:
-        same = or_(same, UserProfile.display_name_skeleton == skeleton)
+    same = or_(
+        UserProfile.display_name_key == key,
+        UserProfile.display_name_skeleton.in_(sorted(display_name_readings(candidate))),
+    )
     stmt = select(UserProfile.user_id).where(same).limit(1)
     if exclude_user_id is not None:
         stmt = stmt.where(UserProfile.user_id != exclude_user_id)
@@ -197,13 +165,7 @@ def _refused_even_if_stored(profile: UserProfile, name: str, *, must_set: bool, 
     return None
 
 
-async def judge_display_name(
-    db: AsyncSession,
-    profile: UserProfile,
-    name: str,
-    *,
-    admin_override: bool = False,
-) -> str:
+async def judge_display_name(db: AsyncSession, profile: UserProfile, name: str) -> str:
     """Verdict on ``name`` (as ``clean_display_name`` returns it) for ``profile``:
     ``current`` or ``free`` when it may be kept or taken, else the refusal.
     The refusals of ``_refused_even_if_stored`` run before « same as now »."""
@@ -219,12 +181,13 @@ async def judge_display_name(
         return refusal
     if display_name_key(name) == display_name_key(profile.display_name or ""):
         return dn.CURRENT
+    if not is_admin and is_team_display_name(name):
+        return dn.RESERVED
+    if mixes_scripts(name):
+        return dn.MIXED_SCRIPTS
     if visible_length(name) < min_length(name):
         return dn.TOO_SHORT
-    if (
-        not admin_override and not must_set
-        and is_display_name_locked(profile) and not stored_name_refused(profile)
-    ):
+    if not must_set and is_display_name_locked(profile) and not stored_name_refused(profile):
         return dn.LOCKED
     if await is_display_name_taken(db, name, exclude_user_id=profile.user_id):
         return dn.TAKEN

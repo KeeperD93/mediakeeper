@@ -252,6 +252,16 @@ async def test_byte_order_marks_at_the_edges_are_trimmed_by_both_routes(client, 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["", "   ", "<b></b>", chr(0xFEFF) * 3])
+async def test_an_empty_name_is_refused_and_nothing_is_saved(client, db_session, name):
+    await _login(client, db_session, username="carol", display_name="Carol")
+    resp = await client.put(ME_URL, json={"display_name": name, "bio": "hi"})
+    assert (resp.status_code, resp.json()["detail"]) == (422, "display_name_invalid")
+    me = (await client.get(ME_URL)).json()
+    assert (me["display_name"], me["bio"]) == ("Carol", None)
+
+
+@pytest.mark.asyncio
 async def test_a_null_name_is_ignored_not_a_server_error(client, db_session):
     await _login(client, db_session, username="carol", display_name="Carol")
     resp = await client.put(ME_URL, json={"display_name": None, "bio": "hi"})

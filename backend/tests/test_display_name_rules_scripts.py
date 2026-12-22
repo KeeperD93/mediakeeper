@@ -19,6 +19,7 @@ CHECK_URL = "/api/portal/profiles/me/check-username"
 ME_URL = "/api/portal/profiles/me"
 
 ZWNJ, ZWJ, STYLE = chr(0x200C), chr(0x200D), chr(0xFE0F)
+TSUJI = chr(0x8FBB)
 RAINBOW_FLAG = chr(0x1F3F3) + STYLE + ZWJ + chr(0x1F308)
 SCOTLAND_FLAG = chr(0x1F3F4) + "".join(chr(0xE0000 + ord(c)) for c in "gbsct") + chr(0xE007F)
 
@@ -96,6 +97,9 @@ def test_names_that_only_share_letters_are_free(name):
     "Alice" + chr(0xE0067),  # a tag outside a flag
     "Alice2" + STYLE,  # emoji style after a digit, outside a keycap
     "Alice" + chr(0x1D159) * 3,  # null noteheads, drawn empty
+    "Alice" + chr(0xFE00),  # an ideograph's variant after a Latin letter
+    "Alice" + chr(0xFE0E),  # text style after a letter
+    "Alice" + chr(0x180E) + "a",  # Mongolian vowel separator between Latin letters
 ])
 async def test_an_invisible_copy_of_a_member_name_is_invalid(client, db_session, name):
     await make_portal_user(db_session, username="bob", display_name="Alice")
@@ -124,10 +128,46 @@ async def test_a_reset_name_in_another_script_cannot_come_back_with_a_mark(clien
     "Alice " + chr(0x1F3C3) + chr(0x1F3FD) + ZWJ + chr(0x2640) + STYLE,  # runner, skin tone
     "Alice " + SCOTLAND_FLAG,
     "Alice " + "1" + STYLE + chr(0x20E3),  # keycap
+    "Alice " + chr(0x203C) + STYLE,  # double exclamation, as a keyboard sends it
+    "Alice " + chr(0x2049) + STYLE,  # exclamation question
+    "Alice " + chr(0x2194) + STYLE,  # left-right arrow
+    "Alice " + chr(0x2139) + STYLE,  # information source
+    "Alice " + chr(0x1F642) + ZWJ + chr(0x2194) + STYLE,  # head shaking no
+    "Alice " + chr(0x263A) + chr(0xFE0E),  # smiling face in text style
+    TSUJI + chr(0xE0100) + chr(0x5E0C) + chr(0x7F8E),  # Tsuji Nozomi, Japanese variant
+    chr(0x795E) + chr(0xFE00) + chr(0x6728),  # Kamiki, standardized variant
+    chr(0x1820) + chr(0x182F) + chr(0x180B) + chr(0x1832),  # Mongolian letter variant
+    chr(0x182C) + chr(0x1820) + chr(0x1837) + chr(0x180E) + chr(0x1820),  # separated final vowel
 ])
 async def test_joiners_and_emoji_sequences_of_real_names_are_free(client, db_session, name):
     await _login(client, db_session, username="carol", display_name="Carol")
     assert await _verdict(client, name) == "free"
+    assert (await client.put(ME_URL, json={"display_name": name})).status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [
+    TSUJI + chr(0xE0100) * 2 + chr(0x5E0C),  # a second selector draws nothing
+    TSUJI + chr(0x5E0C) + "2" + chr(0xE0100),  # after a digit
+    chr(0x1820) + chr(0x182F) + chr(0x1832) + chr(0x180E),  # a separator with no vowel after
+    chr(0xBBFC) + chr(0xE0100) + chr(0xC218),  # Korean syllables have no variants
+    chr(0xE0100) + TSUJI + chr(0x5E0C),  # nothing before it
+])
+async def test_a_selector_out_of_its_place_stays_invalid(client, db_session, name):
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, name) == "invalid"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name, copy", [
+    ("Alice " + chr(0x203C), "Alice " + chr(0x203C) + STYLE),
+    (TSUJI + chr(0x5E0C) + chr(0x7F8E), TSUJI + chr(0xE0100) + chr(0x5E0C) + chr(0x7F8E)),
+    (chr(0x1820) + chr(0x182F) + chr(0x1832), chr(0x1820) + chr(0x182F) + chr(0x180B) + chr(0x1832)),
+])
+async def test_another_drawing_of_a_member_name_is_taken(client, db_session, name, copy):
+    await make_portal_user(db_session, username="bob", display_name=name)
+    await _login(client, db_session, username="carol", display_name="Carol")
+    assert await _verdict(client, copy) == "taken"
 
 
 @pytest.mark.asyncio

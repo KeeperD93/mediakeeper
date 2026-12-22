@@ -134,6 +134,7 @@ import { Trash2, Upload } from 'lucide-vue-next'
 
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import AvatarFrame from '@/components/portal/common/AvatarFrame.vue'
+import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { DISPLAY_NAME_FLAGS } from '@/constants/displayName'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -185,7 +186,6 @@ const avatarPreviewUrl = computed(() => {
 
 const unameFlag = computed(() => {
   const c = props.usernameCheck
-  if (!c.reason) return { show: false }
   if (c.pending) {
     return {
       show: true,
@@ -232,12 +232,16 @@ async function onFile(e) {
       showToast(t('portal.settings.save.saved'), TOAST_TYPE.OK)
     }
   } catch (err) {
-    const detail = err?.data?.detail
-    if (detail === 'avatar_too_large')
-      showToast(t('portal.settings.identity.avatarTooLarge'), TOAST_TYPE.ERR)
-    else if (detail?.startsWith('avatar_'))
-      showToast(t('portal.settings.identity.avatarBadFormat'), TOAST_TYPE.ERR)
-    else showToast(t('portal.settings.save.error'), TOAST_TYPE.ERR)
+    // A bare 413 comes from a proxy whose own limit is below the server's.
+    const code = err?.message === 'http_413' ? 'avatar_too_large_to_send' : err?.message
+    showToast(
+      resolveScopedError(
+        'portal.settings.identity.avatarErrors',
+        code,
+        'portal.settings.save.error',
+      ),
+      TOAST_TYPE.ERR,
+    )
   } finally {
     uploading.value = false
     if (fileRef.value) fileRef.value.value = ''

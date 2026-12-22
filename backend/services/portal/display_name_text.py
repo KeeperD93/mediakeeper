@@ -3,6 +3,7 @@ that hide text, and the characters a reader counts. Pure text, no database."""
 import unicodedata
 
 from constants import display_name as dn
+from services.portal._display_name_lookalikes import LOOKALIKES
 
 # Letters of other scripts drawn like a Latin one, by code point. NFKD then folds
 # accents, full-width and ligature forms; case and the rest are dropped after.
@@ -27,6 +28,27 @@ _LOOKALIKES = str.maketrans({
     0x0131: "i", 0x0251: "a", 0x0261: "g",
 })
 _SAME_SHAPE = str.maketrans({"l": "i", "1": "i", "0": "o"})
+# Every letter Unicode knows to look like a Latin one.
+_LATIN_SHAPES = {int(cp, 16): latin for latin, cps in LOOKALIKES.items() for cp in cps.split()}
+# Other characters drawn like a letter of the reserved names, which Unicode does not list
+# as such: turned and foreign letters, currencies, geometric shapes, the signs of leet.
+_DRAWN_ALIKE = {
+    int(cp, 16): latin
+    for latin, cps in {
+        "a": "0040 0245 0250 0252 028C 15E9 20B3 2206 2227 22C0 2C6F",
+        "d": "00F0 1D06 1E9F 2202 A779 A77A",
+        "i": "0021 00A6 01C3 1D09 2336 23D0 258F 2758 30A8 30CE 3163 4E28 5DE5 FF74 FF89",
+        "n": "014A 13C1 144E 1D0E 20A6 2229 5182 51E0 AB91",
+        "o": "0277 0298 14CD 2299 25CB 25CF 25EF 2B55 3141 30ED 53E3 FF9B",
+        "r": "00AE 1D19 211E A782 A783",
+        "t": "2020 20B8 22BA 252C 315C 4E01 A786 A787",
+    }.items()
+    for cp in cps.split()
+}
+_RESERVED_SHAPES = {**_LATIN_SHAPES, **_DRAWN_ALIKE}
+# What ``latin_reading`` puts for a letter it cannot read. The wynn reads as a p, so a
+# name never leaves one of its own there.
+UNREAD_LETTER = "\u01bf"
 
 # Blank fillers with no ink of their own (the null notehead is drawn empty): a name
 # could hide behind them.
@@ -34,8 +56,25 @@ _BLANKS = frozenset({0x034F, 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0, 0x1D159})
 # Default_Ignorable marks (variation selectors, Mongolian and Khmer ones), drawn as
 # nothing; format characters (Cf) are ignorable too.
 _IGNORABLE_MARKS = ((0x17B4, 0x17B5), (0x180B, 0x180F), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF))
-_ZWNJ, _ZWJ, _EMOJI_STYLE = 0x200C, 0x200D, 0xFE0F
+# Modifier letters (the okina, a curly apostrophe) and the Arabic stretch: signs in a name.
+_MODIFIER_LETTERS = frozenset({*range(0x02B0, 0x0300), 0x0640})
+_ZWNJ, _ZWJ, _TEXT_STYLE, _EMOJI_STYLE = 0x200C, 0x200D, 0xFE0E, 0xFE0F
 _KEYCAP = chr(0x20E3)
+# The emoji that are not in a symbol category (emoji-variation-sequences.txt, Unicode
+# 18.0): double exclamation, exclamation question, wavy dash, part alternation mark,
+# information source, left-right arrow, medium squares, curving arrows. Digits, # and
+# * are left out: they are emoji in a keycap only.
+_EMOJI_NOT_SYMBOLS = frozenset({
+    0x203C, 0x2049, 0x3030, 0x303D, 0x2139, 0x2194,
+    0x25FB, 0x25FC, 0x25FD, 0x25FE, 0x2934, 0x2935,
+})
+# Selectors that pick the drawing of an ideograph (Japanese name variants) or of a
+# Mongolian letter, and the separator of a final Mongolian vowel.
+_IDEOGRAPH = "CJK UNIFIED IDEOGRAPH"
+_IDEOGRAPH_VARIANTS = frozenset({*range(0xFE00, 0xFE03), *range(0xE0100, 0xE01F0)})
+_MONGOLIAN = "MONGOLIAN LETTER"
+_MONGOLIAN_VARIANTS = frozenset({0x180B, 0x180C, 0x180D, 0x180F})
+_MONGOLIAN_VOWEL_SEPARATOR = 0x180E
 _VIRAMA_CLASS = 9
 _SKIN_TONES = range(0x1F3FB, 0x1F400)
 _FLAG, _CANCEL_TAG = 0x1F3F4, 0xE007F
@@ -43,7 +82,7 @@ _TAG_LETTERS = range(0xE0020, 0xE007F)
 # Chinese ideographs and Korean syllables: each character is a whole syllable (the
 # iteration mark repeats the ideograph before it).
 _SYLLABIC = (
-    "CJK UNIFIED IDEOGRAPH", "CJK COMPATIBILITY IDEOGRAPH", "HANGUL SYLLABLE",
+    _IDEOGRAPH, "CJK COMPATIBILITY IDEOGRAPH", "HANGUL SYLLABLE",
     "IDEOGRAPHIC ITERATION MARK",
 )
 # Scripts that write their vowels as signs on a letter: such a sign counts as a
@@ -55,18 +94,65 @@ _VOWEL_SIGN_SCRIPTS = (
 )
 
 
-def display_name_skeleton(name: str) -> str:
-    """What a name reads as: look-alike letters, accents, width, case, invisible
-    characters and punctuation folded away, only ``a-z`` and ``0-9`` kept. The
-    table runs before NFKD, between NFKD and casefold (the capitals NFKD brings out
-    of mathematical or accented letters are still capitals there), and after
-    casefold (decomposed letters such as Cyrillic yi, the capital palochka)."""
+def _folded(name: str) -> str:
+    """Look-alike letters, width and case folded away, accents decomposed. The table runs
+    before NFKD, between NFKD and casefold (the capitals NFKD brings out of mathematical
+    or accented letters are still capitals there), and after casefold (decomposed letters
+    such as Cyrillic yi, the capital palochka)."""
     folded = unicodedata.normalize("NFKD", (name or "").translate(_LOOKALIKES))
-    folded = folded.translate(_LOOKALIKES).casefold().translate(_LOOKALIKES)
-    kept = "".join(ch for ch in folded if "a" <= ch <= "z" or "0" <= ch <= "9")
-    # Latin shapes a reader mixes up: I, l and 1 (once casefolded: i, l, 1), O and 0,
-    # « rn » and « m ».
+    return folded.translate(_LOOKALIKES).casefold().translate(_LOOKALIKES)
+
+
+def plain_letters(name: str) -> str:
+    """The Latin letters and digits a name reads as, and ``UNREAD_LETTER``: everything
+    else is dropped."""
+    return "".join(ch for ch in _folded(name) if "a" <= ch <= "z" or "0" <= ch <= "9" or ch == UNREAD_LETTER)
+
+
+def _tells_names_apart(ch: str) -> bool:
+    """A letter, a digit or a mark that writes a sound (an Indic or Thai vowel, the voiced
+    mark of a kana). Not an accent, a vowel point of Hebrew or Arabic, a sign, a modifier
+    letter used as an apostrophe, nor anything drawn as nothing."""
+    if ord(ch) in _BLANKS or ord(ch) in _MODIFIER_LETTERS or _ignorable(ch):
+        return False
+    if unicodedata.category(ch) in ("Mn", "Mc"):
+        combining = unicodedata.combining(ch)
+        return combining != 1 and not 10 <= combining <= 36 and combining < 200
+    return ch.isalnum()
+
+
+def display_name_skeleton(name: str) -> str:
+    """What a name reads as, for « taken »: its letters whatever the script, the Latin
+    shapes a reader mixes up made one: I, l and 1 (once casefolded: i, l, 1), O and 0,
+    « rn » and « m ». A letter the table does not read stays as it is, or Misha and Mila,
+    in Cyrillic, would both come down to « ma »."""
+    kept = "".join(filter(_tells_names_apart, _folded(name)))
     return kept.replace("rn", "m").translate(_SAME_SHAPE)
+
+
+def _in_latin(name: str, shapes: dict[int, str]) -> str:
+    return unicodedata.normalize("NFKD", name.translate(shapes)).translate(shapes)
+
+
+def display_name_readings(name: str) -> set[str]:
+    """Every skeleton a name can be taken for: its own, and the one of its Latin reading
+    by Unicode's table when each of its letters has one (« ALICE » in Lisu letters). The
+    signs drawn like a letter stay out: between members, « Bob! » is not « Bobi »."""
+    folded = _in_latin(name, _LATIN_SHAPES)
+    whole = not any(ch.isalpha() and not ch.isascii() for ch in folded)
+    return {display_name_skeleton(name), display_name_skeleton(folded) if whole else ""} - {""}
+
+
+def latin_reading(name: str) -> str:
+    """``name`` as a reader looking for a reserved name sees it: what is drawn like a
+    Latin letter becomes it, any other letter becomes ``UNREAD_LETTER``, so it still
+    parts what surrounds it. Wider than ``display_name_skeleton``, whose own table cannot
+    grow alone: its results are stored."""
+    folded = _in_latin(name, _RESERVED_SHAPES)
+    return "".join(
+        UNREAD_LETTER if ch.isalpha() and not ch.isascii() else ch
+        for ch in folded if ord(ch) not in _MODIFIER_LETTERS
+    )
 
 
 def _visible(ch: str) -> bool:
@@ -86,32 +172,54 @@ def display_name_key(name: str) -> str:
     )
 
 
+def _named(ch: str, prefix: str) -> bool:
+    return bool(ch) and unicodedata.name(ch, "").startswith(prefix)
+
+
+def is_emoji(ch: str) -> bool:
+    return unicodedata.category(ch) in ("So", "Sk") or ord(ch) in _EMOJI_NOT_SYMBOLS
+
+
 def _emoji_ends_at(name: str, i: int) -> bool:
-    """An emoji (So or Sk) ends at ``i``, past its style selector and skin tone."""
+    """An emoji ends at ``i``, past its style selector and skin tone."""
     while i >= 0 and (ord(name[i]) == _EMOJI_STYLE or ord(name[i]) in _SKIN_TONES):
         i -= 1
-    return i >= 0 and unicodedata.category(name[i]) in ("So", "Sk")
+    return i >= 0 and is_emoji(name[i])
+
+
+def _picks_a_drawing(name: str, i: int) -> bool:
+    """A selector at ``i``, past the first character, that Unicode defines after the
+    character before it: an ideograph, a Mongolian letter, an emoji or a keycap."""
+    cp, before, after = ord(name[i]), name[i - 1], name[i + 1:i + 2]
+    if cp in _IDEOGRAPH_VARIANTS:
+        return _named(before, _IDEOGRAPH)
+    if cp in _MONGOLIAN_VARIANTS:
+        return _named(before, _MONGOLIAN)
+    if cp == _MONGOLIAN_VOWEL_SEPARATOR:
+        return _named(after, _MONGOLIAN) and (
+            _named(before, _MONGOLIAN) or ord(before) in _MONGOLIAN_VARIANTS
+        )
+    if cp == _EMOJI_STYLE and before in "0123456789#*":
+        return after == _KEYCAP
+    return cp in (_TEXT_STYLE, _EMOJI_STYLE) and _emoji_ends_at(name, i - 1)
 
 
 def _shapes_text(name: str, i: int) -> bool:
-    """An invisible character at ``i`` that changes the drawing: a joiner after a
-    virama (RFC 5892, Indic half-forms), ZWNJ between two Arabic letters, ZWJ
-    between two emoji, and the emoji style selector after an emoji or a keycap."""
-    cp = ord(name[i])
-    before = name[i - 1] if i else ""
-    after = name[i + 1] if i + 1 < len(name) else ""
-    if cp == _EMOJI_STYLE:
-        keycap = bool(before) and before in "0123456789#*" and after == _KEYCAP
-        return keycap or (bool(before) and _emoji_ends_at(name, i - 1))
-    if cp not in (_ZWNJ, _ZWJ) or not before:
+    """An invisible character at ``i`` that changes the drawing: a variation selector
+    in its place, a joiner after a virama (RFC 5892, Indic half-forms), ZWNJ between
+    two Arabic letters, ZWJ between two emoji."""
+    if not i:
         return False
+    cp, before, after = ord(name[i]), name[i - 1], name[i + 1:i + 2]
+    if cp not in (_ZWNJ, _ZWJ):
+        return _picks_a_drawing(name, i)
     if unicodedata.combining(before) == _VIRAMA_CLASS:
         return True
     if not after:
         return False
     if cp == _ZWNJ:
         return unicodedata.bidirectional(before) == unicodedata.bidirectional(after) == "AL"
-    return _emoji_ends_at(name, i - 1) and unicodedata.category(after) in ("So", "Sk")
+    return _emoji_ends_at(name, i - 1) and is_emoji(after)
 
 
 def _flag_tags(name: str) -> set[int]:

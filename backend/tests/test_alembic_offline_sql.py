@@ -90,6 +90,14 @@ def test_offline_sql_renders_080():
     assert "ALTER TABLE playback_sessions ADD COLUMN file_name VARCHAR(500)" in sql
 
 
+def test_offline_sql_renders_092_without_reading_the_names():
+    sql = _render(
+        "091_help_what_notifies_you:092_names_in_other_alphabets_stay_apart"
+    )
+    assert "SET version_num='092_names_in_other_alphabets_stay_apart'" in sql
+    assert "user_profiles" not in sql
+
+
 def test_offline_sql_renders_090():
     sql = _render(
         "089_an_account_remembers_how_it_signs_in:090_a_title_can_be_marked_adult_by_hand"
