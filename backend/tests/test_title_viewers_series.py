@@ -133,6 +133,10 @@ async def test_an_import_kept_under_the_id_of_the_series_is_not_lost_to_a_namesa
     # None finished as far as anyone knows, which is not « none ».
     assert (viewer["episodes_seen"], viewer["progress"]) == (None, None)
 
+    await watch_episode(db_session, "alice", 1, 2, days=1)
+    viewer, _ = await _alice(db_session)
+    assert (viewer["episodes_seen"], viewer["progress"], viewer["imported"]) == (1, 25, 1)
+
 
 async def test_a_renumbered_episode_counts_under_its_new_number(db_session, monkeypatch, alice):
     serve_episodes(monkeypatch, {"show-1": [episode(2, 1, item="ep-1"), episode(2, 2, item="ep-2")]})
@@ -149,11 +153,14 @@ async def _viewers(db) -> list[tuple[str, int]]:
 
 
 async def test_an_episode_id_given_to_another_series_shows_nobody(db_session, monkeypatch, alice):
-    """Same number on top of it; only the runtime tells, or else nothing does."""
+    """Same number on top of it: only the runtime tells, or else nothing does."""
     await watch_episode(db_session, "alice", 1, 1, item="777", series_name="Other Series")
     for runtime in (5000, 6090, None):
         serve_episodes(monkeypatch, {"show-1": [episode(1, 1, item="777", runtime=runtime)]})
         assert await _viewers(db_session) == []
+    # As long to the second, but another number.
+    serve_episodes(monkeypatch, {"show-1": [episode(1, 2, item="777", runtime=6000)]})
+    assert await _viewers(db_session) == []
 
 
 async def test_a_series_gone_from_the_library_does_not_name_its_viewers_on_a_remake(db_session, monkeypatch, alice):
