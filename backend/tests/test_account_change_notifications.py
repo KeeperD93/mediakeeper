@@ -7,7 +7,10 @@ from core.security import verify_password
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import notifications as notifs
-from services.portal.admin_users_security import reset_display_name, reset_local_password
+from services.portal.admin_users_security import (
+    reset_display_name,
+    reset_local_password,
+)
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
 

@@ -16,7 +16,13 @@ from services.portal.account_notifications import (
 )
 from services.security import FAIL_BLOCK_THRESHOLD, record_failure
 from tests._detached_notices_helpers import let_them_run, settle, told
-from tests._signin_media_server_helpers import ACCEPTED, WRONG, add_member, media_server, sign_in
+from tests._signin_media_server_helpers import (
+    ACCEPTED,
+    WRONG,
+    add_member,
+    media_server,
+    sign_in,
+)
 
 REFUSED = httpx.Response(401)
 

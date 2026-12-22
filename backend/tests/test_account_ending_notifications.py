@@ -7,7 +7,10 @@ from sqlalchemy.dialects import postgresql
 
 from constants.notifications import NOTIF_ACCESS_ENDING
 from services.portal import account_notifications
-from services.portal.account_notifications import ENDING_NOTICE_HOUR, warn_of_ending_access
+from services.portal.account_notifications import (
+    ENDING_NOTICE_HOUR,
+    warn_of_ending_access,
+)
 from services.scheduler import Scheduler
 from services.scheduler._handlers import _handler_portal_announcements
 from services.scheduler._tasks import TASK_DEFINITIONS

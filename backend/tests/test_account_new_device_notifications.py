@@ -7,7 +7,12 @@ from services.portal import account_notifications
 from services.portal.account_notifications import tell_of_new_device
 from services.security import record_failure, record_success
 from tests._detached_notices_helpers import let_them_run, settle, told
-from tests._signin_media_server_helpers import ACCEPTED, add_member, media_server, sign_in
+from tests._signin_media_server_helpers import (
+    ACCEPTED,
+    add_member,
+    media_server,
+    sign_in,
+)
 
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/1.2.3 Safari/537.36"
 CHROME_LATER = CHROME.replace("1.2.3", "4.5.6")
