@@ -79,6 +79,7 @@ PAYLOADS = {
     NOTIF_ACCESS_ENDING + OTHERWISE: {"days_left": 0, "milestone": 1, **ENDING},
     kinds_of.NOTIF_MAINTENANCE_STARTED: {},
     kinds_of.NOTIF_NEWS_PUBLISHED: {"news_id": 4, "title": "Test news"},
+    kinds_of.NOTIF_NEWS_PUBLISHED + OTHERWISE: {"count": 4},
     kinds_of.NOTIF_PORTAL_VERSION: {"version": "1.2.3"},
     kinds_of.NOTIF_CHAT_MENTION: {"from": "Alice"},
     NOTIF_REPORT_HANDLED: {"title": "Test report"},

@@ -3748,6 +3748,7 @@
         "accessEnding": "Your access to the portal ends on {date}.",
         "maintenanceStarted": "The portal went into maintenance.",
         "newsPublished": "Latest news: \"{title}\"",
+        "newsPiledUp": "{n} news items to read",
         "portalVersion": "The portal moved to version {version}: see what's new.",
         "chatMention": "{from} wrote your name in the chat",
         "reportHandled": "Your report \"{title}\" has been handled",

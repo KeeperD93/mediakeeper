@@ -184,7 +184,9 @@ export function labelForNotification(n, t) {
     case NOTIF_TYPE.MAINTENANCE_STARTED:
       return t('portal.notifications.tpl.maintenanceStarted')
     case NOTIF_TYPE.NEWS_PUBLISHED:
-      return t('portal.notifications.tpl.newsPublished', { title: p.title || '' })
+      return p.count > 1
+        ? t('portal.notifications.tpl.newsPiledUp', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.newsPublished', { title: p.title || '' })
     case NOTIF_TYPE.PORTAL_VERSION:
       return t('portal.notifications.tpl.portalVersion', { version: p.version ?? '?' })
     case NOTIF_TYPE.CHAT_MENTION:

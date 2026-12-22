@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
+from api.portal_changelog import has_release_notes as REAL_HAS_NOTES
 from constants.notifications import (
     ANNOUNCED_VERSION_SETTING,
     NOTIF_MAINTENANCE_STARTED,
@@ -25,6 +26,12 @@ from services.scheduler._handlers import _handler_portal_announcements
 from services.settings import get_setting, set_setting
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+
+
+@pytest.fixture(autouse=True)
+def _every_version_has_its_notes(monkeypatch):
+    """The versions here are made up; the test about the notes looks for itself."""
+    monkeypatch.setattr("api.portal_changelog.has_release_notes", lambda _version: True)
 
 
 @pytest.fixture
@@ -107,6 +114,25 @@ async def test_a_news_item_over_before_anyone_looked_is_told_to_nobody(db_sessio
 
 
 @pytest.mark.asyncio
+async def test_news_piled_up_make_one_line_that_counts_them(db_session, people):
+    """As when the task is turned back on after weeks."""
+    for _ in range(3):
+        await _publish(db_session, people["root-user"])
+    await _publish(db_session, people["bob"])
+
+    assert await announce_live_news(db_session) == 4
+
+    rows = {n.user_id: n.payload for n in await told(db_session, NOTIF_NEWS_PUBLISHED)}
+    assert rows == {
+        # Each without their own: one left is told by its title.
+        people["root-user"]: {"news_id": 4, "title": "Test news"},
+        people["alice"]: {"count": 4},
+        people["bob"]: {"count": 3},
+    }
+    assert len(await told(db_session, NOTIF_NEWS_PUBLISHED)) == 3
+
+
+@pytest.mark.asyncio
 async def test_a_pass_that_breaks_leaves_the_news_to_the_next_one(db_session, people, monkeypatch):
     await _publish(db_session, people["root-user"])
 
@@ -165,6 +191,22 @@ async def test_a_new_version_is_told_once_to_everyone(db_session, people):
     rows = await told(db_session, NOTIF_PORTAL_VERSION)
     assert [n.user_id for n in rows] == list(people.values())
     assert rows[0].payload == {"version": "1.2.3-rc.10"}
+
+
+@pytest.mark.asyncio
+async def test_a_version_the_changelog_says_nothing_of_is_told_to_nobody(
+    db_session, people, monkeypatch
+):
+    monkeypatch.setattr("api.portal_changelog._parse_changelog", lambda _lang: [{"version": "1.2.5"}])
+    monkeypatch.setattr("api.portal_changelog.has_release_notes", REAL_HAS_NOTES)
+    await set_setting(db_session, ANNOUNCED_VERSION_SETTING, "1.2.3")
+
+    assert await announce_new_version(db_session, "1.2.4") is False
+    await db_session.rollback()
+    assert await get_setting(db_session, ANNOUNCED_VERSION_SETTING) == "1.2.4"
+    assert await told(db_session, NOTIF_PORTAL_VERSION) == []
+
+    assert await announce_new_version(db_session, "1.2.5") is True
 
 
 @pytest.mark.asyncio

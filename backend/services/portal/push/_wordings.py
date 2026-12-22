@@ -47,6 +47,7 @@ SECOND_WAY: Final[dict[str, Callable[[dict], bool]]] = {
     NOTIF_LIST_ITEM_AVAILABLE: _several,
     NOTIF_FAVORITE_GENRE_ADDED: _several,
     NOTIF_HEALTH_PROBLEM: _several,
+    NOTIF_NEWS_PUBLISHED: _several,
     # "Less than two days" stays true however late the phone takes it.
     NOTIF_ACCESS_ENDING: lambda payload: payload.get("days_left", 0) <= 1,
 }
@@ -142,6 +143,10 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_NEWS_PUBLISHED: {
         "fr": ("Nouvelle actualité", "À lire dans le portail : {title}"),
         "en": ("Latest news", "To read on the portal: {title}"),
+    },
+    NOTIF_NEWS_PUBLISHED + OTHERWISE: {
+        "fr": ("Nouvelles actualités", "{count} actualités à lire dans le portail."),
+        "en": ("Latest news", "{count} news items to read on the portal."),
     },
     NOTIF_PORTAL_VERSION: {
         "fr": ("Nouvelle version du portail", "Découvrez les nouveautés de la version {version}."),

@@ -3748,6 +3748,7 @@
         "accessEnding": "Votre accès au portail se termine le {date}.",
         "maintenanceStarted": "Le portail est passé en maintenance.",
         "newsPublished": "Nouvelle actualité : \"{title}\"",
+        "newsPiledUp": "{n} nouvelles actualités à lire",
         "portalVersion": "Le portail est passé à la version {version} : découvrez les nouveautés.",
         "chatMention": "{from} a écrit votre pseudo dans le chat",
         "reportHandled": "Votre signalement \"{title}\" a été traité",

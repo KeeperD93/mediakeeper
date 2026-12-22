@@ -39,12 +39,19 @@ async def announce_live_news(db: AsyncSession) -> int:
     )).all()
     if not out:
         return 0
-    for article in out:
+    # One line each, however many came out: the task may have been off for weeks.
+    # What a reader wrote is no news to them, so readers go by what is left.
+    lines: dict[tuple[int, ...], list[int]] = {}
+    for user_id in await portal_members(db):
+        theirs = tuple(i for i, article in enumerate(out) if article.author_id != user_id)
+        if theirs:
+            lines.setdefault(theirs, []).append(user_id)
+    for theirs, readers in lines.items():
+        only = out[theirs[0]]
         await notifs.create_many(
-            db,
-            await portal_members(db, but=article.author_id),
-            NOTIF_NEWS_PUBLISHED,
-            {"news_id": article.id, "title": article.title},
+            db, readers, NOTIF_NEWS_PUBLISHED,
+            {"count": len(theirs)} if len(theirs) > 1
+            else {"news_id": only.id, "title": only.title},
         )
     # ``updated_at`` is named to stay as it is: being announced edits nothing.
     await db.execute(
@@ -63,8 +70,12 @@ async def announce_new_version(db: AsyncSession, version: str) -> bool:
 
     An instance with no version on record is a new one: it takes ``version`` as
     known and says nothing. Going back to an older version says nothing either,
-    nor does coming forward again to the one already announced.
+    nor does coming forward again to the one already announced, nor a version
+    that changed nothing on the portal: the page it leads to would not show it.
     """
+    # Imported here: the routes import the services back.
+    from api.portal_changelog import has_release_notes
+
     known = await db.scalar(
         select(Setting).where(Setting.key == ANNOUNCED_VERSION_SETTING).with_for_update()
     )
@@ -74,6 +85,9 @@ async def announce_new_version(db: AsyncSession, version: str) -> bool:
     if not is_newer_version(version, known.value):
         return False
     known.value = version
+    if not has_release_notes(version):
+        await db.commit()
+        return False
     await notifs.create_many(
         db, await portal_members(db), NOTIF_PORTAL_VERSION, {"version": version},
     )

@@ -27,6 +27,7 @@ describe('the lines of the bell', () => {
     ['access_ending', { ends_at: '2026-01-31T12:00:00Z', days_left: 7 }, '2026'],
     ['maintenance_started', {}, 'maintenance'],
     ['news_published', { title: 'Test news' }, 'Test news'],
+    ['news_published', { count: 12 }, '12'],
     ['portal_version_released', { version: '1.2.3' }, '1.2.3'],
     ['chat_mention', { from: 'Alice' }, 'Alice'],
     ['report_handled', { title: 'Test report' }, 'Test report'],
