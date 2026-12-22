@@ -26,10 +26,7 @@ export function useInstanceTimezone() {
   /** Returns whether the zone was saved; a refused zone keeps the previous status. */
   async function save(timezone) {
     try {
-      // Nothing comes back when the session has expired and the page redirects.
-      const saved = await apiPut(ENDPOINT, { timezone })
-      if (!saved) return false
-      status.value = saved
+      status.value = await apiPut(ENDPOINT, { timezone })
       return true
     } catch (err) {
       console.error('[useInstanceTimezone.save]', err)

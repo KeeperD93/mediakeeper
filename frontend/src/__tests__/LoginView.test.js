@@ -193,6 +193,19 @@ describe('LoginView', () => {
     }
   })
 
+  it('says the app was updated when a restarted server forced the logout, only once', async () => {
+    routeQuery.value = {}
+    sessionStorage.setItem(STORAGE_KEYS.JUST_LOGGED_OUT, '1')
+    sessionStorage.setItem(STORAGE_KEYS.APP_UPDATED, '1')
+    const w = mount(LoginView, {
+      global: { stubs: { img: ImgStub } },
+    })
+    for (let i = 0; i < 10; i++) await flushPromises()
+
+    expect(w.find('[data-test="login-logged-out"]').text()).toBe('app.rebuilt_logout')
+    expect(sessionStorage).toHaveLength(0)
+  })
+
   it('does not show the logged-out banner on a normal visit to /login', async () => {
     routeQuery.value = {}
     const w = mount(LoginView, {

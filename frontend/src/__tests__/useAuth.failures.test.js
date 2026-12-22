@@ -10,10 +10,14 @@ vi.mock('@/composables/handle429', async importOriginal => ({
   parseRetryAfter: (await importOriginal()).parseRetryAfter,
   rateLimitCode: vi.fn(),
 }))
-vi.mock('@/composables/useApi', () => ({ fetchApiResponse: vi.fn() }))
+vi.mock('@/composables/useApi', () => ({
+  fetchApiResponse: vi.fn(),
+  useApi: () => ({ apiPut: vi.fn(), loading: { value: false }, error: { value: null } }),
+}))
 
 import { rateLimitCode } from '@/composables/handle429'
 import { fetchApiResponse } from '@/composables/useApi'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useAuth } from '@/composables/useAuth'
 
 const answer = (status, body, headers = {}) => ({
@@ -72,6 +76,17 @@ describe('useAuth — failures', () => {
     )
   })
 
+  it('a member the server accepted is signed in although the app files are gone', async () => {
+    vi.doMock('@/composables/portal/usePortalAuth', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+    const accepted = { scope: 'portal', profile: { id: 7, display_name: 'Bob' } }
+    fetchApiResponse.mockResolvedValue({ ...answer(200, accepted), ok: true })
+
+    await expect(useAuth().login('bob', 'not-a-real-password')).resolves.toEqual(accepted)
+    expect(usePortalAuth().profile.value).toEqual(accepted.profile)
+  })
+
   it('a rate-limited password change throws the code the shared rule gives', async () => {
     const res = answer(429, { error: 'Rate limit exceeded' })
     fetchApiResponse.mockResolvedValue(res)
@@ -81,6 +96,19 @@ describe('useAuth — failures', () => {
       'rate_limited_notified',
     )
     expect(rateLimitCode).toHaveBeenCalledWith(res, { error: 'Rate limit exceeded' })
+  })
+
+  it('a refused new password throws the rule it breaks, else a refused request', async () => {
+    const refusal = type => answer(422, { detail: [{ type, loc: ['body', 'new_password'] }] })
+
+    fetchApiResponse.mockResolvedValueOnce(refusal('password_no_upper'))
+    await expect(useAuth().changePassword('old-one', 'new-one')).rejects.toThrow(
+      'password_no_upper',
+    )
+    fetchApiResponse.mockResolvedValueOnce(refusal('missing'))
+    await expect(useAuth().changePassword('old-one', 'new-one')).rejects.toThrow(
+      'validation_failed',
+    )
   })
 
   it('a password change answered by a page that is not JSON is not a success', async () => {

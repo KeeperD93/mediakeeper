@@ -26,6 +26,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from constants.security import UNKNOWN_CLIENT_IP
+from core.log_text import one_line
 from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
 
@@ -63,11 +64,9 @@ def _safe_decode(payload: bytes) -> dict | list | str:
 
 
 def _for_log(payload: dict | list | str) -> str:
-    """One-line, length-capped rendering of a report body. Strips CR/LF
-    so a non-JSON body cannot forge extra log lines, and truncates so a
-    large body cannot bloat the log file."""
+    """One-line, length-capped rendering of a report body."""
     text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
-    return text.replace("\r", " ").replace("\n", " ")[:_MAX_LOG_CHARS]
+    return one_line(text, _MAX_LOG_CHARS)
 
 
 @router.post("/api/csp-violation-report", include_in_schema=False)

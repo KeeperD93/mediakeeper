@@ -6,6 +6,10 @@ import { fileURLToPath, URL } from 'node:url'
 const REPLACES_LOCATION = [
   'src/__tests__/apiClient.sessionRenewal.test.js',
   'src/__tests__/LoginView.navigation.test.js',
+  'src/__tests__/restoredPage.test.js',
+  'src/__tests__/signInPage.test.js',
+  'src/__tests__/useAdultReport.refused.test.js',
+  'src/__tests__/useFeedbackForm.sessionEnded.test.js',
 ]
 
 export default defineConfig({

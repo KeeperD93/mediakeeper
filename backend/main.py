@@ -8,7 +8,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse as _JSONResponse
 
@@ -68,7 +67,11 @@ from core.app_startup import is_db_ready, lifespan, setup_logging
 from core.csrf_middleware import CsrfMiddleware
 from core.log_redaction import safe_request_url
 from core.proxy import ProxyHeadersMiddleware
-from core.rate_limit import limiter, rate_limit_exceeded_handler
+from core.rate_limit import (
+    GeneralRateLimitMiddleware,
+    limiter,
+    rate_limit_exceeded_handler,
+)
 from core.security_headers import SecurityHeadersMiddleware
 
 setup_logging()
@@ -108,10 +111,10 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 app.add_middleware(_StartupMiddleware)
 app.add_middleware(CsrfMiddleware)
-# Slowapi sits between CSRF and SecurityHeaders so 429 responses still
+# The rate limit sits between CSRF and SecurityHeaders so 429 responses still
 # carry the security headers (defence-in-depth on every response) while
-# the rate-limit kicks in before the inner application work runs.
-app.add_middleware(SlowAPIMiddleware)
+# it kicks in before the inner application work runs.
+app.add_middleware(GeneralRateLimitMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 if MK_DEBUG:

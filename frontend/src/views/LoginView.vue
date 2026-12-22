@@ -250,6 +250,16 @@ function ignoreHeldEnter(event) {
   if (event.repeat) event.preventDefault()
 }
 
+// The session is open by now: a full or blocked storage only costs the remembered name.
+function rememberUsername() {
+  try {
+    if (remember.value) localStorage.setItem(STORAGE_KEYS.SAVED_USERNAME, username.value.trim())
+    else localStorage.removeItem(STORAGE_KEYS.SAVED_USERNAME)
+  } catch (e) {
+    console.error('[LoginView.rememberUsername]', e)
+  }
+}
+
 async function doLogin() {
   // One sign-in at a time. A refusal comes back fast, so a double press would
   // otherwise reach the server twice.
@@ -265,12 +275,6 @@ async function doLogin() {
   let data
   try {
     data = await login(username.value.trim(), password.value)
-
-    if (remember.value) {
-      localStorage.setItem(STORAGE_KEYS.SAVED_USERNAME, username.value.trim())
-    } else {
-      localStorage.removeItem(STORAGE_KEYS.SAVED_USERNAME)
-    }
   } catch (e) {
     console.error('[LoginView.doLogin]', e)
     refusedAt = Date.now()
@@ -282,6 +286,7 @@ async function doLogin() {
     if (lostOn.includes(document.activeElement)) passwordRef.value?.focus()
     return
   }
+  rememberUsername()
   await leaveAfterSignIn(data)
 }
 </script>

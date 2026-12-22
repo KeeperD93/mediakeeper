@@ -33,7 +33,7 @@ export function useAdultMarks() {
     loadFailed.value = false
     try {
       const data = await apiGet(`${MARKS_URL}?status=${tab.value}`)
-      if (seq === loadSeq) marks.value = data?.items ?? []
+      if (seq === loadSeq) marks.value = data.items
     } catch (e) {
       console.error('[useAdultMarks.load]', e)
       if (seq !== loadSeq) return

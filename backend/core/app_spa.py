@@ -75,12 +75,9 @@ def register_spa(app: FastAPI, dist_dir: Path | None = None) -> None:
             app.mount(f"/{subdir}", StaticFiles(directory=str(subpath)), name=f"static_{subdir}")
 
     # SPA fallback as a 404 handler instead of a ``/{full_path:path}`` catch-all
-    # route. A catch-all matches every path — including ``/api/*`` — and, being
-    # registered last, shadows slowapi's per-route limit lookup: its middleware
-    # (``_find_route_handler`` keeps the LAST full match) resolves every request
-    # to this handler, so per-route ``@limiter.limit`` / ``@limiter.exempt`` are
-    # never applied. Serving the SPA from the 404 path leaves the route table
-    # clean, so each API route keeps its own rate limit.
+    # route. A catch-all matches every path, ``/api/*`` included: an unknown API
+    # call would get the page instead of a JSON 404, and every page and file
+    # would count against the general rate limit, as the routes of the API do.
     @app.exception_handler(404)
     async def spa_fallback(request: Request, exc):
         """Serve index.html for unmatched non-API GET/HEAD routes (client-side
@@ -92,9 +89,11 @@ def register_spa(app: FastAPI, dist_dir: Path | None = None) -> None:
             ("/api/", "/assets/")
         ):
             candidate = _resolve_spa_file(frontend_dir, request.url.path.lstrip("/"))
-            if candidate:
-                return FileResponse(candidate)
-            return FileResponse(frontend_dir / "index.html")
+            page = candidate or frontend_dir / "index.html"
+            # Left to guess, a browser reuses its copy for days: after an update that
+            # copy names files the server no longer has.
+            headers = {"Cache-Control": "no-cache"} if page.name == "index.html" else None
+            return FileResponse(page, headers=headers)
         return JSONResponse(
             status_code=404,
             content={"detail": getattr(exc, "detail", "Not Found")},

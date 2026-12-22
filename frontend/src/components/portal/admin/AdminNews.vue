@@ -130,10 +130,8 @@ async function onSubmit(payload) {
   formError.value = ''
   saving.value = true
   try {
-    const res = editingId.value
-      ? await updateNews(editingId.value, payload)
-      : await createNews(payload)
-    if (!res) return // The session ended: the page is leaving for the sign-in.
+    if (editingId.value) await updateNews(editingId.value, payload)
+    else await createNews(payload)
     closeForm()
     showToast(t('common.saved'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
@@ -153,8 +151,7 @@ async function remove(id) {
   })
   if (!ok) return
   try {
-    const res = await deleteNews(id)
-    if (!res) return // The session ended: the page is leaving for the sign-in.
+    await deleteNews(id)
     showToast(t('common.success'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
   } catch (e) {

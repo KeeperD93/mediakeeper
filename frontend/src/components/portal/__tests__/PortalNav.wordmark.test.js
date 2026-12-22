@@ -23,7 +23,7 @@ vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
   useI18n: () => ({ t: key => key }),
 }))
-vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ logout: vi.fn() }) }))
+vi.mock('@/composables/useSignOut', () => ({ useSignOut: () => ({ signOut: vi.fn() }) }))
 vi.mock('@/composables/portal/useSearchHotkey', () => ({ useSearchHotkey: vi.fn() }))
 vi.mock('@/composables/portal/usePortalAuth', () => ({ usePortalAuth: () => ({ ui: ref({}) }) }))
 vi.mock('@/composables/portal/useAppInstall', () => ({

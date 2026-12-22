@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
-from core.database import get_db
+from core.database import get_db, release_connection
 from models.user import User
 from services.backup import (
     DEFAULT_COMPONENTS,
@@ -87,6 +87,7 @@ async def download_backup(
     path = get_backup_path(filename, await resolve_backup_dir(db))
     if not path:
         raise HTTPException(status_code=404, detail="backup_not_found")
+    await release_connection(db)
     return FileResponse(
         path=str(path),
         media_type="application/zip",

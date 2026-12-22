@@ -54,6 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
+- Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
 - Pinned badges — two pins in quick succession no longer overwrite each other.
@@ -86,6 +87,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
+- Trailers — several playing at the same time no longer block the portal.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
@@ -101,6 +103,16 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
+- Expired session — something that was not sent is no longer announced as done.
+- Sign-out — the page reloads: its bell and counters are those of the next account.
+- Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
+- Updates — from the next one on, the new version shows on the first page load.
+- Browser's Back — an account's page no longer returns once it is signed out.
+- Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
+- Requests — the window also opens for a portal administrator without dashboard access.
+- Installed app — offline, it keeps the version last opened.
+- Sign-in — also works when the browser's storage is full.
+- Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.
 
 ### Removed

@@ -34,7 +34,6 @@ export function useAdultReport() {
         tmdb_id: media.tmdb_id,
         media_type: media.media_type,
       })
-      if (!res) return null
       showToast(
         t(`${SCOPE}.done.${res.status}`),
         res.status === ADULT_REPORT.ALREADY_REVIEWED ? TOAST_TYPE.INFO : TOAST_TYPE.OK,

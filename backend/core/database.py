@@ -1,11 +1,7 @@
 import os
 from pathlib import Path
 from urllib.parse import urlparse, quote
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 # Connection URL construction.
 # Priority:
@@ -56,15 +52,20 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
-async def release_connection(db: AsyncSession) -> None:
-    """Give the session's connection back before a slow call to another service: a few
-    requests holding theirs meanwhile would leave every other page waiting for one.
-    The session takes another at its next query. For reads only: this commits, a
-    rollback would expire the objects already loaded."""
-    await db.commit()
-
-
 async def get_db():
     """FastAPI dependency: provides a DB session."""
     async with AsyncSessionLocal() as session:
         yield session
+
+
+async def release_connection(db: AsyncSession) -> None:
+    """Give the session's connection back before waiting on something slow: the pool has
+    fifteen, and a few requests holding theirs would leave every other page without one.
+
+    - Before a call to another service.
+    - Before answering with a file or a stream: the session of ``get_db`` stays open
+      until the last byte is sent, at the pace of whoever reads.
+
+    The session takes another at its next query. For reads only: this commits. A rollback
+    would expire the objects already loaded, a close would detach them."""
+    await db.commit()

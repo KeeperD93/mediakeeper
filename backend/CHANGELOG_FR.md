@@ -58,6 +58,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Outils de debug — « Lancer la vérification » compte aussi les trophées accordés avant une erreur.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
+- Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
+- Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
+- Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
@@ -74,6 +77,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Portail — Événements : le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Portail — Événements : plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
+- Portail — bandes-annonces, photos et téléchargements lus lentement ne bloquent plus l'application.
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
@@ -81,6 +85,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
+- Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
+- Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
+- Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
+- Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
+- Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
+- Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 
 ## [1.0.0-rc.10] - 2026-11-11
