@@ -51,6 +51,7 @@ async function organize(...names) {
   setCat('series')
   await flushPromises()
   await enter('Test Show')
+  state.selectedTmdb.value = { id: 1, title: 'Test Show', year: '', type: 'tv' }
   openFolderModal()
   await flushPromises()
 }
@@ -70,6 +71,32 @@ describe('MediaManagerView — "Organize folders"', () => {
 
     expect(proposed()).toEqual(state.files.value.map(f => f.name))
     expect(renameAll().disabled).toBe(true)
+  })
+
+  it.each([
+    ['of the open series', ['Test.Show.S01.MULTi', 'Test Show (2020) - Saison 2', '3']],
+    ['of the open series, in another language', ['Autre.Titre.S01', 'Autre Titre s02', 'S03']],
+  ])('proposes the season for the folders %s', async (_name, names) => {
+    await organize(...names)
+
+    expect(proposed()).toEqual(['Saison 01', 'Saison 02', 'Saison 03'])
+  })
+
+  it('keeps the title of each folder when they are not of one series', async () => {
+    const names = ['Show.A.S01.MULTi', 'Show.B.S02.FRENCH', 'Test Show S03']
+    await organize(...names)
+
+    expect(proposed()).toEqual(['Show.A.S01.MULTi', 'Show.B.S02.FRENCH', 'Saison 03'])
+  })
+
+  it('keeps every name while the series is not known, and says so on request', async () => {
+    await organize('Show S01', '24')
+    state.selectedTmdb.value = null
+
+    await click('.mf-btn-secondary')
+
+    expect(proposed()).toEqual(['Show S01', '24'])
+    expect(messages()).toEqual([TEXTS.autoDetectNeedsSeries])
   })
 
   it('renames, from "All", the folder of its own tab', async () => {

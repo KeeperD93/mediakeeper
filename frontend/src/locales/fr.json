@@ -1252,6 +1252,7 @@
     "manualPathEmpty": "Veuillez saisir un chemin",
     "existingFolders": "Dossiers existants — renommage batch",
     "autoDetect": "Auto-détecter",
+    "autoDetectNeedsSeries": "Ouvrez le dossier d'une série et choisissez-la dans la recherche : sans elle, chaque dossier garde son nom.",
     "seriesName": "Nom de la série",
     "audioTag": "Tag audio (optionnel)",
     "seasonsToCreate": "Saisons à créer",

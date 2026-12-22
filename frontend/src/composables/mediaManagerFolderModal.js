@@ -75,13 +75,51 @@ export function toggleBatchAudioTag(tag) {
   _applyBatchAudioTagsToAll()
 }
 
+// The series the open folder is about, once it was found; at the root of a tab,
+// the folders are those of different series.
+const _openSeries = () =>
+  folderTarget.value.sub && selectedTmdb.value?.type === 'tv' ? selectedTmdb.value.title : null
+
+// Two titles are the same whatever separates their words, the year left out.
+const _titleKey = title =>
+  title
+    .replace(/(?<=\S)[\s._(-]*\b(19|20)\d{2}\b.*$/, '')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .toLowerCase()
+const _titleBeforeSeason = name =>
+  _titleKey(name.replace(/^\d{1,2}$|(?:\bs(?:aison|eason)?[\s._-]*\d{1,2}\b).*$/i, ''))
+
+/**
+ * Proposes "Saison 01" for the folders of the open series. A season alone would
+ * lose the title of any other one: those keep their name.
+ */
 export function autoDetectFolders() {
-  folderExistingDirs.value = folderExistingDirs.value.map(d => {
-    // At the root of a tab, the folders are those of different series: a season
-    // alone would lose the series, and give two of them the same name.
-    const sNum = folderTarget.value.sub ? detectSeasonNum(d.name) : null
-    return { ...d, newName: sNum !== null ? `Saison ${String(sNum).padStart(2, '0')}` : d.name }
-  })
+  const series = _openSeries()
+  const known = ['', series ?? '', folderTarget.value.sub.split('/').pop()].map(_titleKey)
+  const isSeason = d => series !== null && detectSeasonNum(d.name) !== null
+  const others = new Set(
+    folderExistingDirs.value
+      .filter(isSeason)
+      .map(d => _titleBeforeSeason(d.name))
+      .filter(title => !known.includes(title)),
+  )
+  // One other title for them all is the series in another language.
+  const isOurs = d => others.size < 2 || known.includes(_titleBeforeSeason(d.name))
+  folderExistingDirs.value = folderExistingDirs.value.map(d => ({
+    ...d,
+    newName:
+      isSeason(d) && isOurs(d)
+        ? `Saison ${String(detectSeasonNum(d.name)).padStart(2, '0')}`
+        : d.name,
+  }))
+}
+
+export function detectSeasons() {
+  autoDetectFolders()
+  if (_openSeries() === null)
+    showToast(_t('mediaManager.autoDetectNeedsSeries'), TOAST_TYPE.INFO, 8000)
 }
 
 // Compared as the server writes a name; a network share may not tell capitals apart.

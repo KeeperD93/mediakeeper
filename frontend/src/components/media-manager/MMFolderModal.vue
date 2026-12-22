@@ -69,7 +69,7 @@
           </div>
 
           <div class="mf-actions-row">
-            <button class="mf-btn-secondary" @click="autoDetectFolders">
+            <button class="mf-btn-secondary" @click="detectSeasons">
               <RefreshCw :size="12" />
               {{ $t('mediaManager.autoDetect') }}
             </button>
@@ -169,7 +169,7 @@ const {
   toggleAudioTag,
   toggleBatchAudioTag,
   updateFolderPreview,
-  autoDetectFolders,
+  detectSeasons,
   execRenameAllFolders,
   execFolderOrganize,
   anomalyRules,

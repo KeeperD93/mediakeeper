@@ -1252,6 +1252,7 @@
     "manualPathEmpty": "Please enter a path",
     "existingFolders": "Existing folders — batch rename",
     "autoDetect": "Auto-detect",
+    "autoDetectNeedsSeries": "Open the folder of a series and pick it in the search: without it, each folder keeps its name.",
     "seriesName": "Series name",
     "audioTag": "Audio tag (optional)",
     "seasonsToCreate": "Seasons to create",
