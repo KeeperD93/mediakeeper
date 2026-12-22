@@ -24,7 +24,9 @@
               <X :size="14" />
             </button>
           </div>
-          <p class="ru-import-sub">{{ $t('requestsAdmin.users.embyChanges.intro') }}</p>
+          <p class="ru-import-sub">
+            {{ $t(`requestsAdmin.users.embyChanges.${reinstalled ? 'reinstalled' : 'intro'}`) }}
+          </p>
           <p class="ru-import-sub">{{ $t('requestsAdmin.users.embyChanges.effect') }}</p>
 
           <div class="atl-body">
@@ -38,7 +40,10 @@
                     @change="toggle(change)"
                   />
                   <div class="ru-import-info">
-                    <span class="ru-import-name">{{ change.username }}</span>
+                    <span class="ru-import-name">
+                      {{ change.username }}
+                      <RuAccountBadges :account="change" />
+                    </span>
                     <span v-for="line in describe(change)" :key="line" class="ru-import-meta">
                       {{ line }}
                     </span>
@@ -79,6 +84,7 @@
 import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
+import { useConfirm } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { ACCOUNT_ACTIVE } from '@/constants/portalAdminUsers'
 import RuAccountBadges from './RuAccountBadges.vue'
@@ -91,18 +97,18 @@ const props = defineProps({
 const emit = defineEmits(['close', 'apply'])
 
 const { t } = useI18n()
+const confirm = useConfirm()
 const titleId = useId()
 const chosen = shallowRef([])
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
 const open = computed(() => props.changes.length > 0)
+const reinstalled = computed(() => props.changes.some(change => change.preselected))
 
-// Ticked from the start only when nothing speaks against it: the former Emby account is gone
-// and nobody else holds the new one.
 watch(
   () => props.changes,
   changes => {
-    chosen.value = changes.filter(c => c.gone && !c.holder && !c.releases.length)
+    chosen.value = changes.filter(change => change.preselected)
   },
   { immediate: true },
 )
@@ -130,7 +136,18 @@ function loses({ username, state }) {
   return t(`requestsAdmin.users.embyLink.${key}`, { name: username })
 }
 
-function apply() {
+async function apply() {
+  const administrators = chosen.value.filter(change => change.administrator)
+  if (administrators.length) {
+    const ok = await confirm({
+      title: text('adminTitle'),
+      message: text('adminMessage'),
+      items: administrators.map(change => change.username),
+      variant: 'danger',
+      confirmLabel: text('apply', { count: chosen.value.length }),
+    })
+    if (!ok) return
+  }
   emit(
     'apply',
     chosen.value.map(({ profile_id, emby_user_id }) => ({ profile_id, emby_user_id })),

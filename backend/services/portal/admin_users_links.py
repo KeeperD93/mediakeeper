@@ -24,6 +24,7 @@ from services.portal.emby_links import (
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 
 from .admin_users_constants import (
+    ACCOUNT_NEVER_ACTIVATED,
     ERR_EMBY_USER_NOT_FOUND,
     ERR_LINK_HELD,
     ERR_NO_EMBY_USERS,
@@ -134,20 +135,39 @@ async def link_emby_accounts(
     return {"ok": True, "linked": len(links) - len(refused), "refused": refused}
 
 
+def _was_reinstalled(accounts: list[Account], emby_users: dict[str, dict[str, Any]]) -> bool:
+    """Whether every link died at once, as when Emby is reinstalled: a single one tells
+    nothing. An account the collector or the import made since does not count."""
+    linked = [account for account in accounts if account.profile.emby_user_id]
+    if any(
+        account.profile.emby_user_id in emby_users and account.state != ACCOUNT_NEVER_ACTIVATED
+        for account in linked
+    ):
+        return False
+    return sum(in_service(account.profile, account.user) for account in linked) > 1
+
+
 def _to_settle(
     accounts: list[Account], account: Account, emby_user: dict[str, Any], linked: dict[str, Any] | None,
+    reinstalled: bool,
 ) -> dict[str, Any]:
     """A link the sync leaves to the administrator, with what they need to judge it. ``linked``
     is the Emby user who opens the account today."""
-    former = account.profile.emby_user_id
+    met = _in_the_way(accounts, emby_user["Id"], account)
+    gone = bool(account.profile.emby_user_id) and not linked and account.profile.emby_user_id != emby_user["Id"]
     return {
         **account.described(),
         "emby_user_id": emby_user["Id"],
         "emby_username": emby_user["Name"],
-        "gone": bool(former) and not linked and former != emby_user["Id"],
+        "gone": gone,
         "linked_to": linked["Name"] if linked else None,
         "shared": linked is emby_user,
-        **_in_the_way(accounts, emby_user["Id"], account),
+        **met,
+        # Ticked from the start: anything else than a reinstall may be a namesake.
+        "preselected": (
+            reinstalled and gone and in_service(account.profile, account.user)
+            and not met["holder"] and not met["releases"]
+        ),
     }
 
 
@@ -173,6 +193,7 @@ async def sync_emby_links(
     by_name = {fold_account_name(emby_user["Name"]): emby_user for emby_user in offered.values()}
     accounts = await load_accounts(db)
     seen_changing = await links_seen_changing(db)
+    reinstalled = _was_reinstalled(accounts, emby_users)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     counts: Counter = Counter()
     changes = []
@@ -192,7 +213,7 @@ async def sync_emby_links(
                 namesake and namesake is not linked
                 and not _in_the_way(accounts, namesake["Id"], account)["holder"]
             )):
-                changes.append(_to_settle(accounts, account, emby_user, linked))
+                changes.append(_to_settle(accounts, account, emby_user, linked, reinstalled))
             continue
         # On a local administrator, an id from an older version waits for a confirmation too.
         emby_user = offered.get(profile.emby_user_id) or namesake
@@ -205,7 +226,7 @@ async def sync_emby_links(
             counts.update(await give_link(db, account, emby_user, trace))
             counts["updated"] += 1
         else:
-            changes.append(_to_settle(accounts, account, emby_user, None))
+            changes.append(_to_settle(accounts, account, emby_user, None, reinstalled))
     await db.commit()
     return {
         "ok": True,

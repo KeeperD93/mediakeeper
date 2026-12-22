@@ -116,15 +116,15 @@ async def test_a_member_sees_their_own_link_and_who_shares_it(admin_client, db_s
     assert await seen_by(bob) == [("alice", False, "alice", []), ("bob", True, None, ["robert"])]
 
 
-@pytest.mark.parametrize(("account", "state"), [
-    ({"account_active": False}, "never_activated"),
-    ({"active": False, "account_active": False, "switched_off": True}, "deactivated"),
-    ({"active": False, "switched_off": True, "access_end_date": datetime(2026, 1, 1, tzinfo=UTC)}, "expired"),
-    ({"active": False, "switched_off": True, "deleted_at": datetime(2026, 1, 1, tzinfo=UTC)}, "deleted"),
-    ({"source": "local", "role": "admin"}, "active"),
+@pytest.mark.parametrize(("account", "state", "administrator"), [
+    ({"account_active": False}, "never_activated", False),
+    ({"active": False, "account_active": False, "switched_off": True}, "deactivated", False),
+    ({"active": False, "switched_off": True, "access_end_date": datetime(2026, 1, 1, tzinfo=UTC)}, "expired", False),
+    ({"active": False, "switched_off": True, "deleted_at": datetime(2026, 1, 1, tzinfo=UTC)}, "deleted", False),
+    ({"source": "local", "role": "admin"}, "active", True),
 ])
 async def test_an_account_nobody_enters_by_it_gives_its_emby_user_up_and_says_why(
-    admin_client, db_session, account, state,
+    admin_client, db_session, account, state, administrator,
 ):
     """The one the collector made for a play included: it kept the real member out."""
     left = await add_member(db_session, "left", emby_id="emby-id-a", **account)
@@ -135,7 +135,7 @@ async def test_an_account_nobody_enters_by_it_gives_its_emby_user_up_and_says_wh
     answer = await _link(admin_client, (profile_id, "emby-id-a"))
 
     assert item["holder"] is None
-    assert [other["state"] for other in item["releases"]] == [state]
+    assert [(other["state"], other["administrator"]) for other in item["releases"]] == [(state, administrator)]
     assert answer["linked"] == 1
     assert (await _profile(db_session, left)).emby_user_id is None
     assert (await _profile(db_session, alice)).emby_user_id == "emby-id-a"
@@ -226,8 +226,9 @@ async def test_the_new_emby_user_enters_and_the_former_one_no_longer_does(admin_
         await authenticate_emby_user(db_session, "member-a", "any")
 
 
-async def _is_offered(client, profile) -> bool:
-    return (await client.get(f"/api/portal/admin/users/{profile.id}")).json()["emby_linkable"]
+async def _panel(client, profile) -> tuple:
+    user = (await client.get(f"/api/portal/admin/users/{profile.id}")).json()
+    return user["emby_linkable"], user["administrator"]
 
 
 @pytest.mark.parametrize("emby_id", [None, "emby-gone"])
@@ -241,7 +242,7 @@ async def test_an_account_its_own_password_opens_is_never_linked(admin_client, a
 
     answer = await _link(admin_client, (profile.id, "emby-id-a"))
 
-    assert await _is_offered(admin_client, profile) is False
+    assert await _panel(admin_client, profile) == (False, True)
     assert answer == {"ok": True, "linked": 0, "refused": [{"profile_id": profile.id, "error": "link_local_account"}]}
     assert (await _profile(db_session, admin_user)).emby_user_id == emby_id
     assert await _trail(db_session, admin_user) == []
@@ -255,7 +256,7 @@ async def test_any_other_local_account_is_an_emby_one_once_linked(admin_client, 
     user = await add_member(db_session, source="local", role=role, emby_id=emby_id)
     profile = await _profile(db_session, user)
 
-    assert await _is_offered(admin_client, profile) is True
+    assert await _panel(admin_client, profile) == (True, role == "admin")
     assert (await _link(admin_client, (profile.id, "emby-id-a")))["linked"] == 1
 
     profile = await _profile(db_session, user)

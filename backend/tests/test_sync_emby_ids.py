@@ -106,7 +106,7 @@ async def test_an_administrator_is_never_linked_by_name_alone(db_session, emby, 
     result = await _sync(db_session)
 
     row = result["changes"][0]
-    assert (row["emby_user_id"], row["gone"], row["linked_to"]) == ("emby-67890", False, None)
+    assert (row["emby_user_id"], row["administrator"], row["gone"], row["linked_to"]) == ("emby-67890", True, False, None)
     assert await _links(db_session) == {"alice": account.get("emby_user_id")}
 
 
@@ -202,7 +202,7 @@ async def test_accounts_that_share_an_emby_user_are_brought_up(db_session, emby)
         ("alice", "emby-67890", False, "bob", None), ("bob", "emby-67890", False, "bob", None),
     ]
     assert _releases(result) == [("alice", ["bob"]), ("bob", ["alice"])]
-    assert [row["shared"] for row in result["changes"]] == [True, True]
+    assert [(row["shared"], row["preselected"]) for row in result["changes"]] == [(True, False)] * 2
     assert (await link_emby_accounts(db_session, [(alice_id, "emby-67890")], admin_user_id=1))["linked"] == 1
     db_session.expire_all()
     assert await _links(db_session) == {"alice": "emby-67890", "bob": None}
@@ -216,6 +216,39 @@ async def test_a_switched_off_twin_is_brought_up_by_the_one_in_service(db_sessio
     emby(ALICE)
 
     assert _releases(await _sync(db_session)) == [("alicia", ["alice"])]
+
+
+async def test_a_departure_and_a_newcomer_of_the_same_name_are_not_ticked(db_session, emby):
+    """Ticked from the start, one click would give the newcomer the account they were refused."""
+    await _member(db_session, "alice", "emby-alice-gone", role="admin")
+    await _member(db_session, "bob", "emby-bob")
+    emby(ALICE, {"Id": "emby-bob", "Name": "bob"})
+
+    row = (await _sync(db_session))["changes"][0]
+
+    assert (row["username"], row["gone"], row["administrator"], row["preselected"]) == ("alice", True, True, False)
+
+
+async def test_a_single_link_that_died_does_not_read_as_a_reinstall(db_session, emby):
+    await _member(db_session, "alice", "emby-alice-gone")
+    emby(ALICE)
+
+    assert [row["preselected"] for row in (await _sync(db_session))["changes"]] == [False]
+
+
+async def test_a_reinstall_ticks_the_members_in_service_whose_new_emby_user_is_free(db_session, emby):
+    for name in ("alice", "bob", "carol"):
+        await _member(db_session, name, f"former-{name}")
+    off = await _member(db_session, "dave", "former-dave")
+    (await db_session.get(User, off.user_id)).is_active = False
+    await _member(db_session, "carol.m", "emby-carol", account_active=False)  # by the collector, since
+    emby(ALICE, *({"Id": f"emby-{name}", "Name": name} for name in ("bob", "carol", "dave")))
+
+    result = await _sync(db_session)
+
+    assert {row["username"]: row["preselected"] for row in result["changes"]} == {
+        "alice": True, "bob": True, "carol": False, "dave": False,
+    }
 
 
 async def test_a_name_given_to_somebody_else_changes_nobody(db_session, emby):

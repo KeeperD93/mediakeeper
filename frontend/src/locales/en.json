@@ -2782,6 +2782,7 @@
         "submit": "Link",
         "confirm": "Link {name} to the Emby account “{emby}”?",
         "opens": "Whoever uses this Emby account will enter this account, and what they watch will count here.",
+        "administrator": "{name} is an administrator: this person will have their rights.",
         "signsOut": "Devices signed in to this account will be signed out and stop getting its notifications.",
         "releases": "{name} will lose this link.",
         "releasesActive": "{name} will lose this link and be signed out of their devices."
@@ -2789,6 +2790,7 @@
       "embyChanges": {
         "title": "Emby links to check",
         "intro": "Tick a member only if the Emby account shown really is theirs.",
+        "reinstalled": "No link matches any more: Emby was probably reinstalled. The members in service are ticked already.",
         "effect": "A member whose link is replaced is signed out of their devices, which stop getting their notifications.",
         "gone": "Their former Emby account no longer exists.",
         "linkedTo": "Linked today to “{emby}”.",
@@ -2796,6 +2798,8 @@
         "target": "To be linked to “{emby}”.",
         "shared": "Comes in with the same Emby account as {name}: “{emby}”.",
         "held": "“{emby}” is already linked to {name}.",
+        "adminTitle": "Link an administrator?",
+        "adminMessage": "Whoever uses the Emby account shown will have the rights of:",
         "apply": "Link ({count})"
       },
       "drawerLocal": {

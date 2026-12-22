@@ -2,13 +2,15 @@
  * The window that lists the Emby links the sync left alone: what is ticked from the start,
  * what is said of each, and what is sent.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
+const { confirm } = vi.hoisted(() => ({ confirm: vi.fn() }))
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) }),
 }))
+vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => confirm }))
 
 import RuEmbyChangesModal from '@/components/portal/admin/users/RuEmbyChangesModal.vue'
 
@@ -30,10 +32,11 @@ const change = (id, name, over = {}) => ({
   shared: false,
   holder: null,
   releases: [],
+  preselected: false,
   ...over,
 })
 const GONE = change(1, 'alice', { gone: true })
-const RENAMED = change(2, 'bob', { linked_to: 'robert' })
+const RENAMED = change(2, 'bob', { linked_to: 'robert', state: 'expired' })
 const LEFT_ON = change(3, 'carol', { releases: [other(9, 'carol.m', 'never_activated')] })
 const HELD = change(4, 'dave', { holder: other(8, 'david') })
 const sharedBy = (id, name, with_) =>
@@ -58,13 +61,28 @@ async function send(w) {
   await flushPromises()
 }
 
+beforeEach(() => {
+  confirm.mockReset().mockResolvedValue(true)
+})
+
 describe('what is ticked', () => {
   it('stays closed when nothing waits', () => {
     expect(open([]).find('[role="dialog"]').exists()).toBe(false)
   })
 
-  it('is from the start only a dead link whose new Emby account is free', () => {
-    expect(ticked(open())).toEqual([true, false, false, false])
+  it('is nothing from the start: a link that died alone may hide a namesake', () => {
+    const w = open()
+
+    expect(ticked(w)).toEqual([false, false, false, false])
+    expect(w.text()).toContain(`${TEXTS}.intro`)
+  })
+
+  it('is what a reinstall of Emby alone explains, and the window says so', () => {
+    const w = open([{ ...GONE, preselected: true }, RENAMED])
+
+    expect(ticked(w)).toEqual([true, false])
+    expect(w.text()).toContain(`${TEXTS}.reinstalled`)
+    expect(w.text()).not.toContain(`${TEXTS}.intro`)
   })
 
   it('is never an Emby account another member keeps', () => {
@@ -100,14 +118,22 @@ it('says of each its link today, the one it would get, and who would lose it', (
   ])
 })
 
+it('shows who administers, and whose access has ended', () => {
+  const names = open([{ ...GONE, administrator: true }, RENAMED])
+    .findAll('.ru-import-name')
+    .map(name => name.text())
+
+  expect(names).toEqual(['alice requestsAdmin.users.filters.role.admin', `bob ${LABELS}.expired`])
+})
+
 describe('what is sent', () => {
   it('is the ticked ones, and them alone', async () => {
     const w = open()
-    await boxes(w)[0].setValue(false)
     await boxes(w)[1].setValue(true)
     await boxes(w)[2].setValue(true)
     await send(w)
 
+    expect(confirm).not.toHaveBeenCalled()
     expect(w.emitted('apply')).toEqual([
       [
         [
@@ -118,12 +144,26 @@ describe('what is sent', () => {
     ])
   })
 
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('asks again before an administrator is linked (%s)', async (agreed, sent) => {
+    confirm.mockResolvedValue(agreed)
+    const w = open([{ ...GONE, administrator: true }, RENAMED])
+    await boxes(w)[0].setValue(true)
+    await boxes(w)[1].setValue(true)
+    await send(w)
+
+    expect(confirm.mock.calls[0][0]).toMatchObject({ items: ['alice'], variant: 'danger' })
+    expect(w.emitted('apply') ?? []).toHaveLength(sent)
+  })
+
   it('is nothing while nothing is ticked', () => {
-    expect(button(open([RENAMED]), 'primary').element.disabled).toBe(true)
+    expect(button(open(), 'primary').element.disabled).toBe(true)
   })
 
   it('is sent once: the window waits for the answer', async () => {
-    const w = open([GONE])
+    const w = open([{ ...GONE, preselected: true }])
     await w.setProps({ busy: true })
     await button(w, 'ghost').trigger('click')
 

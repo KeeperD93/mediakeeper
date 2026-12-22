@@ -11,6 +11,7 @@ from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.emby.users import email_from_emby_user, emby_avatar_url
 from services.portal.account_state import (
+    administers,
     in_service,
     never_let_in,
     opens_by_link,
@@ -56,6 +57,7 @@ class Account:
             "profile_id": self.profile.id,
             "username": self.user.username,
             "state": self.state,
+            "administrator": administers(self.profile, self.user.username),
         }
 
 

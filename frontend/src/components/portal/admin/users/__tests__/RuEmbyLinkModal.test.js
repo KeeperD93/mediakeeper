@@ -169,6 +169,14 @@ describe('what is said before linking', () => {
     expect(consequences()).toEqual([`${TEXTS}.opens`, `${TEXTS}.signsOut`])
   })
 
+  it('the rights that come with an administrator', async () => {
+    await openFor({ administrator: true })
+    await pick(ALICE)
+
+    expect(consequences()).toEqual([`${TEXTS}.opens`, `${TEXTS}.administrator:{"name":"Jane"}`])
+    expect(confirm.mock.calls[0][0].variant).toBe('danger')
+  })
+
   it('who will lose the account picked', async () => {
     await openFor()
     await pick(CAROL)

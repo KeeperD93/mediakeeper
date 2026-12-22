@@ -171,6 +171,9 @@ watch(
 function consequences(account) {
   const text = (key, params) => t(`requestsAdmin.users.embyLink.${key}`, params)
   const lines = [text('opens')]
+  if (props.user.administrator) {
+    lines.push(text('administrator', { name: props.user.display_name }))
+  }
   if (props.user.emby_user_id && !account.current) lines.push(text('signsOut'))
   for (const { username, state } of account.releases) {
     lines.push(text(state === ACCOUNT_ACTIVE ? 'releasesActive' : 'releases', { name: username }))
@@ -187,7 +190,7 @@ async function submit() {
       emby: account.username,
     }),
     items: consequences(account),
-    variant: 'warn',
+    variant: props.user.administrator ? 'danger' : 'warn',
     confirmLabel: t('requestsAdmin.users.embyLink.submit'),
   })
   if (!ok) return
