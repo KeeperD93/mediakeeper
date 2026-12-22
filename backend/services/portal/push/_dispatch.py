@@ -12,7 +12,7 @@ import asyncio
 import logging
 from dataclasses import dataclass, replace
 
-from sqlalchemy import event, select
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -20,14 +20,13 @@ from constants.push import PUSH_ENABLED_SETTING
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
 from core.instance_role import may_reach_outside
-from models.portal.profile import UserProfile
+from services.portal._reader_names import languages_of
 from services.portal.admin_settings import get_portal_flag
 from services.portal.push._keys import VapidKeys, read_keys
 from services.portal.push._lanes import place_for
 from services.portal.push._messages import is_pushed, payload_for, seconds_left
 from services.portal.push._send import send_to_device
 from services.portal.push._store import ready_devices, record_outcomes
-from services.settings import get_portal_default_language
 
 logger = logging.getLogger("mediakeeper.portal.push")
 
@@ -156,7 +155,7 @@ async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
     devices = await ready_devices(db, readers)
     if not devices:
         return []
-    languages = await _languages_of(db, readers)
+    languages = await languages_of(db, readers)
     letters: list[_Letter] = []
     for item in queued:
         boxes = devices.get(item.user_id)
@@ -168,17 +167,6 @@ async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
             continue
         letters += [_Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in boxes]
     return letters
-
-
-async def _languages_of(db: AsyncSession, user_ids: set[int]) -> dict[int, str]:
-    """Each reader's own language, the instance default standing in for a blank."""
-    default = await get_portal_default_language(db)
-    chosen = (await db.execute(
-        select(UserProfile.user_id, UserProfile.language).where(UserProfile.user_id.in_(user_ids))
-    )).all()
-    return dict.fromkeys(user_ids, default) | {
-        user_id: language for user_id, language in chosen if language
-    }
 
 
 async def _send(letter: _Letter, keys: VapidKeys) -> str | None:

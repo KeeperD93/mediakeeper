@@ -12,6 +12,7 @@ from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.profile import UserProfile
 from services.portal import notifications as notifs
 from services.portal import strip_tags_and_trim
+from services.portal._reader_names import readers_by_name
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 from services.portal.chat_mentions import mark_mentions_read, tell_the_named
 from services.portal.chat_mutes import is_muted
@@ -197,7 +198,7 @@ async def send_message(
     # lookup per message.
     author = (await chat_authors(db, [user_id], lang))[user_id]
     async with notifs.best_effort(db, "a chat mention"):
-        await tell_the_named(db, msg, author_name=author.user_name, may_read=user_can_access_room)
+        await tell_the_named(db, msg, may_read=user_can_access_room)
     await db.commit()
     await db.refresh(msg)
     return {
@@ -321,11 +322,6 @@ async def report_message(
     # them to open the MediaKeeper admin dashboard. The MK admin bell
     # still polls ``/chat/reports`` for a global moderation queue —
     # this addition mirrors the alert into the Portal bell only.
-    reporter_profile = (
-        await db.execute(
-            select(UserProfile).where(UserProfile.user_id == reporter_id)
-        )
-    ).scalar_one_or_none()
     mod_ids_q = await db.execute(
         select(UserProfile.user_id).where(
             UserProfile.role.in_((ROLE_ADMIN, ROLE_MODERATOR)),
@@ -333,16 +329,16 @@ async def report_message(
         )
     )
     mod_ids = [uid for (uid,) in mod_ids_q.all() if uid != reporter_id]
-    if mod_ids:
+    # The name in storage may still be the reporter's sign-in name: never that one.
+    for reporter_name, readers in (await readers_by_name(db, reporter_id, mod_ids)).items():
         await notifs.create_many(
             db,
-            mod_ids,
+            readers,
             NOTIF_CHAT_MESSAGE_REPORTED,
             payload={
                 "report_id": report.id,
                 "message_id": message_id,
-                "reporter_name": (reporter_profile.display_name
-                                  if reporter_profile else None),
+                "reporter_name": reporter_name,
                 "excerpt": (msg.content or "")[:120],
             },
         )
