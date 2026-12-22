@@ -8,14 +8,13 @@ of no collection is not asked about again.
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, Row, desc, func, or_, select, update
+from sqlalchemy import Row, desc, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
 
 from core.http_client import get_external_client
-from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
+from services.portal.played_ids import played_ids
 from services.tmdb import TMDB_BASE, _tmdb_headers_sync
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
@@ -23,14 +22,6 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 MAX_TMDB_FETCHES_PER_SYNC = 250
 # Short: a slow TMDB must not stall the whole sync.
 _TMDB_TIMEOUT_SECONDS = 5.0
-
-
-def watched(emby_item_id: InstrumentedAttribute[str]) -> ColumnElement[bool]:
-    """Whether a play is about this title, or about an episode of it."""
-    return or_(
-        emby_item_id.in_(select(PlaybackSession.item_id)),
-        emby_item_id.in_(select(PlaybackSession.series_id).where(PlaybackSession.series_id.is_not(None))),
-    )
 
 
 async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None:
@@ -54,8 +45,10 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
 
 
 async def _waiting(db: AsyncSession, model: type[EmbyTmdbIndex | RemovedTitle]) -> list[Row]:
+    played = played_ids()
     return (await db.execute(
-        select(model.id, model.tmdb_id, model.media_type, watched(model.emby_item_id).label("watched"))
+        select(model.id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
+        .outerjoin(played, played.c.item_id == model.emby_item_id)
         .where(model.enriched_at.is_(None))
         # Then those whose language is missing: a trophy already reads it.
         .order_by(desc("watched"), model.original_language.is_not(None), model.id)

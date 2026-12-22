@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, true
+from sqlalchemy import ColumnElement, and_, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -22,6 +22,7 @@ from services.portal.achievements_utils import (
 from services.portal.exclusions import load_exclusion_entries, title_filters
 from services.portal.monthly_ranking import contested_ranks, finished_month_rankings
 from services.portal.playback_owner import played_by, single_holder_ids
+from services.portal.played_ids import played_ids
 from services.portal.streak_pauses import load_paused_days
 
 from ._counters import COUNTERS, count_counters, date_counters
@@ -178,12 +179,7 @@ async def _titles(asked: _Asked) -> dict:
         rows = (await asked.db.execute(select(
             model.emby_item_id, model.production_year, model.original_language, model.date_created,
             model.collection_id,
-        ).where(or_(
-            model.emby_item_id.in_(select(PlaybackSession.item_id).where(asked.played)),
-            model.emby_item_id.in_(
-                select(PlaybackSession.series_id).where(asked.played, PlaybackSession.series_id.is_not(None)),
-            ),
-        )))).all()
+        ).where(model.emby_item_id.in_(select(played_ids(asked.played).c.item_id))))).all()
         titles |= {
             item_id: Title(year, language, to_utc(created), collection, removed=model is RemovedTitle)
             for item_id, year, language, created, collection in rows

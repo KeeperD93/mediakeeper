@@ -6,8 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
-
-from ._enrich import watched
+from services.portal.played_ids import played_ids
 
 # Rows deleted at once, to stay clear of the limits on a SQL IN clause.
 _CHUNK = 500
@@ -36,7 +35,9 @@ async def purge_removed(db: AsyncSession, media_type: str, seen: set[str]) -> in
 async def _remember_watched(db: AsyncSession, index_ids: list[int]) -> None:
     """Keep what the index knows of the titles a play is about: nothing else holds it."""
     titles = (await db.execute(
-        select(EmbyTmdbIndex).where(EmbyTmdbIndex.id.in_(index_ids), watched(EmbyTmdbIndex.emby_item_id))
+        select(EmbyTmdbIndex).where(
+            EmbyTmdbIndex.id.in_(index_ids), EmbyTmdbIndex.emby_item_id.in_(select(played_ids().c.item_id)),
+        )
     )).scalars().all()
     known = {title.emby_item_id: title for title in (await db.execute(
         select(RemovedTitle).where(RemovedTitle.emby_item_id.in_([title.emby_item_id for title in titles]))
