@@ -171,6 +171,24 @@ async def get_preferences(
         return {"theme": "dark", "sidebar_collapsed": False}
 
 
+async def _merge_preferences(db: AsyncSession, user_id: int, changes: dict) -> None:
+    """Write ``changes`` over the account's preferences and leave the rest alone:
+    the portal keeps its own in the same JSON. Locked, so that a save at the same
+    moment is not lost."""
+    from services.settings import get_user_preferences, upsert_user_preferences
+    row = await get_user_preferences(db, user_id, lock_row=True)
+    current = {}
+    if row and row.preferences:
+        try:
+            parsed = json.loads(row.preferences)
+            current = parsed if isinstance(parsed, dict) else {}
+        except ValueError as exc:
+            logger.warning(
+                "[PREFERENCES] corrupt preferences JSON for user_id=%s: %s", user_id, exc,
+            )
+    await upsert_user_preferences(db, user_id, preferences=json.dumps(current | changes))
+
+
 @router.post("/preferences")
 async def save_preferences(
     req: PreferencesRequest,
@@ -178,8 +196,9 @@ async def save_preferences(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    from services.settings import upsert_user_preferences
-    await upsert_user_preferences(db, current_user.id, preferences=json.dumps(req.model_dump()))
+    # Only what was sent: a default would undo a choice this screen says nothing of,
+    # such as the language.
+    await _merge_preferences(db, current_user.id, req.model_dump(exclude_unset=True))
     return {"success": True}
 
 
@@ -191,20 +210,7 @@ async def save_locale(
     db: AsyncSession = Depends(get_db),
 ):
     """Persist just the locale field, merging with existing preferences."""
-    from services.settings import get_user_preferences, upsert_user_preferences
-    row = await get_user_preferences(db, current_user.id, lock_row=True)
-    current = {}
-    if row and row.preferences:
-        try:
-            current = json.loads(row.preferences)
-        except Exception as exc:
-            logger.warning(
-                "[LOCALE] corrupt preferences JSON for user_id=%s: %s",
-                current_user.id, exc,
-            )
-            current = {}
-    current["locale"] = req.locale
-    await upsert_user_preferences(db, current_user.id, preferences=json.dumps(current))
+    await _merge_preferences(db, current_user.id, {"locale": req.locale})
     return {"success": True}
 
 
