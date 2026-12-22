@@ -57,7 +57,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
-- Sécurité — la limite de demandes par visiteur protège de nouveau tout le site.
+- Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
 - Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
