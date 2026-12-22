@@ -88,6 +88,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
+- Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
+- Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
+- Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
+- Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
+- Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
+- Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

@@ -8,9 +8,9 @@ const h = vi.hoisted(() => ({ apiFetch: vi.fn(), showToast: vi.fn() }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }))
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiFetch: h.apiFetch, apiGet: vi.fn() }),
-  // A rate limit resolves to nothing, its own toast says it.
+  // Nothing to say: a rate limit has its own toast, an ended session leaves the page.
   resolveApiError: (code, fallback) =>
-    code === 'rate_limited_notified' ? '' : `message:${code || fallback}`,
+    ['rate_limited_notified', 'session_ended'].includes(code) ? '' : `message:${code || fallback}`,
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: h.showToast }) }))
 vi.mock('@/utils/datetime', () => ({ localizedDateTime: () => 'date' }))
@@ -60,7 +60,7 @@ describe.each(ACTIONS)('%s', (action, field, before) => {
 
   it('stays silent when the session has expired', async () => {
     const row = task()
-    h.apiFetch.mockResolvedValueOnce(null)
+    h.apiFetch.mockRejectedValueOnce(new Error('session_ended'))
     await scheduler[action](row)
     expect(h.showToast).not.toHaveBeenCalled()
     expect(row[field]).toBe(before)

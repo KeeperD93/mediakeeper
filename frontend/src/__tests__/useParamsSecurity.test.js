@@ -193,11 +193,11 @@ describe('useParamsSecurity', () => {
   })
 
   it('confirms nothing when the session ended during the unblock', async () => {
-    mocks.apiDelete.mockResolvedValue(null)
+    mocks.apiDelete.mockRejectedValue(new Error('session_ended'))
     const s = useParamsSecurity()
     await s.unblock({ id: 7 })
 
-    expect(mocks.showToast).not.toHaveBeenCalled()
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith('', TOAST_TYPE.ERR)
   })
 
   it('treats a block already gone as done, without an error', async () => {

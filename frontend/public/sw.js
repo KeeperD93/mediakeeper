@@ -29,6 +29,13 @@ self.addEventListener('activate', (event) => {
   // over on the next navigation, which is the PWA-recommended default.
 })
 
+// Every address of the app gives the same page. The copy shown offline follows the last
+// one received: an older one names files that are gone since the update.
+function isAppPage(response) {
+  const type = response.headers.get('content-type') || ''
+  return response.ok && !response.redirected && type.startsWith('text/html')
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
@@ -49,6 +56,15 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
+        .then((response) => {
+          if (isAppPage(response)) {
+            const copy = response.clone()
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put('/portal', copy)).catch(() => {})
+            )
+          }
+          return response
+        })
         .catch(() =>
           caches.match('/portal').then(
             (cached) => cached || new Response('', { status: 504, statusText: 'Offline' })
