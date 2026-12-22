@@ -28,6 +28,7 @@ from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
 from services.portal.emby_links import (
     fill_empty_link,
     links_seen_changing,
+    lock_emby_links,
     name_is_enough,
 )
 from services.portal.gdpr_erased import is_erased, load_erased_identities
@@ -125,8 +126,8 @@ async def ensure_user_for_emby_session(
                 profile, existing, await links_seen_changing(db, existing.id),
                 await load_erased_identities(db), emby_user_id, emby_username,
             ):
-                await fill_empty_link(db, profile, existing, emby_user_id, emby_username)
-                profile.avatar_url = profile.avatar_url or emby_avatar_url(emby_user_id)
+                if await fill_empty_link(db, profile, existing, emby_user_id, emby_username):
+                    profile.avatar_url = profile.avatar_url or emby_avatar_url(emby_user_id)
                 await db.commit()
         return existing
 
@@ -138,14 +139,18 @@ async def ensure_user_for_emby_session(
     # answered for every account ``playback_owner.played_by`` lets read such a play, so a
     # new one would earn from plays it can never see; and it would hand back an identity
     # erased under another Emby name, which ``gdpr_erased._remember_identity`` records by
-    # id only while no live profile still holds it.
-    if emby_user_id and await holding_of(db, emby_user_id) is not Holding.NOBODY:
-        logger.info(
-            "[USER_IMPORT] no account for a name no holder of the Emby id carries: "
-            "username=%s emby_id=%s",
-            emby_username, emby_user_id,
-        )
-        return None
+    # id only while no live profile still holds it. Locked: an administrator may be linking
+    # this very user to a member.
+    if emby_user_id:
+        await lock_emby_links(db)
+        if await holding_of(db, emby_user_id) is not Holding.NOBODY:
+            await db.commit()  # gives the lock back
+            logger.info(
+                "[USER_IMPORT] no account for a name no holder of the Emby id carries: "
+                "username=%s emby_id=%s",
+                emby_username, emby_user_id,
+            )
+            return None
 
     # First sighting: create the account. The unique-username INSERT runs
     # inside a SAVEPOINT so a concurrent observation that won the race trips

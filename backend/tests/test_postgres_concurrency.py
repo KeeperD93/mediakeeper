@@ -25,6 +25,7 @@ from services.portal.admin_users_emby import import_selected_emby_users
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.mk_events_room import enter_room
 from services.portal.requests import create_request
+from services.portal.user_import import ensure_user_for_emby_session
 from services.portal.xp import grant_xp
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
@@ -105,6 +106,7 @@ async def test_an_emby_user_several_administrators_link_at_once_opens_one_accoun
     await _at_once(
         db_session, lambda db, change: change(db),
         partial(import_selected_emby_users, emby_user_ids=["emby-erin"], admin_user_id=None),
+        partial(ensure_user_for_emby_session, emby_username="erin", emby_user_id="emby-erin"),
         *(partial(link_emby_accounts, links=[(profile, "emby-erin")], admin_user_id=None) for profile in profiles),
     )
 

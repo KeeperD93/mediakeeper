@@ -11,7 +11,11 @@ from core.database import lock_until_commit
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.account_state import administers, has_its_own_password
+from services.portal.account_state import (
+    administers,
+    has_its_own_password,
+    opens_by_link,
+)
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
@@ -66,11 +70,23 @@ def name_is_enough(
 
 async def fill_empty_link(
     db: AsyncSession, profile: UserProfile, user: User, emby_user_id: str, emby_username: str,
-) -> None:
-    """Write the link ``name_is_enough`` allowed. The caller commits."""
+) -> bool:
+    """Write the link ``name_is_enough`` allowed, unless this account or this media-server
+    user got another one meanwhile. The caller commits."""
+    await lock_emby_links(db)
+    await db.refresh(profile, attribute_names=["emby_user_id"])
+    others = await db.execute(
+        select(UserProfile, User.username)
+        .join(User, User.id == UserProfile.user_id)
+        .where(UserProfile.emby_user_id == emby_user_id)
+        .execution_options(populate_existing=True)
+    )
+    if profile.emby_user_id or any(opens_by_link(other, name) for other, name in others):
+        return False
     profile.emby_user_id, profile.source = emby_user_id, SOURCE_EMBY
     await record_audit(
         db, admin_user_id=None, target_user_id=user.id, action=ACTION_USER_EMBY_LINK_CHANGED,
         payload={"emby_user_id": emby_user_id, "emby_username": emby_username, "replaced": False},
         commit=False,
     )
+    return True

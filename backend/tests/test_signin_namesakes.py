@@ -12,6 +12,7 @@ from core.rate_limit import limiter
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.security import SecurityBlock
+from services.portal import admin_users_expiration, emby_links, user_import
 from services.portal.admin_users_actions import set_account_active
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
@@ -131,6 +132,53 @@ async def test_an_account_whose_link_was_taken_away_no_longer_opens_to_a_name(db
         await authenticate_emby_user(db_session, "member-a", "any")
 
     assert await _link(db_session, left) is None
+
+
+async def test_a_link_made_during_the_first_sign_in_wins(db_session, monkeypatch):
+    older = await add_member(db_session, "member-a")
+    chosen = await add_member(db_session, "member-b")
+
+    async def meanwhile(*_):
+        await _give_their_id_to(db_session, monkeypatch, chosen)
+        return False
+
+    monkeypatch.setattr(admin_users_expiration, "expire_profile_if_due", meanwhile)
+    with media_server(ACCEPTED), pytest.raises(AccountNotLinked):
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert (await _link(db_session, older), await _link(db_session, chosen)) == (None, THEIR_ID)
+
+
+async def test_a_link_made_during_the_first_play_wins(db_session, monkeypatch):
+    older = await add_member(db_session, "member-a")
+    chosen = await add_member(db_session, "member-b")
+    real = user_import.load_erased_identities
+
+    async def meanwhile(db):
+        monkeypatch.setattr(user_import, "load_erased_identities", real)
+        await _give_their_id_to(db_session, monkeypatch, chosen)
+        return await real(db)
+
+    monkeypatch.setattr(user_import, "load_erased_identities", meanwhile)
+    await ensure_user_for_emby_session(db_session, emby_username="member-a", emby_user_id=THEIR_ID)
+
+    assert (await _link(db_session, older), await _link(db_session, chosen)) == (None, THEIR_ID)
+
+
+@pytest.mark.parametrize("arrives", [
+    lambda db: authenticate_emby_user(db, "member-a", "any"),
+    lambda db: ensure_user_for_emby_session(db, emby_username="member-a", emby_user_id=THEIR_ID),
+    lambda db: ensure_user_for_emby_session(db, emby_username="newcomer", emby_user_id=THEIR_ID),
+], ids=["sign-in", "play", "first sighting"])
+async def test_a_link_is_written_one_at_a_time(db_session, monkeypatch, arrives):
+    await add_member(db_session, "member-a")
+    lock = AsyncMock()
+    monkeypatch.setattr(emby_links, "lock_until_commit", lock)
+
+    with media_server(ACCEPTED):
+        await arrives(db_session)
+
+    lock.assert_awaited_once()
 
 
 async def test_an_id_left_on_an_administrator_does_not_hide_the_member_who_holds_it(db_session):

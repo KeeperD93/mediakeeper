@@ -190,7 +190,9 @@ async def authenticate_emby_user(
 
     needs_commit = False
     if not profile.emby_user_id:
-        await fill_empty_link(db, profile, user, emby_user_id, emby_name)
+        if not await fill_empty_link(db, profile, user, emby_user_id, emby_name):
+            logger.warning("[EMBY_AUTH] Login refused: %r changed hands meanwhile", username)
+            raise AccountNotLinked
         needs_commit = True
     elif profile.source != SOURCE_EMBY:
         # A member's account made by hand in an older version: the media server opens it.
