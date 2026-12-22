@@ -91,6 +91,51 @@ async def test_a_notification_rolled_back_never_leaves(db_session, reader):
     deliver.assert_not_called()
 
 
+def _sent(deliver) -> list[int]:
+    return [q.payload["request_id"] for call in deliver.call_args_list for q in call.args[0]]
+
+
+@pytest.mark.asyncio
+async def test_a_savepoint_released_sends_nothing_before_the_transaction_lands(db_session, reader):
+    reader_id = reader.id
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        async with db_session.begin_nested():
+            await bell.create(db_session, reader_id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+            async with db_session.begin_nested():
+                pass
+        deliver.assert_not_called()
+        await db_session.rollback()
+        await db_session.commit()
+        deliver.assert_not_called()
+
+        async with db_session.begin_nested():
+            await bell.create(db_session, reader_id, NOTIF_REQUEST_AVAILABLE, BELL_PAYLOAD)
+        await db_session.commit()
+
+    assert _sent(deliver) == [7]
+
+
+@pytest.mark.asyncio
+async def test_a_savepoint_undone_takes_back_its_own_notifications_only(db_session, reader):
+    async def tell(request_id: int) -> None:
+        payload = BELL_PAYLOAD | {"request_id": request_id}
+        await bell.create(db_session, reader.id, NOTIF_REQUEST_AVAILABLE, payload)
+
+    with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:
+        await tell(1)
+        with pytest.raises(RuntimeError):
+            async with db_session.begin_nested():
+                await tell(2)
+                async with db_session.begin_nested():
+                    await tell(3)
+                raise RuntimeError("synthetic failure")
+        async with db_session.begin_nested():
+            await tell(4)
+        await db_session.commit()
+
+    assert _sent(deliver) == [1, 4]
+
+
 @pytest.mark.asyncio
 async def test_a_type_no_device_is_told_about_queues_nothing(db_session, reader):
     with patch.object(_dispatch, "_deliver", new=AsyncMock()) as deliver:

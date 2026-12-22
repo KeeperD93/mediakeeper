@@ -8,10 +8,11 @@ session of its own, the request's session closing with its response.
 """
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from constants.push import GONE, PUSH_ENABLED_SETTING, SENT
 from core.async_utils import safe_create_task
@@ -37,11 +38,16 @@ _PENDING_KEY = "portal_push_pending"
 
 @dataclass(frozen=True)
 class _Queued:
-    """One bell notification waiting for its transaction to land."""
+    """One bell notification waiting for its transaction to land.
+
+    ``depth`` counts the savepoints it was written under: undoing one of them
+    undoes the row, hence the message.
+    """
 
     user_id: int
     kind: str
     payload: dict
+    depth: int = 0
 
 
 def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) -> None:
@@ -59,26 +65,41 @@ def queue_for_devices(db: AsyncSession, user_id: int, kind: str, payload: dict) 
         # a second queue on the same session must not pile a second handler.
         event.listen(db.sync_session, "after_commit", _on_commit)
         event.listen(db.sync_session, "after_rollback", _on_rollback)
-    pending.append(_Queued(user_id=user_id, kind=kind, payload=payload))
+    pending.append(_Queued(user_id, kind, payload, depth=_savepoints(db.sync_session)))
 
 
-def _take(session) -> list[_Queued]:
-    """Empty the session's queue, in place, and hand over what it held."""
-    pending: list[_Queued] = session.info.get(_PENDING_KEY) or []
-    taken = list(pending)
+def _savepoints(session: Session) -> int:
+    """How many savepoints the session stands in, the one ending included."""
+    count, transaction = 0, session.get_nested_transaction()
+    while transaction is not None:
+        count += transaction.nested
+        transaction = transaction.parent
+    return count
+
+
+def _on_commit(session: Session) -> None:
+    """Send what waits, once the whole transaction landed.
+
+    The signal also fires for a savepoint that is released: what was written
+    under it now hangs on the transaction around it.
+    """
+    pending: list[_Queued] = session.info[_PENDING_KEY]
+    depth = _savepoints(session)
+    if depth:
+        pending[:] = [replace(q, depth=min(q.depth, depth - 1)) for q in pending]
+        return
+    queued = list(pending)
     pending.clear()
-    return taken
-
-
-def _on_commit(session) -> None:
-    queued = _take(session)
     if queued:
         safe_create_task(_deliver(queued), name="portal.push.deliver", logger=logger)
 
 
-def _on_rollback(session) -> None:
-    # The bell row went away with the transaction: so does its notification.
-    _take(session)
+def _on_rollback(session: Session) -> None:
+    """Drop the notifications whose bell row just went away: all of them, or those
+    of the one savepoint that was undone."""
+    pending: list[_Queued] = session.info[_PENDING_KEY]
+    depth = _savepoints(session)
+    pending[:] = [q for q in pending if q.depth < depth]
 
 
 async def ready_keys(db: AsyncSession) -> VapidKeys | None:
