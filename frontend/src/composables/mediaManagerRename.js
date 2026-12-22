@@ -195,8 +195,9 @@ export async function undoRename(historyIdx) {
   // retry; only drop the history entry once everything is restored.
   const failed = entry.items.filter((_, i) => !results[i]?.success)
   const ok = entry.items.length - failed.length
-  if (failed.length) renameHistory.value[historyIdx] = { ...entry, items: failed }
-  else renameHistory.value.splice(historyIdx, 1)
+  if (failed.length) entry.items = failed
+  // By entry: a rename recorded meanwhile has shifted the positions.
+  else renameHistory.value = renameHistory.value.filter(e => e !== entry)
   _saveRenameHistory()
   showToast(
     failed.length === 0

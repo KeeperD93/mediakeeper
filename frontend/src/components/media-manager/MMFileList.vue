@@ -107,17 +107,17 @@
           :compute-quality-score="computeQualityScore"
           :get-quality-color="getQualityColor"
           @row-click="rowClick($event, newNames.length ? vi : vi + vsStart, f)"
-          @row-ctx="openCtxMenu($event, newNames.length ? vi : vi + vsStart, f)"
+          @row-ctx="openCtxMenu($event, f)"
           @drag-start="fileDragStart(newNames.length ? vi : vi + vsStart)"
           @drag-end="fileDragEnd"
           @drag-over="dragOverFolder = newNames.length ? vi : vi + vsStart"
           @drag-leave="dragOverFolder = null"
-          @drop="(dropOnFolder(newNames.length ? vi : vi + vsStart), (dragOverFolder = null))"
+          @drop="(dropOnFolder(f), (dragOverFolder = null))"
           @quality-enter="showQualityPopup($event, f)"
           @quality-leave="hideQualityPopup"
           @open-meta="openFileMeta(f)"
-          @open-move="openMoveModal(newNames.length ? vi : vi + vsStart)"
-          @delete-file="deleteFile(newNames.length ? vi : vi + vsStart)"
+          @open-move="openMoveModal(f)"
+          @delete-file="deleteFile(f)"
         />
         <div v-if="!newNames.length" :style="{ height: vsBottom + 'px' }" />
       </template>
@@ -128,7 +128,6 @@
     <MMCtxMenu
       :ctx-menu="ctxMenu"
       :inline-rename="inlineRename"
-      :set-rename-input="setRenameInput"
       @ctx-rename="ctxRename"
       @ctx-move="ctxMove"
       @ctx-info="ctxInfo"
@@ -236,16 +235,11 @@ const {
   ctxInfo,
   ctxDelete,
   inlineRename,
-  renameInputRef,
   submitInlineRename,
   qualityPopup,
   showQualityPopup,
   hideQualityPopup,
 } = useMMFileListUI({ fileListRef, filtered, checked })
-
-function setRenameInput(el) {
-  renameInputRef.value = el
-}
 
 defineExpose({ fileListRef, vsScrollTop, newNames })
 

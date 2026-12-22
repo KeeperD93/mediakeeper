@@ -35,7 +35,6 @@ const {
   navRoot,
   navBack,
   loadFiles,
-  deleteFile,
   deleteSelected,
   autoSearch,
   renameHistory,
@@ -83,9 +82,7 @@ function onKeyDown(e) {
   if (isKeyboardTrapped() || inNamesColumn(e)) return
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
   if (e.key === 'Delete') {
-    const sel = [...checked.value]
-    if (sel.length === 1) deleteFile(sel[0])
-    else if (sel.length > 1) deleteSelected()
+    deleteSelected()
   } else if (e.key === 'Backspace') {
     if (subPath.value) {
       e.preventDefault()

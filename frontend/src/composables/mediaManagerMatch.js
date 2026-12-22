@@ -14,8 +14,6 @@ import {
   searchType,
   newNames,
   anomalyRules,
-  savedFiltered,
-  savedChecked,
   expandedMode,
   moveHistory,
   _saveMoveHistory,
@@ -25,38 +23,34 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
-import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
+import {
+  loadFiles,
+  saveTags,
+  checkedFiles,
+  checkedDirs,
+  shownPlace,
+} from './mediaManagerNavigation'
+import { listFilesUnder } from './mediaManagerListing'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
-// ─── EXPAND CHECKED FOLDERS ───
+// ─── CHECKED FOLDERS ───
+// Read once, at the start: the user may open another tab while the folders are listed.
+async function _listCheckedFolders(stopped) {
+  const inFolder = subPath.value ? `${subPath.value}/` : ''
+  // From "Tout", each folder is that of its own tab.
+  const folders = checkedDirs.value.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
+  const found = []
+  for (const [cat, sub] of folders) found.push(...(await listFilesUnder(cat, sub, stopped)))
+  return found
+}
+
 export async function expandCheckedFolders() {
-  const dirs = checkedDirs.value
-  if (!dirs.length) return null
-  const allFiles = []
-  async function listRecursive(sp) {
-    try {
-      const data = await apiGet(
-        `/api/media/files/${activeCat.value}?subpath=${encodeURIComponent(sp)}`,
-      )
-      if (!Array.isArray(data)) return
-      for (const item of data) {
-        if (item.type === FILE_TYPE.FILE) allFiles.push(item)
-        else if (item.type === FILE_TYPE.FOLDER) await listRecursive(`${sp}/${item.name}`)
-      }
-    } catch (e) {
-      console.error('[mediaManagerMatch.listRecursive] failed to expand folder', e)
-    }
-  }
-  for (const dir of dirs) {
-    const sp = subPath.value ? `${subPath.value}/${dir.name}` : dir.name
-    await listRecursive(sp)
-  }
-  if (!allFiles.length) return null
-  savedFiltered.value = [...filtered.value]
-  savedChecked.value = new Set(checked.value)
+  const place = shownPlace.value
+  const allFiles = await _listCheckedFolders()
+  if (!allFiles.length || shownPlace.value !== place) return null
   expandedMode.value = true
   filtered.value = allFiles
   checked.value = new Set(allFiles.map((_, i) => i))
@@ -74,48 +68,12 @@ export async function extractFromSubfolders() {
     showToast(_t('mediaManager.selectFoldersToExtract'), TOAST_TYPE.ERR)
     return
   }
+  // The folder on screen now, where the files go up to, whatever is opened meanwhile.
+  const destPath = dirs[0].path.slice(0, dirs[0].path.lastIndexOf('/'))
   extractionRunning.value = true
   setExtractionCancelled(false)
-  let destPath
-  try {
-    const rootData = await apiGet(`/api/media/rootpath/${activeCat.value}`)
-    if (!rootData?.path) {
-      showToast(_t('mediaManager.rootPathError'), TOAST_TYPE.ERR)
-      extractionRunning.value = false
-      return
-    }
-    destPath = subPath.value
-      ? rootData.path.replace(/\/$/, '') + '/' + subPath.value.replace(/^\//, '')
-      : rootData.path
-  } catch {
-    showToast(_t('common.networkError'), TOAST_TYPE.ERR)
-    extractionRunning.value = false
-    return
-  }
-
-  const filesToMove = []
-  async function listRecursive(sp) {
-    if (mmState.extractionCancelled) return
-    try {
-      const data = await apiGet(
-        `/api/media/files/${activeCat.value}?subpath=${encodeURIComponent(sp)}`,
-      )
-      if (!Array.isArray(data)) return
-      for (const item of data) {
-        if (mmState.extractionCancelled) return
-        if (item.type === FILE_TYPE.FILE) filesToMove.push(item)
-        else if (item.type === FILE_TYPE.FOLDER) await listRecursive(`${sp}/${item.name}`)
-      }
-    } catch {
-      /* silent: skip unreadable subfolder, continue traversal */
-    }
-  }
   setProgress(5)
-  for (const dir of dirs) {
-    if (mmState.extractionCancelled) break
-    const sp = subPath.value ? `${subPath.value}/${dir.name}` : dir.name
-    await listRecursive(sp)
-  }
+  const filesToMove = await _listCheckedFolders(() => mmState.extractionCancelled)
   if (mmState.extractionCancelled) {
     endProgress()
     extractionRunning.value = false
@@ -191,7 +149,9 @@ export async function doMatch(addMode = false) {
   } else {
     let matchFiles
     if (checkedDirs.value.length > 0) {
+      const place = shownPlace.value
       matchFiles = await expandCheckedFolders()
+      if (shownPlace.value !== place) return
       if (!matchFiles?.length) {
         showToast(_t('mediaManager.noFilesInSelectedFolders'), TOAST_TYPE.ERR)
         return

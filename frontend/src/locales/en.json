@@ -1427,7 +1427,7 @@
     "deleted": "Deleted",
     "deletedPartial": "{ok} deleted, {errors} error(s)",
     "selectFoldersToExtract": "Select folders to extract",
-    "rootPathError": "Root path error",
+    "noLongerListed": "\"{name}\" is no longer in the list: nothing was done.",
     "extractionCancelled": "Extraction cancelled",
     "noFilesInSubfolders": "No files found in subfolders",
     "extractionCancelledPartial": "Extraction cancelled — {count} file(s) already extracted",

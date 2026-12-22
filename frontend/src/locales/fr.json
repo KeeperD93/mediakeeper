@@ -1427,7 +1427,7 @@
     "deleted": "Supprimé",
     "deletedPartial": "{ok} supprimé(s), {errors} erreur(s)",
     "selectFoldersToExtract": "Sélectionnez des dossiers à extraire",
-    "rootPathError": "Erreur chemin racine",
+    "noLongerListed": "« {name} » n'est plus dans la liste : rien n'a été fait.",
     "extractionCancelled": "Extraction annulée",
     "noFilesInSubfolders": "Aucun fichier trouvé dans les sous-dossiers",
     "extractionCancelledPartial": "Extraction annulée — {count} fichier(s) déjà extrait(s)",

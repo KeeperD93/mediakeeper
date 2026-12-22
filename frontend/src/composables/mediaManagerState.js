@@ -42,8 +42,6 @@ export const loading = ref(false)
 export const filterQuery = ref('')
 export const sortMode = ref('name-asc')
 export const expandedMode = ref(false)
-export const savedFiltered = ref(null)
-export const savedChecked = ref(null)
 export const tags = ref({})
 
 // TMDB
@@ -75,7 +73,6 @@ export const progress = ref(0)
 // Modals
 export const modalConfirm = ref({ show: false, lines: [] })
 export const modalFolders = ref({ show: false })
-export const modalMoveSrc = ref(null)
 export const modalMoveShow = ref(false)
 export const modalRenameFolderShow = ref(false)
 export const renameFolderCurrent = ref('')
@@ -89,7 +86,8 @@ export const folderSeasonTags = ref([])
 export const folderPreview = ref('')
 export const folderExistingDirs = ref([])
 
-// Modal move
+// Modal move. The files it was opened on, whatever the list becomes meanwhile.
+export const moveSources = shallowRef([])
 export const moveCat = ref('telechargement')
 export const movePath = ref('')
 export const moveFolders = ref([])
@@ -98,9 +96,8 @@ export const moveSelectedPath = ref(null)
 export const moveLoading = ref(false)
 export const moveManualPath = ref('')
 
-// Drag cross-category
-export const dragFileIdx = ref(null)
-export const dragIsGrouped = ref(false)
+// Drag cross-category. The files picked up, for the same reason.
+export const dragSources = shallowRef([])
 export const dragOverCat = ref(null)
 
 // ─── HISTORIQUE RENAME + UNDO (localStorage, TTL 7 jours) ───

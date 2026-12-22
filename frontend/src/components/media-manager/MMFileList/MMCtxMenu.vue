@@ -28,18 +28,29 @@
       </button>
     </div>
     <div v-if="inlineRename.show" class="mm-overlay show" @click.self="$emit('close-rename')">
-      <div class="mm-ctx-rename-modal">
+      <div
+        ref="renamePanelRef"
+        class="mm-ctx-rename-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="renameTitleId"
+      >
         <div class="mm-cat-modal-header">
-          <span>{{ $t('mediaManager.ctxRename') }}</span>
-          <button class="mm-btn-sm mm-close-btn" @click="$emit('close-rename')">
+          <span :id="renameTitleId">{{ $t('mediaManager.ctxRename') }}</span>
+          <button
+            class="mm-btn-sm mm-close-btn"
+            :title="$t('common.close')"
+            @click="$emit('close-rename')"
+          >
             <X :size="12" />
           </button>
         </div>
         <div class="mm-inline-rename-body">
           <input
-            :ref="setRenameInput"
+            ref="renameInputRef"
             :value="inlineRename.value"
             class="mm-cat-input mm-input-full"
+            :aria-labelledby="renameTitleId"
             @input="$emit('update:rename-value', $event.target.value)"
             @keydown.enter="$emit('submit-rename')"
           />
@@ -63,15 +74,16 @@
 </template>
 
 <script setup>
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { ArrowLeftRight, Check, Info, Pencil, Trash2, X } from 'lucide-vue-next'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
-defineProps({
+const props = defineProps({
   ctxMenu: { type: Object, required: true },
   inlineRename: { type: Object, required: true },
-  setRenameInput: { type: Function, required: true },
 })
-defineEmits([
+const emit = defineEmits([
   'ctx-rename',
   'ctx-move',
   'ctx-info',
@@ -80,6 +92,22 @@ defineEmits([
   'close-rename',
   'update:rename-value',
 ])
+
+const renamePanelRef = ref(null)
+const renameInputRef = ref(null)
+const renameTitleId = useId()
+const renameOpen = computed(() => props.inlineRename.show)
+useFocusTrap({
+  active: renameOpen,
+  containerRef: renamePanelRef,
+  initialFocusRef: renameInputRef,
+  onEscape: () => emit('close-rename'),
+})
+watch(renameOpen, async open => {
+  if (!open) return
+  await nextTick()
+  renameInputRef.value.select()
+})
 </script>
 
 <style scoped>

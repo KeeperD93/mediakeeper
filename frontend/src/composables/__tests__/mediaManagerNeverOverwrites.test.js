@@ -87,10 +87,9 @@ describe('media manager — replacing files', () => {
 
 describe('media manager — what stayed in place', () => {
   it('an extraction says why files stayed, once for all of them', async () => {
-    state.filtered.value = [{ name: 'S01', type: 'folder' }]
+    state.filtered.value = [{ name: 'S01', path: '/media/films/S01', type: 'folder' }]
     state.checked.value = new Set([0])
     server(route => {
-      if (route.startsWith('rootpath')) return { path: '/media/films' }
       if (route.endsWith('subpath=S01')) return [file('A.mkv', 'S01'), file('B.mkv', 'S01')]
       return route === 'move' ? { error: 'destination_exists' } : []
     })
@@ -127,6 +126,23 @@ describe('media manager — what stayed in place', () => {
     await undoMove(0)
 
     expect(state.moveHistory.value).toEqual([])
+  })
+
+  it('a move recorded while another is undone stays in the history', async () => {
+    const entry = (name, timestamp) => ({
+      timestamp,
+      items: [{ name, oldPath: `/media/films/S01/${name}`, newPath: `/media/films/${name}` }],
+      dest: '/media/films',
+    })
+    state.moveHistory.value = [entry('A.mkv', 1)]
+    server(route => {
+      if (route === 'move') state.moveHistory.value.unshift(entry('B.mkv', 2))
+      return { success: true }
+    })
+
+    await undoMove(0)
+
+    expect(state.moveHistory.value.map(e => e.items[0].name)).toEqual(['B.mkv'])
   })
 
   it('a folder merged in part is listed again', async () => {

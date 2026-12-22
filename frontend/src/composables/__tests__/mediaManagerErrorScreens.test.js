@@ -114,17 +114,17 @@ describe('media manager — a failure the server explains', () => {
       { error: 'unknown_category' },
       fr.common.apiError.unknown_category,
       () => {
-        state.dragFileIdx.value = 0
+        state.dragSources.value = [FILE]
         return dropOnCat('series')
       },
     ],
-    ['a deletion', 'delete', { error: 'not_found' }, TEXTS.not_found, () => deleteFile(0)],
+    ['a deletion', 'delete', { error: 'not_found' }, TEXTS.not_found, () => deleteFile(FILE)],
     [
       'a deletion the disk refuses',
       'delete',
       { detail: 'delete_failed' },
       TEXTS.delete_failed,
-      () => deleteFile(0),
+      () => deleteFile(FILE),
       500,
     ],
     [
@@ -216,7 +216,7 @@ describe('media manager — a failure the server explains', () => {
       },
       { global: { plugins: [i18n] } },
     )
-    ui.inlineRename.value = { show: true, file: FILE, idx: 0, value: 'test movie.mkv' }
+    ui.inlineRename.value = { show: true, file: FILE, value: 'test movie.mkv' }
     await ui.submitInlineRename()
     expect(errorToasts()).toEqual([TEXTS.self_merge_refused])
   })

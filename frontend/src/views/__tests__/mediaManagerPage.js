@@ -29,6 +29,7 @@ export async function mountMediaManager(answers) {
   const defaults = {
     categories: TABS,
     'check-move-conflicts': { conflicts: [] },
+    'build/movie': body => ({ name: `${body.title} (${body.year})${body.ext}` }),
     'delete-batch': body => ({ deleted: body.paths.length, errors: 0 }),
   }
   TABS.forEach(tab => {
@@ -63,6 +64,7 @@ export async function mountMediaManager(answers) {
   state.newNames.value = []
   state.selectedTmdb.value = null
   state.multiCatMode.value = false
+  state.modalMoveShow.value = false
   const global = { plugins: [i18n] }
   const mounted = [
     mount(MkConfirmDialog, { global, attachTo: document.body }),

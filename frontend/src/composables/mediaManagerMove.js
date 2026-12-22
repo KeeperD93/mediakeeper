@@ -6,8 +6,7 @@ import {
   activeCat,
   filtered,
   checked,
-  dragFileIdx,
-  dragIsGrouped,
+  dragSources,
   dragOverCat,
   moveConflicts,
   showMoveConflictModal,
@@ -18,43 +17,24 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { loadFiles } from './mediaManagerNavigation'
+import { loadFiles, checkedFiles } from './mediaManagerNavigation'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
 export function fileDragStart(idx) {
-  dragIsGrouped.value = checked.value.has(idx) && checked.value.size > 1
-  dragFileIdx.value = idx
+  const grouped = checked.value.has(idx) && checked.value.size > 1
+  dragSources.value = grouped ? checkedFiles.value : [filtered.value[idx]]
 }
 export function fileDragEnd() {
-  dragFileIdx.value = null
+  dragSources.value = []
   dragOverCat.value = null
 }
 
 export async function dropOnCat(destCat) {
-  if (dragFileIdx.value === null && !dragIsGrouped.value) {
-    dragOverCat.value = null
-    return
-  }
-  if (destCat === activeCat.value) {
-    dragOverCat.value = null
-    return
-  }
-  const filesToMove = []
-  if (dragIsGrouped.value && checked.value.size > 0) {
-    ;[...checked.value].forEach(i => {
-      const f = filtered.value[i]
-      if (f?.type === FILE_TYPE.FILE) filesToMove.push(f)
-    })
-    dragIsGrouped.value = false
-  } else if (dragFileIdx.value !== null) {
-    const f = filtered.value[dragFileIdx.value]
-    if (f) filesToMove.push(f)
-  }
-  dragFileIdx.value = null
-  dragOverCat.value = null
-  if (!filesToMove.length) return
+  const filesToMove = dragSources.value
+  fileDragEnd()
+  if (!filesToMove.length || destCat === activeCat.value) return
   try {
     const rootData = await apiGet(`/api/media/rootpath/${destCat}`)
     if (rootData?.error) {
@@ -68,22 +48,10 @@ export async function dropOnCat(destCat) {
   }
 }
 
-export async function dropOnFolder(folderIdx) {
-  if (dragFileIdx.value === null || dragFileIdx.value === folderIdx) return
-  const dest = filtered.value[folderIdx]
-  if (!dest || dest.type !== FILE_TYPE.FOLDER) return
-  const filesToMove = []
-  if (dragIsGrouped.value && checked.value.has(dragFileIdx.value)) {
-    ;[...checked.value].forEach(i => {
-      const f = filtered.value[i]
-      if (f?.type === FILE_TYPE.FILE) filesToMove.push(f)
-    })
-  } else {
-    const f = filtered.value[dragFileIdx.value]
-    if (f) filesToMove.push(f)
-  }
-  dragFileIdx.value = null
-  dragIsGrouped.value = false
+export async function dropOnFolder(dest) {
+  const filesToMove = dragSources.value
+  if (dest.type !== FILE_TYPE.FOLDER || filesToMove.some(f => f.path === dest.path)) return
+  fileDragEnd()
   if (!filesToMove.length) return
   await _checkAndMove(filesToMove, dest.path)
 }

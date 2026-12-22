@@ -34,7 +34,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Fixed
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
-- Gestionnaire — confirmer une suppression n'efface que les fichiers choisis.
+- Gestionnaire — supprimer, déplacer ou extraire ne touche que les fichiers choisis, même si la liste change.
 - Gestionnaire — Suppr dans « Nouveaux noms » ne retire que les noms proposés.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
