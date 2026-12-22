@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, ConfigDict
 
-from core.database import get_db
+from core.database import get_db, release_connection
 from api.auth import get_current_user
 from models.user import User
 from services.logs import get_log_files, read_log_file, get_log_filepath
@@ -51,12 +51,14 @@ async def read_log(
 @router.get("/download/{filename}")
 async def download_log(
     filename: str,
+    db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     """Download a log file."""
     filepath = get_log_filepath(filename)
     if not filepath:
         raise HTTPException(status_code=404, detail="file_not_found")
+    await release_connection(db)
     return FileResponse(
         path=str(filepath),
         filename=filename,

@@ -223,7 +223,7 @@ _RESOLVED_URL = {"url": "http://emby.test/Videos/x1/stream?Static=true&api_key=s
 
 
 def _streaming_client(send_mock):
-    """Fake internal client whose ``send`` is driven by the test."""
+    """Fake media client whose ``send`` is driven by the test."""
     return SimpleNamespace(build_request=lambda *a, **k: object(), send=send_mock)
 
 
@@ -242,7 +242,7 @@ async def test_proxy_emby_trailer_502_on_connect_error(client, db_session):
     with (
         patch("api.portal.trailers.stream_emby_trailer",
               AsyncMock(return_value=_RESOLVED_URL)),
-        patch("api.portal.trailers.get_internal_client", return_value=internal),
+        patch("api.portal.trailers.get_media_stream_client", return_value=internal),
     ):
         resp = await client.get("/api/portal/trailers/emby/trailer123")
     assert resp.status_code == 502
@@ -256,7 +256,7 @@ async def test_proxy_emby_trailer_404_on_upstream_non_200(client, db_session):
     with (
         patch("api.portal.trailers.stream_emby_trailer",
               AsyncMock(return_value=_RESOLVED_URL)),
-        patch("api.portal.trailers.get_internal_client", return_value=internal),
+        patch("api.portal.trailers.get_media_stream_client", return_value=internal),
     ):
         resp = await client.get("/api/portal/trailers/emby/trailer123")
     assert resp.status_code == 404
@@ -281,7 +281,7 @@ async def test_proxy_emby_trailer_propagates_upstream_content_type(client, db_se
     with (
         patch("api.portal.trailers.stream_emby_trailer",
               AsyncMock(return_value=_RESOLVED_URL)),
-        patch("api.portal.trailers.get_internal_client", return_value=internal),
+        patch("api.portal.trailers.get_media_stream_client", return_value=internal),
     ):
         resp = await client.get("/api/portal/trailers/emby/trailer123")
     assert resp.status_code == 200
@@ -312,7 +312,7 @@ async def test_proxy_emby_trailer_truncates_at_cap(client, db_session, monkeypat
     with (
         patch("api.portal.trailers.stream_emby_trailer",
               AsyncMock(return_value=_RESOLVED_URL)),
-        patch("api.portal.trailers.get_internal_client", return_value=internal),
+        patch("api.portal.trailers.get_media_stream_client", return_value=internal),
     ):
         resp = await client.get("/api/portal/trailers/emby/trailer123")
     assert resp.status_code == 200
