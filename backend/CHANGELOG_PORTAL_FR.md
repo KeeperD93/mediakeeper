@@ -110,6 +110,7 @@ utilisateurs.
 - Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
 - Application installée — hors connexion, elle garde la dernière version ouverte.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

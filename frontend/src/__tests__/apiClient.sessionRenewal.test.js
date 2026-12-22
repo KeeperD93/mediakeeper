@@ -70,6 +70,21 @@ describe('fetchApiResponse — expired session', () => {
     expect(fakeLocation.href).toMatch(/^\/login\?redirect=/)
   })
 
+  it.each([
+    ['the renewal is refused for a moment', [401, 429]],
+    ['the server restarts during the renewal', [401, 503]],
+    ['the portal session cannot be reopened for now', [401, 200, 401, 429]],
+  ])('stays, and gives the caller that answer, when %s', async (_, statuses) => {
+    answerWith(...statuses)
+
+    const res = await fetchApiResponse(PORTAL_CALL)
+
+    expect(res.status).toBe(statuses.at(-1))
+    expect(calls).toHaveLength(statuses.length)
+    expect(fakeLocation.href).toBe('')
+    expect(sessionStorage.getItem(STORAGE_KEYS.SESSION_EXPIRED)).toBeNull()
+  })
+
   it('hands the 401 to a caller that asked for no redirect', async () => {
     answerWith(401, 401)
 

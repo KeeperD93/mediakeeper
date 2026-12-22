@@ -87,6 +87,7 @@ This section intentionally has no date so it is not shown to users.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
+- Session — a server busy for a moment no longer makes you sign in again.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

@@ -78,6 +78,14 @@ export function extractDetailCode(data: unknown, fallback: string): string {
   return fallback
 }
 
+/**
+ * Too many calls, a restart, a proxy error: an answer that says nothing about the
+ * session. Only a refusal ends it.
+ */
+export function isTemporaryFailure(status: number): boolean {
+  return status === 429 || status >= 500
+}
+
 function leaveForSignIn(): never {
   // Already on the way: a sign-out gets its 401s too, from the calls still running.
   if (isLeavingForSignIn()) {
@@ -100,7 +108,8 @@ function leaveForSignIn(): never {
 /**
  * Fetch with the session cookies. A 401 renews the session once and retries;
  * past that, it leaves for the sign-in and throws ``SESSION_ENDED``, unless
- * ``redirectOn401`` is off: the caller then gets the 401 itself.
+ * ``redirectOn401`` is off: the caller then gets the 401 itself. A renewal that
+ * fails for a moment is the caller's answer: the session may still be good.
  */
 export async function fetchApiResponse(
   url: string,
@@ -125,6 +134,7 @@ export async function fetchApiResponse(
   }
 
   const refreshRes = await runFetch(AUTH_REFRESH_URL, { method: 'POST' })
+  if (isTemporaryFailure(refreshRes.status)) return refreshRes
   if (!refreshRes.ok) {
     if (redirectOn401) leaveForSignIn()
     return res
@@ -140,6 +150,7 @@ export async function fetchApiResponse(
   // infinite loops.
   if (retryRes.status === 401 && url.startsWith('/api/portal/') && url !== PORTAL_ADMIN_ENTER_URL) {
     const enterRes = await runFetch(PORTAL_ADMIN_ENTER_URL, { method: 'POST' })
+    if (isTemporaryFailure(enterRes.status)) return enterRes
     if (enterRes.ok) {
       const finalRes = await runFetch(url)
       if (finalRes.status === 401 && redirectOn401) leaveForSignIn()

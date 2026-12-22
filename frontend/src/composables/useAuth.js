@@ -1,6 +1,6 @@
 import { ref, readonly } from 'vue'
 import { fetchApiResponse } from '@/composables/useApi'
-import { extractDetailCode } from '@/composables/apiClient'
+import { extractDetailCode, isTemporaryFailure } from '@/composables/apiClient'
 import { parseRetryAfter, rateLimitCode } from '@/composables/handle429'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { PASSWORD_RULE_ERRORS } from '@/constants/auth'
@@ -18,11 +18,12 @@ let refreshInterval = null
  */
 export function useAuth() {
   /**
-   * Check the JWT cookie via /api/auth/me
+   * Check the JWT cookie via /api/auth/me. Null when the server could not say.
    */
   async function checkAuth() {
     try {
       const res = await fetchApiResponse('/api/auth/me', { redirectOn401: false })
+      if (isTemporaryFailure(res.status)) return null
       if (!res.ok) {
         user.value = null
         isAuthenticated.value = false
@@ -34,9 +35,7 @@ export function useAuth() {
       mustChangePassword.value = !!data.must_change_password
       return true
     } catch {
-      user.value = null
-      isAuthenticated.value = false
-      return false
+      return null
     }
   }
 
