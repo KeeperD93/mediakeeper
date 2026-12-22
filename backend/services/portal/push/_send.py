@@ -22,6 +22,7 @@ from constants.push import (
     RETRY,
     SEND_TIMEOUT_SECONDS,
     SENT,
+    TIMED_OUT,
 )
 from core.http_client import get_external_client
 from core.url_safety import UnsafeOutboundURL, validate_outbound_url
@@ -82,6 +83,11 @@ async def send_to_device(
     No answer of a push service, and no key a browser handed over, raises here:
     the caller gets an outcome to act on. A broken instance key does raise, that
     being a configuration fault rather than a delivery.
+
+    Lasts ``SEND_TIMEOUT_SECONDS`` at most, whatever is at the other end: the
+    client's own timeout starts over at every byte, and a service that sends one
+    now and then would never reach it. To be called with no database connection
+    in hand.
     """
     log_id = webhook_log_id(endpoint)
     body = _serialize(payload)
@@ -100,12 +106,29 @@ async def send_to_device(
         logger.error("[PUSH] No contact set and no portal origin: refusing to send")
         return FAILED
 
+    reached = False
     try:
-        await validate_outbound_url(endpoint)
-    except UnsafeOutboundURL as exc:
-        logger.warning("[PUSH] Refused the address of %s: %s", log_id, exc)
-        return FAILED
+        async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
+            try:
+                await validate_outbound_url(endpoint)
+            except UnsafeOutboundURL as exc:
+                logger.warning("[PUSH] Refused the address of %s: %s", log_id, exc)
+                return FAILED
+            reached = True
+            return await _seal_and_post(
+                endpoint, body, p256dh=p256dh, auth=auth, keys=keys,
+                expires_in=expires_in, log_id=log_id,
+            )
+    except TimeoutError:
+        logger.warning("[PUSH] Gave up on %s after %.0f s", log_id, SEND_TIMEOUT_SECONDS)
+        # A name that would not resolve says as much of our own network.
+        return TIMED_OUT if reached else FAILED
 
+
+async def _seal_and_post(
+    endpoint: str, body: bytes, *, p256dh: str, auth: str, keys: VapidKeys,
+    expires_in: int | None, log_id: str,
+) -> str:
     try:
         sealed = encrypt_payload(body, p256dh=p256dh, auth=auth)
     except InvalidSubscription as exc:
@@ -132,19 +155,24 @@ async def _deliver_once(
 ) -> tuple[str | None, float]:
     """One POST. Returns its outcome, or ``None`` and the wait when asked to retry."""
     try:
-        res = await get_external_client().post(
-            endpoint, content=sealed, headers=headers, timeout=SEND_TIMEOUT_SECONDS
-        )
+        # The status line is all that counts: the body is left unread, being of
+        # any size, and no push service sends its sender elsewhere.
+        async with get_external_client().stream(
+            "POST", endpoint, content=sealed, headers=headers,
+            # The clock of the whole send is the only one.
+            timeout=None, follow_redirects=False,
+        ) as res:
+            status, retry_after = res.status_code, res.headers.get("Retry-After")
     except httpx.HTTPError as exc:
         logger.warning("[PUSH] Could not reach %s: %s", log_id, exc)
         return FAILED, 0.0
 
-    if res.status_code in _OK_STATUSES:
+    if status in _OK_STATUSES:
         return SENT, 0.0
-    if res.status_code in _GONE_STATUSES:
-        logger.info("[PUSH] %s is gone (%d)", log_id, res.status_code)
+    if status in _GONE_STATUSES:
+        logger.info("[PUSH] %s is gone (%d)", log_id, status)
         return GONE, 0.0
-    if res.status_code == 429:
-        return None, parse_retry_after_header(res.headers.get("Retry-After"))
-    logger.warning("[PUSH] %s answered %d", log_id, res.status_code)
+    if status == 429:
+        return None, parse_retry_after_header(retry_after)
+    logger.warning("[PUSH] %s answered %d", log_id, status)
     return FAILED, 0.0

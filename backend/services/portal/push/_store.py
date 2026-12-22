@@ -6,12 +6,21 @@ the account that asks, which is what a shared computer expects — the person
 signed in now is the one its notifications are for.
 """
 import logging
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.push import (
+    ASIDE_SECONDS,
+    DEVICES_PER_ACCOUNT,
+    GONE,
+    SENT,
+    TIMED_OUT,
+    TIMEOUTS_BEFORE_ASIDE,
+)
 from models.portal.push_subscription import PushSubscription
 
 logger = logging.getLogger("mediakeeper.portal.push")
@@ -53,6 +62,20 @@ async def save_device(
             .values(user_id=user_id, p256dh=p256dh, auth=auth, device_label=label)
             .execution_options(synchronize_session="fetch")
         )
+    await _keep_the_latest(db, user_id, endpoint)
+
+
+async def _keep_the_latest(db: AsyncSession, user_id: int, endpoint: str) -> None:
+    """Hold an account to its number of devices: the one just saved, then those
+    that took a message last. The others are browsers long gone."""
+    others = (
+        select(PushSubscription.id)
+        .where(PushSubscription.user_id == user_id, PushSubscription.endpoint != endpoint)
+        .order_by(PushSubscription.last_seen_at.desc(), PushSubscription.id.desc())
+    )
+    extra = (await db.scalars(others.offset(DEVICES_PER_ACCOUNT - 1))).all()
+    if extra:
+        await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(extra)))
 
 
 async def forget_device(db: AsyncSession, user_id: int, *, endpoint: str) -> bool:
@@ -76,6 +99,28 @@ async def devices_of(db: AsyncSession, user_id: int) -> list[PushSubscription]:
     return list(result.scalars().all())
 
 
+async def ready_devices(
+    db: AsyncSession, user_ids: Iterable[int],
+) -> dict[int, list[PushSubscription]]:
+    """The devices of these accounts a message can go to now, by account: all but
+    the ones set aside."""
+    rows = await db.scalars(
+        select(PushSubscription)
+        .where(
+            PushSubscription.user_id.in_(set(user_ids)),
+            or_(
+                PushSubscription.aside_until.is_(None),
+                PushSubscription.aside_until <= datetime.now(timezone.utc),
+            ),
+        )
+        .order_by(PushSubscription.id)
+    )
+    devices: dict[int, list[PushSubscription]] = {}
+    for device in rows:
+        devices.setdefault(device.user_id, []).append(device)
+    return devices
+
+
 async def forget_device_by_id(db: AsyncSession, user_id: int, *, device_id: int) -> bool:
     """Drop one of this account's devices, picked from its own list.
 
@@ -91,38 +136,42 @@ async def forget_device_by_id(db: AsyncSession, user_id: int, *, device_id: int)
     return bool(result.rowcount)
 
 
-async def drop_gone_device(db: AsyncSession, *, endpoint: str) -> None:
-    """Forget a device its push service reported gone, whoever holds it."""
-    await db.execute(
-        delete(PushSubscription).where(PushSubscription.endpoint == endpoint)
-    )
-    logger.info("[PUSH] Dropped a device its service reported gone")
+async def record_outcomes(db: AsyncSession, outcomes: Iterable[tuple[str, str]]) -> None:
+    """Write down what came of each send, as ``(address, outcome)`` pairs.
 
-
-async def stamp_reached(db: AsyncSession, endpoints: list[str]) -> None:
-    """Mark these devices as having just taken a message.
-
-    Without it the column would keep the day the device subscribed and the
-    person would read a date that says nothing about their notifications.
+    One that took its message has its date moved on, without which the person
+    would read the day it subscribed; one its service reported gone is forgotten,
+    whoever holds it; a failure is kept for the administrator's screen; and one
+    that timed out too many times in a row is set aside.
     """
-    if not endpoints:
-        return
+    by_outcome: dict[str, set[str]] = {}
+    for endpoint, outcome in outcomes:
+        by_outcome.setdefault(outcome, set()).add(endpoint)
+    now = datetime.now(timezone.utc)
+
+    if gone := by_outcome.pop(GONE, None):
+        await db.execute(delete(PushSubscription).where(PushSubscription.endpoint.in_(gone)))
+        logger.info("[PUSH] Dropped %d device(s) reported gone", len(gone))
+    if reached := by_outcome.pop(SENT, None):
+        await _stamp(db, reached, last_seen_at=now, timeouts=0, aside_until=None)
+    if timed_out := by_outcome.pop(TIMED_OUT, None):
+        in_a_row = PushSubscription.timeouts + 1
+        await _stamp(
+            db, timed_out, last_error_at=now, timeouts=in_a_row,
+            aside_until=case(
+                (in_a_row >= TIMEOUTS_BEFORE_ASIDE, now + timedelta(seconds=ASIDE_SECONDS)),
+                else_=None,
+            ),
+        )
+    if failed := set().union(*by_outcome.values()):
+        await _stamp(db, failed, last_error_at=now)
+
+
+async def _stamp(db: AsyncSession, endpoints: set[str], **values: object) -> None:
     await db.execute(
         update(PushSubscription)
         .where(PushSubscription.endpoint.in_(endpoints))
-        .values(last_seen_at=datetime.now(timezone.utc))
-        .execution_options(synchronize_session="fetch")
-    )
-
-
-async def stamp_failed(db: AsyncSession, endpoints: list[str]) -> None:
-    """Mark these devices as having refused a message, for the admin screen."""
-    if not endpoints:
-        return
-    await db.execute(
-        update(PushSubscription)
-        .where(PushSubscription.endpoint.in_(endpoints))
-        .values(last_error_at=datetime.now(timezone.utc))
+        .values(**values)
         .execution_options(synchronize_session="fetch")
     )
 

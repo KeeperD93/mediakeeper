@@ -16,10 +16,16 @@ __all__ = [
     "VAPID_TOKEN_TTL_SECONDS",
     "PUSH_TTL_SECONDS",
     "SEND_TIMEOUT_SECONDS",
+    "SENDS_AT_ONCE",
+    "SENDS_AT_ONCE_PER_ACCOUNT",
+    "DEVICES_PER_ACCOUNT",
+    "TIMEOUTS_BEFORE_ASIDE",
+    "ASIDE_SECONDS",
     "SENT",
     "GONE",
     "RETRY",
     "FAILED",
+    "TIMED_OUT",
 ]
 
 # The private half ends with ``.secret`` so the settings layer encrypts it at
@@ -47,11 +53,24 @@ MAX_PAYLOAD_BYTES: Final[int] = RECORD_SIZE - _HEADER_BYTES - 16 - 1
 VAPID_TOKEN_TTL_SECONDS: Final[int] = 12 * 3600
 # How long a push service keeps the message for a device that is offline.
 PUSH_TTL_SECONDS: Final[int] = 24 * 3600
+# The whole of one send, from its address check to its last retry.
 SEND_TIMEOUT_SECONDS: Final[float] = 10.0
+
+# A device's address is the one its owner's browser hands over, so it can be
+# anybody's, and answer as slowly as they please. These keep one such device
+# from costing the others more than a place in the queue.
+SENDS_AT_ONCE: Final[int] = 20
+SENDS_AT_ONCE_PER_ACCOUNT: Final[int] = 5
+DEVICES_PER_ACCOUNT: Final[int] = 10
+# Timed out this many times in a row, a device is left alone for a while.
+TIMEOUTS_BEFORE_ASIDE: Final[int] = 3
+ASIDE_SECONDS: Final[int] = 3600
 
 # What one delivery came to. ``GONE`` means the device unsubscribed or the
 # browser was uninstalled: its row is dropped. ``RETRY`` is a temporary refusal.
+# ``TIMED_OUT`` is a service that was reached and never finished answering.
 SENT: Final[str] = "sent"
 GONE: Final[str] = "gone"
 RETRY: Final[str] = "retry"
 FAILED: Final[str] = "failed"
+TIMED_OUT: Final[str] = "timed_out"

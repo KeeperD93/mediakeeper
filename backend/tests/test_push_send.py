@@ -1,5 +1,8 @@
 """One delivery: what each answer of a push service comes to, and what we refuse
 to send in the first place."""
+import asyncio
+import time
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -7,13 +10,14 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from constants.push import FAILED, GONE, MAX_PAYLOAD_BYTES, RETRY, SENT
+from constants.push import FAILED, GONE, MAX_PAYLOAD_BYTES, RETRY, SENT, TIMED_OUT
 from services.portal.push import (
     VapidKeys,
     b64url_encode,
     generate_key_pair,
     send_to_device,
 )
+from services.portal.push import _send as sending
 
 ENDPOINT = "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV"
 AUTH = b64url_encode(b"0123456789abcdef")
@@ -64,12 +68,17 @@ def _client(responses):
     iterator = iter(responses)
     captured: list[dict] = []
 
-    async def post(url, *, content, headers, timeout):
+    @asynccontextmanager
+    async def stream(method, url, *, content, headers, timeout, follow_redirects):
+        assert (method, follow_redirects) == ("POST", False)
         captured.append({"url": url, "content": content, "headers": dict(headers)})
-        return next(iterator)
+        answer = next(iterator)
+        if isinstance(answer, Exception):
+            raise answer
+        yield answer
 
     fake = AsyncMock()
-    fake.post = post
+    fake.stream = stream
     return fake, captured
 
 
@@ -177,13 +186,101 @@ async def test_a_refusal_of_the_message_itself_is_not_retried(device_key, keys):
 
 @pytest.mark.asyncio
 async def test_an_unreachable_service_fails_without_raising(device_key, keys):
-    fake = AsyncMock()
-    fake.post = AsyncMock(side_effect=httpx.ConnectError("no route"))
+    outcome, _ = await _send(
+        [httpx.ConnectError("no route")], device_key=device_key, keys=keys
+    )
 
-    with patch("services.portal.push._send.get_external_client", return_value=fake):
-        outcome = await send_to_device(
-            ENDPOINT, p256dh=device_key, auth=AUTH, payload={"title": "x"}, keys=keys
-        )
+    assert outcome == FAILED
+
+
+@pytest.fixture
+async def talking_to(monkeypatch):
+    """A real server on this machine, answering what each test gives it."""
+    servers = []
+    client = httpx.AsyncClient(trust_env=False)
+
+    async def allowed(_url):
+        return None
+
+    monkeypatch.setattr(sending, "validate_outbound_url", allowed)
+    monkeypatch.setattr(sending, "get_external_client", lambda: client)
+    monkeypatch.setattr(sending, "SEND_TIMEOUT_SECONDS", 0.5)
+
+    async def start(answer) -> str:
+        async def serve(reader, writer):
+            await reader.readuntil(b"\r\n\r\n")
+            try:
+                await answer(writer)
+            except ConnectionError:
+                pass
+            finally:
+                writer.close()
+
+        servers.append(await asyncio.start_server(serve, "127.0.0.1", 0))
+        return f"http://127.0.0.1:{servers[-1].sockets[0].getsockname()[1]}/box"
+
+    yield start
+    await client.aclose()
+    for server in servers:
+        server.close()
+
+
+async def _byte_by_byte(writer, opening: bytes) -> None:
+    writer.write(opening)
+    for _ in range(100):
+        writer.write(b"x")
+        await writer.drain()
+        await asyncio.sleep(0.1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("opening", "expected"),
+    [
+        # Never done with its headers: every byte starts a client's own timeout over.
+        (b"HTTP/1.1 201 Created\r\nX-Slow: ", TIMED_OUT),
+        # Has said what counts: the endless body is nobody's business.
+        (b"HTTP/1.1 201 Created\r\nContent-Length: 1000000\r\n\r\n", SENT),
+    ],
+    ids=["endless-headers", "endless-body"],
+)
+async def test_a_service_that_never_finishes_is_given_up_in_time(
+    talking_to, device_key, keys, opening, expected
+):
+    endpoint = await talking_to(lambda writer: _byte_by_byte(writer, opening))
+
+    start = time.perf_counter()
+    outcome = await send_to_device(
+        endpoint, p256dh=device_key, auth=AUTH, payload={"title": "x"}, keys=keys
+    )
+
+    assert outcome == expected
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.asyncio
+async def test_waiting_to_try_again_counts_in_the_time_of_a_send(monkeypatch, device_key, keys):
+    monkeypatch.setattr(sending, "SEND_TIMEOUT_SECONDS", 0.2)
+
+    outcome, captured = await _send(
+        [_FakeResponse(429, {"Retry-After": "5"})], device_key=device_key, keys=keys
+    )
+
+    assert outcome == TIMED_OUT
+    assert len(captured) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_name_that_does_not_resolve_in_time_is_not_held_against_the_device(
+    monkeypatch, device_key, keys
+):
+    async def never(_host):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr("core.url_safety.resolve_host", never)
+    monkeypatch.setattr(sending, "SEND_TIMEOUT_SECONDS", 0.2)
+
+    outcome, _ = await _send([], device_key=device_key, keys=keys)
 
     assert outcome == FAILED
 
