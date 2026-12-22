@@ -182,6 +182,17 @@ async def test_settled_by_mistake_then_answered_the_member_hears_the_answer_alon
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("steps", [("resolved", "closed"), ("closed", "resolved")])
+async def test_a_ticket_settled_twice_over_is_told_once(db_session, people, ticket, phone, steps):
+    send, running = phone
+    for step in steps:
+        await update_ticket_status(db_session, ticket, step)
+
+    assert await _bell_of(db_session, people["alice"]) == [(NOTIF_TICKET_RESOLVED, ticket)]
+    assert await _titles(send, running) == ["Votre problème est traité"]
+
+
+@pytest.mark.asyncio
 async def test_what_a_member_was_told_a_while_ago_stays_on_their_bell(db_session, people, ticket):
     await update_ticket_status(db_session, ticket, "resolved")
     await _age(db_session, NOTIF_TICKET_RESOLVED)

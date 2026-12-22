@@ -204,11 +204,10 @@ async def update_ticket_status(
     # been GDPR-purged (FK ``SET NULL`` since migration 041); inserting
     # into ``mk_notifications`` with ``user_id=None`` would violate the
     # NOT NULL constraint there.
-    if ticket.user_id is not None and previous_status != new_status:
-        if new_status in _SETTLED:
-            await tell_ticket_settled(db, ticket)
-        elif previous_status in _SETTLED:
-            await tell_ticket_reopened(db, ticket)
+    # From resolved to closed, its author was told already: the news is the same.
+    settled = new_status in _SETTLED
+    if ticket.user_id is not None and settled != (previous_status in _SETTLED):
+        await (tell_ticket_settled if settled else tell_ticket_reopened)(db, ticket)
 
     await db.commit()
     return {"success": True}
