@@ -18,8 +18,9 @@ Shared by the manual ``/api/stats/migrate/recreated-items`` endpoint and the
 periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
+from collections import defaultdict
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -29,7 +30,7 @@ from models.playback_stats import (
     PlaybackSession,
 )
 from services.settings import get_active_media_source
-from services.stats_aggregator.recreated._journal import journal_relink
+from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
 from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._stores import (
@@ -57,27 +58,31 @@ async def _history_rows(db: AsyncSession) -> list:
     )).all()
 
 
-async def _move_series(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str]) -> None:
-    """Give a recreated series its new id: on the plays about to be relinked, and on every other
-    that bears the id it had. The name proves nothing: a namesake keeps its own id, and a play
-    without one stays without."""
-    for name, series_id in series_ids.items():
+async def _series_moves(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str]) -> list[dict]:
+    """The plays taking the new id of a recreated series, by the id they had: those about to be
+    relinked, and every other that bears the same. The name proves nothing: a namesake keeps
+    its own id, and a play without one stays without."""
+    moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+    for name, new_id in series_ids.items():
         plays = (await db.execute(
-            select(PlaybackSession.item_id, PlaybackSession.series_id)
-            .where(PlaybackSession.series_name == name).distinct()
+            select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_id)
+            .where(PlaybackSession.series_name == name).order_by(PlaybackSession.id)
         )).all()
-        relinked = [play for play in plays if play.item_id in pairs]
-        if not relinked:
-            continue
-        for model in (PlaybackSession, PlaybackCompletion):
-            await db.execute(
-                update(model)
-                .where(model.series_name == name, or_(
-                    model.item_id.in_({play.item_id for play in relinked}),
-                    model.series_id.in_({play.series_id for play in relinked if play.series_id}),
-                ))
-                .values(series_id=series_id)
-            )
+        replaced = {play.series_id for play in plays if play.item_id in pairs} - {None}
+        for play in plays:
+            if play.series_id != new_id and (play.item_id in pairs or play.series_id in replaced):
+                moves[play.series_id, new_id].append(play.id)
+    return [{"from": old, "to": new, "plays": plays} for (old, new), plays in moves.items()]
+
+
+async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
+    for move in moves:
+        for start in range(0, len(move["plays"]), CHUNK):
+            plays = move["plays"][start:start + CHUNK]
+            for model, play_id in (
+                (PlaybackSession, PlaybackSession.id), (PlaybackCompletion, PlaybackCompletion.session_id),
+            ):
+                await db.execute(update(model).where(play_id.in_(plays)).values(series_id=move["to"]))
 
 
 async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
@@ -182,8 +187,9 @@ async def repair_recreated_items(
         result["details"] = pairing.details
 
     if apply and pairs:
-        await journal_relink(db, pairs, names, admin_user_id=admin_user_id)
-        await _move_series(db, pairs, pairing.series)
+        moves = await _series_moves(db, pairs, pairing.series)
+        await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
+        await _move_series(db, moves)
         rewritten = await _rewrite(db, pairs, names)
         stores, problem = await rewrite_stores(db, pairs, pairing.series)
         if problem:
