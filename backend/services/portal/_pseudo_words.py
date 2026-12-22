@@ -51,6 +51,9 @@ _ADJECTIVES: tuple[tuple[str, str], ...] = (
     ("Brave", "Brave"), ("Discret", "Discreet"), ("Mystique", "Mystic"), ("Farouche", "Untamed"),
 )
 
+# The languages a pseudo is written in: every one a member may be read in.
+PSEUDO_LANGUAGES: tuple[str, ...] = ("fr", "en")
+
 # Number suffix range — kept 1..99 so the pseudo stays short and readable.
 _NUMBER_SPAN = 99
 

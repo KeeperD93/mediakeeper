@@ -1,0 +1,113 @@
+/* Form windows of the portal's administration (news, XP bonuses). `.pt-admin-popup` on
+   the overlay stands for the scope: other windows share these class names. */
+
+.pt-admin-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--overlay-backdrop);
+}
+.pt-admin-popup .pt-popup {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-secondary);
+}
+.pt-admin-popup .pt-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.pt-admin-popup .pt-popup-header h2 {
+  font-size: var(--text-md);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
+}
+/* The touch target spreads into the header's own padding: the cross stays on its edge. */
+.pt-admin-popup .pt-popup-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4));
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.pt-admin-popup .pt-popup-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 1rem 1.5rem;
+  overflow-y: auto;
+}
+.pt-admin-popup .pt-field-label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.pt-admin-popup .pt-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+.pt-admin-popup .pt-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-target);
+  margin: 0.75rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.pt-admin-popup .pt-popup-footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+.pt-admin-popup .pt-btn {
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+}
+.pt-admin-popup .pt-btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.pt-admin-popup .pt-btn:disabled,
+.pt-admin-popup .pt-popup-close:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+@media (min-width: 768px) {
+  .pt-admin-popup .pt-check-row {
+    min-height: auto;
+  }
+}

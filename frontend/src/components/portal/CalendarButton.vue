@@ -125,9 +125,12 @@ function openDetail(ev) {
   detailEventId.value = ev.id
   close()
 }
-function onDetailClose() {
+async function onDetailClose() {
   detailEventId.value = null
   fetchAll()
+  // The line that opened the event is gone: the keyboard goes back to the calendar.
+  await nextTick()
+  btnRef.value?.focus()
 }
 
 // Filter out past events + cancelled, sort ascending by scheduled_at.

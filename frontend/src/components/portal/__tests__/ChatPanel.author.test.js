@@ -13,6 +13,7 @@ vi.mock('@/composables/portal/usePortalAuth', () => ({
 }))
 
 import ChatPanel from '@/components/portal/ChatPanel.vue'
+import i18n from '@/i18n'
 
 let wrapper
 
@@ -41,5 +42,21 @@ describe('ChatPanel authors', () => {
     expect(admin.find('.mk-staff-badge').attributes('aria-label')).toBe('common.administrator')
     expect(member.text()).toBe('Bob')
     expect(member.find('.mk-staff-badge').exists()).toBe(false)
+  })
+
+  it('renames a provisional author as soon as the reader changes language', async () => {
+    const names = { fr: 'Renard-Bleu-42', en: 'Blue-Fox-42' }
+    // Received live: the one name it always carried is the French one.
+    chat.messages.value = [
+      { id: 3, room_id: 1, user_id: 4, user_name: names.fr, user_names: names, content: 'Hi' },
+    ]
+    i18n.global.locale.value = 'en'
+    wrapper = mount(ChatPanel)
+    await flushPromises()
+    expect(wrapper.get('.pt-chat-pseudo').text()).toBe('Blue-Fox-42')
+
+    i18n.global.locale.value = 'fr'
+    await flushPromises()
+    expect(wrapper.get('.pt-chat-pseudo').text()).toBe('Renard-Bleu-42')
   })
 })

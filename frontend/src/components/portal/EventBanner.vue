@@ -1,7 +1,12 @@
 <template>
   <Teleport to="body">
     <transition name="pt-evb">
-      <div v-if="visible && currentEvent" class="pt-evb" :style="{ top: `${navOffset}px` }">
+      <div
+        v-if="visible && currentEvent"
+        class="pt-evb"
+        :class="{ 'pt-evb--still': behindWindow }"
+        :style="{ top: `${navOffset}px` }"
+      >
         <div class="pt-evb-marquee">
           <div class="pt-evb-content">
             <span class="pt-evb-label">🎬 {{ $t('portal.mkEvents.banner.label') }}</span>
@@ -24,6 +29,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import { EVENT_STATUS, INVITATION_STATUS } from '@/constants/events'
 import { localizedDateTime } from '@/utils/datetime'
 
@@ -105,15 +111,39 @@ const participantList = computed(() => {
   return names.join(', ')
 })
 
+// Behind an open window the text stops, and its time on screen with it: whoever closes
+// the window reads the rest.
+const behindWindow = computed(isKeyboardTrapped)
+let leftMs = 0
+let runningSince = 0
+
+function runDown() {
+  runningSince = Date.now()
+  cycleTimer = setTimeout(hide, leftMs)
+}
+
 function showOnce() {
+  // Asked twice for the first events, by their arrival and by the mount: one cycle.
+  clearTimeout(cycleTimer)
+  cycleTimer = null
   if (!myEvents.value.length) return
   visible.value = true
-  setTimeout(() => {
-    visible.value = false
-    queueIdx.value = (queueIdx.value + 1) % myEvents.value.length
-    cycleTimer = setTimeout(showOnce, HIDE_MS)
-  }, SHOW_MS)
+  leftMs = SHOW_MS
+  if (!behindWindow.value) runDown()
 }
+
+function hide() {
+  visible.value = false
+  queueIdx.value = (queueIdx.value + 1) % (myEvents.value.length || 1)
+  cycleTimer = setTimeout(showOnce, HIDE_MS)
+}
+
+watch(behindWindow, behind => {
+  if (!visible.value) return
+  if (!behind) return runDown()
+  clearTimeout(cycleTimer)
+  leftMs -= Date.now() - runningSince
+})
 
 watch(
   () => myEvents.value.length,
@@ -225,6 +255,9 @@ function formatFull(iso) {
   align-items: center;
   gap: 0.55rem;
   color: var(--portal-text-body);
+}
+.pt-evb--still .pt-evb-content {
+  animation-play-state: paused;
 }
 .pt-evb-label {
   text-transform: uppercase;

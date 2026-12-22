@@ -35,7 +35,7 @@ utilisateurs.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
-- Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher.
+- Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -81,6 +81,7 @@ utilisateurs.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
 - Barre d'onglets sur téléphone — libellés entiers sur les petits écrans.
+- Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton « + ».
 - Bouton « + » et son chat — passent sous les fenêtres ouvertes.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
@@ -108,6 +109,7 @@ utilisateurs.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
+- Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
@@ -122,6 +124,19 @@ utilisateurs.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
+- Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
+- Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
+- Soirées ciné — annulée pendant que tu y es assis : la salle le dit et se ferme.
+- Soirées ciné — salle pleine : tu es prévenu, puis assis dès qu'une place se libère.
+- Soirées ciné — chat de la salle : ton message porte aussitôt ton pseudo, plus « moi ».
+- Soirées ciné — chat de la salle : les messages continuent de s'afficher après le 200e.
+- Soirées ciné — le bandeau annonce chaque soirée à son tour, et s'arrête derrière une fenêtre.
+- Soirées ciné — retiré d'une soirée privée, tu ne la vois plus au calendrier ; la cloche te le dit.
+- Soirées ciné — ouvrir la salle sans avoir accepté affiche la soirée, avec son bouton « Accepter ».
+- Soirées ciné — arrivé en avance, tu es assis à l'ouverture de la salle, si la page est devant toi.
+- Soirées ciné — les invités se cherchent par pseudo ; le nom de connexion ne trouve plus personne.
+- Chat — un modérateur ne voit plus le nom de connexion de qui signale un message.
+- Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.

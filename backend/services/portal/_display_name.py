@@ -24,7 +24,7 @@ what they chose.
 from __future__ import annotations
 
 from constants.staff_badge import STAFF_BADGE_ADMIN
-from services.portal._pseudo_words import generate_pseudo
+from services.portal._pseudo_words import PSEUDO_LANGUAGES, generate_pseudo
 from services.portal.admin_users_constants import ROLE_ADMIN
 
 _BADGE_BY_ROLE: dict[str, str] = {ROLE_ADMIN: STAFF_BADGE_ADMIN}
@@ -64,3 +64,13 @@ def public_display_name(
     shows the generated pseudo, whatever sits in storage.
     """
     return resolve_display_name(None if must_set else display_name, user_id, lang)
+
+
+def names_by_language(
+    display_name: str | None, must_set: bool | None, user_id: int,
+) -> dict[str, str] | None:
+    """The generated pseudo in every language it is read in, for what reaches several
+    viewers at once; ``None`` for a chosen name, the same for all of them."""
+    if not must_set and (display_name or "").strip():
+        return None
+    return {lang: generate_pseudo(user_id, lang) for lang in PSEUDO_LANGUAGES}

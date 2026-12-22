@@ -201,6 +201,7 @@
       "trailer_not_available": "Bande-annonce non disponible.",
       "profile_visibility_locked": "Visibilité du profil verrouillée par l'admin.",
       "chat_disabled": "Discussion désactivée.",
+      "invalid_url_scheme": "L'adresse doit commencer par http:// ou https://.",
       "submitFailed": "Échec de l'envoi.",
       "saveFailed": "Échec de la sauvegarde.",
       "deleteFailed": "Échec de la suppression.",
@@ -3958,7 +3959,11 @@
       "nextFilm": "Film suivant",
       "errors": {
         "event_ended": "Événement terminé — la salle est fermée.",
-        "not_member": "Vous n'avez pas accepté l'invitation à cette salle.",
+        "event_cancelled": "Cet événement a été annulé.",
+        "room_full": "La salle est pleine : vous suivez la soirée sans siège, jusqu'à ce qu'une place se libère.",
+        "removed_user": "L'organisateur vous a retiré de cet événement.",
+        "not_found": "Cet événement n'existe plus.",
+        "load_failed": "La salle n'a pas pu s'ouvrir. Vérifiez votre connexion, puis réessayez.",
         "launch_unavailable": "Lancement momentanément indisponible, réessaie."
       },
       "marathon": {
@@ -3990,7 +3995,7 @@
         "date": "Date",
         "time": "Heure",
         "invitees": "Invités",
-        "inviteesPlaceholder": "Rechercher un utilisateur...",
+        "inviteesPlaceholder": "Rechercher un pseudo...",
         "comment": "Commentaire",
         "commentPlaceholder": "Apportez vos pop-corn !",
         "capacity": "Nombre de places",
@@ -4006,7 +4011,11 @@
         "invalid_kind": "Type invalide",
         "max_participants_required": "Sélectionnez une capacité",
         "max_participants_step_violation": "La capacité doit être un multiple de 5",
-        "max_participants_out_of_range": "Capacité hors des limites autorisées"
+        "max_participants_out_of_range": "Capacité hors des limites autorisées",
+        "event_full": "La soirée est complète : la dernière place vient d'être prise.",
+        "event_ended": "Cet événement est terminé.",
+        "removed_user": "L'organisateur vous a retiré de cet événement.",
+        "not_found": "Cet événement n'existe plus."
       },
       "detail": {
         "scheduled": "Programmé pour",
@@ -4029,7 +4038,6 @@
         "cancel": "Annuler l'événement",
         "cancelConfirm": "Annuler cet événement ?",
         "loadFailed": "Cet événement ne peut pas être ouvert.",
-        "fullRefused": "La soirée est complète : la dernière place vient d'être prise.",
         "removeMember": "Retirer ce participant",
         "conflictWarning": "Vous avez déjà un autre événement à cette heure",
         "enterRoom": "Entrer dans la salle",
@@ -5217,6 +5225,10 @@
         "scheduled": "Planifié",
         "disabled": "Désactivé",
         "empty": "Aucun event XP. Crée-en un pour booster l'XP des joueurs.",
+        "paysNothing": "ne rapporte rien",
+        "errors": {
+          "ends_before_start": "La fin doit venir après le début."
+        },
         "confirmDelete": "Supprimer cet event XP ?",
         "actions": {
           "achievement_unlocked": "Trophée débloqué",

@@ -195,9 +195,7 @@ async def test_a_mention_asks_who_may_read_the_room_and_waits_for_its_author(
         return may_read
 
     with locks_taken(db_session) as locked:
-        await chat_mentions.tell_the_named(
-            db_session, message, author_name="Writer", may_read=access,
-        )
+        await chat_mentions.tell_the_named(db_session, message, may_read=access)
 
     assert asked == [(message.room_id, alice[0].id)]
     assert locked == ([ACCOUNT, "mk_notifications"] if may_read else [])

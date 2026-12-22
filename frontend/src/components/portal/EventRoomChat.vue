@@ -27,7 +27,7 @@
         >
           <div class="pt-erc-msg-head">
             <span class="pt-erc-pseudo">
-              {{ msg.username }}
+              {{ msg.user_deleted ? $t('portal.common.deletedUser') : msg.username }}
               <StaffBadge :badge="msg.badge" />
             </span>
             <span class="pt-erc-time">{{ formatTime(msg.sent_at) }}</span>
@@ -99,19 +99,13 @@ async function send() {
   if (!txt || sending.value) return
   sending.value = true
   try {
-    const msg = await postMessage(props.eventId, txt)
-    if (msg && !msg.error) {
-      messages.value.push({
-        id: msg.id,
-        user_id: myUserId.value,
-        username: profile.value?.display_name || 'moi',
-        content: msg.content,
-        sent_at: msg.sent_at,
-      })
-      draft.value = ''
-      await nextTick()
-      scrollBottom()
-    }
+    // As the server serves it to everybody: the name in the profile may be the sign-in one.
+    const sent = await postMessage(props.eventId, txt)
+    // The refresh in between may have brought it already.
+    if (!messages.value.some(msg => msg.id === sent.id)) messages.value.push(sent)
+    draft.value = ''
+    await nextTick()
+    scrollBottom()
   } finally {
     sending.value = false
   }

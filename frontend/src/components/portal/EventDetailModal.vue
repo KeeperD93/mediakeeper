@@ -1,7 +1,15 @@
 <template>
   <Teleport to="body">
     <div class="pt-evd-overlay" @click.self="$emit('close')">
-      <div v-if="event" class="pt-evd">
+      <div
+        v-if="event"
+        ref="panelRef"
+        class="pt-evd"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        tabindex="-1"
+      >
         <header class="pt-evd-head">
           <div>
             <span class="pt-evd-kind" :class="`pt-evd-kind--${event.kind}`">
@@ -10,9 +18,14 @@
             <span v-if="event.is_terminated" class="pt-evd-kind pt-evd-kind--ended">
               {{ $t('portal.mkEvents.detail.terminated') }}
             </span>
-            <h2 class="pt-evd-title">{{ event.title }}</h2>
+            <h2 :id="titleId" class="pt-evd-title">{{ event.title }}</h2>
           </div>
-          <button class="pt-evd-x" :aria-label="$t('common.close')" @click="$emit('close')">
+          <button
+            type="button"
+            class="pt-evd-x"
+            :aria-label="$t('common.close')"
+            @click="$emit('close')"
+          >
             <X :size="20" :stroke-width="2.5" />
           </button>
         </header>
@@ -59,112 +72,56 @@
           <p v-if="event.comment" class="pt-evd-comment">{{ event.comment }}</p>
 
           <h3 class="pt-evd-section-title">{{ $t('portal.mkEvents.detail.invitees') }}</h3>
-          <div class="pt-evd-invitees">
-            <div
-              v-for="inv in event.invitations"
-              :key="inv.id"
-              class="pt-evd-invitee"
-              :class="`pt-evd-invitee--${inv.status}`"
-            >
-              <span class="pt-evd-invitee-name">
-                {{ inv.username }}
-                <StaffBadge :badge="inv.badge || null" />
-              </span>
-              <span class="pt-evd-invitee-status">
-                {{ $t(`portal.mkEvents.detail.status.${inv.status}`) }}
-              </span>
-              <button
-                v-if="
-                  canManage &&
-                  inv.user_id !== event.creator_user_id &&
-                  inv.status === INVITATION_STATUS.ACCEPTED
-                "
-                class="pt-evd-invitee-x"
-                :title="$t('portal.mkEvents.detail.removeMember')"
-                @click="removeMember(inv.user_id)"
-              >
-                ×
-              </button>
-            </div>
-          </div>
+          <EventGuestList :event="event" :can-manage="canManage" @remove="removeMember" />
 
           <div v-if="conflictWarning" class="pt-evd-warn">
             ⚠️ {{ $t('portal.mkEvents.detail.conflictWarning') }}
           </div>
         </div>
 
-        <footer class="pt-evd-footer">
-          <button class="pt-evd-btn pt-evd-btn--ghost" @click="$emit('close')">
-            {{ $t('common.close') }}
-          </button>
-
-          <!-- Enter the cinema room: shown to accepted members from
-               T-15 minutes onward, regardless of creator/invitee role. -->
-          <button
-            v-if="roomOpen && (myStatus === INVITATION_STATUS.ACCEPTED || canManage)"
-            class="pt-evd-btn pt-evd-btn--cinema"
-            @click="enterRoom"
-          >
-            🎬 {{ $t('portal.mkEvents.detail.enterRoom') }}
-          </button>
-
-          <template v-if="canManage">
-            <button class="pt-evd-btn pt-evd-btn--danger" @click="cancelEvent">
-              {{ $t('portal.mkEvents.detail.cancel') }}
-            </button>
-          </template>
-          <template v-else>
-            <template v-if="myStatus !== INVITATION_STATUS.ACCEPTED">
-              <button class="pt-evd-btn pt-evd-btn--ghost" @click="respond('decline')">
-                {{ $t('portal.mkEvents.detail.decline') }}
-              </button>
-              <!-- Accept is hidden once the event is past its cutoff: the
-                   backend rejects ``accept`` with ``event_ended`` anyway,
-                   the decline path stays open so the user can tidy up.
-                   Also disabled when the event has hit its capacity — we
-                   swap the label for "Complet" so the viewer understands
-                   why the action is gone. -->
-              <button
-                v-if="!event.is_terminated"
-                class="pt-evd-btn pt-evd-btn--primary"
-                :disabled="event.is_full"
-                @click="respond('accept')"
-              >
-                {{
-                  event.is_full
-                    ? $t('portal.mkEvents.detail.full')
-                    : $t('portal.mkEvents.detail.accept')
-                }}
-              </button>
-            </template>
-            <template v-else>
-              <button class="pt-evd-btn pt-evd-btn--ghost" @click="respond('decline')">
-                {{ $t('portal.mkEvents.detail.unsubscribe') }}
-              </button>
-            </template>
-          </template>
-        </footer>
+        <EventDetailActions
+          :event="event"
+          :can-manage="canManage"
+          :accepted="myStatus === INVITATION_STATUS.ACCEPTED"
+          :room-open="roomOpen"
+          @close="$emit('close')"
+          @enter="enterRoom"
+          @cancel="cancelEvent"
+          @respond="respond"
+        />
       </div>
 
-      <div v-else class="pt-evd-loading">{{ $t('common.loading') }}</div>
+      <div
+        v-else
+        ref="panelRef"
+        class="pt-evd-loading"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="$t('common.loading')"
+        tabindex="-1"
+      >
+        {{ $t('common.loading') }}
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { resolveApiError } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useRouter } from 'vue-router'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useNotifications } from '@/composables/portal/useNotifications'
 import { useToast } from '@/composables/useToast'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { TOAST_TYPE } from '@/constants/toast'
-import StaffBadge from '@/components/common/StaffBadge.vue'
-import { EVENT_ERROR, EVENT_STATUS, INVITATION_STATUS } from '@/constants/events'
+import EventDetailActions from './EventDetailActions.vue'
+import EventGuestList from './EventGuestList.vue'
+import { EVENT_STATUS, INVITATION_STATUS, ROOM_OPEN_BEFORE_MS } from '@/constants/events'
 import { isTv } from '@/constants/media'
+import { resolveApiError, resolveScopedError } from '@/composables/useApi'
 import { X } from 'lucide-vue-next'
 import { localizedDateTime } from '@/utils/datetime'
 
@@ -186,6 +143,9 @@ const { fetchCount } = useNotifications()
 
 const event = ref(null)
 const conflictWarning = ref(false)
+const panelRef = ref(null)
+const titleId = useId()
+useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: () => emit('close') })
 
 const myUserId = computed(() => profile.value?.user_id || profile.value?.id || 0)
 const canManage = computed(() => event.value?.creator_user_id === myUserId.value)
@@ -219,17 +179,14 @@ onBeforeUnmount(() => {
   if (tickTimer) clearInterval(tickTimer)
 })
 
-// Room is open from 15 minutes BEFORE scheduled time (matches the
-// backend ROOM_OPEN_BEFORE_MIN constant in mk_events.py). Past the
-// backend's ``ROOM_CLOSE_AFTER_HOURS`` cutoff the door slams shut even
+// Past the backend's ``ROOM_CLOSE_AFTER_HOURS`` cutoff the door slams shut even
 // if the status row is still "scheduled" — the serializer surfaces the
 // composite flag so we don't have to duplicate the date math here.
 const roomOpen = computed(() => {
   if (!event.value || event.value.status !== EVENT_STATUS.SCHEDULED) return false
   if (event.value.is_terminated) return false
   const start = new Date(event.value.scheduled_at).getTime()
-  const open = start - 15 * 60 * 1000
-  return nowTs.value >= open
+  return nowTs.value >= start - ROOM_OPEN_BEFORE_MS
 })
 
 function enterRoom() {
@@ -242,6 +199,9 @@ function enterRoom() {
 
 async function load() {
   event.value = await getOne(props.eventId)
+  await nextTick()
+  // What held the keyboard may be gone (loading, a button answered): it stays in the window.
+  if (document.activeElement === document.body) panelRef.value?.focus()
 }
 
 async function open() {
@@ -258,16 +218,33 @@ async function open() {
   }
 }
 
-async function respond(decision) {
-  const res = await respondSvc(props.eventId, decision)
-  // The seats are held by the server now: an accept can come back refused when the
-  // last one went to someone else while this screen was open.
-  if (res?.error === EVENT_ERROR.FULL) {
-    showToast(t('portal.mkEvents.detail.fullRefused'), TOAST_TYPE.WARN)
-  } else if (res?.conflict) {
-    conflictWarning.value = true
+// The window follows the server, whatever it answered; an event closed since closes it.
+async function reload() {
+  try {
+    await load()
+  } catch (err) {
+    console.error('[EventDetailModal.reload]', err)
+    emit('close')
   }
-  await load()
+}
+
+function sayRefused(action, err) {
+  console.error(`[EventDetailModal.${action}]`, err)
+  showToast(
+    resolveScopedError('portal.mkEvents.errors', err.message, 'common.apiError.saveFailed'),
+    TOAST_TYPE.WARN,
+  )
+}
+
+async function respond(decision) {
+  try {
+    const { conflict } = await respondSvc(props.eventId, decision)
+    if (conflict) conflictWarning.value = true
+  } catch (err) {
+    // The last seat may have gone to someone else while this window was open.
+    sayRefused('respond', err)
+  }
+  await reload()
   fetchCount()
 }
 
@@ -278,30 +255,33 @@ async function cancelEvent() {
     variant: 'warn',
   })
   if (!ok) return
-  await cancel(props.eventId)
-  emit('close')
+  try {
+    await cancel(props.eventId)
+    emit('close')
+  } catch (err) {
+    sayRefused('cancelEvent', err)
+    await reload()
+  }
 }
 
 async function removeMember(userId) {
-  await removeMemberSvc(props.eventId, userId)
-  await load()
+  try {
+    await removeMemberSvc(props.eventId, userId)
+  } catch (err) {
+    sayRefused('removeMember', err)
+  }
+  await reload()
 }
 
-function formatFull(iso) {
-  if (!iso) return ''
-  try {
-    return localizedDateTime(new Date(iso), {
-      weekday: 'long',
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch {
-    return iso
-  }
-}
+const formatFull = iso =>
+  localizedDateTime(iso, {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 onMounted(open)
 </script>

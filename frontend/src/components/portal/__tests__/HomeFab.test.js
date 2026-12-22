@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/locales/en.json'
@@ -22,11 +22,12 @@ vi.mock('vue-router', () => ({
 import HomeFab from '@/components/portal/HomeFab.vue'
 
 // Pass a locale to use the real translations (plural forms included).
-function mountFab(locale) {
+function mountFab(locale, options = {}) {
   const mocks = locale
     ? { $t: createI18n({ legacy: false, locale, messages: { en, fr } }).global.t }
     : {}
   return mount(HomeFab, {
+    ...options,
     global: {
       mocks,
       stubs: {
@@ -118,6 +119,19 @@ describe('HomeFab', () => {
     const chatButton = w.find('.pt-fab-btn[title="Chat"]')
     expect(chatButton.attributes('aria-label')).toBe(name)
     expect(chatButton.find('.pt-fab-badge').exists()).toBe(unread > 0)
+  })
+
+  it('takes the keyboard back once the new movie night window closes', async () => {
+    const w = mountFab(undefined, { attachTo: document.body })
+    await w.find('.pt-fab-main').trigger('click')
+    await w.find('.pt-fab-btn[title="portal.mkEvents.create.title"]').trigger('click')
+
+    await w.findComponent({ name: 'EventCreateModal' }).vm.$emit('close')
+    await flushPromises()
+
+    expect(w.findComponent({ name: 'EventCreateModal' }).exists()).toBe(false)
+    expect(document.activeElement).toBe(w.find('.pt-fab-main').element)
+    w.unmount()
   })
 
   it('puts the sub-buttons after the toggle, nearest first, so Tab reaches them', async () => {

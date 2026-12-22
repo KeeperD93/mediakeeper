@@ -14,6 +14,31 @@ from services.portal import strip_tags_and_trim
 from services.portal._display_name import public_display_name, staff_badge
 
 
+def _serialize(
+    m: MKEventMessage, display_name: str | None, must_set: bool | None, role: str | None,
+    lang: str,
+) -> dict:
+    """A message as every reader sees it, its author included.
+
+    ``user_id`` is nullable since migration 041 (``ON DELETE SET NULL``): the
+    ``user_deleted`` flag lets the page write "Deleted user", mirroring
+    ``chat_presenters.serialize_message``. An account that has not picked a portal
+    pseudo goes by the generated one, staff included: its profile carries the flag.
+    """
+    author_known = m.user_id is not None
+    return {
+        "id": m.id,
+        "user_id": m.user_id,
+        "username": (
+            public_display_name(display_name, must_set, m.user_id, lang) if author_known else None
+        ),
+        "badge": staff_badge(role),
+        "user_deleted": not author_known,
+        "content": m.content,
+        "sent_at": m.sent_at.isoformat() if m.sent_at else None,
+    }
+
+
 async def list_messages(
     db: AsyncSession,
     event_id: int,
@@ -22,6 +47,7 @@ async def list_messages(
     *,
     lang: str = "fr",
 ) -> dict:
+    """The last ``limit`` messages of the room, the oldest first."""
     if user_id is not None:
         event = (await db.execute(
             select(MKEvent).where(MKEvent.id == event_id)
@@ -49,30 +75,10 @@ async def list_messages(
         .join(User, User.id == MKEventMessage.user_id, isouter=True)
         .join(UserProfile, UserProfile.user_id == User.id, isouter=True)
         .where(MKEventMessage.event_id == event_id)
-        .order_by(MKEventMessage.sent_at.asc())
+        .order_by(MKEventMessage.sent_at.desc(), MKEventMessage.id.desc())
         .limit(limit)
     )).all()
-    # ``user_id`` is nullable since migration 041 (``ON DELETE SET NULL``):
-    # surface a ``user_deleted`` flag so the frontend can render the
-    # "Deleted user" placeholder, mirroring ``chat_presenters.serialize_message``.
-    # Accounts that have not picked a portal pseudo render as the anonymous
-    # alias, staff included: their profile carries the flag.
-    return {"items": [
-        {
-            "id": m.id,
-            "user_id": m.user_id,
-            "username": (
-                None
-                if m.user_id is None
-                else public_display_name(display, must_set, m.user_id, lang)
-            ),
-            "badge": staff_badge(role),
-            "user_deleted": m.user_id is None,
-            "content": m.content,
-            "sent_at": m.sent_at.isoformat() if m.sent_at else None,
-        }
-        for m, display, must_set, role in rows
-    ]}
+    return {"items": [_serialize(*row, lang) for row in reversed(rows)]}
 
 
 async def post_message(
@@ -80,8 +86,11 @@ async def post_message(
     event_id: int,
     user_id: int,
     content: str,
+    *,
+    lang: str = "fr",
 ) -> dict:
-    """Sanity check: only accepted members can post."""
+    """Post as an accepted member. Returns the message as the list serves it, so its
+    author reads the same name and badge at once as at the next refresh."""
     inv = (await db.execute(
         select(MKEventInvitation).where(
             MKEventInvitation.event_id == event_id,
@@ -100,9 +109,8 @@ async def post_message(
     db.add(msg)
     await db.commit()
     await db.refresh(msg)
-    return {
-        "id": msg.id,
-        "user_id": user_id,
-        "content": msg.content,
-        "sent_at": msg.sent_at.isoformat(),
-    }
+    author = (await db.execute(
+        select(UserProfile.display_name, UserProfile.display_name_must_set, UserProfile.role)
+        .where(UserProfile.user_id == user_id)
+    )).first()
+    return _serialize(msg, *(author or (None, True, None)), lang)

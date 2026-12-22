@@ -33,7 +33,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — locked screen: never the title of a public movie night nor an adult title.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
-- Title page — "Report as adult": the administrator reviews it before it is hidden.
+- Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -79,6 +79,7 @@ This section intentionally has no date so it is not shown to users.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
 - Phone tab bar — full labels on small screens.
+- Settings — "Save" is no longer hidden by the tabs of a phone, nor by the "+" button.
 - "+" button and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
@@ -106,6 +107,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
+- Portal home — its animations stop while a window is open over it.
 - Trailers — several playing at the same time no longer block the portal.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
@@ -120,6 +122,19 @@ This section intentionally has no date so it is not shown to users.
 - Privacy — an account erased on request is no longer re-created.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
+- Movie nights — the windows (creation, detail) work entirely from the keyboard.
+- Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
+- Movie nights — cancelled while you are seated: the room says so and closes.
+- Movie nights — a full room tells you so, then seats you once a place frees up.
+- Movie nights — room chat: your message carries your username at once.
+- Movie nights — room chat: messages keep showing past the 200th.
+- Movie nights — the strip announces each event in turn, and stops behind an open window.
+- Movie nights — removed from a private event, you no longer see it in the calendar; the bell tells you.
+- Movie nights — opening the room before accepting shows the event, with its "Accept" button.
+- Movie nights — when you arrive early, you are seated as the room opens, if its page is in front of you.
+- Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
+- Chat — a moderator no longer sees the sign-in name of whoever reports a message.
+- Chat — a provisional username keeps the same name, in your language, live as after a reload.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.

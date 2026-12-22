@@ -62,7 +62,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import ToolCard from '@/components/settings/ToolCard.vue'
@@ -91,24 +91,37 @@ async function loadAll() {
     ])
     if (def) definitions.value = def
     if (cfg) config.value = cfg
-  } catch {
-    /* silent: config load, UI stays on defaults */
+  } catch (e) {
+    sayFailed('loadAll', e, 'common.apiError.loadFailed')
   }
   loading.value = false
 }
 
+function sayFailed(action, err, fallbackKey) {
+  console.error(`[ParamsConfigTab.${action}]`, err)
+  showToast(resolveApiError(err.message, fallbackKey), TOAST_TYPE.ERR)
+}
+
 async function onToggle(key, enabled, isMedia) {
+  const before = { [key]: config.value[key] }
+  const after = { [key]: { ...config.value[key], enabled } }
+  // Turning a media source on turns the others off, on the server too.
   if (isMedia && enabled) {
-    for (const [k, d] of Object.entries(definitions.value)) {
-      if (k !== key && d.type === 'source_media' && config.value[k]?.enabled) {
-        config.value[k].enabled = false
-        await apiPost(`/api/settings/tools/${k}`, { enabled: false })
-      }
+    for (const [k] of sourceMedia.value) {
+      if (k === key) continue
+      before[k] = config.value[k]
+      after[k] = { ...config.value[k], enabled: false }
     }
   }
-  if (!config.value[key]) config.value[key] = {}
-  config.value[key].enabled = enabled
-  await apiPost(`/api/settings/tools/${key}`, { enabled })
+  // Shown at once: a switch only goes back if what it is bound to has moved with it.
+  config.value = { ...config.value, ...after }
+  try {
+    await apiPost(`/api/settings/tools/${key}`, { enabled })
+  } catch (e) {
+    config.value = { ...config.value, ...before }
+    sayFailed('onToggle', e, 'settings.saveError')
+    return
+  }
   showToast(
     `${definitions.value[key]?.label || key} ${enabled ? t('common.enabled') : t('common.disabled')}`,
     TOAST_TYPE.OK,
@@ -135,8 +148,8 @@ async function onSave(key, payload, isMedia) {
         2000,
       )
     }
-  } catch {
-    showToast(t('settings.saveError'), TOAST_TYPE.ERR)
+  } catch (e) {
+    sayFailed('onSave', e, 'settings.saveError')
   }
 }
 

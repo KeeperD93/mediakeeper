@@ -22,7 +22,7 @@ from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
 from core.instance_role import may_reach_outside
 from models.portal.event import MKNotification
-from models.portal.profile import UserProfile
+from services.portal._reader_names import languages_of
 from services.portal.admin_settings import get_portal_flag
 from services.portal.notification_prefs import readers_of
 from services.portal.push._destinations import HELD_BACK
@@ -33,7 +33,6 @@ from services.portal.push._secret_titles import secret_titles
 from services.portal.push._send import send_to_device
 from services.portal.push._store import ready_devices, record_outcomes
 from services.portal.push._wordings import WITHOUT_TITLE
-from services.settings import get_portal_default_language
 
 logger = logging.getLogger("mediakeeper.portal.push")
 
@@ -186,7 +185,7 @@ async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
     devices = await ready_devices(db, readers)
     if not devices:
         return []
-    languages = await _languages_of(db, readers)
+    languages = await languages_of(db, readers)
     queued = [item for item in queued if item.user_id in devices]
     secrets = await secret_titles(
         db, [item.payload if item.kind in WITHOUT_TITLE else {} for item in queued],
@@ -203,17 +202,6 @@ async def _letters(db: AsyncSession, queued: list[_Queued]) -> list[_Letter]:
             _Letter(item, d.endpoint, d.p256dh, d.auth, message) for d in devices[item.user_id]
         ]
     return letters
-
-
-async def _languages_of(db: AsyncSession, user_ids: set[int]) -> dict[int, str]:
-    """Each reader's own language, the instance default standing in for a blank."""
-    default = await get_portal_default_language(db)
-    chosen = (await db.execute(
-        select(UserProfile.user_id, UserProfile.language).where(UserProfile.user_id.in_(user_ids))
-    )).all()
-    return dict.fromkeys(user_ids, default) | {
-        user_id: language for user_id, language in chosen if language
-    }
 
 
 async def _send(letter: _Letter, keys: VapidKeys) -> str | None:
