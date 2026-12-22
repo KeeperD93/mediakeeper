@@ -5,6 +5,8 @@ PostgreSQL tells whether the locks do their work.
 """
 import asyncio
 from datetime import UTC, datetime, timedelta
+from functools import partial
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import func, select
@@ -19,6 +21,8 @@ from models.portal.event import (
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.xp_ledger import XpLedger
+from services.portal.admin_users_emby import import_selected_emby_users
+from services.portal.admin_users_links import link_emby_accounts
 from services.portal.mk_events_room import enter_room
 from services.portal.requests import create_request
 from services.portal.xp import grant_xp
@@ -89,3 +93,20 @@ async def test_xp_earned_several_times_at_once_all_counts(db_session, members):
     stored = await db_session.scalar(select(UserProfile.xp).where(UserProfile.user_id == alice))
     written = await db_session.scalar(select(func.sum(XpLedger.xp)).where(XpLedger.user_id == alice))
     assert stored == written == 80
+
+
+async def test_an_emby_user_several_administrators_link_at_once_opens_one_account(db_session, members, monkeypatch):
+    for module in ("admin_users_links", "admin_users_emby"):
+        monkeypatch.setattr(
+            f"services.portal.{module}.list_emby_users", AsyncMock(return_value=[{"Id": "emby-erin", "Name": "erin"}]),
+        )
+    profiles = (await db_session.scalars(select(UserProfile.id))).all()
+
+    await _at_once(
+        db_session, lambda db, change: change(db),
+        partial(import_selected_emby_users, emby_user_ids=["emby-erin"], admin_user_id=None),
+        *(partial(link_emby_accounts, links=[(profile, "emby-erin")], admin_user_id=None) for profile in profiles),
+    )
+
+    holders = select(func.count()).select_from(UserProfile).where(UserProfile.emby_user_id == "emby-erin")
+    assert await db_session.scalar(holders) == 1

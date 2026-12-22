@@ -14,7 +14,7 @@ from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
-from services.portal.emby_links import link_refusal
+from services.portal.emby_links import link_refusal, lock_emby_links
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 
 from .admin_users_audit import record_audit
@@ -165,6 +165,7 @@ async def link_emby_accounts(
     emby_users = await _emby_users(db)
     if not emby_users:
         return {"error": ERR_NO_EMBY_USERS}
+    await lock_emby_links(db)
     erased = await load_erased_identities(db)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     refused = []
@@ -205,6 +206,7 @@ async def sync_emby_links(
     emby_users = await _emby_users(db)
     if not emby_users:
         return {"error": ERR_NO_EMBY_USERS}
+    await lock_emby_links(db)
     erased = await load_erased_identities(db)
     by_name = {
         fold_account_name(emby_user["Name"]): emby_user for emby_user in emby_users.values()
