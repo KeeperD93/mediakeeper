@@ -109,6 +109,8 @@ utilisateurs.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
 - Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
 - Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
+- Soirées ciné — annulée pendant que tu y es assis : la salle le dit et se ferme.
+- Soirées ciné — salle pleine : tu es prévenu, puis assis dès qu'une place se libère.
 - Soirées ciné — retiré d'une soirée privée, tu ne la vois plus au calendrier ; la cloche te le dit.
 - Soirées ciné — ouvrir la salle sans avoir accepté affiche la soirée, avec son bouton « Accepter ».
 - Soirées ciné — arrivé en avance, tu es assis à l'ouverture de la salle, si la page est devant toi.

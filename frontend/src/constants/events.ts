@@ -30,6 +30,7 @@ export const ROOM_OPEN_BEFORE_MS = 15 * 60 * 1000
 
 /** Error codes of the events API that a screen acts on, mirrored from the backend. */
 export const EVENT_ERROR = Object.freeze({
+  CANCELLED: 'event_cancelled',
   ENDED: 'event_ended',
   FORBIDDEN: 'forbidden',
   NOT_FOUND: 'not_found',

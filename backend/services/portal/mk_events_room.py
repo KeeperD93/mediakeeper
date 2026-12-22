@@ -10,7 +10,7 @@ from services.portal.mk_events_utils import (
     ROOM_OPEN_BEFORE_MIN,
     _count_seated,
     _serialize_event,
-    is_event_terminated,
+    closed_reason,
     room_refusal,
 )
 
@@ -51,9 +51,10 @@ async def enter_room(
     # forever. After ``ROOM_CLOSE_AFTER_HOURS`` past ``scheduled_at``,
     # the room is closed for new entries even if the status row is
     # still ``scheduled``.
-    if is_event_terminated(event, now):
+    closed = closed_reason(event, now)
+    if closed:
         await db.rollback()
-        return {"error": "event_ended"}
+        return {"error": closed}
 
     inv = (await db.execute(
         select(MKEventInvitation)

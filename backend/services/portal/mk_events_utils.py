@@ -91,6 +91,17 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
     return reference > scheduled + timedelta(hours=ROOM_CLOSE_AFTER_HOURS)
 
 
+def closed_reason(event: MKEvent, now: datetime | None = None) -> str | None:
+    """Why the room of this event is closed, None while it is not.
+
+    Told apart because a page acts on it: whoever is seated leaves a cancelled event,
+    while the time limit puts nobody out in the middle of a long marathon.
+    """
+    if event.status == EventStatus.CANCELLED.value:
+        return "event_cancelled"
+    return "event_ended" if is_event_terminated(event, now) else None
+
+
 async def _user_label(
     db: AsyncSession, user_id: int | None, lang: str | None = None,
 ) -> str | None:

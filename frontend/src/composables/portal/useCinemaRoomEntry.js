@@ -1,10 +1,12 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { useRooms } from '@/composables/portal/useRooms'
 import { EVENT_ERROR, ROOM_OPEN_BEFORE_MS } from '@/constants/events'
+import { leaveRoomOnClose } from '@/utils/portal/leaveRoomOnClose'
 
 // Whoever gets one of these has no place in the room: the reason to give, by the
 // server's code (a private event no longer open to them answers "forbidden").
 const TURNED_AWAY = {
+  [EVENT_ERROR.CANCELLED]: EVENT_ERROR.CANCELLED,
   [EVENT_ERROR.ENDED]: EVENT_ERROR.ENDED,
   [EVENT_ERROR.FORBIDDEN]: EVENT_ERROR.NOT_MEMBER,
   [EVENT_ERROR.NOT_FOUND]: EVENT_ERROR.NOT_FOUND,
@@ -22,8 +24,9 @@ const isInFront = () => document.visibilityState !== 'hidden'
 
 /**
  * Cinema room — getting in. A member is seated by the server; one who comes before the
- * doors open sees the room, and gets their seat as soon as they do. Only who is `seated`
- * is announced to the others. `onTurnedAway(reason)`: this member has no place here.
+ * doors open, or finds it `full`, sees the room and gets their seat as soon as there is
+ * one. Only who is `seated` is announced to the others. `onTurnedAway(reason)`, called
+ * once: this member has no place here.
  *
  * Nobody is seated behind their back: a page left open in a hidden tab waits for its
  * reader, who would otherwise pass for present and miss the reminder of the opening.
@@ -33,11 +36,13 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
 
   const event = ref(null)
   const seated = ref(false)
+  const full = ref(false)
   const loading = ref(true)
   const failed = ref(false)
 
   let timer = null
   let backInFront = null
+  let entering = false
   let gone = false
 
   function onVisibility() {
@@ -47,6 +52,12 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
     if (timer) enter()
   }
   document.addEventListener('visibilitychange', onVisibility)
+
+  // The answer may give a seat to a tab already closed: nobody is to see them in it.
+  function onClose() {
+    if (entering) leaveRoomOnClose(eventId)
+  }
+  window.addEventListener('beforeunload', onClose)
 
   const inFront = () =>
     isInFront() ? Promise.resolve() : new Promise(resolve => (backInFront = resolve))
@@ -58,7 +69,7 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
       if (!NO_SEAT_YET.includes(err.message)) throw err
       return {
         room: event.value ?? (await getOne(eventId)),
-        early: err.message === EVENT_ERROR.ROOM_NOT_OPEN,
+        isFull: err.message === EVENT_ERROR.ROOM_FULL,
       }
     }
   }
@@ -71,6 +82,9 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
   }
 
   function turnAway(code) {
+    // Two heartbeats may be refused together, or one after the page was left.
+    if (gone) return
+    gone = true
     clearTimeout(timer)
     seated.value = false
     event.value = null
@@ -85,7 +99,8 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
     await inFront()
     if (gone) return
     try {
-      const { room, hasSeat = false, early = false } = await seatOrLook()
+      entering = true
+      const { room, hasSeat = false, isFull = false } = await seatOrLook()
       if (gone) {
         // Left while the seat was being given: nobody is to see them in it.
         if (hasSeat) leaveRoom(eventId).catch(() => {})
@@ -94,7 +109,8 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
       if (room.is_terminated) return turnAway(EVENT_ERROR.ENDED)
       event.value = room
       seated.value = hasSeat
-      if (early) tryAgainLater()
+      full.value = isFull
+      if (!hasSeat) tryAgainLater()
     } catch (err) {
       if (gone) return
       if (TURNED_AWAY[err.message]) return turnAway(err.message)
@@ -102,6 +118,7 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
       if (event.value) tryAgainLater()
       else failed.value = true
     } finally {
+      entering = false
       loading.value = false
     }
   }
@@ -110,8 +127,9 @@ export function useCinemaRoomEntry(eventId, onTurnedAway) {
     gone = true
     clearTimeout(timer)
     document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('beforeunload', onClose)
     backInFront?.()
   })
 
-  return { event, seated, loading, failed, enter, turnAway }
+  return { event, seated, full, loading, failed, enter, turnAway }
 }

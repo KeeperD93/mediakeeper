@@ -108,6 +108,28 @@ async def test_nobody_is_present_before_they_are_seated(client, db_session):
     assert invitation.last_seen_at is None
 
 
+@pytest.mark.parametrize(("change", "refusal"), [
+    ({"status": EventStatus.CANCELLED.value}, "event_cancelled"),
+    # The page keeps its marathon going on this one: it is no cancellation.
+    ({"scheduled_at": datetime.now(UTC) + OVER}, "event_ended"),
+])
+async def test_a_seated_guest_is_told_a_cancelled_event_from_one_out_of_time(
+    client, db_session, change, refusal,
+):
+    event, _ = await _guest_at_the_door(client, db_session, starts_in=OPEN, status=ACCEPTED)
+    room = f"/api/portal/events/rooms/{event.id}"
+    assert (await client.post(f"{room}/enter")).status_code == 200
+
+    for field, value in change.items():
+        setattr(event, field, value)
+    await db_session.commit()
+    beat = await client.post(f"{room}/heartbeat")
+    back = await client.post(f"{room}/enter")
+
+    assert (beat.status_code, beat.json()["detail"]) == (410, refusal)
+    assert (back.status_code, back.json()["detail"]) == (400, refusal)
+
+
 async def test_a_guest_removed_from_their_seat_is_told_by_the_next_heartbeat(client, db_session):
     event, invitation = await _guest_at_the_door(
         client, db_session, starts_in=OPEN, status=ACCEPTED,

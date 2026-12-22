@@ -43,7 +43,7 @@ vi.mock('@/composables/portal/usePresenceHeartbeat', () => ({
   // The presence composable starts a setInterval + window listener on
   // mount; stub it so the test suite stays deterministic and doesn't
   // need to flush real timers.
-  usePresenceHeartbeat: (eventId, onRemoved) => Object.assign(presence, { eventId, onRemoved }),
+  usePresenceHeartbeat: (eventId, onShownOut) => Object.assign(presence, { eventId, onShownOut }),
 }))
 
 const mockPortalProfile = ref({ user_id: 99, id: 99 })
@@ -313,7 +313,7 @@ describe('CinemaRoomView.vue', () => {
     },
   )
 
-  it.each(['removed_user', 'event_ended', 'not_found'])(
+  it.each(['removed_user', 'event_cancelled', 'event_ended', 'not_found'])(
     'goes home and says why on %s, without showing the room',
     async code => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -342,6 +342,19 @@ describe('CinemaRoomView.vue', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({ name: 'portal-home' })
   })
 
+  it('says the room is full, once, and shows it all the same', async () => {
+    mockEnterRoom.mockRejectedValue(new Error('room_full'))
+    mockGetOne.mockResolvedValue(setEvent())
+
+    const wrapper = await mountView()
+    await flushPromises()
+
+    expect(mockShowToast.mock.calls).toEqual([['portal.cinema.errors.room_full', 'info']])
+    expect(wrapper.find('.pt-cr-stage').exists()).toBe(true)
+    expect(presence.eventId.value).toBeNull()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+  })
+
   it('announces a seated member only, and shows out the one removed since', async () => {
     mockEnterRoom.mockResolvedValue({ event: setEvent() })
     const wrapper = await mountView()
@@ -349,7 +362,7 @@ describe('CinemaRoomView.vue', () => {
     await flushPromises()
     expect(presence.eventId.value).toBe(42)
 
-    presence.onRemoved('removed_user')
+    presence.onShownOut('removed_user')
     await flushPromises()
 
     expect(presence.eventId.value).toBeNull()

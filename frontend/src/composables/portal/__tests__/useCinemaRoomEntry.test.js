@@ -59,7 +59,7 @@ beforeEach(() => {
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
   vi.stubGlobal('fetch', fetch)
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  fetch.mockClear()
+  fetch.mockReset()
   answers = {
     '/rooms/3/enter': [OK({ event: room(5) })],
     '/rooms/3/heartbeat': [OK({ ok: true })],
@@ -89,6 +89,7 @@ describe('the door of the cinema room', () => {
     [403, 'removed_user', 'removed_user'],
     [403, 'not_member', 'not_member'],
     [404, 'not_found', 'not_found'],
+    [400, 'event_cancelled', 'event_cancelled'],
     [400, 'event_ended', 'event_ended'],
   ])('turns away on %i %s, without showing the room', async (status, code, reason) => {
     answers['/rooms/3/enter'] = [refusal(status, code)]
@@ -180,14 +181,18 @@ describe('the door of the cinema room', () => {
     expect(entry.seated.value).toBe(true)
   })
 
-  it('shows a full room without a seat, and does not insist', async () => {
+  it('looks at a full room from outside, and sits down once a place frees up', async () => {
     answers['/rooms/3/enter'] = [refusal(400, 'room_full')]
     await arrive()
+    expect(entry.full.value).toBe(true)
     expect(entry.event.value.id).toBe(3)
-    await vi.advanceTimersByTimeAsync(10 * 60_000)
     expect(entry.seated.value).toBe(false)
-    expect(calls('/enter')).toBe(1)
     expect(calls('/heartbeat')).toBe(0)
+
+    answers['/rooms/3/enter'] = [OK({ event: room(5) })]
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(entry.seated.value).toBe(true)
+    expect(entry.full.value).toBe(false)
   })
 
   it('says it failed when the server is down, and opens at the next try', async () => {
@@ -211,6 +216,61 @@ describe('the door of the cinema room', () => {
     expect(entry.event.value).toBeNull()
     await vi.advanceTimersByTimeAsync(30_000)
     expect(calls('/heartbeat')).toBe(2)
+  })
+
+  it('shows everybody out of a cancelled event', async () => {
+    answers['/rooms/3/heartbeat'] = [OK({ ok: true }), refusal(410, 'event_cancelled')]
+    await arrive()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(turnedAway.mock.calls).toEqual([['event_cancelled']])
+    expect(entry.event.value).toBeNull()
+  })
+
+  it('puts nobody out of a marathon that outlasts the time limit', async () => {
+    answers['/rooms/3/heartbeat'] = [OK({ ok: true }), refusal(410, 'event_ended')]
+    await arrive()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(turnedAway).not.toHaveBeenCalled()
+    expect(entry.event.value.id).toBe(3)
+  })
+
+  it('turns away once, whatever the heartbeats refused together', async () => {
+    await arrive()
+    const refused = []
+    fetch.mockImplementation(() => new Promise(resolve => refused.push(resolve)))
+    show('visible') // one beat on the return to the front, one from the timer
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(refused).toHaveLength(2)
+    refused.forEach(answer => answer(new Response('{"detail":"removed_user"}', { status: 403 })))
+    await flushPromises()
+    expect(turnedAway.mock.calls).toEqual([['removed_user']])
+  })
+
+  it('says nothing to someone who left before the refusal came', async () => {
+    await arrive()
+    let refuse
+    fetch.mockImplementationOnce(() => new Promise(resolve => (refuse = resolve)))
+    await vi.advanceTimersByTimeAsync(5_000)
+    page.unmount()
+    refuse(new Response('{"detail":"removed_user"}', { status: 403 }))
+    await flushPromises()
+    expect(turnedAway).not.toHaveBeenCalled()
+  })
+
+  it('frees the seat asked for by a tab closed before the answer', async () => {
+    await arrive()
+    window.dispatchEvent(new Event('beforeunload'))
+    expect(calls('/leave')).toBe(1) // seated: said by the heartbeat alone
+    page.unmount()
+    fetch.mockClear()
+
+    fetch.mockImplementationOnce(() => new Promise(() => {}))
+    arrive()
+    await flushPromises()
+    window.dispatchEvent(new Event('beforeunload'))
+    const [url, options] = fetch.mock.calls.at(-1)
+    expect(url).toBe('/api/portal/events/rooms/3/leave')
+    expect(options).toMatchObject({ method: 'POST', keepalive: true })
   })
 
   it('frees the seat given to someone who left meanwhile', async () => {

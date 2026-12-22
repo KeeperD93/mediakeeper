@@ -193,7 +193,7 @@ const { isMobile } = useMobile()
 
 const muted = ref(true)
 const eventIdParam = parseInt(route.params.id, 10)
-const { event, seated, loading, failed, enter, turnAway } = useCinemaRoomEntry(
+const { event, seated, full, loading, failed, enter, turnAway } = useCinemaRoomEntry(
   eventIdParam,
   reason => {
     if (reason === EVENT_ERROR.NOT_MEMBER) return showInvitation()
@@ -207,11 +207,14 @@ function showInvitation() {
   const query = { open: PORTAL_OVERLAY.EVENT, [PORTAL_OVERLAY.EVENT]: eventIdParam }
   router.replace({ name: PORTAL_TAB.HOME, query })
 }
+watch(full, isFull => {
+  if (isFull) showToast(t('portal.cinema.errors.room_full'), TOAST_TYPE.INFO)
+})
 const marathonProgress = useMarathonProgress(eventIdParam)
 
 // Heartbeat composable handles its own lifecycle (interval mount,
 // beforeunload + unmount leave). Nobody is announced before they are seated; one the
-// host removes meanwhile is shown out.
+// host removes meanwhile is shown out, and everybody when the host cancels.
 const seatedEventId = computed(() => (seated.value ? eventIdParam : null))
 usePresenceHeartbeat(seatedEventId, turnAway)
 // The MKEventMedia payload stored on tmdb_ids does not carry an

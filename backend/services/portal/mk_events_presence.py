@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.event import InvitationStatus, MKEvent, MKEventInvitation
-from services.portal.mk_events_utils import is_event_terminated, room_refusal
+from services.portal.mk_events_utils import closed_reason, room_refusal
 
 
 class PresenceError(Exception):
@@ -47,9 +47,10 @@ async def _locked_membership(
     if not event:
         await db.rollback()
         raise PresenceError(404, "not_found")
-    if is_event_terminated(event):
+    closed = closed_reason(event)
+    if closed:
         await db.rollback()
-        raise PresenceError(410, "event_ended")
+        raise PresenceError(410, closed)
     inv = (await db.execute(
         select(MKEventInvitation)
         .where(

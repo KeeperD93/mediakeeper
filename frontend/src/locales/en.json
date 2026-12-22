@@ -3897,6 +3897,8 @@
       "nextFilm": "Next film",
       "errors": {
         "event_ended": "Event ended — the cinema room is closed.",
+        "event_cancelled": "This event has been cancelled.",
+        "room_full": "The room is full: you follow the evening without a seat, until one frees up.",
         "removed_user": "The host removed you from this event.",
         "not_found": "This event no longer exists.",
         "load_failed": "The room could not open. Check your connection, then try again.",

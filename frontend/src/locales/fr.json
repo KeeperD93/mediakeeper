@@ -3897,6 +3897,8 @@
       "nextFilm": "Film suivant",
       "errors": {
         "event_ended": "Événement terminé — la salle est fermée.",
+        "event_cancelled": "Cet événement a été annulé.",
+        "room_full": "La salle est pleine : vous suivez la soirée sans siège, jusqu'à ce qu'une place se libère.",
         "removed_user": "L'organisateur vous a retiré de cet événement.",
         "not_found": "Cet événement n'existe plus.",
         "load_failed": "La salle n'a pas pu s'ouvrir. Vérifiez votre connexion, puis réessayez.",

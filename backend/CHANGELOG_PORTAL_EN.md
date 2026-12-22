@@ -107,6 +107,8 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Movie nights — the windows (creation, detail) work entirely from the keyboard.
 - Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
+- Movie nights — cancelled while you are seated: the room says so and closes.
+- Movie nights — a full room tells you so, then seats you once a place frees up.
 - Movie nights — removed from a private event, you no longer see it in the calendar; the bell tells you.
 - Movie nights — opening the room before accepting shows the event, with its "Accept" button.
 - Movie nights — when you arrive early, you are seated as the room opens, if its page is in front of you.
