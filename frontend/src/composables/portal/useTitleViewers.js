@@ -14,11 +14,11 @@ export function useTitleViewers() {
 
   async function load(media) {
     loading.value = true
-    failed.value = false
     try {
       const res = await apiGet(`/api/portal/catalog/viewers/${media.media_type}/${media.tmdb_id}`)
       viewers.value = res.viewers
       episodesAvailable.value = res.episodes_available
+      failed.value = false
     } catch (e) {
       console.error('[useTitleViewers.load]', e)
       failed.value = true

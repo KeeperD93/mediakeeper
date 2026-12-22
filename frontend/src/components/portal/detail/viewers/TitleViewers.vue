@@ -37,7 +37,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Eye } from 'lucide-vue-next'
 import MkAvatar from '@/components/common/MkAvatar.vue'
@@ -64,8 +64,12 @@ const counted = (key, count) =>
   t(`portal.detail.viewers.${key}`, { n: localizedNumber(count) }, count)
 
 // Nothing for a member, while it loads, or when nobody started the title. A failure
-// keeps a way in, where it is told and tried again.
-const shown = computed(() => viewers.value.length > 0 || failed.value || open.value)
+// keeps a way in, where it is told and tried again; what is there once stays, since the
+// keyboard may be on it.
+const shown = ref(false)
+watch([viewers, failed], () => {
+  if (viewers.value.length || failed.value) shown.value = true
+})
 
 watch(
   () => profile.value?.role === USER_ROLE.ADMIN,

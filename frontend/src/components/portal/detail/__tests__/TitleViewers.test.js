@@ -256,6 +256,24 @@ describe('TitleViewers — the window and the keyboard', () => {
     expect(document.activeElement).toBe(pile().element)
   })
 
+  it.each([
+    ['someone', [viewer(1)]],
+    ['nobody', []],
+  ])('gives the focus back when closed during a new try, which then finds %s', async (_, found) => {
+    h.apiGet.mockRejectedValueOnce(new Error('emby_unreachable'))
+    await openWindow()
+    let settle
+    h.apiGet.mockReturnValueOnce(new Promise(resolve => (settle = resolve)))
+    await dialog().find('.tvw-retry').trigger('click')
+    press('Escape')
+    await flushPromises()
+    expect(document.activeElement).toBe(pile().element)
+
+    settle(answer(found))
+    await flushPromises()
+    expect(document.activeElement).toBe(pile().element)
+  })
+
   it('closes from its button and from the backdrop, and frees the page', async () => {
     await openWindow()
     expect(document.body.style.overflow).toBe('hidden')
