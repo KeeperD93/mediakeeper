@@ -5,6 +5,7 @@ from typing import Final
 
 __all__ = [
     "UNKNOWN_CLIENT_IP",
+    "SIGN_IN_SCOPES",
     "FAIL_WINDOW_SECONDS",
     "TEMP_BLOCK_SECONDS",
     "LOGIN_BLOCKED",
@@ -23,6 +24,10 @@ __all__ = [
 #: address by the sign-in and password-change routes, and a single shared
 #: rate-limit bucket.
 UNKNOWN_CLIENT_IP: Final[str] = "unknown"
+
+#: The two doors a person signs in through, as the attempts log names them. The
+#: third scope it holds is a password change, made by someone already in.
+SIGN_IN_SCOPES: Final[tuple[str, ...]] = ("admin", "portal")
 
 #: How long a failed attempt counts, and how long the automatic block it can set lasts.
 FAIL_WINDOW_SECONDS: Final[int] = 300

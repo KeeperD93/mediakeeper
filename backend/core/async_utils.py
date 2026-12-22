@@ -7,6 +7,10 @@ from typing import Any, Coroutine
 
 _default_logger = logging.getLogger("mediakeeper.background")
 
+# The event loop only keeps a weak reference to a task: one that nothing else
+# holds can be collected halfway through.
+_running: set[asyncio.Task] = set()
+
 
 def safe_create_task(
     coro: Coroutine[Any, Any, Any],
@@ -26,9 +30,11 @@ def safe_create_task(
     expose status) keep the same handle as before.
     """
     task = asyncio.create_task(coro, name=name)
+    _running.add(task)
     log = logger or _default_logger
 
-    def _log_exception(t: asyncio.Task) -> None:
+    def _finish(t: asyncio.Task) -> None:
+        _running.discard(t)
         if t.cancelled():
             return
         exc = t.exception()
@@ -39,5 +45,5 @@ def safe_create_task(
                 exc,
             )
 
-    task.add_done_callback(_log_exception)
+    task.add_done_callback(_finish)
     return task

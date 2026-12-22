@@ -29,6 +29,8 @@ class News(Base):
     # filters rows that fall outside the window; admins see everything.
     start_at        = Column(DateTime(timezone=True), nullable=True)
     end_at          = Column(DateTime(timezone=True), nullable=True)
+    # When the members were told it is out; empty until they are.
+    announced_at    = Column(DateTime(timezone=True), nullable=True)
     created_at      = Column(DateTime(timezone=True),
                              default=lambda: datetime.now(timezone.utc))
     updated_at      = Column(DateTime(timezone=True),

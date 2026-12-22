@@ -1,17 +1,30 @@
 import {
+  AtSign,
   Bell,
-  Flame,
-  Medal,
+  CalendarClock,
+  ClipboardCheck,
+  Copy,
   Film,
   Flag,
+  Flame,
+  HeartPulse,
+  KeyRound,
   ListPlus,
+  Medal,
   Megaphone,
   MessageSquare,
+  MonitorSmartphone,
+  Newspaper,
+  Rocket,
+  ShieldAlert,
   Sparkles,
   Target,
   TicketCheck,
   TrendingUp,
   Trophy,
+  UserPen,
+  UserX,
+  Wrench,
   Zap,
 } from 'lucide-vue-next'
 import { NOTIF_TYPE } from '@/constants/notifications'
@@ -31,6 +44,20 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
   if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
+  if (type === NOTIF_TYPE.NEW_DEVICE) return MonitorSmartphone
+  if (type === NOTIF_TYPE.SIGN_IN_REFUSED) return ShieldAlert
+  if (type === NOTIF_TYPE.PASSWORD_CHANGED) return KeyRound
+  if (type === NOTIF_TYPE.DISPLAY_NAME_RESET) return UserPen
+  if (type === NOTIF_TYPE.ACCESS_ENDING) return CalendarClock
+  if (type === NOTIF_TYPE.MAINTENANCE_STARTED) return Wrench
+  if (type === NOTIF_TYPE.NEWS_PUBLISHED) return Newspaper
+  if (type === NOTIF_TYPE.PORTAL_VERSION) return Rocket
+  if (type === NOTIF_TYPE.CHAT_MENTION) return AtSign
+  if (type === NOTIF_TYPE.REPORT_HANDLED) return ClipboardCheck
+  if (type === NOTIF_TYPE.NEW_REQUEST) return Target
+  if (type === NOTIF_TYPE.DUPLICATE_FOUND) return Copy
+  if (type === NOTIF_TYPE.HEALTH_PROBLEM) return HeartPulse
+  if (type === NOTIF_TYPE.ACCOUNT_EXPIRED) return UserX
   if (type === NOTIF_TYPE.CHAT_MESSAGE_REPORTED) return Flag
   if (type === NOTIF_TYPE.ADMIN_MESSAGE) return Megaphone
   if (type.startsWith('event_')) return Film
@@ -140,6 +167,47 @@ export function labelForNotification(n, t) {
         rank: p.rank ?? '?',
         xp: p.xp == null ? '?' : localizedNumber(p.xp),
       })
+    // A browser the server could not name is told as such, not left blank.
+    case NOTIF_TYPE.NEW_DEVICE:
+      return p.device
+        ? t('portal.notifications.tpl.newDevice', { device: p.device })
+        : t('portal.notifications.tpl.newDeviceUnknown')
+    case NOTIF_TYPE.SIGN_IN_REFUSED:
+      return t('portal.notifications.tpl.signInRefused')
+    case NOTIF_TYPE.PASSWORD_CHANGED:
+      return t('portal.notifications.tpl.passwordChanged')
+    case NOTIF_TYPE.DISPLAY_NAME_RESET:
+      return t('portal.notifications.tpl.displayNameReset')
+    // The date rather than the days left: it stays true however late it is read.
+    case NOTIF_TYPE.ACCESS_ENDING:
+      return t('portal.notifications.tpl.accessEnding', { date: localizedDate(p.ends_at) })
+    case NOTIF_TYPE.MAINTENANCE_STARTED:
+      return t('portal.notifications.tpl.maintenanceStarted')
+    case NOTIF_TYPE.NEWS_PUBLISHED:
+      return p.count > 1
+        ? t('portal.notifications.tpl.newsPiledUp', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.newsPublished', { title: p.title || '' })
+    case NOTIF_TYPE.PORTAL_VERSION:
+      return t('portal.notifications.tpl.portalVersion', { version: p.version ?? '?' })
+    case NOTIF_TYPE.CHAT_MENTION:
+      return t('portal.notifications.tpl.chatMention', { from: p.from || '?' })
+    // A bug or a suggestion has a title, a message of the chat has none.
+    case NOTIF_TYPE.REPORT_HANDLED:
+      return p.title
+        ? t('portal.notifications.tpl.reportHandled', { title: p.title })
+        : t('portal.notifications.tpl.chatReportHandled')
+    case NOTIF_TYPE.NEW_REQUEST:
+      return t('portal.notifications.tpl.newRequest', { title: p.title || '' })
+    case NOTIF_TYPE.DUPLICATE_FOUND:
+      return p.count > 1
+        ? t('portal.notifications.tpl.duplicatesFound', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.duplicateFound', { title: p.title || '' })
+    case NOTIF_TYPE.HEALTH_PROBLEM:
+      return p.count > 1
+        ? t('portal.notifications.tpl.healthProblems', { n: localizedNumber(p.count) })
+        : t('portal.notifications.tpl.healthProblem', { title: p.title || '' })
+    case NOTIF_TYPE.ACCOUNT_EXPIRED:
+      return t('portal.notifications.tpl.accountExpired', { name: p.name || '?' })
     default:
       return n.type
   }

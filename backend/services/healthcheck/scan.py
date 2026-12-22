@@ -10,6 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.background_jobs import SCAN_FAILED
 from core.http_client import get_internal_client
 from models.healthcheck import HealthCheckResult
+from services.portal import notifications as notifs
+from services.portal.staff_notifications import (
+    known_health_problems,
+    tell_new_health_problems,
+)
 from services.settings import get_active_media_source
 
 from ._analyze import _analyze_item, _max_severity
@@ -101,6 +106,7 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
         batch_size = 100
         scanned = 0
         total_issues = 0
+        complete = True
         pending_results: list[dict] = []
 
         for offset in range(0, total_items, batch_size):
@@ -116,6 +122,7 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
 
             if res.status_code != 200:
                 logger.warning("[healthcheck] Emby returned %s at offset %s", res.status_code, offset)
+                complete = False
                 continue
 
             items = res.json().get("Items", [])
@@ -157,9 +164,14 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
 
             await asyncio.sleep(0.1)
 
+        known = None
+        async with notifs.best_effort(db, "a health scan"):
+            known = await known_health_problems(db)
         await db.execute(delete(HealthCheckResult))
         if pending_results:
             db.add_all(HealthCheckResult(**row) for row in pending_results)
+        async with notifs.best_effort(db, "a health scan"):
+            await tell_new_health_problems(db, pending_results, known, complete=complete)
         await db.commit()
 
         _scan_state.update(

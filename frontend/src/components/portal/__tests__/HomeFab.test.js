@@ -13,6 +13,12 @@ vi.mock('@/composables/portal/usePortalAuth', () => ({
   usePortalAuth: () => ({ profile: { value: { chat_enabled: true } } }),
 }))
 
+const router = vi.hoisted(() => ({ route: { query: {} }, replace: vi.fn() }))
+vi.mock('vue-router', () => ({
+  useRoute: () => router.route,
+  useRouter: () => ({ replace: router.replace }),
+}))
+
 import HomeFab from '@/components/portal/HomeFab.vue'
 
 // Pass a locale to use the real translations (plural forms included).
@@ -36,6 +42,17 @@ describe('HomeFab', () => {
   beforeEach(() => {
     chat.unreadCount = ref(0)
     chat.markRead = vi.fn()
+    router.route = { path: '/portal', query: {}, hash: '' }
+  })
+
+  it('opens the chat, read, when the address asks for it', () => {
+    router.route.query = { open: 'chat' }
+
+    const w = mountFab()
+
+    expect(w.findComponent({ name: 'ChatPanel' }).exists()).toBe(true)
+    expect(chat.markRead).toHaveBeenCalledOnce()
+    expect(router.replace).toHaveBeenCalledWith({ path: '/portal', query: {}, hash: '' })
   })
 
   it('does not render a Promotion sub-button when expanded', async () => {

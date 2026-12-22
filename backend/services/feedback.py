@@ -35,6 +35,7 @@ from constants.feedback import (
 )
 from core.url_safety import is_discord_webhook_url
 from services.discord import send_discord_webhook
+from services.portal.report_notifications import tell_feedback_handled
 from services.settings import get_settings_map, set_settings_map
 
 # Re-exported for the API layer (api/feedback.py, api/portal/feedback.py).
@@ -345,6 +346,7 @@ async def validate_feedback_report(db: AsyncSession, report_id: int) -> str:
     if not await send_feedback_report(db, fields):
         await _release_claim(db, report_id)
         return ERR_SEND_FAILED
+    await tell_feedback_handled(db, row.reporter_user_id, row.title)
     await db.execute(delete(FeedbackReport).where(FeedbackReport.id == report_id))
     await db.commit()
     return VALIDATE_SENT
@@ -361,9 +363,13 @@ async def reject_feedback_report(db: AsyncSession, report_id: int) -> bool:
         update(FeedbackReport)
         .where(FeedbackReport.id == report_id, FeedbackReport.status == STATUS_PENDING)
         .values(status=STATUS_REJECTED, rejected_at=datetime.now(timezone.utc))
+        .returning(FeedbackReport.reporter_user_id, FeedbackReport.title)
     )
+    rejected = result.first()
+    if rejected is not None:
+        await tell_feedback_handled(db, rejected.reporter_user_id, rejected.title)
     await db.commit()
-    return (result.rowcount or 0) == 1
+    return rejected is not None
 
 
 async def purge_rejected_reports(db: AsyncSession, older_than_days: int = RETENTION_DEFAULT_DAYS) -> int:

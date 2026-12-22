@@ -5,6 +5,7 @@ one, and one the catalogue does not know, reach everyone regardless.
 """
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from constants.notifications import (
     NOTIF_ADMIN_MESSAGE,
@@ -13,6 +14,7 @@ from constants.notifications import (
 )
 from models.portal.event import MKNotification
 from models.portal.notification_settings import UserNotificationSettings
+from models.user import User
 from services.portal import notification_prefs
 from services.portal import notifications as notifs
 from services.portal.notification_prefs import allows
@@ -29,6 +31,34 @@ async def _bell_count(db, user_id: int) -> int:
 
 async def _refuses_to_be_read(_db, _user_ids):
     raise AssertionError("the stored choices were read")
+
+
+@pytest.mark.asyncio
+async def test_a_notification_that_breaks_undoes_itself_and_nothing_else(
+    db_session, make_user, caplog
+):
+    alice = await make_user("alice")
+    alice.is_active = False
+
+    async with notifs.best_effort(db_session, "an invitation"):
+        await notifs.create(db_session, alice.id, NOTIF_EVENT_INVITATION, {"title": "Test Movie night"})
+        raise RuntimeError("synthetic failure")
+    await db_session.commit()
+
+    await db_session.refresh(alice)
+    assert alice.is_active is False
+    assert await _bell_count(db_session, alice.id) == 0
+    assert "synthetic failure" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_refusal_of_the_caller_own_writes_is_not_swallowed(db_session, make_user):
+    await make_user("alice")
+    db_session.add(User(username="alice", hashed_password="x"))
+
+    with pytest.raises(IntegrityError):
+        async with notifs.best_effort(db_session, "an invitation"):
+            pass
 
 
 async def _choose(db, user_id: int, choices: dict) -> None:

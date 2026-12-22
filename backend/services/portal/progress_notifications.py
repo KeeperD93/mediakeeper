@@ -5,7 +5,7 @@ runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,8 +20,8 @@ from constants.notifications import (
     NOTIF_STREAK_AT_RISK,
     NOTIF_XP_BOOST_STARTED,
 )
+from core.datetimes import assume_utc
 from models.portal.achievement import UserAchievement
-from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.user import User
@@ -121,7 +121,11 @@ async def announce_started_boosts(db: AsyncSession) -> int:
                 db,
                 members,
                 NOTIF_XP_BOOST_STARTED,
-                {"name": boost.name, "multiplier": boost.multiplier},
+                {
+                    "name": boost.name,
+                    "multiplier": boost.multiplier,
+                    "ends_at": assume_utc(boost.ends_at).isoformat(),
+                },
             )
         # Marked even when nobody could be told: the window is open, and the
         # boost stops being news whether or not anybody was there to hear it.
@@ -134,21 +138,6 @@ async def announce_started_boosts(db: AsyncSession) -> int:
 
 # How many of the month's ranking hear about it as they climb in.
 TOP_RANKS = 3
-
-
-async def _told_since(db: AsyncSession, user_id: int, kind: str, since: datetime) -> bool:
-    """Whether this member already heard about ``kind`` since ``since``."""
-    return (
-        await db.scalar(
-            select(MKNotification.id)
-            .where(
-                MKNotification.user_id == user_id,
-                MKNotification.type == kind,
-                MKNotification.created_at >= since,
-            )
-            .limit(1)
-        )
-    ) is not None
 
 
 async def _month_bounds(db: AsyncSession):
@@ -166,7 +155,7 @@ async def announce_top3_entries(db: AsyncSession) -> int:
     ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
     told = 0
     for rank, (user_id, _xp) in enumerate(ranking[:TOP_RANKS], start=1):
-        if await _told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
+        if await notifs.told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
             continue
         if await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank}):
             told += 1
@@ -237,6 +226,7 @@ async def warn_streaks_about_to_break(db: AsyncSession) -> int:
         return 0
     today = now_local.date()
     since = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    midnight = since + timedelta(days=1)
     excluded = await get_exclusion_filters(db)
     paused = await load_paused_days(db)
 
@@ -251,9 +241,10 @@ async def warn_streaks_about_to_break(db: AsyncSession) -> int:
         run = current_streak(days, today, paused)
         if run < STREAK_WARNING_FLOOR:
             continue
-        if await _told_since(db, user_id, NOTIF_STREAK_AT_RISK, since):
+        if await notifs.told_since(db, user_id, NOTIF_STREAK_AT_RISK, since):
             continue
-        if await notifs.create(db, user_id, NOTIF_STREAK_AT_RISK, {"days": run}):
+        payload = {"days": run, "until": midnight.isoformat()}
+        if await notifs.create(db, user_id, NOTIF_STREAK_AT_RISK, payload):
             told += 1
     if told:
         await db.commit()

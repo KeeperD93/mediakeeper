@@ -66,6 +66,7 @@ _EXPECTED: dict[tuple[str, str], str] = {
     ("news_reads",               "user_id"): "CASCADE",
     ("push_subscriptions",       "user_id"): "CASCADE",
     ("user_notification_settings", "user_id"): "CASCADE",
+    ("account_sign_ins",         "user_id"): "CASCADE",
 }
 
 

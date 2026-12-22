@@ -5,12 +5,15 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_CHAT_MESSAGE_REPORTED
 from core.datetimes import assume_utc
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.profile import UserProfile
+from services.portal import notifications as notifs
 from services.portal import strip_tags_and_trim
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
+from services.portal.chat_mentions import mark_mentions_read, tell_the_named
 from services.portal.chat_mutes import is_muted
 from services.portal.chat_presenters import chat_authors, serialize_message
 
@@ -165,6 +168,7 @@ async def mark_room_read(db: AsyncSession, user_id: int, up_to: int | None = Non
         .values(chat_last_read_message_id=target)
         .execution_options(synchronize_session="fetch")
     )
+    await mark_mentions_read(db, user_id, up_to=target)
     await db.commit()
     return {"success": True, "latest_message_id": int(latest_id)}
 
@@ -188,12 +192,14 @@ async def send_message(
         content=strip_tags_and_trim(content, 2000),
     )
     db.add(msg)
-    await db.commit()
-    await db.refresh(msg)
     # Eagerly resolve the author's display name and badge so the websocket
     # broadcast already carries them — clients don't have to do a second
     # lookup per message.
     name, badge = (await chat_authors(db, [user_id], lang))[user_id]
+    async with notifs.best_effort(db, "a chat mention"):
+        await tell_the_named(db, msg, author_name=name, may_read=user_can_access_room)
+    await db.commit()
+    await db.refresh(msg)
     return {
         "success": True,
         "message": serialize_message(msg, user_name=name, badge=badge),
@@ -315,8 +321,6 @@ async def report_message(
     # them to open the MediaKeeper admin dashboard. The MK admin bell
     # still polls ``/chat/reports`` for a global moderation queue —
     # this addition mirrors the alert into the Portal bell only.
-    from services.portal import notifications as notifs
-
     reporter_profile = (
         await db.execute(
             select(UserProfile).where(UserProfile.user_id == reporter_id)
@@ -333,7 +337,7 @@ async def report_message(
         await notifs.create_many(
             db,
             mod_ids,
-            "chat_message_reported",
+            NOTIF_CHAT_MESSAGE_REPORTED,
             payload={
                 "report_id": report.id,
                 "message_id": message_id,

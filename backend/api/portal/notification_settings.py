@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.portal.deps import get_current_profile
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
+from core.security import has_backoffice_access
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import notification_prefs as prefs
@@ -25,6 +26,16 @@ class Choices(BaseModel):
     situations: dict[str, bool] = Field(..., max_length=_MAX_SITUATIONS)
 
 
+async def _state(db: AsyncSession, user: User, profile: UserProfile) -> dict:
+    return {
+        "families": await prefs.state_of(db, user.id, profile.role, backoffice=_backoffice(user)),
+    }
+
+
+def _backoffice(user: User) -> bool:
+    return has_backoffice_access(user.username, user.hashed_password, is_active=user.is_active)
+
+
 @router.get("")
 async def read_choices(
     up: tuple[User, UserProfile] = Depends(get_current_profile),
@@ -32,7 +43,7 @@ async def read_choices(
 ):
     """Every line this member is shown, by family, with the state it reads in."""
     user, profile = up
-    return {"families": await prefs.state_of(db, user.id, profile.role)}
+    return await _state(db, user, profile)
 
 
 @router.patch("")
@@ -52,8 +63,8 @@ async def set_choices(
     user, profile = up
     if any(len(kind) > _MAX_KIND_LENGTH for kind in data.situations):
         raise HTTPException(status_code=400, detail="invalid_situation")
-    if prefs.unsettable(data.situations, profile.role):
+    if prefs.unsettable(data.situations, profile.role, backoffice=_backoffice(user)):
         raise HTTPException(status_code=400, detail="invalid_situation")
 
     await prefs.save_choices(db, user.id, data.situations)
-    return {"families": await prefs.state_of(db, user.id, profile.role)}
+    return await _state(db, user, profile)
