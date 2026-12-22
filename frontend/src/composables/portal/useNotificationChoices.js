@@ -10,6 +10,10 @@ import { TOAST_TYPE } from '@/constants/toast'
 
 const SETTINGS_URL = '/api/portal/notification-settings'
 
+// Settled once no choice is on its way any more, from whichever list it was made: the
+// step or the tab may be left and come back to before the server has it.
+let lastSave = Promise.resolve()
+
 export function useNotificationChoices() {
   const { apiGet, apiPatch } = useApi()
   const { showToast } = useToast()
@@ -28,6 +32,7 @@ export function useNotificationChoices() {
     loading.value = true
     failed.value = false
     try {
+      await lastSave
       families.value = (await apiGet(SETTINGS_URL)).families
       for (const line of lines()) held[line.kind] = line.enabled
     } catch (err) {
@@ -66,7 +71,7 @@ export function useNotificationChoices() {
   function choose(line, enabled) {
     line.enabled = enabled
     waiting[line.kind] = enabled
-    if (!saving) save()
+    if (!saving) lastSave = save()
   }
 
   return { families, loading, failed, load, choose }
