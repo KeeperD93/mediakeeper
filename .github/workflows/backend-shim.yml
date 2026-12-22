@@ -14,6 +14,8 @@ on:
       - '.coveragerc'
       - 'ruff.toml'
       - 'ruff-baseline.json'
+      - 'pyrightconfig.json'
+      - 'type-baseline.json'
       - '.github/workflows/backend.yml'
 
 permissions:

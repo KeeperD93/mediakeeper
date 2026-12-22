@@ -157,10 +157,11 @@ For the backend, from the repository root:
 ```sh
 pip install -r backend/requirements-dev.txt
 python backend/scripts/ruff_baseline.py   # ruff, against the frozen issues
+python backend/scripts/type_baseline.py   # types, against the frozen errors
 bandit -r backend -ll -ii --exclude backend/tests   # security, nothing tolerated
 ```
 
-Issues that predate these checks are counted in `ruff-baseline.json` and tolerated; the commit hook and CI fail as soon as a file's count for a rule goes up. After fixing old issues, or moving or splitting a file, run the script with `--update` and commit the updated baseline. To sort the imports of a file: `python -m ruff check --fix --select I <file>`.
+Issues that predate these checks are counted in `ruff-baseline.json` and `type-baseline.json`, and tolerated; CI, and the commit hook for ruff, fail as soon as a file's count for a rule goes up. After fixing old issues, or moving or splitting a file, run the script with `--update` and commit the updated baseline. Type errors depend on the versions of the libraries: install the pinned ones first. To sort the imports of a file: `python -m ruff check --fix --select I <file>`.
 
 Once Husky hooks are active (see _Initial setup_), `git commit` triggers `lint-staged` automatically on staged files. Committing Python files needs the development dependencies above, in the environment that `python` points to.
 

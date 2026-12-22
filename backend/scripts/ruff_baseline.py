@@ -18,14 +18,16 @@ import argparse
 import json
 import subprocess
 import sys
-from collections import Counter, defaultdict
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts._issue_baseline import REPO_ROOT, Issue, compare, relative_path, rewrite  # noqa: E402
+
 BASELINE_PATH = REPO_ROOT / "ruff-baseline.json"
 
 
-def run_ruff(paths: list[str]) -> list[dict]:
+def run_ruff(paths: list[str]) -> list[Issue]:
     result = subprocess.run(  # noqa: S603 -- fixed command, paths come from CI or the commit hook
         [sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format=json", *paths],
         cwd=REPO_ROOT,
@@ -38,48 +40,16 @@ def run_ruff(paths: list[str]) -> list[dict]:
     # exit code 1 alone also covers "No module named ruff".
     if result.returncode not in (0, 1) or not result.stdout:
         sys.exit(f"[ruff] could not run: {result.stderr.strip()}")
-    return json.loads(result.stdout)
-
-
-def _key(issue: dict) -> tuple[str, str]:
-    path = Path(issue["filename"]).resolve().relative_to(REPO_ROOT).as_posix()
-    return path, issue["code"]
-
-
-def _load_baseline() -> Counter:
-    table = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
-    return Counter({(path, code): n for path, rules in table.items() for code, n in rules.items()})
-
-
-def update_baseline() -> int:
-    counts = Counter(_key(issue) for issue in run_ruff(["backend"]))
-    table: defaultdict[str, dict[str, int]] = defaultdict(dict)
-    for (path, code), count in sorted(counts.items()):
-        table[path][code] = count
-    BASELINE_PATH.write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(f"[ruff] baseline rewritten: {counts.total()} issues in {len(table)} files.")
-    return 0
-
-
-def check(paths: list[str]) -> int:
-    issues = run_ruff(paths or ["backend"])
-    current = Counter(_key(issue) for issue in issues)
-    allowed = _load_baseline()
-    over_baseline = {key for key, count in current.items() if count > allowed[key]}
-    if not over_baseline:
-        print("[ruff] OK - no new issue.")
-        return 0
-
-    print("[ruff] FAIL - more issues than the baseline allows. Fix the new ones among those listed below.")
-    print("  Import order: python -m ruff check --fix --select I FILE. Moved file: run with --update.")
-    for issue in issues:
-        path, code = _key(issue)
-        if (path, code) in over_baseline:
-            location = issue["location"]
-            print(f"  {path}:{location['row']}:{location['column']}: {code} {issue['message']}")
-    for path, code in sorted(over_baseline):
-        print(f"  {path} {code}: {current[path, code]} found, {allowed[path, code]} allowed")
-    return 1
+    return [
+        Issue(
+            path=relative_path(issue["filename"]),
+            rule=issue["code"],
+            line=issue["location"]["row"],
+            column=issue["location"]["column"],
+            message=issue["message"],
+        )
+        for issue in json.loads(result.stdout)
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -89,7 +59,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.update and args.files:
         parser.error("--update always covers the whole backend")
-    return update_baseline() if args.update else check(args.files)
+    issues = run_ruff(args.files or ["backend"])
+    if args.update:
+        return rewrite("ruff", BASELINE_PATH, issues)
+    return compare(
+        "ruff", BASELINE_PATH, issues,
+        advice="Import order: python -m ruff check --fix --select I FILE.",
+    )
 
 
 if __name__ == "__main__":

@@ -157,10 +157,11 @@ Pour le backend, depuis la racine du dépôt :
 ```sh
 pip install -r backend/requirements-dev.txt
 python backend/scripts/ruff_baseline.py   # ruff, comparé aux remarques figées
+python backend/scripts/type_baseline.py   # types, comparés aux erreurs figées
 bandit -r backend -ll -ii --exclude backend/tests   # sécurité, rien n'est toléré
 ```
 
-Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et tolérées ; le hook de commit et la CI échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.
+Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et `type-baseline.json`, et tolérées ; la CI, et le hook de commit pour ruff, échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Les erreurs de types dépendent des versions des bibliothèques : installez d'abord celles qui sont figées. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.
 
 Une fois les hooks Husky actifs (voir _Configuration initiale_), `git commit` déclenche automatiquement `lint-staged` sur les fichiers stagés. Committer des fichiers Python demande les dépendances de développement ci-dessus, dans l'environnement vers lequel pointe `python`.
 

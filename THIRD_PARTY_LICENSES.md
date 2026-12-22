@@ -91,6 +91,7 @@ Installed in CI and for local test runs only, never shipped in the Docker image.
 | `aiosqlite` | MIT | Async SQLite driver used by the test suite. |
 | `ruff` | MIT | Python linter, run in CI and by the commit hook. |
 | `bandit` | Apache-2.0 | Security linter for Python, run in CI. |
+| `basedpyright` | MIT | Python type checker, run in CI. |
 
 ---
 
