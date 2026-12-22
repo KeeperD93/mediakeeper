@@ -8,12 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.http_client import get_internal_client
 
 from ._constants import logger
+from ._external import scan_external_subtitles
 from .paths import _empty_existing_payload, _resolve_local_path
 from .streams import (
     _extract_first_emby_item,
     _parse_emby_media_streams,
     _parse_ffprobe_streams,
-    _scan_external_subtitles,
 )
 
 
@@ -78,7 +78,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         # The resolver refused the Emby-reported path (outside configured
         # media roots, inside backup zone, or unresolvable). Falling back
         # to ffprobe on "" would launch the subprocess with an empty
-        # argument, and _scan_external_subtitles("") would iterate the
+        # argument, and scan_external_subtitles("") would iterate the
         # process CWD for .srt files — neither is acceptable. Use the
         # Emby-reported MediaStreams as the sole source instead.
         fallback_streams, fallback_audio = _parse_emby_media_streams(media_streams)
@@ -125,7 +125,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
     if analysis_source == "emby":
         streams, audio_streams = _parse_emby_media_streams(media_streams)
 
-    streams.extend(_scan_external_subtitles(local_path))
+    streams.extend(await asyncio.to_thread(scan_external_subtitles, local_path))
 
     return {
         "streams": streams,

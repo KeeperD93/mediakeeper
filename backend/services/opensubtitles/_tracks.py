@@ -13,6 +13,7 @@ per fas fa;slo slk sk;tib bod bo;wel cym cy;afr af;amh am;aze az;bel be;ben bn;b
 gle ga;glg gl;guj gu;hrv hr;kan kn;kaz kk;khm km;kur ku;lao lo;lat la;lav lv;lit lt;ltz lb;mal ml;mar mr;mlt mt;
 mon mn;nep ne;nno nn;nob nb;pan pa;sin si;slv sl;som so;srp sr;swa sw;tam ta;tel te;tgl tl;urd ur;uzb uz;zul zu"""
 _ONE_CODE = {code: group.split()[0] for group in _CODES.replace("\n", "").split(";") for code in group.split()}
+KNOWN_CODES = frozenset(_ONE_CODE)
 
 # A title Emby drops from what it lists.
 _UNLISTED_TITLE = "cc"

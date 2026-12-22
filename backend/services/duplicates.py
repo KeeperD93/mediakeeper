@@ -12,6 +12,7 @@ from typing import NamedTuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import duplicate_errors as errs
+from constants.video_files import VIDEO_SUFFIXES
 from services.duplicate_versions import sort_versions, why_not_copies
 from services.emby import get_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
@@ -36,11 +37,6 @@ RECENT_WRITE_S = 300
 STUB_RATIO = 200
 # Two mounts of one share may round the same date differently.
 _SAME_DATE_NS = 2 * 10**9
-
-_VIDEO_SUFFIXES = {
-    ".3gp", ".asf", ".avi", ".divx", ".flv", ".img", ".iso", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4",
-    ".mpeg", ".mpg", ".mts", ".ogm", ".ogv", ".rmvb", ".ts", ".vob", ".webm", ".wmv",
-}
 
 
 class _Copy(NamedTuple):
@@ -137,7 +133,7 @@ def _why_not_whole(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
     videos = [
         info for file, info in files
         # Hidden files are temporary: the copies the track removal keeps, unfinished ones.
-        if info.st_size > 0 and file.suffix.lower() in _VIDEO_SUFFIXES and not file.name.startswith(".")
+        if info.st_size > 0 and file.suffix.lower() in VIDEO_SUFFIXES and not file.name.startswith(".")
     ]
     if not videos:
         return errs.NO_OTHER_COPY

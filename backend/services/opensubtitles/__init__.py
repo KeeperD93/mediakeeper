@@ -46,7 +46,6 @@ from .streams import (
     _extract_first_emby_item,
     _parse_emby_media_streams,
     _parse_ffprobe_streams,
-    _scan_external_subtitles,
 )
 
 # Ensure `get_internal_client` is accessible as a package attribute for

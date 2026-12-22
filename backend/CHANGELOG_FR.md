@@ -40,6 +40,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — épisodes ou durées différents : signalés, les règles n'y touchent pas.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
+- Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.

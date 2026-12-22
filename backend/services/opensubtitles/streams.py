@@ -1,6 +1,4 @@
-"""Parsing des pistes (ffprobe / Emby) et scan des sous-titres externes."""
-from pathlib import Path
-
+"""Parsing of the tracks listed by ffprobe or Emby."""
 from ._constants import _IMAGE_CODECS
 
 
@@ -109,31 +107,3 @@ def _parse_emby_media_streams(media_streams: list[dict]) -> tuple[list[dict], li
             })
 
     return streams, audio_streams
-
-
-def _scan_external_subtitles(local_path: str) -> list[dict]:
-    streams = []
-    media_path = Path(local_path)
-    subtitle_exts = {".srt", ".ass", ".ssa", ".sub", ".vtt", ".idx"}
-
-    try:
-        for ext_file in media_path.parent.iterdir():
-            if ext_file.stem.startswith(media_path.stem) and ext_file.suffix.lower() in subtitle_exts:
-                parts = ext_file.stem.replace(media_path.stem, "").strip(".").split(".")
-                lang = parts[0] if parts and parts[0] else "?"
-                streams.append({
-                    "index": -1,
-                    "type": "subtitle",
-                    "language": lang,
-                    "title": ext_file.name,
-                    "codec": ext_file.suffix.lstrip(".").upper(),
-                    "is_external": True,
-                    "is_forced": "forced" in ext_file.stem.lower(),
-                    "is_default": False,
-                    "is_image_based": False,
-                    "path": str(ext_file),
-                })
-    except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
-        pass
-
-    return streams
