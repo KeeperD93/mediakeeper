@@ -36,7 +36,15 @@ from services.portal.xp_boost import WATCHABLE_COLLECTION_TYPES
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
 from ._others import OtherPlay, Others
-from ._player import ALWAYS, Break, Need, Play, Player, Title
+from ._player import (
+    ALWAYS,
+    Break,
+    Need,
+    Play,
+    Player,
+    Title,
+    length_unknown,
+)
 from ._registry import RULES
 
 _PLAY_COLUMNS = (
@@ -113,6 +121,11 @@ def finished_at(row) -> datetime | None:
     return to_utc(row.ended_at) if imported and reached else None
 
 
+def _may_have_finished_at(row) -> datetime | None:
+    """The same of somebody else's play, for whoever claims to come first: what nobody knows is no proof."""
+    return finished_at(row) or (to_utc(row.ended_at) if length_unknown(row) else None)
+
+
 def _play(row, zone: tzinfo) -> Play:
     started = to_utc(row.started_at)
     return Play(
@@ -161,8 +174,8 @@ async def load_others(db: AsyncSession, played: ColumnElement[bool], excluded: l
     ))).all()
     return Others([
         OtherPlay(
-            row.item_id, started, to_utc(row.ended_at or row.last_seen_at) or started or ALWAYS, finished_at(row),
-            row.watched_seconds, row.measured,
+            row.item_id, started, to_utc(row.ended_at or row.last_seen_at) or started or ALWAYS,
+            _may_have_finished_at(row), row.watched_seconds, row.measured,
         ) for row in rows for started in (to_utc(row.started_at),)
     ])
 

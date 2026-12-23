@@ -11,7 +11,16 @@ from operator import attrgetter
 
 from constants.playback import WATCH_ITEM_TYPES
 
-from ._player import EPISODE, MOVIE, DatedPlay, Need, Player, Rule, with_start
+from ._player import (
+    EPISODE,
+    MOVIE,
+    DatedPlay,
+    Need,
+    Player,
+    Rule,
+    length_unknown,
+    with_start,
+)
 from ._progress import (
     Progress,
     first_times,
@@ -134,15 +143,13 @@ def zapper(player: Player) -> Progress:
 
 
 def indecisive(player: Player) -> Progress:
-    """Ten titles given up in a day, before one of that day is finished.
-
-    An imported title whose length nobody knows may well have been: it stands for a finished one."""
+    """Ten titles given up in a day, before one of that day is finished, or may have been."""
     tenth = []
     for plays in player.days.values():
         titles = [play for play in plays if play.item_type in WATCH_ITEM_TYPES]
         finished = min((
             play.completed_at or play.started_at for play in titles
-            if play.completed_at or (play.imported and not play.runtime_ticks)
+            if play.completed_at or length_unknown(play)
         ), default=None)
         given_up = sorted((play for play in titles if play.ended_at and not play.completed_at), key=attrgetter("ended_at"))
         tenth += [

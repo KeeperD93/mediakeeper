@@ -5,7 +5,10 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import update
 
+from constants.playback import TICKS_PER_SECOND
+from models.playback_stats import PlaybackSession
 from services.portal.achievements import (
     check_all_achievements,
     seed_achievements,
@@ -124,6 +127,33 @@ def test_an_import_that_only_names_the_series_proves_no_pilot():
     player = _bob_first(completed_at=None)
     imported = [play._replace(session_key="js_1", item_id="show-1") for play in player.plays]
     assert RULES["secret_pilot"].read(replace(player, plays=imported)).value == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("runtime", "given"), [
+    (None, False),  # an import whose length has not come yet, or never will
+    (3600, False),
+    (7200, True),  # given up half way
+])
+async def test_an_import_that_may_have_been_watched_first_leaves_no_pilot(db_session, runtime, given):
+    alice = await make_viewer(db_session, "alice")
+    await make_viewer(db_session, "bob")
+    await seed_achievements(db_session)
+    now = datetime(2026, 4, 10, 18, tzinfo=timezone.utc)
+    index_row(db_session, item_id="movie-fresh", date_created=now - timedelta(days=5))
+    for name, started in (("alice", now), ("bob", now - timedelta(days=2))):
+        make_session(
+            db_session, emby_user_id=f"emby-{name}", user_name=name, item_id="movie-fresh", started_at=started,
+            ended_at=started + timedelta(hours=1),
+        )
+    await db_session.flush()
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.user_name == "bob").values(
+        session_key="jsplugin_1", completed_at=None, measured=False, runtime_ticks=runtime and runtime * TICKS_PER_SECOND,
+    ))
+    await db_session.commit()
+
+    await check_all_achievements(db_session, alice.id)
+    assert await ach_unlocked(db_session, alice.id, "secret_pilot") is given
 
 
 @pytest.mark.asyncio

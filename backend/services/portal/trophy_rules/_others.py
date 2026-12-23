@@ -18,6 +18,7 @@ class OtherPlay(NamedTuple, Generic[Start]):
     started_at: Start
     # Its end, or the last moment it was seen playing while it runs.
     until: datetime
+    # When it reached the end of its title, or may have.
     completed_at: datetime | None = None
     watched_seconds: int = 0
     measured: bool = True

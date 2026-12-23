@@ -20,6 +20,8 @@ from functools import cached_property, lru_cache
 from operator import attrgetter
 from typing import Generic, NamedTuple, TypeVar
 
+from sqlalchemy import Row
+
 from constants.playback import (
     IMPORTED_BY_SERIES_PREFIX,
     IMPORTED_SESSION_KEY_PREFIXES,
@@ -49,6 +51,12 @@ def month_end(month: Month, zone: tzinfo) -> datetime:
     """The first moment after ``month`` on the clock of ``zone``."""
     year, number = month
     return datetime(year + number // 12, number % 12 + 1, 1, tzinfo=zone)
+
+
+def length_unknown(play: "Play | Row") -> bool:
+    """An imported play only says how long it went on: until the length of its title comes, it may have
+    reached the end."""
+    return not play.runtime_ticks and play.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
 
 
 class Play(NamedTuple, Generic[Start, Finish]):
