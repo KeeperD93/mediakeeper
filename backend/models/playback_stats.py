@@ -34,7 +34,8 @@ class LibraryCache(Base):
     count_episodes= Column(Integer, default=0)
     size_bytes    = Column(BigInteger, default=0)
     runtime_ticks = Column(BigInteger, default=0)
-    updated_at    = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    # When a figure last came. Empty until then: the zeros above say nothing.
+    updated_at    = Column(DateTime(timezone=True), nullable=True)
     # When all its titles were last read, and how many times they were. An empty count is a library
     # already known when its titles began to be listed: its first reading says what to make of it.
     listed_at     = Column(DateTime(timezone=True), nullable=True)

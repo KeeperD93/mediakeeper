@@ -109,7 +109,9 @@ async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, r
 
 def _store_figures(row: LibraryCache, counts: dict[str, int], listing: Listing, reading: Reading) -> None:
     if listing.answered:
-        row.size_bytes, row.runtime_ticks, row.updated_at = listing.size_bytes, listing.runtime_ticks, reading.now
+        row.size_bytes, row.runtime_ticks = listing.size_bytes, listing.runtime_ticks
+    if listing.answered or counts:
+        row.updated_at = reading.now
     if row.complete_readings is None and listing.answered:
         # Known before its titles were listed. Holding at least as many as it was said to, it misses
         # no disk and is judged at once. With fewer, it is trusted no sooner than a new one.
