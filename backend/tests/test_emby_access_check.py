@@ -34,6 +34,7 @@ class FakeEmby:
     def __init__(self) -> None:
         self.address = "http://emby.test"
         self.users: dict[str, bool] = {}  # Its users, and whether each is blocked.
+        self.locked_out: dict[str, int] = {}  # Since when, after wrong passwords.
         self.listing: httpx.Response | Exception | None = None
         self.one_user: httpx.Response | Exception | None = None
         self.asked: list[str] = []
@@ -54,7 +55,8 @@ class FakeEmby:
         return httpx.Response(200, json=self._told(emby_user_id))
 
     def _told(self, emby_user_id: str) -> dict:
-        return {"Id": emby_user_id, "Name": emby_user_id, "Policy": {"IsDisabled": self.users[emby_user_id]}}
+        policy = {"IsDisabled": self.users[emby_user_id], "LockedOutDate": self.locked_out.get(emby_user_id, 0)}
+        return {"Id": emby_user_id, "Name": emby_user_id, "Policy": policy}
 
 
 @pytest.fixture
@@ -71,6 +73,7 @@ def emby(monkeypatch) -> FakeEmby:
     monkeypatch.setattr("services.emby.users.get_internal_client", lambda: server)
     monkeypatch.setattr(emby_access_check, "get_active_media_source", source)
     monkeypatch.setattr(emby_access_check, "_missing", ("", frozenset()))
+    monkeypatch.setattr(emby_access_check, "_lockouts", {})
     return server
 
 
@@ -204,6 +207,32 @@ async def test_only_a_server_that_says_it_does_not_know_them_counts(client, db_s
     for _ in range(3):
         assert (await check_emby_accounts(db_session))["signed_out"] == 0
     assert await _still_in(client, "alice") == ["alice"]
+
+
+@pytest.fixture
+def an_hour_later(monkeypatch):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(emby_access_check, "monotonic", lambda: clock["now"])
+    return lambda: clock.update(now=clock["now"] + 3600)
+
+
+async def test_a_lockout_after_wrong_passwords_signs_nobody_out(client, db_session, emby, members, an_hour_later):
+    """The media server may then say its user is blocked, for a moment, and at every check."""
+    emby.users["emby-alice"] = True
+    for since in (111, 222, 333):
+        emby.locked_out["emby-alice"] = since
+        assert (await check_emby_accounts(db_session))["signed_out"] == 0
+        an_hour_later()
+    assert await _still_in(client, "alice") == ["alice"]
+
+
+async def test_a_member_blocked_there_is_signed_out_whatever_lockout_came_before(client, db_session, emby, members, an_hour_later):
+    emby.users["emby-alice"], emby.locked_out["emby-alice"] = True, 111
+    # Twice in a row, as an administrator may run it by hand.
+    assert [(await check_emby_accounts(db_session))["signed_out"] for _ in range(2)] == [0, 0]
+    an_hour_later()
+    assert (await check_emby_accounts(db_session))["signed_out"] == 1
+    assert await _still_in(client, *ALL) == ["bob", "carol", "dave"]
 
 
 @pytest.mark.parametrize("between", ["a failure", "another address", "back for a while"])

@@ -11,6 +11,8 @@ signed out.
 """
 import logging
 from datetime import datetime
+from time import monotonic
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +40,10 @@ logger = logging.getLogger("mediakeeper.portal.emby_access")
 
 # Who was missing at the last check, and from which server. One process runs the tasks.
 _missing: tuple[str, frozenset[str]] = ("", frozenset())
+# Who was blocked with a lockout on them: its date, and when a check first saw it.
+_lockouts: dict[str, tuple[Any, float]] = {}
+# A lockout lasts about a minute, and has a new date each time.
+_LOCKOUT_OVER_SECONDS = 600
 
 
 def _may_be_signed_in(account: Account) -> bool:
@@ -55,6 +61,22 @@ def _enters_by_the_media_server(account: Account) -> bool:
     return account.keeps_its_link and not has_backoffice_access(
         user.username, user.hashed_password, is_active=user.is_active,
     )
+
+
+def _is_blocked(emby_user: dict[str, Any]) -> bool:
+    """Blocked there by somebody. A few wrong passwords lock a user out too, for a moment, and
+    the media server may say it the same way: whoever has such a lockout on them is only taken
+    for blocked once it is long over."""
+    emby_user_id, policy = emby_user["Id"], emby_user.get("Policy") or {}
+    locked_out, blocked = policy.get("LockedOutDate"), policy.get("IsDisabled") is True
+    if not (blocked and locked_out):
+        _lockouts.pop(emby_user_id, None)
+        return blocked
+    date, seen_at = _lockouts.get(emby_user_id, (None, 0.0))
+    if date != locked_out:
+        _lockouts[emby_user_id] = (locked_out, monotonic())
+        return False
+    return monotonic() - seen_at > _LOCKOUT_OVER_SECONDS
 
 
 async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
@@ -77,7 +99,7 @@ async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
     reasons, missing = {}, set()
     for user_id, emby_user_id in concerned.items():
         if emby_user_id in listed:
-            if (listed[emby_user_id].get("Policy") or {}).get("IsDisabled") is True:
+            if _is_blocked(listed[emby_user_id]):
                 reasons[user_id] = EMBY_USER_BLOCKED
             continue
         others = linked - {emby_user_id}
