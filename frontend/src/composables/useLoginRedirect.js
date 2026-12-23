@@ -207,11 +207,13 @@ export function useLoginRedirect({ username, errorMsg, loggedOutMsg, submitting 
       } catch {
         /* ignore */
       }
-      errorMsg.value = t('login.sessionExpired')
     }
 
     const resumed = await resumeSession(redirect)
     if (resumed) return
+    // Not before: a page the portal refuses to an admin leaves for here with a good session.
+    // A sign-in typed meanwhile has its own message.
+    if (sessionExpired && !submitting.value) errorMsg.value ||= t('login.sessionExpired')
     if (resumed === null) resumeLater(redirect)
     fetchVersion()
     prefillSavedUsername()
