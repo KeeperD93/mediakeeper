@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from api.auth import ensure_portal_admin_profile
 from models.portal.xp_ledger import XpLedger
 from services.portal import admin_users, admin_users_actions, admin_users_security
 from services.portal import daily_digest as dd_svc
@@ -84,4 +85,13 @@ async def test_a_role_given_again_rebuilds_nothing(db_session, cleared):
     await admin_users_actions.update_role(db_session, profile, role="viewer", admin_user_id=None)
     assert cleared == []
     await admin_users_actions.update_role(db_session, profile, role="moderator", admin_user_id=None)
+    assert cleared == [True]
+
+
+async def test_the_role_a_sign_in_gives_back_rebuilds_every_digest_once(db_session, cleared):
+    """Their own digest would keep them without the administrator icon for an hour."""
+    olivia, _ = await make_portal_user(db_session, username="olivia", display_name="Olivia")
+    await ensure_portal_admin_profile(olivia, db_session)
+    assert cleared == [True]
+    await ensure_portal_admin_profile(olivia, db_session)
     assert cleared == [True]

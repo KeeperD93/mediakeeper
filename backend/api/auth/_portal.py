@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal import daily_digest as dd_svc
 from services.portal.account_notifications import (
     announce_refused_tries,
     announce_sign_in,
@@ -154,10 +155,9 @@ async def ensure_portal_admin_profile(
         await db.refresh(profile)
         return profile
 
-    touched = False
-    if profile.role != ROLE_ADMIN:
+    touched = promoted = profile.role != ROLE_ADMIN
+    if promoted:
         profile.role = ROLE_ADMIN
-        touched = True
     if not profile.account_active:
         profile.account_active = True
         touched = True
@@ -169,6 +169,8 @@ async def ensure_portal_admin_profile(
         db.add(profile)
         await db.commit()
         await db.refresh(profile)
+    if promoted:
+        dd_svc.clear_cache()  # the digest shows the administrator icon beside the name
 
     return profile
 
