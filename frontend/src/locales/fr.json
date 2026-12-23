@@ -4030,7 +4030,8 @@
         "removed_user": "L'organisateur vous a retiré de cet événement.",
         "not_found": "Cet événement n'existe plus.",
         "load_failed": "La salle n'a pas pu s'ouvrir. Vérifiez votre connexion, puis réessayez.",
-        "launch_unavailable": "Lancement momentanément indisponible, réessaie."
+        "launch_unavailable": "Lancement momentanément indisponible, réessaie.",
+        "advance_failed": "Impossible de passer au film suivant, réessaie."
       },
       "marathon": {
         "title": "Marathon · film {current}/{total}",
@@ -4073,6 +4074,7 @@
         "title_required": "Titre obligatoire",
         "no_media": "Sélectionnez au moins un média",
         "scheduled_in_past": "La date doit être dans le futur",
+        "scheduled_too_far": "La date doit être dans les deux ans qui viennent",
         "too_many_invitees": "Trop d'invités pour la capacité choisie",
         "invalid_kind": "Type invalide",
         "max_participants_required": "Sélectionnez une capacité",

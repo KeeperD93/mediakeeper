@@ -48,7 +48,7 @@ async def enter_room(
     now = datetime.now(timezone.utc)
     # Hard time-based cutoff: an event nobody marked ``done`` (no
     # autonomous closer job exists today) used to stay reachable
-    # forever. After ``ROOM_CLOSE_AFTER_HOURS`` past ``scheduled_at``,
+    # forever. Past the hours its titles are given (``is_event_terminated``),
     # the room is closed for new entries even if the status row is
     # still ``scheduled``.
     closed = closed_reason(event, now)

@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
   if (tickTimer) clearInterval(tickTimer)
 })
 
-// Past the backend's ``ROOM_CLOSE_AFTER_HOURS`` cutoff the door slams shut even
+// Past the backend's ``ROOM_HOURS_PER_TITLE`` cutoff the door slams shut even
 // if the status row is still "scheduled" — the serializer surfaces the
 // composite flag so we don't have to duplicate the date math here.
 const roomOpen = computed(() => {
