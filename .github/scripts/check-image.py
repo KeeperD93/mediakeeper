@@ -42,10 +42,13 @@ services:
     restart: "no"
     ports: !override
       - "127.0.0.1:18888:8888"
+    environment:
+      - MK_ADMIN_USERS=admin,bob
 """
 
 ADMIN, ADMIN_PASSWORD = "admin", "Example-Pass-123!"
-MEMBER, MEMBER_PASSWORD = "bob", "Example-Pass-456!"
+# Another administrator: the other accounts sign in through a media server.
+SECOND, SECOND_PASSWORD = "bob", "Example-Pass-456!"
 ARTICLE = "<p>Écrit par Alice.</p>"
 SECRETS = "sha256sum /data/.pg_password /data/.jwt_secret /data/.encryption_key"
 
@@ -184,12 +187,17 @@ def check_running(server: Installation) -> None:
     revision, head = server.alembic("current"), server.alembic("heads")
     check(revision == head, f"The database is at {revision}, the image at {head}")
     server.wait_until(lambda: "background worker started" in server.logs(), "the background tasks start", 60)
-    errors = [line for line in server.logs().splitlines() if re.search(r"\[(ERROR|CRITICAL)\]|^Traceback", line)]
-    check(not errors, "Errors in the log:\n" + "\n".join(errors[:20]))
+    check_log(server)
     say(f"runs at {revision}")
 
 
+def check_log(server: Installation) -> None:
+    errors = [line for line in server.logs().splitlines() if re.search(r"\[(ERROR|CRITICAL)\]|^Traceback", line)]
+    check(not errors, "Errors in the log:\n" + "\n".join(errors[:20]))
+
+
 def check_started_again(server: Installation, image: str) -> None:
+    check_log(server)  # Some tasks only start after a while.
     secrets, before = docker("exec", CONTAINER, "sh", "-c", SECRETS), server.rows("snapshot")
     server.stop(image)
     server.start(image)
@@ -251,7 +259,7 @@ class Published:
         # The administrator takes a portal session too, for the help.
         self.admin.sign_in(ADMIN, ADMIN_PASSWORD)
         self.admin.call("POST", "/api/portal/admin/users/local", {
-            "username": MEMBER, "password": MEMBER_PASSWORD, "display_name": "Bob",
+            "username": SECOND, "password": SECOND_PASSWORD, "display_name": "Bob",
         })
         self.admin.call("POST", "/api/settings/tools/opensubtitles", {"enabled": False, "password": "example"})
         articles = self.admin.call("GET", "/api/portal/admin/help/articles?lang=fr")["items"]
@@ -270,7 +278,7 @@ class Published:
         # Still signed in with the cookies of before, then signed in again.
         self.admin.call("GET", "/api/auth/me")
         Browser().sign_in(ADMIN, ADMIN_PASSWORD)
-        Browser().sign_in(MEMBER, MEMBER_PASSWORD)
+        Browser().sign_in(SECOND, SECOND_PASSWORD)
         tools = self.admin.call("GET", "/api/settings/tools")
         check(tools["opensubtitles"]["password_configured"], "A setting kept encrypted cannot be read any more")
         body = server.sql(f"SELECT body_html FROM help_article_translations WHERE lang = 'fr' AND article_id = {self.article}")
