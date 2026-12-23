@@ -16,7 +16,8 @@ _digest_cache: dict[tuple[int, str, str], tuple[float, dict]] = {}
 _cache_generation = 0
 # What a member's podium row shows the other readers: a change drops every payload.
 PODIUM_FIELDS = (
-    "display_name", "is_public", "avatar_url", "avatar_custom_path", "avatar_effect", "selected_title",
+    "display_name", "display_name_must_set", "is_public",
+    "avatar_url", "avatar_custom_path", "avatar_effect", "selected_title",
 )
 
 

@@ -14,6 +14,7 @@ from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby.users import set_emby_user_enabled
+from services.portal import daily_digest as dd_svc
 from services.portal.display_name_rules import (
     is_display_name_taken,
     is_team_display_name,
@@ -92,6 +93,8 @@ async def update_role(
         commit=False,
     )
     await db.commit()
+    if role != previous:
+        dd_svc.clear_cache()  # a former admin may be back to their provisional pseudo on the digest podiums
     return {"ok": True, "role": role}
 
 
