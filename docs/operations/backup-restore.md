@@ -380,8 +380,15 @@ MediaKeeper deployment differs in two important ways:
    ```bash
    # Container running, application stopped (or in a one-shot mode).
    docker exec mediakeeper psql -U mediakeeper -d mediakeeper_db \
+     -v ON_ERROR_STOP=1 --single-transaction \
+     -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public" \
      -f /restore/pg_dump.sql
    ```
+
+   The database is emptied first: whatever a newer version added since
+   the backup would otherwise stay there, and the next start would stop
+   on it. It all happens in one transaction, so a dump that does not
+   replay to its end changes nothing.
 
    The dump already carries its own `alembic_version` row, so the
    subsequent `alembic upgrade head` at the next normal boot is a

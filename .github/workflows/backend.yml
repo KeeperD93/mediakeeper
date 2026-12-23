@@ -35,7 +35,7 @@ jobs:
           sh .github/scripts/skip-unless-changed.sh
           .github backend Dockerfile entrypoint.sh .env.example pytest.ini .coveragerc ruff.toml ruff-baseline.json
           pyrightconfig.json type-baseline.json frontend/package.json frontend/src/constants
-          frontend/src/locales frontend/src/router frontend/e2e/_fixtures
+          frontend/src/locales frontend/src/router frontend/e2e/_fixtures docs/operations/backup-restore.md
 
   tests:
     name: pytest + coverage

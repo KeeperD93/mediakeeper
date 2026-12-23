@@ -49,6 +49,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 
 ### Fixed
+- Backups — the guide restores an older backup on an installation already updated.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — an interrupted replacement or move no longer loses a file.
