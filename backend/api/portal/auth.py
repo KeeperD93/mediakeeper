@@ -20,6 +20,7 @@ from services.feedback import get_feedback_config
 from services.portal.admin import get_donation_config, get_portal_flag, get_portal_int
 from services.portal.admin_settings import HERO_TREND_COUNT_SETTING, PORTAL_SETTING_INTS
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.xp import grant_daily_login_xp
 
 logger = logging.getLogger("mediakeeper.portal.auth")
 router = APIRouter(prefix="/auth", tags=["portal-auth"])
@@ -84,7 +85,8 @@ async def _safe_get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
 
 
 async def _save_visit(db: AsyncSession, user: User, profile: UserProfile) -> None:
-    """What this visit leaves behind. A failure costs it alone: the portal opens all the same."""
+    """What this visit leaves behind: when it was, and the XP of the day if it is the first. A
+    failure costs it alone: the portal opens all the same, and the next visit makes up for it."""
     user_id = user.id
     try:
         # Bump last_seen_at so the admin "Users" page can drive its online
@@ -95,6 +97,7 @@ async def _save_visit(db: AsyncSession, user: User, profile: UserProfile) -> Non
         if previous is None or previous.tzinfo is None or (now - previous) > timedelta(seconds=30):
             profile.last_seen_at = now
             await db.commit()
+        await grant_daily_login_xp(db, user_id)
     except Exception as exc:
         logger.warning("[PORTAL_ME] visit not saved for user_id=%s: %s", user_id, exc)
         await db.rollback()

@@ -258,14 +258,6 @@ async def portal_login(
     unread_count = await _safe_get_unread_news_count(db, portal_user_id)
     ui_flags = await _safe_serialize_portal_ui_flags(db, portal_profile)
 
-    try:
-        from services.portal.xp import grant_daily_login_xp
-        await grant_daily_login_xp(db, portal_user_id)
-    except Exception:
-        # Best effort, but a failed flush would also take the stamp below down.
-        logger.exception("[PORTAL_LOGIN] Daily XP failed for user_id=%s", portal_user_id)
-        await db.rollback()
-
     # Last: a failed stamp rolls the session back, so nothing is read after it.
     await _finish_sign_in(db, portal_user_id, attempt_id, client_ip, user_agent)
     logger.info("[PORTAL_LOGIN] Requests success for user_id=%s", portal_user_id)

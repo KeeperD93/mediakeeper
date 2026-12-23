@@ -45,6 +45,7 @@ utilisateurs.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
+- XP du jour — donnée à ta première visite de la journée, sans avoir à te reconnecter.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.

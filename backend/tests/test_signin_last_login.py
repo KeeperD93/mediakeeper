@@ -1,6 +1,5 @@
 """Every sign-in is stamped on the profile, a member's as well as an admin's: the
 admin "Users" page then shows a real last sign-in for everyone."""
-import logging
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
@@ -105,15 +104,3 @@ async def test_a_member_sign_in_survives_a_failed_stamp(client, member, db_sessi
 
     assert failed, "the stamp never reached its UPDATE"
     assert (resp.status_code, resp.json()["username"]) == (200, "member-a")
-
-
-@pytest.mark.asyncio
-async def test_a_failed_xp_grant_is_logged_and_keeps_the_stamp(client, member, db_session, caplog):
-    """The sign-in goes on, and the stamp behind the XP finds a usable session."""
-    with _failing_update(db_session, "xp") as failed, caplog.at_level(logging.ERROR, logger="mediakeeper.api.auth"):
-        resp = await client.post("/api/auth/portal-login", json={"username": "member-a", "password": RIGHT})
-
-    assert failed, "the XP grant never reached its UPDATE"
-    assert resp.status_code == 200, resp.text
-    assert (await _profile(db_session, member.id)).last_login_at is not None
-    assert any(f"Daily XP failed for user_id={member.id}" in r.getMessage() for r in caplog.records)

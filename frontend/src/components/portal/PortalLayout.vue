@@ -83,6 +83,7 @@ import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
 import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
+import { useReturnVisit } from '@/composables/portal/useReturnVisit'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import PortalNav from './PortalNav.vue'
 import PortalBottomNav from './PortalBottomNav.vue'
@@ -102,6 +103,7 @@ const router = useRouter()
 const { profile, ui, checkPortalAuth } = usePortalAuth()
 const { applyPortalLocale, restoreGlobalLocale } = usePortalLocale()
 const { initGlobalChat, shutdownGlobalChat } = usePortalChat()
+useReturnVisit()
 
 // Apply the viewer's effective portal language (their explicit pick, or the
 // instance default when they inherit) as soon as the profile loads, and react

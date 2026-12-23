@@ -291,59 +291,6 @@ async def test_portal_login_emby_user_tolerates_post_login_service_failures(clie
 
 
 @pytest.mark.asyncio
-async def test_portal_login_emby_user_survives_xp_rollback(client, db_session):
-    """Un rollback XP ne doit pas expirer les objets au point de faire planter le login."""
-    user = User(
-        username="emby-xp-user",
-        hashed_password=hash_password(EXTERNAL_AUTH_PASSWORD_SENTINEL),
-        is_active=True,
-        must_change_password=False,
-    )
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-
-    profile = UserProfile(
-        user_id=user.id,
-        display_name="XP User",
-        role="viewer",
-        account_active=True,
-    )
-    db_session.add(profile)
-    await db_session.commit()
-    await db_session.refresh(profile)
-
-    async def _rollback_xp(db, user_id):
-        await db.rollback()
-        return None
-
-    with patch(
-        "api.auth._media_server.authenticate_emby_user",
-        new=AsyncMock(return_value={
-            "session": session_claims(user.username, "portal", sid="rq-xp-token"),
-            "user": user,
-            "profile": profile,
-        }),
-    ), patch(
-        "api.auth._portal.get_unread_news",
-        new=AsyncMock(return_value=[]),
-    ), patch(
-        "services.portal.xp.grant_daily_login_xp",
-        new=AsyncMock(side_effect=_rollback_xp),
-    ):
-        resp = await client.post("/api/auth/portal-login", json={
-            "username": "emby-xp-user",
-            "password": "emby-password",
-        })
-
-    assert resp.status_code == 200
-    assert resp.json()["scope"] == "portal"
-    assert resp.json()["username"] == "emby-xp-user"
-    assert resp.json()["profile"]["display_name"] == "XP User"
-    assert decode_access_token(client.cookies["rq_token"])["sid"] == "rq-xp-token"
-
-
-@pytest.mark.asyncio
 async def test_login_unknown_user_still_runs_bcrypt(client):
     """An unknown username must still trigger a bcrypt verify so the response
     time can't reveal whether the account exists (timing oracle)."""
