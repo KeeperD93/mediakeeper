@@ -15,7 +15,7 @@ from sqlalchemy.exc import OperationalError
 import api.auth._cookies as cookies
 import main
 from api.auth import get_current_user
-from api.portal.deps import get_current_profile
+from api.portal.deps import get_current_profile, get_profile_even_closed
 from core.security import decode_access_token
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
@@ -190,7 +190,9 @@ def _asked_of(route) -> str | None:
             yield from calls(sub)
 
     used = set(calls(route.dependant))
-    return "admin" if get_current_user in used else "portal" if get_current_profile in used else None
+    if get_current_user in used:
+        return "admin"
+    return "portal" if used & {get_current_profile, get_profile_even_closed} else None
 
 
 # What no session dependency guards. The pictures and the chat read the cookies themselves,

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from api.auth._csrf import ensure_csrf_cookie
-from api.portal.deps import get_current_profile
+from api.portal.deps import get_profile_even_closed
 from models.user import User
 from models.portal.profile import UserProfile
 from services.portal.profiles import serialize_profile_with_effective_lang
@@ -113,7 +113,7 @@ async def _save_visit(db: AsyncSession, user: User, profile: UserProfile) -> Non
 async def portal_me(
     request: Request,
     response: Response,
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    up: tuple[User, UserProfile] = Depends(get_profile_even_closed),
     db: AsyncSession = Depends(get_db),
 ):
     """Get current portal user info."""

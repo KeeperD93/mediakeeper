@@ -11,6 +11,12 @@ from tests._session_tokens import session_token
 _FAKE_ADMIN = SimpleNamespace(username="admin", is_active=True, tokens_invalidated_at=None)
 
 
+@pytest.fixture(autouse=True)
+def _no_address_blocked(monkeypatch):
+    """The databases faked here only know the account."""
+    monkeypatch.setattr("services.auth_sessions.is_address_blocked", AsyncMock(return_value=False))
+
+
 class _FakeAsyncSessionContext:
     def __init__(self, admin_user=None):
         # Same mock backs the Setting probe (result ignored) and the admin
@@ -123,7 +129,7 @@ async def test_health_full_without_admin_falls_back_to_basic(client):
 
 
 def _fake_request(token=None):
-    return SimpleNamespace(cookies={"mk_token": token} if token else {})
+    return SimpleNamespace(cookies={"mk_token": token} if token else {}, scope={"client": ("127.0.0.1", 1)})
 
 
 def _fake_db(user):

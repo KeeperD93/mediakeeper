@@ -60,13 +60,13 @@ def _profile(user_id: int, **overrides) -> UserProfile:
 async def test_still_authorized_true_for_active_chatter(db_session, admin_user):
     db_session.add(_profile(admin_user.id))
     await db_session.commit()
-    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"))
+    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"), None)
     assert ok is True
 
 
 @pytest.mark.asyncio
 async def test_still_authorized_false_when_no_profile(db_session, admin_user):
-    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"))
+    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"), None)
     assert ok is False
 
 
@@ -75,7 +75,7 @@ async def test_still_authorized_false_when_no_profile(db_session, admin_user):
 async def test_still_authorized_false_when_flag_revoked(db_session, admin_user, flag):
     db_session.add(_profile(admin_user.id, **{flag: False}))
     await db_session.commit()
-    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"))
+    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"), None)
     assert ok is False
 
 
@@ -86,10 +86,10 @@ async def test_still_authorized_honours_token_revocation_pivot(db_session, admin
     await db_session.commit()
     # token issued before the pivot → revoked
     before, after = ((pivot + timedelta(minutes=shift)).timestamp() for shift in (-5, 5))
-    stale = await _ws_still_authorized(db_session, session_claims("admin", "portal", iat=before))
+    stale = await _ws_still_authorized(db_session, session_claims("admin", "portal", iat=before), None)
     assert stale is False
     # token issued after the pivot → still valid
-    fresh = await _ws_still_authorized(db_session, session_claims("admin", "portal", iat=after))
+    fresh = await _ws_still_authorized(db_session, session_claims("admin", "portal", iat=after), None)
     assert fresh is True
 
 

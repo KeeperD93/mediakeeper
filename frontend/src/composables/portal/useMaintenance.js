@@ -4,7 +4,7 @@
  * The router guard hits this on every navigation, so we cache the
  * answer for 30 s to avoid hammering the backend. ``refresh()`` busts
  * the cache (used after the admin toggles the flag in
- * /portal/settings → AdminSettings).
+ * /portal/settings → AdminSettings). ``unsure``: the server did not say.
  */
 import { fetchApiResponse } from '@/composables/useApi'
 
@@ -38,7 +38,7 @@ export function useMaintenance() {
       } finally {
         inflight = null
       }
-      cached = cached || { enabled: false, text: '' }
+      cached = cached || { enabled: false, text: '', unsure: true }
       cachedAt = Date.now()
       return cached
     })()

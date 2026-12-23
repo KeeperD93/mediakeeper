@@ -1834,7 +1834,7 @@
       "unblockFailed": "Unblocking failed.",
       "blockFailed": "Blocking failed.",
       "blockIpConfirmTitle": "Block this address?",
-      "blockIpConfirmMessage": "{ip} will be blocked for good ({scope}). You can unblock it under \"Active blocks\".",
+      "blockIpConfirmMessage": "{ip} will be blocked for good ({scope}), pages already open included. You can unblock it under \"Active blocks\".",
       "permanentHint": "The block is permanent: lift it under \"Active blocks\".",
       "errors": {
         "self_block_forbidden": "You can't block your own account or your current address.",

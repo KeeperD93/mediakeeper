@@ -19,10 +19,14 @@ import pytest_asyncio
 from sqlalchemy import func, select, update
 
 import api.portal.chat as chat
+from core import proxy
+from core.proxy import parse_trusted_proxies
 from core.security import ALGORITHM, MAX_TOKEN_LENGTH, SECRET_KEY
 from models.portal.chat import ChatMessage
 from models.user import User
 from services.auth_sessions import close_sessions
+from services.portal.maintenance import update_maintenance_settings
+from services.security import create_block
 from tests._chat_ws_helpers import (
     ChatPeer,
     chat_token,
@@ -119,6 +123,38 @@ async def test_signing_out_closes_the_chat_of_that_device_alone(lounge, db_sessi
     await asyncio.wait_for(await open_socket(copy, room.id), timeout=2)
     assert (copy.accepted, copy.close_codes()) == (False, [chat.WS_CLOSE_AUTH_FAILED])
     await leave((other, others))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held_back", ["address", "maintenance", "end of access"])
+async def test_the_chat_closes_with_what_holds_its_member_back(lounge, db_session, monkeypatch, held_back):
+    """Behind a proxy, whose address is not the visitor's: only theirs counts."""
+    users, room = lounge
+    monkeypatch.setattr(proxy, "TRUSTED_PROXIES", parse_trusted_proxies("127.0.0.1"))
+    monkeypatch.setattr(chat, "WS_PERM_RECHECK_INTERVAL_SEC", 0.5)
+    here, away = (ChatPeer(chat_token("chatter_a"), room.id) for _ in range(2))
+    here.scope["headers"].append((b"x-forwarded-for", b"192.0.2.10"))
+    away.scope["headers"].append((b"x-forwarded-for", b"192.0.2.20"))
+    task, others = await open_socket(here, room.id), await open_socket(away, room.id)
+
+    if held_back == "address":
+        await create_block(db_session, admin_id=None, ip="192.0.2.10", username=None, scope="portal", permanent=True)
+    elif held_back == "maintenance":
+        await update_maintenance_settings(db_session, enabled=True)
+    else:
+        await update_profile(db_session, users["chatter_a"].id, access_end_date=datetime.now(timezone.utc))
+
+    await asyncio.wait_for(task, timeout=2)
+    assert here.close_codes() == [chat.WS_CLOSE_AUTH_FAILED]
+    if held_back == "address":
+        assert not others.done()
+        await leave((away, others))
+    else:
+        await asyncio.wait_for(others, timeout=2)
+    again = ChatPeer(chat_token("chatter_a"), room.id)
+    again.scope["headers"].append((b"x-forwarded-for", b"192.0.2.10"))
+    await asyncio.wait_for(await open_socket(again, room.id), timeout=2)
+    assert not again.accepted
 
 
 @pytest.mark.asyncio

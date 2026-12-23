@@ -16,6 +16,7 @@ from services.emby.users import email_from_emby_user, emby_avatar_url, is_emby_a
 from services.portal.account_state import (
     administers,
     in_service,
+    is_expired,
     never_let_in,
     opens_by_link,
 )
@@ -31,7 +32,6 @@ from .admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
     SOURCE_EMBY,
 )
-from .admin_users_serialize import is_expired
 
 
 @dataclass(frozen=True, slots=True)

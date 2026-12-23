@@ -10,22 +10,35 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { HardHat } from 'lucide-vue-next'
 import { useMaintenance } from '@/composables/portal/useMaintenance'
 
+const ASK_AGAIN_MS = 30_000
+
 const { t } = useI18n()
+const router = useRouter()
 const { fetchMaintenanceState } = useMaintenance()
 
 const text = ref('')
 const loaded = ref(false)
 
-onMounted(async () => {
+let timer = null
+
+async function ask() {
   const state = await fetchMaintenanceState({ force: true })
-  text.value = state?.text || t('portal.maintenance.defaultText')
+  if (!state.enabled && !state.unsure) router.replace('/portal')
+  text.value = state.text || t('portal.maintenance.defaultText')
   loaded.value = true
+}
+
+onMounted(() => {
+  ask()
+  timer = setInterval(ask, ASK_AGAIN_MS)
 })
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <style scoped>

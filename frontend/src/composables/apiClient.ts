@@ -1,3 +1,4 @@
+import { PORTAL_CLOSED } from '@/constants/auth'
 import { STORAGE_KEYS } from '@/constants/storage'
 import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 
@@ -6,13 +7,16 @@ const SAFE_METHODS = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
 const AUTH_REFRESH_URL = '/api/auth/refresh'
 const PORTAL_ADMIN_ENTER_URL = '/api/portal/admin/requests/enter'
 const CSRF_COOKIE = 'mk_csrf'
+const PORTAL_API = '/api/portal/'
+const WAITING_PAGE = '/portal/maintenance'
 
 // Thrown after a 429: the rate-limit toast already told the user, so the
 // caller's own failure message must stay silent (resolveApiError returns '').
 export const RATE_LIMITED_NOTIFIED = 'rate_limited_notified'
 
-// Thrown once the session is over and the page is leaving for the sign-in: the
-// call did nothing, and the caller has nothing to add (resolveApiError returns '').
+// Thrown once the page is leaving, for the sign-in or for the waiting page of a
+// maintenance: the call did nothing, and the caller has nothing to add
+// (resolveApiError returns '').
 export const SESSION_ENDED = 'session_ended'
 
 export interface ApiFetchOptions extends RequestInit {
@@ -105,16 +109,35 @@ function leaveForSignIn(): never {
   throw new Error(SESSION_ENDED)
 }
 
+/** The portal closed to its members while this page was open: they wait where it is said. */
+async function leaveIfPortalClosed(url: string, res: Response): Promise<void> {
+  if (res.status !== 403 || !url.startsWith(PORTAL_API)) return
+  if (window.location.pathname === WAITING_PAGE) return
+  const data = await res
+    .clone()
+    .json()
+    .catch(() => null)
+  if (data?.detail !== PORTAL_CLOSED) return
+  window.location.assign(WAITING_PAGE)
+  throw new Error(SESSION_ENDED)
+}
+
+export async function fetchApiResponse(
+  url: string,
+  options: ApiFetchOptions = {},
+): Promise<Response> {
+  const res = await fetchWithSession(url, options)
+  await leaveIfPortalClosed(url, res)
+  return res
+}
+
 /**
  * Fetch with the session cookies. A 401 renews the session once and retries;
  * past that, it leaves for the sign-in and throws ``SESSION_ENDED``, unless
  * ``redirectOn401`` is off: the caller then gets the 401 itself. A renewal that
  * fails for a moment is the caller's answer: the session may still be good.
  */
-export async function fetchApiResponse(
-  url: string,
-  options: ApiFetchOptions = {},
-): Promise<Response> {
+async function fetchWithSession(url: string, options: ApiFetchOptions): Promise<Response> {
   const { retryOn401 = true, redirectOn401 = true, ...fetchOptions } = options
 
   const runFetch = (target: string, nextOptions: ApiFetchOptions = fetchOptions) =>

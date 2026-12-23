@@ -17,6 +17,7 @@ from constants.auth import (
 )
 from core.encryption import get_persistent_fernet_key
 from core.http_client import get_internal_client
+from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
 from core.database import engine, get_db
 from models.settings import Setting
@@ -205,12 +206,13 @@ async def _authenticate_media_proxy_request(request: Request, db: AsyncSession) 
     something: one that is over must not hide the other. A temporary password
     does not hold the images back.
     """
+    address = get_client_ip(request)
     for name, scope, load in (
         (COOKIE_NAME, ADMIN_SCOPE, load_admin_session),
         (PORTAL_COOKIE_NAME, PORTAL_SCOPE, load_portal_session),
     ):
         try:
-            await load(db, read_session(request.cookies.get(name), scope))
+            await load(db, read_session(request.cookies.get(name), scope), address)
             return
         except HTTPException:
             continue

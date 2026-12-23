@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.auth import PORTAL_COOKIE_NAME, PORTAL_SCOPE
 from core.csrf_helpers import same_origin, websocket_canonical_origin
 from core.database import get_db, AsyncSessionLocal
+from core.proxy import websocket_client_ip
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.user import User
 from models.portal.profile import UserProfile
@@ -390,15 +391,15 @@ async def _authenticate_ws(websocket: WebSocket) -> dict | None:
     except HTTPException:
         return None
     async with AsyncSessionLocal() as db:
-        return session if await _ws_still_authorized(db, session) else None
+        return session if await _ws_still_authorized(db, session, websocket_client_ip(websocket)) else None
 
 
-async def _ws_still_authorized(db: AsyncSession, session: dict) -> bool:
-    """Whether this session may chat, at the handshake then all along: still open,
-    and chat permission not revoked. Lets a permission change take effect within
+async def _ws_still_authorized(db: AsyncSession, session: dict, address: str | None) -> bool:
+    """Whether this session may chat, at the handshake then all along: still open
+    from there, and chat permission not revoked. Lets a permission change take effect within
     one watchdog tick, without a revocation that would log the user out everywhere."""
     try:
-        user, profile = await load_portal_session(db, session)
+        user, profile = await load_portal_session(db, session, address)
     except HTTPException:
         return False
     # A temporary password opens nothing until it is changed, chat included.
@@ -410,6 +411,7 @@ async def _ws_watchdog(websocket: WebSocket, room_id: int, session: dict) -> Non
     revoked or chat access removed, or once a broadcast dropped it for not reading,
     even if the client never sends a frame."""
     code = WS_CLOSE_AUTH_FAILED
+    address = websocket_client_ip(websocket)
     expires_at = datetime.fromtimestamp(session["exp"], tz=timezone.utc)
     while (remaining := (expires_at - datetime.now(timezone.utc)).total_seconds()) > 0:
         await asyncio.sleep(min(remaining, WS_PERM_RECHECK_INTERVAL_SEC))
@@ -421,7 +423,7 @@ async def _ws_watchdog(websocket: WebSocket, room_id: int, session: dict) -> Non
             break
         try:
             async with AsyncSessionLocal() as db:
-                if not await _ws_still_authorized(db, session):
+                if not await _ws_still_authorized(db, session, address):
                     break
         except Exception as exc:
             # A DB hiccup must not drop every socket; expiry stays enforced.

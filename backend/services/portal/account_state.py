@@ -9,6 +9,9 @@ Select ``User``, or join it, before using the clause.
 
 And which of them the media server may open.
 """
+from datetime import UTC, datetime
+
+from core.datetimes import assume_utc
 from core.security import is_backoffice_admin
 from models.portal.profile import UserProfile
 from models.user import User
@@ -23,6 +26,12 @@ ACTIVE_ACCOUNT = User.is_active.is_(True)
 def in_service(profile: UserProfile, user: User) -> bool:
     """Whether somebody can enter this account today."""
     return bool(user.is_active and profile.account_active)
+
+
+def is_expired(profile: UserProfile, *, ref: datetime | None = None) -> bool:
+    """Whether the access has ended, closed since by the task or not yet."""
+    end = assume_utc(profile.access_end_date)
+    return end is not None and end <= (ref or datetime.now(UTC))
 
 
 def never_let_in(profile: UserProfile, user: User) -> bool:

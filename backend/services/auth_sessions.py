@@ -6,6 +6,7 @@ date, closes every copy of them too.
 """
 import logging
 import secrets
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
@@ -14,14 +15,22 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import (
+    ADMIN_SCOPE,
     BACKOFFICE_FORBIDDEN,
     NOT_AUTHENTICATED,
+    PORTAL_CLOSED,
+    PORTAL_SCOPE,
     PROFILE_MISSING,
     SESSION_REVOKED,
     TOKEN_INVALID,
     USER_NOT_FOUND,
 )
-from constants.security import ACCOUNT_DISABLED, INVALID_CREDENTIALS
+from constants.security import (
+    ACCOUNT_DISABLED,
+    INVALID_CREDENTIALS,
+    LOGIN_BLOCKED,
+    UNKNOWN_CLIENT_IP,
+)
 from core.datetimes import assume_utc
 from core.security import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
@@ -32,6 +41,9 @@ from core.security import (
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.account_state import is_expired
+from services.portal.admin_users_constants import ROLE_ADMIN
+from services.session_gate import is_address_blocked, is_portal_closed
 
 logger = logging.getLogger("mediakeeper.auth_sessions")
 
@@ -59,6 +71,12 @@ def _is_closed(claims: dict) -> Exists:
     return exists().where(ClosedSession.sid == claims["sid"])
 
 
+async def _ensure_not_blocked_there(db: AsyncSession, address: str | None, scope: str) -> None:
+    """The session itself stays good: it goes on elsewhere, and here once the block is lifted."""
+    if await is_address_blocked(db, address or UNKNOWN_CLIENT_IP, scope):
+        raise _refused(LOGIN_BLOCKED)
+
+
 def _ensure_open(claims: dict, user: User, closed: bool, revoked_at: datetime | None) -> None:
     # The name too: a database put back in time gives the same numbers to other accounts.
     if not user.is_active or user.username != claims["sub"]:
@@ -67,9 +85,10 @@ def _ensure_open(claims: dict, user: User, closed: bool, revoked_at: datetime | 
         raise _refused(SESSION_REVOKED)
 
 
-async def load_admin_session(db: AsyncSession, claims: dict) -> User:
+async def load_admin_session(db: AsyncSession, claims: dict, address: str | None) -> User:
     """Whose session of the backoffice this is, or the refusal of one that opens nothing any
-    more. With the one below, the only places that say so, whatever reads the cookie."""
+    more, or not from this address. With the one below, the only places that say so, whatever
+    reads the cookie."""
     found = (await db.execute(
         select(User, _is_closed(claims)).where(User.id == claims["uid"])
     )).one_or_none()
@@ -81,11 +100,15 @@ async def load_admin_session(db: AsyncSession, claims: dict) -> User:
     # here would cost a bcrypt at every call.
     if not is_backoffice_admin(user.username):
         raise _refused(BACKOFFICE_FORBIDDEN, status.HTTP_403_FORBIDDEN)
+    await _ensure_not_blocked_there(db, address, ADMIN_SCOPE)
     return user
 
 
-async def load_portal_session(db: AsyncSession, claims: dict) -> tuple[User, UserProfile]:
-    """The same for the portal: a page, a picture, the chat."""
+async def load_portal_session(
+    db: AsyncSession, claims: dict, address: str | None, *, even_closed: bool = False,
+) -> tuple[User, UserProfile]:
+    """The same for the portal: a page, a picture, the chat. ``even_closed``: for what its
+    members keep during a maintenance."""
     found = (await db.execute(
         select(User, UserProfile, _is_closed(claims))
         .outerjoin(UserProfile, UserProfile.user_id == User.id)
@@ -99,6 +122,12 @@ async def load_portal_session(db: AsyncSession, claims: dict) -> tuple[User, Use
         raise _refused(PROFILE_MISSING, status.HTTP_403_FORBIDDEN)
     if not profile.account_active:
         raise _refused(ACCOUNT_DISABLED, status.HTTP_403_FORBIDDEN)
+    # The task that switches the account off may be late, or paused.
+    if is_expired(profile):
+        raise _refused(ACCOUNT_DISABLED)
+    await _ensure_not_blocked_there(db, address, PORTAL_SCOPE)
+    if not even_closed and profile.role != ROLE_ADMIN and await is_portal_closed(db):
+        raise _refused(PORTAL_CLOSED, status.HTTP_403_FORBIDDEN)
     return user, profile
 
 
@@ -153,15 +182,19 @@ def renewed(claims: dict) -> dict:
     return {**claims, "exp": int((datetime.now(UTC) + SESSION_LENGTH).timestamp())}
 
 
-async def revoke_sessions(db: AsyncSession, user: User) -> datetime:
-    """Close everything the account has open, on both sides, at a date the caller commits.
+async def revoke_sessions(
+    db: AsyncSession, user: User, scopes: Collection[str] = (ADMIN_SCOPE, PORTAL_SCOPE),
+) -> datetime:
+    """Close everything the account has open on these sides, at a date the caller commits.
     Call it before changing the account or its profile (``lock_account``)."""
     await lock_account(db, user)
     revoked_at = datetime.now(UTC)
-    user.tokens_invalidated_at = revoked_at
-    profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    if profile is not None:
-        profile.tokens_invalidated_at = revoked_at
+    if ADMIN_SCOPE in scopes:
+        user.tokens_invalidated_at = revoked_at
+    if PORTAL_SCOPE in scopes:
+        profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+        if profile is not None:
+            profile.tokens_invalidated_at = revoked_at
     return revoked_at
 
 

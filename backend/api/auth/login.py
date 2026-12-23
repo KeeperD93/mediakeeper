@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.auth import ADMIN_SCOPE, BACKOFFICE_FORBIDDEN, PORTAL_SCOPE
+from constants.auth import ADMIN_SCOPE, BACKOFFICE_FORBIDDEN, PORTAL_CLOSED, PORTAL_SCOPE
 from constants.security import (
     ACCOUNT_DISABLED,
     INVALID_CREDENTIALS,
@@ -233,13 +233,13 @@ async def portal_login(
     for scope in ("admin", "portal"):
         await ensure_not_blocked(db, client_ip, fold_account_name(portal_user.username), scope)
     # Maintenance mode locks the portal to admins: a member with valid
-    # credentials is refused at the door (already-connected members hit the
-    # holding page via the router guard). Admins still get in to manage.
+    # credentials is refused at the door (those already in get the holding
+    # page, ``get_current_profile``). Admins still get in to manage.
     if await is_maintenance_enabled(db) and not is_backoffice_admin(portal_user.username):
         logger.info("[PORTAL_LOGIN] Refused (maintenance) for user_id=%s", portal_user.id)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="maintenance",
+            detail=PORTAL_CLOSED,
         )
 
     # Only now: a sign-in refused above closes nothing.

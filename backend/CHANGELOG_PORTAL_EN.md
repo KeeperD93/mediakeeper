@@ -53,6 +53,7 @@ This section intentionally has no date so it is not shown to users.
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 - Sign-out — closes the session of this device; your other devices stay signed in.
+- Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
 ### Fixed
 - Home — the banner stays on its title for the whole trailer.

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.auth import MUST_CHANGE_PASSWORD, PORTAL_COOKIE_NAME, PORTAL_SCOPE
 from core.database import get_db
 from core.i18n import get_request_locale
+from core.proxy import get_client_ip
 from models.portal.profile import UserProfile
 from models.user import User
 from services.auth_sessions import load_portal_session, read_session
@@ -20,26 +21,41 @@ async def get_request_lang(locale: str = Depends(get_request_locale)) -> str:
     return "en" if locale == "en" else "fr"
 
 
-async def get_current_profile(
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-) -> tuple[User, UserProfile]:
-    """Returns (User, UserProfile). Refuses if missing, disabled or revoked, and
-    until a temporary password is changed.
-
-    Reads the portal-specific ``rq_token`` cookie exclusively, never the admin
-    ``mk_token``: the two auth surfaces are kept strictly separate so an admin
-    browsing the MediaKeeper UI cannot inadvertently grant themselves portal
-    permissions, and vice versa.
-    """
+async def _profile_of(request: Request, db: AsyncSession, *, even_closed: bool) -> tuple[User, UserProfile]:
     current_user, profile = await load_portal_session(
-        db, read_session(request.cookies.get(PORTAL_COOKIE_NAME), PORTAL_SCOPE),
+        db, read_session(request.cookies.get(PORTAL_COOKIE_NAME), PORTAL_SCOPE), get_client_ip(request),
+        even_closed=even_closed,
     )
     # As in the backoffice, once the session is known valid: a temporary password
     # opens nothing until it is changed.
     if current_user.must_change_password:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MUST_CHANGE_PASSWORD)
     return current_user, profile
+
+
+async def get_current_profile(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> tuple[User, UserProfile]:
+    """Returns (User, UserProfile). Refuses if missing, disabled or revoked, to a
+    member while the portal is in maintenance, and until a temporary password is
+    changed.
+
+    Reads the portal-specific ``rq_token`` cookie exclusively, never the admin
+    ``mk_token``: the two auth surfaces are kept strictly separate so an admin
+    browsing the MediaKeeper UI cannot inadvertently grant themselves portal
+    permissions, and vice versa.
+    """
+    return await _profile_of(request, db, even_closed=False)
+
+
+async def get_profile_even_closed(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> tuple[User, UserProfile]:
+    """The same during a maintenance too, for the page that asks members to wait:
+    whose account it is, and a name to choose again."""
+    return await _profile_of(request, db, even_closed=True)
 
 
 async def require_admin(

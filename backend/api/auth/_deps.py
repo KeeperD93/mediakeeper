@@ -4,12 +4,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, MUST_CHANGE_PASSWORD
 from core.database import get_db
+from core.proxy import get_client_ip
 from models.user import User
 from services.auth_sessions import load_admin_session, read_session
 
 
 async def _admin_of(request: Request, db: AsyncSession) -> User:
-    return await load_admin_session(db, read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE))
+    session = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)
+    return await load_admin_session(db, session, get_client_ip(request))
 
 
 async def get_current_user(

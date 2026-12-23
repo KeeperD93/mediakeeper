@@ -20,6 +20,7 @@ __all__ = [
     "PROFILE_MISSING",
     "BACKOFFICE_FORBIDDEN",
     "MUST_CHANGE_PASSWORD",
+    "PORTAL_CLOSED",
 ]
 
 #: Admin (backoffice) JWT cookie.
@@ -43,3 +44,5 @@ SESSION_REVOKED: Final[str] = "session_revoked"
 PROFILE_MISSING: Final[str] = "profile_missing"
 BACKOFFICE_FORBIDDEN: Final[str] = "backoffice_forbidden"
 MUST_CHANGE_PASSWORD: Final[str] = "must_change_password"  # noqa: S105 -- refusal code, not a credential value
+#: The portal is in maintenance, for its members: the interface shows them the waiting page.
+PORTAL_CLOSED: Final[str] = "maintenance"
