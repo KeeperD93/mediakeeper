@@ -1,6 +1,7 @@
-"""An administrator keeps their sign-in name while a colleague turns them into a member:
-whichever goes first, no member is left under it."""
+"""An administrator keeps their name while a colleague turns them into a member, or resets
+it: whichever goes first, no member is left under a sign-in name, no reset is undone."""
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
 from fastapi import HTTPException
@@ -46,6 +47,17 @@ async def test_a_name_kept_since_the_page_was_read_is_taken_back_with_the_role(d
     await db_session.refresh(profile)
     assert profile.display_name_must_set is True
     assert (profile.display_name_key, profile.display_name_skeleton) == (None, None)  # Free for anybody.
+
+
+async def test_a_name_reset_since_the_page_was_read_is_still_refused(db_session):
+    _, profile = await make_portal_user(db_session, username="olivia", display_name="Chief", role="admin")
+    await _change_beside(
+        db_session, profile, display_name_must_set=True, display_name_changed_at=datetime.now(UTC),
+    )
+
+    with pytest.raises(HTTPException) as refused:
+        await update_profile(db_session, profile, {"display_name": "Chief"})
+    assert (refused.value.status_code, refused.value.detail) == (409, "display_name_previous")
 
 
 @needs_postgres
