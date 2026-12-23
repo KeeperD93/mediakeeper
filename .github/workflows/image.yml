@@ -136,7 +136,9 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
       - name: Judge the scan
-        run: sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" "$TAG"
+        run: |
+          tag="${TAG:-$(sh .github/scripts/version-to-come.sh version)}"
+          sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" "$tag"
         env:
           OUTCOME: ${{ steps.scan.outcome }}
           TAG: ${{ inputs.tag }}

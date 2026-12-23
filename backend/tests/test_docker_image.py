@@ -1,11 +1,13 @@
 """The image is built from fixed parts: a rebuild of the same commit gives the same application."""
 import os
 import re
+import shutil
 from pathlib import Path
 
 import pytest
 import yaml
 
+from api.changelog import APP_VERSION
 from tests._git_sandbox import git, run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -113,9 +115,44 @@ def test_the_scan_is_judged_whatever_it_gives():
     scan, judge = build[at], build[at + 1]
     assert (scan["continue-on-error"], scan["with"]["exit-code"]) == (True, "1")
     assert scan["with"]["output"] == "${{ runner.temp }}/scan.txt"
-    assert judge["run"] == 'sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" "$TAG"'
     assert judge["env"] == {"OUTCOME": "${{ steps.scan.outcome }}", "TAG": "${{ inputs.tag }}"}
     assert "if" not in judge
+
+
+@pytest.mark.parametrize(("version", "tag", "answers", "code", "told"), [
+    ("1.2.3", "", True, 0, "::warning::A critical or high vulnerability of the image has a fix"),
+    ("1.2.4", "", True, 1, "v1.2.4 cannot be published."),  # Its pull request, or "main" before its tag.
+    ("1.2.3", "v1.2.2", True, 1, "v1.2.2 cannot be published."),  # A release, whatever "main" is at.
+    ("1.2.3", "", False, 1, "GitHub does not tell"),
+    (None, "", True, 1, "No version"),
+])
+def test_a_vulnerable_version_is_stopped_before_its_tag(tmp_path, version, tag, answers, code, told):
+    """The very step of the workflow, in a clone of a repository where only v1.2.3 has its tag."""
+    source, clone = tmp_path / "source", tmp_path / "clone"
+    shutil.copytree(SCRIPTS, source / ".github" / "scripts")
+    git(source, "init", "--quiet", "--initial-branch=main")
+    git(source, "add", ".")
+    git(source, "commit", "--quiet", "--message=base")
+    git(source, "tag", "v1.2.3")
+    git(tmp_path, "clone", "--quiet", source.as_uri(), "clone")
+    if not answers:
+        git(clone, "remote", "set-url", "origin", (tmp_path / "nowhere").as_uri())
+    held = clone / "version" / "backend" / "api" / "changelog.py"
+    held.parent.mkdir(parents=True)
+    held.write_text(f'APP_VERSION = "{version}"\n' if version else "", encoding="utf-8")
+    (tmp_path / "scan.txt").write_text("Total: 1\n", encoding="utf-8")
+
+    [step] = [step["run"] for step in _steps("image.yml", "build") if "judge-scan.sh" in step.get("run", "")]
+    (tmp_path / "step.sh").write_text(f"set -e\n{step}\n", encoding="utf-8", newline="\n")
+    result = run_script(clone, tmp_path / "step.sh", OUTCOME="failure", TAG=tag, RUNNER_TEMP=tmp_path.as_posix())
+    assert (result.returncode, told in result.stdout + result.stderr) == (code, True), result.stdout + result.stderr
+
+
+def test_the_version_to_come_is_read_where_the_application_reads_it(tmp_path):
+    git(tmp_path, "init", "--quiet", "--bare", "origin.git")
+    git(tmp_path, "clone", "--quiet", "origin.git", "clone")
+    result = run_script(tmp_path / "clone", SCRIPTS / "version-to-come.sh", REPO_ROOT.as_posix())
+    assert result.stdout == f"v{APP_VERSION}\n", result.stderr
 
 
 @pytest.fixture

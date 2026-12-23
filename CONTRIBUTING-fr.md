@@ -323,7 +323,7 @@ Les releases sont taggées depuis `main` en CLI ; seul le mainteneur les déclen
    - `APP_VERSION` dans [`backend/api/changelog.py`](backend/api/changelog.py)
    - `PORTAL_VERSION` dans [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` dans [`frontend/package.json`](frontend/package.json)
-2. Une fois cette PR mergée, le mainteneur crée un tag `v*` signé en local et pousse uniquement ce tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
+2. L'analyse de l'image bloque cette PR, puis `main` jusqu'au tag : un tag ne bouge plus, une version refusée après lui perdrait son numéro. Une fois la PR mergée et les contrôles de `main` verts, le mainteneur crée un tag `v*` signé en local et pousse uniquement ce tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
 3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) construit une image pour `linux/amd64` et une pour `linux/arm64`, leur fait passer les contrôles de `image.yml` et les analyse. Il publie ensuite ces images-là sur GHCR, sans les reconstruire, et crée la GitHub Release correspondante avec un body extrait des changelogs EN. Rien n'est mis en ligne si un contrôle échoue, si une faille critique ou haute a un correctif, ou si l'analyse n'a pas pu se faire. Après une correction du workflow, il peut être lancé à la main depuis `main`, avec le numéro de la version : il construit le tag, et refuse une version déjà publiée.
 4. Une image déjà en ligne peut être analysée de nouveau à tout moment, à la main (`image-scan.yml`). Une faille qui a désormais un correctif ouvre une alerte dans **Security → Code scanning** : reconstruire avec des images de base à jour, et publier.
 

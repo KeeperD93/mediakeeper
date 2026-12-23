@@ -323,7 +323,7 @@ Releases are tagged from `main` via the CLI; the maintainer is the only person w
    - `APP_VERSION` in [`backend/api/changelog.py`](backend/api/changelog.py)
    - `PORTAL_VERSION` in [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` in [`frontend/package.json`](frontend/package.json)
-2. Once that PR is merged, the maintainer creates a signed `v*` tag locally and pushes only that tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
+2. The scan of its image stops that PR, then `main` until the tag: a tag never moves, so a version refused after it would lose its number. Once the PR is merged and the checks of `main` are green, the maintainer creates a signed `v*` tag locally and pushes only that tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
 3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds an image for `linux/amd64` and one for `linux/arm64`, runs the checks of `image.yml` on both and scans them. It then publishes those very images to GHCR, without building them again, and creates the matching GitHub Release with a body extracted from the EN changelogs. Nothing goes online if a check fails, if a critical or high vulnerability has a fix, or if the scan could not run. After a fix to the workflow, it can be run by hand from `main` with the number of the version: it builds the tag, and refuses a version that is already published.
 4. An image already online can be scanned again at any time, by hand (`image-scan.yml`). A vulnerability that now has a fix opens an alert under **Security → Code scanning**: rebuild with up-to-date base images, and release.
 
