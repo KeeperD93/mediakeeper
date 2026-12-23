@@ -1,0 +1,189 @@
+"""Which title an id designates, when a title came, and the number that tells it elsewhere: what a
+media server installed again, a file replaced or a title index a few hours late must not blur."""
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import delete
+
+from core.datetimes import to_utc
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from services.stats_aggregator.libraries import _listing
+from tests._library_inventory_helpers import (
+    HOUR,
+    SECOND,
+    START,
+    MediaServer,
+    episode,
+    film,
+    read,
+    titles,
+)
+
+
+async def _index(db, **names: str) -> None:
+    """What the title index knows: the numbers go 100, 101, 102 in the order given."""
+    await db.execute(delete(EmbyTmdbIndex))
+    for number, (item_id, name) in enumerate(names.items(), start=100):
+        media_type = "movie" if item_id.startswith("f") else "tv"
+        db.add(EmbyTmdbIndex(emby_item_id=item_id, tmdb_id=number, media_type=media_type, title=name))
+    await db.commit()
+
+
+async def test_an_id_given_to_another_film_leaves_the_first_one_asked_for(db_session):
+    server = MediaServer(films=[film(1), film(2)])
+    at = await read(db_session, server)
+
+    # Installed again: a first film is read, under the id of another.
+    server.titles["films"] = [film(2, Id="f1")]
+    at = await read(db_session, server, at)
+    assert [(title.name, title.item_id, title.missed_readings) for title in await titles(db_session)] == [
+        ("Test Movie 1", None, 0), ("Test Movie 2", "f2", 1), ("Test Movie 2", "f1", 0),
+    ]
+
+    await read(db_session, server, at)
+    assert [title.missed_readings for title in await titles(db_session)] == [1, 2, 0]
+
+
+async def test_two_episodes_of_one_title_and_one_length_are_two(db_session):
+    """« Episode 5 » is that of every series, and among thousands some last the same."""
+    same = {"Name": "Episode 5", "RunTimeTicks": 1400 * SECOND}
+    server = MediaServer(series=[episode(5, Id="1", **same), episode(6, Id="2")])
+    at = await read(db_session, server)
+
+    server.titles["series"] = [
+        episode(5, season=2, Id="1", **same), episode(5, series="s2", Id="2", Name="Story 1 6", RunTimeTicks=9 * SECOND),
+    ]
+    await read(db_session, server, at)
+
+    asked = {(title.series_key, title.season_number, title.episode_number, title.item_id) for title in await titles(db_session)}
+    assert asked == {("testseriess1", 1, 5, None), ("testseriess1", 1, 6, None), ("testseriess1", 2, 5, "1"), ("testseriess2", 1, 5, "2")}
+
+
+@pytest.mark.parametrize(("change", "now"), [
+    # The series renamed: its episodes last what they did.
+    ({"SeriesName": "A New Name"}, ("anewname", "Story 1 1", 1357 * SECOND)),
+    # A better copy, under a better title, at the same place.
+    ({"Name": "The Real Title", "RunTimeTicks": 9 * SECOND}, ("testseriess1", "The Real Title", 9 * SECOND)),
+])
+async def test_an_episode_renamed_or_replaced_in_place_is_still_the_same(db_session, change, now):
+    server = MediaServer(series=[episode(1)])
+    at = await read(db_session, server)
+    row_id = (await titles(db_session))[0].id
+
+    server.titles["series"] = [episode(1, **change)]
+    await read(db_session, server, at)
+
+    [title] = await titles(db_session)
+    assert (title.id, title.item_id) == (row_id, "s1-1-1")
+    assert (title.series_key, title.name, title.runtime_ticks) == now
+
+
+async def test_an_episode_without_a_number_is_told_by_its_title(db_session):
+    server = MediaServer(series=[episode(1, IndexNumber=None, Name="Making of")])
+    at = await read(db_session, server)
+
+    server.titles["series"] = [episode(1, IndexNumber=None, Name="Bloopers")]
+    await read(db_session, server, at)
+
+    assert [(title.name, title.item_id) for title in await titles(db_session)] == [("Bloopers", "s1-1-1"), ("Making of", None)]
+
+
+async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session):
+    server = MediaServer(films=[film(1, Name="test.movie.1.1080p", RunTimeTicks=None)])
+    at = await read(db_session, server)
+
+    server.titles["films"] = [film(1)]
+    await read(db_session, server, at)
+
+    assert [title.name for title in await titles(db_session)] == ["Test Movie 1"]
+
+
+async def test_an_episode_comes_when_it_is_first_seen_and_not_before(db_session):
+    server = MediaServer(series=[episode(1)], films=[film(1)])
+    await read(db_session, server)
+
+    server.titles["series"].append(episode(2))
+    server.titles["films"].append(film(2))
+    await read(db_session, server, START + timedelta(days=3))
+    await read(db_session, server, START + timedelta(days=4))
+
+    came = {title.name: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert came == {"Story 1 1": None, "Story 1 2": START + timedelta(days=3), "Test Movie 1": None, "Test Movie 2": None}
+
+
+async def test_a_first_reading_cut_short_dates_nothing(db_session, monkeypatch):
+    """What the next one brings was there all along."""
+    monkeypatch.setattr(_listing, "_PAGE_SIZE", 2)
+    server = MediaServer(series=[episode(1), episode(2), episode(3)])
+    server.refuses = lambda params: params.get("StartIndex") == 2
+    at = await read(db_session, server)
+    assert len(await titles(db_session)) == 2
+
+    server.refuses = lambda params: False
+    await read(db_session, server, at)
+
+    assert [title.arrived_at for title in await titles(db_session)] == [None, None, None]
+
+
+async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_session):
+    server = MediaServer(series=[episode(1), episode(2)])
+    at = await read(db_session, server)
+    server.titles["series"].append(episode(3))
+    came = at
+    at = await read(db_session, server, at)
+
+    server.titles["series"] = [episode(1, Id="better"), episode(2), episode(3, Id="better too")]
+    at = await read(db_session, server, at)
+    # One that the media server reads little by little.
+    again = [episode(number, series="s9", SeriesName="Test Series S1") for number in (3, 1)]
+    server.titles["again"], server.types["again"] = again[:1], "tvshows"
+    at = await read(db_session, server, at)
+    server.titles["again"] = again
+    await read(db_session, server, at)
+
+    arrivals = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert arrivals == {
+        "s1-1-1": None, "better": None, "s1-1-2": None, "s9-1-1": None,
+        "s1-1-3": came, "better too": came, "s9-1-3": came,
+    }
+
+
+async def test_an_episode_read_with_a_clock_years_behind_did_not_come_then(db_session):
+    server = MediaServer(series=[episode(1)])
+    await read(db_session, server)
+
+    server.titles["series"].append(episode(2))
+    await read(db_session, server, datetime(2000, 1, 1, tzinfo=UTC))
+
+    assert to_utc((await titles(db_session, episode_number=2))[0].arrived_at) == START
+
+
+async def test_the_number_of_a_title_outlives_the_index_that_gave_it(db_session):
+    server = MediaServer(films=[film(1)], series=[episode(1)])
+    await _index(db_session, f1="Test-Movie 1", s1="Test Series S1")
+    at = await read(db_session, server)
+    assert [title.tmdb_id for title in await titles(db_session)] == [101, 100]
+
+    # The disk is gone, and the index forgets both within two hours.
+    server.titles = {"films": [], "series": []}
+    await _index(db_session)
+    at = await read(db_session, server, at)
+    assert [title.tmdb_id for title in await titles(db_session)] == [101, 100]
+
+    server.titles = {"films": [film(1)], "series": [episode(1)]}
+    at = await read(db_session, server, at)
+    assert [title.tmdb_id for title in await titles(db_session)] == [101, 100]
+
+    await _index(db_session, s1="Test Series S1", f1="Test Movie 1")  # Identified again, the other way round.
+    await read(db_session, server, at)
+    assert [title.tmdb_id for title in await titles(db_session)] == [100, 101]
+
+
+async def test_the_index_is_not_believed_under_another_name(db_session):
+    """An id given to a film nothing identifies: the index goes on naming the one before."""
+    await _index(db_session, f1="Test Movie 1", s1="Another Series")
+    server = MediaServer(films=[film(2, Id="f1")], series=[episode(1)])
+
+    await read(db_session, server, START + HOUR)
+
+    assert {title.tmdb_id for title in await titles(db_session)} == {None}

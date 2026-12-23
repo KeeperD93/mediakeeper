@@ -1,13 +1,19 @@
 """Emby scan to refresh the `library_cache` cache (called periodically)."""
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
+from core.database import insert_into, release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import LibraryCache
 from services.settings import get_active_media_source
+
+from ._inventory import Reading, forget_titles, list_titles, start_reading
+from ._listing import Listing, MediaServer, fetch_counts, fetch_listing
+from ._repair import repair_library_names
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -15,7 +21,7 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 async def refresh_library_cache(db: AsyncSession):
     """
     Called every hour from main.py.
-    Emby scan to refresh the library_cache table.
+    Emby scan to refresh the library_cache table, and the titles of each library.
     """
     source = await get_active_media_source(db)
     if not source or source.get("source") not in ("emby", "jellyfin"):
@@ -26,147 +32,87 @@ async def refresh_library_cache(db: AsyncSession):
     if not url or not api_key:
         return
 
-    headers = {"X-Emby-Token": api_key}
-    now = datetime.now(timezone.utc)
-
+    server = MediaServer(get_internal_client(), url, {"X-Emby-Token": api_key})
     try:
-        client = get_internal_client()
-
-        res = await client.get(
-            f"{url}/Library/VirtualFolders",
-            headers=headers, timeout=15.0
-        )
+        # The answers can take minutes: they are awaited without a connection of the pool.
+        await release_connection(db)
+        res = await server.client.get(f"{url}/Library/VirtualFolders", headers=server.headers, timeout=15.0)
         if res.status_code != 200:
             logger.warning("refresh_library_cache: unable to list libraries")
             return
 
-        libraries = res.json()
-        seen_ids = set()
-
-        for lib in libraries:
-            lib_id = lib.get("ItemId", "")
-            lib_name = lib.get("Name", "")
-            lib_type = lib.get("CollectionType", "unknown")
-            if not lib_id:
-                continue
-
-            seen_ids.add(lib_id)
-
-            total_items, counts = await _fetch_counts(client, url, headers, lib_id)
-            lib_size_bytes, lib_runtime_ticks = await _fetch_size_and_runtime(
-                client, url, headers, lib_id, lib_name
-            )
-
-            existing = await db.execute(
-                select(LibraryCache).where(LibraryCache.lib_id == lib_id)
-            )
-            row = existing.scalar_one_or_none()
-            if row:
-                row.name = lib_name
-                row.collection_type = lib_type
-                row.total_items = total_items
-                row.count_movies = counts.get("Movie", 0)
-                row.count_series = counts.get("Series", 0)
-                row.count_seasons = counts.get("Season", 0)
-                row.count_episodes = counts.get("Episode", 0)
-                row.size_bytes = lib_size_bytes
-                row.runtime_ticks = lib_runtime_ticks
-                row.updated_at = now
-            else:
-                row = LibraryCache(
-                    lib_id=lib_id, name=lib_name, collection_type=lib_type,
-                    total_items=total_items,
-                    count_movies=counts.get("Movie", 0),
-                    count_series=counts.get("Series", 0),
-                    count_seasons=counts.get("Season", 0),
-                    count_episodes=counts.get("Episode", 0),
-                    size_bytes=lib_size_bytes,
-                    runtime_ticks=lib_runtime_ticks,
-                    updated_at=now,
-                )
-                db.add(row)
-
-        if seen_ids:
-            old = await db.execute(
-                select(LibraryCache).where(LibraryCache.lib_id.notin_(seen_ids))
-            )
-            for row in old.scalars().all():
-                await db.delete(row)
-
+        libraries = {library["ItemId"]: library for library in res.json() if library.get("ItemId")}
+        reading = await start_reading(db, datetime.now(UTC))
+        if libraries:
+            await _keep_libraries(db, libraries)
+        for lib_id in libraries:
+            await _refresh_library(db, server, lib_id, reading)
+        if libraries:
+            await forget_titles(db, libraries, reading)
         await db.commit()
-        logger.info("Library cache refreshed: %s libraries", len(seen_ids))
+        logger.info("Library cache refreshed: %s libraries", len(libraries))
 
         # Heal playback rows still on a sub-folder/slug library name (e.g. a
         # session whose Emby payload lacked LibraryName). Idempotent — only
         # suspect rows are re-resolved, so steady state / fresh installs no-op.
-        from ._repair import repair_library_names
         await repair_library_names(db)
 
     except Exception as e:
+        # The passes that follow use the same session.
+        await db.rollback()
         logger.error("Error refresh_library_cache: %s", e)
 
 
-async def _fetch_counts(client, url, headers, lib_id) -> tuple[int, dict]:
-    total_items = 0
-    count_res = await client.get(
-        f"{url}/Items",
-        params={
-            "ParentId": lib_id, "Recursive": "true",
-            "IncludeItemTypes": "Movie,Episode,Series,Season",
-            "Limit": 0, "EnableTotalRecordCount": "true",
-        },
-        headers=headers, timeout=15.0
+async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
+    """The libraries there are, before any is read: one that cannot be is known to exist."""
+    upsert = insert_into(db, LibraryCache)
+    await db.execute(
+        upsert.on_conflict_do_update(
+            index_elements=["lib_id"],
+            set_={"name": upsert.excluded.name, "collection_type": upsert.excluded.collection_type},
+        ),
+        [
+            {"lib_id": lib_id, "name": library.get("Name") or "", "collection_type": library.get("CollectionType", "unknown")}
+            for lib_id, library in sorted(libraries.items())
+        ],
     )
-    if count_res.status_code == 200:
-        total_items = count_res.json().get("TotalRecordCount", 0)
-
-    counts = {}
-    for item_type in ["Movie", "Series", "Season", "Episode"]:
-        type_res = await client.get(
-            f"{url}/Items",
-            params={
-                "ParentId": lib_id, "Recursive": "true",
-                "IncludeItemTypes": item_type,
-                "Limit": 0, "EnableTotalRecordCount": "true",
-            },
-            headers=headers, timeout=10.0
-        )
-        if type_res.status_code == 200:
-            counts[item_type] = type_res.json().get("TotalRecordCount", 0)
-    return total_items, counts
+    await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.not_in(libraries)))
+    await db.commit()
 
 
-async def _fetch_size_and_runtime(client, url, headers, lib_id, lib_name) -> tuple[int, int]:
-    lib_size_bytes = 0
-    lib_runtime_ticks = 0
+async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, reading: Reading) -> None:
+    """One library, whatever happens to the others. It keeps what was known of it when the media
+    server does not answer."""
     try:
-        start_index = 0
-        page_size = 2000
-        while True:
-            size_batch = await client.get(
-                f"{url}/Items",
-                params={
-                    "ParentId": lib_id, "Recursive": "true",
-                    "IncludeItemTypes": "Movie,Episode",
-                    "Fields": "MediaSources,RunTimeTicks",
-                    "Limit": page_size,
-                    "StartIndex": start_index,
-                    "EnableTotalRecordCount": "true",
-                },
-                headers=headers, timeout=60.0
+        counts = await fetch_counts(server, lib_id)
+        listing = await fetch_listing(server, lib_id)
+        # Locked until the commit: a page opened during the pass can start another.
+        row = (await db.scalars(
+            select(LibraryCache).where(LibraryCache.lib_id == lib_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )).one()
+        _store_figures(row, counts, listing, reading)
+        if row.collection_type in LISTED_COLLECTION_TYPES:
+            await list_titles(db, row, listing, reading)
+            logger.log(
+                logging.INFO if listing.complete else logging.WARNING, "[LIBRARIES] %s: %s titles, %s",
+                row.name, len(listing.titles), "complete" if listing.complete else "incomplete",
             )
-            if size_batch.status_code != 200:
-                break
-            data = size_batch.json()
-            items = data.get("Items", [])
-            for item in items:
-                for src in item.get("MediaSources", []):
-                    lib_size_bytes += src.get("Size", 0) or 0
-                lib_runtime_ticks += item.get("RunTimeTicks", 0) or 0
-            total_count = data.get("TotalRecordCount", 0)
-            start_index += page_size
-            if start_index >= total_count or not items:
-                break
-    except Exception as e:
-        logger.warning("Error calcul size %s: %s", lib_name, e)
-    return lib_size_bytes, lib_runtime_ticks
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.warning("[LIBRARIES] library %s not refreshed, it keeps what was known", lib_id, exc_info=True)
+
+
+def _store_figures(row: LibraryCache, counts: dict[str, int], listing: Listing, reading: Reading) -> None:
+    if listing.answered:
+        row.size_bytes, row.runtime_ticks, row.updated_at = listing.size_bytes, listing.runtime_ticks, reading.now
+    if row.complete_readings is None and listing.answered:
+        # Known before its titles were listed. Holding at least as many as it was said to, it misses
+        # no disk and is judged at once. With fewer, it is trusted no sooner than a new one.
+        expected = (row.count_movies or 0) + (row.count_episodes or 0)
+        row.complete_readings = SETTLED_READINGS if 0 < expected <= len(listing.ids) else 0
+    # Until then, the counts of before are all that tells a disk is missing.
+    if row.complete_readings is not None:
+        for column, count in counts.items():
+            setattr(row, column, count)

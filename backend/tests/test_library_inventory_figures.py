@@ -1,0 +1,206 @@
+"""The figures of a library when the media server refuses, and when its list can be trusted."""
+from datetime import UTC, datetime
+from unittest.mock import patch
+
+import httpx
+import pytest
+from sqlalchemy import insert
+
+from constants.libraries import SETTLED_READINGS
+from core.datetimes import to_utc
+from models.playback_stats import LibraryCache
+from services.stats_aggregator.libraries import _listing
+from tests._library_inventory_helpers import (
+    HOUR,
+    REFRESH,
+    START,
+    MediaServer,
+    episode,
+    film,
+    library,
+    pages,
+    read,
+    titles,
+)
+
+
+@pytest.fixture(autouse=True)
+def two_titles_a_page(monkeypatch):
+    monkeypatch.setattr(_listing, "_PAGE_SIZE", 2)
+
+
+async def _known_before(db, library_id: str = "films", **counts: int) -> None:
+    """A library as the version before left it: a figure per type, and no reading of its titles."""
+    await db.execute(insert(LibraryCache.__table__).values(
+        lib_id=library_id, name=library_id, collection_type="movies", complete_readings=None, **counts,
+    ))
+    await db.commit()
+
+
+def _figures(row: LibraryCache) -> tuple:
+    return row.total_items, row.count_movies, row.count_episodes, row.size_bytes, row.runtime_ticks
+
+
+async def test_a_refusal_leaves_the_figures_as_they_were(db_session):
+    server = MediaServer(films=[film(n) for n in range(5)])
+    at = await read(db_session, server)
+    before = _figures(await library(db_session, "films"))
+    assert before[:4] == (5, 5, 0, 50)
+
+    server.titles["films"].append(film(5))
+    server.refuses = lambda params: True
+    at = await read(db_session, server, at)
+    row = await library(db_session, "films")
+    assert _figures(row) == before
+    assert to_utc(row.updated_at) == START
+
+    # One page out of three, then one count out of five.
+    server.refuses = lambda params: params.get("StartIndex") == 2
+    at = await read(db_session, server, at)
+    assert _figures(await library(db_session, "films")) == (6, 6, 0, *before[3:])
+    server.refuses = lambda params: params["IncludeItemTypes"] == "Movie"
+    server.titles["films"].append(film(6))
+    await read(db_session, server, at)
+    assert _figures(await library(db_session, "films"))[:4] == (7, 6, 0, 70)
+
+
+async def test_a_library_that_fails_costs_the_others_nothing(db_session, caplog):
+    server = MediaServer(films=[film(1)], series=[episode(1)], shows=[episode(1, series="s2")])
+    at = await read(db_session, server)
+
+    def fails(params):
+        if params["ParentId"] == "series":
+            raise httpx.ReadTimeout("too slow")
+        return False
+    server.refuses = fails
+    for library_id in server.titles:
+        server.titles[library_id].append(film(9) if library_id == "films" else episode(2, series=library_id))
+    await read(db_session, server, at)
+
+    listed = {library_id: len(await titles(db_session, library_id=library_id)) for library_id in server.titles}
+    assert listed == {"films": 2, "series": 1, "shows": 2}
+    assert (await library(db_session, "series")).count_episodes == 1
+    assert "library series not refreshed" in caplog.text
+
+
+async def test_a_library_that_cannot_be_read_is_known_to_exist(db_session):
+    """Whoever wants every library has to be told of that one."""
+    server = MediaServer(films=[film(1)])
+    server.refuses = lambda params: True
+
+    await read(db_session, server)
+
+    row = await library(db_session, "films")
+    assert (row.name, row.collection_type, row.listed_at, row.complete_readings) == ("films", "movies", None, 0)
+
+
+async def test_a_library_removed_leaves_the_figures(db_session):
+    server = MediaServer(films=[film(1)], old=[film(2)])
+    at = await read(db_session, server)
+
+    del server.titles["old"]
+    await read(db_session, server, at)
+
+    assert await library(db_session, "old") is None
+    assert await library(db_session, "films")
+
+
+async def test_no_library_at_all_takes_nothing_away(db_session):
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+
+    await read(db_session, MediaServer(), at)
+
+    assert await library(db_session, "films")
+    assert [title.missed_readings for title in await titles(db_session)] == [0]
+
+
+async def test_the_media_server_is_awaited_without_a_connection(db_session):
+    server = MediaServer(films=[film(1)], series=[episode(1)])
+    held = []
+    ask = server.get
+
+    async def watched(*args, **kwargs):
+        held.append(db_session.in_transaction())
+        return await ask(*args, **kwargs)
+    server.get = watched
+
+    await titles(db_session)  # The caller had read something.
+    await read(db_session, server)
+
+    assert held == [False] * 13  # The libraries, then five counts and a page for each.
+
+
+async def test_a_new_library_is_trusted_after_seven_days_of_readings(db_session):
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server, times=SETTLED_READINGS - 1)
+    assert (await library(db_session, "films")).complete_readings == SETTLED_READINGS - 1
+
+    server.refuses = pages
+    at = await read(db_session, server, at)
+    assert (await library(db_session, "films")).complete_readings == SETTLED_READINGS - 1
+
+    server.refuses = lambda params: False
+    await read(db_session, server, at)
+    assert (await library(db_session, "films")).complete_readings == SETTLED_READINGS
+
+
+@pytest.mark.parametrize(("known", "held", "trusted"), [
+    ({"count_movies": 3}, 3, True),
+    ({"count_movies": 2, "count_episodes": 1}, 4, True),
+    ({"count_movies": 4}, 3, False),  # A disk is missing.
+    ({"count_movies": 0, "count_episodes": 0}, 3, False),  # Refused, or never counted: that proves nothing.
+])
+async def test_a_library_known_before_the_update_is_trusted_at_once_when_nothing_is_missing(db_session, known, held, trusted):
+    await _known_before(db_session, **known)
+
+    await read(db_session, MediaServer(films=[film(n) for n in range(held)]))
+
+    row = await library(db_session, "films")
+    assert row.complete_readings == (SETTLED_READINGS + 1 if trusted else 1)
+    assert row.count_movies == held
+
+
+async def test_the_count_of_before_waits_for_a_reading_to_compare(db_session):
+    """The pages are refused while a disk is missing: the lower count would then pass for the whole."""
+    await _known_before(db_session, count_movies=5)
+    server = MediaServer(films=[film(n) for n in range(3)])
+    server.refuses = pages
+
+    at = await read(db_session, server)
+    row = await library(db_session, "films")
+    assert (row.count_movies, row.complete_readings) == (5, None)
+
+    server.refuses = lambda params: False
+    await read(db_session, server, at)
+    row = await library(db_session, "films")
+    assert (row.count_movies, row.complete_readings) == (3, 1)
+
+
+async def test_a_new_library_is_no_older_for_having_failed_at_first(db_session):
+    """Its count alone was kept, and the media server went on reading it meanwhile."""
+    server = MediaServer(films=[film(1)])
+    server.refuses = pages
+    at = await read(db_session, server)
+
+    server.refuses = lambda params: False
+    server.titles["films"].append(film(2))
+    await read(db_session, server, at)
+
+    assert (await library(db_session, "films")).complete_readings == 1
+
+
+async def test_the_pass_goes_on_after_an_error(db_session, caplog):
+    """The next ones use the same session: nothing is left half done in it."""
+    server = MediaServer(films=[film(1)])
+
+    async def fails(db, _now):
+        await titles(db)
+        raise RuntimeError("no database")
+    with patch(f"{REFRESH}.start_reading", fails):
+        await read(db_session, server)
+    assert "Error refresh_library_cache" in caplog.text
+    assert not db_session.in_transaction()
+
+    await read(db_session, server, datetime(2026, 6, 1, 13, tzinfo=UTC) + HOUR)
+    assert await library(db_session, "films")

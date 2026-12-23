@@ -1,0 +1,39 @@
+from sqlalchemy import BigInteger, Column, DateTime, Integer, String, UniqueConstraint
+
+from models.base import Base
+
+
+class LibraryTitle(Base):
+    """A film or an episode a library holds, or held less than seven days ago.
+
+    Only what the media server and the title index say of it. Whether two of them are one work
+    is for whoever judges to tell.
+    """
+    __tablename__ = "library_titles"
+    __table_args__ = (UniqueConstraint("library_id", "item_id", name="uq_library_titles_library_item"),)
+
+    id                  = Column(Integer, primary_key=True)
+    library_id          = Column(String(100), nullable=False)
+    # Empty once the media server, installed again, has given that id to another title.
+    item_id             = Column(String(100), nullable=True)
+    item_type           = Column(String(20), nullable=False)
+    name                = Column(String(500), nullable=False)
+
+    # The series of an episode: its id, and its name as ``title_evidence.plain`` reads it.
+    series_id           = Column(String(100), nullable=True, index=True)
+    series_key          = Column(String(500), nullable=True, index=True)
+    season_number       = Column(Integer, nullable=True)
+    episode_number      = Column(Integer, nullable=True)
+    # A file can hold several episodes in a row: the last of them.
+    last_episode_number = Column(Integer, nullable=True)
+
+    runtime_ticks       = Column(BigInteger, nullable=True)
+    # Of the film, or of the series. Kept from the title index, which forgets a title within hours.
+    tmdb_id             = Column(Integer, nullable=True, index=True)
+
+    # An episode only: when it came out, and when it came here. No arrival: it was there when the
+    # library was first read.
+    released_at         = Column(DateTime(timezone=True), nullable=True)
+    arrived_at          = Column(DateTime(timezone=True), nullable=True)
+    # Complete readings of the library in a row that did not show it: 0 while it is there.
+    missed_readings     = Column(Integer, nullable=False, default=0)

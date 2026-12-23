@@ -1,0 +1,114 @@
+"""What the media server says of a library: how much it holds, then each of its titles."""
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from functools import lru_cache
+from typing import NamedTuple
+
+import httpx
+
+from services.stats_collector._measure import parse_emby_date
+from services.title_evidence import plain
+
+EPISODE = "Episode"
+
+# What each column of ``library_cache`` counts.
+_COUNTED = {
+    "total_items": "Movie,Episode,Series,Season", "count_movies": "Movie", "count_series": "Series",
+    "count_seasons": "Season", "count_episodes": EPISODE,
+}
+_PAGE_SIZE = 2000
+# The columns hold no more.
+_NAME_LENGTH = 500
+# Asked again for each episode of a series.
+_plain = lru_cache(maxsize=4096)(plain)
+
+
+@dataclass(frozen=True)
+class MediaServer:
+    client: httpx.AsyncClient
+    url: str
+    headers: Mapping[str, str]
+
+    async def items(self, timeout: float, **params: str | int) -> dict | None:
+        """``None`` when it refuses, which says nothing of what the library holds."""
+        answer = await self.client.get(
+            f"{self.url}/Items", params={"Recursive": "true", "EnableTotalRecordCount": "true", **params},
+            headers=self.headers, timeout=timeout,
+        )
+        return answer.json() if answer.status_code == 200 else None
+
+
+class Listed(NamedTuple):
+    """One title, under the names of ``LibraryTitle``."""
+
+    item_type: str
+    name: str
+    series_id: str | None
+    series_key: str | None
+    season_number: int | None
+    episode_number: int | None
+    last_episode_number: int | None
+    runtime_ticks: int | None
+    released_at: datetime | None
+
+    @classmethod
+    def of(cls, item: Mapping) -> "Listed":
+        name = (item.get("Name") or "")[:_NAME_LENGTH]
+        runtime = item.get("RunTimeTicks") or None
+        if item.get("Type") != EPISODE:
+            return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None)
+        return cls(
+            EPISODE, name, item.get("SeriesId"), _plain(item.get("SeriesName"))[:_NAME_LENGTH] or None,
+            item.get("ParentIndexNumber"), item.get("IndexNumber"), item.get("IndexNumberEnd"), runtime,
+            parse_emby_date(item.get("PremiereDate")) or parse_emby_date(item.get("DateCreated")),
+        )
+
+
+@dataclass
+class Listing:
+    """The titles of a library by their id, as far as the media server gave them."""
+
+    titles: dict[str, Listed] = field(default_factory=dict)
+    # An episode its catalogue announces and no file holds is listed as well, but is no title.
+    ids: set[str] = field(default_factory=set)
+    size_bytes: int = 0
+    runtime_ticks: int = 0
+    # Every page came.
+    answered: bool = False
+    # They agree: nothing came or went between two pages, and no title was left out.
+    complete: bool = False
+
+
+async def fetch_counts(server: MediaServer, library_id: str) -> dict[str, int]:
+    """By column, without those the media server refused to give."""
+    counts = {}
+    for column, kinds in _COUNTED.items():
+        answer = await server.items(15.0, ParentId=library_id, IncludeItemTypes=kinds, Limit=0)
+        if answer is not None and "TotalRecordCount" in answer:
+            counts[column] = answer["TotalRecordCount"]
+    return counts
+
+
+async def fetch_listing(server: MediaServer, library_id: str) -> Listing:
+    listing, totals, start = Listing(), set(), 0
+    while True:
+        page = await server.items(
+            60.0, ParentId=library_id, IncludeItemTypes="Movie,Episode", Limit=_PAGE_SIZE, StartIndex=start,
+            Fields="MediaSources,RunTimeTicks,LocationType,PremiereDate,DateCreated",
+        )
+        if page is None:
+            return listing
+        items = page.get("Items") or []
+        for item in items:
+            listing.size_bytes += sum(source.get("Size") or 0 for source in item.get("MediaSources") or [])
+            listing.runtime_ticks += item.get("RunTimeTicks") or 0
+            item_id = str(item.get("Id") or "")
+            listing.ids.add(item_id)
+            if item_id and item.get("LocationType") != "Virtual":
+                listing.titles[item_id] = Listed.of(item)
+        totals.add(page.get("TotalRecordCount"))
+        start += _PAGE_SIZE
+        if not items or start >= (page.get("TotalRecordCount") or 0):
+            listing.answered, listing.complete = True, totals == {len(listing.ids)}
+            return listing

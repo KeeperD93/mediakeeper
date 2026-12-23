@@ -1,0 +1,162 @@
+"""Keeps ``library_titles``: each title of each library, as the hourly pass reads them.
+
+Writing a title that is there is safe whatever the reading missed: it only asks more of whoever
+wants the whole library. Taking one away is not: a disk that comes unplugged empties a library, and
+the media server goes on answering for it. A title leaves once enough complete readings missed it.
+"""
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from itertools import batched
+from typing import cast
+
+from sqlalchemy import Delete, Row, Table, Update, delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants.libraries import SETTLED_READINGS
+from core.database import insert_into
+from core.datetimes import assume_utc, to_utc
+from models.library_title import LibraryTitle
+from models.playback_stats import LibraryCache
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from services.title_evidence import Clues, plain, same_runtime
+
+from ._listing import EPISODE, Listed, Listing
+
+_TITLES = cast(Table, LibraryTitle.__table__)
+_KEY = ("library_id", "item_id")
+_AT_ONCE = 2000
+_MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
+# Closer than this, two readings count as one: a server that keeps restarting reads every minute.
+_ONE_READING = timedelta(minutes=30)
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One pass over the libraries."""
+
+    now: datetime
+    # The last time any library was read completely, before this one.
+    last: datetime | None
+    # What the title index says of a film or of a series, by its id: its TMDB id and its name.
+    index: Mapping[str, tuple[int, str]]
+
+    def tmdb_id(self, item_id: str, title: Listed) -> int | None:
+        """Under the same name only: once its id is given to another title, the index goes on
+        answering for the first until its next pass."""
+        of_series = title.item_type == EPISODE
+        tmdb_id, name = self.index.get((title.series_id or "") if of_series else item_id, (None, None))
+        return tmdb_id if name == (title.series_key if of_series else plain(title.name)) else None
+
+    def counts_after(self, last: datetime | None) -> bool:
+        """Whether a title it does not show is missed once more. Either way round: a clock can go back."""
+        last = assume_utc(last)
+        return last is None or abs(self.now - last) >= _ONE_READING
+
+    @property
+    def arrival(self) -> datetime:
+        """When what it shows for the first time came. Not before the last reading: a server can
+        start with its clock years behind."""
+        return max(self.now, self.last or self.now)
+
+
+async def start_reading(db: AsyncSession, now: datetime) -> Reading:
+    last = assume_utc(await db.scalar(select(func.max(LibraryCache.listed_at))))
+    known = await db.execute(select(EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.tmdb_id, EmbyTmdbIndex.title))
+    return Reading(now, last, {item_id: (tmdb_id, plain(name)) for item_id, tmdb_id, name in known})
+
+
+async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing, reading: Reading) -> None:
+    """Bring the titles of a library up to date with what was read of it, writing only what changed:
+    nothing, on most passes. The caller holds its row of ``library_cache``, for two passes not to
+    cross, and commits."""
+    new, changed = dict(listing.titles), []
+    missed, unread, renumbered = [], [], []
+    # Streamed: comparing tens of thousands of rows in one go would hold everybody else back.
+    held = await db.stream(
+        select(_TITLES).where(_TITLES.c.library_id == library.lib_id).execution_options(yield_per=_AT_ONCE)
+    )
+    async for rows in held.partitions():
+        for row in rows:
+            title = listing.titles.get(row.item_id)
+            if title is None:
+                missed.append(row.id)
+            elif _is_still(row, title):
+                del new[row.item_id]
+                values = _values(row.item_id, title, reading, tmdb_id=row.tmdb_id, arrived_at=row.arrived_at)
+                if not values.items() <= (row._asdict() | {"released_at": to_utc(row.released_at)}).items():
+                    changed.append(values)
+            else:
+                (unread if row.runtime_ticks is None else renumbered).append(row.id)
+
+    # A file the media server had not opened yet only had the name of its folder: nobody's title.
+    await _on_rows(db, unread, delete(_TITLES))
+    # Installed again, it deals its ids anew: the titles before are asked for as any that is gone.
+    await _on_rows(db, renumbered, update(_TITLES).values(item_id=None))
+    # What a library holds when it is first read did not just come, as far as anybody knows.
+    came_at = reading.arrival if library.listed_at else None
+    arrivals = await _arrivals(db, new.values())
+    for item_id, title in new.items():
+        arrived_at = arrivals.get(_place(title), came_at) if title.item_type == EPISODE else None
+        changed.append(_values(item_id, title, reading, arrived_at=arrived_at))
+
+    upsert = insert_into(db, _TITLES)
+    for rows in batched(changed, _AT_ONCE, strict=False):
+        await db.execute(upsert.on_conflict_do_update(
+            index_elements=_KEY, set_={column: upsert.excluded[column] for column in rows[0]},
+        ), [{"library_id": library.lib_id, **row} for row in rows])
+
+    if listing.complete:
+        if reading.counts_after(library.listed_at):
+            await _on_rows(db, missed, _MISS)
+            library.complete_readings += 1
+        library.listed_at = reading.now
+
+
+def _values(
+    item_id: str, title: Listed, reading: Reading, *, tmdb_id: int | None = None, arrived_at: datetime | None = None,
+) -> dict:
+    return {
+        "item_id": item_id, **title._asdict(), "tmdb_id": reading.tmdb_id(item_id, title) or tmdb_id,
+        "arrived_at": arrived_at, "missed_readings": 0,
+    }
+
+
+async def _on_rows(db: AsyncSession, row_ids: list[int], statement: Update | Delete) -> None:
+    for ids in batched(row_ids, _AT_ONCE, strict=False):
+        await db.execute(statement.where(_TITLES.c.id.in_(ids)))
+
+
+async def forget_titles(db: AsyncSession, library_ids: Collection[str], reading: Reading) -> None:
+    """Miss the titles of the libraries that are no more, then let go of all those missed for long
+    enough. The caller commits."""
+    if reading.counts_after(reading.last):
+        await db.execute(_MISS.where(_TITLES.c.library_id.not_in(library_ids)))
+    await db.execute(delete(_TITLES).where(_TITLES.c.missed_readings >= SETTLED_READINGS))
+
+
+def _is_still(row: Row, title: Listed) -> bool:
+    if row.item_type != title.item_type:
+        return False
+    if title.item_type != EPISODE:
+        return plain(row.name) == plain(title.name)
+    # Its own title proves nothing, « Episode 5 » is that of many. A series can be renamed: its
+    # episodes then last what they did.
+    return _place(row)[1:] == _place(title)[1:] and (
+        row.series_key == title.series_key
+        or same_runtime(Clues.of(runtimes=[row.runtime_ticks]), Clues.of(runtimes=[title.runtime_ticks]))
+    )
+
+
+def _place(title: Row | Listed) -> tuple:
+    """The series of an episode and where it stands there, told by its name when it has no number."""
+    numbers = (title.season_number, title.episode_number)
+    return title.series_key, *numbers, plain(title.name) if None in numbers else None
+
+
+async def _arrivals(db: AsyncSession, new: Iterable[Listed]) -> dict[tuple, datetime | None]:
+    """When the places already taken in the series of these episodes were: a file replaced by a
+    better copy, or a library made again, brings nothing new. Empty for one that always was."""
+    series = {title.series_key for title in new if title.series_key}
+    rows = await db.execute(select(_TITLES).where(_TITLES.c.series_key.in_(series))) if series else ()
+    return {_place(row): to_utc(row.arrived_at) for row in rows}

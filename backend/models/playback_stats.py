@@ -35,6 +35,10 @@ class LibraryCache(Base):
     size_bytes    = Column(BigInteger, default=0)
     runtime_ticks = Column(BigInteger, default=0)
     updated_at    = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    # When all its titles were last read, and how many times they were. An empty count is a library
+    # already known when its titles began to be listed: its first reading says what to make of it.
+    listed_at     = Column(DateTime(timezone=True), nullable=True)
+    complete_readings = Column(Integer, nullable=True, default=0)
 
 
 class PlaybackSession(Base):
