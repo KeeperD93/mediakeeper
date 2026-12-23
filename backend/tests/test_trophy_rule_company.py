@@ -5,7 +5,7 @@ import pytest
 
 from models.playback_stats import PlaybackSession
 from services.portal.trophy_rules import RULES, Others, Play, load_player
-from services.portal.trophy_rules._player import OtherPlay
+from services.portal.trophy_rules._others import OtherPlay
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_rule_helpers import a_play, player_of, value_of
 

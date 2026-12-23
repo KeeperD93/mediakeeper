@@ -8,7 +8,7 @@ import pytest
 from services.portal.play_streak import longest_streak
 from services.portal.trophy_rules import RULES, Others, Play
 from services.portal.trophy_rules._calendar import easter_sunday
-from services.portal.trophy_rules._player import OtherPlay
+from services.portal.trophy_rules._others import OtherPlay
 from tests._trophy_rule_helpers import a_play, player_of, value_of
 
 PARIS = ZoneInfo("Europe/Paris")

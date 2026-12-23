@@ -4,7 +4,7 @@
 here writes: ``achievements.check_all_achievements`` alone unlocks, pays and announces.
 
   - ``_progress``   the answer: a value and the date of each step
-  - ``_player``     the question: everything known of one player, and ``Rule``
+  - ``_player``     the question: everything known of one player, and ``Rule``; ``_others`` the others
   - ``_load``, ``_counters``, ``_lists``   the database side of it, read only
   - ``_doubts``     what was lost since, that no date can be worked out without
   - ``_registry``   ``RULES``, and the order they are asked in
@@ -16,7 +16,8 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 """
 from ._account import COMPETITOR_POSITIONS
 from ._load import finished_at, load_others, load_player, on_clock
-from ._player import Need, Others, Play, Player, Rule
+from ._others import Others
+from ._player import Need, Play, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
 

@@ -8,14 +8,13 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 
+from ._others import DatedOtherPlay, Timeline
 from ._player import (
-    DatedOtherPlay,
     DatedPlay,
     FinishedPlay,
     Need,
     Player,
     Rule,
-    Timeline,
     with_start,
 )
 from ._progress import Progress, once

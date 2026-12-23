@@ -35,7 +35,8 @@ from services.portal.xp_boost import WATCHABLE_COLLECTION_TYPES
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
-from ._player import ALWAYS, Break, Need, OtherPlay, Others, Play, Player, Title
+from ._others import OtherPlay, Others
+from ._player import ALWAYS, Break, Need, Play, Player, Title
 from ._registry import RULES
 
 _PLAY_COLUMNS = (

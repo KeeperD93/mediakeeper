@@ -3,7 +3,6 @@
 A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited, nothing
 written. The same rule serves the check that follows a play and a whole recalculation.
 """
-from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import (
     Callable,
@@ -18,9 +17,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from enum import Enum, auto
 from functools import cached_property, lru_cache
-from itertools import accumulate
 from operator import attrgetter
-from typing import Generic, NamedTuple, TypeVar, overload
+from typing import Generic, NamedTuple, TypeVar
 
 from constants.playback import (
     IMPORTED_BY_SERIES_PREFIX,
@@ -30,6 +28,7 @@ from services.instance_time import to_local
 from services.title_evidence import plain
 from services.watch_hours import hour_start
 
+from ._others import Others
 from ._progress import Moments, Progress
 
 type Month = tuple[int, int]
@@ -133,64 +132,10 @@ class Title(NamedTuple):
 _FROM_TMDB = frozenset({"original_language", "collection_id"})
 
 
-class OtherPlay(NamedTuple, Generic[Start]):
-    """A play of anybody else, as far as a rule may look at it."""
-
-    item_id: str
-    started_at: Start
-    # Its end, or the last moment it was seen playing while it runs.
-    until: datetime
-    completed_at: datetime | None = None
-    watched_seconds: int = 0
-    measured: bool = True
-
-
-type DatedOtherPlay = OtherPlay[datetime]
-
-
-@overload
-def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]: ...
-@overload
-def with_start(plays: Iterable[OtherPlay]) -> list[DatedOtherPlay]: ...
-def with_start(plays: Iterable[Play] | Iterable[OtherPlay]) -> list:
+def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]:
     """The plays that have a start, in the same order."""
-    return [play for play in plays if play.started_at is not None]
-
-
-class Timeline:
-    """Plays by start, to find those running at some time without going through all of them."""
-
-    def __init__(self, plays: Iterable[DatedOtherPlay]) -> None:
-        self._plays = sorted(plays, key=attrgetter("started_at"))
-        self._starts = [play.started_at for play in self._plays]
-        # The latest end among the plays begun by each start.
-        self._last_seen = list(accumulate((play.until for play in self._plays), max))
-
-    def between(self, since: datetime, until: datetime) -> Iterator[DatedOtherPlay]:
-        begun = bisect_left(self._starts, until)
-        while begun and self._last_seen[begun - 1] > since:
-            begun -= 1
-            if self._plays[begun].until > since:
-                yield self._plays[begun]
-
-
-@dataclass(frozen=True)
-class Others:
-    """Everybody else on the instance: what they watch, music and the titles the admin left out aside."""
-
-    plays: Sequence[OtherPlay] = ()
-
-    @cached_property
-    def dated(self) -> list[DatedOtherPlay]:
-        return with_start(self.plays)
-
-    @cached_property
-    def has_undated_plays(self) -> bool:
-        return any(play.started_at is None for play in self.plays)
-
-    @cached_property
-    def timeline(self) -> "Timeline":
-        return Timeline(self.dated)
+    dated: list = [play for play in plays if play.started_at is not None]
+    return dated
 
 
 class Break(NamedTuple):

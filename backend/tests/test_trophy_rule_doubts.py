@@ -14,7 +14,8 @@ from services.portal.gdpr_erased import prepare_erasure
 from services.portal.mk_events_crud import cancel_event
 from services.portal.mk_events_members import respond
 from services.portal.trophy_rules import RULES
-from services.portal.trophy_rules._player import OtherPlay, Others, Title
+from services.portal.trophy_rules._others import OtherPlay, Others
+from services.portal.trophy_rules._player import Title
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_loss_helpers import DAY, HOUR, NOON, dates_of
 from tests._trophy_rule_helpers import a_play, player_of

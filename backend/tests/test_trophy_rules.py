@@ -22,7 +22,8 @@ from services.portal.trophy_rules import (
     rule_key,
 )
 from services.portal.trophy_rules._counters import COUNTERS
-from services.portal.trophy_rules._player import OtherPlay, Title
+from services.portal.trophy_rules._others import OtherPlay
+from services.portal.trophy_rules._player import Title
 from services.settings import set_setting
 from tests._trophy_account_helpers import make_accounts
 from tests._trophy_history_helpers import EXCLUDED, make_history

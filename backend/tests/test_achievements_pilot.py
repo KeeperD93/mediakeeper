@@ -11,7 +11,8 @@ from services.portal.achievements import (
 )
 from services.portal.trophy_rules import RULES, Others, Player
 from services.portal.trophy_rules._company import PILOT_FRESHNESS
-from services.portal.trophy_rules._player import OtherPlay, Title
+from services.portal.trophy_rules._others import OtherPlay
+from services.portal.trophy_rules._player import Title
 from services.settings import set_setting
 from tests._trophy_rule_helpers import a_play, player_of
 from tests._trophy_viewer_helpers import (

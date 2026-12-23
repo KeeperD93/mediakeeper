@@ -23,7 +23,8 @@ from services.portal.lists_items import add_items, remove_items
 from services.portal.mk_events_crud import update_event
 from services.portal.requests_status import delete_request
 from services.portal.trophy_rules import RULES, load_player
-from services.portal.trophy_rules._player import OtherPlay, Others, Title
+from services.portal.trophy_rules._others import OtherPlay, Others
+from services.portal.trophy_rules._player import Title
 from services.portal.xp import level_from_xp, xp_for_level
 from services.watch_hours import spread_over_hours
 from tests._portal_profile_helpers import make_portal_user
