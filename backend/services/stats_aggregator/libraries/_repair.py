@@ -10,12 +10,14 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from itertools import batched
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from models.playback_stats import LibraryCache, PlaybackCompletion, PlaybackSession
 from services.settings import get_active_media_source
+
+from .._helpers import _names_shown_as
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -27,20 +29,23 @@ _waits: dict[str, tuple[float, int]] = {}  # item id -> (asked again from, how l
 
 
 async def follow_new_names(db: AsyncSession, names: Mapping[str, str]) -> None:
-    """Have the plays of a library follow its name, without asking the media server about each: the
+    """Have the plays of a library bear the name it has, without asking the media server about each: the
     page would show none of them until then. ``names``: by library id, before they are written down.
     The caller commits."""
     before = dict((await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).tuples().all())
     borne = Counter([*before.values(), *names.values()])
-    for lib_id, name in names.items():
+    # Recorded before the id was kept, or in a library made again since, a play only has a name to go by.
+    only_named = or_(PlaybackSession.library_id.is_(None), PlaybackSession.library_id.not_in({*before, *names}))
+    for lib_id, name in sorted(names.items()):
+        # Renamed just now or not: the collector goes on giving the old name to the titles it remembers.
+        its_own = and_(PlaybackSession.library_id == lib_id, PlaybackSession.library_name.is_distinct_from(name))
         old = before.get(lib_id, name)
-        if old == name:
-            continue
-        its_own = PlaybackSession.library_id == lib_id
-        # Recorded before the id was kept, a play only has the old name, which another library can bear.
-        if borne[old] == 1:
-            its_own = or_(its_own, and_(PlaybackSession.library_id.is_(None), PlaybackSession.library_name == old))
-        await db.execute(update(PlaybackSession).where(its_own).values(library_name=name, library_id=lib_id))
+        # Unless another library can bear that name.
+        if old != name and borne[old] == 1:
+            its_own = or_(its_own, and_(only_named, PlaybackSession.library_name.in_(await _names_shown_as(db, old))))
+        # An id it had before stays: an XP bonus can have been limited to that library.
+        the_id = func.coalesce(PlaybackSession.library_id, lib_id)
+        await db.execute(update(PlaybackSession).where(its_own).values(library_name=name, library_id=the_id))
 
 
 async def repair_library_names(db: AsyncSession, collect_details: bool = False) -> dict:

@@ -1,6 +1,7 @@
 """What the page of the libraries shows of a pass that is not over, or that brought nothing."""
 import asyncio
 
+import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -88,6 +89,12 @@ async def _played(db, *plays: tuple[str, str, str | None]) -> None:
     await db.commit()
 
 
+async def _kept_in(db) -> dict[str, tuple[str, str | None]]:
+    """The name and the id of the library each title was played in."""
+    plays = await db.execute(select(PlaybackSession.item_id, PlaybackSession.library_name, PlaybackSession.library_id))
+    return {item_id: (name, library_id) for item_id, name, library_id in plays}
+
+
 async def test_a_library_renamed_keeps_its_plays_on_the_page_while_its_titles_are_read(db_session):
     """Those of a title gone since, or recorded before the id was kept, as well."""
     server = MediaServer(films=[film(1)])
@@ -113,15 +120,48 @@ async def test_a_play_that_only_has_a_name_two_libraries_bear_follows_neither(db
     server = MediaServer(films=[film(1)], series=[episode(1)], other=[film(2)])
     server.names = {"films": "Films", "series": "Series", "other": "Other"}
     at = await read(db_session, server)
-    await _played(db_session, ("s1", "Series", "series"), ("either", "Series", None), ("f1", "Films", "films"), ("f2", "Other", "other"))
+    await _played(
+        db_session, ("s1", "Series", "series"), ("either", "Series", None), ("either too", "Series", "made again since"),
+        ("f1", "Films", "films"), ("f2", "Other", "other"),
+    )
 
     server.names |= {"films": "Series", "series": "Shows"}
     await read(db_session, server, at)
 
-    where = await db_session.execute(select(PlaybackSession.item_id, PlaybackSession.library_name, PlaybackSession.library_id))
-    assert {item_id: at for item_id, *at in where} == {
-        "s1": ["Shows", "series"], "either": ["Series", None], "f1": ["Series", "films"], "f2": ["Other", "other"],
+    assert await _kept_in(db_session) == {
+        "s1": ("Shows", "series"), "either": ("Series", None), "either too": ("Series", "made again since"),
+        "f1": ("Series", "films"), "f2": ("Other", "other"),
     }
+
+
+@pytest.mark.parametrize(("name", "library_id"), [
+    ("Films & Co", None),  # Recorded before the id was kept.
+    ("Films & Co", "before"),  # In the library this one was made again from.
+    ("filmsetco", None),  # Under the name of its folder, which the page takes for it.
+])
+async def test_a_play_that_only_has_a_name_follows_the_library_the_page_shows_it_in(db_session, name, library_id):
+    """An id it had before stays: an XP bonus can have been limited to that library."""
+    server = MediaServer(films=[film(1)], other=[film(2)])
+    server.names["films"] = "Films & Co"
+    at = await read(db_session, server)
+    await _played(db_session, ("gone", name, library_id), ("elsewhere", "Archives", library_id))
+
+    server.names["films"] = "Test Cinema"
+    await read(db_session, server, at)
+
+    assert await _kept_in(db_session) == {"gone": ("Test Cinema", library_id or "films"), "elsewhere": ("Archives", library_id)}
+
+
+async def test_a_play_recorded_under_the_former_name_of_its_library_bears_the_one_it_has(db_session):
+    """The collector remembers where a title is until it restarts, and another library can have that name by now."""
+    server = MediaServer(films=[film(1)], other=[film(2)])
+    server.names = {"films": "Films HD", "other": "Films"}
+    at = await read(db_session, server)
+    await _played(db_session, ("f1", "Films", "films"), ("f2", "Films", "other"))
+
+    await read(db_session, server, at)
+
+    assert await _kept_in(db_session) == {"f1": ("Films HD", "films"), "f2": ("Films", "other")}
 
 
 async def test_the_libraries_are_read_before_any_play_is_asked_about(db_session, caplog):
