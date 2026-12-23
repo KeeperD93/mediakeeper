@@ -53,6 +53,7 @@ This section intentionally has no date so it is not shown to users.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 
 ### Fixed
+- Language trophies — they count the language you listen to and the subtitles you turn on.
 - Home — the banner stays on its title for the whole trailer.
 - My lists — the "Public" tab shows the lists made public.
 - Hide adult content — also hides films TMDB does not flag.

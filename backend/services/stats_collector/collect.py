@@ -27,7 +27,7 @@ from ._measure import (
     measure_progress,
     player_confirms,
 )
-from ._metadata import genres, session_metadata
+from ._metadata import genres, session_metadata, tracks_in_use
 from ._pauses import _process_pause_events
 from ._player_reports import (
     fetch_stored_positions,
@@ -99,6 +99,11 @@ async def _refresh_metadata(
     row: PlaybackSession, session: dict, url: str, api_key: str, aliases: dict,
 ) -> None:
     now_playing = session["NowPlayingItem"]
+    # The last track heard, and the last subtitles read: turned off for the credits, they were
+    # there all along.
+    for column, value in tracks_in_use(session).items():
+        if value and value != getattr(row, column):
+            setattr(row, column, value)
     if not row.genres:
         row.genres = genres(now_playing) or await episode_genres(now_playing, url, api_key)
         if row.genres:
