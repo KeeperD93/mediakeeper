@@ -10,7 +10,7 @@ from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.gdpr_erased import prepare_erasure
 from services.portal.trophy_rules import load_player
-from services.portal.trophy_rules._player import Need
+from services.portal.trophy_rules._player import ALWAYS, Need
 from services.stats_aggregator.users_admin import delete_user_stats, merge_user_stats
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_loss_helpers import DAY, HOUR, NOON, REFERENCES, dates_of, watch
@@ -108,14 +108,17 @@ async def test_a_film_of_two_evenings_leaves_no_date_from_the_first(db_session, 
 
 @pytest.mark.asyncio
 async def test_a_player_left_alone_on_a_family_account_has_no_dates(db_session):
-    """The plays of the other profile come to her with its departure: her first film was not in 2026."""
+    """The plays of the other profile come to her with its departure: her first film was not in 2026.
+    Nor has anybody who is compared with the two of them."""
     alice, _ = await make_portal_user(db_session, username="alice", emby_user_id="emby-family")
     eve, _ = await make_portal_user(db_session, username="eve", emby_user_id="emby-family")
+    bob, _ = await make_portal_user(db_session, username="bob")
     await watch(db_session, eve, 0, emby_id="emby-family")
     await watch(db_session, alice, 5, emby_id="emby-family")
     await db_session.execute(update(User).where(User.id == eve.id).values(is_active=False))
     await db_session.commit()
     assert await dates_of(db_session, alice, "watch_movies") == [None, None]
+    assert (await load_player(db_session, bob.id, ["secret_king"], dated=True)).doubts == {Need.OTHERS: ALWAYS}
 
     # Erased for good, only the name on the plays still tells.
     await prepare_erasure(db_session, eve)
@@ -165,12 +168,13 @@ async def test_a_play_erased_from_somebody_else_leaves_no_date_among_the_others(
 
 @pytest.mark.asyncio
 @whoever_paid
-async def test_a_player_keeps_the_dates_of_a_film_somebody_else_saw_too(db_session, reference):
+@pytest.mark.parametrize("to_the_end", [True, False])
+async def test_a_player_keeps_the_dates_of_a_film_somebody_else_saw_too(db_session, reference, to_the_end):
     """His plays are erased, one of them of the same film the same evening: none of hers came from him."""
     alice, _ = await make_portal_user(db_session, username="alice")
     bob, _ = await make_portal_user(db_session, username="bob")
-    for user in (bob, alice):
-        await watch(db_session, user, 0, item="film", reference=reference)
+    await watch(db_session, bob, 0, item="film", reference=reference)
+    await watch(db_session, alice, 0, item="film", reference=reference, to_the_end=to_the_end)
 
     await delete_user_stats(db_session, "emby-bob")
 

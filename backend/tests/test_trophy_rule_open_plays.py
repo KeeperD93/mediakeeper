@@ -41,19 +41,30 @@ def test_alone_is_dated_when_nobody_can_still_have_been_there():
     assert _in_company("secret_lonely", [(4.5, None)], [long_before], eve) == (None,)
 
 
+def _played(month: int, hours: float | None) -> dict:
+    """On the tenth of this month of 2025, or of the next year past the twelfth."""
+    start = datetime(2025 + (month - 1) // 12, (month - 1) % 12 + 1, 10, 12, tzinfo=UTC)
+    return {"started_at": start, "ended_at": None if hours is None else start + timedelta(hours=hours)}
+
+
 @pytest.mark.parametrize(("mine", "theirs", "known"), [
     (5, 3, True), (None, 3, False), (5, None, True), (4.5, None, True), (None, None, None),
 ])
 def test_a_reign_is_dated_when_no_play_that_never_closed_decides_it(mine, theirs, known):
     """Hours watched in the seventh of twelve months: a play that never closed is lent four."""
-    def played(month: int, hours: float | None) -> dict:
-        start = datetime(2025, month, 10, 12, tzinfo=UTC)
-        return {"started_at": start, "ended_at": None if hours is None else start + timedelta(hours=hours)}
-
-    alice = [a_play(None)._replace(**played(month, mine if month == 7 else 5)) for month in range(1, 13)]
-    bob = [OtherPlay("emby-bob", "bob", "item-2", **played(month, theirs if month == 7 else 3)) for month in range(1, 13)]
+    alice = [a_play(None)._replace(**_played(month, mine if month == 7 else 5)) for month in range(1, 13)]
+    bob = [OtherPlay("emby-bob", "bob", "item-2", **_played(month, theirs if month == 7 else 3)) for month in range(1, 13)]
     reign = RULES["secret_king"].read(player_of([], every_play=alice, others=Others(bob)))
     if known is None:
         assert reign.value == 0
     else:
         assert (reign.value, reign.reached(12)) == (12, datetime(2026, 1, 1, tzinfo=UTC) if known else None)
+
+
+@pytest.mark.parametrize("theirs", [4, None])
+def test_a_reign_may_have_begun_before_a_play_of_another_that_never_closed(theirs):
+    """He was ahead in the first of thirteen months if it lasted the four hours it is lent, and never if he left at once."""
+    alice = [a_play(None)._replace(**_played(month, 3.5)) for month in range(1, 14)]
+    bob = [OtherPlay("emby-bob", "bob", "item-2", **_played(month, theirs if month == 1 else 3)) for month in range(1, 14)]
+    reign = RULES["secret_king"].read(player_of([], every_play=alice, others=Others(bob)))
+    assert (reign.value, reign.reached(12)) == (12, datetime(2026, 2, 1, tzinfo=UTC) if theirs else None)

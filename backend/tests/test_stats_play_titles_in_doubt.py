@@ -56,6 +56,21 @@ async def test_an_import_that_names_the_series_finds_its_episode_in_it(db_sessio
 
 
 @pytest.mark.asyncio
+async def test_a_series_of_another_name_under_the_id_of_an_import_is_another_one(db_session):
+    """It can hold an episode of that title all the same."""
+    db_session.add(an_import("first", "SERIES-1", item_type="Episode", series_name="Test Series", item_name="The first"))
+    await db_session.commit()
+
+    await repair(db_session, a_server(
+        [{"Id": "SERIES-1", "Type": "Series", "Name": "Another Series"}],
+        episodes={"SERIES-1": [{"Name": "The first", "RunTimeTicks": HOUR}]},
+    ))
+
+    assert await by_key(db_session, PlaybackSession.series_id) == {"js_first": None}
+    assert await by_key(db_session, PlaybackSession.runtime_ticks) == {"js_first": None}
+
+
+@pytest.mark.asyncio
 async def test_an_episode_erased_from_the_disk_keeps_its_length_to_itself(db_session):
     """The server goes on listing it, with whatever length its catalogue announces: the file played had another."""
     gone = {"LocationType": "Virtual", "RunTimeTicks": HOUR}

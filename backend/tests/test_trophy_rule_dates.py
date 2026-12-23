@@ -132,6 +132,20 @@ def test_a_film_the_library_no_longer_holds_leaves_no_date_after_it(lost):
     assert dates("secret_purist", old, "item-0") == [None, None]
 
 
+@pytest.mark.parametrize(("key", "read"), [
+    ("secret_classic", "production_year"), ("decades_watched", "production_year"), ("secret_purist", "original_language"),
+    ("secret_late", "date_created"), ("secret_pilot", "date_created"),
+])
+@pytest.mark.parametrize("unknown", ["production_year", "original_language", "date_created"])
+def test_a_rule_doubts_a_film_for_the_one_thing_it_reads_of_it(key, read, unknown):
+    full = Title(1960, "fr", NOON - DAY * (0 if key == "secret_pilot" else 400), None, removed=False)
+    plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre") for n in range(2)]
+    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    titles = {"item-0": full._replace(**{unknown: None}), "item-1": full}
+    first, *_ = RULES[key].read(player_of(plays, others=bob, titles=titles)).steps
+    assert first == (None if unknown == read else NOON)
+
+
 @pytest.mark.parametrize(("key", "added"), [("secret_late", NOON - DAY * 900), ("secret_pilot", NOON - DAY)])
 def test_a_film_the_server_recreated_leaves_no_date(key, added):
     """Its folder was renamed two days after it was played, and it now looks added that day."""

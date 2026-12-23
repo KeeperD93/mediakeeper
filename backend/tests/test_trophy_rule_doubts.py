@@ -9,6 +9,7 @@ from models.portal.event import MKEvent, MKEventInvitation
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.xp_ledger import XpLedger
+from services.portal.admin_users_constants import SOURCE_LOCAL
 from services.portal.gdpr_erased import prepare_erasure
 from services.portal.mk_events_crud import cancel_event
 from services.portal.mk_events_members import respond
@@ -45,6 +46,22 @@ async def test_the_months_after_a_rival_left_the_ranking_have_no_date(db_session
     assert await dates_of(db_session, alice, "leaderboard_first") == [
         *(won if gone != "erased" else [None, None]), None, None,
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_local_account_was_never_a_rival(db_session):
+    """It is no player, whatever XP an older version gave it: nobody left the ranking."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    bob, _ = await make_portal_user(db_session, username="bob")
+    boss, profile = await make_portal_user(db_session, username="boss", emby_user_id=None)
+    profile.source = SOURCE_LOCAL
+    db_session.add_all([
+        XpLedger(user_id=user.id, action="daily_login", reference="2025-01-15", xp=xp, created_at=datetime(2025, 1, 15, tzinfo=UTC))
+        for user, xp in ((alice, 5), (bob, 2), (boss, 9))
+    ])
+    await db_session.commit()
+
+    assert await dates_of(db_session, alice, "leaderboard_first") == [datetime(2025, 2, 1, tzinfo=UTC)]
 
 
 async def _evening(db, host, guest, at: datetime) -> MKEvent:
