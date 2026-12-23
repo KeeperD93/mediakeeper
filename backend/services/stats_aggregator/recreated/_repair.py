@@ -20,7 +20,7 @@ periodic library-cache refresh, like ``repair_library_names`` next door.
 import logging
 from collections import defaultdict
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -60,25 +60,29 @@ async def _history_rows(db: AsyncSession) -> list:
 
 async def _series_moves(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str]) -> list[dict]:
     """The plays taking the new id of a recreated series, by the id they had: those about to be
-    relinked, and every other that bears the same once most of its episodes are. One episode
-    proves little of the others, since two series of one name can share a title. The name proves
-    nothing: a namesake keeps its own id, and a play without one stays without."""
+    relinked, and every other that bears the same, under any name, once most of its episodes are.
+    One episode proves little of the others, since two series of one name can share a title. The
+    name proves nothing: a namesake keeps its own id, and a play without one stays without."""
     spellings: dict[str, list[str]] = defaultdict(list)
     for name, new_id in series_ids.items():
         spellings[new_id].append(name)
     moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
     for new_id, names in spellings.items():
+        so_named = PlaybackSession.series_name.in_(names)
         plays = (await db.execute(
-            select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_id)
-            .where(PlaybackSession.series_name.in_(names)).order_by(PlaybackSession.id)
+            select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_id, so_named.label("so_named"))
+            .where(or_(so_named, PlaybackSession.series_id.in_(select(PlaybackSession.series_id).where(so_named))))
+            .order_by(PlaybackSession.id)
         )).all()
         episodes: dict[str, set[str]] = defaultdict(set)
         for play in plays:
             if play.series_id:
                 episodes[play.series_id].add(play.item_id)
-        replaced = {old for old, items in episodes.items() if 2 * len(items & pairs.keys()) > len(items)}
+        back = {play.item_id for play in plays if play.so_named and play.item_id in pairs}
+        replaced = {old for old, items in episodes.items() if 2 * len(items & back) > len(items)}
         for play in plays:
-            if play.series_id != new_id and (play.item_id in pairs or play.series_id in replaced):
+            # Paired under another name, it goes with the series found under that name.
+            if play.series_id != new_id and (play.so_named if play.item_id in pairs else play.series_id in replaced):
                 moves[play.series_id, new_id].append(play.id)
     return [{"from": old, "to": new, "plays": plays} for (old, new), plays in moves.items()]
 

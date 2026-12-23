@@ -106,3 +106,53 @@ async def test_the_rest_of_a_series_follows_once_most_of_it_is_back(db_session):
 
     await _run(db_session, _recreated((1, 2, 3, 4)), apply=True)
     assert set((await _series(db_session)).values()) == {"series-new"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("former", "followed"), [(2, True), (3, False)])
+async def test_the_plays_under_a_former_name_follow_the_id_of_their_series(db_session, former, followed):
+    """The media server corrected the name between two evenings, then recreated the series. Its id tells
+    what the name no longer does, once most of all that bore it is back."""
+    names = {n: "Former Series" if n <= former else "Test Series" for n in range(1, 6)}
+    await _store(db_session, [
+        *(_play(f"play-{n}", f"old-{n}", 1, n, "series-old", series_name=name) for n, name in names.items()),
+        _play("namesake", "other-1", 1, 1, "series-other", series_name="Former Series"),
+    ])
+
+    out = await _run(db_session, _recreated(range(1, 6)), apply=True)
+
+    assert out["paired"] == 5 - former
+    expected = {f"play-{n}": "series-new" if followed or n > former else "series-old" for n in names}
+    expected["namesake"] = "series-other"
+    assert await _series(db_session) == expected
+    assert await _series(db_session, PlaybackCompletion, PlaybackCompletion.item_name) == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("former", [{1, 2}, {4, 5}])
+async def test_a_series_that_took_the_former_name_keeps_to_its_own(db_session, former):
+    """Both recreated at once: one name leads to one series, and one id to the other."""
+    await _store(db_session, [
+        *(
+            _play(f"play-{n}", f"old-{n}", 1, n, "series-old", series_name="Former Series" if n in former else "Test Series")
+            for n in range(1, 6)
+        ),
+        *(
+            _play(f"other-{n}", f"other-{n}", 1, n, "series-other", series_name="Former Series", title=f"Another story {n}")
+            for n in range(1, 4)
+        ),
+    ])
+    held = {"series-new": ("Test Series", "Test Story"), "series-took": ("Former Series", "Another story")}
+
+    out = await _run(db_session, _client(
+        alive=tuple(held), names={series_id: name for series_id, (name, _) in held.items()},
+        series=[{"Id": series_id, "Name": name} for series_id, (name, _) in held.items()],
+        episodes={series_id: [
+            {"Id": f"{series_id}-{n}", "ParentIndexNumber": 1, "IndexNumber": n, "Name": f"{title} {n}"} for n in range(1, 6)
+        ] for series_id, (_, title) in held.items()},
+    ), apply=True)
+
+    assert out["paired"] == 6
+    assert await _series(db_session) == {
+        **{f"play-{n}": "series-new" for n in range(1, 6)}, **{f"other-{n}": "series-took" for n in range(1, 4)},
+    }
