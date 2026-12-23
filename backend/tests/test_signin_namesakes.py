@@ -261,7 +261,8 @@ async def test_a_session_is_issued_while_no_link_can_change(db_session, monkeypa
     with media_server(ACCEPTED):
         await authenticate_emby_user(db_session, "member-a", "any")
 
-    assert order == ["lock", "issued", "commit"]
+    # The first gives the connection back while the media server is asked.
+    assert order == ["commit", "lock", "issued", "commit"]
 
 
 async def test_a_link_made_during_the_first_play_wins(db_session, monkeypatch):

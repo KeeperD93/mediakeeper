@@ -164,6 +164,13 @@ def _isolate_avatar_dir(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _reset_sign_in_turns(monkeypatch):
+    """A semaphore stays bound to the first event loop that waited on it."""
+    from api.auth import _media_server
+    monkeypatch.setattr(_media_server, "_turns", asyncio.Semaphore(_media_server.SIGN_INS_AT_ONCE))
+
+
+@pytest.fixture(autouse=True)
 def _reset_media_categories_cache():
     """Drop the module-level media-categories cache between tests.
     Without this, a test that triggers load_categories/save_categories

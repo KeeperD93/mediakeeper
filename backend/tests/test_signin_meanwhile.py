@@ -106,6 +106,17 @@ async def test_a_member_does_not_enter_past_what_closes_their_sessions(client, d
     assert "rq_token" not in answer.cookies
 
 
+async def test_a_member_erased_at_the_last_moment_is_refused_like_any_other(client, db_session, just_before):
+    member = await add_member(db_session, emby_id="emby-id-a")
+    just_before(emby_auth, "hold_link", _gone, member.id)
+
+    with media_server(accepted()):
+        answer = await sign_in(client, password="any")
+
+    assert (answer.status_code, answer.json()["detail"]) == (403, "account_not_linked")
+    assert "rq_token" not in answer.cookies
+
+
 @pytest.mark.parametrize("route", ["login", "portal-login", "member"])
 async def test_a_session_is_dated_before_the_account_is_read(client, admin_user, db_session, monkeypatch, route):
     """Whatever closes the sessions of the account from then on is dated later, and closes it."""

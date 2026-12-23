@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth._media_server import SIGN_INS_AT_ONCE
 from core.security import hash_password
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
@@ -31,6 +32,7 @@ from tests._signin_media_server_helpers import (
 )
 from tests.conftest import BACKEND_ROOT
 from tests.test_postgres_concurrency import _at_once, _somebody_waits
+from tests.test_signin_slow_media_server import device_at
 
 pytestmark = needs_postgres
 
@@ -116,6 +118,69 @@ async def test_everything_that_touches_an_account_at_once_ends(db_session):
     with media_server(accepted("alice", "emby-alice")):
         for _ in range(5):
             await _at_once(db_session, lambda db, act: act(db), *[signs_in, signs_out] * 4)
+
+
+async def test_twenty_first_sign_ins_wait_for_the_media_server_without_the_database(client, db_session):
+    """Fifteen connections for everybody: a member already there goes on reading, then all
+    twenty enter at once, each writing their link."""
+    names = [f"member-{number}" for number in range(20)]
+    for name in names:
+        await add_member(db_session, name)
+    await make_portal_user(db_session, username="alice")
+    asked, everyone_asked, answers = [], asyncio.Event(), asyncio.Event()
+
+    async def takes_its_time(_url, json, **_):
+        asked.append(json["Username"])
+        if len(asked) == SIGN_INS_AT_ONCE:
+            everyone_asked.set()
+        await answers.wait()
+        return accepted(json["Username"], f"emby-{json['Username']}")
+
+    async def signs_in(number: int, name: str) -> int:
+        async with device_at(number) as device:
+            return (await sign_in(device, name, "any")).status_code
+
+    with media_server(raises=takes_its_time):
+        async with asyncio.timeout(60):
+            waiting = [asyncio.create_task(signs_in(number, name)) for number, name in enumerate(names, 1)]
+            try:
+                async with asyncio.timeout(10):
+                    await everyone_asked.wait()
+                async with asyncio.timeout(5), device_at(100, cookies={"rq_token": session_token("alice", "portal")}) as alice:
+                    pages = [(await alice.get(page)).status_code for page in (ME, "/api/portal/notifications/count")]
+            finally:
+                answers.set()
+                ended = await asyncio.gather(*waiting, return_exceptions=True)
+
+    assert pages == [200, 200]
+    assert ended == [200] * 20
+    linked = await db_session.execute(select(User.username, UserProfile.emby_user_id).join(UserProfile, UserProfile.user_id == User.id))
+    assert {name: link for name, link in linked if name in names} == {name: f"emby-{name}" for name in names}
+
+
+async def test_a_burst_of_tries_on_one_name_stops_at_its_block(client, db_session):
+    """Sent together, all before the first is counted. The right password among them, and it
+    is told what the others are."""
+    await add_member(db_session, "alice", emby_id="emby-alice")
+    judged = []
+
+    async def judges(_url, json, **_):
+        judged.append(json["Pw"])
+        await asyncio.sleep(0.05)
+        return accepted("alice", "emby-alice") if json["Pw"] == "guess-60" else httpx.Response(401)
+
+    async def tries(number: int) -> int:
+        async with device_at(number) as device:
+            return (await sign_in(device, "alice", f"guess-{number}")).status_code
+
+    with media_server(raises=judges):
+        async with asyncio.timeout(60):
+            told = await asyncio.gather(*map(tries, range(1, 61)))
+
+    # The first fifteen, and at most the two that came in before a third was counted.
+    assert len(judged) <= 17
+    assert set(told) == {401, 429}
+    assert told.count(429) >= 60 - len(judged)
 
 
 async def test_a_sign_out_wins_over_a_renewal_at_the_same_moment(client, admin_user, db_session):
