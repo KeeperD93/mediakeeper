@@ -78,6 +78,9 @@ describe('AdminDebugZoneCorrection', () => {
     expect(wrapper.text()).toContain('"removed":8,"players":7,"total":19,"xp":350')
     expect(wrapper.text()).toContain('portal.achievements.secretEarlyBird')
     expect(wrapper.text()).toContain('"nowhere":1,"gifts":0')
+    // The King follows the months of the ranking: they are listed once.
+    expect(wrapper.text()).toContain('zoneCompetitor')
+    expect(wrapper.text()).not.toContain('zoneKing')
     expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeUndefined()
   })
 
