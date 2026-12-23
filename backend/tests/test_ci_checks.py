@@ -3,14 +3,14 @@
 One that never starts blocks the pull request for good, and one skipped by mistake counts
 as passed: both are ruled out here, by reading the workflows and by running the script
 that lets them skip what a pull request does not touch."""
-import os
 import re
 import shlex
-import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+
+from tests._git_sandbox import git, run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / ".github" / "scripts" / "skip-unless-changed.sh"
@@ -106,15 +106,6 @@ def test_all_that_the_image_is_made_of_starts_its_check():
     assert [source for source in copied if not any(Path(source).is_relative_to(path) for path in compared)] == []
 
 
-def _git(folder: Path, *args: str, **env: str) -> None:
-    # Run from a git hook, the tests would inherit the repository it works on, and write there.
-    clean = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-    clean |= {f"GIT_{who}_{what}": "alice@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
-    # The settings of the machine could sign the commits or change the line endings.
-    clean |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **env}
-    subprocess.run(["git", *args], cwd=folder, env=clean, check=True, capture_output=True, text=True, timeout=60)
-
-
 @pytest.fixture
 def skips(tmp_path):
     """Run the script on a checkout of the merge commit GitHub builds, and tell whether it skips."""
@@ -122,29 +113,28 @@ def skips(tmp_path):
     (source / "backend").mkdir(parents=True)
     for path in ("backend/example.py", "backend/other.py", "README.md"):
         (source / path).write_text(f"{path}\n" * 20, encoding="utf-8")
-    _git(source, "init", "--quiet", "--initial-branch=main")
-    _git(source, "add", ".")
-    _git(source, "commit", "--quiet", "--message=base")
+    git(source, "init", "--quiet", "--initial-branch=main")
+    git(source, "add", ".")
+    git(source, "commit", "--quiet", "--message=base")
 
     def run(change, *, event: str = "pull_request", depth: int = 2, branch: str = "main", paths=("backend", "pytest.ini")) -> bool:
-        _git(source, "switch", "--quiet", "--create=topic")
+        git(source, "switch", "--quiet", "--create=topic")
         change(source)
-        _git(source, "add", "--all")
-        _git(source, "commit", "--quiet", "--message=topic")
+        git(source, "add", "--all")
+        git(source, "commit", "--quiet", "--message=topic")
         # The target branch moved on meanwhile, in the very folder the jobs check.
-        _git(source, "switch", "--quiet", "main")
+        git(source, "switch", "--quiet", "main")
         (source / "backend" / "later.py").write_text("Y = 1\n", encoding="utf-8")
-        _git(source, "add", "--all")
-        _git(source, "commit", "--quiet", "--message=later")
-        _git(source, "merge", "--quiet", "--no-ff", "--message=merge", "topic")
-        _git(tmp_path, "clone", "--quiet", f"--depth={depth}", f"--branch={branch}", source.as_uri(), "checkout")
+        git(source, "add", "--all")
+        git(source, "commit", "--quiet", "--message=later")
+        git(source, "merge", "--quiet", "--no-ff", "--message=merge", "topic")
+        git(tmp_path, "clone", "--quiet", f"--depth={depth}", f"--branch={branch}", source.as_uri(), "checkout")
         output = tmp_path / "output"
         output.touch()
-        # Through an alias, git runs the script with its own shell: Windows has no other.
-        _git(
-            tmp_path / "checkout", "-c", f"alias.check=!sh '{SCRIPT.as_posix()}'", "check", *paths,
-            GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=output.as_posix(),
+        ran = run_script(
+            tmp_path / "checkout", SCRIPT, *paths, GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=output.as_posix(),
         )
+        assert ran.returncode == 0, ran.stderr
         return output.read_text(encoding="utf-8") == "skip=true\n"
 
     return run

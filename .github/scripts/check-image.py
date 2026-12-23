@@ -1,6 +1,6 @@
 """Start an image the way people run it, and check that it works.
 
-    python3 .github/scripts/check-image.py install IMAGE
+    python3 .github/scripts/check-image.py install IMAGE [COMPOSE_FILE]
     python3 .github/scripts/check-image.py update IMAGE PUBLISHED_IMAGE PUBLISHED_COMPOSE_FILE
 
 "install" starts it on an empty volume. "update" fills a published version, then replaces
@@ -231,8 +231,8 @@ def first_sign_in(server: Installation) -> Browser:
     return admin
 
 
-def install(image: str) -> None:
-    server = Installation("mk-image-check-install", REPO_ROOT / "docker-compose.prod.yml")
+def install(image: str, compose: str = str(REPO_ROOT / "docker-compose.prod.yml")) -> None:
+    server = Installation("mk-image-check-install", Path(compose))
     try:
         say(f"installing {image}")
         server.start(image)

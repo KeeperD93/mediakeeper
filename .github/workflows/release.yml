@@ -6,8 +6,9 @@ name: Release — build multi-arch image + publish GitHub Release
 #
 # It can also be run manually via workflow_dispatch with a `version` input,
 # for when a release tag is immutable (branch/tag ruleset) and the run must be
-# re-triggered after a workflow fix. That version's git tag and changelog
-# section must already exist; the GitHub Release is attached to the tag.
+# re-triggered after a workflow fix. The workflow and its scripts are then those
+# of the branch it runs from; the image and the notes are those of the git tag,
+# which must already exist. A version already published is refused.
 #
 # The release body is extracted from the matching `## [X.Y.Z]` section of
 # backend/CHANGELOG_EN.md and backend/CHANGELOG_PORTAL_EN.md. The workflow
@@ -25,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to (re)release, e.g. 1.0.0-rc.5 (its git tag and changelog section must already exist)'
+        description: 'Version to publish, e.g. 1.0.0-rc.5: its git tag must exist, and its release must not'
         required: true
         type: string
 
@@ -48,21 +49,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
       - name: Parse release metadata from tag
         id: meta
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            version="${{ inputs.version }}"
-            tag="v${version}"
-          else
-            tag="${GITHUB_REF#refs/tags/}"
-            version="${tag#v}"
-          fi
+          tag="${TYPED_VERSION:+v$TYPED_VERSION}"
+          tag="${tag:-$GITHUB_REF_NAME}"
+          sh .github/scripts/check-version.sh "$tag"
+          version="${tag#v}"
           is_prerelease=false
           if [[ "$version" == *-* ]]; then
             is_prerelease=true
@@ -74,6 +70,9 @@ jobs:
             echo "minor=$minor"
             echo "is_prerelease=$is_prerelease"
           } >> "$GITHUB_OUTPUT"
+        env:
+          TYPED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
 
       - name: Compute Docker image tags
         id: docker_tags
@@ -91,6 +90,12 @@ jobs:
           echo "images=$images" >> "$GITHUB_OUTPUT"
           echo "Image names to publish:"
           tr ' ' '\n' <<< "$images"
+
+      - name: Checkout the version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/tags/${{ steps.meta.outputs.tag }}
+          path: version
 
       - name: Extract changelog sections for this version
         shell: bash
@@ -126,8 +131,8 @@ jobs:
             fi
           }
 
-          extract_section backend/CHANGELOG_EN.md "Admin app"
-          extract_section backend/CHANGELOG_PORTAL_EN.md "Portal"
+          extract_section version/backend/CHANGELOG_EN.md "Admin app"
+          extract_section version/backend/CHANGELOG_PORTAL_EN.md "Portal"
 
           # Strip the version header if no surface section followed (means
           # neither changelog has an entry for this version — fail loud).
@@ -152,7 +157,7 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/image.yml
     with:
-      refuse_vulnerable: true
+      tag: ${{ needs.prepare.outputs.tag }}
 
   release:
     name: Publish the image and the release
@@ -190,11 +195,14 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Publish the images as they were tested
-        run: >-
-          sh .github/scripts/publish-image.sh "$IMAGES"
-          "$RUNNER_TEMP/image-amd64" "$RUNNER_TEMP/image-arm64"
+        # Asked again: "Re-run failed jobs" starts here, and the version may be out since.
+        run: |
+          sh .github/scripts/check-version.sh "$TAG"
+          sh .github/scripts/publish-image.sh "$IMAGES" "$RUNNER_TEMP/image-amd64" "$RUNNER_TEMP/image-arm64"
         env:
+          TAG: ${{ needs.prepare.outputs.tag }}
           IMAGES: ${{ needs.prepare.outputs.images }}
+          GH_TOKEN: ${{ github.token }}
 
       - name: Create GitHub Release
         env:
@@ -209,5 +217,5 @@ jobs:
           gh release create "${{ needs.prepare.outputs.tag }}" \
             --title "${{ needs.prepare.outputs.tag }}" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            --target "$GITHUB_SHA" \
+            --verify-tag \
             "${flags[@]}"
