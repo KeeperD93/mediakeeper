@@ -179,8 +179,9 @@ def _reset_media_categories_cache():
 def _reset_title_waits(monkeypatch):
     """Which titles the media server or TMDB did not answer for: the ids of one test are those of the next."""
     from services.portal.emby_index import _enrich
-    from services.stats_aggregator import play_titles
+    from services.stats_aggregator import _media_server, play_titles
     monkeypatch.setattr(play_titles, "_waits", {})
+    monkeypatch.setattr(_media_server, "_refused", {})
     monkeypatch.setattr(_enrich, "_unanswered", set())
 
 
