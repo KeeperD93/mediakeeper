@@ -35,6 +35,8 @@ ROOM_OPEN_BEFORE_MIN = 15
 # stay "live" forever: the cinema room closes that many hours past
 # ``scheduled_at`` for each title on the bill, so a marathon runs to its end.
 ROOM_HOURS_PER_TITLE = 6
+MAX_TITLES = 20
+LONGEST_EVENT = timedelta(hours=ROOM_HOURS_PER_TITLE * MAX_TITLES)
 # Live presence in the cinema room: a viewer is ``online`` when the
 # front-end has heart-beat them within this window; past it the seat
 # avatar disappears from peers' view though the seat stays reserved
