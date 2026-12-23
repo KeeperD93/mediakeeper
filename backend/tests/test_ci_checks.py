@@ -171,6 +171,11 @@ def test_the_image_is_tried_on_what_it_is_made_of(skips, path, skipped):
     assert skips(_write(path), paths=_compared("image.yml")) is skipped
 
 
+def test_the_example_of_the_settings_starts_the_server_tests(skips):
+    """One of them compares it with what the server reads."""
+    assert not skips(_write(".env.example"), paths=_compared("backend.yml"))
+
+
 def test_a_file_moved_out_of_the_folder_runs_the_jobs(skips):
     assert not skips(lambda folder: (folder / "backend" / "example.py").rename(folder / "example.py"))
 
