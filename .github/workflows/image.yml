@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml publishes what this workflow built and checked.
+  workflow_call:
+    inputs:
+      refuse_vulnerable:
+        description: 'Fail on a critical or high vulnerability that has a fix'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,7 +40,7 @@ jobs:
         # are tried once merged, on every push to main.
         run: >-
           sh .github/scripts/skip-unless-changed.sh
-          .github/workflows/image.yml
+          .github/workflows/image.yml .github/workflows/release.yml
           Dockerfile .dockerignore entrypoint.sh 'docker-compose*.yml' 'backend/requirements*'
           frontend/package.json frontend/package-lock.json backend/alembic backend/alembic.ini
           backend/core/app_startup.py backend/core/startup_db.py backend/run_worker.py
@@ -78,6 +85,10 @@ jobs:
           context: .
           platforms: linux/${{ matrix.arch }}
           outputs: type=oci,dest=${{ runner.temp }}/image,tar=false
+          # SLSA provenance (max detail) + SBOM attestations for the public image. The build
+          # declares no ARG/secrets, so mode=max leaks nothing.
+          provenance: mode=max
+          sbom: true
 
       - name: Pull it from a registry
         run: |
@@ -97,17 +108,74 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      - name: Scan it for vulnerabilities that have a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'image'
+          # Vulnerability scan only. Trivy's secret scanner otherwise flags the Debian base
+          # image's default ssl-cert snakeoil private key (a per-install placeholder pulled in
+          # by postgresql-16, not a real secret) as HIGH and blocks the release.
+          # Source secrets stay covered by GitGuardian + GitHub secret scanning.
+          scanners: 'vuln'
+          image-ref: ${{ env.IMAGE }}
+          format: 'table'
+          # A pull request is told, not stopped: the fix is most often a new base image.
+          exit-code: ${{ inputs.refuse_vulnerable && '1' || '0' }}
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+      - name: Keep it for the publication
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image
+          if-no-files-found: error
+          # Its layers are compressed already.
+          compression-level: 0
+          retention-days: 1
+
+  # The last steps of a release, on a registry thrown away with the job.
+  rehearsal:
+    name: Publication rehearsal
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      registry:
+        image: registry:3@sha256:5632e29d4a6e320ed59c1a137df0eb5180f5902d27f737f7ff0e337b5c4efa04
+        ports:
+          - 5000:5000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Fetch the images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}
+
+      - name: Publish them under two names
+        run: >-
+          sh .github/scripts/publish-image.sh
+          "localhost:5000/mediakeeper:v1.2.3 localhost:5000/mediakeeper:beta"
+          "$RUNNER_TEMP/image-amd64" "$RUNNER_TEMP/image-arm64"
+
   # The check the branch protection asks for, whatever the number of architectures.
   image:
     name: Image installs and updates
-    needs: [changes, build]
+    needs: [changes, build, rehearsal]
     # Without it a failed build would skip this job, and a skipped check passes.
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both images passed, or there was nothing to check
-        run: test "$RESULT" = success || test "$RESULT $SKIP" = "skipped true"
+      - name: Every job passed, or had nothing to check
+        run: test "$RESULTS" = "success success" || test "$RESULTS $SKIP" = "skipped skipped true"
         env:
-          RESULT: ${{ needs.build.result }}
+          RESULTS: ${{ needs.build.result }} ${{ needs.rehearsal.result }}
           SKIP: ${{ needs.changes.outputs.skip }}
