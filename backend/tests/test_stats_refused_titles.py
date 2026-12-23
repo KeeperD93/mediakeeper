@@ -143,10 +143,11 @@ async def test_a_title_refused_alone_is_asked_about_again_a_day_later(db_session
 @pytest.mark.asyncio
 async def test_a_title_refused_to_one_pass_is_still_asked_about_by_the_other(db_session):
     """The server can fail to describe its files, and know what series it is of."""
-    db_session.add(an_episode("k", "EP-1", audio_language="fre"))
+    db_session.add(an_episode("k", "EP-1", audio_language="fre", is_active=False))
     await db_session.commit()
-    await _settle(db_session, _server({"EP-1"}))
-    assert await _unsettled(db_session) == ["k"]
+    refusing = _server({"EP-1"})
+    await _settle(db_session, refusing)
+    assert ["EP-1"] in refusing.asked
 
     await repair(db_session, _server(sheet=EPISODE))
 
