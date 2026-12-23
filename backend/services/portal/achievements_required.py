@@ -1,14 +1,15 @@
 """What it takes to hold them all: one list for the Masters, the Ultimate Collector and the percentage.
 
 Two trophies can be earned and hold nothing back: "The Whole Thing", out of reach on a large library,
-and the ten years of Senior. Where a single account plays, nothing that takes somebody else is asked
-for either, nor the Master then left without any trophy to ask for.
+and the ten years of Senior. Where the ranking shows a single player, nothing that takes somebody else
+is asked for either, nor the Master then left without any trophy to ask for.
 """
-from sqlalchemy import func, select
+from sqlalchemy import func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal._leaderboard_helpers import LEFT_OUT_OF_RANKING
 from services.portal.achievement_defs import (
     ACHIEVEMENT_DEFS,
     META_TARGET_CATEGORY,
@@ -56,8 +57,10 @@ def threshold_of(trophy, thresholds: dict[str, int]) -> int:
 
 
 async def load_required_trophies(db: AsyncSession) -> frozenset[str]:
-    """``required_trophies`` here: a single account that may earn trophies plays alone."""
+    """``required_trophies`` here. Somebody seen on the media server and never let in, or whose profile
+    is private, earns trophies of their own but gives nobody a rank."""
     players = await db.scalar(
-        select(func.count(User.id)).join(UserProfile, UserProfile.user_id == User.id).where(EARNING_ACCOUNT)
+        select(func.count(User.id)).join(UserProfile, UserProfile.user_id == User.id)
+        .where(EARNING_ACCOUNT, not_(LEFT_OUT_OF_RANKING))
     )
     return required_trophies(alone=(players or 0) <= 1)

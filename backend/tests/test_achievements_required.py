@@ -20,6 +20,7 @@ from services.portal.achievements_required import (
     trophies_of,
 )
 from services.portal.trophy_rules import RULES, Player, rule_key
+from services.portal.user_import import ensure_user_for_emby_session
 from tests._portal_profile_helpers import make_portal_user
 
 NOW = datetime(2026, 6, 15, 12, tzinfo=UTC)
@@ -108,6 +109,26 @@ async def test_with_a_second_player_everything_else_is_asked_for(db_session, mis
     await seed_achievements(db_session)
     await _hold(db_session, alice, ULTIMATE, missing, master)
     assert await _given(db_session, alice) == ({ULTIMATE, master} if given else set())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bob", ["never let in", "private", "switched off", "shown"])
+async def test_somebody_the_ranking_never_shows_gives_nobody_a_rank(db_session, bob):
+    """Whoever watches on the media server gets an account, waiting for an admin: with no other player the
+    monthly ranking makes no contest, and the hundred percent cannot ask for one."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    await seed_achievements(db_session)
+    if bob == "never let in":
+        await ensure_user_for_emby_session(db_session, emby_username="bob", emby_user_id="emby-bob")
+    else:
+        user, profile = await make_portal_user(db_session, username="bob", is_public=bob != "private")
+        user.is_active = profile.account_active = bob != "switched off"
+    await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, "meta_master_ranking")
+    alone = bob != "shown"
+    assert await load_required_trophies(db_session) == required_trophies(alone)
+    payload = await get_achievements_for_profile(db_session, alice.id)
+    assert payload["total_count"] == len(required_trophies(alone))
+    assert (await _given(db_session, alice) == {ULTIMATE}) is alone
 
 
 @pytest.mark.asyncio

@@ -135,7 +135,7 @@ NEVER_REQUIRED: frozenset[str] = frozenset({
     "secret_total",       # a whole library: out of reach once it is large
     "longtime_member_4",  # ten years
 })
-# Not asked for either where a single account plays: they take another player,
+# Not asked for either where the ranking shows a single player: they take another one,
 # to rank against, to watch with or without, or to come to an evening.
 NEEDS_SOMEBODY_ELSE: frozenset[str] = frozenset({
     *(f"competitor_{tier}" for tier in range(1, 7)),
