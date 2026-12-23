@@ -138,7 +138,7 @@ def _play_row(rng: random.Random, n: int, who: tuple[str, str], at: datetime, ti
         "watched_seconds": stored, "exclusive_seconds": stored if is_video else 0,
         "watched_by_hour": spread_over_hours(at, stored) if is_video and stored else None,
         "duration_ticks": runtime * TICKS, "position_ticks": seconds * TICKS,
-        "audio_language": audio, "subtitle_language": subtitles,
+        "file_name": "Test Movie.mkv", "audio_language": audio, "subtitle_language": subtitles,
         "resolution": resolution, "library_name": library_name, "library_id": library_id,
     }
 

@@ -74,6 +74,7 @@ _PLAY_COLUMNS = (
     PlaybackSession.watched_by_hour,
     PlaybackSession.measured,
     PlaybackSession.runtime_ticks,
+    PlaybackSession.file_name,
 )
 
 
@@ -152,6 +153,7 @@ def _play(row, zone: tzinfo) -> Play:
         counted_seconds=_session_duration_seconds(row),
         measured=row.measured,
         runtime_ticks=row.runtime_ticks,
+        file_name=row.file_name,
         local_start=to_local(started, zone),
     )
 

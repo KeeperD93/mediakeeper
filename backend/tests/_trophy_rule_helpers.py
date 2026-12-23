@@ -10,7 +10,7 @@ _A_PLAY = Play(
     audio_language=None, subtitle_language=None, resolution=None,
     started_at=None, ended_at=None, completed_at=None,
     watched_seconds=60, watched_by_hour=None, counted_seconds=60, measured=True,
-    runtime_ticks=None, local_start=None,
+    runtime_ticks=None, file_name="Test Movie.mkv", local_start=None,
 )
 
 

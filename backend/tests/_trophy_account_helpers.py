@@ -134,6 +134,7 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
                 "measured": True, "watched_seconds": 10_800, "exclusive_seconds": 10_800,
                 "watched_by_hour": spread_over_hours(at, 10_800),
                 "duration_ticks": 5400 * TICKS, "position_ticks": 5400 * TICKS,
+                "file_name": "Test Movie.mkv",
                 "audio_language": f"t{n % 21}" if n % 21 else "fre", "subtitle_language": f"t{n % 9}", "resolution": "4K",
                 "library_name": ("Films", "Test Shows", "Archives")[n % 3], "library_id": f"lib-{n % 3}",
             })

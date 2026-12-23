@@ -55,6 +55,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — a title removed from the library still counts.
 - "Time Traveler" trophy — real decades, no longer neighbouring years.
 - "World Palette" trophy — counts the original languages of the works.
+- "The Bilingual" trophy — only movies watched since this update.
 - "Triple Feature" trophy — three movies of one collection on the same day.
 - "Explorer" trophy — only movie and series libraries, renamed or not.
 - "The Classic" trophy — movies from before 1980.

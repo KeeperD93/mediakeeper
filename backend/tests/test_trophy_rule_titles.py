@@ -138,6 +138,15 @@ def test_only_a_film_makes_somebody_bilingual():
     assert value_of("secret_bilingual", [play._replace(item_type="Episode") for play in twice]) == 0
 
 
+def test_a_play_from_before_its_file_was_kept_says_nothing_of_the_language_heard():
+    """The first track of the file, and it was the other one: only what was recorded since makes two languages."""
+    before = a_play(NOON, audio_language="fre", file_name=None)
+    after = [a_play(NOON + DAY * n, audio_language=code) for n, code in enumerate(("eng", "eng", "fre"), start=1)]
+    assert value_of("secret_bilingual", [before, *after[:2]]) == 0
+    bilingual = RULES["secret_bilingual"].read(player_of([before, *after]))
+    assert (bilingual.value, bilingual.reached(1)) == (1, NOON + 3 * DAY)
+
+
 def test_a_trilogy_is_three_films_of_one_collection_in_a_day():
     films = _films(3)
     saga = _titles(films, collection_id=7)

@@ -57,6 +57,7 @@ utilisateurs.
 - Trophées — un titre retiré de la bibliothèque compte toujours.
 - Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
 - Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
+- Trophée « Le Bilingue » — seulement les films vus depuis cette mise à jour.
 - Trophée « Triplé » — trois films d'une même saga le même jour.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
 - Trophée « Le Classique » — films d'avant 1980.

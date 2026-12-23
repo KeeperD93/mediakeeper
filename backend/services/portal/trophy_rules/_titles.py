@@ -50,11 +50,12 @@ def original_languages(player: Player) -> Progress:
 
 
 def bilingual(player: Player) -> Progress:
-    """One film heard in two languages."""
+    """One film heard in two languages. The one of a play recorded before its file was kept may never
+    have been: next to one that was, it would make two."""
     heard: dict[str, set[str]] = defaultdict(set)
     for play in player.finished:
         language = language_of(play.audio_language)
-        if play.item_type == MOVIE and language:
+        if play.item_type == MOVIE and language and play.file_name:
             heard[play.item_id].add(language)
             if len(heard[play.item_id]) >= _BILINGUAL_AUDIO:
                 return once([play.completed_at])
