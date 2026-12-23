@@ -119,8 +119,7 @@ async def _plays_gone(
     """From when plays of this player are gone, then plays of anybody, and whether some of another are
     now theirs. A gain went to whoever watched the title, so the ledger and the plays have to agree."""
     profile, account, own = aliased(UserProfile), aliased(User), aliased(XpLedger)
-    # An id shared with a closed account: each is left the plays under its own name.
-    by_its_owner = played_by(PlaybackSession, profile.emby_user_id, account.username, live=False)
+    by_its_owner = played_by(PlaybackSession, profile.emby_user_id, account.username)
     # Two members can watch a title the same day: a play that paid its player came from nobody.
     paid_here = select(own.id).where(own.user_id == user_id, own.reference == XpLedger.reference).exists()
     by_this_player = and_(played_by(PlaybackSession, *identity), PlaybackSession.completed_at.is_not(None))
