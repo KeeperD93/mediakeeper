@@ -345,18 +345,25 @@ async def test_a_closed_cookie_never_uses_up_the_calls_of_its_owner(client, db_s
     assert await mark_read(good, json={"up_to": 1}) == 200
 
 
-async def test_a_member_uses_up_their_own_calls_once_known(client, db_session):
+@pytest.mark.parametrize(("scope", "url", "fits", "code"), [
+    ("portal", "/api/portal/chat/mark-read", {"up_to": 1}, 200),
+    ("admin", "/api/auth/change-password", {
+        "current_password": ADMIN_PASSWORD, "new_password": "NewPassword123!", "confirm_password": "OtherPassword123!",
+    }, 400),
+])
+async def test_somebody_uses_up_their_own_calls_once_known(client, db_session, monkeypatch, scope, url, fits, code):
     """Wherever they call from: another address would give them as many again."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "alice,bob")
     for name in ("alice", "bob"):
         await add_member(db_session, name)
 
-    async def mark_read(name: str, up_to, address: str) -> int:
+    async def call(name: str, body: dict | list, address: str) -> int:
         async with httpx.AsyncClient(
             transport=ASGITransport(app=main.app, client=(address, 1)), base_url="http://test", headers=client.headers,
-            cookies={"rq_token": session_token(name, "portal"), "mk_csrf": client.headers["X-CSRF-Token"]},
+            cookies={COOKIES[scope]: session_token(name, scope), "mk_csrf": client.headers["X-CSRF-Token"]},
         ) as http:
-            return (await http.post("/api/portal/chat/mark-read", json={"up_to": up_to})).status_code
+            return (await http.post(url, json=body)).status_code
 
-    assert {await mark_read("alice", "not a number", "192.0.2.10") for _ in range(120)} == {422}
-    assert await mark_read("alice", 1, "192.0.2.20") == 429
-    assert await mark_read("bob", 1, "192.0.2.10") == 200
+    assert {await call("alice", [], "192.0.2.10") for _ in range(120)} == {422}
+    assert await call("alice", fits, "192.0.2.20") == 429
+    assert await call("bob", fits, "192.0.2.10") == code
