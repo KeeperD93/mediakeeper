@@ -4,11 +4,12 @@ A row may name a table or a column that the published version does not hold yet:
 out there. After a rename, keep both names until a version holding the new one is published.
 Ids start at 101, past the few rows the server creates by itself.
 
-Also a program, which the check of the image sends into a container of either version, so
+Also a program, which the check of the image runs in a container of either version, so
 nothing here may come from the rest of the project:
 
-    python3 - fill < _filled_database.py      # puts the rows in
-    python3 - snapshot < _filled_database.py  # prints, as JSON, what an update has to keep
+    python3 _filled_database.py fill             # puts the rows in
+    python3 _filled_database.py snapshot         # prints, as JSON, what an update has to keep
+    python3 _filled_database.py losses < BEFORE  # prints what is missing from that snapshot
 """
 import asyncio
 import json
@@ -291,16 +292,16 @@ def losses(before: dict, after: dict) -> list[str]:
     return found
 
 
-async def _main(command: str) -> None:
-    password = Path("/data/.pg_password").read_text().strip()
+async def _main(command: str, password: str) -> None:
     engine = create_async_engine(f"postgresql+asyncpg://mediakeeper:{password}@127.0.0.1:5432/mediakeeper_db")
     async with engine.begin() as connection:
         if command == "fill":
             await connection.run_sync(fill)
         else:
-            print(json.dumps(await connection.run_sync(snapshot)))
+            held = await connection.run_sync(snapshot)
+            print(json.dumps(held) if command == "snapshot" else "\n".join(losses(json.load(sys.stdin), held)))
     await engine.dispose()
 
 
 if __name__ == "__main__":
-    asyncio.run(_main(sys.argv[1]))
+    asyncio.run(_main(sys.argv[1], Path("/data/.pg_password").read_text().strip()))

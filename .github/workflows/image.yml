@@ -1,0 +1,113 @@
+name: Docker image — install and update
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Skips the jobs a pull request does not need: see backend.yml.
+  changes:
+    name: Files changed (image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit GitHub builds for a pull request, and its parents.
+          fetch-depth: 2
+
+      - name: Compare with the target branch
+        id: compare
+        # What the image is made of and how it starts. Changes in the rest of the application
+        # are tried once merged, on every push to main.
+        run: >-
+          sh .github/scripts/skip-unless-changed.sh
+          .github/workflows/image.yml
+          Dockerfile .dockerignore entrypoint.sh 'docker-compose*.yml' 'backend/requirements*'
+          frontend/package.json frontend/package-lock.json backend/alembic backend/alembic.ini
+          backend/core/app_startup.py backend/core/startup_db.py backend/run_worker.py
+          backend/tests/_filled_database.py
+
+  build:
+    name: Image for ${{ matrix.arch }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    services:
+      # Thrown away with the job: the image is pulled from it, as people pull it from the real one.
+      registry:
+        image: registry:3@sha256:5632e29d4a6e320ed59c1a137df0eb5180f5902d27f737f7ff0e337b5c4efa04
+        ports:
+          - 5000:5000
+
+    env:
+      IMAGE: localhost:5000/mediakeeper:candidate
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build
+        # Without a cache, which would bring back old system packages.
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=oci,dest=${{ runner.temp }}/image,tar=false
+
+      - name: Pull it from a registry
+        run: |
+          sh .github/scripts/publish-image.sh "$IMAGE" "$RUNNER_TEMP/image"
+          docker pull --quiet "$IMAGE"
+
+      - name: Install it
+        run: python3 .github/scripts/check-image.py install "$IMAGE"
+
+      - name: Update the last published version to it
+        run: |
+          tag="$(sh .github/scripts/last-published.sh)"
+          gh api "repos/$GITHUB_REPOSITORY/contents/docker-compose.prod.yml?ref=$tag" \
+            --header 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/published.yml"
+          python3 .github/scripts/check-image.py update \
+            "$IMAGE" "ghcr.io/${GITHUB_REPOSITORY,,}:$tag" "$RUNNER_TEMP/published.yml"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The check the branch protection asks for, whatever the number of architectures.
+  image:
+    name: Image installs and updates
+    needs: [changes, build]
+    # Without it a failed build would skip this job, and a skipped check passes.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both images passed, or there was nothing to check
+        run: test "$RESULT" = success || test "$RESULT $SKIP" = "skipped true"
+        env:
+          RESULT: ${{ needs.build.result }}
+          SKIP: ${{ needs.changes.outputs.skip }}
