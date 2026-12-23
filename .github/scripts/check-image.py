@@ -253,6 +253,7 @@ class Published:
     """A published version in use: what the application wrote itself, and the made-up rows."""
 
     def __init__(self, server: Installation, image: str) -> None:
+        self.image = image
         server.start(image)
         server.wait_ready()
         self.admin = first_sign_in(server)
@@ -320,7 +321,8 @@ def update_cut_short(server: Installation, image: str, published: Published) -> 
     if not steps:
         say("no migration since the published version: nothing to cut short")
         return
-    docker("run", "--rm", "--interactive", "--volume", f"{server.volume}:/data", "--entrypoint", "su", image,
+    # The published image still owns the files: the number of its postgres account may be another.
+    docker("run", "--rm", "--interactive", "--volume", f"{server.volume}:/data", "--entrypoint", "su", published.image,
            "postgres", "--command", "/usr/lib/postgresql/*/bin/postgres --single -D /data/pg mediakeeper_db",
            stdin=PAUSE.format(step=(steps + 1) // 2))
 
