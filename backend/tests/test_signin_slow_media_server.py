@@ -112,7 +112,8 @@ async def test_twenty_sign_ins_waiting_for_the_media_server_hold_nobody_back(sit
         try:
             async with asyncio.timeout(8):
                 await everyone_asked.wait()
-                while site.pool.checkedout():  # the others are still on their way to their turn
+                # The others are still on their way to their turn, and the pool tells nobody.
+                while site.pool.checkedout():  # noqa: ASYNC110
                     await asyncio.sleep(0.01)
             asked_at_once = asked
             async with device_at(100, cookies={"rq_token": portal_token("alice")}) as alice:
