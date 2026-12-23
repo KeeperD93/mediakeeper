@@ -103,14 +103,15 @@ async def get_achievements_for_profile(
     for ach in all_achs:
         ua = ua_map.get(ach.id)
         is_unlocked = ua.unlocked if ua else False
-        progress = ua.progress if ua else 0
+        threshold = threshold_of(ach, thresholds)
+        # A threshold can move with a version: what is earned stays whole, the rest waits for a check.
+        progress = threshold if is_unlocked else min(ua.progress if ua else 0, threshold)
 
         if is_unlocked and ach.id in required:
             unlocked_count += 1
 
         pct = round(100 * (rarity_map.get(ach.id, 0) / total_users))
         rarity = _rarity_label(ach.tier)
-        threshold = threshold_of(ach, thresholds)
         status = _status(is_unlocked, ach.secret, progress)
 
         item = {
@@ -150,7 +151,7 @@ async def get_achievements_for_profile(
             )
         items.append(item)
 
-        if not is_unlocked and not ach.secret and progress > 0 and threshold > 0:
+        if not ach.secret and 0 < progress < threshold:
             fill_pct = progress / threshold
             if best_next is None or fill_pct > best_next["_fill"]:
                 best_next = {**item, "_fill": fill_pct}

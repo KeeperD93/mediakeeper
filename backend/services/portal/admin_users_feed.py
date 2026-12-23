@@ -50,7 +50,7 @@ async def list_user_trophies(db: AsyncSession, user_id: int) -> dict[str, Any]:
             "name_key": ach.name_key,
             "icon": ach.icon,
             "category": ach.category,
-            "progress": ua.progress,
+            "progress": min(ua.progress, ach.threshold),
             "threshold": ach.threshold,
             "tier": ach.tier,
             "tier_name": TIER_NAMES.get(ach.tier, "bronze"),
