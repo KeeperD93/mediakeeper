@@ -30,7 +30,7 @@ async def _index(db, **names: str) -> None:
 
 
 async def test_an_id_given_to_another_film_leaves_the_first_one_asked_for(db_session):
-    server = MediaServer(films=[film(1), film(2)])
+    server = MediaServer(films=[film(1, DateCreated=(START - HOUR).isoformat()), film(2)])
     at = await read(db_session, server)
 
     # Installed again: a first film is read, under the id of another.
@@ -42,6 +42,21 @@ async def test_an_id_given_to_another_film_leaves_the_first_one_asked_for(db_ses
 
     await read(db_session, server, at)
     assert [title.missed_readings for title in await titles(db_session)] == [1, 2, 0]
+
+
+async def test_an_id_given_to_a_title_of_another_kind_leaves_the_first_one_asked_for(db_session):
+    """Whatever they share: an episode that has no number is told by its title, as a film is."""
+    same = {"Name": "Test Movie 1", "RunTimeTicks": 6007 * SECOND}
+    story = {"ParentIndexNumber": None, "IndexNumber": None, "SeriesName": None, **same}
+    server = MediaServer(both=[film(1, Id="1"), episode(1, Id="2", **story)])
+    server.types["both"] = None
+    at = await read(db_session, server)
+
+    server.titles["both"] = [episode(1, Id="1", **story), film(1, Id="2")]
+    await read(db_session, server, at)
+
+    held = [(title.item_type, title.item_id) for title in await titles(db_session)]
+    assert held == [("Movie", None), ("Episode", None), ("Episode", "1"), ("Movie", "2")]
 
 
 async def test_two_episodes_of_one_title_and_one_length_are_two(db_session):
@@ -104,10 +119,12 @@ async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session, known):
 @pytest.mark.parametrize("since", [None, "2026-05-31T11:00:00Z"])
 async def test_a_title_that_never_has_a_length_is_asked_for_once_its_id_is_given_away(db_session, since):
     """A link to a video: the media server cannot tell how long it lasts."""
-    server = MediaServer(films=[film(1, RunTimeTicks=None, DateCreated=since), film(2, RunTimeTicks=None, DateCreated=since)])
+    link = {"RunTimeTicks": 0, "DateCreated": since}
+    server = MediaServer(films=[film(1, **link), film(2, **link)])
     at = await read(db_session, server)
+    assert {title.runtime_ticks for title in await titles(db_session)} == {None}
 
-    server.titles["films"] = [film(2, Id="f1", RunTimeTicks=None, DateCreated=since)]  # Installed again.
+    server.titles["films"] = [film(2, Id="f1", **link)]  # Installed again.
     await read(db_session, server, at)
 
     assert [(title.name, title.item_id) for title in await titles(db_session)] == [
@@ -202,6 +219,19 @@ async def test_an_episode_whose_place_is_taken_is_new_unless_its_series_is_the_s
 
     [title] = await titles(db_session, item_id="s9-1-1")
     assert to_utc(title.arrived_at) == (at if is_new else None)
+
+
+async def test_an_episode_held_twice_has_been_here_since_the_first_of_the_two(db_session):
+    server = MediaServer(series=[
+        episode(1, DateCreated="2015-01-01T00:00:00Z"), episode(1, Id="better", DateCreated="2020-01-01T00:00:00Z"),
+    ])
+    at = await read(db_session, server)
+
+    server.titles["series"].append(episode(1, Id="best"))
+    await read(db_session, server, at)
+
+    [title] = await titles(db_session, item_id="best")
+    assert to_utc(title.arrived_at) == datetime(2015, 1, 1, tzinfo=UTC)
 
 
 async def test_an_episode_read_with_a_clock_years_behind_did_not_come_then(db_session):

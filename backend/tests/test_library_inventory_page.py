@@ -2,6 +2,7 @@
 import asyncio
 from unittest.mock import AsyncMock, patch
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.stats_aggregator.libraries import (
@@ -112,15 +113,16 @@ async def test_a_library_renamed_keeps_its_plays_on_the_page_while_its_titles_ar
 
 async def test_the_libraries_are_read_even_when_the_plays_cannot_be_repaired(db_session, caplog):
     async def fails(db):
-        await library(db, "films")
-        raise RuntimeError("no database")
+        await db.execute(text("SELECT nothing FROM nowhere"))
     server = MediaServer(films=[film(1)])
+    held, server.refuses = [], lambda params: held.append(db_session.in_transaction())
 
     with answering(server, repair=fails) as clock:
         clock.now.return_value = START
         await refresh_library_cache(db_session)
 
     assert (await library(db_session, "films")).count_movies == 1
+    assert not any(held)
     assert "library names of the plays not repaired" in caplog.text
 
 

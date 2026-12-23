@@ -209,6 +209,24 @@ async def test_a_library_known_before_the_update_is_trusted_from_its_second_read
     assert (await library(db_session, "films")).complete_readings == (SETTLED_READINGS if trusted else 2)
 
 
+async def test_an_episode_no_file_holds_misses_no_disk(db_session):
+    """The count of before had it as well."""
+    await _known_before(db_session, "series", count_episodes=3)
+
+    await read(db_session, MediaServer(series=[episode(1), episode(2, LocationType="Virtual"), episode(3)]))
+
+    assert (await library(db_session, "series")).complete_readings == SETTLED_READINGS - 1
+
+
+async def test_a_reading_that_does_not_agree_with_itself_still_tells_a_disk_is_missing(db_session):
+    await _known_before(db_session, count_movies=5)
+
+    await read(db_session, MediaServer(films=[film(1), film(2), film(2)]))
+
+    row = await library(db_session, "films")
+    assert (row.count_movies, row.complete_readings, row.listed_at) == (3, 0, None)
+
+
 async def test_a_title_skipped_by_the_first_reading_is_listed_before_the_library_is_trusted(db_session):
     """One leaves and another comes between two pages: the numbers agree, and a title was not shown."""
     await _known_before(db_session, count_movies=4)

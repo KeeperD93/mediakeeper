@@ -137,13 +137,17 @@ async def test_what_an_unplugged_disk_held_stays_for_seven_days_of_readings(db_s
 
 
 async def test_a_library_that_answers_empty_keeps_its_titles(db_session):
-    server = MediaServer(films=[film(1)])
+    films = [film(n) for n in range(3)]
+    server = MediaServer(films=films)
     at = await read(db_session, server)
 
     server.titles["films"] = []
-    await read(db_session, server, at)
+    at = await read(db_session, server, at)
+    assert await _missed(db_session) == {f"Test Movie {n}": 1 for n in range(3)}
 
-    assert await _missed(db_session) == {"Test Movie 1": 1}
+    server.titles["films"] = films
+    await read(db_session, server, at)
+    assert await _missed(db_session) == {f"Test Movie {n}": 0 for n in range(3)}
 
 
 async def test_a_server_that_keeps_restarting_makes_no_week_of_an_evening(db_session):

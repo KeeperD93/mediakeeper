@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.stats_aggregator.libraries import (
     _inventory,
     _listing,
+    _refresh,
     refresh_library_cache,
 )
 from tests._library_inventory_helpers import (
@@ -48,6 +49,19 @@ async def test_passes_at_the_same_time_count_as_one(db_session, caplog):
     assert {title.missed_readings for title in await titles(db_session, library_id="films")} == {0, 1}
     assert [(await library(db_session, one)).complete_readings for one in server.titles] == [2, 2]
     assert "not refreshed" not in caplog.text
+
+
+async def test_libraries_named_in_another_order_block_nobody(db_session):
+    """Each pass writes them all down in one go: in the order of the answer, two would wait for each other."""
+    libraries = {str(number): {"Name": f"Library {number}"} for number in range(300)}
+    await _refresh._keep_libraries(db_session, libraries)
+
+    async def alone(answered: dict):
+        async with AsyncSession(db_session.bind) as session:
+            await _refresh._keep_libraries(session, answered)
+    async with asyncio.timeout(60):
+        for _ in range(3):
+            await asyncio.gather(alone(libraries), alone(dict(reversed(libraries.items()))))
 
 
 async def test_passes_that_cross_while_everything_moves_leave_no_trace(db_session, monkeypatch, caplog):
