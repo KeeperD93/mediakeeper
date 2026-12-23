@@ -229,6 +229,7 @@ the production database.
 
 ```bash
 docker cp ./drill/<filename>/pg_dump.sql mk-drill-pg:/tmp/pg_dump.sql
+docker exec mk-drill-pg grep "^-- PostgreSQL database dump complete" /tmp/pg_dump.sql
 docker exec mk-drill-pg psql -U postgres -d mediakeeper_drill \
   -f /tmp/pg_dump.sql > drill_psql.out 2> drill_psql.err
 echo "exit=$?  stderr lines=$(wc -l < drill_psql.err)"
@@ -236,6 +237,8 @@ echo "exit=$?  stderr lines=$(wc -l < drill_psql.err)"
 
 Expected outcome:
 
+- the `grep` prints its line: without it, the dump is empty or cut
+  short, which `psql` does not say
 - exit code `0`
 - `drill_psql.err` empty (zero lines)
 - `drill_psql.out` ends with a series of `ALTER TABLE` statements
@@ -243,8 +246,8 @@ Expected outcome:
 
 If the stderr is non-empty, **stop the procedure** and read the
 errors before going further. The dump uses `--clean --if-exists`
-so it tolerates a fresh database, but a corrupted or truncated SQL
-file will surface here.
+so it tolerates a fresh database, but a corrupted SQL file will
+surface here.
 
 ### 4.6 Spot-check row counts
 
@@ -379,16 +382,18 @@ MediaKeeper deployment differs in two important ways:
 
    ```bash
    # Container running, application stopped (or in a one-shot mode).
+   # The first command stops here if the dump is empty or cut short.
+   docker exec mediakeeper grep -q "^-- PostgreSQL database dump complete" /restore/pg_dump.sql &&
    docker exec mediakeeper psql -U mediakeeper -d mediakeeper_db \
      -v ON_ERROR_STOP=1 --single-transaction \
-     -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public" \
-     -f /restore/pg_dump.sql
+     -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public" -f /restore/pg_dump.sql
    ```
 
    The database is emptied first: whatever a newer version added since
    the backup would otherwise stay there, and the next start would stop
-   on it. It all happens in one transaction, so a dump that does not
-   replay to its end changes nothing.
+   on it. It all happens in one transaction, so an error changes
+   nothing. An empty dump, or one cut short, is no error for `psql`: it
+   would leave the database empty, hence the first command.
 
    The dump already carries its own `alembic_version` row, so the
    subsequent `alembic upgrade head` at the next normal boot is a
