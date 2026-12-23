@@ -123,3 +123,26 @@
     --wz-pad-x: var(--portal-space-12);
   }
 }
+
+/* A phone on its side: less around the step, so that the title and the sentence under it
+   are read above the footer. Last, to win over the widths above. */
+@media (max-height: 480px) {
+  .wz-in,
+  .wz-foot {
+    --wz-pad-top: var(--portal-space-4);
+    --wz-gap: var(--portal-space-4);
+    --wz-foot-pad-top: var(--portal-space-2-5);
+    --wz-foot-pad-bottom: var(--portal-space-2-5);
+  }
+  .wz-banner--sm {
+    display: none;
+  }
+  .wz .wz-hello {
+    font-size: var(--portal-text-2xl);
+  }
+}
+@media (min-width: 640px) and (max-height: 480px) {
+  .wz-overlay.dd-overlay {
+    padding-block: var(--portal-space-2);
+  }
+}

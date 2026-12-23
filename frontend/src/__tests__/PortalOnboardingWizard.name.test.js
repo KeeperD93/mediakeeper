@@ -120,7 +120,9 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
   const ADMIN = { role: USER_ROLE.ADMIN, display_name: 'olivia', display_name_must_set: true }
   const FREE = { reason: 'free', available: true }
   const SUB =
-    'C’est le nom que verront les autres membres. En attendant, ils voient un pseudo provisoire tiré au hasard : gardez celui-ci d’un clic, ou prenez-en un autre.'
+    'C’est le nom que verront les autres membres. Gardez « olivia » d’un clic, ou prenez-en un autre : en attendant, ils voient un pseudo provisoire tiré au hasard.'
+  const SUB_REFUSED =
+    'C’est le nom que verront les autres membres. En attendant, ils voient un pseudo provisoire tiré au hasard : choisissez le vôtre.'
   const sub = wrapper => plain(wrapper.get('.dd-sub').text())
 
   it('finds the name filled in, and saves it once kept', async () => {
@@ -171,6 +173,40 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
     expect(message(wrapper)).toBe('Déjà utilisé par un autre membre.')
     expect(wrapper.get('.wz-chip').text()).toBe('olivia2')
     expect(isOff(nextButton(wrapper))).toBe(true)
+  })
+
+  it.each(['taken', 'too_short', 'generated'])(
+    'is never offered to keep a name the server refuses as %s, whatever they type next',
+    async reason => {
+      serverAnswers({ verdicts: { olivia: { reason, available: false }, Alice: FREE } })
+      const wrapper = await openOnName(member(ADMIN))
+      expect(sub(wrapper)).toBe(SUB_REFUSED)
+
+      await typeName(wrapper, 'Alice')
+      expect(sub(wrapper)).toBe(SUB_REFUSED)
+    },
+  )
+
+  it('keeps the offer while they type a name the server refuses', async () => {
+    const reserved = { reason: 'reserved', available: false }
+    serverAnswers({ verdicts: { olivia: FREE, Support: reserved } })
+    const wrapper = await openOnName(member(ADMIN))
+
+    await typeName(wrapper, 'Support')
+    expect(sub(wrapper)).toBe(SUB)
+  })
+
+  it('is no longer offered the name once the save refuses it', async () => {
+    serverAnswers({ verdicts: { olivia: FREE } })
+    api.apiPut.mockRejectedValueOnce(new Error('display_name_generated'))
+    const wrapper = await open(member({ ...ADMIN, onboarding_pending: false }), 'reset')
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    expect(sub(wrapper)).toBe(SUB)
+
+    await next(wrapper)
+    expect(sub(wrapper)).toBe(SUB_REFUSED)
+    expect(wrapper.emitted('done')).toBeUndefined()
   })
 })
 

@@ -1,7 +1,8 @@
 /**
- * The name step of the first-login wizard: what the field holds, the server's verdict
- * on it, the message under it and the main button's words. Nothing is ruled here:
- * every verdict comes from the server's live check (or from the save that refused).
+ * The name step of the first-login wizard: the sentence above the field, what it holds,
+ * the server's verdict on it, the message under it and the main button's words. Nothing is
+ * ruled here: every verdict comes from the server's live check (or from the save that
+ * refused).
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,6 +17,12 @@ const ACCEPTED = [DISPLAY_NAME_REASON.CURRENT, DISPLAY_NAME_REASON.FREE]
 // The save's refusals that need the check's extras: the free names, the days left.
 const RECHECKED = [DISPLAY_NAME_REASON.TAKEN, DISPLAY_NAME_REASON.LOCKED]
 const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' }
+const SENTENCE = {
+  [WIZARD_ACCOUNT.NEW]: 'subNew',
+  [WIZARD_ACCOUNT.UNCONFIRMED]: 'subUnconfirmed',
+  [WIZARD_ACCOUNT.EXISTING]: 'subExisting',
+  [WIZARD_ACCOUNT.LOCKED]: 'subLocked',
+}
 
 /**
  * @param {object} options
@@ -28,7 +35,8 @@ const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' }
 export function useOnboardingName({ account, lockedUntil, lockPending, current, reset }) {
   const { t } = useI18n()
   const { state: check, check: runCheck, refuse: showRefusal } = useDisplayNameCheck()
-  // Starts empty when what the account has cannot be kept: a provisional name, a reset one.
+  // Starts empty when what the account has cannot be kept: a member's provisional name, a
+  // reset one. An administrator's is filled in, and judged like a name they would type.
   const owed = [WIZARD_ACCOUNT.NEW, WIZARD_ACCOUNT.RESET].includes(account.value)
   const value = ref(owed ? '' : current)
   const touched = ref(false)
@@ -53,6 +61,26 @@ export function useOnboardingName({ account, lockedUntil, lockPending, current, 
   const invalid = computed(
     () => !frozen.value && (refused.value || (touched.value && verdict.value === 'empty')),
   )
+
+  // The last verdict on the name filled in, whatever is typed since: the sentence never
+  // offers to keep a name the server refuses.
+  const keepable = ref(true)
+  watch([trimmed, ok, refused], () => {
+    if (trimmed.value === current && (ok.value || refused.value)) keepable.value = ok.value
+  })
+
+  // Told as a reset: a reset name, or a member asked for the name alone.
+  const asReset = computed(
+    () =>
+      account.value === WIZARD_ACCOUNT.RESET ||
+      (reset && account.value !== WIZARD_ACCOUNT.UNCONFIRMED),
+  )
+  const sentence = computed(() => {
+    if (asReset.value) return t('portal.wizard.steps.reset.sub', { name: current })
+    const refusedOffer = account.value === WIZARD_ACCOUNT.UNCONFIRMED && !keepable.value
+    const key = SENTENCE[refusedOffer ? WIZARD_ACCOUNT.NEW : account.value]
+    return t(`portal.wizard.steps.name.${key}`, { name: current })
+  })
 
   /** `{ tone: 'ok' | 'err' | 'info', text }` under the field. */
   const message = computed(() => {
@@ -132,6 +160,8 @@ export function useOnboardingName({ account, lockedUntil, lockPending, current, 
     frozen,
     ok,
     invalid,
+    asReset,
+    sentence,
     message,
     suggestions,
     buttonLabel,

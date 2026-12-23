@@ -38,13 +38,6 @@ const NOTIFY_IMPOSSIBLE = [
   NOTIFY_STATE.INSECURE,
   NOTIFY_STATE.UNSUPPORTED,
 ]
-// The name step's subtitle, by account (a reset one reads as the reset alone does).
-const NAME_SUB = {
-  [WIZARD_ACCOUNT.NEW]: 'subNew',
-  [WIZARD_ACCOUNT.UNCONFIRMED]: 'subUnconfirmed',
-  [WIZARD_ACCOUNT.EXISTING]: 'subExisting',
-  [WIZARD_ACCOUNT.LOCKED]: 'subLocked',
-}
 
 // A name still owed was never chosen, or chosen then reset: the server tells them apart
 // by the date of the last choice, which a reset keeps. An administrator may keep the one
@@ -223,12 +216,6 @@ export function useOnboardingWizard(mode, onDone) {
     if (choices.avatarPreview) URL.revokeObjectURL(choices.avatarPreview)
   })
 
-  const resetSub = () => t(`${W}.steps.reset.sub`, { name: me.display_name || '' })
-  const nameSub = () =>
-    account.value === WIZARD_ACCOUNT.RESET
-      ? resetSub()
-      : t(`${W}.steps.name.${NAME_SUB[account.value]}`)
-
   // Eyebrow, title and subtitle of the step's head; the welcome goes without an eyebrow.
   const head = computed(() => {
     const key = `${W}.steps.${step.value}`
@@ -240,13 +227,13 @@ export function useOnboardingWizard(mode, onDone) {
       return {
         eyebrow: t(`${W}.steps.reset.eyebrow`),
         title: t(`${W}.steps.reset.title`),
-        sub: resetSub(),
+        sub: name.sentence.value,
       }
     }
     return {
       eyebrow: t(`${key}.eyebrow`),
       title: t(`${key}.title`, { name: name.shown.value }),
-      sub: step.value === S.NAME ? nameSub() : t(`${key}.sub`),
+      sub: step.value === S.NAME ? name.sentence.value : t(`${key}.sub`),
     }
   })
 
