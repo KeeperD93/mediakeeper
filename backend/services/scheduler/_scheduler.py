@@ -31,10 +31,11 @@ class Scheduler:
     """
 
     # Lightweight tasks excluded from the sequential queue: a movie night
-    # reminder held behind a long scan would come after the start.
+    # reminder held behind a long scan would come after the start, and a member
+    # blocked on Emby would keep their pages open until its end.
     _LIGHTWEIGHT_TASKS = {
         "notifications", "log_cleanup", "event_room_opening", "portal_announcements",
-        "notification_summary",
+        "notification_summary", "emby_accounts_check",
     }
 
     # Retry delays after a failed run: one step per consecutive failure,

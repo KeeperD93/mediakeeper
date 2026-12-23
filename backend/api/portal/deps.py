@@ -45,7 +45,7 @@ async def get_current_profile(
 ) -> tuple[User, UserProfile]:
     """Returns (User, UserProfile). Refuses if missing, disabled or revoked, to a
     member while the portal is in maintenance, and until a temporary password is
-    changed. The visit renews their session.
+    changed. Some calls renew their session (``RENEWED_BY``).
 
     Reads the portal-specific ``rq_token`` cookie exclusively, never the admin
     ``mk_token``: the two auth surfaces are kept strictly separate so an admin

@@ -13,6 +13,7 @@ from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.portal import emby_access_check
 from services.portal.emby_access_check import check_emby_accounts
+from services.scheduler import Scheduler
 from tests._admin_emby_links_helpers import add_phone, phones_told, trail_of
 from tests._session_tokens import session_token
 from tests._signin_media_server_helpers import (
@@ -210,27 +211,36 @@ async def test_only_a_server_that_says_it_does_not_know_them_counts(client, db_s
 
 
 @pytest.fixture
-def an_hour_later(monkeypatch):
+def a_while_later(monkeypatch):
+    """Move the clock, by an hour unless told otherwise."""
     clock = {"now": 1000.0}
     monkeypatch.setattr(emby_access_check, "monotonic", lambda: clock["now"])
-    return lambda: clock.update(now=clock["now"] + 3600)
+    return lambda seconds=3600: clock.update(now=clock["now"] + seconds)
 
 
-async def test_a_lockout_after_wrong_passwords_signs_nobody_out(client, db_session, emby, members, an_hour_later):
+async def test_a_lockout_after_wrong_passwords_signs_nobody_out(client, db_session, emby, members, a_while_later):
     """The media server may then say its user is blocked, for a moment, and at every check."""
     emby.users["emby-alice"] = True
     for since in (111, 222, 333):
         emby.locked_out["emby-alice"] = since
         assert (await check_emby_accounts(db_session))["signed_out"] == 0
-        an_hour_later()
+        a_while_later()
+    # Over, then locked out once more at the same date as the last one known: it starts anew.
+    emby.users["emby-alice"] = False
+    assert (await check_emby_accounts(db_session))["signed_out"] == 0
+    a_while_later()
+    emby.users["emby-alice"] = True
+    assert (await check_emby_accounts(db_session))["signed_out"] == 0
     assert await _still_in(client, "alice") == ["alice"]
 
 
-async def test_a_member_blocked_there_is_signed_out_whatever_lockout_came_before(client, db_session, emby, members, an_hour_later):
+async def test_a_member_blocked_there_is_signed_out_whatever_lockout_came_before(client, db_session, emby, members, a_while_later):
     emby.users["emby-alice"], emby.locked_out["emby-alice"] = True, 111
-    # Twice in a row, as an administrator may run it by hand.
-    assert [(await check_emby_accounts(db_session))["signed_out"] for _ in range(2)] == [0, 0]
-    an_hour_later()
+    # Again right after, as an administrator may run it by hand.
+    assert (await check_emby_accounts(db_session))["signed_out"] == 0
+    a_while_later(60)
+    assert (await check_emby_accounts(db_session))["signed_out"] == 0
+    a_while_later()
     assert (await check_emby_accounts(db_session))["signed_out"] == 1
     assert await _still_in(client, *ALL) == ["bob", "carol", "dave"]
 
@@ -332,6 +342,10 @@ async def test_one_that_fails_does_not_keep_the_others_signed_in(client, db_sess
     assert await _still_in(client, *ALL) == ["alice", "carol", "dave"]
     # The next check makes up for it.
     assert (await check_emby_accounts(db_session))["signed_out"] == 1
+
+
+async def test_the_check_never_waits_behind_a_long_scan():
+    assert "emby_accounts_check" in Scheduler._LIGHTWEIGHT_TASKS
 
 
 async def test_a_check_asks_little_of_the_media_server(db_session, emby, members):

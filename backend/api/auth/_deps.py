@@ -21,8 +21,8 @@ async def get_current_user(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    """Verify the JWT cookie and return the current admin user. The visit renews
-    their session.
+    """Verify the JWT cookie and return the current admin user. Some calls renew
+    their session (``RENEWED_BY``).
 
     Cookies-only on purpose: the legacy ``Authorization: Bearer`` fallback
     was removed so a stolen JWT can no longer be replayed via header.

@@ -157,8 +157,8 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "emby_accounts_check": {
         "label":       "Check Emby accounts",
         "label_key":   "scheduler.tasks.emby_accounts_check",
-        "default_sec": 3600,    # 1h: what a member removed or blocked on Emby still
-                                # has open here lasts that long at most.
+        "default_sec": 3600,    # 1h: a member blocked on Emby has nothing open here
+                                # after one check, a removed one after two.
         "default_on":  True,
         # Reads the media server, and closes sessions of this instance alone.
         "acts_outside": False,

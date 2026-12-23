@@ -119,13 +119,14 @@ async def test_what_an_open_page_asks_for_renews_its_session(client, admin_user,
     ("GET", "/api/portal/notifications", None),
     ("GET", "/api/portal/profiles/me", None),
     ("POST", "/api/portal/chat/mark-read", {"up_to": 1}),
+    ("POST", "/api/portal/events/rooms", {}),  # the address of one that does, to write
 ])
 async def test_an_answer_that_may_take_its_time_gives_no_cookie(client, alice, method, url, body):
     """Somebody else may have signed in on this browser before it arrives."""
     client.cookies.set("rq_token", _given_ago("alice", "portal", 30 * DAY, remember=True))
     client.cookies.set("mk_csrf", client.headers["X-CSRF-Token"])
     answer = await client.request(method, url, json=body)
-    assert (answer.status_code, _cookies(answer)) == (200, {})
+    assert (answer.status_code, _cookies(answer)) == (422 if body == {} else 200, {})
 
 
 @pytest.mark.parametrize(("remember", "ago"), [(True, 89 * DAY), (True, DAY + 60), (False, 59 * 60), (False, 301)])
