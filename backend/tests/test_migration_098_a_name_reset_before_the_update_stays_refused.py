@@ -27,7 +27,7 @@ SECOND = datetime(2026, 3, 1, tzinfo=UTC)
 PICKED = datetime(2026, 2, 1, tzinfo=UTC)
 RESET = "user.display_name_reset"
 
-STAFF, TWICE, MEMBER, NEVER_RESET, PICKED_SINCE, PICKED_BEFORE, OTHER_ACTION = range(1, 8)
+STAFF, TWICE, MEMBER, NEVER_RESET, PICKED_SINCE, PICKED_BEFORE, OTHER_ACTION, HELD = range(1, 9)
 # user id: (role, owes a name, date of the name, what the journal says of them), then the date expected
 CASES = {
     STAFF: (("admin", True, None, [(RESET, FIRST)]), FIRST),
@@ -37,6 +37,7 @@ CASES = {
     PICKED_SINCE: (("admin", False, PICKED, [(RESET, FIRST)]), PICKED),
     PICKED_BEFORE: (("admin", True, PICKED, [(RESET, SECOND)]), PICKED),  # Refused already.
     OTHER_ACTION: (("admin", True, None, [("user.role_changed", FIRST)]), None),
+    HELD: (("admin", False, None, [(RESET, FIRST)]), None),  # A date would lock it for six months.
 }
 EXPECTED = {uid: expected for uid, (_, expected) in CASES.items()}
 
