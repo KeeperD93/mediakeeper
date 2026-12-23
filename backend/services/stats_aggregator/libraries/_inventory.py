@@ -41,7 +41,7 @@ class Reading:
     """One pass over the libraries."""
 
     now: datetime
-    # The last time any library was read completely, before this one.
+    # The last reading of any library that counted, before this one.
     last: datetime | None
     # What the title index says of a film or of a series, by its id: its TMDB id and its name. As it
     # is: comparing tens of thousands of names in one go would hold everybody else back.
