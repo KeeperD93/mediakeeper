@@ -19,6 +19,7 @@ from core.datetimes import assume_utc
 from core.instance_role import may_reach_outside, unattended_work
 from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import revoke_sessions
 from services.emby.users import set_emby_user_enabled
 from services.portal import notifications as notifs
 from services.portal.staff_notifications import tell_account_expired
@@ -89,10 +90,10 @@ async def _deactivate_one(
     if just_disabled:
         profile.emby_is_disabled = True
     if was_open:
+        # Stamped once the Emby calls are done: re-activation must not revive a
+        # session minted before the deactivation.
+        await revoke_sessions(db, user)
         profile.account_active = user.is_active = False
-        # Both pivots, stamped once the Emby calls are done: re-activation must not
-        # revive a backoffice session minted before the deactivation.
-        profile.tokens_invalidated_at = user.tokens_invalidated_at = now_utc()
 
     # A pass that changed nothing leaves no line: the next one comes minutes later.
     if was_open or just_disabled:

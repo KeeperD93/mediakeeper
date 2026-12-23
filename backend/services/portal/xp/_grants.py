@@ -2,7 +2,7 @@
 Direct XP grants: who may earn, the ledger and the daily caps.
 
 Direct grants:
-  - daily_login:           2 XP  (1x per calendar day)
+  - daily_login:           2 XP  (first visit of a calendar day)
   - request_created:       5 XP  (max 5/day)
   - achievement_unlocked: 20-100 (one-time per achievement, amount = ach.xp_reward)
 
@@ -203,8 +203,14 @@ async def _credit_locked(
 async def grant_daily_login_xp(
     db: AsyncSession, user_id: int
 ) -> dict | None:
-    """Grant daily login XP (max 1 per calendar day)."""
+    """The XP of the first visit of a calendar day. Asked for at every one: the others stop
+    at one read. Of two first visits at once, the ledger keeps one."""
     today = datetime.now(UTC).strftime("%Y-%m-%d")
+    already = select(XpLedger.id).where(
+        XpLedger.user_id == user_id, XpLedger.action == "daily_login", XpLedger.reference == today,
+    )
+    if await db.scalar(already) is not None:
+        return None
     return await grant_xp(db, user_id, "daily_login", today)
 
 

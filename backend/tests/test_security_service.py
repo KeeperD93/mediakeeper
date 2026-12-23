@@ -8,7 +8,6 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.security import create_access_token
 from models.security import SecurityAttempt, SecurityBlock
 from models.user import User
 from services.security import (
@@ -22,12 +21,13 @@ from services.security import (
     record_failure,
     release_block,
 )
+from tests._session_tokens import session_token
 
 
 def _auth_admin(client: AsyncClient, admin_user: User) -> None:
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 

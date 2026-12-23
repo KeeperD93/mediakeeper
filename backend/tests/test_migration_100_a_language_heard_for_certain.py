@@ -1,4 +1,4 @@
-"""Migration 099: ``playback_sessions.language_certain``, empty on every play already recorded.
+"""Migration 100: ``playback_sessions.language_certain``, empty on every play already recorded.
 
 The database is built from the current models, which already hold the column:
 the round trip downgrade → upgrade is what proves the migration adds it back.
@@ -9,8 +9,8 @@ from alembic import command
 from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
-REVISION = "099_a_language_heard_for_certain"
-PREVIOUS = "098_a_name_reset_before_the_update_stays_refused"
+REVISION = "100_a_language_heard_for_certain"
+PREVIOUS = "099_a_sign_in_can_be_closed_for_good"
 _PLAY = sa.text(
     "INSERT INTO playback_sessions (session_key, user_id, user_name, item_id, item_name, item_type, audio_language) "
     "VALUES ('S-1:1', 'EMBY-1', 'Alice', 'MOVIE-1', 'Test Movie', 'Movie', 'fre')"

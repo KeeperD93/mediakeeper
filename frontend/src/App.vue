@@ -106,15 +106,11 @@ const { toasts, removeToast } = useToast()
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
-const { isAuthenticated, logout } = useAuth()
+const { isAuthenticated } = useAuth()
 const { isPortalAuth } = usePortalAuth()
 const { resume } = usePushDevice()
 
-const { backendDown, start, stop } = useBackendHealth({
-  fetchApiResponse,
-  router,
-  logout,
-})
+const { backendDown, start, stop } = useBackendHealth({ fetchApiResponse, router })
 
 // Wherever they land, whoever is back on a device they signed out of gets their
 // notifications again.

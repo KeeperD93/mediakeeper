@@ -2,6 +2,9 @@
   <div class="pt-settings-card">
     <h3 class="pt-settings-section-title">{{ $t('portal.settings.account.passwordSection') }}</h3>
     <p class="pt-settings-section-sub">{{ $t('portal.settings.account.passwordHint') }}</p>
+    <p class="pt-settings-section-sub">
+      {{ $t('portal.settings.account.passwordDevicesHint') }}
+    </p>
 
     <div>
       <a

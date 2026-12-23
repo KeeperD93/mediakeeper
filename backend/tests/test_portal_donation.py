@@ -6,9 +6,9 @@ PATCH endpoint (alias + http(s) validation + extra="forbid"), and the
 """
 import pytest
 
-from core.security import create_access_token
 from services.portal.admin import get_portal_settings, update_portal_settings
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 _SETTINGS = "/api/portal/admin/settings"
 _ME = "/api/portal/auth/me"
@@ -120,7 +120,7 @@ async def test_backoffice_donation_endpoint(client, admin_user, db_session):
     })
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
     r = await client.get(_BACKOFFICE)
     assert r.status_code == 200, r.text

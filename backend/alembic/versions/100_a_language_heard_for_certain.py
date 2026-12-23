@@ -5,15 +5,15 @@ holds no other language there is no doubt, and the trophies on languages keep su
 library pass asks the media server once about each title, and writes the answer here
 (``playback_sessions.language_certain``). Nullable with no backfill: empty until then.
 
-Revision ID: 099_a_language_heard_for_certain
-Revises: 098_a_name_reset_before_the_update_stays_refused
+Revision ID: 100_a_language_heard_for_certain
+Revises: 099_a_sign_in_can_be_closed_for_good
 Create Date: 2026-12-23
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "099_a_language_heard_for_certain"
-down_revision = "098_a_name_reset_before_the_update_stays_refused"
+revision = "100_a_language_heard_for_certain"
+down_revision = "099_a_sign_in_can_be_closed_for_good"
 branch_labels = None
 depends_on = None
 

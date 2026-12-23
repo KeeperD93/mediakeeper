@@ -2,9 +2,6 @@
   "a11y": {
     "notifications": "Notifications"
   },
-  "app": {
-    "rebuilt_logout": "App was updated, please sign in again."
-  },
   "donation": {
     "panelTitle": "Support",
     "mkTitle": "Support the project",
@@ -748,7 +745,6 @@
     "plays_unit": "plays",
     "topByGenre": "Top by genre",
     "importJellystats": "Jellystats Import",
-    "importJellystatsDesc": "Import a JSON backup.",
     "chooseFile": "Choose a file",
     "purge": "Purge import",
     "purgeDesc": "Delete imported data.",
@@ -756,7 +752,7 @@
     "purgeConfirm": "Purge Jellystats data?",
     "migration": "Library repair",
     "migrationDesc": "Fixes playback entries showing a sub-folder instead of the library (or no library). Applied automatically on refresh; this button forces an immediate repair.",
-    "importBackupDesc": "Import a JSON backup.",
+    "importBackupDesc": "Import a backup (.json or .jsonl). The days MediaKeeper recorded, even in part, are skipped.",
     "disabled": "Disabled:",
     "launch": "Launch",
     "exclusions": "Exclusions",
@@ -772,8 +768,8 @@
     "retry": "Try again",
     "importing": "Importing…",
     "playsImported": "{n} play imported | {n} plays imported",
-    "duplicatesIgnored": "{n} duplicate skipped | {n} duplicates skipped",
-    "importResult": "{imported}, {skipped}",
+    "duplicatesIgnored": "{n} skipped, day already recorded | {n} skipped, days already recorded",
+    "playsUnreadable": "{n} unreadable row | {n} unreadable rows",
     "purging": "Purging…",
     "playsPurged": "{n} play deleted | {n} plays deleted",
     "repair": {
@@ -1837,8 +1833,10 @@
       "unblockFailed": "Unblocking failed.",
       "blockFailed": "Blocking failed.",
       "blockIpConfirmTitle": "Block this address?",
-      "blockIpConfirmMessage": "{ip} will be blocked for good ({scope}). You can unblock it under \"Active blocks\".",
+      "blockIpConfirmMessage": "{ip} will be blocked for good ({scope}), pages already open included. You can unblock it under \"Active blocks\".",
+      "blockIpConfirmMessagePassword": "{ip} will be blocked for good ({scope}). You can unblock it under \"Active blocks\".",
       "permanentHint": "The block is permanent: lift it under \"Active blocks\".",
+      "nameSignedOutHint": "A blocked name is also signed out of the chosen scope, on all its devices.",
       "errors": {
         "self_block_forbidden": "You can't block your own account or your current address.",
         "invalid_ip": "This isn't a valid IP address."
@@ -1924,6 +1922,7 @@
       "healthcheck_scan": "Library health scan",
       "subtitle_auto": "Auto-download subtitles",
       "expire_users": "Expire user accounts",
+      "emby_accounts_check": "Check Emby accounts",
       "feedback_purge": "Purge rejected feedback",
       "gdpr_purge": "GDPR purge of pending deletions",
       "quota_auto_recompute": "Auto request-quota recompute",
@@ -1945,6 +1944,7 @@
     "healthcheck": "Analyzes media file health (codecs, resolution, subtitles…).",
     "subtitle_auto": "Automatically downloads subtitles for new media based on the default profile.",
     "expire_users": "Automatically disables accounts (Emby + MediaKeeper) whose access window has expired.",
+    "emby_accounts_check": "Signs out of the portal the members blocked or removed on Emby. A removed one is signed out at the second check; in doubt, nobody is.",
     "fulfill_requests": "Marks requests available once their content is in Emby, and notifies the requester.",
     "cleanup_available_requests": "Archives available requests after the configured delay; they still count in statistics.",
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
@@ -2715,7 +2715,7 @@
           "watch_movie": "Movie watched",
           "watch_episode": "Episode watched",
           "complete_series": "Series completed",
-          "daily_login": "Daily login",
+          "daily_login": "First visit of the day",
           "request_created": "Request created",
           "request_approved": "Request approved",
           "event_created": "Event created",
@@ -2751,6 +2751,10 @@
           "embyLinked": "Emby account: {name}",
           "embyReplaced": "Emby account: {name}, instead of the former one",
           "embyReleased": "Emby account given to another account",
+          "embyClosed": {
+            "blocked": "Account blocked on Emby",
+            "removed": "Account removed from Emby"
+          },
           "tagsSet": "Tags: {tags}",
           "tagsCleared": "Tags removed",
           "notification": "Title: {title}",
@@ -2836,6 +2840,7 @@
           "emby_enabled": "Emby access enabled",
           "emby_disabled": "Emby access disabled",
           "emby_link_changed": "Emby link changed",
+          "emby_access_closed": "Signed out: Emby access closed",
           "password_reset": "Password reset",
           "notes_updated": "Admin notes updated",
           "tags_updated": "Tags updated",
@@ -3343,7 +3348,7 @@
           "watch_movie": "Movie watched",
           "watch_episode": "Episode watched",
           "complete_series": "Series completed",
-          "daily_login": "Daily login",
+          "daily_login": "First visit of the day",
           "request_created": "Request created",
           "request_approved": "Request approved",
           "event_created": "Event created",
@@ -4790,6 +4795,7 @@
       "account": {
         "passwordSection": "Password",
         "passwordHint": "Your password is managed by Emby. MediaKeeper sign-in uses the same credentials.",
+        "passwordDevicesHint": "Changing it in Emby does not sign out the devices already signed in to the portal. To sign them out, ask your administrator.",
         "passwordEmbyCta": "Open Emby",
         "infoSection": "Information",
         "embyUsername": "Emby username",
@@ -5304,7 +5310,7 @@
           "watch_movie": "Movie watched",
           "watch_episode": "Episode watched",
           "complete_series": "Series completed",
-          "daily_login": "Daily login",
+          "daily_login": "First visit of the day",
           "request_created": "Request created",
           "request_approved": "Request approved",
           "event_created": "Event created",

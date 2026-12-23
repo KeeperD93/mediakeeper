@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.ticket import Ticket, TicketReply
 from models.notification_log import NotificationLog
@@ -12,6 +12,7 @@ from models.user import User
 from services.notification_engine.added_media import _send_item
 from services.notification_engine.system import send_system_notification
 from services.settings import set_notification_channel
+from tests._session_tokens import session_token
 
 
 async def _create_portal_user(db_session, username: str, *, role: str = "viewer"):
@@ -99,7 +100,7 @@ async def test_ticket_reply_forbidden_for_other_non_admin(client, db_session):
     await db_session.commit()
     await db_session.refresh(ticket)
 
-    client.cookies.set("rq_token", create_access_token({"sub": other.username, "scope": "portal"}))
+    client.cookies.set("rq_token", session_token(other.username, "portal"))
     resp = await client.post(f"/api/portal/tickets/{ticket.id}/reply", json={"content": "hello"})
 
     # A non-owner is denied without leaking the ticket's existence: 404,
@@ -123,12 +124,12 @@ async def test_ticket_reply_owner_and_admin_still_allowed(client, db_session):
     await db_session.commit()
     await db_session.refresh(ticket)
 
-    client.cookies.set("rq_token", create_access_token({"sub": owner.username, "scope": "portal"}))
+    client.cookies.set("rq_token", session_token(owner.username, "portal"))
     owner_resp = await client.post(f"/api/portal/tickets/{ticket.id}/reply", json={"content": "owner reply"})
     assert owner_resp.status_code == 200
 
     with patch("services.portal.notifications.create", new=AsyncMock(return_value={"success": True})):
-        client.cookies.set("rq_token", create_access_token({"sub": admin.username, "scope": "portal"}))
+        client.cookies.set("rq_token", session_token(admin.username, "portal"))
         admin_resp = await client.post(f"/api/portal/tickets/{ticket.id}/reply", json={"content": "admin reply"})
 
     assert admin_resp.status_code == 200

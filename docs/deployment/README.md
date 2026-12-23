@@ -71,6 +71,10 @@ so its pages stay up to date.
 - The main instance needs nothing: without the variable, or with an empty one,
   an instance is `production`.
 - Any other word, a typo included, counts as a test instance.
+- It keeps a sign-in of its own, even at the same address as the main instance,
+  on another port. Without the variable, both share one there: signing in to
+  either signs you out of the other. Setting or changing the variable asks for
+  one more sign-in on that instance.
 - A banner names the role at the top of the administration, and **Settings →
   Scheduler** shows the tasks that do not start on their own, with their
   settings locked. **Run now** still works on them, after a confirmation, and

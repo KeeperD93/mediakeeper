@@ -1,26 +1,34 @@
-"""Current-account endpoints: profile, password change, session refresh and logout, preferences."""
+"""Current-account endpoints: profile, password change, sign-out, preferences."""
 import json
 import logging
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_COOKIE_NAME, PORTAL_SCOPE, SESSION_REVOKED
 from constants.notifications import NOTIF_PASSWORD_CHANGED
 from constants.security import UNKNOWN_CLIENT_IP
 from core.account_names import fold_account_name
 from core.database import get_db
 from core.proxy import get_client_ip
 from core.rate_limit import admin_user_or_ip_key, limiter
-from core.security import create_access_token, decode_access_token, hash_password, verify_password
-from models.portal.profile import UserProfile
+from core.security import decode_access_token, hash_password, verify_password
 from models.user import User
+from services.auth_sessions import (
+    issue_session,
+    lock_account,
+    read_session,
+    revoke_sessions,
+)
 from services.portal import notifications as notifs, push
 from services.security import ensure_not_blocked, record_failure, record_success
 
-from ._cookies import COOKIE_NAME, PORTAL_COOKIE_NAME, _clear_jwt_cookie, _set_jwt_cookie
-from ._csrf import clear_csrf_cookie, ensure_csrf_cookie, require_csrf, rotate_csrf_cookie
+from ._cookies import (
+    clear_session_cookie,
+    close_sessions_of_browser,
+    set_session_cookie,
+)
+from ._csrf import ensure_csrf_cookie, require_csrf, rotate_csrf_cookie
 from ._deps import get_current_user
 from ._schemas import ChangePasswordRequest, LocaleRequest, LogoutRequest, PreferencesRequest, TableColumnsRequest
 
@@ -37,8 +45,8 @@ MAX_TABLE_PREFS = 50
 
 
 @router.get("/me")
-# Per account, here and on ``/refresh``: refused because of a neighbour behind the
-# same address, a signed-in admin would be sent to the sign-in page.
+# Per account: refused because of a neighbour behind the same address, a signed-in
+# admin would be sent to the sign-in page.
 @limiter.limit("120/minute", key_func=admin_user_or_ip_key)
 async def get_me(
     request: Request,
@@ -87,51 +95,27 @@ async def change_password(
     if req.current_password == req.new_password:
         raise HTTPException(status_code=400, detail="new_password_must_differ")
 
-    result = await db.execute(select(User).where(User.username == current_user.username))
-    user   = result.scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=404, detail="user_not_found")
-
-    user.hashed_password      = hash_password(req.new_password)
-    user.must_change_password = False
-    # Stamp the revocation pivot before issuing the new token so every JWT
-    # already minted for this account on other devices is rejected on the
-    # next request, while the new token (minted after the pivot) stays valid.
-    revoked_at = datetime.now(timezone.utc)
-    user.tokens_invalidated_at = revoked_at
-    # The admin's portal sessions end too: rq_token is checked against the profile.
-    await db.execute(
-        update(UserProfile)
-        .where(UserProfile.user_id == user.id)
-        .values(tokens_invalidated_at=revoked_at)
-        .execution_options(synchronize_session="fetch")
-    )
-    db.add(user)
+    user_id = current_user.id
+    new_hash = hash_password(req.new_password)
+    # Of two changes at once, the second was asked with a password that is no longer the right one.
+    if not await lock_account(db, current_user):
+        await db.rollback()
+        raise HTTPException(status_code=401, detail=SESSION_REVOKED)
+    # Every session of the account ends, on both sides and on every device; the
+    # new one, dated from the same instant, does not.
+    revoked_at = await revoke_sessions(db, current_user)
+    current_user.hashed_password = new_hash
+    current_user.must_change_password = False
+    remember = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)["remember"]
+    session = await issue_session(db, current_user, revoked_at, remember=remember)
     async with notifs.best_effort(db, "an account change"):
-        await notifs.create(db, user.id, NOTIF_PASSWORD_CHANGED)
+        await notifs.create(db, user_id, NOTIF_PASSWORD_CHANGED)
     await db.commit()
-    await db.refresh(user)
 
     await record_success(db, client_ip, tracking_username, PASSWORD_CHANGE_SCOPE, user_agent)
-    new_token = create_access_token({"sub": user.username, "scope": "admin"})
-    _set_jwt_cookie(response, new_token, request)
+    set_session_cookie(request, response, session, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
-    logger.info("[PASSWORD] Password changed for user_id=%s", user.id)
-    return {"success": True}
-
-
-@router.post("/refresh")
-@limiter.limit("120/minute", key_func=admin_user_or_ip_key)
-async def refresh_token(
-    request: Request,
-    response: Response,
-    csrf_protected: None = Depends(require_csrf),
-    current_user: User = Depends(get_current_user),
-):
-    """Renew the admin JWT cookie."""
-    new_token = create_access_token({"sub": current_user.username, "scope": "admin"})
-    _set_jwt_cookie(response, new_token, request)
-    ensure_csrf_cookie(response, request)
+    logger.info("[PASSWORD] Password changed for user_id=%s", user_id)
     return {"success": True}
 
 
@@ -143,8 +127,8 @@ def _carries_a_session(request: Request) -> bool:
 
 
 async def _stop_notifications(db: AsyncSession, endpoint: str) -> str | None:
-    """The mark this browser may know the account by later. Best effort: a database that
-    fails keeps nobody signed in, and the browser lets go of its own side anyway."""
+    """The mark this browser may know the account by later. Best effort: the session is closed
+    by now, and the browser lets go of its own side anyway."""
     try:
         mark = await push.release_device(db, endpoint=endpoint)
         await db.commit()
@@ -163,21 +147,22 @@ async def logout(
     csrf_protected: None = Depends(require_csrf),
     db: AsyncSession = Depends(get_db),
 ):
-    """Delete the admin JWT cookie AND any Requests session.
+    """Close the sign-in of this browser for good, on both sides: its cookies open
+    nothing any more, wherever they are. The other devices stay signed in.
 
-    Not clearing ``rq_token`` here would leave an admin who logs out
-    of MediaKeeper still connected to the Requests area in the same
-    browser — a possible bypass of the intended separation.
+    A database that fails leaves the cookies in place: the browser is told it is still
+    signed in, which is true.
 
     The notifications of this browser stop in the same request, a page closed right
-    after the click sending no second one.
+    after the click sending no second one. Its CSRF token stays: it opens nothing, and
+    another instance at this address may be using it.
     """
+    await close_sessions_of_browser(request, db)
     mark = None
     if data and data.endpoint and _carries_a_session(request):
         mark = await _stop_notifications(db, data.endpoint)
-    _clear_jwt_cookie(response)
-    response.delete_cookie(key=PORTAL_COOKIE_NAME, path="/")
-    clear_csrf_cookie(response)
+    clear_session_cookie(response, ADMIN_SCOPE)
+    clear_session_cookie(response, PORTAL_SCOPE)
     return {"success": True, "mark": mark}
 
 

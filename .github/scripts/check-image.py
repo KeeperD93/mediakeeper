@@ -22,6 +22,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -86,8 +87,10 @@ def docker(*args: str, stdin: str | None = None, **env: str) -> str:
 class Browser:
     """Requests that keep their cookies, like the pages do."""
 
-    def __init__(self) -> None:
+    def __init__(self, cookies: Iterable[http.cookiejar.Cookie] = ()) -> None:
         self.cookies = http.cookiejar.CookieJar()
+        for cookie in cookies:
+            self.cookies.set_cookie(cookie)
         self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.cookies))
 
     def ask(self, method: str, path: str, body: dict | None = None) -> tuple[int, str]:
@@ -276,11 +279,17 @@ class Published:
     def check_updated(self, server: Installation) -> None:
         check_running(server)
         check_kept(server, self.rows)
-        # Still signed in with the cookies of before, then signed in again.
-        self.admin.call("GET", "/api/auth/me")
+        # Two updates start from this version: each finds the cookies it gave.
+        admin = Browser(self.admin.cookies)
+        # Published before a sign-in could be closed for good: everybody signs in again, once.
+        if "closed_sessions" not in json.loads(self.rows):
+            status, text = admin.ask("GET", "/api/auth/me")
+            check(status == 401, f"The cookies of before answered {status}: {text[:500]}")
+            admin.sign_in(ADMIN, ADMIN_PASSWORD)
+        admin.call("GET", "/api/auth/me")
         Browser().sign_in(ADMIN, ADMIN_PASSWORD)
         Browser().sign_in(SECOND, SECOND_PASSWORD)
-        tools = self.admin.call("GET", "/api/settings/tools")
+        tools = admin.call("GET", "/api/settings/tools")
         check(tools["opensubtitles"]["password_configured"], "A setting kept encrypted cannot be read any more")
         body = server.sql(f"SELECT body_html FROM help_article_translations WHERE lang = 'fr' AND article_id = {self.article}")
         check(body == ARTICLE, f"The edited help article reads: {body}")

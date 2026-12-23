@@ -6,10 +6,11 @@ import httpx
 import pytest
 from unittest.mock import AsyncMock, patch
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.user import User
 from models.portal.profile import UserProfile
 from services.portal import trailers as trailers_svc
+from tests._session_tokens import session_token
 
 
 async def _seed_portal_viewer(client, db_session, username: str = "viewer_trailer"):
@@ -31,7 +32,7 @@ async def _seed_portal_viewer(client, db_session, username: str = "viewer_traile
     ))
     await db_session.commit()
 
-    token = create_access_token({"sub": username, "scope": "portal"})
+    token = session_token(username, "portal")
     client.cookies.set("rq_token", token)
     return user
 

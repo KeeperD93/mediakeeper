@@ -118,3 +118,10 @@ def test_offline_sql_renders_the_failures_that_spare_their_address():
     sql = _render("096_a_watched_title_is_remembered:097_a_right_password_spares_the_address")
     assert "ALTER TABLE security_attempts ADD COLUMN on_address INTEGER DEFAULT '1' NOT NULL" in sql
     assert "ADD CONSTRAINT ck_security_attempts_on_address_bool CHECK (on_address IN (0, 1))" in sql
+
+
+def test_offline_sql_renders_the_sign_ins_that_can_be_closed():
+    sql = _render("098_a_name_reset_before_the_update_stays_refused:099_a_sign_in_can_be_closed_for_good")
+    assert "CREATE TABLE closed_sessions" in sql
+    assert "PRIMARY KEY (sid)" in sql
+    assert "CREATE INDEX ix_closed_sessions_expires_at ON closed_sessions (expires_at)" in sql

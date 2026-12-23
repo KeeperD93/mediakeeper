@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import jwt
 import pytest
@@ -19,9 +19,14 @@ import pytest_asyncio
 from sqlalchemy import func, select, update
 
 import api.portal.chat as chat
-from core.security import ALGORITHM, MAX_TOKEN_LENGTH, SECRET_KEY, create_access_token
+from core import proxy
+from core.proxy import parse_trusted_proxies
+from core.security import ALGORITHM, MAX_TOKEN_LENGTH, SECRET_KEY
 from models.portal.chat import ChatMessage
 from models.user import User
+from services.auth_sessions import close_sessions
+from services.portal.maintenance import update_maintenance_settings
+from services.security import create_block
 from tests._chat_ws_helpers import (
     ChatPeer,
     chat_token,
@@ -31,6 +36,7 @@ from tests._chat_ws_helpers import (
     update_profile,
     wait_until,
 )
+from tests._session_tokens import session_token
 
 
 @pytest_asyncio.fixture
@@ -41,7 +47,7 @@ async def lounge(db_session, make_user, monkeypatch):
 @pytest.mark.asyncio
 async def test_listen_only_socket_is_closed_at_token_expiry(lounge):
     _, room = lounge
-    token = chat_token("chatter_a", expires_delta=timedelta(seconds=2))
+    token = chat_token("chatter_a", lasts=2)
     peer = ChatPeer(token, room.id)
     task = await open_socket(peer, room.id)
     assert peer.accepted
@@ -98,6 +104,60 @@ async def test_healthy_socket_stays_open_across_rechecks(lounge, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_signing_out_closes_the_chat_of_that_device_alone(lounge, db_session, monkeypatch):
+    _, room = lounge
+    # Long enough for the sign-out to be written first: every session of the tests shares one
+    # connection of SQLite, where a recheck would undo it halfway.
+    monkeypatch.setattr(chat, "WS_PERM_RECHECK_INTERVAL_SEC", 0.5)
+    phone, computer = chat_token("chatter_a"), chat_token("chatter_a")
+    signed_out, other = ChatPeer(phone, room.id), ChatPeer(computer, room.id)
+    task, others = await open_socket(signed_out, room.id), await open_socket(other, room.id)
+
+    await close_sessions(db_session, phone)
+    await db_session.commit()
+
+    await asyncio.wait_for(task, timeout=2)
+    assert signed_out.close_codes() == [chat.WS_CLOSE_AUTH_FAILED]
+    assert not others.done()
+    copy = ChatPeer(phone, room.id)
+    await asyncio.wait_for(await open_socket(copy, room.id), timeout=2)
+    assert (copy.accepted, copy.close_codes()) == (False, [chat.WS_CLOSE_AUTH_FAILED])
+    await leave((other, others))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held_back", ["address", "maintenance", "end of access"])
+async def test_the_chat_closes_with_what_holds_its_member_back(lounge, db_session, monkeypatch, held_back):
+    """Behind a proxy, whose address is not the visitor's: only theirs counts."""
+    users, room = lounge
+    monkeypatch.setattr(proxy, "TRUSTED_PROXIES", parse_trusted_proxies("127.0.0.1"))
+    monkeypatch.setattr(chat, "WS_PERM_RECHECK_INTERVAL_SEC", 0.5)
+    here, away = (ChatPeer(chat_token("chatter_a"), room.id) for _ in range(2))
+    here.scope["headers"].append((b"x-forwarded-for", b"192.0.2.10"))
+    away.scope["headers"].append((b"x-forwarded-for", b"192.0.2.20"))
+    task, others = await open_socket(here, room.id), await open_socket(away, room.id)
+
+    if held_back == "address":
+        await create_block(db_session, admin_id=None, ip="192.0.2.10", username=None, scope="portal", permanent=True)
+    elif held_back == "maintenance":
+        await update_maintenance_settings(db_session, enabled=True)
+    else:
+        await update_profile(db_session, users["chatter_a"].id, access_end_date=datetime.now(timezone.utc))
+
+    await asyncio.wait_for(task, timeout=2)
+    assert here.close_codes() == [chat.WS_CLOSE_AUTH_FAILED]
+    if held_back == "address":
+        assert not others.done()
+        await leave((away, others))
+    else:
+        await asyncio.wait_for(others, timeout=2)
+    again = ChatPeer(chat_token("chatter_a"), room.id)
+    again.scope["headers"].append((b"x-forwarded-for", b"192.0.2.10"))
+    await asyncio.wait_for(await open_socket(again, room.id), timeout=2)
+    assert not again.accepted
+
+
+@pytest.mark.asyncio
 async def test_a_socket_opened_just_after_a_revocation_stays_open(lounge, db_session, monkeypatch):
     """The pivot and the new token fall within one second: only the fraction of
     iat tells them apart, at the handshake and at every recheck."""
@@ -120,10 +180,10 @@ async def test_recheck_error_is_logged_and_expiry_still_enforced(lounge, monkeyp
     async def _db_down(*_args, **_kwargs):
         raise RuntimeError("db down")
 
-    monkeypatch.setattr(chat, "_ws_still_authorized", _db_down)
-    peer = ChatPeer(chat_token("chatter_a", expires_delta=timedelta(seconds=2)), room.id)
+    peer = ChatPeer(chat_token("chatter_a", lasts=2), room.id)
     with caplog.at_level(logging.WARNING, logger="mediakeeper.portal.chat"):
         task = await open_socket(peer, room.id)
+        monkeypatch.setattr(chat, "_ws_still_authorized", _db_down)
         await asyncio.sleep(0.5)
         assert not task.done(), "a failed recheck must not drop the socket"
         await asyncio.wait_for(task, timeout=4)
@@ -253,7 +313,7 @@ async def test_handshake_refuses_an_account_with_a_temporary_password(lounge, db
 async def test_handshake_refuses_an_oversized_token(lounge):
     """Validly signed but past the size cap: only the cap refuses it."""
     _, room = lounge
-    oversized = create_access_token({"sub": "chatter_a", "scope": "portal", "pad": "x" * MAX_TOKEN_LENGTH})
+    oversized = session_token("chatter_a", "portal", pad="x" * MAX_TOKEN_LENGTH)
     peer = ChatPeer(oversized, room.id)
     task = await open_socket(peer, room.id)
     await asyncio.wait_for(task, timeout=2)

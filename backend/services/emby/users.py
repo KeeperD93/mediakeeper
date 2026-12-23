@@ -8,6 +8,7 @@ felt immediately on the streaming side.
 import logging
 from typing import Any
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -76,24 +77,39 @@ async def list_emby_users(db: AsyncSession) -> list[dict[str, Any]]:
     return [user for user in users if isinstance(user, dict)]
 
 
-async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] | None:
-    """Fetch a single Emby user (full payload incl. ``Policy``)."""
+async def _ask_for_user(db: AsyncSession, emby_user_id: str) -> httpx.Response | None:
+    """What the media server answers about this user, ``None`` when it says nothing."""
     cfg = await _get_emby_config(db)
     if not cfg or not emby_user_id:
         return None
     url, api_key = cfg
     try:
-        client = get_internal_client()
-        res = await client.get(
+        return await get_internal_client().get(
             f"{url}/Users/{emby_user_id}",
             headers={"X-Emby-Token": api_key},
         )
-        if res.status_code != 200:
-            return None
-        return res.json()
     except Exception as e:
+        logger.error("Emby user request error: %s", e)
+        return None
+
+
+async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] | None:
+    """Fetch a single Emby user (full payload incl. ``Policy``)."""
+    res = await _ask_for_user(db, emby_user_id)
+    if res is None or res.status_code != 200:
+        return None
+    try:
+        return res.json()
+    except ValueError as e:
         logger.error("get_emby_user error: %s", e)
         return None
+
+
+async def is_emby_user_gone(db: AsyncSession, emby_user_id: str) -> bool:
+    """Whether the media server says it does not know this user. A failure, a refusal or
+    any other answer says nothing of the kind."""
+    res = await _ask_for_user(db, emby_user_id)
+    return res is not None and res.status_code == 404
 
 
 async def set_emby_user_enabled(

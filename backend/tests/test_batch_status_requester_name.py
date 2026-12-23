@@ -6,11 +6,12 @@ pseudo, admin label), to members and admins alike.
 """
 import pytest
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.user import User
 from services.portal._pseudo_words import generate_pseudo
+from tests._session_tokens import session_token
 
 ROUTE = "/api/portal/requests/batch-status"
 
@@ -55,7 +56,7 @@ async def _request(db, user: User, tmdb_id: int) -> None:
 
 async def _requested_by(client, viewer: User, tmdb_id: int, locale: str = "fr") -> str:
     client.cookies.set(
-        "rq_token", create_access_token({"sub": viewer.username, "scope": "portal"}),
+        "rq_token", session_token(viewer.username, "portal"),
     )
     resp = await client.post(
         ROUTE, json={"tmdb_ids": [tmdb_id]}, headers={"x-mk-locale": locale},

@@ -5,9 +5,9 @@ import pytest
 from sqlalchemy import select
 
 import api.portal_admin_users_emby as route
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_token
 
 IMPORT = "/api/portal/admin/users/emby/import"
 EMBY_USERS = [{"Id": "emby-alice", "Name": "alice"}, {"Id": "emby-bob", "Name": "bob"}]
@@ -26,7 +26,7 @@ def checks(monkeypatch) -> list[tuple[int, str]]:
 
 
 async def _import(client, admin_user, ids: list[str]):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
     with patch("services.portal.admin_users_emby.list_emby_users", new=AsyncMock(return_value=EMBY_USERS)):
         return await client.post(IMPORT, json={"emby_user_ids": ids})
 

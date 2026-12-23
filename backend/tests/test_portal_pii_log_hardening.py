@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from core.security import create_access_token
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
@@ -11,7 +11,7 @@ async def test_stats_user_hide_log_omits_username(client, admin_user, caplog):
     """The stats admin-action log records the admin's id, never the username
     (Emby login = PII) on these endpoints."""
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     with caplog.at_level(logging.INFO, logger="mediakeeper.api.stats"):
         resp = await client.post("/api/stats/users/emby-target-xyz/hide")
@@ -27,7 +27,7 @@ async def test_stats_user_hide_log_omits_username(client, admin_user, caplog):
 @pytest.mark.asyncio
 async def test_stats_user_unhide_log_omits_username(client, admin_user, caplog):
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     with caplog.at_level(logging.INFO, logger="mediakeeper.api.stats"):
         resp = await client.post("/api/stats/users/emby-target-xyz/unhide")
@@ -41,7 +41,7 @@ async def test_stats_user_unhide_log_omits_username(client, admin_user, caplog):
 @pytest.mark.asyncio
 async def test_stats_user_delete_log_omits_username(client, admin_user, caplog):
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     with caplog.at_level(logging.INFO, logger="mediakeeper.api.stats"):
         resp = await client.delete("/api/stats/users/emby-target-xyz")
@@ -55,7 +55,7 @@ async def test_stats_user_delete_log_omits_username(client, admin_user, caplog):
 @pytest.mark.asyncio
 async def test_stats_user_merge_log_omits_username(client, admin_user, caplog):
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     with caplog.at_level(logging.INFO, logger="mediakeeper.api.stats"):
         resp = await client.post(

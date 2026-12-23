@@ -24,7 +24,11 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.portal.deps import get_current_profile, get_request_lang
+from api.portal.deps import (
+    get_current_profile,
+    get_profile_even_closed,
+    get_request_lang,
+)
 from constants import display_name as dn
 from core.database import get_db, release_connection
 from core.datetimes import assume_utc
@@ -69,7 +73,7 @@ avatar_router = APIRouter(prefix="/avatars", tags=["portal-avatars"])
 async def check_username(
     request: Request,
     name: str = Query(..., min_length=1, max_length=50),
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    up: tuple[User, UserProfile] = Depends(get_profile_even_closed),
     db: AsyncSession = Depends(get_db),
 ):
     """Live validation for the username field, with the save's own rules.
@@ -97,7 +101,7 @@ async def check_username(
 
 @router.get("/me/username-state")
 async def username_state(
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    up: tuple[User, UserProfile] = Depends(get_profile_even_closed),
 ):
     """Surface the cooldown info without round-tripping a candidate name. A member
     who owes a name, or whose stored name the rules now refuse, is never locked:

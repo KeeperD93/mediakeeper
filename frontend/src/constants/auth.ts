@@ -17,6 +17,9 @@ export const SIGN_IN_ERROR = Object.freeze({
 
 export type SignInError = (typeof SIGN_IN_ERROR)[keyof typeof SIGN_IN_ERROR]
 
+/** Refusal of a member while the portal is in maintenance (same code as `constants/auth.py`). */
+export const PORTAL_CLOSED = 'maintenance'
+
 /** Shortest new password the server accepts (`ChangePasswordRequest` in `api/auth/_schemas.py`). */
 export const PASSWORD_MIN_LENGTH = 12
 

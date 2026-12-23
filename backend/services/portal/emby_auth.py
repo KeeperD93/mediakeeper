@@ -1,5 +1,6 @@
 """Authenticate portal users via Emby API."""
 import logging
+from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy import select
@@ -8,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.security import MEDIA_SERVER_NOT_CONFIGURED, MEDIA_SERVER_UNREACHABLE
 from core.account_names import fold_account_name
 from core.http_client import get_internal_client
-from core.security import create_access_token
 from models.user import User
 from models.user_preferences import UserPreference
 from models.portal.profile import UserProfile
 from services.account_lookup import account_named, the_one_spelled
+from services.auth_sessions import issue_session
 from services.emby.users import email_from_emby_user, emby_avatar_url
 from services.portal.account_state import in_service, never_let_in, opens_by_link
 from services.portal.admin_users_constants import SOURCE_EMBY
@@ -140,15 +141,16 @@ async def _complete_account(db: AsyncSession, user: User, profile: UserProfile, 
 
 
 async def authenticate_emby_user(
-    db: AsyncSession, username: str, password: str
+    db: AsyncSession, username: str, password: str, *, remember: bool = False,
 ) -> dict | None:
     """
     Authenticate against Emby API.
-    Returns {"token": jwt, "user": User, "profile": UserProfile}, or None for a
+    Returns {"session": claims, "user": User, "profile": UserProfile}, or None for a
     refused password or an account never imported or never activated, which must
     read the same. Raises MediaServerUnavailable, AccountInactive or AccountNotLinked
     for the cases told apart.
     """
+    signed_in_at = datetime.now(UTC)
     source = await get_active_media_source(db) or {}
     url = source.get("url", "").rstrip("/")
     api_key = source.get("api_key", "")
@@ -218,12 +220,12 @@ async def authenticate_emby_user(
         await db.commit()  # nothing to write: gives the lock back before the refusal goes out
         raise AccountNotLinked
     await _complete_account(db, user, profile, emby_user)
-    # Dated before the link can change again: whoever changes it next closes this session too.
-    token = create_access_token({"sub": user.username, "scope": "portal"})
+    # The link cannot change before the commit: whoever changes it next closes this session too.
+    session = await issue_session(db, user, signed_in_at, remember=remember)
     await db.commit()
     # Authenticated path: log the numeric user id instead of the
     # PII-bearing username. Failure branches above keep the username
     # clear on purpose for enumeration / brute-force diagnostics.
     logger.info("[EMBY_AUTH] Success for user_id=%s", user.id)
 
-    return {"token": token, "user": user, "profile": profile}
+    return {"session": session, "user": user, "profile": profile}
