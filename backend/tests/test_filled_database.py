@@ -10,7 +10,15 @@ from pathlib import Path
 
 import pytest
 import yaml
-from sqlalchemy import text
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    Integer,
+    MetaData,
+    Table,
+    create_engine,
+    text,
+)
 
 from models.base import Base
 from models.portal.social import VALID_PRIVACY
@@ -170,6 +178,17 @@ async def test_a_migration_that_puts_a_default_back_is_seen(db_session, statemen
     before = await connection.run_sync(everything)
     await connection.execute(text(statement))
     assert len(losses(before, await connection.run_sync(everything), free={"alembic_version"})) == 1
+
+
+def test_a_number_that_only_says_yes_or_no_gets_the_other_one():
+    models = MetaData()
+    flag = Column("raised", Integer, CheckConstraint("raised IN (0, 1)"), server_default="1")
+    Table("flags", models, Column("id", Integer, primary_key=True), flag)
+    with create_engine("sqlite://").begin() as connection:
+        models.create_all(connection)
+        connection.execute(text("INSERT INTO flags (id) VALUES (101)"))
+        assert fill_what_rests(connection, models) == ["flags.raised"]
+        assert connection.scalar(text("SELECT raised FROM flags")) == 0
 
 
 async def test_no_column_rests_once_filled(db_session):

@@ -320,7 +320,7 @@ def fill(connection: Connection) -> None:
 
 # What a column at rest is given, by the type of its values: the first one that is not its default.
 OTHERS = {
-    bool: (True, False), int: (1, 2), float: (1.5, 2.5), str: ("1", "2"),
+    bool: (True, False), int: (1, 0), float: (1.5, 2.5), str: ("1", "2"),
     datetime: (ago(3),), date: (date(2026, 1, 1),), time: (time(5), time(6)),
 }
 
@@ -342,8 +342,8 @@ def _other(connection: Connection, column: Column, default: str) -> object:
 def fill_what_rests(connection: Connection, models: MetaData) -> list[str]:
     """Give the first row of each table a value in the columns that all of them leave empty or
     at their default: a migration that empties one, or puts its default back, would go unseen.
-    A server would not know what to do with these values. A migration that cannot read one
-    needs a value of its own in ``ROWS``."""
+    A server would not know what to do with these values. A constraint that refuses one, or a
+    migration that cannot read it, needs a value of its own in ``ROWS``."""
     filled = []
     for name, table in _tables(connection).items():
         known = models.tables[name].c if name in models.tables else {}
