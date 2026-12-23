@@ -48,7 +48,7 @@ async def refresh_library_cache(db: AsyncSession):
         for lib_id in libraries:
             await _refresh_library(db, server, lib_id, reading)
         if libraries:
-            await forget_titles(db, libraries, reading)
+            await forget_titles(db, reading)
         await db.commit()
         logger.info("Library cache refreshed: %s libraries", len(libraries))
         # Last: the media server can be asked about thousands of titles, one by one.

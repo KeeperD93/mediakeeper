@@ -217,6 +217,24 @@ async def test_the_titles_of_a_library_removed_stay_as_long(db_session):
     assert {title.library_id for title in await titles(db_session)} == {"others"}
 
 
+async def test_a_library_that_becomes_one_of_another_kind_lets_go_of_its_titles(db_session):
+    """Nothing reads them any more. Back to its kind within the week, it has lost none."""
+    server = MediaServer(films=[film(1)], home=[film(2)])
+    server.types["home"] = None
+    at = await read(db_session, server)
+
+    server.types["home"] = "homevideos"
+    at = await read(db_session, server, at, times=WEEK - 1)
+    assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": WEEK - 1}
+    server.types["home"] = None
+    at = await read(db_session, server, at)
+    assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 0}
+
+    server.types["home"] = "homevideos"
+    await read(db_session, server, at, times=WEEK)
+    assert await _missed(db_session) == {"Test Movie 1": 0}
+
+
 async def test_a_library_renamed_changes_nothing_else(db_session):
     server = MediaServer(films=[film(1)])
     at = await read(db_session, server)

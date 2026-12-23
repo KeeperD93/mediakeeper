@@ -5,7 +5,7 @@ wants the whole library. Taking one away is not: a disk that comes unplugged emp
 the media server goes on answering for it. A title leaves once enough complete readings missed it.
 """
 from collections import defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import batched
@@ -14,7 +14,7 @@ from typing import cast
 from sqlalchemy import Delete, Row, Table, Update, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.libraries import SETTLED_READINGS
+from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
 from core.database import insert_into
 from core.datetimes import assume_utc, to_utc
 from models.library_title import LibraryTitle
@@ -144,11 +144,14 @@ async def _on_rows(db: AsyncSession, row_ids: list[int], statement: Update | Del
         await db.execute(statement.where(_TITLES.c.id.in_(ids)))
 
 
-async def forget_titles(db: AsyncSession, library_ids: Collection[str], reading: Reading) -> None:
-    """Miss the titles of the libraries that are no more, when the pass counted for another, then
-    let go of all those missed for long enough. The caller commits."""
-    if assume_utc(await db.scalar(select(func.max(LibraryCache.listed_at)))) == reading.now:
-        await db.execute(_MISS.where(_TITLES.c.library_id.not_in(library_ids)))
+async def forget_titles(db: AsyncSession, reading: Reading) -> None:
+    """Miss the titles of the libraries that are no more, or not of a kind that is listed any more,
+    when the pass counted for another, then let go of all those missed for long enough. The caller
+    commits."""
+    libraries = (await db.execute(select(LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.listed_at))).all()
+    if any(assume_utc(library.listed_at) == reading.now for library in libraries):
+        listed = [library.lib_id for library in libraries if library.collection_type in LISTED_COLLECTION_TYPES]
+        await db.execute(_MISS.where(_TITLES.c.library_id.not_in(listed)))
     await db.execute(delete(_TITLES).where(_TITLES.c.missed_readings >= SETTLED_READINGS))
 
 
