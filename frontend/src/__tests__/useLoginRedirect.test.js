@@ -38,7 +38,6 @@ import { useLoginRedirect } from '@/composables/useLoginRedirect'
 async function startSignInPage() {
   const flow = useLoginRedirect({
     username: ref(''),
-    remember: ref(false),
     errorMsg: ref(''),
     loggedOutMsg: ref(''),
   })
@@ -123,7 +122,6 @@ describe('useLoginRedirect — the server cannot say whether a session is open',
   const openPage = async submitting => {
     const flow = useLoginRedirect({
       username: ref(''),
-      remember: ref(false),
       errorMsg: ref(''),
       loggedOutMsg: ref(''),
       submitting,

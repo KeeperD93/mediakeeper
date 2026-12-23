@@ -13,9 +13,8 @@ vi.mock('vue-router', () => ({
 }))
 
 const loginMock = vi.fn()
-vi.mock('@/composables/useAuth', () => ({
-  useAuth: () => ({ login: loginMock, checkAuth: () => Promise.resolve(false) }),
-}))
+const checkAuth = vi.fn()
+vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ login: loginMock, checkAuth }) }))
 
 vi.mock('@/composables/signInErrors', () => ({
   signInErrorMessage: ({ message, retryAfter }) => `${message}:${retryAfter}`,
@@ -55,6 +54,7 @@ vi.mock('@/components/common/MkSpinner.vue', () => ({
 
 vi.mock('@/assets/styles/login-view.css', () => ({}))
 
+import { STORAGE_KEYS } from '@/constants/storage'
 import LoginView from '@/views/LoginView.vue'
 
 const wrongPassword = () => new Error('invalid_credentials')
@@ -94,6 +94,7 @@ let consoleError
 
 beforeEach(() => {
   loginMock.mockReset()
+  checkAuth.mockReset().mockResolvedValue(false)
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -189,6 +190,22 @@ describe('LoginView — signing in', () => {
     await submit(w)
 
     expect(loginMock).toHaveBeenCalledExactlyOnceWith('someone', 'not-a-real-password', false)
+  })
+
+  it('keeps the box as it was set while the page was still checking the session', async () => {
+    localStorage.setItem(STORAGE_KEYS.SAVED_USERNAME, 'Alice')
+    let answer
+    checkAuth.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const w = await mountPage()
+    const box = w.find('.login-checkbox')
+    await box.setValue(false)
+
+    answer(false)
+    await flushPromises()
+
+    expect(w.find(NAME).element.value).toBe('Alice')
+    expect(box.element.checked).toBe(false)
+    localStorage.removeItem(STORAGE_KEYS.SAVED_USERNAME)
   })
 
   it('ignores a submission while a sign-in is running, then listens again', async () => {

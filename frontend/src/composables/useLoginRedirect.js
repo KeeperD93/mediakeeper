@@ -21,7 +21,7 @@ const RESUME_RETRY_MS = 15_000
  * startup-flow state — the form inputs stay in the component, which passes the
  * refs this flow writes into.
  */
-export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, submitting }) {
+export function useLoginRedirect({ username, errorMsg, loggedOutMsg, submitting }) {
   const route = useRoute()
   const router = useRouter()
   const { t } = useI18n()
@@ -120,9 +120,7 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
   // meanwhile, and overwriting only its name would pair it with the wrong password.
   function prefillSavedUsername() {
     const saved = localStorage.getItem(STORAGE_KEYS.SAVED_USERNAME)
-    if (!saved) return
-    remember.value = true
-    if (!username.value) username.value = saved
+    if (saved && !username.value) username.value = saved
   }
 
   // Leaves for the page asked for when a session is open. Null when the server could not say.

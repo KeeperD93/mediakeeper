@@ -217,7 +217,7 @@ const RETRY_PAUSE_MS = 1000
 let refusedAt = 0
 
 const { backendReady, appVersion, getRedirectTarget, leaveAfterSignIn, start, dispose } =
-  useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, submitting })
+  useLoginRedirect({ username, errorMsg, loggedOutMsg, submitting })
 
 const repoUrl = 'https://github.com/KeeperD93/mediakeeper'
 const logoUrl = '/assets/icons/mk-logo-128.png'
