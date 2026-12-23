@@ -1,7 +1,7 @@
 """Maintenance: remove library from cache, resolve series image, migrate library_name and episode genres."""
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import delete as sa_delete
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
@@ -18,8 +18,9 @@ async def delete_library_cache(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """Remove a library from the local cache."""
-    result = await db.execute(sa_delete(LibraryCache).where(LibraryCache.lib_id == lib_id))
+    """Take a library off the page until it is read again. Only hidden: the media server can still
+    hold it, and whoever wants a title of every library, or all of one, must go on being told of it."""
+    result = await db.execute(update(LibraryCache).where(LibraryCache.lib_id == lib_id).values(updated_at=None))
     await db.commit()
     return {"deleted": result.rowcount > 0, "lib_id": lib_id}
 
