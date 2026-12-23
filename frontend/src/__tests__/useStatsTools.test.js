@@ -86,6 +86,10 @@ describe('useStatsTools — history import', () => {
     const s = useStatsTools()
     await s.importJellystats(file())
     expect(s.importStatus.value.text).toBe('16 imported, 8 skipped, 2 unreadable')
+
+    m.apiFetch.mockResolvedValue(answer({ playback_imported: 1, playback_skipped: 0 }))
+    await s.importJellystats(file())
+    expect(s.importStatus.value.text).toBe('1 imported')
   })
 
   it("names the server's reason, else the failed import", async () => {

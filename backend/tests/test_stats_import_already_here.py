@@ -70,8 +70,8 @@ async def _import(db, activity=(), plugin=()) -> tuple[int, int, list[str]]:
     _activity(1, EVENING + 40 * HOUR, 40 * 60),
     _activity(1, EVENING + 2 * HOUR, 120, UserId="EMBY-OLD", NowPlayingItemId="MOVIE-9", NowPlayingItemName="Its Former Name"),
     _plugin(1, EVENING, 120),
-    _plugin(1, EVENING + 11 * HOUR, 120),
-    _plugin(1, EVENING - 12 * HOUR, 120),
+    _plugin(1, EVENING + (2 + 14) * HOUR, 120),
+    _plugin(1, EVENING - (2 + 14) * HOUR, 120),
 ], ids=[
     "closed at its end", "left paused all night", "left on for two days", "under other names", "second list",
     "far east of Greenwich", "far west of it",
@@ -117,6 +117,13 @@ async def test_the_second_list_fills_the_days_of_the_first(db_session):
     await purge_jellystats_import(db_session)
     await _measured(db_session, EVENING, 120)
     assert await _import(db_session, activity, plugin) == (2, 3, kept[2:])
+
+
+async def test_a_day_taken_from_the_second_list_is_not_told_again_by_the_first(db_session):
+    """An older version refused the plays without tracks, and took the second list alone."""
+    plugin, refused = [_plugin(7, EVENING, 120)], [_activity(1, EVENING + 2 * HOUR, 118, MediaStreams=None)]
+    await _import(db_session, [], plugin)
+    assert await _import(db_session, refused, plugin) == (0, 2, ["jsplugin_7"])
 
 
 async def test_a_play_the_other_tool_copied_is_told_by_its_number(db_session):
@@ -168,7 +175,8 @@ async def test_a_play_is_filed_at_the_time_it_was_watched(db_session, minutes, b
 ])
 async def test_what_has_no_picture_is_music(db_session, streams, kind):
     await _import(db_session, [_activity(1, EVENING, 4, MediaStreams=streams)])
-    assert await db_session.scalar(select(PlaybackSession.item_type)) == kind
+    [row] = (await db_session.execute(select(PlaybackSession))).scalars()
+    assert (row.item_type, row.library_name) == (kind, "Musique" if kind == "Audio" else "Films")
 
 
 async def test_an_episode_and_a_track_told_in_part(db_session):
@@ -181,9 +189,20 @@ async def test_an_episode_and_a_track_told_in_part(db_session):
 
 
 async def test_a_row_nobody_can_read_is_counted_and_keeps_none_of_the_others(db_session):
-    entries = [_activity(1, EVENING, 4, PlaybackDuration="a while"), _activity(2, EVENING, 4, PlaybackDuration=-1), _activity(3, EVENING, 4, Id=None)]
+    entries = [
+        _activity(1, EVENING, 4, PlaybackDuration="a while"), _activity(2, EVENING, 4, PlaybackDuration=-1),
+        _activity(3, EVENING, 4, Id=None), {key: value for key, value in _copied(4, EVENING, 4).items() if key != "Id"},
+        _activity(5, EVENING, 4, UserId=None, UserName=None, NowPlayingItemId=None, NowPlayingItemName=None),
+    ]
     report = await import_jellystats_backup(db_session, {"jf_playback_activity": entries})
-    assert (report["playback_imported"], report["playback_errors"]) == (1, 2)
+    assert (report["playback_imported"], report["playback_errors"]) == (2, 3)
+
+
+@pytest.mark.parametrize("minutes, hours", [(40 * 60, 24), (-1, 0)], ids=["left on", "no length"])
+async def test_the_second_list_is_held_to_the_same_limits(db_session, minutes, hours):
+    await _import(db_session, plugin=[_plugin(1, EVENING, minutes, UserId=None, ItemId=None, ItemName=None)])
+    [row] = (await db_session.execute(select(PlaybackSession))).scalars()
+    assert (assume_utc(row.ended_at), row.watched_seconds) == (EVENING + hours * HOUR, hours * 3600)
 
 
 async def test_the_application_answers_during_the_import(db_session, monkeypatch):

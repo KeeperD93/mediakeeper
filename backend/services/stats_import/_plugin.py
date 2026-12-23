@@ -72,8 +72,7 @@ async def _import_plugin_reporting(
                 continue
 
             session_key = plugin_key(entry)
-            # Under the same number in the first list, when the other tool copied it there.
-            if session_key in existing_keys or f"js_{entry['rowid']}" in existing_keys:
+            if session_key in existing_keys:
                 report["plugin_skipped"] += 1
                 continue
 

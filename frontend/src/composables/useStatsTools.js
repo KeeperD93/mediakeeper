@@ -49,10 +49,8 @@ export function useStatsTools() {
       const d = await res.json()
       // A backup holds two lists of plays.
       const both = what => (d[`playback_${what}`] ?? 0) + (d[`plugin_${what}`] ?? 0)
-      const counts = [
-        t('stats.playsImported', both('imported')),
-        t('stats.duplicatesIgnored', both('skipped')),
-      ]
+      const counts = [t('stats.playsImported', both('imported'))]
+      if (both('skipped')) counts.push(t('stats.duplicatesIgnored', both('skipped')))
       if (both('errors')) counts.push(t('stats.playsUnreadable', both('errors')))
       importStatus.value = { type: TOAST_TYPE.OK, text: counts.join(', ') }
       loadTotals()

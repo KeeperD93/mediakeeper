@@ -52,10 +52,11 @@ async def import_jellystats_backup(db: AsyncSession, data: dict | list) -> dict:
     existing_keys_res = await db.execute(select(PlaybackSession.session_key))
     existing_keys = {r[0] for r in existing_keys_res.all()}
     jf_activity, jf_plugin = _extract_blocks(data, ACTIVITY), _extract_blocks(data, PLUGIN)
-    ours = {activity_key(e) for e in jf_activity} | {plugin_key(e) for e in jf_plugin}
-    recorded = await HoursRecorded.load(db, but=ours)
+    # What an earlier import took from the second list keeps its days: the first may tell them too.
+    recorded = await HoursRecorded.load(db, but={activity_key(e) for e in jf_activity if not is_copied(e)})
     # A copy says less than its original, not even whether it was a song.
-    jf_activity = [e for e in jf_activity if not (is_copied(e) and f"jsplugin_{e['Id']}" in ours)]
+    originals = {plugin_key(e) for e in jf_plugin}
+    jf_activity = [e for e in jf_activity if not (is_copied(e) and f"jsplugin_{e.get('Id')}" in originals)]
     # The other tool took from elsewhere the days it had not watched itself.
     or_first_hand = recorded.copy()
     for count, (start, end) in enumerate(first_hand_plays(jf_activity, now)):

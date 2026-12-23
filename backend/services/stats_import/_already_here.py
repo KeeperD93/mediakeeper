@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.playback_stats import PlaybackSession
 
 # On each side of a play: a night of pause, or a clock at the other end of the world.
-_HOURS_AROUND = 12
+_HOURS_AROUND = 14
 _ENTRIES_BETWEEN_BREATHS = 500
 
 
@@ -38,7 +38,7 @@ class HoursRecorded:
 
     @classmethod
     async def load(cls, db: AsyncSession, but: Container[str]) -> "HoursRecorded":
-        """All that is here, ``but`` the plays an earlier import brought from the same backup."""
+        """All that is here, ``but`` what an earlier import brought from the same list."""
         recorded = cls()
         rows = await db.stream(select(
             PlaybackSession.session_key, PlaybackSession.started_at,
