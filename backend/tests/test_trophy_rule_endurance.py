@@ -49,6 +49,16 @@ def test_hours_in_a_row_are_those_of_several_titles():
     assert noise.reached(1) == day[3].ended_at
 
 
+def test_hours_in_a_row_are_dated_once_what_links_them_has_closed():
+    """Two films half an hour apart, and a tablet playing over the gap that closes after both: at the
+    end of the second film, nothing made one run of them yet."""
+    films = [_watch(TEN, 4), _watch(TEN + 4.5 * HOUR, 4, "item-2")]
+    tablet = _watch(TEN + 3.9 * HOUR, 5.1, "item-3")._replace(watched_seconds=round(5.1 * 3600), counted_seconds=3600)
+    noise = RULES["secret_bgNoise"]
+    assert noise.read(player_of([*films, tablet])).steps == (tablet.ended_at,)
+    assert noise.read(player_of([*films, tablet._replace(ended_at=films[1].started_at)])).steps == (films[1].ended_at,)
+
+
 @pytest.mark.parametrize(("minutes", "held"), [(5, 1), (6, 0)])
 def test_a_break_of_five_minutes_at_most_keeps_the_run_going(minutes, held):
     assert value_of("secret_bgNoise", _films(TEN, 4, gap=MINUTE * minutes)) == held

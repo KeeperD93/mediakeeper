@@ -124,11 +124,11 @@ def _cut(play: DatedPlay, end: datetime, pauses: Iterable[Break]) -> list[_Stret
     ]
 
 
-def _in_one_go(player: Player) -> Iterator[list[_Stretch]]:
-    """Runs of stretches, each begun before the break after the others got too long."""
+def _in_one_go(stretches: Iterable[_Stretch]) -> Iterator[list[_Stretch]]:
+    """Runs of ``stretches``, by start, each begun before the break after the others got too long."""
     run: list[_Stretch] = []
     until = datetime.min.replace(tzinfo=UTC)
-    for stretch in _stretches(player):
+    for stretch in stretches:
         if run and stretch.start - until > _LONGEST_BREAK:
             yield run
             run = []
@@ -140,11 +140,21 @@ def _in_one_go(player: Player) -> Iterator[list[_Stretch]]:
 
 def _hours_in_one_go(player: Player, hours: int) -> Progress:
     return once(in_order(
-        moment for run in _in_one_go(player)
-        for moment in adds_up_to(
-            ((stretch.seconds, stretch.closed_at) for stretch in sorted(run, key=attrgetter("closed_at"))), hours * _HOUR,
-        )
+        moment for run in _in_one_go(_stretches(player)) for moment in _closed_in_one_go(run, hours * _HOUR)
     ))
+
+
+def _closed_in_one_go(run: list[_Stretch], target: int) -> list[datetime]:
+    """When enough of ``run`` had closed without a gap, alone in its list: on two screens, the play that
+    links two others can be the last to close."""
+    closed: list[_Stretch] = []
+    total = 0
+    for stretch in sorted(run, key=attrgetter("closed_at")):
+        closed.append(stretch)
+        total += stretch.seconds
+        if total >= target and any(sum(part.seconds for part in piece) >= target for piece in _in_one_go(sorted(closed))):
+            return [stretch.closed_at]
+    return []
 
 
 def background_noise(player: Player) -> Progress:
@@ -170,7 +180,7 @@ def _nights(player: Player, start: datetime, end: datetime) -> Iterator[tuple[da
 
 def all_nighter(player: Player) -> Progress:
     """Watching from ten in the evening to six in the morning, short breaks and few of them."""
-    for run in _in_one_go(player):
+    for run in _in_one_go(_stretches(player)):
         for begins, ends in _nights(player, run[0].start, max(stretch.end for stretch in run)):
             watched = sum(stretch.seconds_between(begins, ends) for stretch in run)
             if (ends - begins).total_seconds() - watched <= _NIGHT_BREAKS.total_seconds():
