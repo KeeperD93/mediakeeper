@@ -52,7 +52,14 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
-- Trophées — films, séries, nuits, week-ends et fêtes : seuls les titres vus en entier comptent.
+- Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
+- Trophées — les épisodes comptent aussi pour les décennies, la version originale et les nouveautés.
+- Trophées — un titre retiré de la bibliothèque compte toujours.
+- Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
+- Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
+- Trophée « Triplé » — trois films d'une même saga le même jour.
+- Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
+- Trophée « Le Classique » — films d'avant 1980.
 - Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
 - Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.

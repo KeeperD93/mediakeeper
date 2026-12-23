@@ -105,14 +105,15 @@ def test_a_play_without_a_start_leaves_no_date_at_all():
     assert (with_one_more.value, with_one_more.reached(1), with_one_more.reached(4)) == (4, None, None)
 
 
-@pytest.mark.parametrize("lost", ["removed", "never known", "not asked yet"])
+@pytest.mark.parametrize("lost", ["given to another title", "never known", "not asked yet"])
 @pytest.mark.parametrize("played", [
     {"item_type": "Movie"}, {"item_type": "Episode", "session_key": "js_1"},  # an import names the series
 ])
-def test_a_title_the_library_no_longer_holds_leaves_no_date_after_it(lost, played):
+def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
     """It may have been the first classic of all: the trophy was given on what was known then."""
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre", **played) for n in range(3)]
     bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    episodes = played["item_type"] == "Episode"
 
     def dates(key: str, first: Title, gone: str | None = None) -> list:
         titles = {"item-0": first, "item-1": first, "item-2": first._replace(production_year=1950)}
@@ -120,12 +121,17 @@ def test_a_title_the_library_no_longer_holds_leaves_no_date_after_it(lost, playe
             del titles[gone]
         elif gone:
             unsaid = {"production_year": None, "original_language": None, "date_created": None}
-            titles[gone] = titles[gone]._replace(**{"removed": True} if lost == "removed" else unsaid)
+            titles[gone] = titles[gone]._replace(
+                **{"removed": True, "name": "Another Title"} if lost == "given to another title" else unsaid,
+            )
         return list(RULES[key].read(player_of(plays, others=bob, titles=titles)).steps)
 
-    old = Title(1960, "fr", NOON - DAY * 400, None, removed=False)
+    old = Title(1960, "fr", NOON - DAY * 400, None, removed=False, is_series=episodes)
     new = old._replace(date_created=NOON)
-    for key, first in (("secret_classic", old), ("secret_late", old), ("secret_pilot", new)):
+    # No episode is a classic, whose text names a movie, and an imported one proves no pilot.
+    for key, first in (("secret_late", old),) if episodes else (
+        ("secret_classic", old), ("secret_late", old), ("secret_pilot", new),
+    ):
         assert dates(key, first) == [NOON]
         assert dates(key, first, "item-1") == [NOON]
         assert dates(key, first, "item-0") == [None]
@@ -166,19 +172,8 @@ def test_a_film_the_server_recreated_leaves_no_date(key, added):
     assert dates(NOON + DAY * 2) == [None]
 
 
-@pytest.mark.parametrize("session_key", ["play-1", "jsplugin_1"])
-def test_an_episode_under_its_own_id_is_no_title_lost(session_key):
-    """The index holds films and series: it never had anything to say of an episode."""
-    plays = [a_play(NOON, item_id="episode-1", item_type="Episode", session_key=session_key), a_play(NOON + DAY)]
-    titles = {"item-1": Title(1960, None, None, None, removed=False)}
-    assert RULES["secret_classic"].read(player_of(plays, titles=titles)).steps == (NOON + DAY,)
-    # Unless something once stood in it under that id: a rule may have counted it.
-    titles["episode-1"] = Title(None, None, None, None, removed=False)
-    assert RULES["secret_classic"].read(player_of(plays, titles=titles)).steps == [None]
-
-
 def test_nothing_says_which_libraries_there_were():
-    explorer = RULES["library_explorer"].read(player_of([a_play(NOON)], libraries={"movies"}))
+    explorer = RULES["library_explorer"].read(player_of([a_play(NOON)], libraries={"lib-1": "movies"}))
     assert explorer.steps == (None,)
 
 

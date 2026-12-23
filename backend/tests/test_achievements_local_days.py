@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from services.portal.trophy_rules import Play
+from services.portal.trophy_rules._player import Title
 from tests._trophy_rule_helpers import a_play, dropped, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -39,7 +40,6 @@ def _split(moments: list[datetime], before: int, after: int) -> list[datetime]:
     ("condition", "count", "fields"),
     [
         ("secret_indecisive", 10, {"make": dropped}),
-        ("secret_triple", 3, {}),
         ("speed_runner", 5, {}),
         ("binge_session", 10, {"item_type": "Episode", "series_name": "Test Show"}),
     ],
@@ -58,7 +58,6 @@ def test_rules_counting_titles_in_a_day(condition, count, fields):
 @pytest.mark.parametrize(
     ("condition", "fields"),
     [
-        ("secret_triple", {}),
         ("speed_runner", {}),
         ("secret_indecisive", {}),
         ("binge_session", {"item_type": "Episode", "series_name": "Test Show"}),
@@ -78,10 +77,9 @@ def test_rules_with_tiers_count_every_play_and_every_day():
     assert _values("binge_session", episodes) == (2, 2)
 
 
-@pytest.mark.parametrize("condition", ["secret_triple", "speed_runner"])
-def test_episodes_are_not_movies(condition):
+def test_episodes_are_not_movies():
     rows = _rows([_at(2026, 1, 15, 12, minute) for minute in range(5)], item_type="Episode")
-    assert _values(condition, rows) == (0, 0)
+    assert _values("speed_runner", rows) == (0, 0)
 
 
 def test_binge_needs_one_named_series():
@@ -171,15 +169,20 @@ def test_gourmet_needs_seven_noons_in_a_row():
 
 
 def test_the_days_the_clocks_change_are_one_day_on_the_calendar():
+    saga = {f"item-{n}": Title(2001, "fr", None, 7, removed=False) for n in range(3)}
+
+    def trilogy(moments: list[datetime]) -> tuple[int, int]:
+        return tuple(value_of("secret_triple", _rows(moments), zone, titles=saga) for zone in (UTC, PARIS))
+
     # March 29 has 23 hours in Paris, October 25 has 25.
     short_day = [_at(2026, 3, 28, 23), _at(2026, 3, 29, 12), _at(2026, 3, 29, 21, 59)]
-    assert _values("secret_triple", _rows(short_day)) == (0, 1)
+    assert trilogy(short_day) == (0, 1)
     next_day = [_at(2026, 3, 28, 23), _at(2026, 3, 29, 12), _at(2026, 3, 29, 22)]
-    assert _values("secret_triple", _rows(next_day)) == (0, 0)
+    assert trilogy(next_day) == (0, 0)
     long_day = [_at(2026, 10, 24, 22), _at(2026, 10, 25, 12), _at(2026, 10, 25, 22, 59)]
-    assert _values("secret_triple", _rows(long_day)) == (0, 1)
+    assert trilogy(long_day) == (0, 1)
     next_day = [_at(2026, 10, 24, 22), _at(2026, 10, 25, 12), _at(2026, 10, 25, 23)]
-    assert _values("secret_triple", _rows(next_day)) == (0, 0)
+    assert trilogy(next_day) == (0, 0)
     # 02:30 happens twice in October, and not at all in March.
     assert _values("secret_ghost", [a_play(_at(2026, 10, 25, 0, 30))]) == (0, 1)
     assert _values("secret_ghost", [a_play(_at(2026, 10, 25, 1, 30))]) == (1, 1)

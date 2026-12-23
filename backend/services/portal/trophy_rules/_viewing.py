@@ -25,7 +25,6 @@ _REWATCHED_TIMES = 5
 _NOSTALGIA_DAYS = 180
 _SPEED_RUNNER_MOVIES = 5
 _BINGE_EPISODES = 10
-_TRIPLE_MOVIES = 3
 _ZAPPER_ITEMS = 5
 _ZAPPER_WINDOW = timedelta(minutes=10)
 _INDECISIVE_ITEMS = 10
@@ -74,15 +73,6 @@ def speed_runner(player: Player) -> Progress:
         moment for plays in player.finished_on.values()
         for moment in nth_different(
             ((play.item_id, play.completed_at) for play in plays if play.item_type == MOVIE), _SPEED_RUNNER_MOVIES,
-        )
-    ))
-
-
-def triple(player: Player) -> Progress:
-    return once(in_order(
-        moment for plays in player.days.values()
-        for moment in nth_different(
-            ((play.item_id, play.started_at) for play in plays if play.item_type == MOVIE), _TRIPLE_MOVIES,
         )
     ))
 
@@ -171,7 +161,6 @@ RULES = {
     "speed_runner": Rule(speed_runner, by_the_clock=True),
     "binge_session": Rule(binge_session, by_the_clock=True),
     "secret_indecisive": Rule(indecisive, by_the_clock=True),
-    "secret_triple": Rule(triple, by_the_clock=True),
     "secret_first_play": Rule(first_play),
     "secret_nostalgia": Rule(nostalgic),
     "secret_double": Rule(back_to_back),

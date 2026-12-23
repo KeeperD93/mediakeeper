@@ -21,15 +21,21 @@ from models.portal.achievement import UserAchievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.playback_king import king_month_leaders, king_monthly_totals
-from services.portal.playback_owner import played_by, single_holder_ids
-from services.portal.trophy_rules import load_others
-from services.portal.zone_correction._plan import _player_plays
+from services.portal.playback_owner import played_by, player_key, single_holder_ids
+from services.portal.trophy_rules import Player, load_others
+from services.portal.zone_correction._context import AchievementInfo
+from services.portal.zone_correction._plan import _player
 from tests._portal_profile_helpers import make_portal_user
 
 SHARED_ID = "emby-bob"
 NEW_YEAR = datetime(2025, 12, 31, 22, tzinfo=UTC)
 MID_DECEMBER = datetime(2025, 12, 10, 20, tzinfo=UTC)
-NO_EXCLUSION = type("Ctx", (), {"excluded": [], "zone": UTC})()
+IN_UTC = type("Ctx", (), {"zone": UTC})()
+KING = AchievementInfo("secret_king", "secret_king", 12, "")
+
+
+def _keys(player: Player) -> set:
+    return {player_key(play.user_id, play.player_name, player.others.single_holder) for play in player.every_play}
 
 
 def _play(
@@ -45,7 +51,7 @@ def _play(
         session_key=key, user_id=emby_id, user_name=name, item_id=item_id,
         item_name="Test Movie", item_type="Movie", library_name="Movies",
         started_at=started, last_seen_at=started + timedelta(hours=hours),
-        ended_at=started + timedelta(hours=hours), is_active=False,
+        ended_at=started + timedelta(hours=hours), completed_at=started + timedelta(hours=hours), is_active=False,
     ))
 
 
@@ -133,7 +139,7 @@ async def test_the_neighbour_breaks_the_solitude_of_the_new_year(db_session):
 
 @pytest.mark.asyncio
 async def test_the_neighbour_can_have_opened_the_fresh_title_first(db_session):
-    """Carl opened the new title an hour before Bob: the pilot seat is Carl's."""
+    """Carl finished the new title an hour before Bob: the pilot seat is Carl's."""
     bob, carl = await _sharing_profiles(db_session)
     await seed_achievements(db_session)
     added = datetime(2026, 2, 1, 12, tzinfo=UTC)
@@ -247,8 +253,8 @@ async def test_an_id_no_profile_holds_still_ranks_each_name_apart(db_session):
 
     assert totals[(2025, 12)] == {(old, "alice"): 3600.0, (old, "zoe"): 5 * 3600.0}
     assert king_month_leaders(totals)[(2025, 12)] == (old, "zoe")
-    plays = await _player_plays(db_session, NO_EXCLUSION, alice.id)
-    assert plays.keys == {(old, "alice")}
+    plays = await _player(db_session, IN_UTC, alice.id, [KING])
+    assert _keys(plays) == {(old, "alice")}
 
 
 @pytest.mark.asyncio
@@ -259,9 +265,9 @@ async def test_the_correction_tool_reads_only_the_player_own_spans(db_session):
     _play(db_session, "Carl", "carl-span", NEW_YEAR + timedelta(days=1), hours=8)
     await db_session.commit()
 
-    plays = await _player_plays(db_session, NO_EXCLUSION, bob.id)
+    plays = await _player(db_session, IN_UTC, bob.id, [KING])
 
-    assert plays.keys == {(SHARED_ID, "bob")}
+    assert _keys(plays) == {(SHARED_ID, "bob")}
     assert [(play.started_at, play.ended_at) for play in plays.every_play] == [
         (NEW_YEAR, NEW_YEAR + timedelta(hours=3)),
     ]

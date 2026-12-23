@@ -30,6 +30,7 @@ from services.portal.monthly_ranking import contested_ranks, finished_month_rank
 from services.portal.playback_owner import played_by, single_holder_ids
 from services.portal.played_ids import played_ids
 from services.portal.streak_pauses import load_paused_days
+from services.portal.xp_boost import WATCHABLE_COLLECTION_TYPES
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
@@ -65,6 +66,11 @@ _PLAY_COLUMNS = (
     PlaybackSession.measured,
     PlaybackSession.runtime_ticks,
 )
+
+
+# What a library of films and series both is filed under: the media server gives it no type.
+_MIXED_COLLECTION_TYPES = ("mixed", "unknown", "", None)
+_SERIES = "tv"
 
 
 async def load_player(
@@ -162,12 +168,15 @@ async def load_others(db: AsyncSession, played: ColumnElement[bool], live: bool 
     one player stops. A profile sharing their media server account is somebody else.
     ``live`` is the one ``played`` was built with."""
     rows = (await db.execute(select(
-        PlaybackSession.user_id, func.lower(PlaybackSession.user_name), PlaybackSession.item_id,
-        PlaybackSession.started_at, PlaybackSession.ended_at,
+        PlaybackSession.user_id, func.lower(PlaybackSession.user_name).label("player_name"), PlaybackSession.item_id,
+        PlaybackSession.started_at, PlaybackSession.ended_at, PlaybackSession.completed_at,
+        PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.runtime_ticks,
+        PlaybackSession.watched_seconds,
     ).where(~played))).all()
     return Others(
-        [OtherPlay(user_id, name, item_id, to_utc(started), to_utc(ended))
-         for user_id, name, item_id, started, ended in rows],
+        [OtherPlay(
+            row.user_id, row.player_name, row.item_id, to_utc(row.started_at), to_utc(row.ended_at), finished_at(row),
+        ) for row in rows],
         await single_holder_ids(db, live),
     )
 
@@ -197,11 +206,14 @@ async def _titles(asked: _Asked) -> dict:
     for model in (RemovedTitle, EmbyTmdbIndex):
         rows = (await asked.db.execute(select(
             model.emby_item_id, model.production_year, model.original_language, model.date_created,
-            model.collection_id,
+            model.collection_id, model.title, model.media_type, model.enriched_at,
         ).where(model.emby_item_id.in_(select(played_ids(asked.played).c.item_id))))).all()
         titles |= {
-            item_id: Title(year, language, to_utc(created), collection, removed=model is RemovedTitle)
-            for item_id, year, language, created, collection in rows
+            item_id: Title(
+                year, language, to_utc(created), collection, removed=model is RemovedTitle, name=name,
+                is_series=media_type == _SERIES, asked=enriched_at is not None,
+            )
+            for item_id, year, language, created, collection, name, media_type, enriched_at in rows
         }
     return {"titles": titles}
 
@@ -230,8 +242,16 @@ async def _breaks(asked: _Asked) -> dict:
 
 
 async def _libraries(asked: _Asked) -> dict:
-    names = (await asked.db.execute(select(LibraryCache.name))).scalars()
-    return {"libraries": {_normalize_library_name(name) for name in names} - {""}}
+    """Neither the music nor a library that holds nothing: no title could be watched there."""
+    rows = (await asked.db.execute(select(
+        LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type, LibraryCache.total_items,
+        (func.coalesce(LibraryCache.count_movies, 0) + func.coalesce(LibraryCache.count_episodes, 0)).label("titles"),
+    ))).all()
+    return {"libraries": {
+        row.lib_id: _normalize_library_name(row.name) for row in rows
+        if (row.titles and row.collection_type in _MIXED_COLLECTION_TYPES)
+        or ((row.titles or row.total_items) and row.collection_type in WATCHABLE_COLLECTION_TYPES)
+    }}
 
 
 async def _counters(asked: _Asked) -> dict:

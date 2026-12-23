@@ -69,6 +69,7 @@ def make_session(
         started_at=started_at,
         last_seen_at=ended_at or started_at,
         ended_at=ended_at,
+        completed_at=ended_at,
         is_active=ended_at is None,
     ))
 

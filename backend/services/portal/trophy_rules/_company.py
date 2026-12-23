@@ -14,6 +14,7 @@ from services.portal.playback_owner import player_key
 from ._player import (
     DatedOtherPlay,
     DatedPlay,
+    FinishedPlay,
     Month,
     Need,
     OtherPlay,
@@ -21,6 +22,7 @@ from ._player import (
     Player,
     Rule,
     month_end,
+    with_start,
 )
 from ._progress import Progress, once
 
@@ -91,17 +93,27 @@ def synchronized(player: Player) -> Progress:
 
 
 def pilot(player: Player) -> Progress:
-    """The first of all players on a title freshly added, excluded titles included."""
+    """The first of all players to watch a title to the end, freshly added: an episode is as new as its
+    series.
+
+    Under the id of the series, an imported episode is anybody's: hers proves nothing, and one of
+    somebody else may have been this very one."""
     if not player.others.plays:
         return Progress()
     theirs: dict[str, datetime] = {}
-    for play in player.others.dated:
-        theirs[play.item_id] = min(play.started_at, theirs.get(play.item_id, play.started_at))
+    for play in player.others.plays:
+        if play.completed_at:
+            theirs[play.item_id] = min(play.completed_at, theirs.get(play.item_id, play.completed_at))
+
+    def came_first(play: FinishedPlay) -> bool:
+        return all(theirs[key] >= play.completed_at for key in (play.item_id, play.index_id) if key in theirs)
+
     return once(
-        play.started_at for play in player.every_dated
-        if (title := player.title_of(play)) and title.date_created is not None
-        and timedelta(0) <= play.started_at - title.date_created <= PILOT_FRESHNESS
-        and not (play.item_id in theirs and theirs[play.item_id] < play.started_at)
+        play.completed_at for play in with_start(player.finished)
+        if (title := player.title_of(play)) and title.date_created is not None and not play.bears_its_series
+        # Older than its title, the play is of the one the server has recreated since.
+        and title.date_created <= play.started_at and play.completed_at - title.date_created <= PILOT_FRESHNESS
+        and came_first(play)
     )
 
 
@@ -140,5 +152,5 @@ RULES = {
     "secret_lonely": Rule(lonely, _WITH_OTHERS, by_the_clock=True),
     "secret_sync": Rule(synchronized, _WITH_OTHERS, every_play=True),
     "secret_king": Rule(king, _WITH_OTHERS, every_play=True, by_the_clock=True),
-    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created", every_play=True),
+    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created"),
 }

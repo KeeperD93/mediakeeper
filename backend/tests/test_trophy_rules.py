@@ -35,6 +35,9 @@ DAY_RULES = {"streak_days"}
 WATCHED_RULES = {
     "watch_movies", "watch_series", "rewatch_count", "secret_nostalgia", "speed_runner", "binge_session",
     "night_watch", "weekend_plays", "secret_early_bird", "secret_gourmet", "secret_dedication", "secret_newyear",
+    "audio_languages", "original_languages", "subtitle_languages", "secret_bilingual", "genre_diversity", "genre_master",
+    "secret_butterfly", "secret_4k", "secret_classic", "decades_watched", "secret_purist", "secret_late", "secret_triple",
+    "secret_pilot",
     "secret_friday13", "secret_halloween", "secret_valentine", "secret_easter", "secret_christmas", "secret_summer",
 }
 END_RULES = {
@@ -43,6 +46,7 @@ END_RULES = {
 # Taken while a play runs: in the morning, at the end of a run of plays, when somebody else joins, or
 # with the month.
 LATER_THAN_A_START = {"secret_allnight", "secret_no_life", "secret_sync", "secret_king"}
+LIBRARIES = {"lib-1": "movies", "lib-2": "shows"}
 THRESHOLDS = {
     key: sorted({
         definition["threshold"] for definition in ACHIEVEMENT_DEFS
@@ -98,12 +102,12 @@ def test_one_ordinary_film_gives_next_to_nothing():
     end = NOON + timedelta(hours=2)
     film = a_play(NOON, ended_at=end, completed_at=end, counted_seconds=7200, audio_language="fre")
     player = player_of(
-        [film], libraries={"movies", "shows"}, counters=dict.fromkeys(COUNTERS, ()),
+        [film], libraries=LIBRARIES, counters=dict.fromkeys(COUNTERS, ()),
         titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
         others=Others([OtherPlay("emby-bob", "bob", "item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
     )
     assert {key: value for key, rule in RULES.items() if (value := rule.read(player).value)} == {
-        "watch_movies": 1, "audio_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
+        "watch_movies": 1, "audio_languages": 1, "original_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
         "secret_dedication": 1,
     }
 
@@ -132,7 +136,7 @@ def _heard(*items: str) -> list[Play]:
     ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=179), 2, item_id="item-1")),
     ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=180), 2)),
     ("secret_bilingual", _heard("item-1", "item-1"), _heard("item-1", "item-2")),
-    ("library_explorer", [a_play(NOON, library_name=name) for name in ("Movies", "Shows")], [a_play(NOON), a_play(NOON)]),
+    ("library_explorer", [a_play(NOON, library_id=known) for known in LIBRARIES], [a_play(NOON), a_play(NOON)]),
     ("secret_zapper", _every(timedelta(minutes=2.5), 5), _every(timedelta(minutes=2.6), 5)),
     ("rewatch_count", _every(timedelta(days=1), 5, item_id="item-1"), _every(timedelta(days=1), 4, item_id="item-1")),
     ("secret_indecisive", _dropped(10), _dropped(9)),
@@ -144,7 +148,7 @@ def _heard(*items: str) -> list[Play]:
 ])
 def test_a_trophy_asks_for_just_that_much(key, enough, one_short):
     assert [
-        RULES[key].read(player_of(plays, libraries={"movies", "shows"})).value for plays in (enough, one_short)
+        RULES[key].read(player_of(plays, libraries=LIBRARIES)).value for plays in (enough, one_short)
     ] == [1, 0]
 
 
@@ -201,7 +205,7 @@ async def test_a_rule_says_whether_it_counts_the_titles_left_out(db_session, his
     for rule in RULES.values():
         rule.read(replace(player, **{"plays" if rule.every_play else "every_play": _Unread()}))
     assert {key for key, rule in RULES.items() if rule.every_play} == {
-        "secret_allnight", "secret_no_life", "secret_sync", "secret_king", "secret_pilot",
+        "secret_allnight", "secret_no_life", "secret_sync", "secret_king",
     }
 
 
@@ -237,8 +241,6 @@ async def test_a_rule_says_whether_it_reads_the_clock_of_the_instance(db_session
         rule.judge(players[key])
 
     assert {key for key, rule in RULES.items() if rule.by_the_clock} == looked
-    read_again = {Need.PLAYS, Need.OTHERS, Need.PAUSED_DAYS, Need.PODIUMS}
-    assert all(RULES[key].needs <= read_again for key in looked), "zone_correction gives it nothing else to read"
 
 
 @pytest.mark.asyncio
@@ -365,13 +367,13 @@ async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(d
     condition = {definition["id"]: definition["condition_type"] for definition in ACHIEVEMENT_DEFS}
     unlocks = await check_all_achievements(db_session, history["alice"])
     assert list(dict.fromkeys(condition[unlock["achievement_id"]] for unlock in unlocks)) == [
-        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count",
-        "genre_diversity", "requests_created", "season_binge", "library_explorer", "night_watch",
-        "marathon_hours", "secret_early_bird", "secret_indecisive", "secret_ghost", "secret_sunday",
-        "secret_butterfly", "secret_triple", "streak_days", "leaderboard_top10", "leaderboard_top5",
+        "watch_movies", "watch_series", "audio_languages", "original_languages", "subtitle_languages",
+        "rewatch_count", "genre_diversity", "requests_created", "season_binge", "library_explorer",
+        "night_watch", "marathon_hours", "secret_early_bird", "secret_indecisive", "secret_ghost",
+        "secret_sunday", "secret_butterfly", "streak_days", "leaderboard_top10", "leaderboard_top5",
         "leaderboard_top3", "leaderboard_first", "profile_level", "member_years", "tickets_created",
         "total_watch_hours", "requests_approved", "events_created", "surprise_used", "series_completed",
         "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play", "secret_classic",
-        "secret_nostalgia", "secret_double", "secret_4k", "secret_bilingual", "secret_bgNoise", "secret_zapper",
+        "secret_nostalgia", "secret_double", "secret_bilingual", "secret_bgNoise", "secret_zapper",
         "secret_sync", "secret_allnight", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
     ]

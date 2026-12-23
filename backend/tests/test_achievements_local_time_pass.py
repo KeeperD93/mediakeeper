@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from core.security import hash_password
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
@@ -63,6 +64,15 @@ def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1"
     ))
 
 
+def _trilogy(db, started: datetime) -> None:
+    """Three films of one collection, watched the same day."""
+    for n in range(1, 4):
+        _session(db, started, item=f"item-{n}")
+        db.add(EmbyTmdbIndex(
+            emby_item_id=f"item-{n}", tmdb_id=n, media_type="movie", title="Test Movie", collection_id=7, enriched_at=started,
+        ))
+
+
 async def _progress(db, user: User, achievement_id: str) -> UserAchievement | None:
     return (await db.execute(
         select(UserAchievement).where(
@@ -89,8 +99,7 @@ async def test_a_local_rule_alone_in_the_catalogue_still_gets_its_rows(db_sessio
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     await db_session.execute(delete(Achievement).where(Achievement.id != "secret_triple"))
-    for item in ("item-1", "item-2", "item-3"):
-        _session(db_session, _at(2026, 1, 15, 12), item=item)
+    _trilogy(db_session, _at(2026, 1, 15, 12))
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -132,8 +141,7 @@ async def test_a_rule_that_breaks_costs_the_others_nothing(db_session, monkeypat
     """The lonely new year breaks: every rule before and after it still gives its trophies."""
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
-    for item in ("item-1", "item-2", "item-3"):
-        _session(db_session, _at(2026, 1, 15, 12), item=item)
+    _trilogy(db_session, _at(2026, 1, 15, 12))
     await db_session.commit()
 
     def read_fails(_player):

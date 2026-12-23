@@ -6,8 +6,8 @@ next unreached tier while hiding earlier ones from the grid.
 
 condition_type values used here:
   - watch_movies, watch_series, streak_days, night_watch, marathon_hours
-  - audio_languages, requests_created, rewatch_count, genre_diversity
-  - subtitle_languages, weekend_plays, season_binge, library_explorer
+  - audio_languages, original_languages, requests_created, rewatch_count
+  - genre_diversity, subtitle_languages, weekend_plays, season_binge, library_explorer
   - chat_messages, leaderboard_top{10,5,3}, leaderboard_first
   - achievements_unlocked, profile_level, avatar_changed, member_years
   - title_equipped, tickets_created, decades_watched, total_watch_hours
@@ -173,9 +173,9 @@ STANDARD_DEFS: list[dict] = [
     {"id": "speed_runner_3", "category": "special", "name_key": "portal.achievements.speedRunner", "description_key": "portal.achievements.speedRunner_desc", "icon": "Rabbit", "tier": 3, "xp_reward": 110, "threshold": 5, "condition_type": "speed_runner", "next_tier_id": None, "secret": False, "sort_order": 242},
 
     # ═══ PALETTE MONDIALE (distinct countries via audio language) ═══
-    {"id": "world_palette_1", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 1, "xp_reward": 20, "threshold": 5, "condition_type": "audio_languages", "next_tier_id": "world_palette_2", "secret": False, "sort_order": 250},
-    {"id": "world_palette_2", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 2, "xp_reward": 50, "threshold": 10, "condition_type": "audio_languages", "next_tier_id": "world_palette_3", "secret": False, "sort_order": 251},
-    {"id": "world_palette_3", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 3, "xp_reward": 110, "threshold": 20, "condition_type": "audio_languages", "next_tier_id": None, "secret": False, "sort_order": 252},
+    {"id": "world_palette_1", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 1, "xp_reward": 20, "threshold": 5, "condition_type": "original_languages", "next_tier_id": "world_palette_2", "secret": False, "sort_order": 250},
+    {"id": "world_palette_2", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 2, "xp_reward": 50, "threshold": 10, "condition_type": "original_languages", "next_tier_id": "world_palette_3", "secret": False, "sort_order": 251},
+    {"id": "world_palette_3", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 3, "xp_reward": 110, "threshold": 20, "condition_type": "original_languages", "next_tier_id": None, "secret": False, "sort_order": 252},
 
     # ═══ BINGE ABSOLU (10+ episodes in one session) ═══
     {"id": "absolute_binge_1", "category": "special", "name_key": "portal.achievements.absoluteBinge", "description_key": "portal.achievements.absoluteBinge_desc", "icon": "PlayCircle", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "binge_session", "next_tier_id": "absolute_binge_2", "secret": False, "sort_order": 260},

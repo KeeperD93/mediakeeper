@@ -66,8 +66,8 @@ async def test_check_all_achievements_unlocks_special_badges_and_stacks_xp(db_se
     )
     db_session.add(profile)
     db_session.add_all([
-        LibraryCache(lib_id="movies", name="Movies"),
-        LibraryCache(lib_id="series", name="Series"),
+        LibraryCache(lib_id="movies", name="Movies", collection_type="movies", total_items=10),
+        LibraryCache(lib_id="series", name="Series", collection_type="tvshows", total_items=3),
     ])
     await db_session.commit()
     await db_session.refresh(profile)

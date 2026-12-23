@@ -50,7 +50,14 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
-- Trophies — movies, series, nights, weekends and holidays: only titles watched to the end count.
+- Trophies — watching means watching to the end: starting a title is no longer enough.
+- Trophies — episodes also count for decades, original language and new titles.
+- Trophies — a title removed from the library still counts.
+- "Time Traveler" trophy — real decades, no longer neighbouring years.
+- "World Palette" trophy — counts the original languages of the works.
+- "Triple Feature" trophy — three movies of one collection on the same day.
+- "Explorer" trophy — only movie and series libraries, renamed or not.
+- "The Classic" trophy — movies from before 1980.
 - "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
 - "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.

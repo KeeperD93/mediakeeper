@@ -31,7 +31,6 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_UNLOCKED,
     ACTION_SYSTEM_TIMEZONE_CHANGED,
 )
-from services.portal.exclusions import load_exclusion_entries
 from services.portal.monthly_ranking import COMPETITOR_MIN_PLAYERS, month_rankings
 from services.portal.playback_king import king_month_leaders, king_monthly_totals
 from services.portal.playback_owner import PlayerKey, single_holder_ids
@@ -71,8 +70,6 @@ class Context:
     # Leaders in UTC without the imported history: tells a removal that rests on it.
     king_leaders_native: dict[Month, PlayerKey | None]
     admin_gifts: frozenset[tuple[int, str]]
-    # The titles the admin left out, as the setting holds them.
-    excluded: list[dict]
     competitor_months: dict[str, int]
     king_months: dict[str, int]
     paused: frozenset[date]
@@ -202,7 +199,6 @@ async def build_context(db: AsyncSession) -> Context:
         local=Side(zone, _ranks_by_user(contested_local), king_local),
         king_leaders_native=king_month_leaders(king_monthly_totals(native, UTC, single_holder)),
         admin_gifts=await load_admin_gifts(db),
-        excluded=await load_exclusion_entries(db),
         competitor_months=_month_differences(contested_utc, contested_local),
         king_months=_month_differences(king_utc, king_local),
         paused=await load_paused_days(db),

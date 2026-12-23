@@ -4,8 +4,7 @@ Same rules as the check, read on the plays it would read, with nothing written: 
 clock rules, the day streak, the gourmet, the lonely new year, the all-nighter, the king,
 Competitor.
 """
-from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 from services.instance_time import to_local
@@ -14,12 +13,10 @@ from services.portal.playback_king import (
     KING_REQUIRED_CONSECUTIVE_MONTHS,
     king_month,
 )
-from services.portal.playback_owner import PlayerKey
+from services.portal.playback_owner import player_key
 from services.portal.trophy_rules import (
     COMPETITOR_POSITIONS,
     RULES,
-    Others,
-    Play,
     Player,
     Rule,
     on_clock,
@@ -39,22 +36,13 @@ def hour_rule(ach: AchievementInfo) -> Rule | None:
     return RULES[key] if key and RULES[key].by_the_clock else None
 
 
-@dataclass(frozen=True)
-class PlayerPlays:
-    # The titles the admin left out are only in ``every_play``.
-    plays: Sequence[Play] = ()
-    every_play: Sequence[Play] = ()
-    others: Others = Others()
-    keys: frozenset[PlayerKey] = frozenset()
-
-
 class Judge:
     """``native`` drops the imported history: a removal it changes rests on that history."""
 
-    def __init__(self, ctx: Context, user_id: int, plays: PlayerPlays) -> None:
+    def __init__(self, ctx: Context, user_id: int, player: Player) -> None:
         self._ctx = ctx
         self._user_id = user_id
-        self._plays = plays
+        self._loaded = player
         self._players: dict[tuple[int, bool], Player] = {}
         self._days: dict[tuple[int, bool, bool], set[date]] = {}
 
@@ -63,11 +51,11 @@ class Judge:
         if key not in self._players:
             plays, every_play = (
                 on_clock((play for play in kept if not (native and play.imported)), side.zone)
-                for kept in (self._plays.plays, self._plays.every_play)
+                for kept in (self._loaded.plays, self._loaded.every_play)
             )
-            self._players[key] = Player(
-                now=datetime.now(UTC), zone=side.zone, plays=plays, every_play=every_play,
-                paused_days=self._paused(side), others=self._plays.others,
+            self._players[key] = replace(
+                self._loaded, now=datetime.now(UTC), zone=side.zone, plays=plays, every_play=every_play,
+                paused_days=self._paused(side),
             )
         return self._players[key]
 
@@ -101,7 +89,9 @@ class Judge:
             return sum(rank <= limit for rank in side.competitor_ranks.get(self._user_id, []))
         if condition == _KING:
             leaders = self._ctx.king_leaders_native if native else side.king_leaders
-            held = self._plays.others.plays and king_month(leaders, self._plays.keys)
+            others = self._loaded.others
+            own = {player_key(play.user_id, play.player_name, others.single_holder) for play in self._loaded.every_play}
+            held = others.plays and king_month(leaders, own)
             return KING_REQUIRED_CONSECUTIVE_MONTHS if held else 0
         if condition == _STREAK:
             # Regular moved from start days to days watched: on each clock, a tier either

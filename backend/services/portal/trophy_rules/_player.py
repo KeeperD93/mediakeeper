@@ -16,7 +16,7 @@ from collections.abc import (
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from enum import Enum, auto
-from functools import cached_property
+from functools import cached_property, lru_cache
 from operator import attrgetter
 from typing import Generic, NamedTuple, TypeVar, overload
 
@@ -25,6 +25,7 @@ from constants.playback import (
     IMPORTED_SESSION_KEY_PREFIXES,
 )
 from services.instance_time import to_local
+from services.title_evidence import plain
 
 from ._progress import Moments, Progress
 
@@ -36,6 +37,8 @@ Finish = TypeVar("Finish", bound=datetime | None, default=datetime | None, covar
 
 MOVIE = "Movie"
 EPISODE = "Episode"
+# Asked again for each play of a title that left the library.
+_plain = lru_cache(maxsize=4096)(plain)
 # A doubt that spares no date.
 ALWAYS = datetime.min.replace(tzinfo=UTC)
 
@@ -91,9 +94,21 @@ class Play(NamedTuple, Generic[Start, Finish]):
     @property
     def title_key(self) -> Hashable:
         """Tells one title from another: some imported episodes only bear the id of their series."""
-        if self.item_type == EPISODE and self.session_key.startswith(IMPORTED_BY_SERIES_PREFIX):
+        if self.bears_its_series:
             return self.item_id, self.season_number, self.episode_number, self.item_name
         return self.item_id
+
+    @property
+    def bears_its_series(self) -> bool:
+        """An episode imported under the id of its series."""
+        return self.item_type == EPISODE and self.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
+
+    @property
+    def index_id(self) -> str | None:
+        """Where the library index files the title: under its own id, or that of its series."""
+        if self.item_type != EPISODE:
+            return self.item_id
+        return self.series_id or (self.item_id if self.bears_its_series else None)
 
 
 type DatedPlay = Play[datetime]
@@ -101,7 +116,7 @@ type FinishedPlay = Play[datetime | None, datetime]
 
 
 class Title(NamedTuple):
-    """What the library index knows of a title, or knew when the title was removed."""
+    """What the library index knows of a film or a series, or knew when it was removed."""
 
     production_year: int | None
     original_language: str | None
@@ -109,6 +124,13 @@ class Title(NamedTuple):
     # The TMDB collection of a film, ``None`` as well while TMDB has not been asked.
     collection_id: int | None
     removed: bool
+    name: str | None = None
+    is_series: bool = False
+    # Whether TMDB has answered: before that, the language can be the one of another title.
+    asked: bool = True
+
+
+_FROM_TMDB = frozenset({"original_language", "collection_id"})
 
 
 class OtherPlay(NamedTuple, Generic[Start]):
@@ -119,6 +141,7 @@ class OtherPlay(NamedTuple, Generic[Start]):
     item_id: str
     started_at: Start
     ended_at: datetime | None
+    completed_at: datetime | None = None
 
 
 type DatedOtherPlay = OtherPlay[datetime]
@@ -172,8 +195,8 @@ class Player:
     paused_days: Collection[date] = frozenset()
     breaks: Sequence[Break] = ()
     others: Others = Others()
-    # Every library of the media server, by normalised name.
-    libraries: Collection[str] = frozenset()
+    # The libraries of films, of series or of both that hold something: id -> normalised name.
+    libraries: Mapping[str, str] = field(default_factory=dict)
     # Rule key -> one moment per thing done outside of watching.
     counters: Mapping[str, Moments] = field(default_factory=dict)
     # The rank in each finished month at least two players took part in, oldest first.
@@ -196,37 +219,35 @@ class Player:
         return to_local(moment, self.zone) or moment
 
     def title_of(self, play: Play) -> Title | None:
-        """What is known of the title played, while it is in the library.
+        """What is known of the film played, or of the series of the episode, gone since or not.
 
-        The rules still follow the index alone: the series of an episode (``series_id``) and a
-        removed title are both in ``titles``, and count for nothing until a rule asks them.
-        """
-        title = self.titles.get(play.item_id)
-        return None if title is None or title.removed else title
+        A media server installed again gives its ids to other titles: one that is gone only
+        answers for the plays that bear its name."""
+        title = self.titles.get(play.index_id) if play.index_id else None
+        if title is None or title.is_series != (play.item_type == EPISODE):
+            return None
+        if title.removed and _plain(title.name) != _plain(play.series_name if title.is_series else play.item_name):
+            return None
+        return title
 
-    def unknown_title_at(self, field: str | None, plays: Iterable[DatedPlay]) -> datetime | None:
-        """When a title was first played whose ``field`` is not known for certain: what the rules on
-        the titles now find in a later play, they may have found in that one."""
+    def unknown_title_at(self, field: str, films_only: bool) -> datetime | None:
+        """When a title was first watched whose ``field`` is not known for certain: what the rules on
+        the titles now find in a later one, they may have found in that one."""
         return next((
-            play.started_at for play in plays if self._looks_up(play) and not self._knows(play, field)
+            play.completed_at for play in self.finished
+            if not (films_only and play.item_type == EPISODE) and not self._knows(play, field)
         ), None)
 
-    def _looks_up(self, play: DatedPlay) -> bool:
-        """Whether ``title_of`` has, or once had, something to say of the play: always of a film, and
-        of an episode under the id of its series. Nobody ever knew the id of an episode."""
-        return (
-            play.item_type == MOVIE or play.item_id in self.titles
-            or play.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
-        )
-
-    def _knows(self, play: DatedPlay, field: str | None) -> bool:
-        """Whether the library holds the title and says its ``field``."""
+    def _knows(self, play: Play, field: str) -> bool:
+        """Whether what the index says of ``field``, nothing included, is said of that title."""
         title = self.title_of(play)
-        if title is None or field is None:
-            return title is not None
+        if title is None or (field in _FROM_TMDB and not title.asked):
+            return False
+        if field == "collection_id":
+            return True  # most films are part of none
         value = getattr(title, field)
         # Played before it was added: the server recreated the title since, and its first date is lost.
-        return value is not None and (field != "date_created" or value <= play.started_at)
+        return value is not None and (field != "date_created" or play.started_at is None or value <= play.started_at)
 
     @cached_property
     def dated(self) -> list[DatedPlay]:
@@ -281,6 +302,8 @@ class Rule:
     at_its_turn: bool = False
     # The field of ``Title`` it looks at: a title whose own is not known leaves a doubt.
     title_field: str | None = None
+    # Leaves the episodes aside: a series nobody knows leaves no doubt.
+    films_only: bool = False
     # Counts the titles the admin left out as well: it reads ``Player.every_play``, not ``plays``.
     every_play: bool = False
     # Reads the clock of the instance: ``zone_correction`` judges it again once a zone is chosen.
@@ -300,5 +323,5 @@ class Rule:
             yield ALWAYS
         if Need.OTHERS in self.needs and player.others.has_undated_plays:
             yield ALWAYS
-        if Need.TITLES in self.needs and (moment := player.unknown_title_at(self.title_field, dated)):
+        if self.title_field and (moment := player.unknown_title_at(self.title_field, self.films_only)):
             yield moment
