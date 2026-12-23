@@ -190,6 +190,21 @@ def _was_reinstalled(
     return len(known_again) > 1
 
 
+def _in_doubt(
+    accounts: list[Account], account: Account, linked: dict[str, Any], namesake: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Why a link that opens the account today is brought up all the same: its Emby user, when
+    another account shares them, or whoever bears the account's name now that they no longer do."""
+    if not account.keeps_its_link:
+        return None
+    if others_on(accounts, linked["Id"], account):
+        return linked
+    renamed = fold_account_name(linked["Name"]) != fold_account_name(account.user.username)
+    if namesake and renamed and not _in_the_way(accounts, namesake["Id"], account)["holders"]:
+        return namesake
+    return None
+
+
 def _to_settle(
     accounts: list[Account], account: Account, emby_user: dict[str, Any], linked: dict[str, Any] | None,
     preselectable: bool,
@@ -251,18 +266,16 @@ async def sync_emby_links(
             mirrored = mirror(profile, linked)
             counts.update(mirrored)
             counts["updated" if mirrored else "already_linked"] += 1
-            shared = others_on(accounts, linked["Id"], account)
-            emby_user = linked if shared else namesake
-            if account.keeps_its_link and (shared or (
-                namesake and fold_account_name(linked["Name"]) != fold_account_name(user.username)
-                and not _in_the_way(accounts, namesake["Id"], account)["holders"]
-            )):
-                changes.append(_to_settle(accounts, account, emby_user, linked, preselectable=False))
+            if doubtful := _in_doubt(accounts, account, linked, namesake):
+                changes.append(_to_settle(accounts, account, doubtful, linked, preselectable=False))
             continue
         # On a local administrator, an id from an older version waits for a confirmation too.
         emby_user = offered.get(profile.emby_user_id) or namesake
-        met = emby_user and _in_the_way(accounts, emby_user["Id"], account)
-        if not emby_user or (met["holders"] and not in_service(profile, user)):
+        if not emby_user:
+            counts["unmatched"] += 1
+            continue
+        met = _in_the_way(accounts, emby_user["Id"], account)
+        if met["holders"] and not in_service(profile, user):
             counts["unmatched"] += 1
         elif certain and not met["holders"] and not met["releases"] and name_is_enough(
             profile, user, seen_changing, erased, emby_user["Id"], emby_user["Name"],
