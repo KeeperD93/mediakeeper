@@ -1,9 +1,10 @@
 """The trophy for a title in every library, given for good: a library the media server has not read yet,
 stops answering for or finds empty one evening is one of them all the same."""
 import pytest
+from sqlalchemy import insert
 
 from constants.libraries import SETTLED_READINGS
-from models.playback_stats import PlaybackSession
+from models.playback_stats import LibraryCache, PlaybackSession
 from services.portal.trophy_rules import RULES, load_player
 from services.stats_aggregator.libraries import get_libraries_stats
 from services.stats_aggregator.totals import get_global_totals
@@ -15,6 +16,7 @@ from tests._library_inventory_helpers import (
     episode,
     film,
     library,
+    pages,
     read,
 )
 from tests._portal_profile_helpers import make_portal_user
@@ -91,8 +93,46 @@ async def test_a_library_a_disk_left_empty_is_asked_for_seven_days(db_session, a
     assert await _has_been_everywhere(db_session, alice)
 
 
-async def test_a_library_that_holds_nothing_or_is_no_more_is_not_asked_for(db_session, alice):
-    server = MediaServer(films=[film(1)], series=[], shows=[episode(1, LocationType="Virtual")], old=[episode(1, series="s2")])
+async def test_a_library_that_holds_nothing_is_asked_for_seven_days(db_session, alice):
+    """The media server says so of any library until it has read it, or while its disk is not up."""
+    server = MediaServer(films=[film(1)], series=[], shows=[episode(1, LocationType="Virtual")])
+    at = await read(db_session, server, times=SETTLED_READINGS - 1)
+    assert not await _has_been_everywhere(db_session, alice)
+
+    await read(db_session, server, at)
+    assert await _has_been_everywhere(db_session, alice)
+
+
+@pytest.mark.parametrize("answer", ["nothing", "that it is empty"])
+async def test_a_library_known_before_its_titles_were_listed_is_asked_for(db_session, alice, answer):
+    """The day of the update, whatever its disk is up to."""
+    await db_session.execute(insert(LibraryCache.__table__).values(
+        lib_id="series", name="series", collection_type="tvshows", count_episodes=8, complete_readings=None, updated_at=START - HOUR,
+    ))
+    await db_session.commit()
+    server = MediaServer(films=[film(1)], series=[])
+    server.refuses = lambda params: answer == "nothing" and params["ParentId"] == "series"
+
+    await read(db_session, server, times=3)
+
+    assert not await _has_been_everywhere(db_session, alice)
+
+
+@pytest.mark.parametrize("clock_was_ahead", [False, True])
+async def test_a_library_long_empty_is_asked_for_once_its_figures_come_without_its_titles(db_session, alice, clock_was_ahead):
+    server = MediaServer(films=[film(1)], series=[])
+    at = await read(db_session, server, times=SETTLED_READINGS)
+    assert await _has_been_everywhere(db_session, alice)
+
+    server.titles["series"] = [episode(1)]
+    server.refuses = lambda params: params["ParentId"] == "series" and pages(params)
+    await read(db_session, server, START if clock_was_ahead else at)
+
+    assert not await _has_been_everywhere(db_session, alice)
+
+
+async def test_a_library_that_is_no_more_is_not_asked_for(db_session, alice):
+    server = MediaServer(films=[film(1)], old=[episode(1)])
     at = await read(db_session, server)
     assert not await _has_been_everywhere(db_session, alice)
 

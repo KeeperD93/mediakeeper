@@ -6,7 +6,7 @@ from datetime import UTC, datetime, tzinfo
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.libraries import LISTED_COLLECTION_TYPES
+from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
@@ -138,13 +138,16 @@ async def _breaks(asked: _Asked) -> dict:
 
 
 async def _libraries(asked: _Asked) -> dict:
-    """Neither the music nor a library that holds nothing: no title could be watched there. Its counts
-    do not tell: they are at zero before it is read, and while a disk is unplugged. Its titles do, once
-    they were all read: what is gone stays listed for seven days."""
+    """Neither the music nor a library that holds nothing: no title could be watched there. Found empty
+    is not enough: the media server says so of any until it has read it, and while its disk is not up. It
+    takes seven days of complete readings, and no figure come since without the titles."""
     holds_titles = select(LibraryTitle.id).where(LibraryTitle.library_id == LibraryCache.lib_id).exists()
     rows = await asked.db.execute(
         select(LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type)
-        .where(or_(LibraryCache.listed_at.is_(None), holds_titles))
+        .where(or_(
+            holds_titles, LibraryCache.complete_readings.is_(None), LibraryCache.complete_readings < SETTLED_READINGS,
+            LibraryCache.updated_at != LibraryCache.listed_at,
+        ))
     )
     return {"libraries": {
         row.lib_id: _normalize_library_name(row.name) for row in rows if row.collection_type in LISTED_COLLECTION_TYPES

@@ -9,5 +9,5 @@ LISTED_COLLECTION_TYPES = frozenset({*WATCHABLE_COLLECTION_TYPES, *MIXED_COLLECT
 
 # Seven days of hourly readings, counted and not dated: neither a clock that starts wrong nor a
 # week switched off makes them pass. A title stays asked for that long once it is gone, and a new
-# library is judged after as many, for the media server can take days to read one.
+# library is judged, or found empty for good, after as many: the media server can take days to read one.
 SETTLED_READINGS = 7 * 24

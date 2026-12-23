@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import update
 
+from constants.libraries import SETTLED_READINGS
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -174,8 +175,10 @@ def test_a_series_nobody_knows_only_troubles_the_dates_of_the_rules_that_count_e
 
 
 async def _library(db, number: int, name: str, kind: str | None, *, holds: str | None = None) -> None:
-    """One whose titles were read. ``holds``: the type of the one it has."""
-    db.add(LibraryCache(lib_id=f"lib-{number}", name=name, collection_type=kind, listed_at=NOON))
+    """One read for seven days. ``holds``: the type of the title it has."""
+    db.add(LibraryCache(
+        lib_id=f"lib-{number}", name=name, collection_type=kind, complete_readings=SETTLED_READINGS, listed_at=NOON, updated_at=NOON,
+    ))
     if holds:
         db.add(LibraryTitle(library_id=f"lib-{number}", item_id="1", item_type=holds, name="Test title", arrived_at=NOON))
 
