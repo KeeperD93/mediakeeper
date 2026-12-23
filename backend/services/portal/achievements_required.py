@@ -1,10 +1,12 @@
 """What it takes to hold them all: one list for the Masters, the Ultimate Collector and the percentage.
 
 Two trophies can be earned and hold nothing back: "The Whole Thing", out of reach on a large library,
-and the ten years of Senior. Where the ranking shows a single player, nothing that takes somebody else
-is asked for either, nor the Master then left without any trophy to ask for.
+and the ten years of Senior. Who has nobody else in the ranking is not asked for anything that takes one
+either, nor for the Master then left without any trophy to ask for.
 """
-from sqlalchemy import func, not_, select
+from collections.abc import Set
+
+from sqlalchemy import not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
@@ -56,11 +58,21 @@ def threshold_of(trophy, thresholds: dict[str, int]) -> int:
     return thresholds.get(trophy.id) or trophy.threshold
 
 
-async def load_required_trophies(db: AsyncSession) -> frozenset[str]:
-    """``required_trophies`` here. Somebody seen on the media server and never let in, or whose profile
+async def load_ranked_players(db: AsyncSession) -> frozenset[int]:
+    """Whom the ranking can show. Somebody seen on the media server and never let in, or whose profile
     is private, earns trophies of their own but gives nobody a rank."""
-    players = await db.scalar(
-        select(func.count(User.id)).join(UserProfile, UserProfile.user_id == User.id)
+    return frozenset(await db.scalars(
+        select(User.id).join(UserProfile, UserProfile.user_id == User.id)
         .where(EARNING_ACCOUNT, not_(LEFT_OUT_OF_RANKING))
-    )
-    return required_trophies(alone=(players or 0) <= 1)
+    ))
+
+
+def required_of(player_id: int, ranked: Set[int]) -> frozenset[str]:
+    """What this player is asked for. Only the others count: going private sends none of them away."""
+    return required_trophies(alone=ranked <= {player_id})
+
+
+async def load_required_trophies(db: AsyncSession, player_id: int | None = None) -> frozenset[str]:
+    """What this player is asked for, or the only one here when none is named."""
+    ranked = await load_ranked_players(db)
+    return required_trophies(alone=len(ranked) <= 1) if player_id is None else required_of(player_id, ranked)

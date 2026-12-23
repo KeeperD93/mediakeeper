@@ -18,6 +18,7 @@ from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.achievements_required import required_of
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.trophy_rules import (
     RULES,
@@ -129,7 +130,8 @@ async def plan_player(db: AsyncSession, ctx: Context, profile: UserProfile) -> P
         if reference in references
     }
     outcome = cascade(
-        Holdings(frozenset(held), plan.xp, ledger, ctx.achievements, ctx.required), set(plan.direct), gifts,
+        Holdings(frozenset(held), plan.xp, ledger, ctx.achievements, required_of(user_id, ctx.ranked)),
+        set(plan.direct), gifts,
     )
     plan.cascade = outcome.removed
     plan.kept_nowhere += outcome.kept_nowhere

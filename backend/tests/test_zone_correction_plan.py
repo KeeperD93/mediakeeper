@@ -9,6 +9,7 @@ from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import seed_achievements
+from services.portal.achievements_required import required_trophies, trophies_of
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_LOCKED,
     ACTION_DEBUG_ACHIEVEMENT_UNLOCKED,
@@ -168,6 +169,23 @@ async def test_collector_goes_with_the_trophy_it_counted(db_session):
         await hold(db_session, alice, achievement_id, xp=0)
     summary = await simulate_zone_correction(db_session)
     assert _removed(summary) == {EARLY: (1, 0), "collector_1": (0, 1)}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bob", ["shown", "private"])
+async def test_a_master_goes_when_the_list_of_that_player_gave_it(db_session, bob):
+    """Alice is private. With Bob in the ranking, her Master of Dedication also asks for an evening without
+    anybody else: she misses it, so the early bird did not give her the Master, and does not take it back."""
+    alice = await _alice_with_dawn(db_session)
+    (await profile_of(db_session, alice)).is_public = False
+    other = await player(db_session, "bob")
+    (await profile_of(db_session, other)).is_public = bob == "shown"
+    for achievement_id in required_trophies(alone=True).intersection(trophies_of("dedication")) - {EARLY}:
+        await hold(db_session, alice, achievement_id, xp=0, unlocked_at=at(2026, 2, 3))
+    await hold(db_session, alice, "meta_master_dedication", xp=0)
+    summary = await simulate_zone_correction(db_session)
+    master = {"meta_master_dedication": (0, 1)} if bob == "private" else {}
+    assert _removed(summary) == {EARLY: (1, 0)} | master
 
 
 @pytest.mark.asyncio

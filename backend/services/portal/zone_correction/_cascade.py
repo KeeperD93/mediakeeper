@@ -10,10 +10,16 @@ to reach.
 """
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 
 from services.portal.achievement_defs import META_TARGET_CATEGORY
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
-from services.portal.achievements_required import ULTIMATE, trophies_of
+from services.portal.achievements_required import (
+    ULTIMATE,
+    master_thresholds,
+    threshold_of,
+    trophies_of,
+)
 from services.portal.xp import level_from_xp
 
 from ._context import AchievementInfo
@@ -32,6 +38,10 @@ class Holdings:
     achievements: Mapping[str, AchievementInfo]
     # From ``achievements_required``: what the Masters and the Ultimate Collector ask for.
     required: frozenset[str]
+
+    @cached_property
+    def thresholds(self) -> dict[str, int]:
+        return master_thresholds(self.required)
 
 
 @dataclass(frozen=True)
@@ -56,7 +66,7 @@ def _value(tier: AchievementInfo, owned: set[str], holdings: Holdings) -> int:
 
 
 def _met(tier: AchievementInfo, owned: set[str], holdings: Holdings) -> bool:
-    return _value(tier, owned, holdings) >= tier.threshold
+    return _value(tier, owned, holdings) >= threshold_of(tier, holdings.thresholds)
 
 
 def _granted(owned: set[str], tiers: Collection[str], holdings: Holdings) -> set[str]:

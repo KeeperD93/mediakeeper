@@ -23,11 +23,7 @@ from models.portal.achievement import Achievement
 from models.portal.audit import AdminAuditLog
 from services.instance_time import get_instance_zone, to_local, zone_is_chosen
 from services.portal._leaderboard_periods import period_bounds
-from services.portal.achievements_required import (
-    load_required_trophies,
-    master_thresholds,
-    threshold_of,
-)
+from services.portal.achievements_required import load_ranked_players
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_LOCKED,
     ACTION_DEBUG_ACHIEVEMENT_RESET_ALL,
@@ -69,7 +65,8 @@ class Context:
     zone: tzinfo
     zone_saved_at: datetime
     achievements: dict[str, AchievementInfo]
-    required: frozenset[str]
+    # Whom the ranking can show: what the Masters ask a player for depends on the others.
+    ranked: frozenset[int]
     utc: Side
     local: Side
     admin_gifts: frozenset[tuple[int, str]]
@@ -158,17 +155,15 @@ async def build_context(db: AsyncSession) -> Context:
     in_utc = await month_rankings(db, UTC, period_bounds(LeaderboardPeriod.MONTH, now).start)
     in_zone = await month_rankings(db, zone, period_bounds(LeaderboardPeriod.MONTH, local_now).start)
 
-    required = await load_required_trophies(db)
-    thresholds = master_thresholds(required)
     achievements = {
-        ach.id: AchievementInfo(ach.id, ach.condition_type, threshold_of(ach, thresholds), ach.name_key)
+        ach.id: AchievementInfo(ach.id, ach.condition_type, ach.threshold, ach.name_key)
         for ach in (await db.execute(select(Achievement))).scalars()
     }
     return Context(
         zone=zone,
         zone_saved_at=zone_saved_at,
         achievements=achievements,
-        required=required,
+        ranked=await load_ranked_players(db),
         utc=Side(UTC, in_utc),
         local=Side(zone, in_zone),
         admin_gifts=await load_admin_gifts(db),

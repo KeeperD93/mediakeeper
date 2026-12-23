@@ -14,6 +14,11 @@ from sqlalchemy.orm import aliased
 
 from core.pagination import build_cursor_response, decode_cursor
 from services.portal.achievement_defs import TIER_NAMES
+from services.portal.achievements_required import (
+    load_required_trophies,
+    master_thresholds,
+    threshold_of,
+)
 from services.portal.media_title_localize import localize_titles
 
 _RARITY_LABELS = {
@@ -42,16 +47,18 @@ async def list_user_trophies(db: AsyncSession, user_id: int) -> dict[str, Any]:
         .order_by(desc(UserAchievement.unlocked), desc(UserAchievement.unlocked_at))
     )).all()
 
+    thresholds = master_thresholds(await load_required_trophies(db, user_id))
     unlocked: list[dict[str, Any]] = []
     in_progress: list[dict[str, Any]] = []
     for ua, ach in rows:
+        threshold = threshold_of(ach, thresholds)
         item = {
             "id": ach.id,
             "name_key": ach.name_key,
             "icon": ach.icon,
             "category": ach.category,
-            "progress": min(ua.progress, ach.threshold),
-            "threshold": ach.threshold,
+            "progress": min(ua.progress, threshold),
+            "threshold": threshold,
             "tier": ach.tier,
             "tier_name": TIER_NAMES.get(ach.tier, "bronze"),
             "rarity": _RARITY_LABELS.get(ach.tier, "common"),

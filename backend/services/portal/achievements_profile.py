@@ -59,7 +59,7 @@ async def get_achievements_for_profile(
         if a.id not in PLACEHOLDER_IDS or a.id in unlocked_placeholder_ids
     ]
     # What the percentage is made of; the rest is shown without counting.
-    required = await load_required_trophies(db)
+    required = await load_required_trophies(db, user_id)
     thresholds = master_thresholds(required)
 
     # Rarity: share of the accounts that may earn which unlocked each

@@ -182,9 +182,9 @@ check are announced in that order. Without a rule, the meta-test
 
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
-`achievements_required.py` leaves it out where the ranking shows a single
-player: the Masters, the Ultimate Collector and the percentage read that one
-list, and would otherwise ask for what nobody can earn there. Out of reach
+`achievements_required.py` leaves it out for a player the ranking shows nobody
+else beside: the Masters, the Ultimate Collector and the percentage read that
+one list, and would otherwise ask for what cannot be earned there. Out of reach
 anywhere, or nearly, a trophy goes in `NEVER_REQUIRED`.
 
 ### 2.4 Wire the trigger
@@ -297,8 +297,8 @@ secret is left without a CSS theme.
   creating a new family.
 - **`next_tier_id`**: change supported; the seed updates the chain in pass
   2 without touching individual progress.
-- **`category`**: impacts the category's meta-master (automatic
-  recomputation of the matching meta's `threshold` at the next seed or check).
+- **`category`**: impacts the category's meta-master (each check works out how
+  many trophies it asks that player for).
 
 ---
 

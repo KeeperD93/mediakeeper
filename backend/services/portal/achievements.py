@@ -88,14 +88,6 @@ def _still_to_earn(
     return {key: by_rule[key] for key in RULES if key in by_rule}
 
 
-def _size_the_masters(trophies: Collection[Achievement], required: frozenset[str]) -> None:
-    """Asked again of who plays here now: a second player may have come since the seed did it."""
-    thresholds = master_thresholds(required)
-    for trophy in trophies:
-        if trophy.threshold != (asked := threshold_of(trophy, thresholds)):
-            trophy.threshold = asked
-
-
 def _answer(key: str, player: Player) -> Progress | None:
     """What a rule answers, ``None`` when it breaks: the others are still asked."""
     try:
@@ -132,8 +124,8 @@ async def check_all_achievements(
     player = await load_player(db, user_id, to_earn)
     if player is None:
         return unlocks
-    required = await load_required_trophies(db)
-    _size_the_masters(trophies, required)
+    required = await load_required_trophies(db, user_id)
+    thresholds = master_thresholds(required)
     player = replace(player, held=held, required=required)
 
     for key, tiers in to_earn.items():
@@ -148,8 +140,9 @@ async def check_all_achievements(
         if progress is None:
             continue
         for trophy in tiers:
+            threshold = threshold_of(trophy, thresholds)
             unlock = await update_progress(
-                db, user_id, trophy.id, new_value=progress.toward(trophy.threshold), ua_map=ua_map,
+                db, user_id, trophy.id, new_value=progress.toward(threshold), threshold=threshold, ua_map=ua_map,
             )
             if unlock:
                 unlocks.append(unlock)

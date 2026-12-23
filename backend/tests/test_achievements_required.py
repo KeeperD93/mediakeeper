@@ -2,9 +2,9 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import update
 
-from models.portal.achievement import Achievement, UserAchievement
+from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS, META_TARGET_CATEGORY
 from services.portal.achievements import (
@@ -19,9 +19,10 @@ from services.portal.achievements_required import (
     required_trophies,
     trophies_of,
 )
+from services.portal.admin_users_feed import list_user_trophies
 from services.portal.trophy_rules import RULES, Player, rule_key
 from services.portal.user_import import ensure_user_for_emby_session
-from tests._portal_profile_helpers import make_portal_user
+from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 NOW = datetime(2026, 6, 15, 12, tzinfo=UTC)
 EVERYTHING = {definition["id"] for definition in ACHIEVEMENT_DEFS}
@@ -125,23 +126,55 @@ async def test_somebody_the_ranking_never_shows_gives_nobody_a_rank(db_session, 
         user.is_active = profile.account_active = bob != "switched off"
     await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, "meta_master_ranking")
     alone = bob != "shown"
-    assert await load_required_trophies(db_session) == required_trophies(alone)
+    assert await load_required_trophies(db_session, alice.id) == required_trophies(alone)
     payload = await get_achievements_for_profile(db_session, alice.id)
     assert payload["total_count"] == len(required_trophies(alone))
     assert (await _given(db_session, alice) == {ULTIMATE}) is alone
 
 
 @pytest.mark.asyncio
+async def test_hiding_from_the_ranking_brings_nothing(client, db_session):
+    """Alice goes private, by the screen of the settings: Bob is still there to rank against."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    await make_portal_user(db_session, username="bob")
+    await seed_achievements(db_session)
+    await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, *META_TARGET_CATEGORY)
+    client.cookies.set(PORTAL_COOKIE, portal_token("alice"))
+    assert (await client.put("/api/portal/profiles/me", json={"is_public": False})).status_code == 200
+    assert await _given(db_session, alice) == {
+        master for master, category in META_TARGET_CATEGORY.items() if WITH_OTHERS.isdisjoint(trophies_of(category))
+    }
+    everything = len(required_trophies(alone=False))
+    assert (await get_achievements_for_profile(db_session, alice.id))["total_count"] == everything
+    page = await client.get(f"/api/portal/profiles/by-user-id/{alice.id}/public")
+    assert page.json()["achievements"]["total"] == everything
+
+
+@pytest.mark.asyncio
+async def test_two_players_can_be_asked_for_different_things(db_session):
+    """Bob is private: he has Alice to rank against, and she has nobody. Checked in turn, neither is judged
+    nor shown on the list of the other."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    bob, _ = await make_portal_user(db_session, username="bob", is_public=False)
+    await seed_achievements(db_session)
+    master = "meta_master_community"
+    for user in (alice, bob):
+        await _hold(db_session, user, ULTIMATE, *WITH_OTHERS, "meta_master_ranking", master)
+    given = [await _given(db_session, user) for user in (bob, alice, bob)]
+    assert given == [set(), {ULTIMATE, master}, set()]
+    for user, alone in ((alice, True), (bob, False)):
+        drawer = await list_user_trophies(db_session, user.id)
+        shown = {trophy["id"]: trophy["threshold"] for trophy in [*drawer["unlocked"], *drawer["in_progress"]]}
+        assert shown[master] == master_thresholds(required_trophies(alone))[master]
+
+
+@pytest.mark.asyncio
 async def test_the_masters_follow_who_plays_here(db_session):
-    """Sized for one at the start, asked again of two at the next check, and shown so before it. An
-    account that earns nothing is no player."""
+    """Asked again at each check, and shown so before it. An account that earns nothing is no player."""
     alice, _ = await make_portal_user(db_session, username="alice")
     bob, _ = await make_portal_user(db_session, username="bob", emby_user_id=None)
     await seed_achievements(db_session)
     master = "meta_master_community"
-
-    async def stored() -> int:
-        return await db_session.scalar(select(Achievement.threshold).where(Achievement.id == master))
 
     async def shown() -> dict:
         items = (await get_achievements_for_profile(db_session, alice.id))["items"]
@@ -149,17 +182,16 @@ async def test_the_masters_follow_who_plays_here(db_session):
 
     alone, together = (master_thresholds(required_trophies(only)) for only in (True, False))
     assert alone[master] < together[master]
-    assert await stored() == (await shown())[master]["threshold"] == alone[master]
+    assert (await shown())[master]["threshold"] == alone[master]
     assert not (await shown())["secret_sync"]["required"]
+    await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, "meta_master_ranking", master)
 
     await db_session.execute(update(UserProfile).where(UserProfile.user_id == bob.id).values(emby_user_id="emby-bob"))
     await db_session.commit()
-    assert await load_required_trophies(db_session) == required_trophies(alone=False)
-    assert (await stored(), (await shown())[master]["threshold"]) == (alone[master], together[master])
+    assert (await shown())[master]["threshold"] == together[master]
     assert (await shown())["secret_sync"]["required"]
-    await check_all_achievements(db_session, alice.id)
-    db_session.expire_all()
-    assert await stored() == together[master]
+    assert await _given(db_session, alice) == set()
+    assert (await shown())[master]["progress"] == alone[master]
 
 
 @pytest.mark.asyncio

@@ -55,8 +55,8 @@ async def seed_achievements(db: AsyncSession) -> None:
     # means. Production stays lax to avoid bricking a deploy on a typo.
     _validate_definitions()
 
-    # Meta thresholds follow the current category contents, so the unlock
-    # condition always matches reality (regardless of added/removed trophies).
+    # Meta thresholds follow the current category contents, for whoever plays
+    # alone here: each check works out what that player is asked for.
     # Kept in a map of their own rather than mutated in place on the shared
     # ACHIEVEMENT_DEFS dicts (which are read elsewhere in-process).
     meta_thresholds = master_thresholds(await load_required_trophies(db))
