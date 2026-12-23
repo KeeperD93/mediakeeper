@@ -36,8 +36,9 @@ class LibraryCache(Base):
     runtime_ticks = Column(BigInteger, default=0)
     # When a figure last came. Empty until then: the zeros above say nothing.
     updated_at    = Column(DateTime(timezone=True), nullable=True)
-    # When all its titles were last read, and how many times they were. An empty count is a library
-    # already known when its titles began to be listed: its first reading says what to make of it.
+    # When all its titles were last read, and how many times they were: judged from
+    # ``SETTLED_READINGS`` on. An empty count is a library already known when its titles began to be
+    # listed: its first reading says what to make of it.
     listed_at     = Column(DateTime(timezone=True), nullable=True)
     complete_readings = Column(Integer, nullable=True, default=0)
 

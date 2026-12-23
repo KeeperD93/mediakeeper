@@ -114,9 +114,10 @@ def _store_figures(row: LibraryCache, counts: dict[str, int], listing: Listing, 
         row.updated_at = reading.now
     if row.complete_readings is None and listing.answered:
         # Known before its titles were listed. Holding at least as many as it was said to, it misses
-        # no disk and is judged at once. With fewer, it is trusted no sooner than a new one.
+        # no disk and is judged at the next reading: this one can fall while the media server fills
+        # it, or skip a title when another leaves. With fewer, it waits as long as a new one.
         expected = (row.count_movies or 0) + (row.count_episodes or 0)
-        row.complete_readings = SETTLED_READINGS if 0 < expected <= len(listing.ids) else 0
+        row.complete_readings = SETTLED_READINGS - 2 if 0 < expected <= len(listing.ids) else 0
     for column, count in counts.items():
         # Until then, the counts of before are all that tells a disk is missing: they only go up.
         if row.complete_readings is not None or count > (getattr(row, column) or 0):

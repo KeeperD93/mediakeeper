@@ -31,9 +31,11 @@ class LibraryTitle(Base):
     # Of the film, or of the series. Kept from the title index, which forgets a title within hours.
     tmdb_id             = Column(Integer, nullable=True, index=True)
 
-    # An episode only: when it came out, and when it came here. For what a library holds when it is
-    # first read, that is the day the media server says it was added, if it says one.
+    # When it came out, for an episode only.
     released_at         = Column(DateTime(timezone=True), nullable=True)
+    # When it came here. For what a library holds when it is first read, that is the day the media
+    # server says it was added, if it says one. A file replaced keeps the day of an episode, not of
+    # a film: nothing asks how long a film has been there, only whether its library still grows.
     arrived_at          = Column(DateTime(timezone=True), nullable=True)
     # Complete readings of the library in a row that did not show it: 0 while it is there.
     missed_readings     = Column(Integer, nullable=False, default=0)

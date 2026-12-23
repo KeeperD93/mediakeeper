@@ -113,9 +113,7 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
 async def _first_seen(db: AsyncSession, library: LibraryCache, new: Mapping[str, Listed], reading: Reading) -> list[dict]:
     known_since, rows = await _known_since(db, new), []
     for item_id, title in new.items():
-        if title.item_type != EPISODE:
-            arrived_at = None
-        elif item_id in known_since:
+        if item_id in known_since:
             arrived_at = known_since[item_id]
         elif library.listed_at:
             arrived_at = reading.arrival

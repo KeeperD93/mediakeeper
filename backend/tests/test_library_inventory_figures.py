@@ -194,14 +194,38 @@ async def test_a_new_library_is_trusted_after_seven_days_of_readings(db_session)
     ({"count_movies": 4}, 3, False),  # A disk is missing.
     ({"count_movies": 0, "count_episodes": 0}, 3, False),  # Refused, or never counted: that proves nothing.
 ])
-async def test_a_library_known_before_the_update_is_trusted_at_once_when_nothing_is_missing(db_session, known, held, trusted):
+async def test_a_library_known_before_the_update_is_trusted_from_its_second_reading_when_nothing_is_missing(
+    db_session, known, held, trusted,
+):
     await _known_before(db_session, **known)
+    server = MediaServer(films=[film(n) for n in range(held)])
 
-    await read(db_session, MediaServer(films=[film(n) for n in range(held)]))
-
+    at = await read(db_session, server)
     row = await library(db_session, "films")
-    assert row.complete_readings == (SETTLED_READINGS + 1 if trusted else 1)
+    assert row.complete_readings == (SETTLED_READINGS - 1 if trusted else 1)
     assert row.count_movies == held
+
+    await read(db_session, server, at)
+    assert (await library(db_session, "films")).complete_readings == (SETTLED_READINGS if trusted else 2)
+
+
+async def test_a_title_skipped_by_the_first_reading_is_listed_before_the_library_is_trusted(db_session):
+    """One leaves and another comes between two pages: the numbers agree, and a title was not shown."""
+    await _known_before(db_session, count_movies=4)
+    server = MediaServer(films=[film(n) for n in range(4)])
+
+    def replaced():
+        server.titles["films"] = [*server.titles["films"][1:], film(9)]
+        server.between_pages = lambda: None
+    server.between_pages = replaced
+
+    at = await read(db_session, server)
+    assert (await library(db_session, "films")).complete_readings == SETTLED_READINGS - 1
+    assert not await titles(db_session, item_id="f2")
+
+    await read(db_session, server, at)
+    assert (await library(db_session, "films")).complete_readings == SETTLED_READINGS
+    assert await titles(db_session, item_id="f2")
 
 
 async def test_the_count_of_before_only_goes_up_until_a_reading_to_compare(db_session):

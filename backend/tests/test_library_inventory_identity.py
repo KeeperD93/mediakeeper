@@ -98,7 +98,7 @@ async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session):
     assert [title.name for title in await titles(db_session)] == ["Test Movie 1"]
 
 
-async def test_an_episode_comes_when_it_is_first_seen_and_not_before(db_session):
+async def test_a_title_comes_when_it_is_first_seen_and_not_before(db_session):
     server = MediaServer(series=[episode(1)], films=[film(1)])
     await read(db_session, server)
 
@@ -108,7 +108,8 @@ async def test_an_episode_comes_when_it_is_first_seen_and_not_before(db_session)
     await read(db_session, server, START + timedelta(days=4))
 
     came = {title.name: to_utc(title.arrived_at) for title in await titles(db_session)}
-    assert came == {"Story 1 1": None, "Story 1 2": START + timedelta(days=3), "Test Movie 1": None, "Test Movie 2": None}
+    third = START + timedelta(days=3)
+    assert came == {"Story 1 1": None, "Story 1 2": third, "Test Movie 1": None, "Test Movie 2": third}
 
 
 async def test_what_the_first_reading_finds_came_when_the_media_server_says(db_session):
@@ -116,7 +117,7 @@ async def test_what_the_first_reading_finds_came_when_the_media_server_says(db_s
     server = MediaServer(series=[
         episode(1, DateCreated="2026-05-31T20:00:00.0000000Z"), episode(2),
         episode(3, DateCreated="2031-01-01T00:00:00.0000000Z"),  # Its clock was wrong.
-    ])
+    ], films=[film(1, DateCreated="2026-05-31T20:00:00.0000000Z")])
     at = await read(db_session, server)
 
     # Afterwards it is seen to come, whatever the age of its file.
@@ -124,7 +125,8 @@ async def test_what_the_first_reading_finds_came_when_the_media_server_says(db_s
     await read(db_session, server, at)
 
     came = [to_utc(title.arrived_at) for title in await titles(db_session)]
-    assert came == [datetime(2026, 5, 31, 20, tzinfo=UTC), None, START, at]
+    before = datetime(2026, 5, 31, 20, tzinfo=UTC)
+    assert came == [before, None, START, at, before]
 
 
 async def test_a_first_reading_cut_short_dates_nothing(db_session, monkeypatch):
