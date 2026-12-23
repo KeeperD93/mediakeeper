@@ -120,13 +120,17 @@ async def test_a_name_given_at_the_creation_cannot_be_kept_once_reset(client, db
     assert (await client.put(ME_URL, json={"display_name": "Chief"})).status_code == 409
 
 
-async def test_resetting_a_name_never_confirmed_leaves_the_account_new(client, db_session, admin_user):
-    olivia, profile = await make_portal_user(db_session, username="olivia", role="admin", must_set=True)
+async def test_a_name_the_role_took_back_cannot_be_kept_once_reset(client, db_session, admin_user):
+    """From a page opened before the role was lost: the reset still counts."""
+    olivia, profile = await make_portal_user(db_session, username="olivia", role="admin", changed_days_ago=30)
+    await update_role(db_session, profile, role="viewer", admin_user_id=admin_user.id)
     await reset_display_name(db_session, profile, admin_user_id=admin_user.id)
+    await ensure_portal_admin_profile(olivia, db_session)
 
     _sign_in(client, olivia)
-    assert (await client.get(ME_URL)).json()["display_name_changed_at"] is None
-    assert (await _verdict(client, "olivia"))["reason"] == "free"
+    assert (await client.get(ME_URL)).json()["display_name_changed_at"] is not None  # The window says « reset ».
+    assert (await _verdict(client, "olivia"))["reason"] == "previous"
+    assert (await client.put(ME_URL, json={"display_name": "olivia"})).status_code == 409
 
 
 @pytest.mark.parametrize("by_sign_in", [True, False], ids=["signing in again", "a colleague"])

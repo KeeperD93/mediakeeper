@@ -135,9 +135,9 @@ async def reset_display_name(
     await lock_name_state(db, profile)  # of two clicks at once, one tells the member
     already_owed = profile.display_name_must_set
     profile.display_name_must_set = True
-    if not already_owed and profile.display_name_changed_at is None:
-        # Given at the creation, never dated: it would read as a name still to confirm,
-        # which an administrator may keep in one click.
+    if profile.display_name_changed_at is None:
+        # Given at the creation, or taken back by the role: it would read as a name still
+        # to confirm, which an administrator may keep in one click.
         profile.display_name_changed_at = now_utc()
     db.add(profile)
     await record_audit(
