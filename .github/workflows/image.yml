@@ -83,14 +83,6 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
           path: version
 
-      # Temporary, like the image scanned below: a release pull request on one side, any other on
-      # the other side, and an image known to be vulnerable. The next commit takes both away.
-      - name: Probe
-        if: matrix.arch == 'amd64'
-        run: |
-          sed -i 's/^APP_VERSION = .*/APP_VERSION = "1.0.0-rc.11"/' version/backend/api/changelog.py
-          grep '^APP_VERSION' version/backend/api/changelog.py
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
@@ -136,7 +128,7 @@ jobs:
           # by postgresql-16, not a real secret) as HIGH and blocks the release.
           # Source secrets stay covered by GitGuardian + GitHub secret scanning.
           scanners: 'vuln'
-          image-ref: ghcr.io/keeperd93/mediakeeper:v1.0.0-rc.10
+          image-ref: ${{ env.IMAGE }}
           format: 'table'
           output: ${{ runner.temp }}/scan.txt
           exit-code: '1'
