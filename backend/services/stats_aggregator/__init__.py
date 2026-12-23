@@ -15,6 +15,7 @@ from .charts import get_daily_chart_data, get_weekly_heatmap
 from .episode_genres import repair_episode_genres
 from .exclusions import add_exclusion, get_exclusions, remove_exclusion
 from .libraries import get_libraries_stats, refresh_library_cache
+from .play_titles import repair_play_titles
 from .playback import get_playback_stats
 from .profile import get_user_profile
 from .records import get_records
@@ -50,5 +51,6 @@ __all__ = [
     "refresh_library_cache",
     "remove_exclusion",
     "repair_episode_genres",
+    "repair_play_titles",
     "unhide_user",
 ]

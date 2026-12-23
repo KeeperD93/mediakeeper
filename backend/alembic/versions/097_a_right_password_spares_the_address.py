@@ -9,15 +9,15 @@ anyone would lock the whole household out.
 stored all count, as they did: they leave the window within minutes. The constant default
 spares PostgreSQL from writing the table again.
 
-Revision ID: 096_a_right_password_spares_the_address
-Revises: 095_help_when_you_are_told
+Revision ID: 097_a_right_password_spares_the_address
+Revises: 096_a_watched_title_is_remembered
 Create Date: 2026-12-22
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "096_a_right_password_spares_the_address"
-down_revision = "095_help_when_you_are_told"
+revision = "097_a_right_password_spares_the_address"
+down_revision = "096_a_watched_title_is_remembered"
 branch_labels = None
 depends_on = None
 

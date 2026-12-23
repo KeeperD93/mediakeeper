@@ -53,6 +53,10 @@ class PlaybackSession(Base):
     item_name     = Column(String(500), nullable=False)
     item_type     = Column(String(50), nullable=False)  # Movie, Episode, Audio...
     series_name   = Column(String(500), nullable=True)
+    # The series by its id, beside its name: a rename moves the name, and two series
+    # can share one. Empty on anything but an episode, and on the plays recorded
+    # before it was kept until the periodic library pass finds it.
+    series_id     = Column(String(100), nullable=True)
     season_number = Column(Integer, nullable=True)
     episode_number= Column(Integer, nullable=True)
     # The played file, without its folders: what a folder rename never changes,
@@ -84,6 +88,9 @@ class PlaybackSession(Base):
     # Duration
     duration_ticks  = Column(BigInteger, nullable=True)
     position_ticks  = Column(BigInteger, nullable=True)
+    # How long the title lasts, on a play imported without it. Apart from
+    # ``duration_ticks``: its 0 is how every screen tells an imported play.
+    runtime_ticks   = Column(BigInteger, nullable=True)
 
     started_at    = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     last_seen_at  = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -166,6 +173,8 @@ class PlaybackCompletion(Base):
     item_type       = Column(String(50), nullable=False)
     item_name       = Column(String(500), nullable=False)
     series_name     = Column(String(500), nullable=True)
+    # The series by its id, as on the session this completion comes from.
+    series_id       = Column(String(100), nullable=True)
     season_number   = Column(Integer, nullable=True)
     episode_number  = Column(Integer, nullable=True)
     library_name    = Column(String(200), nullable=True)

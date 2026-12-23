@@ -37,12 +37,11 @@ def checks_fail(monkeypatch) -> list[int]:
     which a session left broken by the previous failure never does."""
     reached: list[int] = []
 
-    async def standard(db, *, user_id, **_kwargs):
+    async def load_player(db, user_id, _keys):
         reached.append(user_id)
-        db.add(UserAchievement(user_id=user_id, achievement_id=None))  # a NOT NULL column
-        await db.flush()
+        await _break_the_session(db, user_id)
 
-    monkeypatch.setattr(achievements, "check_standard", standard)
+    monkeypatch.setattr(achievements, "load_player", load_player)
     return reached
 
 
@@ -63,8 +62,8 @@ async def _closed_play(db, name: str, item: str) -> PlaybackSession:
     return play
 
 
-async def _break_the_session(db, *, user_id, **_kwargs) -> None:
-    """A last pass whose flush fails: the check then fails at its final commit."""
+async def _break_the_session(db, user_id, *_args) -> None:
+    """A step whose flush fails, leaving the session unusable until it rolls back."""
     db.add(UserAchievement(user_id=user_id, achievement_id=None))  # a NOT NULL column
     await db.flush()
 
@@ -118,12 +117,12 @@ async def test_a_failed_rollback_keeps_the_outcome_of_the_check(db_session, chec
 
 @pytest.mark.asyncio
 async def test_a_failed_check_still_returns_the_trophies_granted_before(db_session, monkeypatch, caplog):
-    """The last pass breaks the session, so the check itself fails at its final commit."""
+    """The check fails on its last step, once every rule has answered."""
     [alice_id] = await _ids(db_session, "alice")
     await achievements.seed_achievements(db_session)
     await _closed_play(db_session, "alice", "movie-1")
 
-    monkeypatch.setattr(achievements, "check_meta", _break_the_session)
+    monkeypatch.setattr(achievements, "notify_unlocks", _break_the_session)
     with caplog.at_level(logging.ERROR, logger="mediakeeper.portal.achievements"):
         unlocks = await achievements.safe_check_all_achievements(db_session, alice_id, "test")
 
@@ -144,7 +143,7 @@ async def test_a_trophy_earned_again_after_a_reset_survives_a_failed_check(db_se
     await achievements.check_all_achievements(db_session, alice_id)
     await admin_lock_achievement(db_session, alice_id, "secret_first_play")
 
-    monkeypatch.setattr(achievements, "check_meta", _break_the_session)
+    monkeypatch.setattr(achievements, "notify_unlocks", _break_the_session)
     unlocks = await achievements.safe_check_all_achievements(db_session, alice_id, "test")
 
     assert "secret_first_play" in {u["achievement_id"] for u in unlocks}

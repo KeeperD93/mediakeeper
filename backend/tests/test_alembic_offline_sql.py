@@ -115,6 +115,6 @@ def test_offline_sql_renders_090():
 
 
 def test_offline_sql_renders_the_failures_that_spare_their_address():
-    sql = _render("095_help_when_you_are_told:096_a_right_password_spares_the_address")
+    sql = _render("096_a_watched_title_is_remembered:097_a_right_password_spares_the_address")
     assert "ALTER TABLE security_attempts ADD COLUMN on_address INTEGER DEFAULT '1' NOT NULL" in sql
     assert "ADD CONSTRAINT ck_security_attempts_on_address_bool CHECK (on_address IN (0, 1))" in sql

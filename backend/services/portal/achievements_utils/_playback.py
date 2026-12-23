@@ -1,38 +1,41 @@
-"""Helpers over PlaybackSession: user filters, watch time, season binges."""
-from collections import defaultdict
-from datetime import timedelta
+"""Helpers over PlaybackSession: user filters, watch time."""
+from typing import NamedTuple
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import WATCH_ITEM_TYPES
 from core.datetimes import to_utc
-from models.playback_stats import PlaybackPauseEvent, PlaybackSession
+from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.playback_owner import played_by
 
 
-async def _player_identity(db: AsyncSession, user_id: int) -> tuple[str | None, str | None]:
-    """The Emby id and the login :func:`played_by` needs, ``(None, None)`` for no account."""
+class PlayerIdentity(NamedTuple):
+    """What :func:`played_by` needs to know of an account, nothing for no account."""
+
+    emby_user_id: str | None = None
+    login: str | None = None
+    live: bool = True
+
+
+async def _player_identity(db: AsyncSession, user_id: int) -> PlayerIdentity:
     row = (await db.execute(
-        select(UserProfile.emby_user_id, User.username)
+        select(UserProfile.emby_user_id, User.username, ACTIVE_ACCOUNT)
         .select_from(User)
         .outerjoin(UserProfile, UserProfile.user_id == User.id)
         .where(User.id == user_id)
     )).first()
-    return (row.emby_user_id, row.username) if row else (None, None)
+    return PlayerIdentity(*row) if row else PlayerIdentity()
 
 
 async def _build_playback_user_filter(db: AsyncSession, user_id: int):
     return played_by(PlaybackSession, *await _player_identity(db, user_id))
 
 
-async def _build_pause_user_filter(db: AsyncSession, user_id: int):
-    return played_by(PlaybackPauseEvent, *await _player_identity(db, user_id))
-
-
-def _session_duration_seconds(row: PlaybackSession) -> int:
+def _session_duration_seconds(row: PlaybackSession | Row) -> int:
     """Seconds of this session that count as the user's watch time.
 
     The collector measures it at every poll (``exclusive_seconds``: video
@@ -46,7 +49,7 @@ def _session_duration_seconds(row: PlaybackSession) -> int:
     return _estimated_seconds(row)
 
 
-def _estimated_seconds(row: PlaybackSession) -> int:
+def _estimated_seconds(row: PlaybackSession | Row) -> int:
     """Best-effort estimate when no measurement exists.
 
     Three signals available, ranked by reliability:
@@ -73,46 +76,6 @@ def _estimated_seconds(row: PlaybackSession) -> int:
     if not candidates:
         return 0
     return min(candidates)
-
-
-def _count_season_binges(rows: list[PlaybackSession]) -> int:
-    windows = defaultdict(list)
-    for row in rows:
-        started = to_utc(row.started_at)
-        if (
-            row.item_type != "Episode"
-            or not row.series_name
-            or row.season_number is None
-            or row.episode_number is None
-            or started is None
-        ):
-            continue
-        windows[(row.series_name, row.season_number)].append((started, row.episode_number))
-
-    binge_count = 0
-    span = timedelta(hours=24)
-    for episodes in windows.values():
-        episodes.sort(key=lambda item: item[0])
-        counts: dict[int, int] = defaultdict(int)
-        left = 0
-        for right, (ts, episode_number) in enumerate(episodes):
-            counts[episode_number] += 1
-            while ts - episodes[left][0] > span:
-                left_episode = episodes[left][1]
-                counts[left_episode] -= 1
-                if counts[left_episode] <= 0:
-                    counts.pop(left_episode, None)
-                left += 1
-
-            if len(counts) < 3:
-                continue
-
-            numbers = sorted(counts)
-            if numbers[0] == 1 and numbers[-1] == len(numbers):
-                binge_count += 1
-                break
-
-    return binge_count
 
 
 def _normalize_library_name(name: str | None) -> str:

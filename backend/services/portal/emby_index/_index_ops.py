@@ -14,29 +14,29 @@ async def _upsert_index(
     media_type: str,
     title: str,
     production_year: int | None = None,
-    original_language: str | None = None,
     date_created: datetime | None = None,
 ):
     """Insert or update an index entry.
 
-    ``production_year``, ``original_language`` and ``date_created`` are
-    filled lazily: on update we only set them when the DB row still has
-    ``NULL`` so a manual refresh (or a TMDB correction) cached on disk
-    is never overwritten by a less-informed sync pass.
+    A row only copies what the media server and TMDB say, nobody types anything in it. The year
+    follows the media server, unless it gives none; the date is the first one it gave.
     """
     result = await db.execute(
         select(EmbyTmdbIndex).where(EmbyTmdbIndex.emby_item_id == emby_item_id)
     )
     entry = result.scalar_one_or_none()
     if entry:
+        if (entry.tmdb_id, entry.media_type) != (tmdb_id, media_type):
+            # Identified again, or an id a server installed again gave to another title: nothing
+            # that was known is about this one.
+            entry.production_year = entry.date_created = None
+            entry.original_language = entry.collection_id = entry.enriched_at = None
         entry.tmdb_id = tmdb_id
         entry.media_type = media_type
         entry.title = title
-        if production_year is not None and entry.production_year is None:
+        if production_year is not None:
             entry.production_year = production_year
-        if original_language is not None and entry.original_language is None:
-            entry.original_language = original_language
-        if date_created is not None and entry.date_created is None:
+        if entry.date_created is None:
             entry.date_created = date_created
         # No manual ``updated_at`` bump: the column's ``onupdate`` fires only on
         # a real change (re-assigning identical values is a flush no-op), so an
@@ -48,7 +48,6 @@ async def _upsert_index(
             media_type=media_type,
             title=title,
             production_year=production_year,
-            original_language=original_language,
             date_created=date_created,
         )
     db.add(entry)

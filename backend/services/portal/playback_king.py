@@ -25,21 +25,17 @@ Conventions:
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import datetime, tzinfo
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.datetimes import to_utc
-from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
-from services.portal.playback_overlap import _effective_end
-from services.portal.playback_owner import PlayerKey, player_key, single_holder_ids
+from services.portal.playback_algorithms import effective_end
+from services.portal.playback_owner import PlayerKey, player_key
 
 __all__ = [
-    "has_12_consecutive_top1_months",
-    "holds_12_consecutive_top1_months",
+    "KING_REQUIRED_CONSECUTIVE_MONTHS",
+    "king_month",
     "king_month_leaders",
     "king_monthly_totals",
 ]
@@ -48,46 +44,10 @@ KING_REQUIRED_CONSECUTIVE_MONTHS = 12
 KING_MIN_DISTINCT_PLAYERS_PER_MONTH = 2
 
 
-async def has_12_consecutive_top1_months(db: AsyncSession, played, zone: tzinfo) -> bool:
-    """``True`` iff the observed player holds the monthly #1 spot for at
-    least 12 consecutive *qualifying* months of the calendar of ``zone``.
-
-    A month qualifies iff ``>= 2`` distinct players have at least one
-    session starting in that month (anti-trivial guard). Months that do
-    not qualify are skipped — they neither count toward nor break the
-    consecutive chain. A qualifying month the observed player wins outright
-    adds 1 to the running streak; a qualifying month somebody else wins
-    breaks the streak back to 0. Ties at the top are not counted as #1
-    (the trophy demands a strict win).
-
-    Which keys are the player's own is read from their rows rather than
-    guessed from their profile: the clause already answers that question,
-    and a player with no row at all cannot hold a month.
-    """
-    single_holder = await single_holder_ids(db)
-    rows = (await db.execute(
-        select(
-            PlaybackSession.user_id,
-            func.lower(PlaybackSession.user_name),
-            PlaybackSession.started_at,
-            PlaybackSession.ended_at,
-        )
-    )).all()
-    own = (await db.execute(
-        select(PlaybackSession.user_id, func.lower(PlaybackSession.user_name))
-        .where(played).distinct()
-    )).all()
-    own_keys = {player_key(user_id, name, single_holder) for user_id, name in own}
-    if not own_keys:
-        return False
-    leaders = king_month_leaders(king_monthly_totals(rows, zone, single_holder))
-    return holds_12_consecutive_top1_months(leaders, own_keys)
-
-
 def king_monthly_totals(
     rows: Iterable[tuple[str | None, str | None, datetime | None, datetime | None]],
     zone: tzinfo,
-    single_holder: set[str],
+    single_holder: Collection[str],
 ) -> dict[tuple[int, int], dict[PlayerKey, float]]:
     """Seconds watched per player in each month of the calendar of ``zone``.
 
@@ -101,7 +61,7 @@ def king_monthly_totals(
         start = to_utc(started_at)
         if start is None:
             continue
-        end = _effective_end(start, to_utc(ended_at))
+        end = effective_end(start, to_utc(ended_at))
         local_start = to_local(start, zone)
         bucket = (local_start.year, local_start.month)
         seconds = (end - start).total_seconds()
@@ -124,14 +84,18 @@ def king_month_leaders(
     return leaders
 
 
-def holds_12_consecutive_top1_months(
+def king_month(
     leaders: dict[tuple[int, int], PlayerKey | None], own_keys: Iterable[PlayerKey],
-) -> bool:
-    """Whether ``own_keys`` lead 12 qualifying months in a row; a tie or another leader resets."""
+) -> tuple[int, int] | None:
+    """The month that completes twelve qualifying ones in a row led by ``own_keys``, if any.
+
+    A month that does not qualify is absent from ``leaders``: it neither counts nor breaks the
+    run. A tie or another leader resets it.
+    """
     observed = set(own_keys)
     streak = 0
-    for ym in sorted(leaders):
-        streak = streak + 1 if leaders[ym] in observed else 0
+    for month in sorted(leaders):
+        streak = streak + 1 if leaders[month] in observed else 0
         if streak >= KING_REQUIRED_CONSECUTIVE_MONTHS:
-            return True
-    return False
+            return month
+    return None

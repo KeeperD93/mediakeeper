@@ -119,6 +119,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — "The Whole Thing", which nothing could earn, is set aside: 100 % is reachable again.
 - "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
+- Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.
 - Trophies — the member sharing your Emby account counts as somebody else.

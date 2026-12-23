@@ -2,9 +2,10 @@
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import desc, select, text
+from sqlalchemy import desc, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from models.portal.achievement import Achievement, UserAchievement
 from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference, grant_xp
@@ -44,21 +45,15 @@ async def update_progress(
     if ua.unlocked:
         return None
 
-    if new_value is not None:
-        ua.progress = new_value
-    else:
-        ua.progress += increment
+    progress = new_value if new_value is not None else ua.progress + increment
+    values: dict = {}
+    if progress != ua.progress:
+        values["progress"] = progress
+    if progress >= achievement.threshold:
+        values |= {"unlocked": True, "unlocked_at": datetime.now(timezone.utc)}
 
-    newly_unlocked = False
-    if ua.progress >= achievement.threshold:
-        ua.unlocked = True
-        ua.unlocked_at = datetime.now(timezone.utc)
-        newly_unlocked = True
+    if values and await _write_if_still_locked(db, ua, values) and ua.unlocked:
         logger.info("[ACHIEVEMENT] user_id=%s unlocked '%s'", user_id, achievement_id)
-
-    await db.flush()
-
-    if newly_unlocked:
         # The XP grant commits the unlock with it, refusals included; when it returns
         # before (no reward, an account that no longer earns), commit here.
         if await _grant_xp(db, user_id, achievement.id, achievement.xp_reward) is None:
@@ -71,6 +66,22 @@ async def update_progress(
             "xp_reward": achievement.xp_reward,
         }
     return None
+
+
+async def _write_if_still_locked(db: AsyncSession, ua: UserAchievement, values: dict) -> bool:
+    """``False`` when the row was unlocked since the caller read it, by another check or by an
+    admin: it keeps the date and the count it was given with."""
+    written = await db.execute(
+        update(UserAchievement)
+        .where(UserAchievement.id == ua.id, UserAchievement.unlocked.is_not(True))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if not written.rowcount:
+        return False
+    for name, value in values.items():
+        set_committed_value(ua, name, value)
+    return True
 
 
 async def _insert_user_achievement(

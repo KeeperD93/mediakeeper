@@ -1,7 +1,10 @@
 """Behavioural contract for the Emby to TMDB index sync helpers."""
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import select
 
+from core.datetimes import to_utc
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.emby_index import _sync, _upsert_index, sync_emby_tmdb_index
 
@@ -30,6 +33,41 @@ async def test_upsert_index_skips_write_when_nothing_changed(db_session):
     await db_session.refresh(row)
     assert row.title == "Renamed"
     assert row.updated_at != first_updated
+
+
+ADDED, LATER = datetime(2024, 1, 1, tzinfo=UTC), datetime(2025, 1, 1, tzinfo=UTC)
+
+
+async def _known_of(db, *said) -> tuple:
+    """What the index holds of one item, once the media server ``said`` this of it."""
+    await _upsert_index(db, "emby-1", *said)
+    await db.commit()
+    row = (await db.execute(select(EmbyTmdbIndex).execution_options(populate_existing=True))).scalar_one()
+    added, enriched = to_utc(row.date_created), to_utc(row.enriched_at)
+    return row.production_year, added, row.original_language, row.collection_id, enriched
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("identified_as", [(200, "movie"), (100, "tv")])
+@pytest.mark.parametrize("said", [(1999, LATER), (None, None)])
+async def test_another_title_under_an_id_starts_from_nothing(db_session, identified_as, said):
+    """Corrected in the media server, or an id counted from one again. TMDB numbers each kind apart."""
+    db_session.add(EmbyTmdbIndex(
+        emby_item_id="emby-1", tmdb_id=100, media_type="movie", title="Title", production_year=1932,
+        original_language="en", collection_id=77, enriched_at=ADDED, date_created=ADDED,
+    ))
+    await db_session.commit()
+    assert await _known_of(db_session, *identified_as, "Another title", *said) == (*said, None, None, None)
+
+
+@pytest.mark.asyncio
+async def test_the_year_follows_the_media_server_and_the_date_stays_the_first(db_session):
+    """Every copy of the file would change the date, and nobody types the year here."""
+    title = (100, "movie", "Title")
+    assert await _known_of(db_session, *title, None, None) == (None, None, None, None, None)
+    assert await _known_of(db_session, *title, 1932, ADDED) == (1932, ADDED, None, None, None)
+    assert await _known_of(db_session, *title, 1933, LATER) == (1933, ADDED, None, None, None)
+    assert await _known_of(db_session, *title, None, None) == (1933, ADDED, None, None, None)
 
 
 class _FakeResp:

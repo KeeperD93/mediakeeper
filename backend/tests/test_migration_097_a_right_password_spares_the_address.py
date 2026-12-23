@@ -9,8 +9,8 @@ from alembic import command
 from models.security import SecurityAttempt
 from tests._migration_helpers import alembic_db_at
 
-REVISION = "096_a_right_password_spares_the_address"
-PREVIOUS = "095_help_when_you_are_told"
+REVISION = "097_a_right_password_spares_the_address"
+PREVIOUS = "096_a_watched_title_is_remembered"
 TABLE = "security_attempts"
 
 

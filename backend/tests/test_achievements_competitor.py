@@ -6,13 +6,13 @@ from sqlalchemy import select
 
 from models.portal.achievement import UserAchievement
 from models.portal.xp_ledger import XpLedger
-from services.portal import achievements_checks_progression
 from services.portal._leaderboard_helpers import (
     activity_xp_by_user,
     excluded_from_leaderboard,
 )
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.monthly_ranking import MonthlyEntry, finished_month_rankings
+from services.portal.trophy_rules import _load
 from tests._portal_profile_helpers import make_portal_user
 
 ALL_TIERS = {f"competitor_{tier}" for tier in range(1, 7)}
@@ -273,7 +273,7 @@ async def test_the_ranking_is_built_once_and_only_when_a_tier_is_left(db_session
         calls += 1
         return await finished_month_rankings(db)
 
-    monkeypatch.setattr(achievements_checks_progression, "finished_month_rankings", spy)
+    monkeypatch.setattr(_load, "finished_month_rankings", spy)
     alice, = await _players(db_session, "alice")
 
     await check_all_achievements(db_session, alice.id)

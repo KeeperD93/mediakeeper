@@ -11,8 +11,8 @@ from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
-from services.portal import achievements_checks_local_time
 from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.trophy_rules import _load
 from services.settings import set_setting
 from services.watch_hours import spread_over_hours
 
@@ -96,7 +96,7 @@ async def test_a_past_run_earns_its_tier_and_the_bar_shows_the_run_in_progress(
     _session(db_session, now)
     _session(db_session, now - timedelta(days=1))
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, now)
+    _freeze(monkeypatch, _load, now)
 
     await check_all_achievements(db_session, alice.id)
 
@@ -114,7 +114,7 @@ async def _with_a_past_run(db, monkeypatch) -> User:
     for day in range(3):
         _session(db, now - timedelta(days=30 + day))
     await db.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, now)
+    _freeze(monkeypatch, _load, now)
     return alice
 
 
@@ -158,7 +158,7 @@ async def test_a_play_dated_tomorrow_earns_no_tier(db_session, monkeypatch):
     for day in range(-1, 2):
         _session(db_session, now - timedelta(days=day))
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, now)
+    _freeze(monkeypatch, _load, now)
 
     await check_all_achievements(db_session, alice.id)
 
@@ -175,7 +175,7 @@ async def test_the_day_streak_tier_follows_the_saved_zone(db_session, monkeypatc
     _session(db_session, _at(2026, 10, 16, 16, 49))
     _session(db_session, _at(2026, 10, 17, 16, 49))
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, _at(2026, 10, 17, 18))
+    _freeze(monkeypatch, _load, _at(2026, 10, 17, 18))
 
     await check_all_achievements(db_session, alice.id)
     assert not await _unlocked(db_session, alice, "regular_1")
@@ -194,7 +194,7 @@ async def test_today_of_the_day_streak_follows_the_saved_zone(db_session, monkey
     _session(db_session, _at(2026, 10, 14, 0, 30))
     _session(db_session, _at(2026, 10, 15, 0, 30))
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, _at(2026, 10, 16, 18))
+    _freeze(monkeypatch, _load, _at(2026, 10, 16, 18))
 
     await check_all_achievements(db_session, alice.id)
 
@@ -212,7 +212,7 @@ async def test_a_film_finished_after_midnight_extends_the_run(db_session, monkey
     _session(db_session, _at(2026, 9, 24, 21), seconds=75 * 60)
     _session(db_session, _at(2026, 9, 26, 16))
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, _at(2026, 9, 26, 18))
+    _freeze(monkeypatch, _load, _at(2026, 9, 26, 18))
 
     await check_all_achievements(db_session, alice.id)
 
@@ -233,7 +233,7 @@ async def test_music_fills_no_day_and_a_tier_won_stays(db_session, monkeypatch):
     for day, item_type in enumerate(("Audio", "Audio", "AudioBook")):
         _session(db_session, now - timedelta(days=day), item=f"track-{day}", item_type=item_type, seconds=3600)
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, now)
+    _freeze(monkeypatch, _load, now)
 
     await check_all_achievements(db_session, alice.id)
 
@@ -251,7 +251,7 @@ async def test_faithful_keeps_counting_the_days_a_play_started_on(db_session, mo
     for day in range(3):
         _session(db_session, now - timedelta(days=day), seconds=60)
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, now)
+    _freeze(monkeypatch, _load, now)
 
     await check_all_achievements(db_session, alice.id)
 
@@ -271,7 +271,7 @@ async def test_a_long_run_of_late_films_earns_its_tiers(db_session, monkeypatch)
         if n % 10 != 5:
             _session(db_session, first + timedelta(days=n), seconds=2 * 3600)
     await db_session.commit()
-    _freeze(monkeypatch, achievements_checks_local_time, _at(2026, 10, 2, 16))
+    _freeze(monkeypatch, _load, _at(2026, 10, 2, 16))
 
     await check_all_achievements(db_session, alice.id)
 
