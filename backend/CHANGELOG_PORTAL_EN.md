@@ -140,6 +140,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a marathon stays open six hours per film, in the calendar as in the room.
 - Movie nights — "Next film" moves on one film at a time, and tells you when it fails.
 - Movie nights — an event can be planned up to two years ahead.
+- Movie nights — a public event under way stays in the calendar: you can still join it.
 - Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
 - Chat — a moderator no longer sees the sign-in name of whoever reports a message.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.
