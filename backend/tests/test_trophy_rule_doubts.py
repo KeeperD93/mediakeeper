@@ -148,8 +148,9 @@ def test_a_play_of_somebody_else_without_a_start_leaves_no_date(key):
     alice = [a_play(eve, ended_at=eve + HOUR, watched_seconds=3600)]
     fresh = {"item-1": Title(None, None, eve - DAY, None, removed=False)}
     bob = OtherPlay("item-1", eve + HOUR / 2, eve + HOUR, watched_seconds=1800)
-    later = bob._replace(started_at=eve + DAY * 9, until=eve + DAY * 9 + HOUR, completed_at=eve + DAY * 9)
-    other = bob if key == "secret_sync" else later
+    # Another title, the week before: from then on, she is not the only player.
+    earlier = bob._replace(item_id="item-9", started_at=eve - DAY * 7, until=eve - DAY * 7 + HOUR)
+    other = bob if key == "secret_sync" else earlier
 
     def read(*plays: OtherPlay) -> tuple:
         return tuple(RULES[key].read(player_of(alice, others=Others(plays), titles=fresh)).steps)

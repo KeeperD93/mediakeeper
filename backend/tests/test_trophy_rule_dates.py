@@ -174,6 +174,21 @@ def test_a_film_the_server_recreated_leaves_no_date(key, added):
     assert dates(NOON + DAY * 2) == [None]
 
 
+@pytest.mark.parametrize("key", ["secret_ghost", "secret_lonely", "secret_pilot"])
+def test_what_came_before_anybody_else_has_no_date(key):
+    """Given the day somebody else played for the first time, on a night when nobody did."""
+    night = datetime(2026, 1, 1, 0, 30, tzinfo=UTC)
+    play = a_play(night, ended_at=night + timedelta(hours=1), completed_at=night + timedelta(hours=1))
+    titles = {"item-1": Title(2025, "fr", night - DAY, None, removed=False)}
+
+    def dates(somebody_since: datetime) -> list:
+        others = Others([OtherPlay("item-9", since, since) for since in (somebody_since, night + DAY * 90)])
+        return list(RULES[key].read(player_of([play], others=others, titles=titles)).steps)
+
+    assert dates(night - DAY) == [play.completed_at]
+    assert dates(night + DAY) == [None]
+
+
 def test_nothing_says_which_libraries_there_were():
     explorer = RULES["library_explorer"].read(player_of([a_play(NOON)], libraries={"lib-1": "movies"}))
     assert explorer.steps == (None,)

@@ -5,7 +5,7 @@ title the admin left out counts for nobody, and neither does music. Alone and to
 judged on what the collector measured, once the play has closed.
 """
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta
 
 from ._others import DatedOtherPlay, Timeline
@@ -41,12 +41,18 @@ def _alone(player: Player, on: Callable[[datetime], bool]) -> Iterator[datetime]
             yield play.completed_at
 
 
+def _with_somebody_else(player: Player, moments: Iterable[datetime]) -> Progress:
+    """Nothing was given before somebody else played: what came first then counted some later day."""
+    since = player.others.since
+    return once(moment if since and since <= moment else None for moment in moments)
+
+
 def ghost(player: Player) -> Progress:
-    return once(_alone(player, lambda at: at.hour < _NIGHT_ENDS))
+    return _with_somebody_else(player, _alone(player, lambda at: at.hour < _NIGHT_ENDS))
 
 
 def lonely(player: Player) -> Progress:
-    return once(_alone(player, lambda at: (
+    return _with_somebody_else(player, _alone(player, lambda at: (
         (at.month, at.day) in _EVES if at.hour >= _EVE_BEGINS
         else at.hour < _EVE_ENDS and (at.month, at.day) in _DAYS_AFTER
     )))
@@ -94,13 +100,13 @@ def pilot(player: Player) -> Progress:
     def came_first(play: FinishedPlay) -> bool:
         return all(theirs[key] >= play.completed_at for key in (play.item_id, play.index_id) if key in theirs)
 
-    return once(
+    return _with_somebody_else(player, (
         play.completed_at for play in with_start(player.finished)
         if (title := player.title_of(play)) and title.date_created is not None and not play.bears_its_series
         # Older than its title, the play is of the one the server has recreated since.
         and title.date_created <= play.started_at and play.completed_at - title.date_created <= PILOT_FRESHNESS
         and came_first(play)
-    )
+    ))
 
 
 _WITH_OTHERS = frozenset({Need.PLAYS, Need.OTHERS})

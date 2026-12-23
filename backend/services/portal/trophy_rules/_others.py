@@ -60,5 +60,10 @@ class Others:
         return any(play.started_at is None for play in self.plays)
 
     @cached_property
+    def since(self) -> datetime | None:
+        """When anybody else first played."""
+        return min((play.started_at for play in self.dated), default=None)
+
+    @cached_property
     def timeline(self) -> Timeline:
         return Timeline(self.dated)
