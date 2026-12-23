@@ -21,7 +21,7 @@ FILE = [
     {"Index": 2, "Type": "Audio", "Codec": "ac3", "Language": "eng", "IsDefault": True},
     {"Index": 3, "Type": "Subtitle", "Codec": "srt", "Language": "fre"},
     {"Index": 4, "Type": "Subtitle", "Codec": "srt", "Language": "spa"},
-    {"Index": 5, "Type": "Audio", "Codec": "aac"},
+    {"Index": 5, "Type": "Audio", "Codec": "opus"},
 ]
 
 
@@ -80,7 +80,7 @@ async def test_a_play_follows_the_tracks_until_its_end(db_session):
 
     [row] = await rows(db_session)
     # The last track names no language: the one heard before it stays. Its codec is its own.
-    assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("eng", "AAC", "spa")
+    assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("eng", "OPUS", "spa")
 
 
 async def test_a_track_tried_over_the_credits_changes_nothing(db_session):
