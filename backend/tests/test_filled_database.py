@@ -1,4 +1,5 @@
 """The rows an update is tried on cover every table, and what an update loses is seen."""
+import asyncio
 import copy
 import logging
 import os
@@ -8,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+import yaml
 from sqlalchemy import text
 
 from models.base import Base
@@ -33,6 +35,35 @@ def test_the_replay_asks_nobody_for_a_signing_key():
         capture_output=True, text=True, timeout=60, check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(("statement", "code", "told"), [
+    ("UPDATE users SET updated_at = updated_at", 0, "keeps its rows and their values"),
+    ("UPDATE tickets SET status = 'open'", 1, "tickets.status: 1 rows changed"),
+    ("DELETE FROM scheduler_tasks", 1, "scheduler_tasks: 1 rows gone"),
+])
+def test_the_replay_stops_on_whatever_a_migration_changes(monkeypatch, tmp_path, capsys, statement, code, told):
+    """The program of the pull requests, on tables made from the models: its migrations are one statement."""
+    monkeypatch.chdir(tmp_path)  # The script moves to the folder of the server.
+    from scripts import check_migration_drift as replay
+
+    on_database, database = replay._on_database, f"sqlite+aiosqlite:///{(tmp_path / 'replay.db').as_posix()}"
+
+    def upgrade(_config, revision):
+        step = {"068": Base.metadata.create_all, "head": lambda connection: connection.execute(text(statement))}[revision]
+        asyncio.run(on_database(database, step))
+
+    monkeypatch.setattr(replay, "_on_database", lambda _url, step: on_database(database, step))
+    monkeypatch.setattr(replay.command, "upgrade", upgrade)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://127.0.0.1/none")
+    assert replay.main("068") == code
+    assert told in capsys.readouterr().out
+
+
+def test_the_pull_requests_replay_from_the_published_version():
+    workflow = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/backend.yml").read_text(encoding="utf-8"))
+    command = workflow["jobs"]["migration-drift"]["steps"][-1]["run"]
+    assert 'python backend/scripts/check_migration_drift.py "$published"' in command
 
 
 async def test_every_table_gets_rows(db_session):
@@ -93,8 +124,8 @@ def test_only_what_is_said_to_move_may_go(monkeypatch):
         monkeypatch.setitem(MOVED, old, new)
     assert losses(before, after) == []
     # A rename written as a removal and a new column leaves the values behind.
-    after["a"]["1"]["new"] = "None"
-    assert losses(before, after) == ["a.new: 1 rows changed, {'1': 'None'}"]
+    after["a"]["1"]["new"] = after["d"]["1"]["kept"] = "None"
+    assert losses(before, after) == ["a.new: 1 rows changed, {'1': 'None'}", "d.kept: 1 rows changed, {'1': 'None'}"]
 
 
 async def test_a_migration_that_changes_a_value_is_seen_in_any_column(db_session):
@@ -107,7 +138,8 @@ async def test_a_migration_that_changes_a_value_is_seen_in_any_column(db_session
         await connection.execute(text(statement))
         return losses(before, await connection.run_sync(everything))
 
-    assert await seen_after("UPDATE user_profiles SET level = 1 WHERE level < 1") == []  # On purpose.
+    assert await seen_after("UPDATE user_profiles SET level = 2 WHERE id = 101") == ["user_profiles.level: 1 rows changed, {'101': '2'}"]
+    assert await seen_after("UPDATE user_profiles SET level = 1 WHERE id = 101") == []  # On purpose.
     assert await seen_after("UPDATE user_lists SET privacy = 'public_readonly' WHERE id = 101") == [
         "user_lists.privacy: 1 rows changed, {'101': 'public_readonly'}",
     ]

@@ -60,6 +60,38 @@ def test_a_release_run_by_hand_builds_its_tag():
     ]
 
 
+def test_nothing_excuses_a_step_of_the_image_check():
+    build = _steps("image.yml", "build")
+    runs = "".join(step.get("run", "") for step in build)
+    assert 'check-image.py update \\\n  "$IMAGE" "ghcr.io/${GITHUB_REPOSITORY,,}:$tag"' in runs
+    assert [step["name"] for step in build if "if" in step] == []
+    [scan] = [step for step in build if "continue-on-error" in step]  # Judged by the next step.
+    assert (scan["with"]["image-ref"], scan["with"]["severity"]) == ("${{ env.IMAGE }}", "CRITICAL,HIGH")
+
+
+@pytest.mark.parametrize(("build", "rehearsal", "skip", "code"), [
+    ("success", "success", "", 0),
+    ("skipped", "skipped", "true", 0),
+    ("skipped", "skipped", "", 1),  # The comparison failed: nobody said it is useless.
+    ("failure", "skipped", "", 1),
+    ("cancelled", "skipped", "", 1),
+    ("success", "failure", "", 1),
+    ("success", "skipped", "", 1),
+])
+def test_the_required_check_passes_only_with_all_the_others(tmp_path, build, rehearsal, skip, code):
+    [step] = _steps("image.yml", "image")
+    results = step["env"]["RESULTS"].replace("${{ needs.build.result }}", build).replace("${{ needs.rehearsal.result }}", rehearsal)
+    (tmp_path / "step.sh").write_text(step["run"], encoding="utf-8", newline="\n")
+    assert run_script(tmp_path, tmp_path / "step.sh", RESULTS=results, SKIP=skip).returncode == code
+
+
+@pytest.mark.parametrize(("file", "job"), [("image.yml", "rehearsal"), ("release.yml", "release")])
+def test_every_architecture_is_published(file, job):
+    matrix = yaml.safe_load((WORKFLOWS / "image.yml").read_text(encoding="utf-8"))["jobs"]["build"]["strategy"]["matrix"]
+    [command] = [step["run"] for step in _steps(file, job) if "publish-image.sh" in step.get("run", "")]
+    assert re.findall(r'"\$RUNNER_TEMP/image-(\w+)"', command) == [entry["arch"] for entry in matrix["include"]]
+
+
 def _concurrency(file: str, **values: str) -> tuple[str, str]:
     """The group of a run, and whether a newer run of that group stops it, once the expressions are given a value."""
     concurrency = yaml.safe_load((WORKFLOWS / file).read_text(encoding="utf-8"))["concurrency"]
@@ -180,7 +212,7 @@ def check_version(tmp_path):
 
 
 def test_a_tag_that_is_not_out_can_be_published(check_version):
-    result = check_version("v1.2.3-rc.10")
+    result = check_version("v1.2.3-rc.10", "echo v1.2.3-rc.1; echo v1.2.3-rc.100")
     assert (result.returncode, result.stdout) == (0, "v1.2.3-rc.10 can be published.\n"), result.stderr
 
 
