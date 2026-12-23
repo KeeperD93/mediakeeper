@@ -1,6 +1,7 @@
 """The plays of an older version bear the language of the first track of their file: which were heard
 in it for certain, asked once to the media server."""
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -162,6 +163,19 @@ async def test_what_the_server_does_not_answer_for_waits_for_the_next_pass(db_se
     assert (result["calls"], result["certain"], result["in_doubt"]) == (calls, settled, 0)
     assert sorted((await _verdicts(db_session)).values(), key=bool) == [None] * (8 - settled) + [True] * settled
     assert (await _settle(db_session, a_server(held)))["certain"] == 8 - settled
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [{"Message": "Starting up"}, {"Items": None}, None])
+async def test_an_answer_without_any_list_is_no_answer(db_session, answer):
+    """Read as « none of these titles », it would leave every play in doubt for good."""
+    db_session.add(_play("k"))
+    await db_session.commit()
+    response = SimpleNamespace(status_code=200, json=lambda: answer)
+
+    await _settle(db_session, SimpleNamespace(get=AsyncMock(return_value=response)))
+
+    assert await _verdicts(db_session) == {"k": None}
 
 
 @pytest.mark.asyncio

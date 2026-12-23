@@ -34,9 +34,10 @@ class MediaServer:
             res = await self._client.get(
                 f"{self._url}{path}", params=params, headers=self._headers, timeout=_TIMEOUT_SECONDS,
             )
-            if res.status_code == 200:
+            # An empty list says the titles are gone, a missing one says nothing.
+            if res.status_code == 200 and (items := (res.json() or {}).get("Items")) is not None:
                 self._refusals = 0
-                return (res.json() or {}).get("Items") or []
+                return items
         except Exception:
             self._gone = True
             logger.warning("[%s] media server unreachable, the rest is for later", self._task, exc_info=True)
