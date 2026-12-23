@@ -259,6 +259,8 @@ async def test_the_calendar_reads_an_event_of_any_date(client, db_session):
     (2, 1, "public", True),
     (7, 1, "public", False),  # its room is closed
     (17, 3, "public", True),
+    (119, 20, "public", True),  # the longest there can be
+    (121, 20, "public", False),
     (2, 1, "private", False),
 ])
 async def test_an_evening_under_way_stays_in_the_calendar_of_who_could_join(
