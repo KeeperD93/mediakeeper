@@ -8,7 +8,8 @@ filled for staff too, which hands the name to its holder.
 Existing staff names are filled here. Where one collides with a member who holds
 the same key or the same reading, the staff account takes it and the member goes
 back to « must choose »: they pick a new one at the next visit and show a
-provisional pseudo until then. Downgrade empties the staff columns again, which
+provisional pseudo until then. Of two staff accounts with one name, the older one
+keeps it and the other one chooses again. Downgrade empties the staff columns, which
 frees those names; the members sent back to « must choose » stay so, their own
 name having been handed over.
 
@@ -50,6 +51,7 @@ def upgrade() -> None:
     rows = _rows(bind)
     taken_keys = {r[3] for r in rows if r[1] != _ROLE_ADMIN and r[3]}
     taken_skeletons = {r[4] for r in rows if r[1] != _ROLE_ADMIN and r[4]}
+    staff_keys: set[str] = set()
 
     for pid, role, name, _key, _skeleton in rows:
         if role != _ROLE_ADMIN:
@@ -58,14 +60,22 @@ def upgrade() -> None:
         skeleton = display_name_skeleton(name or "") or None
         if not key:
             continue
+        # The unique index refuses a second one. LOWER, which told names apart before 072, knows
+        # A to Z only.
+        if key in staff_keys:
+            bind.execute(
+                sa.text("UPDATE user_profiles SET display_name_must_set = :owed WHERE id = :id"),
+                {"owed": True, "id": pid},
+            )
+            continue
+        staff_keys.add(key)
         # The staff account takes its name; whoever read the same gives it back.
         if key in taken_keys or (skeleton and skeleton in taken_skeletons):
             bind.execute(sa.text(
                 "UPDATE user_profiles SET display_name_must_set = :owed, "
                 "display_name_key = NULL, display_name_skeleton = NULL "
                 "WHERE role <> :role AND display_name_must_set = :held AND ("
-                "display_name_key = :key OR (:skeleton IS NOT NULL "
-                "AND display_name_skeleton = :skeleton))"
+                "display_name_key = :key OR display_name_skeleton = :skeleton)"
             ), {
                 "owed": True, "held": False, "role": _ROLE_ADMIN,
                 "key": key, "skeleton": skeleton,
