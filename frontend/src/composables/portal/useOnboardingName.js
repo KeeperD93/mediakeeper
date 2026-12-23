@@ -30,9 +30,17 @@ const SENTENCE = {
  * @param {import('vue').Ref<string|null>} options.lockedUntil end of the lock of a LOCKED account
  * @param {import('vue').Ref<boolean>} options.lockPending true until the lock is known
  * @param {string} options.current the name the account has now
+ * @param {boolean} options.isSignInName that name is also the one the account signs in with
  * @param {boolean} options.reset the name alone, out of the tour
  */
-export function useOnboardingName({ account, lockedUntil, lockPending, current, reset }) {
+export function useOnboardingName({
+  account,
+  lockedUntil,
+  lockPending,
+  current,
+  isSignInName,
+  reset,
+}) {
   const { t } = useI18n()
   const { state: check, check: runCheck, refuse: showRefusal } = useDisplayNameCheck()
   // Starts empty when what the account has cannot be kept: a member's provisional name, a
@@ -77,8 +85,11 @@ export function useOnboardingName({ account, lockedUntil, lockPending, current, 
   )
   const sentence = computed(() => {
     if (asReset.value) return t('portal.wizard.steps.reset.sub', { name: current })
-    const refusedOffer = account.value === WIZARD_ACCOUNT.UNCONFIRMED && !keepable.value
-    const key = SENTENCE[refusedOffer ? WIZARD_ACCOUNT.NEW : account.value]
+    let key = SENTENCE[account.value]
+    if (account.value === WIZARD_ACCOUNT.UNCONFIRMED) {
+      if (!keepable.value) key = SENTENCE[WIZARD_ACCOUNT.NEW]
+      else if (isSignInName) key = 'subSignInName'
+    }
     return t(`portal.wizard.steps.name.${key}`, { name: current })
   })
 

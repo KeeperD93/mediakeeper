@@ -3413,6 +3413,7 @@
           "title": "Comment devons-nous vous appeler ?",
           "subNew": "C’est le nom que verront les autres membres. En attendant, ils voient un pseudo provisoire tiré au hasard : choisissez le vôtre.",
           "subUnconfirmed": "C’est le nom que verront les autres membres. Gardez « {name} » d’un clic, ou prenez-en un autre : en attendant, ils voient un pseudo provisoire tiré au hasard.",
+          "subSignInName": "« {name} » est aussi votre nom de connexion : si vous le gardez, tous les membres le verront. Gardez-le d’un clic, ou prenez-en un autre.",
           "subExisting": "Voici votre pseudo actuel. Gardez-le d’un clic, ou profitez-en pour en changer.",
           "subLocked": "Voici votre pseudo actuel. Il a été changé il y a moins de 6 mois."
         },

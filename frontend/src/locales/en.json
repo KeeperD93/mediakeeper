@@ -3413,6 +3413,7 @@
           "title": "What should we call you?",
           "subNew": "This is the name other members will see. Until you pick one, they see a temporary name drawn at random: choose your own.",
           "subUnconfirmed": "This is the name other members will see. Keep \"{name}\" with one click, or pick another: until then, they see a temporary name drawn at random.",
+          "subSignInName": "\"{name}\" is also your sign-in name: if you keep it, every member will see it. Keep it with one click, or pick another.",
           "subExisting": "Here is your current username. Keep it with one click, or take the chance to change it.",
           "subLocked": "Here is your current username. It was changed less than 6 months ago."
         },

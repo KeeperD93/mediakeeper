@@ -83,6 +83,7 @@ export function useOnboardingWizard(mode, onDone) {
     lockedUntil,
     lockPending,
     current: me.display_name || '',
+    isSignInName: !!me.display_name_is_sign_in_name,
     reset: !full,
   })
   const push = usePushDevice()

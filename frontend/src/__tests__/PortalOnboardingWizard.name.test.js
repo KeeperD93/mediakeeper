@@ -143,6 +143,19 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
     )
   })
 
+  it('is told when the name offered is the one they sign in with, unless it is refused', async () => {
+    const signInName = { ...ADMIN, display_name_is_sign_in_name: true }
+    serverAnswers({ verdicts: { olivia: FREE } })
+    const offered = await openOnName(member(signInName))
+    expect(sub(offered)).toBe(
+      '« olivia » est aussi votre nom de connexion : si vous le gardez, tous les membres le verront. Gardez-le d’un clic, ou prenez-en un autre.',
+    )
+
+    serverAnswers({ verdicts: { olivia: { reason: 'taken', available: false } } })
+    const refused = await openOnName(member(signInName))
+    expect(sub(refused)).toBe(SUB_REFUSED)
+  })
+
   it('is asked the name alone once past the tour, in words that speak of no reset', async () => {
     serverAnswers({ verdicts: { olivia: FREE, Alice: FREE } })
     api.apiPut.mockResolvedValue(member({ onboarding_pending: false }))

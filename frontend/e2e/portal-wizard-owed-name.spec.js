@@ -24,11 +24,13 @@ const WORDS = {
   fr: {
     title: 'Comment devons-nous vous appeler',
     sub: 'Gardez « olivia » d’un clic',
+    signInName: '« olivia » est aussi votre nom de connexion : si vous le gardez, tous les',
     keep: 'Garder ce pseudo',
   },
   en: {
     title: 'What should we call you',
     sub: 'Keep "olivia" with one click',
+    signInName: '"olivia" is also your sign-in name: if you keep it, every member will see it.',
     keep: 'Keep this username',
   },
 }
@@ -68,12 +70,13 @@ async function openPortal(page, profile, saves = []) {
 for (const [language, words] of Object.entries(WORDS)) {
   test(`asks an administrator who owes a name for it alone, in ${language}`, async ({ page }) => {
     const saves = []
-    const tracker = await openPortal(page, { ...PROFILE, language }, saves)
+    const profile = { ...PROFILE, language, display_name_is_sign_in_name: true }
+    const tracker = await openPortal(page, profile, saves)
 
     const wizard = page.getByRole('dialog', { name: words.title })
     await expect(wizard.locator('.wz-step--name')).toBeVisible()
     await expect(wizard.locator('input')).toHaveValue('olivia')
-    await expect(wizard.locator('.dd-sub')).toContainText(words.sub)
+    await expect(wizard.locator('.dd-sub')).toContainText(words.signInName)
     const keep = wizard.getByRole('button', { name: words.keep })
     await expect(keep).toBeEnabled()
     // The whole button on the screen, on a phone too.

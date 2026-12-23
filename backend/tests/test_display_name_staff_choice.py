@@ -50,6 +50,16 @@ async def test_a_kept_sign_in_name_is_shown_and_held(client, db_session, by_wiza
     assert (await _verdict(client, "OLIVIA"))["reason"] == "taken"
 
 
+@pytest.mark.parametrize(("stored", "told"), [("olivia", True), ("Olivia", True), ("Chief", False)])
+async def test_the_owner_is_told_when_the_name_to_keep_is_their_sign_in_name(client, db_session, stored, told):
+    olivia, _ = await make_portal_user(
+        db_session, username="olivia", display_name=stored, role="admin", must_set=True,
+    )
+    _sign_in(client, olivia)
+    profile = (await client.get("/api/portal/auth/me")).json()["profile"]
+    assert profile["display_name_is_sign_in_name"] is told
+
+
 async def test_a_name_another_administrator_holds_cannot_be_kept(client, db_session):
     await make_portal_user(db_session, username="first", display_name="Zo\u00e9", role="admin")
     second, profile = await make_portal_user(
