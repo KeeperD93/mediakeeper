@@ -49,10 +49,11 @@ def known_until(moments: Moments, doubt: datetime | None) -> Moments:
     return moments if doubt is None else [moment if moment and moment <= doubt else None for moment in moments]
 
 
-def in_order(moments: Iterable[datetime | None]) -> list[datetime | None]:
+def in_order(moments: Iterable[datetime | None]) -> Moments:
     """Oldest first. One unknown date could come anywhere, and then none has a certain place."""
     moments = list(moments)
-    return [None] * len(moments) if None in moments else sorted(moments)
+    known = [moment for moment in moments if moment is not None]
+    return sorted(known) if len(known) == len(moments) else [None] * len(moments)
 
 
 def once(moments: Iterable[datetime | None], steps: int = 1) -> Progress:

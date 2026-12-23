@@ -84,8 +84,9 @@ async def _compute_seasonal_years(
     )).all()
     zone = await get_instance_zone(db)
     plays = [
-        SeasonalPlay(to_utc(row.started_at), row.item_type, row.genres, row.item_name, to_local(row.started_at, zone))
-        for row in rows if row.started_at
+        SeasonalPlay(started, row.item_type, row.genres, row.item_name, local_start)
+        for row in rows
+        if (started := to_utc(row.started_at)) and (local_start := to_local(started, zone))
     ]
 
     return {

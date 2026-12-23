@@ -1,5 +1,6 @@
 """Trophies earned by holding others: Collector, Veteran, the Masters, the Ultimate Collector."""
 from collections.abc import Callable
+from datetime import datetime
 
 from services.portal.achievement_defs import (
     META_TARGET_CATEGORY,
@@ -22,7 +23,7 @@ def collector(player: Player) -> Progress:
 def veteran(player: Player) -> Progress:
     """The level. Its dates come from the gains, as long as they explain all of the XP: some can be
     older than the ledger, or have left it, and nothing says when it counted."""
-    reached = [None] * player.level
+    reached: list[datetime | None] = [None] * player.level
     gains = player.xp_gains if sum(xp for _, xp in player.xp_gains) == player.xp else ()
     total, level = 0, MIN_LEVEL
     for moment, xp in gains:

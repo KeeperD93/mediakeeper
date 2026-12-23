@@ -25,7 +25,7 @@ Conventions:
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import datetime, tzinfo
 
 from core.datetimes import to_utc
@@ -47,7 +47,7 @@ KING_MIN_DISTINCT_PLAYERS_PER_MONTH = 2
 def king_monthly_totals(
     rows: Iterable[tuple[str | None, str | None, datetime | None, datetime | None]],
     zone: tzinfo,
-    single_holder: set[str],
+    single_holder: Collection[str],
 ) -> dict[tuple[int, int], dict[PlayerKey, float]]:
     """Seconds watched per player in each month of the calendar of ``zone``.
 

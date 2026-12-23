@@ -97,11 +97,10 @@ async def load_plays(
     The database says which titles the admin excluded: its own letter case decides, here as in
     the statistics."""
     counts = and_(true(), *title_filters(PlaybackSession.item_name, excluded))
-    rows = (await db.execute(
+    rows = sorted((await db.execute(
         select(*_PLAY_COLUMNS, counts.label("counts")).where(played)
         .order_by(PlaybackSession.started_at, PlaybackSession.id)
-    )).all()
-    rows.sort(key=lambda row: row.started_at is None)
+    )).all(), key=lambda row: row.started_at is None)
     every_play = [_play(row, zone) for row in rows]
     return [play for play, row in zip(every_play, rows, strict=True) if row.counts], every_play
 
@@ -211,7 +210,7 @@ async def _breaks(asked: _Asked) -> dict:
         )
         .order_by(PlaybackPauseEvent.resumed_at)
     )).all()
-    return {"breaks": [Break(to_utc(resumed_at), seconds) for resumed_at, seconds in rows]}
+    return {"breaks": [Break(moment, seconds) for resumed_at, seconds in rows if (moment := to_utc(resumed_at))]}
 
 
 async def _libraries(asked: _Asked) -> dict:

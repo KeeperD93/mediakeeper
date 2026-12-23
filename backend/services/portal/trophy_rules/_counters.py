@@ -90,7 +90,7 @@ async def count_counters(db: AsyncSession, user_id: int, keys: Collection[str]) 
 
 async def date_counters(db: AsyncSession, user_id: int, keys: Collection[str]) -> dict[str, Moments]:
     """One moment per step."""
-    moments = {
+    moments: dict[str, Moments] = {
         key: in_order(to_utc(moment) for moment in (await db.execute(_STEPS[key](user_id))).scalars())
         for key in keys if key not in (EVENINGS, SHARED_LISTS, FULLEST_LIST)
     }
@@ -116,10 +116,10 @@ async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
         .where(MKEvent.creator_user_id == user_id, or_(MKEvent.room_opened_at.is_not(None), counts))
     )).all()]
     moments = in_order(
-        opened if opened and planned - opened <= _ROOM_OPENS_BEFORE else None
+        opened if planned and opened and planned - opened <= _ROOM_OPENS_BEFORE else None
         for planned, opened, counted in evenings if counted
     )
-    return known_until(moments, min((opened for _, opened, counted in evenings if not counted), default=None))
+    return known_until(moments, min((opened for _, opened, counted in evenings if opened and not counted), default=None))
 
 
 async def _taken_back_since(db: AsyncSession, user_id: int) -> datetime | None:

@@ -11,7 +11,18 @@ from services.portal.playback_king import (
 )
 from services.portal.playback_owner import player_key
 
-from ._player import Month, Need, OtherPlay, Play, Player, Rule, month_end
+from ._player import (
+    DatedOtherPlay,
+    DatedPlay,
+    Month,
+    Need,
+    OtherPlay,
+    Play,
+    Player,
+    Rule,
+    month_end,
+    with_start,
+)
 from ._progress import Progress, once
 
 _NEW_YEAR_DAYS = ((12, 31), (1, 1))
@@ -25,7 +36,7 @@ def ghost(player: Player) -> Progress:
     return once(play.started_at for play in player.dated if 1 <= play.local_start.hour < 4)
 
 
-def _span(play: Play | OtherPlay) -> tuple[datetime, datetime]:
+def _span(play: DatedPlay | DatedOtherPlay) -> tuple[datetime, datetime]:
     return play.started_at, effective_end(play.started_at, play.ended_at)
 
 
@@ -37,10 +48,10 @@ def lonely(player: Player) -> Progress:
     """
     if not player.others.plays:
         return Progress()
-    theirs = [play for play in player.others.plays if play.started_at is not None]
+    theirs = player.others.dated
     others = [_span(play) for play in theirs]
 
-    def alone(play: Play) -> bool:
+    def alone(play: DatedPlay) -> bool:
         start, end = _span(play)
         return not any(other < end and until > start for other, until in others)
 
@@ -60,13 +71,13 @@ def synchronized(player: Player) -> Progress:
     """The same title as somebody else at the same time, excluded titles included.
 
     No date when the one who was there first never closed: they may have left by then."""
-    theirs: dict[str, list[OtherPlay]] = {}
-    for play in player.others.plays:
-        if play.item_id and play.started_at is not None:
+    theirs: dict[str, list[DatedOtherPlay]] = {}
+    for play in player.others.dated:
+        if play.item_id:
             theirs.setdefault(play.item_id, []).append(play)
     together = []
-    for play in player.every_play:
-        if play.started_at is None or play.item_id not in theirs:
+    for play in with_start(player.every_play):
+        if play.item_id not in theirs:
             continue
         start, end = _span(play)
         for other in theirs[play.item_id]:
@@ -85,13 +96,11 @@ def pilot(player: Player) -> Progress:
     if not player.others.plays:
         return Progress()
     theirs: dict[str, datetime] = {}
-    for play in player.others.plays:
-        if play.started_at is not None:
-            theirs[play.item_id] = min(play.started_at, theirs.get(play.item_id, play.started_at))
+    for play in player.others.dated:
+        theirs[play.item_id] = min(play.started_at, theirs.get(play.item_id, play.started_at))
     return once(
-        play.started_at for play in player.every_play
-        if play.started_at is not None
-        and (title := player.title_of(play)) and title.date_created is not None
+        play.started_at for play in with_start(player.every_play)
+        if (title := player.title_of(play)) and title.date_created is not None
         and timedelta(0) <= play.started_at - title.date_created <= PILOT_FRESHNESS
         and not (play.item_id in theirs and theirs[play.item_id] < play.started_at)
     )

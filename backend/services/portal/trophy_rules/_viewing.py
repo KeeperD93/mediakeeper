@@ -3,8 +3,8 @@ from bisect import bisect_left
 from collections import Counter, deque
 from datetime import date, datetime, timedelta
 
-from ._player import EPISODE, MOVIE, Need, Play, Player, Rule
-from ._progress import Progress, first_times, in_order, nth_times, once
+from ._player import EPISODE, MOVIE, DatedPlay, Need, Player, Rule
+from ._progress import Moments, Progress, first_times, in_order, nth_times, once
 
 _REWATCHED_PLAYS = 5
 _NOSTALGIA_DAYS = 180
@@ -54,7 +54,7 @@ def nostalgic(player: Player) -> Progress:
     )
 
 
-def _busy_days(player: Player, item_type: str, count: int) -> list[datetime]:
+def _busy_days(player: Player, item_type: str, count: int) -> Moments:
     """For each day holding ``count`` different titles, the moment the last of these started."""
     return [
         moment for plays in player.days.values()
@@ -108,7 +108,7 @@ def back_to_back(player: Player) -> Progress:
 
 def zapper(player: Player) -> Progress:
     """Five different titles started within half an hour."""
-    window: deque[Play] = deque()
+    window: deque[DatedPlay] = deque()
     items: Counter[str] = Counter()
     for play in player.dated:
         window.append(play)

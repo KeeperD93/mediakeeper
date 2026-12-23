@@ -6,6 +6,7 @@ the trophies read. ``enriched_at`` says that TMDB answered, whatever it had to s
 of no collection is not asked about again.
 """
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import Row, desc, func, select, update
@@ -53,7 +54,7 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
     return None
 
 
-async def _waiting(db: AsyncSession, model: _Index) -> list[Row]:
+async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
     played = played_ids()
     return (await db.execute(
         select(model.id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))

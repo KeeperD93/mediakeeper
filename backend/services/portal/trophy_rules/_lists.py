@@ -26,10 +26,11 @@ class _List:
     items: int = 0
 
     def goes_through(self, action: str, extra: dict | None) -> None:
+        extra = extra or {}
         match action:
             case "created":
-                self.is_shared = (extra or {}).get("privacy") in SHARED
-            case "updated" if "privacy" in (extra or {}):
+                self.is_shared = extra.get("privacy") in SHARED
+            case "updated" if "privacy" in extra:
                 self.is_shared = extra["privacy"]["to"] in SHARED
             case "deleted" | "admin_undeleted":
                 self.is_deleted = action == "deleted"

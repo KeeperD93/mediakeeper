@@ -4,18 +4,28 @@ A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited,
 written. The same rule serves the check that follows a play and a whole recalculation.
 """
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from enum import Enum, auto
 from functools import cached_property
-from typing import NamedTuple
+from operator import attrgetter
+from typing import Generic, NamedTuple, TypeVar, overload
 
 from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 
 from ._progress import Moments, Progress
 
 type Month = tuple[int, int]
+# When a play started: not always known. Written the long way, as a covariant one has to be.
+Start = TypeVar("Start", bound=datetime | None, default=datetime | None, covariant=True)
 
 MOVIE = "Movie"
 EPISODE = "Episode"
@@ -29,7 +39,7 @@ def month_end(month: Month, zone: tzinfo) -> datetime:
     return datetime(year + number // 12, number % 12 + 1, 1, tzinfo=zone)
 
 
-class Play(NamedTuple):
+class Play(NamedTuple, Generic[Start]):
     """One play, under the names of its table. Moments are in UTC, ``local_start`` aside."""
 
     session_key: str
@@ -51,7 +61,7 @@ class Play(NamedTuple):
     subtitle_language: str | None
     resolution: str | None
     # ``None`` on a play never dated, or never closed.
-    started_at: datetime | None
+    started_at: Start
     ended_at: datetime | None
     # Set on the play that brought its title to the end: a title counted as watched.
     completed_at: datetime | None
@@ -63,12 +73,15 @@ class Play(NamedTuple):
     # How long an imported title lasts, once the media server has said so.
     runtime_ticks: int | None
     # The start on the clock of the instance.
-    local_start: datetime | None
+    local_start: Start
 
     @property
     def imported(self) -> bool:
         """From another statistics tool: only its played time is known."""
         return self.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
+
+
+type DatedPlay = Play[datetime]
 
 
 class Title(NamedTuple):
@@ -82,14 +95,26 @@ class Title(NamedTuple):
     removed: bool
 
 
-class OtherPlay(NamedTuple):
+class OtherPlay(NamedTuple, Generic[Start]):
     """A play of anybody else, as far as a rule may look at it."""
 
     user_id: str
     player_name: str
     item_id: str
-    started_at: datetime | None
+    started_at: Start
     ended_at: datetime | None
+
+
+type DatedOtherPlay = OtherPlay[datetime]
+
+
+@overload
+def with_start(plays: Iterable[Play]) -> list[DatedPlay]: ...
+@overload
+def with_start(plays: Iterable[OtherPlay]) -> list[DatedOtherPlay]: ...
+def with_start(plays: Iterable[Play] | Iterable[OtherPlay]) -> list:
+    """The plays that have a start, in the same order."""
+    return [play for play in plays if play.started_at is not None]
 
 
 @dataclass(frozen=True)
@@ -99,6 +124,10 @@ class Others:
     plays: Sequence[OtherPlay] = ()
     # From ``playback_owner.single_holder_ids``, to tell two players apart.
     single_holder: Collection[str] = frozenset()
+
+    @cached_property
+    def dated(self) -> list[DatedOtherPlay]:
+        return with_start(self.plays)
 
     @cached_property
     def has_undated_plays(self) -> bool:
@@ -177,14 +206,13 @@ class Player:
         return value is not None and (field != "date_created" or value <= play.started_at)
 
     @cached_property
-    def dated(self) -> list[Play]:
-        """The plays that have a start."""
-        return [play for play in self.plays if play.local_start is not None]
+    def dated(self) -> list[DatedPlay]:
+        return with_start(self.plays)
 
     @cached_property
-    def days(self) -> dict[date, list[Play]]:
+    def days(self) -> dict[date, list[DatedPlay]]:
         """The dated plays by the local day they started on."""
-        days: dict[date, list[Play]] = defaultdict(list)
+        days: dict[date, list[DatedPlay]] = defaultdict(list)
         for play in self.dated:
             days[play.local_start.date()].append(play)
         return days
@@ -192,7 +220,7 @@ class Player:
     @cached_property
     def finished(self) -> list[Play]:
         """The titles counted as watched, by the play that reached the end of each, oldest first."""
-        return sorted((play for play in self.plays if play.completed_at), key=lambda play: play.completed_at)
+        return sorted((play for play in self.plays if play.completed_at), key=attrgetter("completed_at"))
 
 
 class Need(Enum):

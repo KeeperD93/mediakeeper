@@ -36,7 +36,7 @@ def _as_they_ended(plays: Iterable[Play]) -> list[tuple[int, datetime | None]]:
     counted = [play for play in plays if play.counted_seconds]
     never_closed = [play.started_at for play in counted if play.started_at and play.ended_at is None]
     doubt = min(never_closed, default=None)
-    ended = sorted(((_end(play), play.counted_seconds) for play in counted if _end(play)), key=itemgetter(0))
+    ended = sorted(((end, play.counted_seconds) for play in counted if (end := _end(play))), key=itemgetter(0))
     dated = [(seconds, end if doubt is None or end <= doubt else None) for end, seconds in ended]
     return dated + [(play.counted_seconds, None) for play in counted if not _end(play)]
 

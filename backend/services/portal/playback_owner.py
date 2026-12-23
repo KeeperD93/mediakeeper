@@ -1,4 +1,5 @@
 """Which rows of the playback tables belong to a player, and which belong to somebody else."""
+from collections.abc import Collection
 from enum import Enum
 
 from sqlalchemy import Select, and_, false, func, or_, select, true
@@ -75,7 +76,7 @@ async def single_holder_ids(db: AsyncSession, live: bool = True) -> set[str]:
     return linked - shared
 
 
-def player_key(user_id: str, lowered_name: str, single_holder: set[str]) -> PlayerKey:
+def player_key(user_id: str, lowered_name: str, single_holder: Collection[str]) -> PlayerKey:
     """The player a row belongs to, as far as the stored columns can tell them apart.
 
     ``single_holder`` comes from :func:`single_holder_ids`. ``lowered_name`` must come from

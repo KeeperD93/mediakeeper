@@ -146,26 +146,10 @@
     "reportOptionalMemberAccess": 3,
     "reportOptionalOperand": 1
   },
-  "backend/services/portal/achievements.py": {
-    "reportArgumentType": 1,
-    "reportAssignmentType": 1
-  },
-  "backend/services/portal/achievements_checks_local_time.py": {
-    "reportOptionalMemberAccess": 1
-  },
-  "backend/services/portal/achievements_checks_secrets_a.py": {
-    "reportArgumentType": 1
-  },
-  "backend/services/portal/achievements_local_time.py": {
-    "reportArgumentType": 1
-  },
   "backend/services/portal/achievements_profile.py": {
     "reportCallIssue": 2
   },
   "backend/services/portal/achievements_seasonal.py": {
-    "reportArgumentType": 1
-  },
-  "backend/services/portal/achievements_validation.py": {
     "reportArgumentType": 1
   },
   "backend/services/portal/admin_settings.py": {
@@ -214,8 +198,7 @@
     "reportOptionalOperand": 1
   },
   "backend/services/portal/emby_index/_sync.py": {
-    "reportArgumentType": 2,
-    "reportAttributeAccessIssue": 1
+    "reportArgumentType": 2
   },
   "backend/services/portal/lists_query.py": {
     "reportArgumentType": 1,
@@ -408,6 +391,9 @@
   "backend/services/stats_aggregator/libraries/_repair.py": {
     "reportArgumentType": 1,
     "reportOptionalMemberAccess": 3
+  },
+  "backend/services/stats_aggregator/play_titles.py": {
+    "reportArgumentType": 1
   },
   "backend/services/stats_aggregator/profile.py": {
     "reportOptionalMemberAccess": 2

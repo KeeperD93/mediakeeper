@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable
 from datetime import date, datetime, time, timedelta
 
-from services.instance_time import to_local, zone_is_chosen
+from services.instance_time import zone_is_chosen
 from services.portal.play_streak import current_run, record_days
 from services.portal.watch_days import watch_days
 
@@ -150,7 +150,7 @@ def _streak(player: Player, days: Collection[date]) -> Progress:
     Before that nothing changes: a tier is final, and these are not its days yet. The dates come
     from the best one all the same, as each length was given the first time it was reached.
     """
-    today = to_local(player.now, player.zone).date()
+    today = player.now.astimezone(player.zone).date()
     record = _moments_of(player, record_days((day for day in days if day <= today), player.paused_days))
     run = current_run(days, today, player.paused_days)
     return Progress(record[:len(run)], record if zone_is_chosen(player.zone) else ())
