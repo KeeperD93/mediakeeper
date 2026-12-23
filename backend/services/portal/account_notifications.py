@@ -150,7 +150,7 @@ async def forget_devices(db: AsyncSession, user: User) -> None:
     db.add(AccountSignIn(user_id=user.id, name=fold_account_name(user.username), device=None))
 
 
-async def _owners_of(db: AsyncSession, name: str) -> list[int]:
+async def owners_of(db: AsyncSession, name: str) -> list[int]:
     """The live accounts a sign-in under ``name`` would open: those that carry it,
     and those that signed in with it, the media server knowing them by it. A name
     used before the account that carries it even existed has changed hands since."""
@@ -177,7 +177,7 @@ async def _owners_of(db: AsyncSession, name: str) -> list[int]:
 async def tell_of_refused_tries(db: AsyncSession, name: str) -> bool:
     """Tell the owner of ``name`` that sign-ins to their account were refused."""
     told = False
-    for user_id in await _owners_of(db, name):
+    for user_id in await owners_of(db, name):
         # Two blocks at once on the same name: the second waits, then reads.
         await db.execute(
             select(User.id).where(User.id == user_id).with_for_update(key_share=True)

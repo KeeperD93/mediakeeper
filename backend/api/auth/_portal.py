@@ -6,7 +6,7 @@ from fastapi import Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.security import create_access_token
+from constants.auth import PORTAL_SCOPE
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import daily_digest as dd_svc
@@ -20,7 +20,7 @@ from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.news import get_unread_news
 from services.security import record_failure
 
-from ._cookies import _set_portal_jwt_cookie
+from ._cookies import set_session_cookie
 
 logger = logging.getLogger("mediakeeper.api.auth")
 
@@ -180,9 +180,10 @@ async def grant_portal_admin_session(
     response: Response,
     current: User,
     db: AsyncSession,
+    session: dict,
 ) -> UserProfile:
-    """Provision the admin Requests profile and issue the rq_token cookie."""
+    """Provision the admin Requests profile and issue the rq_token cookie: the portal side of
+    this session of the backoffice, closed with it."""
     profile = await ensure_portal_admin_profile(current, db)
-    token = create_access_token({"sub": current.username, "scope": "portal"})
-    _set_portal_jwt_cookie(response, token, request)
+    set_session_cookie(request, response, session, PORTAL_SCOPE)
     return profile

@@ -55,5 +55,4 @@ def summarize(ctx: Context, plans: list[PlayerPlan], failed: int) -> dict:
         "kept_nowhere": _counted(ctx, Counter(a for plan in plans for a in plan.kept_nowhere)),
         "kept_gifts": _counted(ctx, Counter(a for plan in plans for a in plan.kept_gifts)),
         "competitor_months": ctx.competitor_months,
-        "king_months": ctx.king_months,
     }

@@ -1,13 +1,13 @@
 """The users list tells an account never activated from a deactivated one."""
 import pytest
 
-from core.security import create_access_token
 from tests._portal_profile_helpers import make_portal_user
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
 async def test_the_list_marks_only_deactivated_accounts(client, admin_user, db_session):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
     _, alice = await make_portal_user(db_session, username="alice")
     bob, bob_profile = await make_portal_user(db_session, username="bob")
     alice.account_active = False  # imported, never activated

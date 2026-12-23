@@ -204,6 +204,10 @@ function describe(entry) {
     const key = p.replaced ? 'embyReplaced' : 'embyLinked'
     return t(`requestsAdmin.users.drawer.audit.${key}`, { name: p.emby_username })
   }
+  if (a === 'user.emby_access_closed') {
+    const key = `requestsAdmin.users.drawer.audit.embyClosed.${p.reason}`
+    return te(key) ? t(key) : ''
+  }
   if (a === 'user.tags_updated' && Array.isArray(p.tags)) {
     return p.tags.length
       ? t('requestsAdmin.users.drawer.audit.tagsSet', { tags: p.tags.join(', ') })

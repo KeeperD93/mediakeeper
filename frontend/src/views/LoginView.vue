@@ -201,7 +201,7 @@ const { fetchMaintenanceState } = useMaintenance()
 
 const username = ref('')
 const password = ref('')
-const remember = ref(false)
+const remember = ref(true)
 const errorMsg = ref('')
 const loggedOutMsg = ref('')
 const maintenanceText = ref('')
@@ -217,7 +217,7 @@ const RETRY_PAUSE_MS = 1000
 let refusedAt = 0
 
 const { backendReady, appVersion, getRedirectTarget, leaveAfterSignIn, start, dispose } =
-  useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, submitting })
+  useLoginRedirect({ username, errorMsg, loggedOutMsg, submitting })
 
 const repoUrl = 'https://github.com/KeeperD93/mediakeeper'
 const logoUrl = '/assets/icons/mk-logo-128.png'
@@ -274,7 +274,7 @@ async function doLogin() {
   submitting.value = true
   let data
   try {
-    data = await login(username.value.trim(), password.value)
+    data = await login(username.value.trim(), password.value, remember.value)
   } catch (e) {
     console.error('[LoginView.doLogin]', e)
     refusedAt = Date.now()

@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.social import (
     PRIVACY_COLLABORATIVE,
@@ -45,6 +45,7 @@ from services.portal.admin_users_lifecycle import restore_user, soft_delete_user
 from services.portal.lists_admin import get_contributors
 from services.portal.lists_query import get_public_lists
 from services.portal.social import get_media_ratings
+from tests._session_tokens import session_token
 
 
 # ─────────────────────────── helpers ───────────────────────────
@@ -88,10 +89,7 @@ async def _make_user_with_profile(
 
 
 def _set_portal_cookie(client, user: User) -> None:
-    client.cookies.set(
-        "rq_token",
-        create_access_token({"sub": user.username, "scope": "portal"}),
-    )
+    client.cookies.set("rq_token", session_token(user.username, "portal"))
 
 
 # ═══════════════════════════════════════════════════════════════════

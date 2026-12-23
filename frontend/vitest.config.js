@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 // They replace ``window.location``, which a vm context does not allow.
 const REPLACES_LOCATION = [
+  'src/__tests__/apiClient.portalClosed.test.js',
   'src/__tests__/apiClient.sessionRenewal.test.js',
   'src/__tests__/LoginView.navigation.test.js',
   'src/__tests__/restoredPage.test.js',

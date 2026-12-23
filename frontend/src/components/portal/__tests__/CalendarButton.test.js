@@ -50,6 +50,32 @@ describe('CalendarButton', () => {
     expect(text.indexOf('Tomorrow')).toBeGreaterThan(text.indexOf('Marathon under way'))
     expect(text).not.toContain('Over since noon')
     expect(text).not.toContain('Called off')
+
+    const under = [...document.querySelectorAll('.pt-cal-kind--under-way')]
+    expect(
+      under.map(tag => tag.closest('.pt-cal-item').querySelector('.pt-cal-title').textContent),
+    ).toEqual(['Marathon under way'])
+    wrapper.unmount()
+  })
+
+  it('tells a guest the host removed from one still invited', async () => {
+    mockEvents.value = [
+      evening(1, 'Mine', -24, { invitations: [{ user_id: 99, status: 'removed' }] }),
+      evening(2, 'Yours', -48, { invitations: [{ user_id: 99, status: 'pending' }] }),
+    ]
+    const wrapper = mount(CalendarButton, {
+      attachTo: document.body,
+      global: { plugins: [i18n], stubs: { EventDetailModal: true, EventCreateModal: true } },
+    })
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    const status = document.querySelectorAll('.pt-cal-status-pill')
+    expect([...status].map(dot => dot.title)).toEqual([
+      i18n.global.t('portal.mkCalendar.status.removed'),
+      i18n.global.t('portal.mkCalendar.status.pending'),
+    ])
     wrapper.unmount()
   })
 })

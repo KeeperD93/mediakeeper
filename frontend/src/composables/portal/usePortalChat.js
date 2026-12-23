@@ -228,7 +228,14 @@ export function usePortalChat() {
     initialised = true
     // A shutdown while the rooms or the count load ends this start.
     const gen = generation
-    await fetchRooms()
+    try {
+      await fetchRooms()
+    } catch (e) {
+      console.error('[usePortalChat.initGlobalChat]', e)
+      // Nothing started: the next call does.
+      if (gen === generation) initialised = false
+      return
+    }
     if (gen !== generation) return
     if (!rooms.value.length) {
       initialised = false

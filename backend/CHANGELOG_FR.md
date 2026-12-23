@@ -13,6 +13,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Action
 - Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
+- Connexion — tout le monde se reconnecte une fois après cette mise à jour.
+- Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
@@ -28,15 +30,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
 - Planificateur — tâche « Résumé du jour des notifications », envoyé à l'heure choisie par chaque membre.
+- Planificateur — tâche « Vérifier les comptes Emby » : déconnecte du portail un membre bloqué ou supprimé dans Emby.
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
 - Modération — traiter un signalement d'un membre (remontée, message du chat, titre adulte) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
-- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
+- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres, et garde sa propre connexion.
 - Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, même repris à un autre, noté au journal.
 - Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
+- Connexion — « Se souvenir de moi », cochée d'avance : 90 jours après la dernière visite ; décochée, 1 heure.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
@@ -44,11 +48,21 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Tableau de bord — widget du classement aligné sur la page Classement.
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
+- XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
+- Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
+- Déconnexion — le serveur ferme la connexion de cet appareil ; les autres restent connectés.
+- Sécurité — un nom ou une adresse bloqués perdent aussi les pages déjà ouvertes, en une minute environ.
+- Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
+- Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 
 ### Fixed
+- Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
+- Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
+- Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
+- Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
@@ -137,6 +151,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Redémarrage du serveur — les pages ouvertes se rechargent, sans déconnecter personne.
+- Portail — s'ouvre même quand l'heure de la visite ne peut pas être enregistrée.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.

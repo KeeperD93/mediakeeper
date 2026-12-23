@@ -10,7 +10,6 @@ from cryptography.fernet import Fernet
 
 from constants.backup import BACKUP_KEY_MISMATCH
 from core.encryption import ENCRYPTED_PREFIX, encrypt_value
-from core.security import create_access_token
 from services.backup import restore as restore_module
 from services.backup.restore import BackupRestoreError
 from services.backup.restore_secrets import (
@@ -18,6 +17,7 @@ from services.backup.restore_secrets import (
     check_restored_secrets,
 )
 from services.settings import get_setting, get_watchlist_data, set_setting
+from tests._session_tokens import session_token
 
 WORKING = "working-secret"
 FOREIGN_PLAIN = "secret-of-another-install"
@@ -206,7 +206,7 @@ def test_a_malformed_token_counts_as_unreadable():
 
 
 def _as_admin(client, admin_user) -> None:
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
 
 async def _assert_refused(resp, db_session) -> None:

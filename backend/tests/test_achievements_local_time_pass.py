@@ -10,7 +10,9 @@ from sqlalchemy import delete, select
 from core.security import hash_password
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
+from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
@@ -44,6 +46,7 @@ async def _viewer(db, username: str = "alice") -> User:
 
 def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1", **fields) -> None:
     seconds = fields.pop("seconds", 60)
+    ended = fields.pop("ended_at", started + timedelta(seconds=seconds))
     db.add(PlaybackSession(
         session_key=f"{user}-{item}-{started.timestamp()}",
         user_id=f"emby-{user}",
@@ -53,12 +56,22 @@ def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1"
         item_type=fields.pop("item_type", "Movie"),
         started_at=started,
         last_seen_at=started,
-        ended_at=fields.pop("ended_at", started + timedelta(seconds=seconds)),
+        ended_at=ended,
+        completed_at=ended,
         measured=True,
         exclusive_seconds=seconds,
         watched_by_hour=spread_over_hours(started, seconds),
         **fields,
     ))
+
+
+def _trilogy(db, started: datetime) -> None:
+    """Three films of one collection, watched the same day."""
+    for n in range(1, 4):
+        _session(db, started, item=f"item-{n}")
+        db.add(EmbyTmdbIndex(
+            emby_item_id=f"item-{n}", tmdb_id=n, media_type="movie", title="Test Movie", collection_id=7, enriched_at=started,
+        ))
 
 
 async def _progress(db, user: User, achievement_id: str) -> UserAchievement | None:
@@ -87,8 +100,7 @@ async def test_a_local_rule_alone_in_the_catalogue_still_gets_its_rows(db_sessio
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     await db_session.execute(delete(Achievement).where(Achievement.id != "secret_triple"))
-    for item in ("item-1", "item-2", "item-3"):
-        _session(db_session, _at(2026, 1, 15, 12), item=item)
+    _trilogy(db_session, _at(2026, 1, 15, 12))
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -130,8 +142,7 @@ async def test_a_rule_that_breaks_costs_the_others_nothing(db_session, monkeypat
     """The lonely new year breaks: every rule before and after it still gives its trophies."""
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
-    for item in ("item-1", "item-2", "item-3"):
-        _session(db_session, _at(2026, 1, 15, 12), item=item)
+    _trilogy(db_session, _at(2026, 1, 15, 12))
     await db_session.commit()
 
     def read_fails(_player):
@@ -154,8 +165,7 @@ async def test_a_rule_that_breaks_costs_the_others_nothing(db_session, monkeypat
     [
         ("night_watch", _at(2026, 1, 15, 23, 30)),
         ("secret_early_bird", _at(2026, 1, 16, 4, 30)),
-        ("secret_newyear", _at(2025, 12, 31, 23, 30)),
-        ("secret_ghost", _at(2026, 1, 16, 0, 30)),
+        ("secret_newyear", _at(2025, 12, 31, 22, 59, 30)),
         ("secret_countdown", _at(2026, 1, 15, 23, 0)),
     ],
 )
@@ -176,11 +186,11 @@ async def test_a_trophy_follows_the_saved_zone(db_session, condition, moment):
 
 @pytest.mark.asyncio
 async def test_lonely_new_year_follows_the_local_calendar(db_session):
-    """The 30th at 23:30 UTC is the 31st in Paris; a second player makes the rule possible."""
+    """Seven in the evening of the 31st, UTC, is eight in Paris; a second player makes the rule possible."""
     alice = await _viewer(db_session)
     await _viewer(db_session, "bob")
     await seed_achievements(db_session)
-    _session(db_session, _at(2026, 12, 30, 23, 30))
+    _session(db_session, _at(2026, 12, 31, 19))
     _session(db_session, _at(2026, 6, 1, 12), user="bob")
     await db_session.commit()
 
@@ -197,7 +207,7 @@ async def test_lonely_needs_nobody_else_watching_and_a_second_player(db_session)
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
-    moment = _at(2026, 12, 31, 12)
+    moment = _at(2026, 12, 31, 20)
     _session(db_session, moment)
     await db_session.commit()
 
@@ -211,7 +221,7 @@ async def test_lonely_needs_nobody_else_watching_and_a_second_player(db_session)
     assert not await _unlocked(db_session, alice, "secret_lonely")
 
     # One new year session alone is enough, even with company on another.
-    _session(db_session, _at(2026, 12, 31, 18))
+    _session(db_session, _at(2026, 12, 31, 22))
     await db_session.commit()
     await check_all_achievements(db_session, alice.id)
     assert await _unlocked(db_session, alice, "secret_lonely")
@@ -223,7 +233,7 @@ async def test_the_all_nighter_trophy_receives_the_saved_zone(db_session):
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     start = _at(2026, 3, 28, 21)
-    _session(db_session, start, ended_at=start + timedelta(hours=7))
+    _session(db_session, start, seconds=7 * 3600)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -236,16 +246,14 @@ async def test_the_all_nighter_trophy_receives_the_saved_zone(db_session):
 
 @pytest.mark.asyncio
 async def test_the_king_trophy_receives_the_saved_zone(db_session):
-    """Bob's long session of December 31 at 23:30 UTC falls in January in Paris."""
-    alice = await _viewer(db_session)
-    await _viewer(db_session, "bob")
+    """Bob's great evening of December 31 at 23:30 UTC falls in January in Paris."""
+    alice, bob = await _viewer(db_session), await _viewer(db_session, "bob")
     await seed_achievements(db_session)
-    for month in range(1, 13):
-        moment = _at(2025, month, 15, 12)
-        _session(db_session, moment, ended_at=moment + timedelta(hours=2))
-        _session(db_session, moment, user="bob", ended_at=moment + timedelta(hours=1))
-    moment = _at(2025, 12, 31, 23, 30)
-    _session(db_session, moment, user="bob", ended_at=moment + timedelta(hours=10))
+    gains = [(user, _at(2025, month, 15), xp) for month in range(1, 13) for user, xp in ((alice, 40), (bob, 20))]
+    db_session.add_all([
+        XpLedger(user_id=user.id, action="watch_movie", reference=f"test-{n}", xp=xp, created_at=at)
+        for n, (user, at, xp) in enumerate([*gains, (bob, _at(2025, 12, 31, 23, 30), 200)])
+    ])
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)

@@ -11,10 +11,12 @@ from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
+from services.auth_sessions import revoke_sessions
 from services.emby.users import email_from_emby_user, emby_avatar_url, is_emby_avatar
 from services.portal.account_state import (
     administers,
     in_service,
+    is_expired,
     never_let_in,
     opens_by_link,
 )
@@ -30,7 +32,6 @@ from .admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
     SOURCE_EMBY,
 )
-from .admin_users_serialize import is_expired, now_utc
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,9 +128,7 @@ async def _close_access(db: AsyncSession, account: Account) -> None:
     await db.execute(delete(PushSubscription).where(PushSubscription.user_id == account.user.id))
     account.profile.last_login_ip = account.profile.last_login_user_agent = None
     # Switched off or not: a sign-in that crossed the switch-off left a session dated after it.
-    # Never on an account never let in: the date would have the sign-in page confirm its password.
-    if not never_let_in(account.profile, account.user):
-        account.profile.tokens_invalidated_at = account.user.tokens_invalidated_at = now_utc()
+    await revoke_sessions(db, account.user, only_sign_out=True)
 
 
 async def _unlink(

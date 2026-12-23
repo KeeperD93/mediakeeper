@@ -17,6 +17,7 @@ from alembic import context
 from models.base import Base
 from models.user import User                    # noqa: F401
 from models.settings import Setting             # noqa: F401
+from models.closed_session import ClosedSession  # noqa: F401
 from models.seen_alert import SeenAlert         # noqa: F401
 from models.playback_stats import (  # noqa: F401
     LibraryCache, PlaybackCompletion, PlaybackPauseEvent, PlaybackSession,

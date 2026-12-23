@@ -7,15 +7,15 @@ from fastapi import HTTPException, Request, Response, status
 from constants.auth import COOKIE_NAME, CSRF_COOKIE_NAME
 from core.csrf_helpers import request_origin, same_origin
 from core.security import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
+    REMEMBERED_SESSION,
+    SHORT_SESSION,
     get_cookie_samesite,
     should_use_secure_cookies,
 )
 
-# Mirror the JWT cookie lifetime so a valid session always has a matching
-# CSRF cookie (otherwise the CSRF cookie expires first and every state-
-# changing call returns 403 until the user refreshes).
-_CSRF_COOKIE_MAX_AGE_SECONDS = ACCESS_TOKEN_EXPIRE_MINUTES * 60
+# As long as the longest session, renewed with it, so that a valid one always
+# has a matching CSRF cookie: without it, every state-changing call returns 403.
+_CSRF_COOKIE_MAX_AGE_SECONDS = int(max(REMEMBERED_SESSION, SHORT_SESSION).total_seconds())
 
 # Allowlist for an incoming CSRF cookie value. base64url charset matches
 # what secrets.token_urlsafe produces; the 32-128 window covers today's
@@ -53,7 +53,7 @@ def _is_valid_csrf_token(raw: str) -> bool:
 
 
 def ensure_csrf_cookie(response: Response, request: Request) -> str:
-    """Authenticated polls (``/me``, ``/refresh``) — reuse the existing
+    """Authenticated polls (``/me``, a session renewed) — reuse the existing
     cookie when it matches the allowlist, otherwise mint a fresh token.
 
     Preserves the double-submit token across concurrent SPA requests so a
@@ -78,10 +78,6 @@ def rotate_csrf_cookie(response: Response, request: Request) -> str:
     token = secrets.token_urlsafe(_CSRF_TOKEN_BYTES)
     _set_csrf_cookie(response, token, request)
     return token
-
-
-def clear_csrf_cookie(response: Response) -> None:
-    response.delete_cookie(key=CSRF_COOKIE_NAME, path="/")
 
 
 async def require_csrf(request: Request) -> None:

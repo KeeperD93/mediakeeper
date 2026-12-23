@@ -115,7 +115,7 @@ async def test_an_account_closes_once_and_is_read_again_before_it_does(db_sessio
     with locks_taken(db_session) as locked:
         assert await admin_users_expiration.expire_profile_if_due(db_session, profile, user)
 
-    assert locked == ["user_profiles"]
+    assert locked == ["user_profiles", "user_profiles, its key shared", ACCOUNT]
     assert await told(db_session, NOTIF_ACCOUNT_EXPIRED) == []
 
 

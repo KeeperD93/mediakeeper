@@ -15,9 +15,9 @@ from sqlalchemy.orm import sessionmaker
 from starlette.websockets import WebSocket
 
 import api.portal.chat as chat
-from core.security import create_access_token
 from models.portal.chat import ChatRoom
 from models.portal.profile import UserProfile
+from tests._session_tokens import session_token
 
 
 class ChatPeer:
@@ -108,8 +108,8 @@ async def leave(*pairs: tuple[ChatPeer, asyncio.Task]) -> None:
     await asyncio.wait_for(asyncio.gather(*(task for _, task in pairs)), timeout=5)
 
 
-def chat_token(username: str, **kwargs) -> str:
-    return create_access_token({"sub": username, "scope": "portal"}, **kwargs)
+def chat_token(username: str, **claims) -> str:
+    return session_token(username, "portal", **claims)
 
 
 async def update_profile(db_session, user_id: int, **values) -> None:

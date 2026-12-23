@@ -9,7 +9,6 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import admin_users, admin_users_actions
@@ -17,6 +16,7 @@ from services.portal import display_name_rules as rules
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.profiles import get_or_create_profile
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 CHECK_URL = "/api/portal/profiles/me/check-username"
 ME_URL = "/api/portal/profiles/me"
@@ -185,7 +185,7 @@ async def test_an_admin_rename_to_a_name_in_use_is_refused(db_session):
 async def test_the_admin_screen_answers_409_for_a_name_in_use(client, admin_user, db_session):
     await make_portal_user(db_session, username="bob", display_name="Zed")
     _, profile = await make_portal_user(db_session, username="carol", display_name="Carol")
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     resp = await client.patch(f"/api/portal/admin/users/{profile.id}", json={"display_name": "ZED"})
 

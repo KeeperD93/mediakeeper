@@ -138,11 +138,13 @@
 .pt-cal-popup .pt-cal-item--pending .pt-cal-status-pill {
   background: #94a3b8;
 }
-.pt-cal-popup .pt-cal-item--declined {
+.pt-cal-popup .pt-cal-item--declined,
+.pt-cal-popup .pt-cal-item--removed {
   opacity: 0.55;
   filter: grayscale(0.6);
 }
-.pt-cal-popup .pt-cal-item--declined .pt-cal-status-pill {
+.pt-cal-popup .pt-cal-item--declined .pt-cal-status-pill,
+.pt-cal-popup .pt-cal-item--removed .pt-cal-status-pill {
   background: #6b7280;
 }
 
@@ -218,6 +220,10 @@
 .pt-cal-popup .pt-cal-kind--public {
   background: rgb(var(--portal-color-success-rgb), 0.2);
   color: var(--portal-color-success-soft);
+}
+.pt-cal-popup .pt-cal-kind--under-way {
+  background: rgb(var(--portal-color-warning-rgb), 0.2);
+  color: var(--portal-color-warning);
 }
 .pt-cal-popup .pt-cal-marathon {
   color: rgb(var(--portal-color-warning-rgb), 0.85);

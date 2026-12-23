@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
+from tests._session_tokens import session_token
 
 ACCOUNTS = "/api/portal/admin/users/emby/accounts"
 LINKS = "/api/portal/admin/users/emby/links"
@@ -33,7 +33,7 @@ def emby_users(monkeypatch) -> list[dict]:
 
 @pytest.fixture
 def admin_client(client, admin_user):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
     return client
 
 

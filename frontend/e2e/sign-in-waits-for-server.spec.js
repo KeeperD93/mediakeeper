@@ -49,7 +49,7 @@ test('waits for a restarting server, then opens the page asked for', async ({ pa
       // The admin shell asks for a lot; none of it matters here.
       {
         name: 'anything else',
-        match: url => signedIn && !['/api/health', '/api/auth/refresh'].includes(url.pathname),
+        match: url => signedIn && url.pathname !== '/api/health',
         handler: jsonResponse({}),
       },
     ],

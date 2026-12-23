@@ -1,9 +1,9 @@
 """Reads one player for the rules asked: each table once, whatever the number of rules."""
-from collections.abc import Awaitable, Callable, Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import ColumnElement, and_, func, select, true
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -12,64 +12,41 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
-from services.instance_time import get_instance_zone, to_local
+from services.instance_time import get_instance_zone
 from services.portal.achievements_utils import (
     PlayerIdentity,
     _normalize_library_name,
     _player_identity,
-    _session_duration_seconds,
 )
 from services.portal.exclusions import load_exclusion_entries, title_filters
-from services.portal.monthly_ranking import contested_ranks, finished_month_rankings
-from services.portal.playback_owner import played_by, single_holder_ids
+from services.portal.monthly_ranking import finished_month_rankings, podiums_of
+from services.portal.playback_owner import played_by
 from services.portal.played_ids import played_ids
 from services.portal.streak_pauses import load_paused_days
+from services.portal.xp_boost import WATCHABLE_COLLECTION_TYPES
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
-from ._player import Break, Need, OtherPlay, Others, Play, Player, Title
+from ._play import Break, Title
+from ._player import Need, Player
 from ._registry import RULES
+from ._rows import PLAY_COLUMNS, load_others, play_of
 
-_PLAY_COLUMNS = (
-    PlaybackSession.session_key,
-    PlaybackSession.user_id,
-    func.lower(PlaybackSession.user_name).label("player_name"),
-    PlaybackSession.item_id,
-    PlaybackSession.item_type,
-    PlaybackSession.item_name,
-    PlaybackSession.series_name,
-    PlaybackSession.series_id,
-    PlaybackSession.season_number,
-    PlaybackSession.episode_number,
-    PlaybackSession.library_name,
-    PlaybackSession.library_id,
-    PlaybackSession.genres,
-    PlaybackSession.audio_language,
-    PlaybackSession.subtitle_language,
-    PlaybackSession.resolution,
-    PlaybackSession.started_at,
-    PlaybackSession.last_seen_at,
-    PlaybackSession.ended_at,
-    PlaybackSession.completed_at,
-    PlaybackSession.duration_ticks,
-    PlaybackSession.position_ticks,
-    PlaybackSession.watched_seconds,
-    PlaybackSession.exclusive_seconds,
-    PlaybackSession.watched_by_hour,
-    PlaybackSession.measured,
-    PlaybackSession.runtime_ticks,
-)
+# What a library of films and series both is filed under: the media server gives it no type.
+_MIXED_COLLECTION_TYPES = ("mixed", "unknown", "", None)
+_SERIES = "tv"
 
 
 async def load_player(
     db: AsyncSession, user_id: int, keys: Collection[str], *,
-    now: datetime | None = None, dated: bool = False,
+    now: datetime | None = None, dated: bool = False, every_title: bool = False,
 ) -> Player | None:
     """What the rules ``keys`` need of this player, ``None`` when no play can be theirs.
 
     ``dated`` also reads the moments a check has no use for: when each request was made, each
-    list shared, each level reached, and what tells that some are lost. Trophies held and the
-    catalogue are the caller's to add.
+    list shared, each level reached, and what tells that some are lost. ``every_title`` keeps those
+    the admin left out, which no rule counts any more. Trophies held and those required are the
+    caller's to add.
     """
     identity = await _player_identity(db, user_id)
     played = played_by(PlaybackSession, *identity)
@@ -77,7 +54,7 @@ async def load_player(
         return None
     asked = _Asked(
         db=db, user_id=user_id, identity=identity, keys=keys, dated=dated, played=played,
-        excluded=await load_exclusion_entries(db), zone=await get_instance_zone(db),
+        excluded=[] if every_title else await load_exclusion_entries(db), zone=await get_instance_zone(db),
     )
     needs = {need for key in keys for need in RULES[key].needs}
     fields: dict = {}
@@ -87,73 +64,6 @@ async def load_player(
     if dated:
         fields["doubts"] = await find_doubts(db, user_id, identity, needs)
     return Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
-
-
-async def load_plays(
-    db: AsyncSession, played: ColumnElement[bool], excluded: list[dict], zone: tzinfo,
-) -> tuple[list[Play], list[Play]]:
-    """The plays that count, then every play, both oldest first and the undated ones last.
-
-    The database says which titles the admin excluded: its own letter case decides, here as in
-    the statistics."""
-    counts = and_(true(), *title_filters(PlaybackSession.item_name, excluded))
-    rows = sorted((await db.execute(
-        select(*_PLAY_COLUMNS, counts.label("counts")).where(played)
-        .order_by(PlaybackSession.started_at, PlaybackSession.id)
-    )).all(), key=lambda row: row.started_at is None)
-    every_play = [_play(row, zone) for row in rows]
-    return [play for play, row in zip(every_play, rows, strict=True) if row.counts], every_play
-
-
-def _play(row, zone: tzinfo) -> Play:
-    started = to_utc(row.started_at)
-    return Play(
-        session_key=row.session_key,
-        user_id=row.user_id,
-        player_name=row.player_name,
-        item_id=row.item_id,
-        item_type=row.item_type,
-        item_name=row.item_name,
-        series_name=row.series_name,
-        series_id=row.series_id,
-        season_number=row.season_number,
-        episode_number=row.episode_number,
-        library_name=row.library_name,
-        library_id=row.library_id,
-        genres=row.genres,
-        audio_language=row.audio_language,
-        subtitle_language=row.subtitle_language,
-        resolution=row.resolution,
-        started_at=started,
-        ended_at=to_utc(row.ended_at),
-        completed_at=to_utc(row.completed_at),
-        watched_seconds=row.watched_seconds,
-        watched_by_hour=row.watched_by_hour,
-        counted_seconds=_session_duration_seconds(row),
-        measured=row.measured,
-        runtime_ticks=row.runtime_ticks,
-        local_start=to_local(started, zone),
-    )
-
-
-def on_clock(plays: Iterable[Play], zone: tzinfo) -> list[Play]:
-    """The same plays on the clock of another zone."""
-    return [play._replace(local_start=to_local(play.started_at, zone)) for play in plays]
-
-
-async def load_others(db: AsyncSession, played: ColumnElement[bool], live: bool = True) -> Others:
-    """Every play that is not this player's: the clause negated, so both sides agree on where
-    one player stops. A profile sharing their media server account is somebody else.
-    ``live`` is the one ``played`` was built with."""
-    rows = (await db.execute(select(
-        PlaybackSession.user_id, func.lower(PlaybackSession.user_name), PlaybackSession.item_id,
-        PlaybackSession.started_at, PlaybackSession.ended_at,
-    ).where(~played))).all()
-    return Others(
-        [OtherPlay(user_id, name, item_id, to_utc(started), to_utc(ended))
-         for user_id, name, item_id, started, ended in rows],
-        await single_holder_ids(db, live),
-    )
 
 
 @dataclass(frozen=True)
@@ -171,8 +81,13 @@ class _Asked:
 
 
 async def _plays(asked: _Asked) -> dict:
-    plays, every_play = await load_plays(asked.db, asked.played, asked.excluded, asked.zone)
-    return {"plays": plays, "every_play": every_play}
+    """Oldest first and the undated ones last. The database says which titles the admin excluded: its
+    own letter case decides, here as in the statistics."""
+    rows = sorted((await asked.db.execute(
+        select(*PLAY_COLUMNS).where(asked.played, *title_filters(PlaybackSession.item_name, asked.excluded))
+        .order_by(PlaybackSession.started_at, PlaybackSession.id)
+    )).all(), key=lambda row: row.started_at is None)
+    return {"plays": [play_of(row, asked.zone) for row in rows]}
 
 
 async def _titles(asked: _Asked) -> dict:
@@ -181,17 +96,21 @@ async def _titles(asked: _Asked) -> dict:
     for model in (RemovedTitle, EmbyTmdbIndex):
         rows = (await asked.db.execute(select(
             model.emby_item_id, model.production_year, model.original_language, model.date_created,
-            model.collection_id,
+            model.collection_id, model.title, model.media_type, model.enriched_at,
         ).where(model.emby_item_id.in_(select(played_ids(asked.played).c.item_id))))).all()
         titles |= {
-            item_id: Title(year, language, to_utc(created), collection, removed=model is RemovedTitle)
-            for item_id, year, language, created, collection in rows
+            item_id: Title(
+                year, language if enriched_at else None, to_utc(created), collection, removed=model is RemovedTitle, name=name,
+                is_series=media_type == _SERIES, asked=enriched_at is not None,
+            )
+            for item_id, year, language, created, collection, name, media_type, enriched_at in rows
         }
     return {"titles": titles}
 
 
 async def _others(asked: _Asked) -> dict:
-    return {"others": await load_others(asked.db, asked.played, asked.identity.live)}
+    titles = any(Need.THEIR_TITLES in RULES[key].needs for key in asked.keys)
+    return {"others": await load_others(asked.db, asked.played, asked.excluded, titles=titles)}
 
 
 async def _paused_days(asked: _Asked) -> dict:
@@ -202,7 +121,10 @@ async def _breaks(asked: _Asked) -> dict:
     """The pauses that ended. The admin's list holds here too: a pause on an intro or a theme
     song cannot count."""
     rows = (await asked.db.execute(
-        select(PlaybackPauseEvent.resumed_at, PlaybackPauseEvent.duration_seconds)
+        select(
+            PlaybackPauseEvent.item_id, PlaybackPauseEvent.pause_started_at, PlaybackPauseEvent.resumed_at,
+            PlaybackPauseEvent.duration_seconds,
+        )
         .where(
             played_by(PlaybackPauseEvent, *asked.identity),
             PlaybackPauseEvent.resumed_at.isnot(None),
@@ -210,12 +132,23 @@ async def _breaks(asked: _Asked) -> dict:
         )
         .order_by(PlaybackPauseEvent.resumed_at)
     )).all()
-    return {"breaks": [Break(moment, seconds) for resumed_at, seconds in rows if (moment := to_utc(resumed_at))]}
+    return {"breaks": [
+        Break(item_id, paused, resumed, seconds) for item_id, paused_at, resumed_at, seconds in rows
+        if (paused := to_utc(paused_at)) and (resumed := to_utc(resumed_at))
+    ]}
 
 
 async def _libraries(asked: _Asked) -> dict:
-    names = (await asked.db.execute(select(LibraryCache.name))).scalars()
-    return {"libraries": {_normalize_library_name(name) for name in names} - {""}}
+    """Neither the music nor a library that holds nothing: no title could be watched there."""
+    rows = (await asked.db.execute(select(
+        LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type, LibraryCache.total_items,
+        (func.coalesce(LibraryCache.count_movies, 0) + func.coalesce(LibraryCache.count_episodes, 0)).label("titles"),
+    ))).all()
+    return {"libraries": {
+        row.lib_id: _normalize_library_name(row.name) for row in rows
+        if (row.titles and row.collection_type in _MIXED_COLLECTION_TYPES)
+        or ((row.titles or row.total_items) and row.collection_type in WATCHABLE_COLLECTION_TYPES)
+    }}
 
 
 async def _counters(asked: _Asked) -> dict:
@@ -224,7 +157,7 @@ async def _counters(asked: _Asked) -> dict:
 
 
 async def _podiums(asked: _Asked) -> dict:
-    return {"podiums": contested_ranks(await finished_month_rankings(asked.db)).get(asked.user_id, [])}
+    return {"podiums": podiums_of(asked.user_id, await finished_month_rankings(asked.db))}
 
 
 async def _profile(asked: _Asked) -> dict:

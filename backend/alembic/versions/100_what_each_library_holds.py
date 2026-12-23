@@ -12,14 +12,14 @@ newcomers, and that the counts of before can prove nothing is missing.
 No backfill: only the media server knows the titles, and a migration cannot depend on it.
 
 Revision ID: 100_what_each_library_holds
-Revises: 098_a_name_reset_before_the_update_stays_refused
+Revises: 099_a_sign_in_can_be_closed_for_good
 Create Date: 2026-12-23
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "100_what_each_library_holds"
-down_revision = "098_a_name_reset_before_the_update_stays_refused"
+down_revision = "099_a_sign_in_can_be_closed_for_good"
 branch_labels = None
 depends_on = None
 

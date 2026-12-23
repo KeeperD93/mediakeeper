@@ -1,22 +1,15 @@
 """Portal auth dependencies: profile loading and role checks."""
-from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
+from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.auth import PORTAL_COOKIE_NAME
-from constants.auth import (
-    MUST_CHANGE_PASSWORD,
-    NOT_AUTHENTICATED,
-    SESSION_REVOKED,
-    TOKEN_INVALID,
-    USER_NOT_FOUND,
-)
-from constants.security import ACCOUNT_DISABLED
+from api.auth import renew_session_cookies
+from constants.auth import MUST_CHANGE_PASSWORD, PORTAL_COOKIE_NAME, PORTAL_SCOPE
 from core.database import get_db
 from core.i18n import get_request_locale
-from core.security import decode_access_token, is_token_valid_for_revocation_pivot
+from core.proxy import get_client_ip
 from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import load_portal_session, read_session
 from services.portal.admin_users_constants import PERMISSION_KEYS, ROLE_ADMIN
 
 
@@ -29,79 +22,47 @@ async def get_request_lang(locale: str = Depends(get_request_locale)) -> str:
     return "en" if locale == "en" else "fr"
 
 
-async def get_portal_user(
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-) -> User:
-    """
-    Resolve the current portal user.
-
-    Reads the portal-specific ``rq_token`` cookie exclusively. This
-    function deliberately does NOT accept the admin ``mk_token``
-    cookie — the two auth surfaces are kept strictly separate so an
-    admin browsing the MediaKeeper UI cannot inadvertently grant
-    themselves portal permissions, and vice versa.
-
-    The only exception is the token's ``scope`` claim, which must
-    equal ``"portal"`` (set by ``authenticate_emby_user``). Tokens
-    forged from the admin cookie would not carry this claim.
-    """
-    token = request.cookies.get(PORTAL_COOKIE_NAME)
-    if not token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=NOT_AUTHENTICATED)
-
-    payload = decode_access_token(token)
-    if not payload or payload.get("scope") != "portal":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=TOKEN_INVALID)
-
-    username = payload.get("sub")
-    if not username:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=TOKEN_INVALID)
-
-    result = await db.execute(select(User).where(User.username == username))
-    user = result.scalar_one_or_none()
-    if not user or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=USER_NOT_FOUND)
-    return user
-
-
-async def get_current_profile(
-    request: Request,
-    current_user: User = Depends(get_portal_user),
-    db: AsyncSession = Depends(get_db),
+async def _profile_of(
+    request: Request, response: Response, db: AsyncSession, *, even_closed: bool,
 ) -> tuple[User, UserProfile]:
-    """Returns (User, UserProfile). Refuses if missing, disabled or revoked, and
-    until a temporary password is changed."""
-    result = await db.execute(
-        select(UserProfile).where(UserProfile.user_id == current_user.id)
+    session = read_session(request.cookies.get(PORTAL_COOKIE_NAME), PORTAL_SCOPE)
+    current_user, profile = await load_portal_session(
+        db, session, get_client_ip(request), even_closed=even_closed,
     )
-    profile = result.scalar_one_or_none()
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="profile_missing",
-        )
-    if not profile.account_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=ACCOUNT_DISABLED,
-        )
-    # Force-logout: every JWT issued before ``tokens_invalidated_at`` is
-    # rejected so the admin can kick a session in one click.
-    if profile.tokens_invalidated_at:
-        token = request.cookies.get(PORTAL_COOKIE_NAME)
-        payload = decode_access_token(token) if token else None
-        iat = (payload or {}).get("iat")
-        if not is_token_valid_for_revocation_pivot(iat, profile.tokens_invalidated_at):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=SESSION_REVOKED,
-            )
+    request.state.signed_in_as = current_user.username  # Read by the rate limit.
+    renew_session_cookies(request, response, session)
     # As in the backoffice, once the session is known valid: a temporary password
     # opens nothing until it is changed.
     if current_user.must_change_password:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MUST_CHANGE_PASSWORD)
     return current_user, profile
+
+
+async def get_current_profile(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> tuple[User, UserProfile]:
+    """Returns (User, UserProfile). Refuses if missing, disabled or revoked, to a
+    member while the portal is in maintenance, and until a temporary password is
+    changed. Some calls renew their session (``RENEWED_BY``).
+
+    Reads the portal-specific ``rq_token`` cookie exclusively, never the admin
+    ``mk_token``: the two auth surfaces are kept strictly separate so an admin
+    browsing the MediaKeeper UI cannot inadvertently grant themselves portal
+    permissions, and vice versa.
+    """
+    return await _profile_of(request, response, db, even_closed=False)
+
+
+async def get_profile_even_closed(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> tuple[User, UserProfile]:
+    """The same during a maintenance too, for the page that asks members to wait:
+    whose account it is, and a name to choose again."""
+    return await _profile_of(request, response, db, even_closed=True)
 
 
 async def require_admin(

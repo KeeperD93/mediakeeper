@@ -38,7 +38,6 @@ import { useLoginRedirect } from '@/composables/useLoginRedirect'
 async function startSignInPage() {
   const flow = useLoginRedirect({
     username: ref(''),
-    remember: ref(false),
     errorMsg: ref(''),
     loggedOutMsg: ref(''),
   })
@@ -73,6 +72,16 @@ describe('useLoginRedirect — existing admin session', () => {
 
     expect(enterCalls()).toHaveLength(1)
     expect(replace).toHaveBeenCalledExactlyOnceWith(REDIRECT)
+  })
+
+  it('sends an admin the portal is closed to where they can work', async () => {
+    fetchApiResponse.mockImplementation(async url =>
+      url === ENTER_URL ? { status: 401, ok: false } : { status: 200, ok: true },
+    )
+
+    await startSignInPage()
+
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/')
   })
 })
 
@@ -113,7 +122,6 @@ describe('useLoginRedirect — the server cannot say whether a session is open',
   const openPage = async submitting => {
     const flow = useLoginRedirect({
       username: ref(''),
-      remember: ref(false),
       errorMsg: ref(''),
       loggedOutMsg: ref(''),
       submitting,

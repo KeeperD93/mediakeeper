@@ -15,6 +15,7 @@ from models.portal.profile import UserProfile
 from models.security import SecurityAttempt, SecurityBlock
 from models.user import User
 from services.security import create_block
+from tests._session_tokens import session_claims
 
 RIGHT = "Right-Synthetic-1!"
 WRONG = "Wrong-Synthetic-1!"
@@ -31,9 +32,9 @@ def members(make_user, db_session):
         profile = (await db_session.execute(
             select(UserProfile).where(UserProfile.user_id == user.id)
         )).scalar_one()
-        sessions[name] = {"token": f"rq-{name}", "user": user, "profile": profile}
+        sessions[name] = {"session": session_claims(name, "portal"), "user": user, "profile": profile}
 
-    async def _emby(db, username, password):
+    async def _emby(db, username, password, **_):
         return sessions.get(username.lower()) if password == RIGHT else None
 
     emby = AsyncMock(side_effect=_emby)
@@ -150,9 +151,9 @@ async def test_an_emby_success_neither_counts_nor_clears_the_admin_misses(client
     profile = (await db_session.execute(
         select(UserProfile).where(UserProfile.user_id == admin_user.id)
     )).scalar_one()
-    emby_session = {"token": "rq-admin", "user": admin_user, "profile": profile}
+    emby_session = {"session": session_claims("admin", "portal"), "user": admin_user, "profile": profile}
 
-    async def _emby(db, username, password):
+    async def _emby(db, username, password, **_):
         return emby_session if password == RIGHT else None
 
     with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(side_effect=_emby)):

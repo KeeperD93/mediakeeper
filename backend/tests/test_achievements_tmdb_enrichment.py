@@ -7,7 +7,7 @@ all consume the two new columns on ``emby_tmdb_index``
 Tests cover:
 * the three ``time_traveler_*`` tiers (3 / 5 / 7 distinct decades),
 * the NULL-year guard so unsynced media never inflates the count,
-* the lifetime ``secret_classic`` (any pre-1970 session),
+* the lifetime ``secret_classic`` (any movie from before 1980),
 * the threshold-50 ``secret_purist`` and its language-mismatch guard,
 * the ISO 639-1↔639-2 helper, suffix and case insensitivity included,
 * the placeholder set no longer sealing this family.
@@ -30,6 +30,7 @@ from services.portal.achievements import (
     seed_achievements,
 )
 from services.portal.iso_lang_map import audio_matches_original
+from services.watchlist_scanner._emby import _extract_audio_languages
 from sqlalchemy import select
 
 
@@ -84,6 +85,7 @@ def _seed_session_with_index(
         started_at=started,
         last_seen_at=started + timedelta(minutes=120),
         ended_at=started + timedelta(minutes=120),
+        completed_at=started + timedelta(minutes=110),
         is_active=False,
         audio_language=audio_language,
     ))
@@ -95,6 +97,7 @@ def _seed_session_with_index(
             title=f"Item {item_id}",
             production_year=production_year,
             original_language=original_language,
+            enriched_at=started,
         ))
 
 
@@ -170,6 +173,7 @@ async def test_decades_watched_skips_null_production_year(db_session):
         started_at=started_base + timedelta(hours=10),
         last_seen_at=started_base + timedelta(hours=12),
         ended_at=started_base + timedelta(hours=12),
+        completed_at=started_base + timedelta(hours=12),
         is_active=False,
     ))
     await db_session.commit()
@@ -178,20 +182,20 @@ async def test_decades_watched_skips_null_production_year(db_session):
     assert not await _ach_unlocked(db_session, user.id, "time_traveler_1")
 
 
-# ── 3. secret_classic — pre-1970 only ───────────────────────────────────
+# ── 3. secret_classic — pre-1980 only ───────────────────────────────────
 
 
 @pytest.mark.asyncio
-async def test_secret_classic_unlocks_when_year_lt_1970(db_session):
+async def test_secret_classic_unlocks_when_year_lt_1980(db_session):
     user = await _make_viewer(db_session)
     await seed_achievements(db_session)
 
     _seed_session_with_index(
         db_session,
         username=user.username,
-        item_id="movie-1965",
+        item_id="movie-1979",
         started=datetime(2026, 1, 1, 14, 0, tzinfo=timezone.utc),
-        production_year=1965,
+        production_year=1979,
     )
     await db_session.commit()
 
@@ -200,16 +204,16 @@ async def test_secret_classic_unlocks_when_year_lt_1970(db_session):
 
 
 @pytest.mark.asyncio
-async def test_secret_classic_does_not_unlock_for_post_1970(db_session):
+async def test_secret_classic_does_not_unlock_for_post_1980(db_session):
     user = await _make_viewer(db_session)
     await seed_achievements(db_session)
 
     _seed_session_with_index(
         db_session,
         username=user.username,
-        item_id="movie-1971",
+        item_id="movie-1980",
         started=datetime(2026, 1, 1, 14, 0, tzinfo=timezone.utc),
-        production_year=1971,
+        production_year=1980,
     )
     await db_session.commit()
 
@@ -270,10 +274,19 @@ async def test_secret_purist_unlocks_at_threshold_50(db_session):
     ("fre", None, False),
     ("", "fr", False),
     ("xx", "fr", False),  # unknown audio code, but won't equal "fre"
-    ("fre", "xx", False),  # unknown original, mapping returns None
+    ("fre", "xx", False),  # a film without words
+    ("und", "xx", False),
+    ("fra", "fr", True),
+    ("yue", "cn", True),
 ])
 def test_audio_matches_original_handles_iso_mismatch_and_suffix(audio, original, expected):
     assert audio_matches_original(audio, original) is expected
+
+
+def test_the_languages_an_episode_shows_are_those_it_showed():
+    """The watchlist keeps the first few of a file: a language the trophies tell apart takes no place there."""
+    tracks = [{"Type": "Audio", "Language": code} for code in ("eng", "dan", "fin", "nor", "isl", "swe", "fra")]
+    assert _extract_audio_languages(tracks) == ["EN", "SV", "FR"]
 
 
 # ── 6. Placeholder set no longer seals the TMDB family ──────────────────
