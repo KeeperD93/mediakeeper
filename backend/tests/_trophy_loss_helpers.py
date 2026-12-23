@@ -23,18 +23,21 @@ async def dates_of(db, user, key: str) -> list:
 
 async def watch(
     db, user, *days: int, item: str = "film-{user}-{n}", emby_id: str | None = None, reference: str = REFERENCES[0],
+    to_the_end: bool = True,
 ) -> None:
-    """One film a day, watched to the end and paid; a pause of three minutes in each."""
+    """One film a day, watched ``to_the_end`` and paid; a pause of three minutes in each."""
     for n in days:
         at, item_id = NOON + DAY * n, item.format(user=user.username, n=n)
         who = {"user_id": emby_id or f"emby-{user.username}", "user_name": user.username}
         what = {"item_id": item_id, "item_name": "Test Movie", "item_type": "Movie"}
         play = PlaybackSession(
             session_key=f"{user.username}-{item_id}-{n}", started_at=at, last_seen_at=at + HOUR, ended_at=at + HOUR,
-            completed_at=at + HOUR, watched_seconds=3600, is_active=False, **what, **who,
+            completed_at=at + HOUR if to_the_end else None, watched_seconds=3600, is_active=False, **what, **who,
         )
         db.add(play)
         await db.flush()
+        if not to_the_end:
+            continue
         done = PlaybackCompletion(
             session_id=play.id, runtime_seconds=3600, watched_seconds=3600, completed_at=at + HOUR, **what, **who,
         )

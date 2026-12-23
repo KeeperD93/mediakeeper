@@ -18,11 +18,12 @@ from tests._trophy_loss_helpers import DAY, HOUR, NOON, REFERENCES, dates_of, wa
 whoever_paid = pytest.mark.parametrize("reference", REFERENCES)
 
 
-async def _an_admin_erases_the_first_play(db, of) -> None:
-    first = await db.scalar(
+async def _an_admin_erases(db, of, *which: int) -> None:
+    """The plays of this player, counted from the first one."""
+    plays = (await db.execute(
         select(PlaybackSession.id).where(PlaybackSession.user_name == of.username).order_by(PlaybackSession.id)
-    )
-    await delete_activities_bulk(BulkDeleteRequest(ids=[first]), db, of)
+    )).scalars().all()
+    await delete_activities_bulk(BulkDeleteRequest(ids=[plays[n] for n in which]), db, of)
 
 
 @pytest.mark.asyncio
@@ -37,7 +38,7 @@ async def test_a_play_an_admin_erased_leaves_the_others_without_a_date(db_sessio
         [NOON, NOON + DAY, NOON + DAY * 2], [NOON], [NOON + pause, NOON + DAY + pause, NOON + DAY * 2 + pause],
     ]
 
-    await _an_admin_erases_the_first_play(db_session, alice)
+    await _an_admin_erases(db_session, alice, 0)
 
     assert [await dates_of(db_session, alice, key) for key in keys] == [[None] * 2, [None], [None] * 3]
 
@@ -49,7 +50,7 @@ async def test_a_film_seen_again_does_not_answer_for_its_first_play(db_session, 
     await watch(db_session, alice, 0, 60, item="film", reference=reference)
     assert await dates_of(db_session, alice, "secret_first_play") == [NOON]
 
-    await _an_admin_erases_the_first_play(db_session, alice)
+    await _an_admin_erases(db_session, alice, 0)
 
     assert await dates_of(db_session, alice, "secret_first_play") == [None]
 
@@ -74,6 +75,38 @@ async def test_a_gain_of_the_former_rule_came_when_its_play_closed(db_session, s
 
 
 @pytest.mark.asyncio
+@whoever_paid
+async def test_a_play_erased_leaves_the_dates_long_before_it(db_session, reference):
+    """Those of the player, and those of whoever looks at them."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    bob, _ = await make_portal_user(db_session, username="bob")
+    for user in (alice, bob):
+        await watch(db_session, user, 0, 100, 200, item="film-{n}", reference=reference)
+
+    await _an_admin_erases(db_session, alice, 1)
+
+    assert await dates_of(db_session, alice, "watch_movies") == [NOON, None]
+    assert await dates_of(db_session, bob, "watch_movies") == [NOON + DAY * n for n in (0, 100, 200)]
+    for user in (alice, bob):
+        assert await dates_of(db_session, user, "secret_sync") == [NOON]
+
+
+@pytest.mark.asyncio
+@whoever_paid
+async def test_a_film_of_two_evenings_leaves_no_date_from_the_first(db_session, reference):
+    """The activity shows them on one line, erased at once, and only the second one paid."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    await watch(db_session, alice, 0, item="film", to_the_end=False)
+    await watch(db_session, alice, 3, item="another film", reference=reference)
+    await watch(db_session, alice, 6, item="film", reference=reference)
+    assert await dates_of(db_session, alice, "secret_first_play") == [NOON]
+
+    await _an_admin_erases(db_session, alice, 0, 2)
+
+    assert await dates_of(db_session, alice, "secret_first_play") == [None]
+
+
+@pytest.mark.asyncio
 async def test_a_player_left_alone_on_a_family_account_has_no_dates(db_session):
     """The plays of the other profile come to her with its departure: her first film was not in 2026."""
     alice, _ = await make_portal_user(db_session, username="alice", emby_user_id="emby-family")
@@ -94,10 +127,12 @@ async def test_a_player_left_alone_on_a_family_account_has_no_dates(db_session):
 @pytest.mark.asyncio
 @whoever_paid
 async def test_plays_merged_into_another_player_leave_no_date(db_session, reference):
-    """Neither to the one who takes them, nor to the one who loses them, nor to who was ahead of both."""
+    """Neither to the one who takes them, those that never paid included, nor to the one who loses them,
+    nor to who was ahead of both."""
     alice, _ = await make_portal_user(db_session, username="alice")
     bob, _ = await make_portal_user(db_session, username="bob")
     carol, _ = await make_portal_user(db_session, username="carol")
+    await watch(db_session, bob, -200, to_the_end=False)
     await watch(db_session, bob, 0, 2, reference=reference)
     await watch(db_session, alice, 1, reference=reference)
     await watch(db_session, carol, 1, reference=reference)
@@ -107,7 +142,7 @@ async def test_plays_merged_into_another_player_leave_no_date(db_session, refere
     await merge_user_stats(db_session, "emby-bob", "emby-alice")
     await watch(db_session, bob, 3, reference=reference)
 
-    assert await dates_of(db_session, alice, "watch_movies") == [None] * 3
+    assert await dates_of(db_session, alice, "watch_movies") == [None] * 4
     assert await dates_of(db_session, bob, "watch_movies") == [None]
     assert (await load_player(db_session, carol.id, ["secret_king"], dated=True)).doubts.keys() == {Need.OTHERS}
 
@@ -123,7 +158,7 @@ async def test_a_play_erased_from_somebody_else_leaves_no_date_among_the_others(
         await watch(db_session, user, 1, item="another film", reference=reference)
     assert await dates_of(db_session, alice, "secret_sync") == [NOON]
 
-    await _an_admin_erases_the_first_play(db_session, bob)
+    await _an_admin_erases(db_session, bob, 0)
 
     assert await dates_of(db_session, alice, "secret_sync") == [None]
 

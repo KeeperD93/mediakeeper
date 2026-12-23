@@ -26,6 +26,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from constants.playback import COMPLETION_WINDOW
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.profile import UserProfile
@@ -71,17 +72,17 @@ async def find_doubts(
     db: AsyncSession, user_id: int, identity: PlayerIdentity, needs: Collection[Need],
 ) -> dict[Need, datetime]:
     """The moment each of ``needs`` stops being certain, for those that do."""
-    doubts: dict[Need, datetime] = {}
+    doubts: dict[Need, datetime | None] = {}
     if not _ON_THE_PLAYS.isdisjoint(needs):
         shared = await _shared_ids(db)
         lost, lost_by_anybody, came = await _plays_gone(db, user_id, identity)
-        if lost or came or identity.emby_user_id in shared or await _bears_an_erased_name(db, identity):
-            doubts |= {Need.PLAYS: ALWAYS, Need.BREAKS: ALWAYS}
-        if shared or lost_by_anybody:
-            doubts[Need.OTHERS] = ALWAYS
-    if Need.PODIUMS in needs and (moment := await _rival_gone_since(db)):
-        doubts[Need.PODIUMS] = moment
-    return doubts
+        # What came from somebody else brought plays that never paid, from any time.
+        mixed = came or identity.emby_user_id in shared or await _bears_an_erased_name(db, identity)
+        doubts[Need.PLAYS] = doubts[Need.BREAKS] = ALWAYS if mixed else lost
+        doubts[Need.OTHERS] = ALWAYS if shared else lost_by_anybody
+    if Need.PODIUMS in needs:
+        doubts[Need.PODIUMS] = await _rival_gone_since(db)
+    return {need: moment for need, moment in doubts.items() if moment}
 
 
 async def _shared_ids(db: AsyncSession) -> set[str]:
@@ -112,8 +113,10 @@ def _play_paid(whose: ColumnElement[bool]) -> ColumnElement[bool]:
     )
 
 
-async def _plays_gone(db: AsyncSession, user_id: int, identity: PlayerIdentity) -> tuple[bool, bool, bool]:
-    """Whether plays of this player are gone, then plays of anybody, and whether some of another are
+async def _plays_gone(
+    db: AsyncSession, user_id: int, identity: PlayerIdentity,
+) -> tuple[datetime | None, datetime | None, bool]:
+    """From when plays of this player are gone, then plays of anybody, and whether some of another are
     now theirs. A gain went to whoever watched the title, so the ledger and the plays have to agree."""
     profile, account, own = aliased(UserProfile), aliased(User), aliased(XpLedger)
     # An id shared with a closed account: each is left the plays under its own name.
@@ -123,15 +126,21 @@ async def _plays_gone(db: AsyncSession, user_id: int, identity: PlayerIdentity) 
     by_this_player = and_(played_by(PlaybackSession, *identity), PlaybackSession.completed_at.is_not(None))
     mine, anybody, came = (await db.execute(
         select(
-            func.max(case((XpLedger.user_id == user_id, 1), else_=0)),
-            func.count(),
+            func.min(case((XpLedger.user_id == user_id, XpLedger.created_at))),
+            func.min(XpLedger.created_at),
             func.max(case((and_(~paid_here, _play_paid(by_this_player)), 1), else_=0)),
         )
         .join(account, account.id == XpLedger.user_id)
         .outerjoin(profile, profile.user_id == XpLedger.user_id)
         .where(_WATCH_XP, ~_play_paid(by_its_owner))
     )).one()
-    return bool(mine), bool(anybody), bool(came)
+    return _begun_by(mine), _begun_by(anybody), bool(came)
+
+
+def _begun_by(paid_at: datetime | None) -> datetime | None:
+    """A title watched over several evenings pays at the end of the last one."""
+    moment = to_utc(paid_at)
+    return moment and moment - COMPLETION_WINDOW
 
 
 async def _rival_gone_since(db: AsyncSession) -> datetime | None:

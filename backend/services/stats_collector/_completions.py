@@ -1,10 +1,10 @@
 """Titles counted as watched, recorded the moment they qualify."""
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import WATCH_ITEM_TYPES
+from constants.playback import COMPLETION_WINDOW, WATCH_ITEM_TYPES
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from services.portal._watch_threshold import WATCHED_THRESHOLD
@@ -14,8 +14,6 @@ from ._measure import TICKS_PER_SECOND
 # Share of the runtime that must have been really watched (one or several
 # sittings); the end itself must be reached (``WATCHED_THRESHOLD``).
 WATCHED_TIME_RATIO = 0.75
-# Sittings older than this no longer add up to the same viewing.
-COMPLETION_WINDOW = timedelta(days=30)
 
 
 async def _watched_before(db: AsyncSession, row: PlaybackSession, now: datetime) -> tuple[int, int]:

@@ -4,12 +4,17 @@ Single source for the collector, the watch-time aggregates (admin and
 profile) and the trophy checks, so they can never disagree on it.
 """
 
+from datetime import timedelta
+
 # Emby / Jellyfin positions and runtimes are counted in 100 ns ticks.
 TICKS_PER_SECOND = 10_000_000
 
 # Watch time and watched titles are a video notion: music and other media keep
 # their per-title time but never count as the user's watching.
 WATCH_ITEM_TYPES = frozenset({"Movie", "Episode"})
+
+# Sittings older than this no longer add up to the same viewing.
+COMPLETION_WINDOW = timedelta(days=30)
 
 # Listened to, not watched: these never fill a day of watching.
 AUDIO_ITEM_TYPES = frozenset({"Audio", "AudioBook"})
