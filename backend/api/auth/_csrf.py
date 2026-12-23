@@ -80,10 +80,6 @@ def rotate_csrf_cookie(response: Response, request: Request) -> str:
     return token
 
 
-def clear_csrf_cookie(response: Response) -> None:
-    response.delete_cookie(key=CSRF_COOKIE_NAME, path="/")
-
-
 async def require_csrf(request: Request) -> None:
     if not request.cookies.get(COOKIE_NAME):
         return

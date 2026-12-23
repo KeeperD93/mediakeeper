@@ -29,7 +29,7 @@ from ._cookies import (
     close_sessions_of_browser,
     set_session_cookie,
 )
-from ._csrf import clear_csrf_cookie, ensure_csrf_cookie, require_csrf, rotate_csrf_cookie
+from ._csrf import ensure_csrf_cookie, require_csrf, rotate_csrf_cookie
 from ._deps import get_current_user
 from ._schemas import ChangePasswordRequest, LocaleRequest, LogoutRequest, PreferencesRequest, TableColumnsRequest
 
@@ -169,7 +169,8 @@ async def logout(
     signed in, which is true.
 
     The notifications of this browser stop in the same request, a page closed right
-    after the click sending no second one.
+    after the click sending no second one. Its CSRF token stays: it opens nothing, and
+    another instance at this address may be using it.
     """
     await close_sessions_of_browser(request, db)
     mark = None
@@ -177,7 +178,6 @@ async def logout(
         mark = await _stop_notifications(db, data.endpoint)
     clear_session_cookie(response, ADMIN_SCOPE)
     clear_session_cookie(response, PORTAL_SCOPE)
-    clear_csrf_cookie(response)
     return {"success": True, "mark": mark}
 
 

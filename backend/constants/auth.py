@@ -7,6 +7,8 @@ the auth routers, which import ``core`` back.
 """
 from typing import Final
 
+from core.instance_role import cookie_suffix
+
 __all__ = [
     "COOKIE_NAME",
     "CSRF_COOKIE_NAME",
@@ -23,12 +25,14 @@ __all__ = [
     "PORTAL_CLOSED",
 ]
 
-#: Admin (backoffice) JWT cookie.
-COOKIE_NAME: Final[str] = "mk_token"
+#: Admin (backoffice) JWT cookie. A test instance adds its role to the name of its two
+#: session cookies, settled as it starts.
+COOKIE_NAME: Final[str] = "mk_token" + cookie_suffix()
 #: The portal uses a distinct cookie so an Emby-authenticated user can never
 #: reach the backoffice, even if rq_token leaks.
-PORTAL_COOKIE_NAME: Final[str] = "rq_token"
-#: Double-submit CSRF token: readable by the SPA, which echoes it in X-CSRF-Token.
+PORTAL_COOKIE_NAME: Final[str] = "rq_token" + cookie_suffix()
+#: Double-submit CSRF token: readable by the SPA, which echoes it in X-CSRF-Token. Every
+#: instance at an address shares it: only compared with itself, it opens nothing.
 CSRF_COOKIE_NAME: Final[str] = "mk_csrf"
 
 #: Which side a cookie opens, written in its token: one put in the place of the other opens nothing.

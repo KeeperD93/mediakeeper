@@ -36,7 +36,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
-- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
+- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres, et garde sa propre connexion.
 - Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, même repris à un autre, noté au journal.
 - Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
 
