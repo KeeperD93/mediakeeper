@@ -124,6 +124,25 @@ async def test_an_id_the_server_gave_to_another_title_is_not_believed(db_session
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("title", "listed", "believed"), [
+    ("Episode 1", {}, False),
+    ("An episode", {"Name": "Another one"}, False),
+    ("An episode", {}, True),
+    ("An episode", {"IndexNumber": 2}, False),
+    ("An episode", {"RunTimeTicks": HOUR + 5 * TICK}, False),
+])
+async def test_a_series_under_the_id_of_a_collected_play_has_to_prove_its_episode(db_session, title, listed, believed):
+    """The collector only ever kept the id of the episode: the ids have moved, and a namesake proves nothing."""
+    db_session.add(an_episode("k1", "512", item_name=title, duration_ticks=HOUR))
+    await db_session.commit()
+    listing = {"512": [{"Name": title, "ParentIndexNumber": 1, "IndexNumber": 1, "RunTimeTicks": HOUR, **listed}]}
+
+    await repair(db_session, a_server([{"Id": "512", "Type": "Series", "Name": "Test Series"}], episodes=listing))
+
+    assert await by_key(db_session, PlaybackSession.series_id) == {"k1": "512" if believed else None}
+
+
+@pytest.mark.asyncio
 async def test_a_server_installed_again_gives_no_play_to_the_series_next_door(db_session):
     """Two series of one name, side by side: one file more before them, and every id moves by one."""
     db_session.add_all([

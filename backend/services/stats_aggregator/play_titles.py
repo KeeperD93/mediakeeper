@@ -168,11 +168,13 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
         return "", (title.get("RunTimeTicks") or 0) if known else 0
     if title.get("Type") == _SERIES:
         # An import can name the series in place of its episode, which the series then has to hold.
-        same_series = _same_name(play.series_name, title.get("Name"))
+        # A collected play, which has a length, never did: the ids have moved, and all has to agree.
+        same_name = _same_name(play.series_name, title.get("Name"))
         numbers = _numbers(play)
         episodes = [
-            episode for episode in (await server.episodes(play.item_id) if same_series else [])
-            if (numbers is None or _has_numbers(numbers, episode)) and _is_the_episode(play, episode, same_series=True)
+            episode for episode in (await server.episodes(play.item_id) if same_name else [])
+            if (numbers is None or _has_numbers(numbers, episode))
+            and _is_the_episode(play, episode, same_series=not play.duration_ticks)
         ]
         # Two episodes that cannot be told apart are of the same series, and may not last the same.
         length = episodes[0].get("RunTimeTicks") if len(episodes) == 1 else None
