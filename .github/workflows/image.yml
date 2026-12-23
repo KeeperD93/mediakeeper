@@ -117,6 +117,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - name: Scan it for vulnerabilities that have a fix
+        id: scan
+        # Judged by the next step.
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'image'
@@ -127,10 +130,16 @@ jobs:
           scanners: 'vuln'
           image-ref: ${{ env.IMAGE }}
           format: 'table'
-          # A pull request is told, not stopped: the fix is most often a new base image.
-          exit-code: ${{ inputs.tag && '1' || '0' }}
+          output: ${{ runner.temp }}/scan.txt
+          exit-code: '1'
           ignore-unfixed: true
           severity: 'CRITICAL,HIGH'
+
+      - name: Judge the scan
+        run: sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" "$TAG"
+        env:
+          OUTCOME: ${{ steps.scan.outcome }}
+          TAG: ${{ inputs.tag }}
 
       - name: Keep it for the publication
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

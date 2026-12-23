@@ -11,7 +11,7 @@ from tests._git_sandbox import git, run_script
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCKERFILE = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
-CHECK_VERSION = REPO_ROOT / ".github" / "scripts" / "check-version.sh"
+SCRIPTS = REPO_ROOT / ".github" / "scripts"
 
 
 def test_every_base_image_is_pinned_by_digest():
@@ -90,6 +90,34 @@ def test_a_version_is_checked_before_anything_is_named_or_published(job):
     assert "check-version.sh" in commands[0].split("publish-image.sh")[0]
 
 
+@pytest.mark.parametrize(("outcome", "report", "tag", "code", "told"), [
+    ("success", "Total: 0", "", 0, "No critical or high vulnerability has a fix."),
+    ("success", "Total: 0", "v1.2.3", 0, "No critical or high vulnerability has a fix."),
+    ("failure", "Total: 1", "", 0, "::warning::A critical or high vulnerability of the image has a fix"),
+    ("failure", "Total: 1", "v1.2.3", 1, "::error::A critical or high vulnerability of the image has a fix"),
+    ("failure", None, "", 0, "::warning::The image was not scanned"),
+    ("failure", None, "v1.2.3", 1, "::error::The image was not scanned"),
+])
+def test_only_a_release_is_stopped_by_its_scan(tmp_path, outcome, report, tag, code, told):
+    if report:
+        (tmp_path / "scan.txt").write_text(f"{report}\n", encoding="utf-8")
+    result = run_script(tmp_path, SCRIPTS / "judge-scan.sh", outcome, "scan.txt", tag)
+    assert result.returncode == code, result.stderr
+    assert told in result.stdout
+    assert (f"{report}\n" in result.stdout) is (outcome == "failure" and bool(report))
+
+
+def test_the_scan_is_judged_whatever_it_gives():
+    build = _steps("image.yml", "build")
+    [at] = [index for index, step in enumerate(build) if "trivy-action" in step.get("uses", "")]
+    scan, judge = build[at], build[at + 1]
+    assert (scan["continue-on-error"], scan["with"]["exit-code"]) == (True, "1")
+    assert scan["with"]["output"] == "${{ runner.temp }}/scan.txt"
+    assert judge["run"] == 'sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" "$TAG"'
+    assert judge["env"] == {"OUTCOME": "${{ steps.scan.outcome }}", "TAG": "${{ inputs.tag }}"}
+    assert "if" not in judge
+
+
 @pytest.fixture
 def check_version(tmp_path):
     """Run the script in a clone of a repository with two tags, one of them published."""
@@ -109,7 +137,7 @@ def check_version(tmp_path):
         gh.write_text(f"#!/bin/sh\n{answer}\n", encoding="utf-8", newline="\n")
         gh.chmod(0o755)
         path = f"{gh.parent}{os.pathsep}{os.environ['PATH']}"
-        return run_script(tmp_path / "checkout", CHECK_VERSION, tag, PATH=path)
+        return run_script(tmp_path / "checkout", SCRIPTS / "check-version.sh", tag, PATH=path)
 
     return run
 
