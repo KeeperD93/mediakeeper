@@ -6,6 +6,8 @@ from typing import Any
 from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.account_names import fold_account_name
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
@@ -113,24 +115,48 @@ def mirror(profile: UserProfile, emby_user: dict[str, Any]) -> Counter:
 
 
 async def _close_access(db: AsyncSession, account: Account) -> None:
-    """Whoever came in through the former link is signed out, and their devices stop getting
-    the notifications of the account."""
+    """Whoever came in through the former link is signed out, their devices stop getting the
+    notifications of the account, and it forgets where they last signed in from."""
     await db.execute(delete(PushSubscription).where(PushSubscription.user_id == account.user.id))
+    account.profile.last_login_ip = account.profile.last_login_user_agent = None
     # Switched off or not: a sign-in that crossed the switch-off left a session dated after it.
     # Never on an account never let in: the date would have the sign-in page confirm its password.
     if not never_let_in(account.profile, account.user):
         account.profile.tokens_invalidated_at = account.user.tokens_invalidated_at = now_utc()
 
 
+async def _unlink(
+    db: AsyncSession, account: Account, former: dict[str, Any] | None, follows: dict[str, Any] | None = None,
+) -> None:
+    """The link leaves the account with what it had brought of its media-server user: their
+    picture, their email, the names and devices they signed in with. Under those names, the
+    account would go on hearing of the tries refused to them.
+
+    ``former``: that user, unknown once gone from the media server. ``follows``: who comes next."""
+    profile = account.profile
+    if profile.avatar_url == emby_avatar_url(profile.emby_user_id):
+        profile.avatar_url = None
+    if former and profile.email == email_from_emby_user(former):
+        profile.email = None
+    answers_to = {fold_account_name(name) for name in (account.user.username, follows["Name"] if follows else "")}
+    signed_in = await db.execute(
+        select(AccountSignIn.id, AccountSignIn.name).where(AccountSignIn.user_id == account.user.id)
+    )
+    theirs = [row_id for row_id, name in signed_in if fold_account_name(name) not in answers_to]
+    await db.execute(delete(AccountSignIn).where(AccountSignIn.id.in_(theirs)))
+    profile.emby_user_id = None
+
+
 async def free_emby_user(
-    db: AsyncSession, accounts: list[Account], emby_user_id: str, account: Account | None, trace: dict[str, Any],
+    db: AsyncSession, accounts: list[Account], emby_user: dict[str, Any], account: Account | None,
+    trace: dict[str, Any],
 ) -> None:
     """Take this media-server user back from every other account, before they go to this one:
     left on one switched off, the link would still refuse them at sign-in."""
-    for other in others_on(accounts, emby_user_id, account):
+    for other in others_on(accounts, emby_user["Id"], account):
         if opens_by_link(other.profile, other.user.username):
             await _close_access(db, other)
-        other.profile.emby_user_id = None
+        await _unlink(db, other, emby_user)
         await record_audit(
             db, target_user_id=other.user.id, action=ACTION_USER_EMBY_LINK_CHANGED, commit=False, **trace,
         )
@@ -138,17 +164,18 @@ async def free_emby_user(
 
 async def give_link(
     db: AsyncSession, account: Account, emby_user: dict[str, Any], trace: dict[str, Any],
+    former: dict[str, Any] | None = None,
 ) -> Counter:
-    """Link the account to this media-server user. It may change hands."""
+    """Link the account to this media-server user. It may change hands: ``former`` is who
+    loses it, if the media server still knows them."""
     profile, emby_user_id = account.profile, emby_user["Id"]
-    previous = profile.emby_user_id
-    replaced = bool(previous and previous != emby_user_id)
-    if not profile.avatar_url or profile.avatar_url == emby_avatar_url(previous):
-        profile.avatar_url = emby_avatar_url(emby_user_id)
-    profile.emby_user_id = emby_user_id
-    changed = mirror(profile, emby_user)
+    replaced = bool(profile.emby_user_id and profile.emby_user_id != emby_user_id)
     if replaced:
         await _close_access(db, account)
+        await _unlink(db, account, former, emby_user)
+    profile.avatar_url = profile.avatar_url or emby_avatar_url(emby_user_id)
+    profile.emby_user_id = emby_user_id
+    changed = mirror(profile, emby_user)
     await record_audit(
         db, target_user_id=account.user.id, action=ACTION_USER_EMBY_LINK_CHANGED,
         payload={"emby_user_id": emby_user_id, "emby_username": emby_user["Name"], "replaced": replaced},

@@ -221,7 +221,7 @@ async def import_selected_emby_users(
         if emby_id in linked:
             skipped += 1
             continue
-        await free_emby_user(db, accounts, emby_id, None, trace)
+        await free_emby_user(db, accounts, eu, None, trace)
 
         # Idempotent insert — survives a parallel import on the same name.
         user = await _insert_user_or_fetch(db, emby_name, hashed_password)

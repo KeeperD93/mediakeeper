@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.account_names import fold_account_name
 from models.portal.profile import UserProfile
 from services.emby.users import emby_avatar_url, list_emby_users
+from services.portal import daily_digest_cache
 from services.portal.account_state import (
     has_its_own_password,
     in_service,
@@ -96,26 +97,26 @@ async def list_emby_accounts(db: AsyncSession, profile_id: int | None = None) ->
 
 
 async def _link_chosen(
-    db: AsyncSession, accounts: list[Account], profile_id: int, emby_user: dict[str, Any] | None,
-    taken_from: frozenset[int], erased: frozenset[str], trace: dict[str, Any],
+    db: AsyncSession, accounts: list[Account], emby_users: dict[str, dict[str, Any]], profile_id: int,
+    emby_user_id: str, taken_from: frozenset[int], erased: frozenset[str], trace: dict[str, Any],
 ) -> str | None:
     """Make one link an administrator chose, or say why it may not be."""
+    emby_user = emby_users.get(emby_user_id)
     if emby_user is None:
         return ERR_EMBY_USER_NOT_FOUND
     account = next((each for each in accounts if each.profile.id == profile_id), None)
     if account is None:
         return ERR_PROFILE_NOT_FOUND
-    emby_user_id = emby_user["Id"]
     if refusal := link_refusal(account.profile, account.user, erased, emby_user_id, emby_user["Name"]):
         return refusal
     holders = _in_the_way(accounts, emby_user_id, account)["holders"]
     if any(holder["profile_id"] not in taken_from for holder in holders):
         return ERR_LINK_HELD
-    await free_emby_user(db, accounts, emby_user_id, account, trace)
+    await free_emby_user(db, accounts, emby_user, account, trace)
     if _is_linked(account, emby_user_id):
         mirror(account.profile, emby_user)
     else:
-        await give_link(db, account, emby_user, trace)
+        await give_link(db, account, emby_user, trace, emby_users.get(account.profile.emby_user_id))
     return None
 
 
@@ -140,11 +141,12 @@ async def link_emby_accounts(
     refused = []
     for profile_id, emby_user_id in links:
         error = await _link_chosen(
-            db, accounts, profile_id, emby_users.get(emby_user_id), frozenset(taken_from), erased, trace,
+            db, accounts, emby_users, profile_id, emby_user_id, frozenset(taken_from), erased, trace,
         )
         if error:
             refused.append({"profile_id": profile_id, "error": error})
     await db.commit()
+    daily_digest_cache.clear_cache()  # the podiums show the pictures
     return {"ok": True, "linked": len(links) - len(refused), "refused": refused}
 
 
