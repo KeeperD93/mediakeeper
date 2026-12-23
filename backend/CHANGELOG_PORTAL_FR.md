@@ -66,7 +66,6 @@ utilisateurs.
 - Trophée « Le Roi » — suit le classement du mois que tu vois, 12 mois de suite.
 - Trophées « Le Fantôme » et « Le Solitaire » — personne d'autre ne doit regarder ; Noël compte aussi.
 - Trophée « Le Synchronisé » — au moins 5 minutes du même titre en même temps.
-- Trophée « Doublé » — les deux films vus en entier.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; ceux déjà gagnés restent.
 - Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
@@ -134,7 +133,7 @@ utilisateurs.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 - Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
-- Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
+- Trophée « Doublé » — récompense deux films différents vus en entier à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.

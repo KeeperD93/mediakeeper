@@ -64,7 +64,6 @@ This section intentionally has no date so it is not shown to users.
 - "The King" trophy — follows the monthly ranking you see, 12 months in a row.
 - "The Ghost" and "The Loner" trophies — nobody else may be watching; Christmas Eve counts too.
 - "In Sync" trophy — at least 5 minutes of the same title at the same time.
-- "Double Feature" trophy — both movies watched to the end.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; those already earned stay.
 - "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
@@ -132,7 +131,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
 - Portal home — its animations stop while a window is open over it.
 - Trailers — several playing at the same time no longer block the portal.
-- "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
+- "Double Feature" trophy — rewards two different movies finished in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
