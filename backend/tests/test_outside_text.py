@@ -16,7 +16,7 @@ OURS = {
     "session_key", "emby_session_key", "emby_session_id", "user_id", "item_id", "series_id", "library_id",
     "resolution", "source",
 }
-ENDLESS = "\x00" + "X" * 900
+ENDLESS = "\x00\ud83d" + "X" * 900
 
 
 def _endless(session: dict) -> dict:
