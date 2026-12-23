@@ -7,7 +7,11 @@ import httpx
 import pytest
 
 from models.playback_stats import PlaybackSession
-from services.stats_aggregator import _media_server, certain_languages, settle_certain_languages
+from services.stats_aggregator import (
+    _media_server,
+    certain_languages,
+    settle_certain_languages,
+)
 from tests._play_titles_helpers import (
     EMBY,
     EPISODE,
