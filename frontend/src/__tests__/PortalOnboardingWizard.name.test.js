@@ -1,10 +1,12 @@
 /**
  * First-login wizard, the name by account: a name reset before the tour, a lock not known
- * yet, a locked name the save refuses, and the reset alone refused. Fictional member
+ * yet, a locked name the save refuses, the reset alone refused, and an administrator's name
+ * never confirmed. Fictional member
  * « Alice », answers of the server faked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { USER_ROLE } from '@/constants/auth'
 import {
   api,
   auth,
@@ -97,7 +99,7 @@ describe('PortalOnboardingWizard, a name reset before the tour', () => {
     expect(input(wrapper).element.value).toBe('')
     expect(input(wrapper).attributes('placeholder')).toBe('Votre nouveau pseudo')
     expect(plain(wrapper.get('.dd-sub').text())).toContain(
-      'Un administrateur a réinitialisé votre pseudo « Alice_42 »',
+      'Votre pseudo « Alice_42 » a été réinitialisé.',
     )
     expect(wrapper.get('.wz-note').text()).toBe(
       'En attendant, les autres membres voient un pseudo provisoire tiré au hasard.',
@@ -111,6 +113,64 @@ describe('PortalOnboardingWizard, a name reset before the tour', () => {
     expect(wrapper.get('.dd-sub').text()).toContain('Le portail des demandes, et bien plus encore')
     await next(wrapper)
     expect(input(wrapper).attributes('placeholder')).toBe('Votre pseudo')
+  })
+})
+
+describe('PortalOnboardingWizard, an administrator who never confirmed their name', () => {
+  const ADMIN = { role: USER_ROLE.ADMIN, display_name: 'olivia', display_name_must_set: true }
+  const FREE = { reason: 'free', available: true }
+  const SUB =
+    'C’est le nom que verront les autres membres. En attendant, ils voient un pseudo provisoire tiré au hasard : gardez celui-ci d’un clic, ou prenez-en un autre.'
+  const sub = wrapper => plain(wrapper.get('.dd-sub').text())
+
+  it('finds the name filled in, and saves it once kept', async () => {
+    serverAnswers({ verdicts: { olivia: FREE } })
+    api.apiPost.mockResolvedValue(member({ onboarding_pending: false }))
+    const wrapper = await openOnName(member(ADMIN))
+
+    expect(input(wrapper).element.value).toBe('olivia')
+    expect(sub(wrapper)).toBe(SUB)
+    expect(message(wrapper)).toBe('Disponible')
+    expect(nextButton(wrapper).text()).toBe('Garder ce pseudo')
+
+    await walkTo(wrapper, 'C’est parti, olivia !')
+    await next(wrapper)
+    expect(api.apiPost).toHaveBeenCalledWith(
+      '/api/portal/profiles/me/onboarding',
+      expect.objectContaining({ display_name: 'olivia' }),
+    )
+  })
+
+  it('is asked the name alone once past the tour, in words that speak of no reset', async () => {
+    serverAnswers({ verdicts: { olivia: FREE, Alice: FREE } })
+    api.apiPut.mockResolvedValue(member({ onboarding_pending: false }))
+    const wrapper = await open(member({ ...ADMIN, onboarding_pending: false }), 'reset')
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+
+    expect(heading(wrapper)).toBe('Comment devons-nous vous appeler ?')
+    expect(sub(wrapper)).toBe(SUB)
+    expect(wrapper.find('.wz-note:not(.wz-note--warn)').exists()).toBe(false)
+    expect(nextButton(wrapper).text()).toBe('Garder ce pseudo')
+
+    await typeName(wrapper, 'Alice')
+    expect(nextButton(wrapper).text()).toBe('Confirmer et continuer')
+    await typeName(wrapper, '')
+    expect(input(wrapper).attributes('placeholder')).toBe('Votre pseudo')
+    await typeName(wrapper, 'olivia')
+    await next(wrapper)
+    expect(api.apiPut).toHaveBeenCalledWith('/api/portal/profiles/me', { display_name: 'olivia' })
+    expect(wrapper.emitted('done')).toHaveLength(1)
+  })
+
+  it('reads that another account holds the name, with free ones', async () => {
+    const taken = { reason: 'taken', available: false, suggestions: ['olivia2'] }
+    serverAnswers({ verdicts: { olivia: taken } })
+    const wrapper = await openOnName(member(ADMIN))
+
+    expect(message(wrapper)).toBe('Déjà utilisé par un autre membre.')
+    expect(wrapper.get('.wz-chip').text()).toBe('olivia2')
+    expect(isOff(nextButton(wrapper))).toBe(true)
   })
 })
 
@@ -215,7 +275,7 @@ describe('PortalOnboardingWizard, the reset alone refused', () => {
     const wrapper = await confirmReset('display_name_previous')
 
     expect(message(wrapper)).toBe(
-      'C’est votre ancien pseudo : il a été réinitialisé par un administrateur, choisissez-en un nouveau.',
+      'C’est votre ancien pseudo : il a été réinitialisé, choisissez-en un nouveau.',
     )
     expect(isOff(nextButton(wrapper))).toBe(true)
     expect(auth.replaceProfile).not.toHaveBeenCalled()

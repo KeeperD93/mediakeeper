@@ -115,7 +115,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — bandes-annonces, photos et téléchargements lus lentement ne bloquent plus l'application.
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
-- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
+- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.

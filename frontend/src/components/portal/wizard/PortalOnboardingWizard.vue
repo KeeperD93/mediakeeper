@@ -81,7 +81,7 @@ import {
   useOnboardingWizard,
 } from '@/composables/portal/useOnboardingWizard'
 import { BRAND_BANNER_SRC } from '@/constants/brand'
-import { WIZARD_MODE, WIZARD_STEP } from '@/constants/portalOnboarding'
+import { WIZARD_ACCOUNT, WIZARD_MODE, WIZARD_STEP } from '@/constants/portalOnboarding'
 import WizardAvatar from './WizardAvatar.vue'
 import WizardFoot from './WizardFoot.vue'
 import WizardProgress from './WizardProgress.vue'
@@ -132,10 +132,13 @@ const bodyRef = ref(null)
 const headingRef = ref(null)
 const still = usePrefersReducedMotion()
 
-const dialogLabelKey = computed(() =>
-  wz.full ? 'portal.wizard.dialogLabel' : 'portal.wizard.dialogLabelReset',
-)
-// The banner opens the tour and tops the name reset; the steps between go without.
+const dialogLabelKey = computed(() => {
+  if (wz.full) return 'portal.wizard.dialogLabel'
+  return wz.account === WIZARD_ACCOUNT.UNCONFIRMED
+    ? 'portal.wizard.steps.name.title'
+    : 'portal.wizard.dialogLabelReset'
+})
+// The banner opens the tour and tops the name alone; the steps between go without.
 const banner = computed(() => !wz.full || wz.step === WIZARD_STEP.WELCOME)
 
 const open = ref(true)

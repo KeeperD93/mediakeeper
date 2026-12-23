@@ -23,12 +23,12 @@ const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' }
  * @param {import('vue').Ref<string|null>} options.lockedUntil end of the lock of a LOCKED account
  * @param {import('vue').Ref<boolean>} options.lockPending true until the lock is known
  * @param {string} options.current the name the account has now
- * @param {boolean} options.reset the name alone, after an admin reset it
+ * @param {boolean} options.reset the name alone, out of the tour
  */
 export function useOnboardingName({ account, lockedUntil, lockPending, current, reset }) {
   const { t } = useI18n()
   const { state: check, check: runCheck, refuse: showRefusal } = useDisplayNameCheck()
-  // A name still owed starts empty: neither the provisional nor the reset one can be kept.
+  // Starts empty when what the account has cannot be kept: a provisional name, a reset one.
   const owed = [WIZARD_ACCOUNT.NEW, WIZARD_ACCOUNT.RESET].includes(account.value)
   const value = ref(owed ? '' : current)
   const touched = ref(false)
@@ -80,11 +80,16 @@ export function useOnboardingName({ account, lockedUntil, lockPending, current, 
     verdict.value === DISPLAY_NAME_REASON.TAKEN ? check.suggestions : [],
   )
 
+  // Never confirmed, the account's name is free like any other, and saved like one.
+  const kept = computed(
+    () =>
+      verdict.value === DISPLAY_NAME_REASON.CURRENT ||
+      (verdict.value === DISPLAY_NAME_REASON.FREE && trimmed.value === current),
+  )
   const buttonLabel = computed(() => {
-    if (reset) return t('portal.wizard.actions.confirmReset')
     if (locked.value) return t('portal.wizard.actions.next')
-    if (verdict.value === DISPLAY_NAME_REASON.CURRENT) return t('portal.wizard.actions.keep')
-    return t('portal.wizard.actions.confirm')
+    if (kept.value) return t('portal.wizard.actions.keep')
+    return t(`portal.wizard.actions.${reset ? 'confirmReset' : 'confirm'}`)
   })
 
   /** The name the wizard keeps: the one typed once accepted, else the account's. */

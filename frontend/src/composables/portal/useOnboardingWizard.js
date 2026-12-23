@@ -6,6 +6,7 @@
  */
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { USER_ROLE } from '@/constants/auth'
 import {
   AVATAR_CHOICE,
   AVATAR_EXTENSIONS,
@@ -40,15 +41,18 @@ const NOTIFY_IMPOSSIBLE = [
 // The name step's subtitle, by account (a reset one reads as the reset alone does).
 const NAME_SUB = {
   [WIZARD_ACCOUNT.NEW]: 'subNew',
+  [WIZARD_ACCOUNT.UNCONFIRMED]: 'subUnconfirmed',
   [WIZARD_ACCOUNT.EXISTING]: 'subExisting',
   [WIZARD_ACCOUNT.LOCKED]: 'subLocked',
 }
 
 // A name still owed was never chosen, or chosen then reset: the server tells them apart
-// by the date of the last choice, which a reset keeps.
+// by the date of the last choice, which a reset keeps. An administrator may keep the one
+// they never chose.
 function firstAccount(profile) {
   if (!profile.display_name_must_set) return WIZARD_ACCOUNT.EXISTING
-  return profile.display_name_changed_at ? WIZARD_ACCOUNT.RESET : WIZARD_ACCOUNT.NEW
+  if (profile.display_name_changed_at) return WIZARD_ACCOUNT.RESET
+  return profile.role === USER_ROLE.ADMIN ? WIZARD_ACCOUNT.UNCONFIRMED : WIZARD_ACCOUNT.NEW
 }
 
 export function useOnboardingWizard(mode, onDone) {
@@ -140,7 +144,7 @@ export function useOnboardingWizard(mode, onDone) {
       })
   }
 
-  // The name alone after a reset is no tour: no progress to show.
+  // The name alone is no tour: no progress to show.
   const progress = computed(() => {
     const num = counted.indexOf(step.value) + 1
     return full && num ? { num, total: counted.length } : null
@@ -232,7 +236,7 @@ export function useOnboardingWizard(mode, onDone) {
       const fresh = account.value === WIZARD_ACCOUNT.NEW
       return { title: t(`${key}.title`), sub: t(`${key}.${fresh ? 'subNew' : 'sub'}`) }
     }
-    if (!full) {
+    if (!full && account.value !== WIZARD_ACCOUNT.UNCONFIRMED) {
       return {
         eyebrow: t(`${W}.steps.reset.eyebrow`),
         title: t(`${W}.steps.reset.title`),

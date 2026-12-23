@@ -95,12 +95,13 @@ describe('PortalLayout.vue, the first-login wizard', () => {
     expect(digest(wrapper).exists()).toBe(false)
   })
 
-  it('shows the tour to an admin once, but never the reset', async () => {
-    const tour = await visit(player({ role: USER_ROLE.ADMIN, onboarding_pending: true }))
+  it('shows the tour to an admin once, then the name alone while they still owe one', async () => {
+    const admin = { role: USER_ROLE.ADMIN, display_name_must_set: true }
+    const tour = await visit(player({ ...admin, onboarding_pending: true }))
     expect(wizard(tour).props('mode')).toBe(WIZARD_MODE.FULL)
 
-    const reset = await visit(player({ role: USER_ROLE.ADMIN, display_name_must_set: true }))
-    expect(wizard(reset).exists()).toBe(false)
+    const toured = await visit(player(admin))
+    expect(wizard(toured).props('mode')).toBe(WIZARD_MODE.RESET)
   })
 
   it('keeps the tour for when the portal opens again, not the name reset', async () => {

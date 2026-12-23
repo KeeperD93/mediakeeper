@@ -77,10 +77,13 @@ const inputId = useId()
 const rulesId = useId()
 const messageId = useId()
 
-// The name an admin reset: alone after the reset, or inside the tour.
-const resetName = computed(() => !wz.full || wz.account === WIZARD_ACCOUNT.RESET)
+// A name that was reset: alone after the reset, or inside the tour.
+const resetName = computed(
+  () =>
+    wz.account === WIZARD_ACCOUNT.RESET || (!wz.full && wz.account !== WIZARD_ACCOUNT.UNCONFIRMED),
+)
 const placeholder = computed(() => {
   if (resetName.value) return t('portal.wizard.name.placeholderReset')
-  return wz.account === WIZARD_ACCOUNT.NEW ? t('portal.wizard.name.placeholderNew') : ''
+  return wz.account === WIZARD_ACCOUNT.EXISTING ? '' : t('portal.wizard.name.placeholderNew')
 })
 </script>

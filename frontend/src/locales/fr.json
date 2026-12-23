@@ -3412,13 +3412,14 @@
           "eyebrow": "Votre pseudo",
           "title": "Comment devons-nous vous appeler ?",
           "subNew": "C’est le nom que verront les autres membres. En attendant, ils voient un pseudo provisoire tiré au hasard : choisissez le vôtre.",
+          "subUnconfirmed": "C’est le nom que verront les autres membres. En attendant, ils voient un pseudo provisoire tiré au hasard : gardez celui-ci d’un clic, ou prenez-en un autre.",
           "subExisting": "Voici votre pseudo actuel. Gardez-le d’un clic, ou profitez-en pour en changer.",
           "subLocked": "Voici votre pseudo actuel. Il a été changé il y a moins de 6 mois."
         },
         "reset": {
           "eyebrow": "Pseudo réinitialisé",
           "title": "Choisissez un nouveau pseudo",
-          "sub": "Un administrateur a réinitialisé votre pseudo « {name} ». Choisissez-en un autre pour continuer : votre niveau, vos trophées, vos listes et vos demandes ne changent pas."
+          "sub": "Votre pseudo « {name} » a été réinitialisé. Choisissez-en un autre pour continuer : votre niveau, vos trophées, vos listes et vos demandes ne changent pas."
         },
         "language": {
           "eyebrow": "Langue",
@@ -3504,7 +3505,7 @@
         "reason": {
           "too_short": "3 caractères minimum",
           "mixed_scripts": "Un même mot ne peut pas mêler deux alphabets qui se ressemblent (latin et cyrillique, par exemple) : un espace entre les deux suffit.",
-          "previous": "C’est votre ancien pseudo : il a été réinitialisé par un administrateur, choisissez-en un nouveau.",
+          "previous": "C’est votre ancien pseudo : il a été réinitialisé, choisissez-en un nouveau.",
           "generated": "C’est le pseudo provisoire tiré au hasard : choisissez le vôtre.",
           "current": "C’est votre pseudo actuel : vous pouvez le garder.",
           "reserved": "Ce pseudo est réservé.",
