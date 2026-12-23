@@ -122,6 +122,19 @@ async def test_a_play_opened_by_an_older_version(db_session, audio, counted, kep
     assert (row.audio_language, row.file_name) == kept
 
 
+@pytest.mark.parametrize(("subtitle", "read"), [(-1, None), (None, None), (4, "spa")])
+async def test_subtitles_noted_by_an_older_version_were_not_on_screen(db_session, subtitle, read):
+    """It noted the first ones of the file, whoever read them."""
+    await poll(db_session, T0, _playing(emby_session(at=T0, position_s=5), 1))
+    [row] = await rows(db_session)
+    row.subtitle_language = "fre"
+    await db_session.commit()
+    later = T0 + STEP
+    await poll(db_session, later, _playing(emby_session(at=later, position_s=10), 1, subtitle), file_name="Test.mkv")
+    [row] = await rows(db_session)
+    assert (row.subtitle_language, row.file_name) == (read, "Test.mkv")
+
+
 async def test_a_paused_player_changes_nothing(db_session):
     await poll(db_session, T0, _playing(emby_session(at=T0, position_s=5), 1))
     later = T0 + timedelta(seconds=5)
