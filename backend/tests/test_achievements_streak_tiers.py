@@ -110,6 +110,28 @@ async def test_a_past_run_earns_its_tier_and_the_bar_shows_the_run_in_progress(
     assert (faithful.unlocked, faithful.progress) == (False, 5)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["TvChannel", "Recording", "MusicVideo", "Trailer"])
+async def test_a_day_of_something_else_than_a_title_is_one_more_day(db_session, monkeypatch, kind):
+    """Live television, a recording, a clip: they fill a day like a film does, twice over at once only once."""
+    alice = await _viewer(db_session)
+    await seed_achievements(db_session)
+    now = _at(2026, 10, 16, 18)
+    _session(db_session, now)
+    _session(db_session, now - timedelta(days=1), item="channel-1", item_type=kind, watched_seconds=600)
+    _session(db_session, now - timedelta(days=2))
+    # The day before those: two screens of one account at the same time, short of five minutes.
+    for item in ("channel-1", "channel-2"):
+        _session(db_session, now - timedelta(days=3), item=item, item_type=kind, watched_seconds=200)
+    await db_session.commit()
+    _freeze(monkeypatch, _load, now)
+
+    await check_all_achievements(db_session, alice.id)
+
+    assert await _unlocked(db_session, alice, "regular_1")
+    assert (await _progress(db_session, alice, "regular_2")).progress == 3
+
+
 async def _with_a_past_run(db, monkeypatch) -> User:
     alice = await _viewer(db)
     await seed_achievements(db)

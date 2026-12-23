@@ -41,6 +41,7 @@ from ._registry import RULES
 
 _PLAY_COLUMNS = (
     PlaybackSession.session_key,
+    PlaybackSession.user_id,
     PlaybackSession.item_id,
     PlaybackSession.item_type,
     PlaybackSession.item_name,
@@ -115,6 +116,7 @@ def _play(row, zone: tzinfo) -> Play:
     started = to_utc(row.started_at)
     return Play(
         session_key=row.session_key,
+        user_id=row.user_id,
         item_id=row.item_id,
         item_type=row.item_type,
         item_name=row.item_name,

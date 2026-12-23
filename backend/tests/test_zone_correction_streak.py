@@ -49,6 +49,18 @@ async def test_the_old_rule_gives_the_same_outcome_for_a_launch_alone(db_session
 
 
 @pytest.mark.asyncio
+async def test_a_player_of_live_television_is_judged_like_any_other(db_session):
+    # Neither start nor watching on the 11th in Paris, where the evening of the 11th in UTC is the 12th.
+    alice = await _alice(db_session)
+    play(db_session, "alice", at(2026, 1, 10, 12), seconds=600, item_type="TvChannel", watched_seconds=600)
+    play(db_session, "alice", at(2026, 1, 11, 23, 30), seconds=600)
+    play(db_session, "alice", at(2026, 1, 12, 12), seconds=600)
+    await hold(db_session, alice, "regular_1")
+    summary = await simulate_zone_correction(db_session)
+    assert (summary["players_failed"], [r["achievement_id"] for r in summary["removals"]]) == (0, ["regular_1"])
+
+
+@pytest.mark.asyncio
 async def test_a_regular_tier_neither_rule_holds_in_the_zone_is_taken_back(db_session):
     # The 11th in UTC is the 12th in Paris, which neither starts nor watches anything on the 11th.
     alice = await _alice(db_session)

@@ -113,6 +113,16 @@ def test_one_ordinary_film_gives_next_to_nothing():
     }
 
 
+@pytest.mark.parametrize("kind", ["Movie", "Episode", "TvChannel", "Recording", "MusicVideo", "Video", "Trailer", "Audio"])
+def test_every_rule_answers_whatever_was_played(kind):
+    """One that breaks gives nothing for good, and only the log says so: the others are still asked."""
+    end = NOON + timedelta(minutes=30)
+    started = a_play(NOON, item_type=kind, completed_at=None)
+    plays = [started, started._replace(started_at=None), started._replace(ended_at=end), started._replace(ended_at=end, completed_at=end)]
+    player = player_of(plays, libraries=LIBRARIES, counters=dict.fromkeys(COUNTERS, ()), others=Others([OtherPlay("item-1", NOON, end)]))
+    assert all(isinstance(rule.read(player), Progress) for rule in RULES.values())
+
+
 def _every(gap: timedelta, count: int, **fields) -> list[Play]:
     """As many films, each started ``gap`` after the one before."""
     return [a_play(NOON + gap * n, **{"item_id": f"item-{n}", **fields}) for n in range(count)]

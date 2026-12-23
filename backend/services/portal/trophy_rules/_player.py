@@ -55,6 +55,8 @@ class Play(NamedTuple, Generic[Start, Finish]):
     """One play, under the names of its table. Moments are in UTC, ``local_start`` aside."""
 
     session_key: str
+    # The media server account: two plays of one at the same moment fill a day once.
+    user_id: str
     item_id: str
     item_type: str
     item_name: str
