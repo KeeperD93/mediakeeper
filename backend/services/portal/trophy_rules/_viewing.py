@@ -104,7 +104,8 @@ def back_to_back(player: Player) -> Progress:
     for first in films:
         if first.ended_at is None:
             continue
-        for second in films[bisect_left(starts, first.ended_at):]:
+        for position in range(bisect_left(starts, first.ended_at), len(films)):
+            second = films[position]
             if second.started_at - first.ended_at > _BACK_TO_BACK_MAX_GAP:
                 break
             if second.item_id != first.item_id:

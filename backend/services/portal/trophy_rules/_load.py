@@ -101,16 +101,6 @@ async def load_player(
     return Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
 
 
-async def _plays(asked: "_Asked") -> dict:
-    """Oldest first and the undated ones last. The database says which titles the admin excluded: its
-    own letter case decides, here as in the statistics."""
-    rows = sorted((await asked.db.execute(
-        select(*_PLAY_COLUMNS).where(asked.played, *title_filters(PlaybackSession.item_name, asked.excluded))
-        .order_by(PlaybackSession.started_at, PlaybackSession.id)
-    )).all(), key=lambda row: row.started_at is None)
-    return {"plays": [_play(row, asked.zone) for row in rows]}
-
-
 def finished_at(row) -> datetime | None:
     """When the title counted as watched. The collector says it of the plays it measured; an
     imported one, known by its played time alone, needs that time to reach the end."""
@@ -186,6 +176,16 @@ class _Asked:
     played: ColumnElement[bool]
     excluded: list[dict]
     zone: tzinfo
+
+
+async def _plays(asked: _Asked) -> dict:
+    """Oldest first and the undated ones last. The database says which titles the admin excluded: its
+    own letter case decides, here as in the statistics."""
+    rows = sorted((await asked.db.execute(
+        select(*_PLAY_COLUMNS).where(asked.played, *title_filters(PlaybackSession.item_name, asked.excluded))
+        .order_by(PlaybackSession.started_at, PlaybackSession.id)
+    )).all(), key=lambda row: row.started_at is None)
+    return {"plays": [_play(row, asked.zone) for row in rows]}
 
 
 async def _titles(asked: _Asked) -> dict:
