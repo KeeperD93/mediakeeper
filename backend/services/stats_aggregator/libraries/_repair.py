@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping
 from itertools import batched
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
@@ -41,9 +41,12 @@ async def follow_new_names(db: AsyncSession, names: Mapping[str, str]) -> None:
         # Unless another library can bear that name.
         if old != name and borne[old] == 1:
             its_own = or_(its_own, and_(only_named, PlaybackSession.library_name.in_(await _names_shown_as(db, old))))
-        # An id it had before stays: an XP bonus can have been limited to that library.
-        the_id = func.coalesce(PlaybackSession.library_id, lib_id)
-        await db.execute(update(PlaybackSession).where(its_own).values(library_name=name, library_id=the_id))
+        await db.execute(update(PlaybackSession).where(its_own).values(library_name=name, library_id=_id_kept(lib_id)))
+
+
+def _id_kept(lib_id: str | None) -> ColumnElement[str | None]:
+    """The one a play had before stays: an XP bonus can have been limited to that library."""
+    return func.coalesce(PlaybackSession.library_id, lib_id)
 
 
 async def repair_library_names(db: AsyncSession, collect_details: bool = False) -> dict:
@@ -117,7 +120,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
         for (name, lib_id), found_ids in found.items():
             await db.execute(
                 update(PlaybackSession).where(PlaybackSession.item_id.in_(found_ids), misplaced)
-                .values(library_name=name, library_id=lib_id)
+                .values(library_name=name, library_id=_id_kept(lib_id))
             )
         await db.commit()
     aligned = await _align_completions(db)
