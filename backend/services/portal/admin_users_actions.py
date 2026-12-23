@@ -46,7 +46,9 @@ async def _owe_a_name_if_no_member_may_wear_it(db: AsyncSession, profile: UserPr
     stored name may be their sign-in name (only the admin label is shown), a
     reserved name, one that passes for the team, or one another member shows (the
     unique name key would refuse it at the save). Otherwise they pick a new one at
-    the next visit."""
+    the next visit. A name already owed stays as it is: reset, it stays refused."""
+    if profile.display_name_must_set:
+        return
     with db.no_autoflush:  # the role change must not reach the key before the check
         user = await db.get(User, profile.user_id)
         taken = await is_display_name_taken(
@@ -55,6 +57,9 @@ async def _owe_a_name_if_no_member_may_wear_it(db: AsyncSession, profile: UserPr
     name = profile.display_name or ""
     if same_name(name, user.username) or taken or stored_name_refused(profile) or is_team_display_name(name):
         profile.display_name_must_set = True
+        # The role takes it back, nobody reset it: undated, it reads as a name to confirm,
+        # which its owner may keep again once back among the staff.
+        profile.display_name_changed_at = None
 
 
 def _apply_role_preset(profile: UserProfile, role: str) -> None:

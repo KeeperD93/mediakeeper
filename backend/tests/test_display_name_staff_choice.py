@@ -2,7 +2,9 @@
 them, their sign-in name: once kept, everybody sees it and nobody else can wear it."""
 import pytest
 
+from api.auth import ensure_portal_admin_profile
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.admin_users_actions import update_role
 from services.portal.admin_users_security import reset_display_name
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
@@ -112,3 +114,45 @@ async def test_resetting_a_name_never_confirmed_leaves_the_account_new(client, d
     _sign_in(client, olivia)
     assert (await client.get(ME_URL)).json()["display_name_changed_at"] is None
     assert (await _verdict(client, "olivia"))["reason"] == "free"
+
+
+@pytest.mark.parametrize("by_sign_in", [True, False], ids=["signing in again", "a colleague"])
+@pytest.mark.parametrize("name", ["olivia", "Administrateur"])
+async def test_back_among_the_staff_the_name_the_role_took_back_may_be_kept_again(
+    client, db_session, name, by_sign_in,
+):
+    olivia, profile = await make_portal_user(
+        db_session, username="olivia", display_name=name, role="admin", changed_days_ago=30,
+    )
+    _sign_in(client, olivia)
+    await update_role(db_session, profile, role="viewer", admin_user_id=None)
+    assert (await _verdict(client, name))["available"] is False
+    assert (await client.put(ME_URL, json={"display_name": name})).status_code in (409, 422)
+
+    await db_session.refresh(profile)
+    if by_sign_in:
+        await ensure_portal_admin_profile(olivia, db_session)
+    else:
+        await update_role(db_session, profile, role="admin", admin_user_id=None)
+    assert (await _verdict(client, name))["reason"] == "free"
+    kept = await client.put(ME_URL, json={"display_name": name})
+    assert (kept.status_code, kept.json()["display_name_must_set"]) == (200, False)
+
+
+async def test_a_reset_name_stays_refused_through_a_change_of_role(client, db_session, admin_user):
+    """Turned member then administrator again, by themselves even: no way around the reset."""
+    olivia, profile = await make_portal_user(db_session, username="olivia", role="admin", changed_days_ago=30)
+    await reset_display_name(db_session, profile, admin_user_id=admin_user.id)
+    await update_role(db_session, profile, role="viewer", admin_user_id=olivia.id)
+    await ensure_portal_admin_profile(olivia, db_session)
+
+    _sign_in(client, olivia)
+    assert (await _verdict(client, "olivia"))["reason"] == "previous"
+    assert (await client.put(ME_URL, json={"display_name": "olivia"})).status_code == 409
+
+
+async def test_a_former_administrator_reads_that_the_name_was_theirs(client, db_session):
+    olivia, profile = await make_portal_user(db_session, username="olivia", role="admin", changed_days_ago=30)
+    await update_role(db_session, profile, role="viewer", admin_user_id=None)
+    _sign_in(client, olivia)
+    assert (await _verdict(client, "OLIVIA"))["reason"] == "previous"  # Not « drawn at random ».

@@ -153,19 +153,19 @@ def _refused_even_if_stored(profile: UserProfile, name: str, *, owed: bool, is_a
     """The refusals that hold before « same as now »: a name still owed cannot be
     the placeholder or the name an admin reset, nor look like them; a reserved
     name or anyone's provisional pseudo cannot be kept from an older path. Staff may
-    keep the name stored for them, their sign-in name: making it public is their choice."""
-    if owed:
-        if same_name(name, profile.display_name or ""):
-            if profile.display_name_changed_at:
-                return dn.PREVIOUS
-            if not is_admin:
-                return dn.GENERATED
-        if any(same_name(name, generate_pseudo(profile.user_id, lang)) for lang in ("fr", "en")):
-            return dn.GENERATED
+    keep the name stored for them, their sign-in name: making it public is their choice.
+    A member may not, nor a former administrator the name their role let them wear."""
+    is_stored = owed and same_name(name, profile.display_name or "")
+    if is_stored and profile.display_name_changed_at:
+        return dn.PREVIOUS
+    if owed and any(same_name(name, generate_pseudo(profile.user_id, lang)) for lang in ("fr", "en")):
+        return dn.GENERATED
     if not is_admin and is_reserved_display_name(name):
         return dn.RESERVED
     if looks_provisional(name):
         return dn.GENERATED
+    if is_stored and not is_admin:
+        return dn.PREVIOUS
     return None
 
 

@@ -34,8 +34,7 @@ class UserProfile(Base):
     display_name_must_set = Column(Boolean, server_default="true", nullable=False)
     display_name_changed_at = Column(DateTime(timezone=True), nullable=True)
     # What a chosen name reads as, for « taken » (migration 072): its key is unique.
-    # Filled by ``_fill_display_name_columns``, empty for admins and members who
-    # still owe a name.
+    # Filled by ``_fill_display_name_columns``, empty while the name is still owed.
     display_name_key = Column(Text, nullable=True)
     display_name_skeleton = Column(Text, nullable=True)
     # Empty until the first-login wizard is finished (migration 070).
