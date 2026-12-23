@@ -51,6 +51,10 @@
 .wz-hello {
   outline: none;
 }
+/* The sentence may quote a name of 50 characters without a space. */
+.wz-head .dd-sub {
+  overflow-wrap: anywhere;
+}
 .wz-head .dd-date {
   margin-bottom: var(--portal-space-2-5);
 }

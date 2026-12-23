@@ -30,6 +30,7 @@ from models.portal.login_history import UserLoginHistory
 from services.portal import daily_digest as dd_svc
 from services.portal import notifications as notifs
 from services.portal.account_notifications import forget_devices
+from services.portal.display_name_rules import lock_name_state
 from services.portal.notification_audience import still_open
 
 from .admin_users_audit import record_audit
@@ -131,10 +132,13 @@ async def reset_display_name(
     user-facing patch path: when ``display_name_must_set`` is true, the
     lock check is skipped (see ``services.portal.display_name_rules``).
     """
-    # Locked and read again: of two clicks at once, one tells the member.
-    await db.refresh(profile, attribute_names=["display_name_must_set"], with_for_update=True)
+    await lock_name_state(db, profile)  # of two clicks at once, one tells the member
     already_owed = profile.display_name_must_set
     profile.display_name_must_set = True
+    if profile.display_name_changed_at is None:
+        # Given at the creation, or taken back by the role: it would read as a name still
+        # to confirm, which an administrator may keep in one click.
+        profile.display_name_changed_at = now_utc()
     db.add(profile)
     await record_audit(
         db,

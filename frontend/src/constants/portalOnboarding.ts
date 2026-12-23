@@ -1,6 +1,6 @@
 /** First-login wizard of the portal: what it shows, in which order, and its limits. */
 
-/** The whole tour (once per account), or the name alone after an admin reset it. */
+/** The whole tour (once per account), or the name alone when one is owed again. */
 export const WIZARD_MODE = Object.freeze({
   FULL: 'full',
   RESET: 'reset',
@@ -42,11 +42,13 @@ export const FULL_TOUR: readonly WizardStep[] = Object.freeze([
 ])
 
 /**
- * Who the name step talks to: no name chosen yet, a chosen name an admin reset, a name
- * to keep or change, a locked name.
+ * Who the name step talks to: no name chosen yet, an administrator whose own name nobody
+ * sees before they confirm it, a chosen name that was reset, a name to keep or change, a
+ * locked name.
  */
 export const WIZARD_ACCOUNT = Object.freeze({
   NEW: 'new',
+  UNCONFIRMED: 'unconfirmed',
   RESET: 'reset',
   EXISTING: 'existing',
   LOCKED: 'locked',

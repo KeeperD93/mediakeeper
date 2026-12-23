@@ -3412,13 +3412,15 @@
           "eyebrow": "Your username",
           "title": "What should we call you?",
           "subNew": "This is the name other members will see. Until you pick one, they see a temporary name drawn at random: choose your own.",
+          "subUnconfirmed": "This is the name other members will see. Keep \"{name}\" with one click, or pick another: until then, they see a temporary name drawn at random.",
+          "subSignInName": "\"{name}\" is also your sign-in name: if you keep it, every member will see it. Keep it with one click, or pick another.",
           "subExisting": "Here is your current username. Keep it with one click, or take the chance to change it.",
           "subLocked": "Here is your current username. It was changed less than 6 months ago."
         },
         "reset": {
           "eyebrow": "Username reset",
           "title": "Choose a new username",
-          "sub": "An administrator reset your username \"{name}\". Choose another one to continue: your level, trophies, lists and requests stay the same."
+          "sub": "Your username \"{name}\" was reset. Choose another one to continue: your level, trophies, lists and requests stay the same."
         },
         "language": {
           "eyebrow": "Language",
@@ -3504,7 +3506,7 @@
         "reason": {
           "too_short": "3 characters minimum",
           "mixed_scripts": "One word can't mix two alphabets that look alike (Latin and Cyrillic, for example): a space between them is enough.",
-          "previous": "This is your former username: an administrator reset it, choose a new one.",
+          "previous": "This is your former username: it was reset, choose a new one.",
           "generated": "This is the temporary name drawn at random: choose your own.",
           "current": "This is your current username: you can keep it.",
           "reserved": "This username is reserved.",

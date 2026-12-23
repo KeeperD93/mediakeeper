@@ -18,6 +18,8 @@ from services.portal.display_name_rules import (
     clean_display_name,
     is_display_name_taken,
     judge_display_name,
+    lock_name_state,
+    same_name,
 )
 from services.portal.profile_serializers import (
     DISPLAY_NAME_LOCK_DAYS as DISPLAY_NAME_LOCK_DAYS,
@@ -39,10 +41,14 @@ async def serialize_profile_with_effective_lang(
     """``serialize_profile`` plus the instance default (``instance_language``) and
     ``effective_language``, the nullable raw ``language`` resolved against it. Used
     by the owner-facing surfaces that drive the portal locale (portal /me, profiles
-    /me); the first sign-in guide names what « Default » stands for."""
+    /me); the first sign-in guide names what « Default » stands for, and says when the
+    name it offers to keep is the sign-in name of its owner."""
     result = serialize_profile(profile, user=user)
     result["instance_language"] = await get_portal_default_language(db)
     result["effective_language"] = profile.language or result["instance_language"]
+    result["display_name_is_sign_in_name"] = user is not None and same_name(
+        profile.display_name or "", user.username,
+    )
     return result
 
 
@@ -177,10 +183,12 @@ async def update_profile(
             if value is None:  # no name sent: a name is replaced, never removed
                 continue
             cleaned = clean_display_name(value)
+            await lock_name_state(db, profile)
             verdict = await judge_display_name(db, profile, cleaned)
             if verdict == dn.CURRENT:
                 continue
             if verdict != dn.FREE:
+                await db.rollback()
                 raise HTTPException(
                     status_code=dn.REFUSAL_STATUS[verdict], detail=f"display_name_{verdict}",
                 )

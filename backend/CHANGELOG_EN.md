@@ -115,7 +115,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — trailers, pictures and downloads read slowly no longer block the app.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
-- Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
+- Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import: a name already taken is skipped, no more duplicate account.
 - Stacked windows — Escape only closes the top one, confirmations included.

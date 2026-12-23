@@ -7,7 +7,6 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import resolve_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
-from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import resolve_avatar_url
 
 DISPLAY_NAME_LOCK_DAYS = 30 * 6  # 6 months
@@ -39,12 +38,11 @@ def serialize_profile(profile: UserProfile, *, user: User | None = None) -> dict
                     title_tier = ach_def.get("tier", 1)
                 break
     locked_until = display_name_locked_until(profile)
-    must_set = bool(profile.display_name_must_set) and profile.role != ROLE_ADMIN
     return {
         "id": profile.id,
         "user_id": profile.user_id,
         "display_name": profile.display_name,
-        "display_name_must_set": must_set,
+        "display_name_must_set": bool(profile.display_name_must_set),
         "display_name_changed_at": profile.display_name_changed_at.isoformat()
             if profile.display_name_changed_at else None,
         "display_name_locked_until": locked_until.isoformat() if locked_until else None,

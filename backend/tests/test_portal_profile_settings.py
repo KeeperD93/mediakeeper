@@ -230,7 +230,7 @@ async def test_admin_can_keep_admin_username(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_admin_serializer_clears_must_set(client, db_session):
+async def test_admin_is_told_of_a_name_still_owed(client, db_session):
     admin, _ = await make_portal_user(
         db_session, username="admin", display_name="admin", role="admin",
         must_set=True,
@@ -238,7 +238,7 @@ async def test_admin_serializer_clears_must_set(client, db_session):
     client.cookies.set(PORTAL_COOKIE, portal_token(admin.username))
     resp = await client.get("/api/portal/profiles/me")
     body = resp.json()
-    assert body["display_name_must_set"] is False
+    assert body["display_name_must_set"] is True
 
 
 @pytest.mark.asyncio

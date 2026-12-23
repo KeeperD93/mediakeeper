@@ -105,7 +105,7 @@ utilisateurs.
 - Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
 - Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
 - Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
-- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
+- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
 - Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
