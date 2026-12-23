@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from models.portal.xp_ledger import XpLedger
 from services.portal.achievements import (
     check_all_achievements,
     seed_achievements,
@@ -12,68 +13,18 @@ from services.portal.achievements import (
 from tests._trophy_viewer_helpers import ach_unlocked, make_session, make_viewer
 
 
-def _month_start(year: int, month: int) -> datetime:
-    return datetime(year, month, 1, 14, 0, tzinfo=timezone.utc)
+def _earned(db, user, year: int, month: int, xp: int, action: str = "watch_movie") -> None:
+    db.add(XpLedger(
+        user_id=user.id, action=action, reference=f"{user.username}-{year}-{month}-{action}", xp=xp,
+        created_at=datetime(year, month, 15, tzinfo=timezone.utc),
+    ))
 
 
-def _seed_alice_top_month(db, alice_username: str, year: int, month: int) -> None:
-    """Alice 2h, Bob 1h: Alice wins this month and the N>=2 guard passes."""
-    start = _month_start(year, month)
-    make_session(
-        db,
-        emby_user_id="emby-alice",
-        user_name=alice_username,
-        item_id=f"movie-alice-{year}-{month}",
-        started_at=start,
-        ended_at=start + timedelta(hours=2),
-        suffix=f"alice-{year}-{month}",
-    )
-    make_session(
-        db,
-        emby_user_id="emby-bob",
-        user_name="bob",
-        item_id=f"movie-bob-{year}-{month}",
-        started_at=start + timedelta(hours=3),
-        ended_at=start + timedelta(hours=4),
-        suffix=f"bob-{year}-{month}",
-    )
-
-
-def _seed_bob_top_month(db, alice_username: str, year: int, month: int) -> None:
-    """Bob 3h, Alice 1h: Bob wins this month."""
-    start = _month_start(year, month)
-    make_session(
-        db,
-        emby_user_id="emby-alice",
-        user_name=alice_username,
-        item_id=f"movie-alice-{year}-{month}",
-        started_at=start,
-        ended_at=start + timedelta(hours=1),
-        suffix=f"alice-{year}-{month}",
-    )
-    make_session(
-        db,
-        emby_user_id="emby-bob",
-        user_name="bob",
-        item_id=f"movie-bob-{year}-{month}",
-        started_at=start + timedelta(hours=2),
-        ended_at=start + timedelta(hours=5),
-        suffix=f"bob-{year}-{month}",
-    )
-
-
-def _seed_alice_only_month(db, alice_username: str, year: int, month: int) -> None:
-    """Alice alone (single user) — month is skipped by the N>=2 guard."""
-    start = _month_start(year, month)
-    make_session(
-        db,
-        emby_user_id="emby-alice",
-        user_name=alice_username,
-        item_id=f"movie-alice-only-{year}-{month}",
-        started_at=start,
-        ended_at=start + timedelta(hours=1),
-        suffix=f"alice-only-{year}-{month}",
-    )
+def _month(db, alice, bob, year: int, month: int, hers: int = 40, his: int = 20) -> None:
+    """The activity XP of both, none for whoever earned nothing."""
+    for user, xp in ((alice, hers), (bob, his)):
+        if xp:
+            _earned(db, user, year, month, xp)
 
 
 def _iter_consecutive_months(start_year: int, start_month: int, count: int):
@@ -88,12 +39,11 @@ def _iter_consecutive_months(start_year: int, start_month: int, count: int):
 
 @pytest.mark.asyncio
 async def test_king_unlocks_with_12_consecutive_top1_months(db_session):
-    alice = await make_viewer(db_session, "alice")
-    await make_viewer(db_session, "bob")
+    alice, bob = await make_viewer(db_session, "alice"), await make_viewer(db_session, "bob")
     await seed_achievements(db_session)
 
     for year, month in _iter_consecutive_months(2025, 1, 12):
-        _seed_alice_top_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -102,12 +52,11 @@ async def test_king_unlocks_with_12_consecutive_top1_months(db_session):
 
 @pytest.mark.asyncio
 async def test_king_blocked_with_11_consecutive_months(db_session):
-    alice = await make_viewer(db_session, "alice")
-    await make_viewer(db_session, "bob")
+    alice, bob = await make_viewer(db_session, "alice"), await make_viewer(db_session, "bob")
     await seed_achievements(db_session)
 
     for year, month in _iter_consecutive_months(2025, 1, 11):
-        _seed_alice_top_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -118,17 +67,16 @@ async def test_king_blocked_with_11_consecutive_months(db_session):
 async def test_king_blocked_when_overtaken_one_month(db_session):
     """8 Alice-king months, 1 Bob-king month, 8 more Alice-king months —
     longest run is 8, well below the 12 required."""
-    alice = await make_viewer(db_session, "alice")
-    await make_viewer(db_session, "bob")
+    alice, bob = await make_viewer(db_session, "alice"), await make_viewer(db_session, "bob")
     await seed_achievements(db_session)
 
     months = list(_iter_consecutive_months(2024, 1, 17))
     for year, month in months[:8]:
-        _seed_alice_top_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month)
     bob_year, bob_month = months[8]
-    _seed_bob_top_month(db_session, alice.username, bob_year, bob_month)
+    _month(db_session, alice, bob, bob_year, bob_month, hers=20, his=40)
     for year, month in months[9:]:
-        _seed_alice_top_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -143,7 +91,7 @@ async def test_king_blocked_when_single_user_universe(db_session):
     await seed_achievements(db_session)
 
     for year, month in _iter_consecutive_months(2024, 1, 24):
-        _seed_alice_only_month(db_session, alice.username, year, month)
+        _earned(db_session, alice, year, month, 40)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
@@ -154,18 +102,59 @@ async def test_king_blocked_when_single_user_universe(db_session):
 async def test_king_chain_continues_through_months_skipped_by_n2_rule(db_session):
     """10 qualifying king months, then 2 single-user months (skipped, do not
     break the chain), then 2 qualifying king months → chain reaches 12."""
-    alice = await make_viewer(db_session, "alice")
-    await make_viewer(db_session, "bob")
+    alice, bob = await make_viewer(db_session, "alice"), await make_viewer(db_session, "bob")
     await seed_achievements(db_session)
 
     months = list(_iter_consecutive_months(2024, 1, 14))
     for year, month in months[:10]:
-        _seed_alice_top_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month)
     for year, month in months[10:12]:
-        _seed_alice_only_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month, his=0)
     for year, month in months[12:]:
-        _seed_alice_top_month(db_session, alice.username, year, month)
+        _month(db_session, alice, bob, year, month)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)
     assert await ach_unlocked(db_session, alice.id, "secret_king")
+
+
+@pytest.mark.asyncio
+async def test_king_loses_the_run_in_a_month_others_played_without_her(db_session):
+    """Absent from June, when Bob and Carol were there: the months before no longer follow those after."""
+    alice, bob = await make_viewer(db_session, "alice"), await make_viewer(db_session, "bob")
+    carol = await make_viewer(db_session, "carol")
+    await seed_achievements(db_session)
+
+    months = list(_iter_consecutive_months(2024, 1, 17))
+    for year, month in months:
+        _month(db_session, alice, bob, year, month, hers=0 if (year, month) == (2024, 6) else 40)
+        _earned(db_session, carol, year, month, 10)
+    await db_session.commit()
+    await check_all_achievements(db_session, alice.id)
+    assert not await ach_unlocked(db_session, alice.id, "secret_king")
+
+    _month(db_session, alice, bob, 2025, 6)
+    await db_session.commit()
+    await check_all_achievements(db_session, alice.id)
+    assert await ach_unlocked(db_session, alice.id, "secret_king")
+
+
+@pytest.mark.asyncio
+async def test_king_follows_the_ranking_players_see(db_session):
+    """A window left open for days used to win the month. Trophies bring no place either, and a tie is
+    a first place, there and for Competitor."""
+    alice, bob = await make_viewer(db_session, "alice"), await make_viewer(db_session, "bob")
+    await seed_achievements(db_session)
+
+    for year, month in _iter_consecutive_months(2025, 1, 12):
+        _month(db_session, alice, bob, year, month, hers=20, his=20)
+        _earned(db_session, bob, year, month, 1000, action="achievement_unlocked")
+        start = datetime(year, month, 3, tzinfo=timezone.utc)
+        make_session(
+            db_session, emby_user_id="emby-bob", user_name="bob", item_id=f"movie-{year}-{month}",
+            started_at=start, ended_at=start + timedelta(days=5),
+        )
+    await db_session.commit()
+
+    unlocks = await check_all_achievements(db_session, alice.id)
+    assert {"secret_king", "competitor_6"} <= {unlock["achievement_id"] for unlock in unlocks}

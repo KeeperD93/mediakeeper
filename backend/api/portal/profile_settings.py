@@ -34,8 +34,8 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import get_instance_zone
 from services.portal import daily_digest as dd_svc
-from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements_required import load_required_trophies
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import (
     avatar_path_for,
@@ -59,10 +59,6 @@ from services.portal.profiles import _serialize_public, suggest_display_names
 router = APIRouter(prefix="/profiles", tags=["portal-profile-settings"])
 
 avatar_router = APIRouter(prefix="/avatars", tags=["portal-avatars"])
-
-PUBLIC_TOTAL_ACHIEVEMENTS = sum(
-    1 for d in ACHIEVEMENT_DEFS if not d.get("hidden_from_total")
-)
 
 
 # Username availability + lock state
@@ -250,7 +246,8 @@ async def public_profile_by_user(
         .where(UserAchievement.user_id == user_id)
         .where(UserAchievement.unlocked.is_(True))
     )).scalars().all()
-    unlocked_count = len(unlocked_ids)
+    # Every tier the percentage asks for. The player's own page counts a family as one trophy.
+    required = await load_required_trophies(db, user_id)
 
     # Mirror /portal/me: rank position is the monthly XP ladder, not
     # all-time XP, so a user opening their public profile sees the
@@ -278,8 +275,8 @@ async def public_profile_by_user(
         "is_self": is_self,
         "admin_preview": row.role == ROLE_ADMIN and is_self,
         "achievements": {
-            "unlocked": unlocked_count,
-            "total": PUBLIC_TOTAL_ACHIEVEMENTS,
+            "unlocked": len(required.intersection(unlocked_ids)),
+            "total": len(required),
             "unlocked_ids": list(unlocked_ids),
         },
         "ranking": {

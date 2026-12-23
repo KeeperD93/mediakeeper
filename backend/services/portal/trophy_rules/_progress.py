@@ -82,6 +82,11 @@ def nth_times(dated: Iterable[tuple[Hashable, datetime | None]], count: int) -> 
     return reached
 
 
+def nth_different(dated: Iterable[tuple[Hashable, datetime | None]], count: int) -> list[datetime | None]:
+    """The first time the ``count``-th different thing comes, alone in its list; empty when it never does."""
+    return first_times(dated)[count - 1:count]
+
+
 def adds_up_to(dated: Iterable[tuple[int, datetime | None]], target: int) -> list[datetime | None]:
     """The moment the amounts add up to ``target``, alone in its list; an empty one when they never do."""
     total = 0

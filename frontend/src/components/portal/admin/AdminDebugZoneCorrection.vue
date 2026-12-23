@@ -46,7 +46,6 @@
         <li>{{ $t('portal.admin.debug.zoneImported', { n: summary.removed_imported }) }}</li>
       </template>
       <li>{{ $t('portal.admin.debug.zoneCompetitor', summary.competitor_months) }}</li>
-      <li>{{ $t('portal.admin.debug.zoneKing', kingMonths) }}</li>
       <li>{{ $t('portal.admin.debug.zoneKept', kept) }}</li>
       <li v-if="summary.players_failed" class="pt-debug-warn">
         {{ $t('portal.admin.debug.zoneFailed', { n: summary.players_failed }) }}
@@ -118,11 +117,6 @@ const savedAt = computed(() =>
     timeStyle: 'short',
   }),
 )
-
-const kingMonths = computed(() => ({
-  trophy: t('portal.achievements.secretKing'),
-  ...summary.value.king_months,
-}))
 
 const kept = computed(() => {
   const count = entries => entries.reduce((sum, entry) => sum + entry.count, 0)

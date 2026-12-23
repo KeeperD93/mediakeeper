@@ -117,7 +117,9 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
             if day >= 150:
                 show = 50 + day
             at = FIRST_DAY + timedelta(days=day, hours=(0, 1, 2, 3, 5, 12, 12, 13, 14, 20)[slot], minutes=5 * (slot == 6))
-            item_id = f"champion-{n % 1900}" if is_movie else f"champion-{show}-{season}-{number}"
+            # The films of the last hundred days are seventy-five, again and again.
+            film = n % 1900 if day < 300 else day % 15 * 10 + slot
+            item_id = f"champion-{film}" if is_movie else f"champion-{show}-{season}-{number}"
             plays.append({
                 "session_key": f"champion-{n}", "user_id": f"emby-{name}", "user_name": name,
                 "item_id": item_id,
@@ -126,35 +128,43 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
                 "genres": "Romance" if day == 44 else f"{genres[n % 24]},{genres[(n + 7) % 24]}",  # February 14
                 "series_name": None if is_movie else f"Champion Show {show}",
                 "season_number": None if is_movie else season, "episode_number": None if is_movie else number,
+                "series_id": None if is_movie else f"champion-show-{show}",
                 "started_at": at, "last_seen_at": at, "ended_at": at + timedelta(minutes=55), "is_active": False,
+                "completed_at": at + timedelta(minutes=50),
                 "measured": True, "watched_seconds": 10_800, "exclusive_seconds": 10_800,
                 "watched_by_hour": spread_over_hours(at, 10_800),
                 "duration_ticks": 5400 * TICKS, "position_ticks": 5400 * TICKS,
+                "file_name": "Test Movie.mkv",
                 "audio_language": f"t{n % 21}" if n % 21 else "fre", "subtitle_language": f"t{n % 9}", "resolution": "4K",
-                "library_name": ("Films", "Test Shows", "Archives")[n % 3],
+                "library_name": ("Films", "Test Shows", "Archives")[n % 3], "library_id": f"lib-{n % 3}",
             })
             if is_movie and n < 1900:
                 titles.append({
                     "emby_item_id": item_id, "tmdb_id": 500_000 + n, "media_type": "movie", "title": "Test Movie",
-                    "production_year": 1950 + n % 70, "original_language": "fr", "date_created": FIRST_DAY,
+                    "production_year": 1950 + n % 70,
+                    # Twenty languages kept for private use, and French two days out of three.
+                    "original_language": "fr" if day % 80 >= 20 else f"q{chr(ord('a') + day % 20)}", "date_created": FIRST_DAY,
+                    "collection_id": 500_000 + n // 50, "enriched_at": FIRST_DAY,
                 })
     long_ones = {"champion-0": 30, "champion-20": 9}  # a day and more in one sitting, a night asleep
     for play in plays:
         if hours := long_ones.get(play["session_key"]):
-            play.update(exclusive_seconds=hours * 3600, ended_at=play["started_at"] + timedelta(hours=hours))
+            play.update(exclusive_seconds=hours * 3600, watched_seconds=hours * 3600, ended_at=play["started_at"] + timedelta(hours=hours))
     # Evenings spent zapping, more on every weekend, and ten episodes of one series in a day.
     for n in range(240):
         at = FIRST_DAY + timedelta(days=5 + 7 * (n // 60), hours=10, minutes=n % 60)
         plays.append({**plays[9], "session_key": f"champion-zap-{n}", "started_at": at, "ended_at": at,
-                      "item_id": f"champion-zap-{n % 15}", "exclusive_seconds": 0, "watched_seconds": 0})
+                      "item_id": f"champion-zap-{n % 15}", "episode_number": 101 + n % 15,
+                      "exclusive_seconds": 0, "watched_seconds": 0, "completed_at": None})
     for n in range(17 * 10):
         at = FIRST_DAY + timedelta(days=30 + n // 10, hours=16, minutes=n % 10)
         plays.append({**plays[9], "session_key": f"champion-binge-{n}", "started_at": at, "ended_at": at,
-                      "item_id": f"champion-binge-{n}", "series_name": "Champion Long Show"})
+                      "item_id": f"champion-binge-{n}", "series_name": "Champion Long Show",
+                      "series_id": "champion-long-show", "episode_number": 11 + n})
     for n in range(10):  # a last day of titles started and dropped
         at = FIRST_DAY + timedelta(days=402, hours=10, minutes=5 * n)
         plays.append({**plays[0], "session_key": f"champion-drop-{n}", "started_at": at, "ended_at": at,
-                      "item_id": f"champion-drop-{n}", "exclusive_seconds": 60})
+                      "item_id": f"champion-drop-{n}", "exclusive_seconds": 60, "completed_at": None})
     # One of them shared with the rival, at the same time.
     plays.append({**plays[0], "session_key": "champion-rival", "user_id": "emby-bob", "user_name": "bob"})
     await insert_rows(db, PlaybackSession, plays)
@@ -181,7 +191,7 @@ async def _champion_account(db, user_id: int, guest_id: int) -> None:
     await insert_rows(db, MediaRequest, [
         {"user_id": user_id, "tmdb_id": 10_000 + n, "media_type": "movie", "title": "Test Movie",
          "status": REQUEST_AVAILABLE, "created_at": FIRST_DAY + timedelta(days=n)}
-        for n in range(150)
+        for n in range(500)
     ])
     await insert_rows(db, ChatMessage, [
         {"room_id": 1, "user_id": user_id, "content": "Hello", "created_at": FIRST_DAY + timedelta(hours=n)}

@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from services.portal import achievement_defs as ad
 from services.portal import achievements_validation as av
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
@@ -48,8 +47,10 @@ def test_meta_targets_resolve_to_non_empty_categories():
     assert av.find_meta_targets_with_no_members() == []
 
 
-def test_exclusive_from_meta_only_references_known_ids():
-    assert av.find_exclusive_from_meta_orphans() == []
+def test_what_nothing_asks_for_only_references_known_ids(monkeypatch):
+    assert av.find_not_required_orphans() == []
+    monkeypatch.setattr(av, "NEVER_REQUIRED", frozenset({"test_typo"}))
+    assert av.find_not_required_orphans() == ["test_typo"]
 
 
 def test_placeholder_ids_only_reference_known_ids():
@@ -65,22 +66,6 @@ def test_every_definition_has_fr_and_en_translations():
 
 def test_catalogue_is_consistent():
     assert av.collect_violations() == []
-
-
-def test_no_mastery_requires_a_hidden_trophy():
-    """A mastery that asks for a placeholder is sealed, like the collector was.
-
-    The seed sizes each mastery's threshold from these lists, so a hidden
-    trophy left inside one makes that mastery unreachable for everyone.
-    """
-    sealed = {
-        meta: [
-            ach_id for ach_id in ad.achievements_for_category(category)
-            if ach_id in PLACEHOLDER_IDS
-        ]
-        for meta, category in ad.META_TARGET_CATEGORY.items()
-    }
-    assert {meta: hidden for meta, hidden in sealed.items() if hidden} == {}
 
 
 def test_the_guard_catches_a_condition_type_no_rule_answers_for(monkeypatch):

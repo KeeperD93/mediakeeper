@@ -2,7 +2,8 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from ._player import EPISODE, Player, Rule
+from ._play import EPISODE
+from ._player import Player, Rule
 from ._progress import Progress, in_order, nth_times
 
 _BINGE_WINDOW = timedelta(hours=24)
