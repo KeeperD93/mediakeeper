@@ -5,9 +5,9 @@ cannot keep it; without one, it was given at the creation and staff may keep it 
 The reset itself writes that date now. In the published versions it did not, so a name that
 its owner had never picked, reset there, would be offered again.
 
-The admin journal remembers each reset. A pick always dates the name, so an undated name with
-a reset in the journal was not picked since: it takes the date of the last one. Members too,
-who read the same whichever way until they join the staff.
+The admin journal remembers each reset. Those versions date every pick, so an administrator's
+undated name with a reset in the journal was not picked since: it takes the date of the last
+one. A member's stays undated: 072 stored a provisional pseudo for them, refused either way.
 
 Revision ID: 098_a_name_reset_before_the_update_stays_refused
 Revises: 097_a_right_password_spares_the_address
@@ -24,6 +24,7 @@ depends_on = None
 _PROFILES = sa.table(
     "user_profiles",
     sa.column("user_id", sa.Integer),
+    sa.column("role", sa.String),
     sa.column("display_name_must_set", sa.Boolean),
     sa.column("display_name_changed_at", sa.DateTime(timezone=True)),
 )
@@ -53,7 +54,7 @@ def _date_the_owed_names(when: sa.ColumnElement[bool], date: sa.ColumnElement | 
 
 
 def upgrade() -> None:
-    _date_the_owed_names(_CHANGED_AT.is_(None), _LAST_RESET)
+    _date_the_owed_names(sa.and_(_PROFILES.c.role == "admin", _CHANGED_AT.is_(None)), _LAST_RESET)
 
 
 def downgrade() -> None:

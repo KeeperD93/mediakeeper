@@ -32,7 +32,7 @@ STAFF, TWICE, MEMBER, NEVER_RESET, PICKED_SINCE, PICKED_BEFORE, OTHER_ACTION, HE
 CASES = {
     STAFF: (("admin", True, None, [(RESET, FIRST)]), FIRST),
     TWICE: (("admin", True, None, [(RESET, FIRST), (RESET, SECOND)]), SECOND),
-    MEMBER: (("viewer", True, None, [(RESET, FIRST)]), FIRST),  # They may join the staff later.
+    MEMBER: (("viewer", True, None, [(RESET, FIRST)]), None),  # Holds a provisional name: refused anyway.
     NEVER_RESET: (("admin", True, None, []), None),  # A name to confirm: theirs to keep.
     PICKED_SINCE: (("admin", False, PICKED, [(RESET, FIRST)]), PICKED),
     PICKED_BEFORE: (("admin", True, PICKED, [(RESET, SECOND)]), PICKED),  # Refused already.
@@ -59,7 +59,7 @@ def _seed(conn) -> None:
     for uid, ((role, owes, changed, journal), _) in CASES.items():
         conn.execute(sa.insert(User).values(id=uid, username=f"user{uid}", hashed_password="x"))
         conn.execute(sa.insert(UserProfile).values(
-            user_id=uid, display_name=f"user{uid}", role=role,
+            id=100 - uid, user_id=uid, display_name=f"user{uid}", role=role,  # Two numbers never to mix up.
             display_name_must_set=owes, display_name_changed_at=changed,
         ))
         for action, at in journal:
