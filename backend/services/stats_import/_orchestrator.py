@@ -9,17 +9,17 @@ from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import load_erased_identities
 
-from ._activity import _import_playback_activity
+from ._activity import _import_playback_activity, activity_key
 from ._already_here import PlaysHere
-from ._blocks import _extract_blocks
+from ._blocks import ACTIVITY, PLUGIN, _extract_blocks
 from ._enrich import _enrich_usernames, _migrate_library_names
 from ._libraries import _build_item_to_library, _import_libraries
-from ._plugin import _import_plugin_reporting
+from ._plugin import _import_plugin_reporting, plugin_key
 
 logger = logging.getLogger("mediakeeper.stats.import")
 
 
-async def import_jellystats_backup(db: AsyncSession, data: dict) -> dict:
+async def import_jellystats_backup(db: AsyncSession, data: dict | list) -> dict:
     """
     Importe un backup Jellystats JSON in les tables Mediakeeper.
     - jf_playback_activity → playback_sessions
@@ -46,16 +46,17 @@ async def import_jellystats_backup(db: AsyncSession, data: dict) -> dict:
 
     existing_keys_res = await db.execute(select(PlaybackSession.session_key))
     existing_keys = {r[0] for r in existing_keys_res.all()}
-    here = await PlaysHere.load(db)
+    jf_activity, jf_plugin = _extract_blocks(data, ACTIVITY), _extract_blocks(data, PLUGIN)
+    here = await PlaysHere.load(db, {activity_key(e) for e in jf_activity} | {plugin_key(e) for e in jf_plugin})
     erased = await load_erased_identities(db)
 
-    jf_activity = _extract_blocks(data, "jf_playback_activity")
     await _import_playback_activity(db, jf_activity, existing_keys, here, erased, item_to_library, report, now)
 
-    jf_plugin = _extract_blocks(data, "jf_playback_reporting_plugin_data")
-    await _import_plugin_reporting(db, jf_plugin, existing_keys, here, erased, item_to_library, report, now)
-
     jf_users = _extract_blocks(data, "jf_users")
+    # This list names nobody.
+    names = {user.get("Id"): user.get("Name") for user in jf_users}
+    await _import_plugin_reporting(db, jf_plugin, existing_keys, here, erased, item_to_library, names, report, now)
+
     await _enrich_usernames(db, jf_users, erased)
     await _migrate_library_names(db, item_to_library, report)
 
