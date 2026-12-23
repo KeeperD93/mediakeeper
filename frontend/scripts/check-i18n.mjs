@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { findMissingTexts } from './i18n-usage.mjs'
 
 const PLACEHOLDER_RE = /\{[a-zA-Z_][a-zA-Z0-9_]*\}/g
 
@@ -36,7 +37,9 @@ export function validateLocales({ locales, routeKeys = [], referenceLocale = 'fr
   const failures = []
   const localeNames = Object.keys(locales)
   if (!localeNames.includes(referenceLocale)) {
-    failures.push(`Reference locale "${referenceLocale}" not found among: ${localeNames.join(', ')}`)
+    failures.push(
+      `Reference locale "${referenceLocale}" not found among: ${localeNames.join(', ')}`,
+    )
     return failures
   }
 
@@ -52,8 +55,10 @@ export function validateLocales({ locales, routeKeys = [], referenceLocale = 'fr
     const otherKeys = new Set(flat[name].keys())
     const missing = diffSets(refKeys, otherKeys)
     const extra = diffSets(otherKeys, refKeys)
-    if (missing.length) failures.push(`[${name}] missing keys vs ${referenceLocale}: ${missing.join(', ')}`)
-    if (extra.length) failures.push(`[${name}] extra keys vs ${referenceLocale}: ${extra.join(', ')}`)
+    if (missing.length)
+      failures.push(`[${name}] missing keys vs ${referenceLocale}: ${missing.join(', ')}`)
+    if (extra.length)
+      failures.push(`[${name}] extra keys vs ${referenceLocale}: ${extra.join(', ')}`)
   }
 
   for (const name of localeNames) {
@@ -98,7 +103,11 @@ export function validateLocales({ locales, routeKeys = [], referenceLocale = 'fr
 }
 
 export function extractRouteI18nKeys(routerSource) {
-  return [...new Set([...routerSource.matchAll(/\b(?:titleKey|subtitleKey):\s*['"]([^'"]+)['"]/g)].map((m) => m[1]))].sort()
+  return [
+    ...new Set(
+      [...routerSource.matchAll(/\b(?:titleKey|subtitleKey):\s*['"]([^'"]+)['"]/g)].map(m => m[1]),
+    ),
+  ].sort()
 }
 
 async function readJson(filePath) {
@@ -106,7 +115,9 @@ async function readJson(filePath) {
   try {
     return JSON.parse(source)
   } catch (err) {
-    throw new Error(`Invalid JSON at ${filePath}: ${err instanceof Error ? err.message : String(err)}`)
+    throw new Error(
+      `Invalid JSON at ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
+    )
   }
 }
 
@@ -116,7 +127,7 @@ async function listJavaScriptFiles(dirPath) {
   for (const entry of entries) {
     const entryPath = path.join(dirPath, entry.name)
     if (entry.isDirectory()) {
-      files.push(...await listJavaScriptFiles(entryPath))
+      files.push(...(await listJavaScriptFiles(entryPath)))
     } else if (entry.isFile() && entry.name.endsWith('.js')) {
       files.push(entryPath)
     }
@@ -126,7 +137,7 @@ async function listJavaScriptFiles(dirPath) {
 
 async function readRouterSource(routerDir) {
   const files = await listJavaScriptFiles(routerDir)
-  const sources = await Promise.all(files.map((filePath) => readFile(filePath, 'utf8')))
+  const sources = await Promise.all(files.map(filePath => readFile(filePath, 'utf8')))
   return sources.join('\n')
 }
 
@@ -146,6 +157,8 @@ async function main() {
     routeKeys: extractRouteI18nKeys(routerSource),
     referenceLocale: 'fr',
   })
+  // The locales are compared above: one of them is enough here.
+  failures.push(...(await findMissingTexts(path.join(root, 'src'), [...flattenLocale(fr).keys()])))
 
   if (failures.length) {
     console.error(`i18n check failed (${failures.length} issue${failures.length > 1 ? 's' : ''}):`)
@@ -156,7 +169,7 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error) => {
+  main().catch(error => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)
   })

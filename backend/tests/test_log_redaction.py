@@ -146,9 +146,10 @@ def test_a_long_message_is_read_quickly(piece):
     """Anyone can have a refused address written to the log. One of 60 000
     characters took 700 ms, during which the server answered nobody."""
     message = piece * (60_000 // len(piece))
-    start = time.perf_counter()
+    # The time spent working: a busy machine makes any clock on the wall run over.
+    start = time.thread_time()
     _redacted(message)
-    assert time.perf_counter() - start < 0.2
+    assert time.thread_time() - start < 0.2
 
 
 def test_redacts_discord_webhook_token_keeps_id():
