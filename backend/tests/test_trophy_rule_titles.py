@@ -2,6 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -110,7 +111,7 @@ def test_a_language_is_one_however_it_is_spelled():
     assert value_of("original_languages", _films(1), titles=_titles(_films(1), original_language="xx")) == 0
 
 
-@pytest.mark.parametrize(("audio", "original"), [("fra", "fr"), ("dan", "da"), ("nob", "no"), ("ell", "el")])
+@pytest.mark.parametrize(("audio", "original"), [("fra", "fr"), ("dan", "da"), ("nob", "no"), ("nor", "nb"), ("nno", "nn"), ("ell", "el")])
 def test_the_original_language_is_recognised_in_either_code(audio, original):
     films = _films(1, audio_language=audio)
     assert value_of("secret_purist", films, titles=_titles(films, original_language=original)) == 1
@@ -204,6 +205,28 @@ async def test_explorer_asks_for_the_libraries_that_hold_films_or_series(db_sess
     assert await explored() == 0
     db_session.add(_finished(3, library_name=" everything "))
     assert await explored() == 1
+
+
+@pytest.mark.asyncio
+async def test_a_language_counts_once_tmdb_has_answered(db_session):
+    """Kept from a title that bore this number before, it would give a trophy for good."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    for n, language in enumerate(("fr", "en", "ko")):
+        db_session.add_all([_finished(n, audio_language=language), EmbyTmdbIndex(
+            emby_item_id=f"item-{n}", tmdb_id=n, media_type="movie", title="Test Movie", original_language=language,
+            enriched_at=None if n == 2 else NOON,
+        )])
+    await db_session.commit()
+
+    async def values() -> list[int]:
+        keys = ("original_languages", "secret_purist")
+        player = await load_player(db_session, alice.id, keys)
+        return [RULES[key].read(player).value for key in keys]
+
+    assert await values() == [2, 2]
+    await db_session.execute(update(EmbyTmdbIndex).values(enriched_at=NOON))
+    await db_session.commit()
+    assert await values() == [3, 3]
 
 
 @pytest.mark.asyncio

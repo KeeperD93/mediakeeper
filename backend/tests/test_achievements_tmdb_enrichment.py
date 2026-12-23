@@ -97,6 +97,7 @@ def _seed_session_with_index(
             title=f"Item {item_id}",
             production_year=production_year,
             original_language=original_language,
+            enriched_at=started,
         ))
 
 

@@ -214,7 +214,7 @@ async def _titles(asked: _Asked) -> dict:
         ).where(model.emby_item_id.in_(select(played_ids(asked.played).c.item_id))))).all()
         titles |= {
             item_id: Title(
-                year, language, to_utc(created), collection, removed=model is RemovedTitle, name=name,
+                year, language if enriched_at else None, to_utc(created), collection, removed=model is RemovedTitle, name=name,
                 is_series=media_type == _SERIES, asked=enriched_at is not None,
             )
             for item_id, year, language, created, collection, name, media_type, enriched_at in rows

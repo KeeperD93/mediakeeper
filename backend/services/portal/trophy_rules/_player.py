@@ -136,6 +136,7 @@ class Title(NamedTuple):
     """What the library index knows of a film or a series, or knew when it was removed."""
 
     production_year: int | None
+    # ``None`` until TMDB has answered: it can be the one of another title.
     original_language: str | None
     date_created: datetime | None
     # The TMDB collection of a film, ``None`` as well while TMDB has not been asked.
@@ -143,11 +144,8 @@ class Title(NamedTuple):
     removed: bool
     name: str | None = None
     is_series: bool = False
-    # Whether TMDB has answered: before that, the language can be the one of another title.
+    # Whether TMDB has answered.
     asked: bool = True
-
-
-_FROM_TMDB = frozenset({"original_language", "collection_id"})
 
 
 def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]:
@@ -239,10 +237,10 @@ class Player:
     def _knows(self, play: Play, field: str) -> bool:
         """Whether what the index says of ``field``, nothing included, is said of that title."""
         title = self.title_of(play)
-        if title is None or (field in _FROM_TMDB and not title.asked):
+        if title is None:
             return False
         if field == "collection_id":
-            return True  # most films are part of none
+            return title.asked  # most films are part of none
         value = getattr(title, field)
         # Played before it was added: the server recreated the title since, and its first date is lost.
         return value is not None and (field != "date_created" or play.started_at is None or value <= play.started_at)

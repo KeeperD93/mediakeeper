@@ -93,9 +93,11 @@ _LANGUAGE_NAMES: dict[str, str] = _ISO_639_2_TO_1 | {v: k for k, v in _MORE_LANG
     "msa": "ms",
     "kat": "ka",
     "hye": "hy",
-    # The two written forms of Norwegian, then the official name of Tagalog.
+    # The two written forms of Norwegian, for a file and for TMDB, then the official name of Tagalog.
     "nob": "no",
     "nno": "no",
+    "nb": "no",
+    "nn": "no",
     "fil": "tl",
 }
 # Undetermined, several, none, or kept for private use; "xx" is what TMDB says of a film without words.
