@@ -180,6 +180,7 @@ async def test_a_master_goes_when_the_list_of_that_player_gave_it(db_session, bo
     (await profile_of(db_session, alice)).is_public = False
     other = await player(db_session, "bob")
     (await profile_of(db_session, other)).is_public = bob == "shown"
+    await _activity(db_session, (other, at(2026, 1, 5)))
     for achievement_id in required_trophies(alone=True).intersection(trophies_of("dedication")) - {EARLY}:
         await hold(db_session, alice, achievement_id, xp=0, unlocked_at=at(2026, 2, 3))
     await hold(db_session, alice, "meta_master_dedication", xp=0)

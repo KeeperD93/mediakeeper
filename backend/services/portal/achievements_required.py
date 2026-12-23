@@ -6,10 +6,11 @@ either, nor for the Master then left without any trophy to ask for.
 """
 from collections.abc import Set
 
-from sqlalchemy import not_, select
+from sqlalchemy import exists, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
+from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal._leaderboard_helpers import LEFT_OUT_OF_RANKING
 from services.portal.achievement_defs import (
@@ -22,7 +23,7 @@ from services.portal.achievement_defs_constants import (
     NEVER_REQUIRED,
     PLACEHOLDER_IDS,
 )
-from services.portal.xp import EARNING_ACCOUNT
+from services.portal.xp import ACTIVITY_XP_ACTIONS, EARNING_ACCOUNT
 
 ULTIMATE = "secret_ultimate_collector"
 
@@ -59,11 +60,13 @@ def threshold_of(trophy, thresholds: dict[str, int]) -> int:
 
 
 async def load_ranked_players(db: AsyncSession) -> frozenset[int]:
-    """Whom the ranking can show. Somebody seen on the media server and never let in, or whose profile
-    is private, earns trophies of their own but gives nobody a rank."""
+    """Whom the ranking shows. Somebody seen on the media server and never let in, whose profile is
+    private, or who never did anything it counts, gives nobody a rank."""
     return frozenset(await db.scalars(
         select(User.id).join(UserProfile, UserProfile.user_id == User.id)
-        .where(EARNING_ACCOUNT, not_(LEFT_OUT_OF_RANKING))
+        .where(EARNING_ACCOUNT, not_(LEFT_OUT_OF_RANKING), exists().where(
+            XpLedger.user_id == User.id, XpLedger.action.in_(ACTIVITY_XP_ACTIONS),
+        ))
     ))
 
 

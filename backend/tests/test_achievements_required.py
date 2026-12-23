@@ -2,10 +2,12 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
+from models.portal.xp_ledger import XpLedger
+from models.user import User
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS, META_TARGET_CATEGORY
 from services.portal.achievements import (
     check_all_achievements,
@@ -80,6 +82,13 @@ async def _hold(db, user, *but: str) -> None:
     await db.commit()
 
 
+async def _played(db, *names: str) -> None:
+    """One film each: what puts somebody in the ranking."""
+    for user_id in list(await db.scalars(select(User.id).where(User.username.in_(names)))):
+        db.add(XpLedger(user_id=user_id, action="watch_movie", reference="item-1", xp=10, created_at=NOW))
+    await db.commit()
+
+
 async def _given(db, user) -> set[str]:
     """By two checks: the last one of all is asked before the Masters."""
     return {unlock["achievement_id"] for _ in range(2) for unlock in await check_all_achievements(db, user.id)}
@@ -107,16 +116,18 @@ async def test_who_plays_alone_needs_nobody_for_the_last_trophies(db_session, mi
 async def test_with_a_second_player_everything_else_is_asked_for(db_session, missing, master, given):
     alice, _ = await make_portal_user(db_session, username="alice")
     await make_portal_user(db_session, username="bob")
+    await _played(db_session, "bob")
     await seed_achievements(db_session)
     await _hold(db_session, alice, ULTIMATE, missing, master)
     assert await _given(db_session, alice) == ({ULTIMATE, master} if given else set())
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bob", ["never let in", "private", "switched off", "shown"])
+@pytest.mark.parametrize("bob", ["never let in", "private", "switched off", "never seen", "shown"])
 async def test_somebody_the_ranking_never_shows_gives_nobody_a_rank(db_session, bob):
-    """Whoever watches on the media server gets an account, waiting for an admin: with no other player the
-    monthly ranking makes no contest, and the hundred percent cannot ask for one."""
+    """Whoever watches on the media server gets an account, waiting for an admin, and the ones let in may
+    never come: with no other player the monthly ranking makes no contest, and the hundred percent cannot
+    ask for one."""
     alice, _ = await make_portal_user(db_session, username="alice")
     await seed_achievements(db_session)
     if bob == "never let in":
@@ -124,6 +135,7 @@ async def test_somebody_the_ranking_never_shows_gives_nobody_a_rank(db_session, 
     else:
         user, profile = await make_portal_user(db_session, username="bob", is_public=bob != "private")
         user.is_active = profile.account_active = bob != "switched off"
+    await _played(db_session, "alice", *([] if bob == "never seen" else ["bob"]))
     await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, "meta_master_ranking")
     alone = bob != "shown"
     assert await load_required_trophies(db_session, alice.id) == required_trophies(alone)
@@ -137,6 +149,7 @@ async def test_hiding_from_the_ranking_brings_nothing(client, db_session):
     """Alice goes private, by the screen of the settings: Bob is still there to rank against."""
     alice, _ = await make_portal_user(db_session, username="alice")
     await make_portal_user(db_session, username="bob")
+    await _played(db_session, "alice", "bob")
     await seed_achievements(db_session)
     await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, *META_TARGET_CATEGORY)
     client.cookies.set(PORTAL_COOKIE, portal_token("alice"))
@@ -156,6 +169,7 @@ async def test_two_players_can_be_asked_for_different_things(db_session):
     nor shown on the list of the other."""
     alice, _ = await make_portal_user(db_session, username="alice")
     bob, _ = await make_portal_user(db_session, username="bob", is_public=False)
+    await _played(db_session, "alice", "bob")
     await seed_achievements(db_session)
     master = "meta_master_community"
     for user in (alice, bob):
@@ -173,6 +187,7 @@ async def test_the_masters_follow_who_plays_here(db_session):
     """Asked again at each check, and shown so before it. An account that earns nothing is no player."""
     alice, _ = await make_portal_user(db_session, username="alice")
     bob, _ = await make_portal_user(db_session, username="bob", emby_user_id=None)
+    await _played(db_session, "bob")
     await seed_achievements(db_session)
     master = "meta_master_community"
 
