@@ -31,6 +31,8 @@ _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
 _ONE_READING = timedelta(minutes=30)
 _ALWAYS = datetime.min.replace(tzinfo=UTC)
+# How long the media server can take to open a file it has just found.
+_TO_OPEN = timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -88,8 +90,10 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
                 values = _values(row.item_id, title, reading, tmdb_id=row.tmdb_id, arrived_at=row.arrived_at)
                 if not values.items() <= (row._asdict() | {"released_at": to_utc(row.released_at)}).items():
                     changed.append(values)
+            elif row.runtime_ticks is None and _just_came(row, reading):
+                unread.append(row.id)
             else:
-                (unread if row.runtime_ticks is None else renumbered).append(row.id)
+                renumbered.append(row.id)
 
     # A file the media server had not opened yet only had the name of its folder: nobody's title.
     await _on_rows(db, unread, delete(_TITLES))
@@ -143,6 +147,13 @@ async def forget_titles(db: AsyncSession, library_ids: Collection[str], reading:
     if reading.counts_after(reading.last):
         await db.execute(_MISS.where(_TITLES.c.library_id.not_in(library_ids)))
     await db.execute(delete(_TITLES).where(_TITLES.c.missed_readings >= SETTLED_READINGS))
+
+
+def _just_came(row: Row, reading: Reading) -> bool:
+    """What has had no length for longer is no file about to be opened, but a link to a video: the
+    media server never gives it one."""
+    came = assume_utc(row.arrived_at)
+    return came is not None and reading.arrival - came < _TO_OPEN
 
 
 def _is_still(row: Row, title: Listed) -> bool:

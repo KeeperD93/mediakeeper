@@ -88,14 +88,31 @@ async def test_an_episode_without_a_number_is_told_by_its_title(db_session):
     assert [(title.name, title.item_id) for title in await titles(db_session)] == [("Bloopers", "s1-1-1"), ("Making of", None)]
 
 
-async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session):
-    server = MediaServer(films=[film(1, Name="test.movie.1.1080p", RunTimeTicks=None)])
-    at = await read(db_session, server)
+@pytest.mark.parametrize("known", [True, False], ids=["library known", "first reading"])
+async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session, known):
+    server = MediaServer(films=[film(2)])
+    at = await read(db_session, server) if known else START
 
-    server.titles["films"] = [film(1)]
+    server.titles["films"].append(film(1, Name="test.movie.1.1080p", RunTimeTicks=None, DateCreated=(at - HOUR).isoformat()))
+    at = await read(db_session, server, at)
+    server.titles["films"][1] = film(1)
     await read(db_session, server, at)
 
-    assert [title.name for title in await titles(db_session)] == ["Test Movie 1"]
+    assert [title.name for title in await titles(db_session)] == ["Test Movie 1", "Test Movie 2"]
+
+
+@pytest.mark.parametrize("since", [None, "2026-05-31T11:00:00Z"])
+async def test_a_title_that_never_has_a_length_is_asked_for_once_its_id_is_given_away(db_session, since):
+    """A link to a video: the media server cannot tell how long it lasts."""
+    server = MediaServer(films=[film(1, RunTimeTicks=None, DateCreated=since), film(2, RunTimeTicks=None, DateCreated=since)])
+    at = await read(db_session, server)
+
+    server.titles["films"] = [film(2, Id="f1", RunTimeTicks=None, DateCreated=since)]  # Installed again.
+    await read(db_session, server, at)
+
+    assert [(title.name, title.item_id) for title in await titles(db_session)] == [
+        ("Test Movie 1", None), ("Test Movie 2", "f2"), ("Test Movie 2", "f1"),
+    ]
 
 
 async def test_a_title_comes_when_it_is_first_seen_and_not_before(db_session):
