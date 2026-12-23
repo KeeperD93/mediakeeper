@@ -27,10 +27,12 @@ from services.portal import emby_link_holders
 from services.portal.admin_users_emby import import_selected_emby_users
 from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.portal.emby_auth import authenticate_emby_user
+from services.portal.gdpr import purge_pending_deletions
 from services.portal.mk_events_room import enter_room
 from services.portal.requests import create_request
 from services.portal.user_import import ensure_user_for_emby_session
 from services.portal.xp import grant_xp, locked_profile
+from tests._gdpr_erased_helpers import gdpr_on
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
 from tests._signin_media_server_helpers import accepted, media_server
@@ -195,6 +197,28 @@ async def test_a_recalculation_that_starts_as_the_links_are_locked_cancels_nobod
             )
 
     assert answer["linked"] == len(aside)
+
+
+async def test_a_purge_erases_in_the_order_of_every_other_writer(db_session, aside):
+    """The table gives the accounts back in the order they asked to be erased."""
+    await gdpr_on(db_session)
+    for member in (aside[3], aside[0]):
+        await db_session.execute(
+            update(User).where(User.id == member.user_id)
+            .values(pending_deletion_at=datetime.now(UTC) - timedelta(hours=1))
+        )
+        await db_session.commit()
+    started = asyncio.Event()
+
+    async def purges():
+        await started.wait()
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+            return await purge_pending_deletions(db)
+
+    async with asyncio.timeout(30):
+        _, purged = await asyncio.gather(_recalculates(db_session, aside, started), purges())
+
+    assert purged == 2
 
 
 @pytest.mark.parametrize(("account", "change"), [
