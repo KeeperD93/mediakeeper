@@ -88,6 +88,7 @@ def _seed_session_with_index(
         completed_at=started + timedelta(minutes=110),
         is_active=False,
         audio_language=audio_language,
+        file_name="Test Movie.mkv",
     ))
     if production_year is not None or original_language is not None:
         db.add(EmbyTmdbIndex(

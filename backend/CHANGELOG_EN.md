@@ -43,6 +43,7 @@ This section intentionally has no date so it is not shown to users.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
+- Portal — language trophies: an earlier play counts when its title has a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.

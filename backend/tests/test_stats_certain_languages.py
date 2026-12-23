@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select, update
 
 from models.playback_stats import PlaybackSession
+from services.portal.achievements import check_all_achievements, seed_achievements
 from services.stats_aggregator import (
     _media_server,
     certain_languages,
@@ -20,6 +21,7 @@ from tests._play_titles_helpers import (
     an_import,
     by_key,
 )
+from tests._portal_profile_helpers import make_portal_user
 from tests._stats_recreated_helpers import _client, _run
 from tests._watch_measurement_helpers import STEP, T0, emby_session, poll, rows
 
@@ -215,6 +217,28 @@ async def test_a_play_the_collector_recorded_is_recognised(db_session):
     await _settle(db_session, a_server([_title(play.item_id, file)]))
 
     assert list((await _verdicts(db_session)).values()) == [True]
+
+
+@pytest.mark.asyncio
+async def test_a_certain_play_counts_for_the_trophies_on_languages(db_session):
+    """Six films, six languages noted: three hold a second track, which may have been the one heard."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    await seed_achievements(db_session)
+    films = [(f"MOVIE-{n}", (code,) if n < 3 else (code, "fre")) for n, code in enumerate(("fre", "eng", "jpn", "ger", "spa", "ita"))]
+    db_session.add_all([
+        _play(item_id, item_id, user_id="emby-alice", user_name="alice", audio_language=languages[0], completed_at=T0)
+        for item_id, languages in films
+    ])
+    await db_session.commit()
+
+    async def unlocked() -> set[str]:
+        return {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, alice.id)}
+
+    assert "globe_trotter_1" not in await unlocked()
+    await _settle(db_session, a_server([_title(item_id, _version(*languages)) for item_id, languages in films]))
+    earned = await unlocked()
+    assert "globe_trotter_1" in earned
+    assert "globe_trotter_2" not in earned  # five languages
 
 
 @pytest.mark.asyncio
