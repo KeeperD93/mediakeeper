@@ -23,6 +23,7 @@ from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.xp_ledger import XpLedger
 from models.user import User
+from services.portal import emby_link_holders
 from services.portal.admin_users_emby import import_selected_emby_users
 from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.portal.emby_auth import authenticate_emby_user
@@ -136,40 +137,64 @@ async def _somebody_waits(db) -> None:
         await db.execute(text("SELECT pg_stat_clear_snapshot()"))  # else one transaction sees one answer
 
 
+async def _recalculates(db_session, members: list[UserProfile], started: asyncio.Event) -> None:
+    """A recalculation holds every profile, in the order of the accounts, until it is done. This
+    one reaches the last once somebody waits for the first."""
+    async with AsyncSession(db_session.bind) as db:
+        await locked_profile(db, members[0].user_id)
+        started.set()
+        await _somebody_waits(db)
+        await locked_profile(db, members[-1].user_id)
+        await db.commit()
+
+
 @pytest.mark.parametrize("change", [
     lambda members: partial(link_emby_accounts, links=[(m.id, f"new-{m.user_id}") for m in reversed(members)]),
     lambda members: partial(link_emby_accounts, links=[(members[0].id, members[3].emby_user_id)]),
     lambda _: sync_emby_links,
 ], ids=["linking several", "taking a link back", "syncing"])
 async def test_links_change_in_the_order_of_every_other_writer(db_session, aside, monkeypatch, change):
-    """The recalculations hold every profile, in the order of the accounts, until they are done:
-    met in another order, each would wait for the other and PostgreSQL would cancel one."""
-    first, last = aside[0], aside[3]
-    await db_session.execute(update(User).where(User.id == last.user_id).values(is_active=False))
+    """Met by a recalculation in another order, each would wait for the other and PostgreSQL
+    would cancel one."""
+    await db_session.execute(update(User).where(User.id == aside[3].user_id).values(is_active=False))
     await db_session.commit()
     monkeypatch.setattr("services.portal.admin_users_links.list_emby_users", AsyncMock(return_value=[
         {"Id": emby_id, "Name": f"name-{emby_id}", "Policy": {"IsDisabled": True}}
         for emby_id in [*(m.emby_user_id for m in aside), *(f"new-{m.user_id}" for m in aside)]
     ]))
-
-    async def recalculates():
-        async with AsyncSession(db_session.bind) as db:
-            await locked_profile(db, first.user_id)
-            started.set()
-            await _somebody_waits(db)
-            await locked_profile(db, last.user_id)
-            await db.commit()
+    started = asyncio.Event()
 
     async def links():
         await started.wait()
         async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
             return await change(aside)(db, admin_user_id=None)
 
-    started = asyncio.Event()
     async with asyncio.timeout(30):
-        _, answer = await asyncio.gather(recalculates(), links())
+        _, answer = await asyncio.gather(_recalculates(db_session, aside, started), links())
 
     assert answer["ok"] is True
+
+
+async def test_a_recalculation_that_starts_as_the_links_are_locked_cancels_nobody(db_session, aside, monkeypatch):
+    """It was not there when the profiles were waited for: they are taken in its order, again."""
+    monkeypatch.setattr("services.portal.admin_users_links.list_emby_users", AsyncMock(return_value=[
+        {"Id": f"new-{m.user_id}", "Name": f"name-{m.user_id}"} for m in aside
+    ]))
+    real, started = emby_link_holders.lock_emby_links, asyncio.Event()
+
+    async def locks(db):
+        tasks.create_task(_recalculates(db_session, aside, started))
+        await started.wait()
+        await real(db)
+
+    monkeypatch.setattr(emby_link_holders, "lock_emby_links", locks)
+    async with asyncio.timeout(30), asyncio.TaskGroup() as tasks:
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+            answer = await link_emby_accounts(
+                db, [(m.id, f"new-{m.user_id}") for m in reversed(aside)], admin_user_id=None,
+            )
+
+    assert answer["linked"] == len(aside)
 
 
 @pytest.mark.parametrize(("account", "change"), [
