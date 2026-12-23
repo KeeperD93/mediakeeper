@@ -192,6 +192,14 @@ def _was_reinstalled(
     return len(known_again) > 1
 
 
+def _belongs_to_another(accounts: list[Account], account: Account, emby_user_id: str) -> bool:
+    """Whether the Emby user of an account nobody enters is the one a member in service comes in
+    as. Copied to it, "not blocked on Emby" would have the end of its access block that member."""
+    return not account.keeps_its_link and any(
+        other.keeps_its_link for other in others_on(accounts, emby_user_id, account)
+    )
+
+
 def _in_doubt(
     accounts: list[Account], account: Account, linked: dict[str, Any], namesake: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
@@ -265,7 +273,7 @@ async def sync_emby_links(
         found = namesakes.get(profile.id)
         namesake, certain = (found.emby_user, found.certain) if found else (None, False)
         if linked:
-            mirrored = mirror(profile, linked)
+            mirrored = {} if _belongs_to_another(accounts, account, linked["Id"]) else mirror(profile, linked)
             counts.update(mirrored)
             counts["updated" if mirrored else "already_linked"] += 1
             if doubtful := _in_doubt(accounts, account, linked, namesake):

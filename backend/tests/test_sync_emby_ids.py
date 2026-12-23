@@ -4,12 +4,13 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal import admin_users_expiration
 from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.portal.gdpr_erased import _identity_keys
 from services.portal.xp import account_earns
@@ -204,6 +205,8 @@ async def test_accounts_that_share_an_emby_user_are_brought_up(db_session, emby)
     ]
     assert _releases(result) == [("alice", ["bob"]), ("bob", ["alice"])]
     assert [(row["shared"], row["preselected"]) for row in result["changes"]] == [(True, False)] * 2
+    # Both come in as that Emby user: whether they are blocked there is copied to both.
+    assert result["disabled_synced"] == 2
     assert (await link_emby_accounts(db_session, [(alice_id, "emby-67890")], admin_user_id=1))["linked"] == 1
     db_session.expire_all()
     assert await _links(db_session) == {"alice": "emby-67890", "bob": None}
@@ -217,6 +220,30 @@ async def test_a_switched_off_twin_is_brought_up_by_the_one_in_service(db_sessio
     emby(ALICE)
 
     assert _releases(await _sync(db_session)) == [("alicia", ["alice"])]
+
+
+@pytest.mark.parametrize(("in_service", "copied"), [(True, False), (False, True)])
+async def test_the_end_of_an_access_never_blocks_the_emby_user_of_a_member_in_service(
+    db_session, emby, monkeypatch, in_service, copied,
+):
+    """Bob's access ended and closed the Emby user he shared, which was opened again for Alice."""
+    blocked = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(admin_users_expiration, "set_emby_user_enabled", blocked)
+    await _member(db_session, "alice", "emby-67890", account_active=in_service, email="alice@example.com")
+    bob = await _member(
+        db_session, "bob", "emby-67890", account_active=False, emby_is_disabled=True,
+        access_end_date=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    await db_session.execute(update(User).where(User.id == bob.user_id).values(is_active=False))
+    await db_session.commit()
+    emby(ALICE)
+
+    await _sync(db_session)
+    await db_session.refresh(bob)
+    assert (bob.emby_is_disabled, bob.email) == ((False, "alice@example.com") if copied else (True, None))
+    await admin_users_expiration.expire_due_users(db_session)
+
+    assert blocked.await_count == int(copied)
 
 
 async def test_a_departure_and_a_newcomer_of_the_same_name_are_not_ticked(db_session, emby):
