@@ -50,6 +50,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Fixed
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
+- Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.

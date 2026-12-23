@@ -50,7 +50,6 @@ def test_the_tracks_the_player_names(audio, subtitle, heard, read):
     ([{"Language": "fre"}, {"Language": "fre", "IsDefault": True}], "fre"),  # certain whichever it is
     ([{"Language": "fre"}, {}], None),
     ([{"DisplayLanguage": "French"}], "French"),
-    ([{"Language": "x" * 80}], "x" * 50),  # what the column holds
     ([], None),
 ])
 def test_a_player_that_names_no_track(tracks, heard):

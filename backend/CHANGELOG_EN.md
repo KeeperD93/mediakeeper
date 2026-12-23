@@ -50,6 +50,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
+- Statistics — an overlong device, title or genre name is shortened.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — an interrupted replacement or move no longer loses a file.

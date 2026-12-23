@@ -1,5 +1,4 @@
 """Which tracks of a file an Emby session is playing, among all those the file holds."""
-from models.playback_stats import LANGUAGE_LENGTH
 
 
 def _tracks(session: dict, kind: str) -> list[dict]:
@@ -37,5 +36,4 @@ def playing_subtitle(session: dict) -> dict:
 
 
 def language_of_track(track: dict) -> str | None:
-    """No longer than the column holds: the media server passes on whatever the file says."""
-    return (track.get("Language") or track.get("DisplayLanguage") or "")[:LANGUAGE_LENGTH] or None
+    return track.get("Language") or track.get("DisplayLanguage") or None
