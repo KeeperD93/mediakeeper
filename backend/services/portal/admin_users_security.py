@@ -132,9 +132,15 @@ async def reset_display_name(
     lock check is skipped (see ``services.portal.display_name_rules``).
     """
     # Locked and read again: of two clicks at once, one tells the member.
-    await db.refresh(profile, attribute_names=["display_name_must_set"], with_for_update=True)
+    await db.refresh(
+        profile, attribute_names=["display_name_must_set", "display_name_changed_at"], with_for_update=True,
+    )
     already_owed = profile.display_name_must_set
     profile.display_name_must_set = True
+    if not already_owed and profile.display_name_changed_at is None:
+        # Given at the creation, never dated: it would read as a name still to confirm,
+        # which an administrator may keep in one click.
+        profile.display_name_changed_at = now_utc()
     db.add(profile)
     await record_audit(
         db,

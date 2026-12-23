@@ -3,6 +3,7 @@ them, their sign-in name: once kept, everybody sees it and nobody else can wear 
 import pytest
 
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.admin_users_security import reset_display_name
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 CHECK_URL = "/api/portal/profiles/me/check-username"
@@ -80,3 +81,24 @@ async def test_a_member_still_cannot_make_their_sign_in_name_public_by_keeping_i
     _sign_in(client, member)
     assert (await _verdict(client, "alice_signin"))["available"] is False
     assert (await client.put(ME_URL, json={"display_name": "alice_signin"})).status_code == 409
+
+
+async def test_a_name_given_at_the_creation_cannot_be_kept_once_reset(client, db_session, admin_user):
+    """« Create an administrator » with a pseudo stores no date: the reset must not read as
+    a name its owner never confirmed, which the portal offers to keep in one click."""
+    olivia, profile = await make_portal_user(db_session, username="olivia", display_name="Chief", role="admin")
+    await reset_display_name(db_session, profile, admin_user_id=admin_user.id)
+
+    _sign_in(client, olivia)
+    assert (await client.get(ME_URL)).json()["display_name_changed_at"] is not None  # The window says « reset ».
+    assert (await _verdict(client, "Chief"))["reason"] == "previous"
+    assert (await client.put(ME_URL, json={"display_name": "Chief"})).status_code == 409
+
+
+async def test_resetting_a_name_never_confirmed_leaves_the_account_new(client, db_session, admin_user):
+    olivia, profile = await make_portal_user(db_session, username="olivia", role="admin", must_set=True)
+    await reset_display_name(db_session, profile, admin_user_id=admin_user.id)
+
+    _sign_in(client, olivia)
+    assert (await client.get(ME_URL)).json()["display_name_changed_at"] is None
+    assert (await _verdict(client, "olivia"))["reason"] == "free"
