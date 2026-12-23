@@ -1,0 +1,55 @@
+/** The calendar of the portal: which events it still lists. */
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { ref } from 'vue'
+import i18n from '@/i18n'
+import CalendarButton from '@/components/portal/CalendarButton.vue'
+
+vi.mock('@/composables/portal/usePortalAuth', async () => {
+  const { ref } = await import('vue')
+  return { usePortalAuth: () => ({ profile: ref({ user_id: 99, id: 99 }) }) }
+})
+const mockEvents = ref([])
+vi.mock('@/composables/portal/useRooms', () => ({
+  useRooms: () => ({ events: mockEvents, loading: ref(false), fetchAll: vi.fn() }),
+}))
+
+const HOUR_MS = 3_600_000
+const evening = (id, title, startedHoursAgo, more = {}) => ({
+  id,
+  title,
+  kind: 'private',
+  status: 'scheduled',
+  is_terminated: false,
+  scheduled_at: new Date(Date.now() - startedHoursAgo * HOUR_MS).toISOString(),
+  tmdb_ids: [{}, {}, {}],
+  invitations: [{ user_id: 99, status: 'accepted' }],
+  ...more,
+})
+
+describe('CalendarButton', () => {
+  afterEach(() => (document.body.innerHTML = ''))
+
+  it('keeps an evening as long as its room is open, and drops one that is over', async () => {
+    mockEvents.value = [
+      evening(1, 'Tomorrow', -24),
+      evening(2, 'Marathon under way', 10),
+      evening(3, 'Over since noon', 30, { is_terminated: true }),
+      evening(4, 'Called off', -2, { status: 'cancelled', is_terminated: true }),
+    ]
+    const wrapper = mount(CalendarButton, {
+      attachTo: document.body,
+      global: { plugins: [i18n], stubs: { EventDetailModal: true, EventCreateModal: true } },
+    })
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    const text = document.body.textContent
+    expect(text.indexOf('Marathon under way')).toBeGreaterThan(-1)
+    expect(text.indexOf('Tomorrow')).toBeGreaterThan(text.indexOf('Marathon under way'))
+    expect(text).not.toContain('Over since noon')
+    expect(text).not.toContain('Called off')
+    wrapper.unmount()
+  })
+})

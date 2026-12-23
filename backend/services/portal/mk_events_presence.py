@@ -101,7 +101,7 @@ async def leave_room(
 
 
 async def advance_self_step(
-    db: AsyncSession, event_id: int, user_id: int,
+    db: AsyncSession, event_id: int, user_id: int, from_step: int | None = None,
 ) -> dict:
     """Bump the viewer's own ``user_step`` and re-sync the event-wide max.
 
@@ -111,12 +111,19 @@ async def advance_self_step(
     (``max(user_step)`` across accepted, seated invitations) so the
     group-wide signals (e.g. the "Marathon · film X/Y" header) reflect
     the leader's progress.
+
+    ``from_step``: the film the page shows. Asked twice from the same one (a second
+    click, a first answer lost on the way), it moves on once and says where they are.
     """
     event, inv = await _locked_membership(db, event_id, user_id)
     items = list(event.tmdb_ids or [])
     if len(items) <= 1:
         await db.rollback()
         raise PresenceError(400, "not_a_marathon")
+    if from_step is not None and from_step != inv.user_step:
+        already = {"ok": True, "user_step": inv.user_step, "current_step": event.current_step}
+        await db.rollback()
+        return already
     if inv.user_step >= len(items) - 1:
         await db.rollback()
         raise PresenceError(400, "already_last")

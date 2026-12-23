@@ -40,4 +40,14 @@ export const EVENT_ERROR = Object.freeze({
   ROOM_NOT_OPEN: 'room_not_open',
 } as const)
 
+/**
+ * Who gets one of these while seated is shown out. Not `event_ended`: the time limit of
+ * an event may fall in the middle of a marathon, and nobody is put out of that.
+ */
+export const SHOWN_OUT_ERRORS: readonly string[] = Object.freeze([
+  EVENT_ERROR.CANCELLED,
+  EVENT_ERROR.NOT_MEMBER,
+  EVENT_ERROR.REMOVED,
+])
+
 export type EventError = (typeof EVENT_ERROR)[keyof typeof EVENT_ERROR]

@@ -1,5 +1,5 @@
 """Event CRUD — create, update, cancel, list, get one."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,9 @@ from services.portal.mk_events_utils import (
     _user_label, _serialize_event, is_invitable,
 )
 from services.settings import get_portal_default_language
+
+# Far enough for any plan. A date without a limit sets every screen that lists it astray.
+MAX_AHEAD = timedelta(days=2 * 365)
 
 
 async def create_event(
@@ -58,6 +61,8 @@ async def create_event(
         return {"error": "no_media"}
     if scheduled_at <= datetime.now(timezone.utc):
         return {"error": "scheduled_in_past"}
+    if scheduled_at > datetime.now(timezone.utc) + MAX_AHEAD:
+        return {"error": "scheduled_too_far"}
 
     min_cap, max_cap = await get_event_capacity_bounds(db)
     if max_participants is None:
@@ -161,6 +166,8 @@ async def update_event(
     if scheduled_at is not None:
         if scheduled_at <= datetime.now(timezone.utc):
             return {"error": "scheduled_in_past"}
+        if scheduled_at > datetime.now(timezone.utc) + MAX_AHEAD:
+            return {"error": "scheduled_too_far"}
         event.scheduled_at = scheduled_at
     if comment is not None:
         event.comment = comment.strip() or None
