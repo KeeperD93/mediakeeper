@@ -155,8 +155,11 @@ it needs loaded:
 ```
 
 `title_field` is what the rule reads of a title: no date is given after a
-film for which it is not known. What else may have been lost since a play,
-whatever the rule, is looked for in `_doubts.py`.
+film for which it is not known. A rule that reads `Player.every_play`, where
+the titles the admin left out of the statistics still are, also says
+`every_play=True`: a doubt on one of them only touches the rules that count
+them. What else may have been lost since a play, whatever the rule, is
+looked for in `_doubts.py`.
 
 Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test
