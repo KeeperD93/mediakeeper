@@ -148,6 +148,27 @@ async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_ses
     }
 
 
+@pytest.mark.parametrize(("change", "is_new"), [
+    # Two countries, two series of one name: neither the place nor a length that coincides is proof.
+    ({"Name": "Another Story"}, True),
+    ({"Name": "Episode 1", "RunTimeTicks": 9 * SECOND}, True),
+    # The library made again, with a better copy or before its titles are known.
+    ({"RunTimeTicks": 9 * SECOND}, False),
+    ({"Name": "Episode 1"}, False),
+    # A file replaced in its own series, which is given its title at last.
+    ({"SeriesId": "s1", "Name": "Another Story", "RunTimeTicks": 9 * SECOND}, False),
+])
+async def test_an_episode_whose_place_is_taken_is_new_unless_its_series_is_the_same(db_session, change, is_new):
+    server = MediaServer(series=[episode(1)])
+    at = await read(db_session, server)
+
+    server.titles["series"].append(episode(1, series="s9", SeriesName="Test Series S1", **change))
+    await read(db_session, server, at)
+
+    [title] = await titles(db_session, item_id="s9-1-1")
+    assert to_utc(title.arrived_at) == (at if is_new else None)
+
+
 async def test_an_episode_read_with_a_clock_years_behind_did_not_come_then(db_session):
     server = MediaServer(series=[episode(1)])
     await read(db_session, server)

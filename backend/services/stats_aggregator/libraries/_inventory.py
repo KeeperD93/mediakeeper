@@ -4,9 +4,10 @@ Writing a title that is there is safe whatever the reading missed: it only asks 
 wants the whole library. Taking one away is not: a disk that comes unplugged empties a library, and
 the media server goes on answering for it. A title leaves once enough complete readings missed it.
 """
-from collections.abc import Collection, Iterable, Mapping
+from collections import defaultdict
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import batched
 from typing import cast
 
@@ -19,7 +20,7 @@ from core.datetimes import assume_utc, to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from services.title_evidence import Clues, plain, same_runtime
+from services.title_evidence import Clues, plain, same_episode, same_runtime
 
 from ._listing import EPISODE, Listed, Listing
 
@@ -29,6 +30,7 @@ _AT_ONCE = 2000
 _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
 _ONE_READING = timedelta(minutes=30)
+_ALWAYS = datetime.min.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -95,9 +97,9 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     await _on_rows(db, renumbered, update(_TITLES).values(item_id=None))
     # What a library holds when it is first read did not just come, as far as anybody knows.
     came_at = reading.arrival if library.listed_at else None
-    arrivals = await _arrivals(db, new.values())
+    known_since = await _known_since(db, new)
     for item_id, title in new.items():
-        arrived_at = arrivals.get(_place(title), came_at) if title.item_type == EPISODE else None
+        arrived_at = known_since.get(item_id, came_at) if title.item_type == EPISODE else None
         changed.append(_values(item_id, title, reading, arrived_at=arrived_at))
 
     upsert = insert_into(db, _TITLES)
@@ -154,9 +156,24 @@ def _place(title: Row | Listed) -> tuple:
     return title.series_key, *numbers, plain(title.name) if None in numbers else None
 
 
-async def _arrivals(db: AsyncSession, new: Iterable[Listed]) -> dict[tuple, datetime | None]:
-    """When the places already taken in the series of these episodes were: a file replaced by a
-    better copy, or a library made again, brings nothing new. Empty for one that always was."""
-    series = {title.series_key for title in new if title.series_key}
-    rows = await db.execute(select(_TITLES).where(_TITLES.c.series_key.in_(series))) if series else ()
-    return {_place(row): to_utc(row.arrived_at) for row in rows}
+async def _known_since(db: AsyncSession, new: Mapping[str, Listed]) -> dict[str, datetime | None]:
+    """When the episodes that bring nothing new came: a file replaced by a better copy, a library
+    made again. Empty for one that always was here."""
+    series = {title.series_key for title in new.values() if title.series_key}
+    held = defaultdict(list)
+    for row in await db.execute(select(_TITLES).where(_TITLES.c.series_key.in_(series))) if series else ():
+        held[_place(row)].append(row)
+    since = {}
+    for item_id, title in new.items():
+        days = [to_utc(row.arrived_at) for row in held.get(_place(title), ()) if _is_of_that_series(row, title)]
+        if days:
+            since[item_id] = min(days, key=lambda day: day or _ALWAYS)
+    return since
+
+
+def _is_of_that_series(row: Row, title: Listed) -> bool:
+    """Two series can bear one name. A file replaced stays in its own, whose id changes when the
+    library is made again: its episodes then tell."""
+    return row.series_id == title.series_id or same_episode(
+        Clues.of([row.name], [row.runtime_ticks]), Clues.of([title.name], [title.runtime_ticks]),
+    )
