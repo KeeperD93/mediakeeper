@@ -73,7 +73,7 @@ def test_the_example_and_the_server_name_the_same_variables():
 
 
 @pytest.mark.parametrize(("given", "language"), [
-    ("en", "en"), ("EN", "en"), (" en-US ", "en"), ("", "fr"), ("english", "fr"), (None, "fr"),
+    ("en", "en"), ("EN", "en"), (" en-US ", "en"), ('"en"', "en"), ("", "fr"), ("english", "fr"), (None, "fr"),
 ])
 def test_the_default_language_is_understood_however_it_is_written(monkeypatch, given, language):
     if given is None:
