@@ -58,15 +58,19 @@ async def _on_database(async_url: str, step: Callable[[Connection], Any]) -> Any
 
 def _upgrade_filled(cfg: Config, async_url: str, published: str) -> list[str]:
     """Upgrade a database filled at the ``published`` revision, and return what it lost."""
-    # Imported here: the tests are not in the image, unlike this folder.
-    from tests._filled_database import fill, losses, snapshot
+    # Imported here: the tests are not in the image, unlike this folder. The models fill
+    # "Base.metadata" once env.py loads them, for the first migration.
+    from models.base import Base
+    from tests._filled_database import fill, fill_what_rests, losses, snapshot
 
     everything = partial(snapshot, every_column=True)
     command.upgrade(cfg, published)
     asyncio.run(_on_database(async_url, fill))
+    asyncio.run(_on_database(async_url, partial(fill_what_rests, models=Base.metadata)))
     before = asyncio.run(_on_database(async_url, everything))
     command.upgrade(cfg, "head")
-    return losses(before, asyncio.run(_on_database(async_url, everything)))
+    # No server ran: whatever changed is the work of a migration.
+    return losses(before, asyncio.run(_on_database(async_url, everything)), free={"alembic_version"})
 
 
 def main(published: str | None = None) -> int:

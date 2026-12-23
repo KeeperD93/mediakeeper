@@ -17,7 +17,7 @@ import sys
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
-from sqlalchemy import Connection, Integer, MetaData, Table, insert, select, text
+from sqlalchemy import JSON, Column, Connection, Integer, MetaData, Table, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
 NOW = datetime.now(UTC)
@@ -239,7 +239,8 @@ ROWS: dict[str, list[dict]] = {
     "adult_mark_reports": [{"mark_id": 101, "user_id": 101, "created_at": ago(9)}],
 }
 
-# Written by the server from its own code, and free to change with it.
+# Written by a server as it starts, from its own code but for the pace an administrator gives a
+# task: free to change where one runs, which it does not between two migrations.
 CATALOGUES = {"alembic_version", "achievements", "scheduler_tasks"}
 
 # What the migrations change on purpose in the rows above: the new value of each one, by its id.
@@ -296,6 +297,48 @@ def fill(connection: Connection) -> None:
             connection.execute(text(f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), (SELECT max(id) FROM {name}))"))
 
 
+# What a column at rest is given, by the type of its values: the first one that is not its default.
+OTHERS = {
+    bool: (True, False), int: (1, 2), float: (1.5, 2.5), str: ("1", "2"),
+    datetime: (ago(3),), date: (date(2026, 1, 1),), time: (time(5), time(6)),
+}
+
+
+def _default(column: Column | None) -> str:
+    given = None if column is None else column.default or column.server_default
+    return str(getattr(given, "arg", None)).lower()
+
+
+def _other(connection: Connection, column: Column, default: str) -> object:
+    if column.foreign_keys:
+        [key, *_] = column.foreign_keys
+        return connection.scalar(select(func.min(key.column)))
+    if isinstance(column.type, JSON):
+        return [1]
+    return next(value for value in OTHERS[column.type.python_type] if str(value).lower() != default)
+
+
+def fill_what_rests(connection: Connection, models: MetaData) -> list[str]:
+    """Give the first row of each table a value in the columns that all of them leave empty or
+    at their default: a migration that empties one, or puts its default back, would go unseen.
+    A server would not know what to do with these values. A migration that cannot read one
+    needs a value of its own in ``ROWS``."""
+    filled = []
+    for name, table in _tables(connection).items():
+        known = models.tables[name].c if name in models.tables else {}
+        key = table.primary_key.columns[0]
+        rows = connection.execute(select(table).order_by(key)).mappings().all()
+        values = {}
+        for column in table.c if rows else ():
+            default = _default(known.get(column.name))
+            if not column.primary_key and {str(row[column.name]).lower() for row in rows} <= {"none", default}:
+                values[column.name] = _other(connection, column, default)
+        if values:
+            connection.execute(update(table).where(key == rows[0][key.name]).values(values))
+            filled += [f"{name}.{column}" for column in values]
+    return filled
+
+
 def snapshot(connection: Connection, *, every_column: bool = False) -> dict[str, dict[str, dict[str, str]]]:
     """The values to keep of every row, by table, key and column."""
     found = {}
@@ -306,11 +349,11 @@ def snapshot(connection: Connection, *, every_column: bool = False) -> dict[str,
     return found
 
 
-def losses(before: dict, after: dict) -> list[str]:
+def losses(before: dict, after: dict, *, free: set[str] = CATALOGUES) -> list[str]:
     """What an update should have kept: rows, and their values but for ``ON_PURPOSE``. New rows
-    and new columns are fine."""
+    and new columns are fine, and so is whatever happens to the ``free`` tables."""
     found = []
-    for name in sorted(before.keys() - CATALOGUES):
+    for name in sorted(before.keys() - free):
         rows = after.get(name, {})
         gone = [key for key in before[name] if key not in rows]
         found += [f"{name}: {len(gone)} rows gone, {gone[:5]}"] if gone else []

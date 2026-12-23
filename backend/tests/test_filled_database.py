@@ -7,12 +7,13 @@ import sys
 from functools import partial
 from pathlib import Path
 
+import pytest
 from sqlalchemy import text
 
 from models.base import Base
 from models.portal.social import VALID_PRIVACY
 from services.portal.achievements import check_all_achievements, seed_achievements
-from tests._filled_database import ON_PURPOSE, ROWS, fill, losses, snapshot
+from tests._filled_database import ON_PURPOSE, ROWS, fill, fill_what_rests, losses, snapshot
 
 
 def test_the_replay_asks_nobody_for_a_signing_key():
@@ -90,3 +91,31 @@ async def test_a_migration_that_changes_a_value_is_seen_in_any_column(db_session
     ]
     found = await seen_after("ALTER TABLE settings DROP COLUMN value")
     assert "settings.value: 1 rows changed, {'1': 'no such column any more'}" in found
+
+
+@pytest.mark.parametrize("statement", [
+    "DELETE FROM scheduler_tasks",
+    "UPDATE scheduler_tasks SET enabled = true",
+    "UPDATE user_profiles SET admin_notes = NULL",
+    "UPDATE user_profiles SET is_public = true",
+    "UPDATE user_lists SET is_deleted = false",
+    "UPDATE media_requests SET approved_by = NULL",
+    "UPDATE tickets SET status = 'open'",
+    "UPDATE mk_notifications SET read = false",
+])
+async def test_a_migration_that_puts_a_default_back_is_seen(db_session, statement):
+    """Few accounts have more than the default there: the rows written by hand all have it."""
+    connection = await db_session.connection()
+    await connection.run_sync(fill)
+    await connection.run_sync(fill_what_rests, Base.metadata)
+    everything = partial(snapshot, every_column=True)
+    before = await connection.run_sync(everything)
+    await connection.execute(text(statement))
+    assert len(losses(before, await connection.run_sync(everything), free={"alembic_version"})) == 1
+
+
+async def test_no_column_rests_once_filled(db_session):
+    connection = await db_session.connection()
+    await connection.run_sync(fill)
+    assert await connection.run_sync(fill_what_rests, Base.metadata) != []
+    assert await connection.run_sync(fill_what_rests, Base.metadata) == []
