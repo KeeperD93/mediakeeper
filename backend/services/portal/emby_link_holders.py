@@ -11,7 +11,7 @@ from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
-from services.emby.users import email_from_emby_user, emby_avatar_url
+from services.emby.users import email_from_emby_user, emby_avatar_url, is_emby_avatar
 from services.portal.account_state import (
     administers,
     in_service,
@@ -100,7 +100,8 @@ def is_disabled(emby_user: dict[str, Any]) -> bool:
 
 def mirror(profile: UserProfile, emby_user: dict[str, Any]) -> Counter:
     """Bring the account in line with the media-server user who opens it: where it comes from,
-    whether they are blocked there, and their email when it has none. Counts what changed."""
+    whether they are blocked there, their email when it has none, and their picture where an
+    older version left that of a former link. Counts what changed."""
     changed = Counter()
     if profile.source != SOURCE_EMBY:
         profile.source = SOURCE_EMBY
@@ -111,6 +112,10 @@ def mirror(profile: UserProfile, emby_user: dict[str, Any]) -> Counter:
     if not profile.email and (email := email_from_emby_user(emby_user)):
         profile.email = email
         changed["emails_synced"] += 1
+    picture = emby_avatar_url(emby_user["Id"])
+    if is_emby_avatar(profile.avatar_url) and profile.avatar_url != picture:
+        profile.avatar_url = picture
+        changed["pictures"] += 1
     return changed
 
 

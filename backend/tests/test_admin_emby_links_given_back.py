@@ -9,11 +9,16 @@ from constants.notifications import NOTIF_NEW_DEVICE, NOTIF_SIGN_IN_REFUSED
 from models.portal.account_sign_in import AccountSignIn
 from services.portal import daily_digest_cache
 from services.portal.account_notifications import tell_of_refused_tries
-from services.portal.admin_users_links import link_emby_accounts
+from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.portal.gdpr import _collect_full_user_data
 from tests._admin_emby_links_helpers import emby_users, profile_of  # noqa: F401 -- fixture
 from tests._detached_notices_helpers import let_them_run, settle, told
-from tests._signin_media_server_helpers import accepted, add_member, media_server, sign_in
+from tests._signin_media_server_helpers import (
+    accepted,
+    add_member,
+    media_server,
+    sign_in,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -130,11 +135,23 @@ async def test_an_administrator_signed_in_by_their_own_password_keeps_the_trace_
     assert (profile.last_login_ip, profile.last_login_user_agent) == ("198.51.100.1", COMPUTER)
 
 
-async def test_the_picture_of_a_former_link_leaves_the_podiums_at_once(db_session):
-    """The summary of the day is kept an hour, with the picture of the members it ranks."""
-    alice, bob = await add_member(db_session, "alice"), await add_member(db_session, "bob", emby_id="emby-id-a")
-    daily_digest_cache.put(alice.id, "2026-12-23", "fr", {"podium": [ALICE_PICTURE]})
+async def test_linking_again_an_account_that_kept_the_picture_of_a_former_link_gives_it_theirs(db_session):
+    bob = await add_member(db_session, "bob", avatar_url=ALICE_PICTURE)
 
-    await _link(db_session, alice, "emby-id-a", taken_from=[bob])
+    await _link(db_session, bob, "emby-id-b")
+
+    assert (await profile_of(db_session, bob)).avatar_url == BOB_PICTURE
+
+
+@pytest.mark.parametrize("synced", [True, False], ids=["syncing", "linking"])
+async def test_the_picture_of_a_former_link_leaves_the_podiums_at_once(db_session, synced):
+    """The summary of the day is kept an hour, with the picture of the members it ranks."""
+    alice = await add_member(db_session, "alice", emby_id="emby-id-a", avatar_url=BOB_PICTURE)
+    daily_digest_cache.put(alice.id, "2026-12-23", "fr", {"podium": [BOB_PICTURE]})
+
+    if synced:
+        await sync_emby_links(db_session, admin_user_id=None)
+    else:
+        await _link(db_session, alice, "emby-id-a")
 
     assert daily_digest_cache.get(alice.id, "2026-12-23", "fr") is None

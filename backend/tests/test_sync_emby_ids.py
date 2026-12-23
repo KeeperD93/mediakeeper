@@ -289,6 +289,21 @@ async def test_a_member_renamed_on_emby_keeps_their_link_in_line(db_session, emb
     assert (await _sync(db_session))["already_linked"] == 1
 
 
+@pytest.mark.parametrize(("picture", "shown"), [
+    ("/api/emby/user-image/emby-gone", "/api/emby/user-image/emby-67890"), ("/chosen.png", "/chosen.png"), (None, None),
+])
+async def test_the_picture_of_a_former_link_gives_way_to_the_member_s(db_session, emby, picture, shown):
+    """An earlier sync changed the link alone."""
+    alice = await _member(db_session, "alice", "emby-67890", avatar_url=picture)
+    emby(ALICE)
+
+    await _sync(db_session)
+
+    await db_session.refresh(alice)
+    assert alice.avatar_url == shown
+    assert (await _sync(db_session))["already_linked"] == 1
+
+
 async def test_nothing_is_copied_from_a_namesake_the_account_is_not_linked_to(db_session, emby):
     alice = await _member(db_session, "alice", "emby-own")
     emby({"Id": "emby-own", "Name": "Alicia", "Policy": {"IsDisabled": False}}, {**ALICE, "Policy": {"IsDisabled": True}})

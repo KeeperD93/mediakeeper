@@ -17,10 +17,18 @@ from .config import _get_emby_config
 logger = logging.getLogger("mediakeeper.emby.users")
 
 
+_AVATAR_PATH = "/api/emby/user-image/"
+
+
 def emby_avatar_url(emby_user_id: str | None) -> str | None:
     """Where the app serves the picture of an Emby user (``core_routes``), which answers
     204 when there is none: harmless for an account without one."""
-    return f"/api/emby/user-image/{emby_user_id}" if emby_user_id else None
+    return f"{_AVATAR_PATH}{emby_user_id}" if emby_user_id else None
+
+
+def is_emby_avatar(avatar_url: str | None) -> bool:
+    """Whether this picture is an Emby user's, whoever they are."""
+    return bool(avatar_url) and avatar_url.startswith(_AVATAR_PATH)
 
 
 def _looks_like_email(value: str) -> bool:

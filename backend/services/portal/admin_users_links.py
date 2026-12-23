@@ -287,6 +287,7 @@ async def sync_emby_links(
         else:
             changes.append(_to_settle(accounts, account, emby_user, None, reinstalled and certain))
     await db.commit()
+    daily_digest_cache.clear_cache()  # the podiums show the pictures
     return {
         "ok": True,
         **{key: counts[key] for key in ("updated", "already_linked", "unmatched", "disabled_synced", "emails_synced")},
