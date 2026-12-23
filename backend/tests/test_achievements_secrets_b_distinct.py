@@ -43,5 +43,5 @@ async def test_the_cross_player_checks_run_without_the_distinct_warning(db_sessi
             warnings.filterwarnings("error", message=UNARY_DISTINCT, category=SAWarning)
             unlocks = await check_all_achievements(session, alice.id)
 
-    assert "check pass failed" not in caplog.text
+    assert "rule failed" not in caplog.text
     assert "secret_sync" in {u["achievement_id"] for u in unlocks}

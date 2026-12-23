@@ -183,6 +183,11 @@ def test_nothing_says_which_libraries_there_were():
     assert explorer.steps == (None,)
 
 
+def test_each_year_of_membership_is_dated_by_its_anniversary():
+    member = player_of([], joined_at=NOON, now=NOON + DAY * 800)
+    assert RULES["member_years"].read(member).steps == [NOON + DAY * 365, NOON + DAY * 730]
+
+
 @pytest.mark.asyncio
 async def test_a_level_is_dated_by_the_gain_that_reached_it(db_session):
     alice, _ = await make_portal_user(db_session, username="alice")
@@ -323,3 +328,6 @@ async def test_a_list_its_log_does_not_explain_is_not_dated(db_session, trouble)
         await db_session.execute(update(UserList).values(privacy=PRIVACY_PUBLIC_READONLY))
     await db_session.commit()
     assert (await _read(db_session, alice.id, "lists_public_created")).steps == [None]
+    # One the log explains is no better: it says when it was shared, not that it was the first.
+    await create_list(db_session, alice.id, {"name": "Another List", "privacy": PRIVACY_PUBLIC_READONLY})
+    assert (await _read(db_session, alice.id, "lists_public_created")).steps == [None, None]

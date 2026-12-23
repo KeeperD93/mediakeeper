@@ -13,13 +13,15 @@ from services.portal.achievements import check_all_achievements, seed_achievemen
 from services.portal.trophy_rules import (
     RULES,
     Need,
+    Others,
+    Play,
     Player,
     Progress,
     load_player,
     rule_key,
 )
 from services.portal.trophy_rules._counters import COUNTERS
-from services.portal.trophy_rules._player import Title
+from services.portal.trophy_rules._player import OtherPlay, Title
 from services.settings import set_setting
 from tests._trophy_account_helpers import make_accounts
 from tests._trophy_history_helpers import EXCLUDED, make_history
@@ -78,6 +80,53 @@ def test_a_tier_a_past_run_reached_stays_earned():
     assert (progress.value, progress.toward(5), progress.toward(6)) == (1, 5, 1)
     assert progress.reached(3) == run[2]
     assert progress.reached(6) is None
+
+
+def test_one_ordinary_film_gives_next_to_nothing():
+    """The players of the reference do so much that they hold the easy trophies whatever these ask."""
+    film = a_play(NOON, ended_at=NOON + timedelta(hours=2), counted_seconds=7200, audio_language="fre")
+    player = player_of(
+        [film], libraries={"movies", "shows"}, counters=dict.fromkeys(COUNTERS, ()),
+        titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
+        others=Others([OtherPlay("emby-bob", "bob", "item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
+    )
+    assert {key: value for key, rule in RULES.items() if (value := rule.read(player).value)} == {
+        "watch_movies": 1, "audio_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
+    }
+
+
+def _every(gap: timedelta, count: int, **fields) -> list[Play]:
+    """As many films, each started ``gap`` after the one before."""
+    return [a_play(NOON + gap * n, **{"item_id": f"item-{n}", **fields}) for n in range(count)]
+
+
+def _season(*episodes: int, gap: timedelta = timedelta(hours=12)) -> list[Play]:
+    return [
+        play._replace(item_type="Episode", series_name="Test Series", season_number=1, episode_number=number)
+        for number, play in zip(episodes, _every(gap, len(episodes)), strict=True)
+    ]
+
+
+def _heard(*items: str) -> list[Play]:
+    return [a_play(NOON, item_id=item, audio_language=language) for item, language in zip(items, ("fre", "eng"), strict=True)]
+
+
+@pytest.mark.parametrize(("key", "enough", "one_short"), [
+    ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=179), 2, item_id="item-1")),
+    ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=180), 2)),
+    ("secret_bilingual", _heard("item-1", "item-1"), _heard("item-1", "item-2")),
+    ("library_explorer", [a_play(NOON, library_name=name) for name in ("Movies", "Shows")], [a_play(NOON), a_play(NOON)]),
+    ("secret_zapper", _every(timedelta(minutes=7.5), 5), _every(timedelta(minutes=7.6), 5)),
+    ("genre_master", _every(timedelta(hours=1), 100, genres="Drama"), _every(timedelta(hours=1), 99, genres="Drama")),
+    ("season_binge", _season(1, 2, 3), _season(1, 2, 3, gap=timedelta(hours=12.1))),
+    ("season_binge", _season(1, 2, 3), _season(2, 3, 4)),  # from the first episode on
+    ("season_binge", _season(1, 2, 3), _season(0, 2, 3)),  # which a special is not
+    ("season_binge", _season(1, 2, 3), _season(1, 2, 4)),  # and none left out
+])
+def test_a_trophy_asks_for_just_that_much(key, enough, one_short):
+    assert [
+        RULES[key].read(player_of(plays, libraries={"movies", "shows"})).value for plays in (enough, one_short)
+    ] == [1, 0]
 
 
 @pytest.mark.asyncio

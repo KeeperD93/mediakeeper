@@ -32,19 +32,23 @@ async def test_every_episode_learns_its_series_and_its_completion_follows(db_ses
         *plays, an_episode("again", "EP-0"), an_episode("film", "MOVIE-1", item_type="Movie", series_name=None),
     ])
     await db_session.flush()
-    db_session.add(PlaybackCompletion(
-        session_id=plays[0].id, user_id="u1", user_name="Alice", item_id="EP-0", item_type="Episode",
+    db_session.add_all([PlaybackCompletion(
+        session_id=play.id, user_id="u1", user_name="Alice", item_id=play.item_id, item_type="Episode",
         item_name="An episode", runtime_seconds=1200, watched_seconds=1200, completed_at=T0,
-    ))
+    ) for play in plays[:2]])
     await db_session.commit()
-    server = a_server([{"Id": play.item_id, **EPISODE} for play in plays])
+    # The second one is of a series of the same name.
+    held = {play.item_id: {"Id": play.item_id, **EPISODE} for play in plays}
+    held["EP-1"]["SeriesId"] = "SERIES-2"
+    server = a_server(held.values())
 
     result = await repair(db_session, server)
 
     assert result == {"missing": len(plays), "asked": len(plays), "series": len(plays), "lengths": 0, "calls": 2}
     stored = await by_key(db_session, PlaybackSession.series_id)
-    assert stored.pop("film") is None and set(stored.values()) == {"SERIES-1"}
-    assert await db_session.scalar(select(PlaybackCompletion.series_id)) == "SERIES-1"
+    assert stored.pop("film") is None and stored.pop("k1") == "SERIES-2" and set(stored.values()) == {"SERIES-1"}
+    completed = await db_session.execute(select(PlaybackCompletion.item_id, PlaybackCompletion.series_id))
+    assert dict(completed.all()) == {"EP-0": "SERIES-1", "EP-1": "SERIES-2"}
     # Nothing is left to ask about.
     assert await repair(db_session, server) == {"missing": 0, "asked": 0, "series": 0, "lengths": 0, "calls": 0}
 
