@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from services.stats_aggregator import play_titles, repair_play_titles
+from services.stats_aggregator import _media_server, play_titles, repair_play_titles
 
 EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "k"}
 TICK = 10_000_000
@@ -63,7 +63,7 @@ def a_known_film(item_id: str, name: str = "An episode", tmdb_id: int = 1, **fie
 
 async def repair(db, server) -> dict:
     with patch.object(play_titles, "get_active_media_source", AsyncMock(return_value=EMBY)), \
-         patch.object(play_titles, "get_internal_client", return_value=server):
+         patch.object(_media_server, "get_internal_client", return_value=server):
         return await repair_play_titles(db)
 
 
