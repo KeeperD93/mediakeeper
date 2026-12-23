@@ -65,6 +65,8 @@ This section intentionally has no date so it is not shown to users.
 - "The Ghost" and "The Loner" trophies — nobody else may be watching; Christmas Eve counts too.
 - "In Sync" trophy — at least 5 minutes of the same title at the same time.
 - "Double Feature" trophy — both movies watched to the end.
+- "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
+- "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; those already earned stay.
 - "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
 - "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.

@@ -190,7 +190,7 @@ async def _champion_account(db, user_id: int, guest_id: int) -> None:
     await insert_rows(db, MediaRequest, [
         {"user_id": user_id, "tmdb_id": 10_000 + n, "media_type": "movie", "title": "Test Movie",
          "status": REQUEST_AVAILABLE, "created_at": FIRST_DAY + timedelta(days=n)}
-        for n in range(150)
+        for n in range(500)
     ])
     await insert_rows(db, ChatMessage, [
         {"room_id": 1, "user_id": user_id, "content": "Hello", "created_at": FIRST_DAY + timedelta(hours=n)}

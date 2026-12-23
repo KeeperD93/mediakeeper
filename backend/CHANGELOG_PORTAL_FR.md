@@ -67,6 +67,8 @@ utilisateurs.
 - Trophées « Le Fantôme » et « Le Solitaire » — personne d'autre ne doit regarder ; Noël compte aussi.
 - Trophée « Le Synchronisé » — au moins 5 minutes du même titre en même temps.
 - Trophée « Doublé » — les deux films vus en entier.
+- Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
+- Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; ceux déjà gagnés restent.
 - Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
 - Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
