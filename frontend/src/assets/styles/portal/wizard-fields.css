@@ -83,6 +83,11 @@
 .wz-msg--info {
   color: var(--portal-accent-light);
 }
+/* A line of its own under the verdict. */
+.wz-msg-warn {
+  flex-basis: 100%;
+  color: var(--portal-color-warning-light);
+}
 .wz-sugg {
   display: flex;
   flex-direction: column;

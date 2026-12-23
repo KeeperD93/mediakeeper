@@ -66,11 +66,13 @@
       <div class="pt-settings-uname-row">
         <input
           id="pt-set-username"
+          ref="usernameRef"
           :value="form.display_name"
           class="pt-settings-input"
           maxlength="50"
           autocomplete="off"
           :disabled="usernameLockedHard"
+          :aria-describedby="`${usernameHintId} ${signInWarningId}`"
           @input="onUsernameInput($event.target.value)"
         />
         <span v-if="unameFlag.show" class="pt-settings-uname-flag" :class="unameFlag.cls">
@@ -78,12 +80,26 @@
         </span>
       </div>
 
-      <p v-if="usernameLockedHard" class="pt-settings-hint">
-        {{ $t('portal.settings.identity.usernameLocked', { date: lockedUntilFormatted }) }}
-      </p>
-      <p v-else class="pt-settings-hint">
-        {{ $t('portal.settings.identity.usernameHint') }}
-      </p>
+      <div>
+        <!-- Always there: a screen reader only announces what changes inside it. -->
+        <div
+          :id="signInWarningId"
+          ref="signInWarningRef"
+          class="pt-settings-signin"
+          aria-live="polite"
+        >
+          <p v-if="exposesSignInName" class="pt-settings-signin-warning">
+            {{ $t(SIGN_IN_NAME_WARNING) }}
+          </p>
+        </div>
+        <p :id="usernameHintId" class="pt-settings-hint">
+          {{
+            usernameLockedHard
+              ? $t('portal.settings.identity.usernameLocked', { date: lockedUntilFormatted })
+              : $t('portal.settings.identity.usernameHint')
+          }}
+        </p>
+      </div>
 
       <div v-if="usernameCheck.suggestions.length" class="pt-settings-uname-suggestions">
         <span class="pt-settings-hint">
@@ -128,7 +144,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Trash2, Upload } from 'lucide-vue-next'
 
@@ -136,7 +152,7 @@ import MkAvatar from '@/components/common/MkAvatar.vue'
 import AvatarFrame from '@/components/portal/common/AvatarFrame.vue'
 import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
-import { DISPLAY_NAME_FLAGS } from '@/constants/displayName'
+import { DISPLAY_NAME_FLAGS, SIGN_IN_NAME_WARNING } from '@/constants/displayName'
 import { TOAST_TYPE } from '@/constants/toast'
 
 const props = defineProps({
@@ -153,6 +169,10 @@ const emit = defineEmits(['avatar-changed', 'update-field'])
 const { t, locale } = useI18n()
 const { showToast } = useToast()
 
+const usernameHintId = useId()
+const signInWarningId = useId()
+const usernameRef = ref(null)
+const signInWarningRef = ref(null)
 const fileRef = ref(null)
 const uploading = ref(false)
 const lastUploadedUrl = ref(null)
@@ -165,6 +185,21 @@ const avatarEffect = computed(
 const usernameLockedHard = computed(() => {
   return !!props.usernameState?.locked && !props.usernameState?.must_set
 })
+
+const exposesSignInName = computed(
+  () => !usernameLockedHard.value && !!props.usernameCheck.exposesSignInName,
+)
+
+// While it is typed, not when the page opens on a name chosen before.
+watch(
+  exposesSignInName,
+  shown => {
+    if (shown && document.activeElement === usernameRef.value) {
+      signInWarningRef.value.scrollIntoView({ block: 'nearest' })
+    }
+  },
+  { flush: 'post' },
+)
 
 const lockedUntilFormatted = computed(() => {
   const iso = props.usernameState?.locked_until
@@ -266,5 +301,15 @@ async function onDelete() {
 <style scoped>
 .pt-settings-file-input {
   display: none;
+}
+/* The save bar, two lines high on a phone, and the tab bar cover the bottom of the page. */
+.pt-settings-signin {
+  scroll-margin-bottom: calc(var(--portal-bottom-nav-space) + 3 * var(--portal-touch-target));
+}
+.pt-settings-signin-warning {
+  margin: 0 0 var(--portal-space-1);
+  font-size: var(--portal-text-sm);
+  font-weight: var(--portal-font-medium);
+  color: var(--portal-color-warning-light);
 }
 </style>

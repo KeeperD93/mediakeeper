@@ -113,7 +113,6 @@ def serialize_admin_user_detail(profile: UserProfile, user: User) -> dict[str, A
         "is_public": profile.is_public,
         "hide_adult": profile.hide_adult,
         "chat_enabled": profile.chat_enabled,
-        "chat_muted_until": iso(profile.chat_muted_until),
         "last_login_ip": profile.last_login_ip,
         "last_login_user_agent": profile.last_login_user_agent,
         "admin_notes": profile.admin_notes,
