@@ -95,6 +95,17 @@ async def test_a_track_tried_over_the_credits_changes_nothing(db_session):
     assert row.audio_language == "fre"
 
 
+async def test_a_track_named_after_the_end_is_the_one_heard(db_session):
+    """Resumed a few seconds before its end: the title counts before the player names its tracks."""
+    for n, (audio, subtitle) in enumerate([(None, None), (2, 4), (1, 4)]):
+        at = T0 + n * STEP
+        await poll(db_session, at, _playing(emby_session(at=at, position_s=5 * (n + 1)), audio, subtitle))
+        [row] = await rows(db_session)
+        row.completed_at = T0
+        await db_session.commit()
+    assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("eng", "AC3", None)
+
+
 async def test_a_paused_player_changes_nothing(db_session):
     await poll(db_session, T0, _playing(emby_session(at=T0, position_s=5), 1))
     later = T0 + timedelta(seconds=5)

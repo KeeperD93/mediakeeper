@@ -100,11 +100,13 @@ async def _refresh_metadata(
 ) -> None:
     now_playing = session["NowPlayingItem"]
     # The last track heard, and the last subtitles read, until the title counts as watched: what
-    # the viewer tries over the credits is not what they watched it with.
-    if row.completed_at is None:
-        for column, value in tracks_in_use(session).items():
-            if value and value != getattr(row, column):
-                setattr(row, column, value)
+    # the viewer tries over the credits is not what they watched it with. From there, only a sound
+    # nobody named yet is awaited: no subtitles is an answer.
+    for column, value in tracks_in_use(session).items():
+        kept = getattr(row, column)
+        awaited = row.completed_at is None or (kept is None and column != "subtitle_language")
+        if awaited and value and value != kept:
+            setattr(row, column, value)
     if not row.genres:
         row.genres = genres(now_playing) or await episode_genres(now_playing, url, api_key)
         if row.genres:
