@@ -24,28 +24,27 @@ import { ref } from 'vue'
 import { STORAGE_KEYS } from '@/constants/storage'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
 
-async function startSignInPage(typedName = '') {
+async function nameAfterStart(typedName = '') {
   const username = ref(typedName)
-  const remember = ref(false)
-  await useLoginRedirect({ username, remember, errorMsg: ref(''), loggedOutMsg: ref('') }).start()
-  return { username: username.value, remember: remember.value }
+  await useLoginRedirect({ username, errorMsg: ref(''), loggedOutMsg: ref('') }).start()
+  return username.value
 }
 
 describe('useLoginRedirect — remembered name', () => {
   beforeEach(() => localStorage.setItem(STORAGE_KEYS.SAVED_USERNAME, 'Alice'))
   afterEach(() => localStorage.removeItem(STORAGE_KEYS.SAVED_USERNAME))
 
-  it('fills an empty name field and ticks the remember box', async () => {
-    expect(await startSignInPage()).toEqual({ username: 'Alice', remember: true })
+  it('fills an empty name field', async () => {
+    expect(await nameAfterStart()).toBe('Alice')
   })
 
   it('keeps a name already filled by the browser', async () => {
-    expect(await startSignInPage('Bob')).toEqual({ username: 'Bob', remember: true })
+    expect(await nameAfterStart('Bob')).toBe('Bob')
   })
 
   it('leaves the form alone when no name is remembered', async () => {
     localStorage.removeItem(STORAGE_KEYS.SAVED_USERNAME)
 
-    expect(await startSignInPage()).toEqual({ username: '', remember: false })
+    expect(await nameAfterStart()).toBe('')
   })
 })

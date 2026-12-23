@@ -13,7 +13,11 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import resolve_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
-from services.portal.account_state import administers, has_its_own_password
+from services.portal.account_state import (
+    administers,
+    has_its_own_password,
+    is_expired,
+)
 from services.portal.avatars import resolve_avatar_url
 
 from .admin_users_constants import (
@@ -46,14 +50,6 @@ def expires_in_days(profile: UserProfile, *, ref: datetime | None = None) -> int
         return None
     ref = ref or now_utc()
     return (end - ref).days
-
-
-def is_expired(profile: UserProfile, *, ref: datetime | None = None) -> bool:
-    end = assume_utc(profile.access_end_date)
-    if not end:
-        return False
-    ref = ref or now_utc()
-    return end <= ref
 
 
 def serialize_admin_user_row(profile: UserProfile, user: User) -> dict[str, Any]:

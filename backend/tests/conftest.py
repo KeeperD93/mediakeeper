@@ -141,6 +141,14 @@ def _reset_rate_limiter():
 
 
 @pytest.fixture(autouse=True)
+def _reset_session_gate():
+    """Forget the blocked addresses and the maintenance: those of one test would hold
+    back the sessions of the next."""
+    from services.session_gate import forget_gate
+    forget_gate()
+
+
+@pytest.fixture(autouse=True)
 def _isolate_tmdb_key(monkeypatch):
     """No TMDB key unless a test sets one: a key in the environment, or one
     cached by an earlier test, would switch on the TMDB calls (and the adult

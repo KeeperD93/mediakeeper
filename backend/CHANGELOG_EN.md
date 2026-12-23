@@ -13,6 +13,8 @@ This section intentionally has no date so it is not shown to users.
 ### Action
 - Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
 - Portal — an administrator enters with their MediaKeeper password.
+- Sign-in — everyone signs in once more after this update.
+- Sign-in — `JWT_EXPIRE_MINUTES` now only sets the unticked box: put 60 back if you had raised it.
 
 ### Added
 - News — pin a news item, flagged in the list.
@@ -28,15 +30,17 @@ This section intentionally has no date so it is not shown to users.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
 - Scheduler — "Daily notification summary" task, sent at the hour each member picked.
+- Scheduler — "Check Emby accounts" task: signs a member blocked or removed on Emby out of the portal.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
 - Moderation — handling a member's report (feedback, chat message, adult title) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Issues — a member's reply on their ticket lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
-- Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
+- Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members, and keeps its own sign-in.
 - Users — "Link to an Emby account" from a member's panel, even taken back from another, noted in the audit trail.
 - Portal — title page: see who watched it, how far and how often (administrators).
+- Sign-in — "Remember me", ticked by default: 90 days after the last visit; unticked, 1 hour.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
@@ -44,10 +48,15 @@ This section intentionally has no date so it is not shown to users.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
+- XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
+- Sign-out — the server closes the session of this device; the others stay signed in.
+- Security — a blocked name or address also loses the pages already open, within about a minute.
+- Users — an end of access applies on time, without waiting for the scheduled task.
+- Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.
@@ -141,6 +150,8 @@ This section intentionally has no date so it is not shown to users.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
+- Server restart — the open pages reload, and nobody is signed out.
+- Portal — opens even when the time of the visit cannot be saved.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Password — a refused change says which rule is not met.

@@ -46,7 +46,10 @@ it('announces nothing and keeps the text when the session ended before the send'
 
   await form.submit(onSent)
 
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual([ENDPOINT, '/api/auth/refresh'])
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    ENDPOINT,
+    '/api/portal/admin/requests/enter',
+  ])
   expect(onSent).not.toHaveBeenCalled()
   expect(form.description.value).toBe('Sample description')
   expect(form.busy.value).toBe(false)

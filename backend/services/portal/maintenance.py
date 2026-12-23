@@ -8,8 +8,9 @@ Three rows in the generic ``settings`` table back the feature:
   defaults by migration 045.
 
 The router guard on the SPA checks ``is_maintenance_enabled`` before
-every navigation; ``get_maintenance_text`` resolves the locale-specific
-string from the viewer's language, defaulting to French.
+every navigation, and every call of a member meets it (``session_gate``).
+``get_maintenance_text`` resolves the locale-specific string from the
+viewer's language, defaulting to French.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from constants.notifications import NOTIF_MAINTENANCE_STARTED
 from models.settings import Setting
 from services.portal import notifications as notifs
 from services.portal.notification_audience import portal_members
+from services.session_gate import forget_gate, is_portal_closed
 
 logger = logging.getLogger("mediakeeper.portal.maintenance")
 
@@ -76,9 +78,10 @@ async def get_maintenance_text(db: AsyncSession, lang: str) -> str:
 
 
 async def get_maintenance_state(db: AsyncSession, lang: str) -> dict:
-    """Combine ``enabled`` + locale-resolved ``text`` for the public route."""
+    """Combine ``enabled`` + locale-resolved ``text`` for the public route: the state
+    the calls of a member meet, or the page would leave for the portal and come back."""
     return {
-        "enabled": await is_maintenance_enabled(db),
+        "enabled": await is_portal_closed(db),
         "text": await get_maintenance_text(db, lang),
     }
 
@@ -136,5 +139,6 @@ async def update_maintenance_settings(
             )
     if updates:
         await db.commit()
+        forget_gate()
         logger.info("[MAINTENANCE] updated keys=%s", list(updates.keys()))
     return await get_maintenance_admin_settings(db)

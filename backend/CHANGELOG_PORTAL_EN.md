@@ -37,12 +37,14 @@ This section intentionally has no date so it is not shown to users.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
+- Sign-in — "Remember me", ticked by default, keeps you signed in for 90 days after your last visit.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Watch XP — 20 XP per hour of a title watched to the end.
+- XP of the day — given at your first visit of the day, without signing in again.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.
@@ -70,6 +72,9 @@ This section intentionally has no date so it is not shown to users.
 - "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
 - "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
+- Sign-out — closes the session of this device; your other devices stay signed in.
+- Settings — Account: the page says that a password changed in Emby signs out no device.
+- Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
 ### Fixed
 - Language trophies — they count the language you listen to and the subtitles you turn on.
@@ -169,6 +174,7 @@ This section intentionally has no date so it is not shown to users.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
+- Server restart — an open page reloads, and you stay signed in.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Browser's Back — an account's page no longer returns once it is signed out.

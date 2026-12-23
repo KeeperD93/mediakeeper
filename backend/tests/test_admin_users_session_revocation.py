@@ -8,15 +8,16 @@ import asyncio
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token, verify_password
+from core.security import verify_password
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_token
 
 SECOND_ADMIN = "second_admin"
 
 
 def _token(username: str, scope: str) -> str:
-    return create_access_token({"sub": username, "scope": scope})
+    return session_token(username, scope)
 
 
 async def _own_profile(db_session, admin_user) -> UserProfile:

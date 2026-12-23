@@ -124,7 +124,7 @@ test('an admin gets a fresh sign-in page too', async ({ page }) => {
       // The admin shell asks for a lot; none of it matters here.
       {
         name: 'anything else',
-        match: url => signedIn && !['/api/health', '/api/auth/refresh'].includes(url.pathname),
+        match: url => signedIn && url.pathname !== '/api/health',
         handler: jsonResponse({}),
       },
     ],

@@ -2,8 +2,8 @@
 
 Two distinct entry points govern the ``mk_csrf`` cookie:
 
-* :func:`ensure_csrf_cookie` is called by authenticated polls (``/me``,
-  ``/refresh``). It reuses the cookie value when it matches the allowlist
+* :func:`ensure_csrf_cookie` is called by authenticated polls (``/me``, a
+  session renewed). It reuses the cookie value when it matches the allowlist
   pattern, otherwise it mints a fresh token. The allowlist guards against
   cookie tampering / attribute injection while preserving the
   double-submit token across concurrent SPA requests.

@@ -5,12 +5,19 @@ from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import (
+    ALL_SCOPES,
     BLOCK_REQUIRES_IP_OR_USERNAME,
     FAIL_WINDOW_SECONDS,
+    SIGN_IN_SCOPES,
     TEMP_BLOCK_SECONDS,
 )
+from models.portal.profile import UserProfile
 from models.security import SecurityAttempt, SecurityBlock
+from models.user import User
 from services.account_lookup import spellings_of
+from services.auth_sessions import revoke_sessions
+from services.portal.account_notifications import owners_of
+from services.session_gate import forget_gate
 
 # A block in force began at most TEMP_BLOCK_SECONDS ago, and the failures behind it
 # are at most FAIL_WINDOW_SECONDS older than that.
@@ -53,6 +60,9 @@ async def create_block(
     blocked_until: datetime | None = None,
     reason: str | None = None,
 ) -> int:
+    """An administrator's block, in force at once. A name signs out whoever it opens: lifted,
+    they sign in again. An address holds back what is open there, and lets it go on once
+    lifted (``session_gate``)."""
     if not ip and not username:
         raise ValueError(BLOCK_REQUIRES_IP_OR_USERNAME)
     row = SecurityBlock(
@@ -65,9 +75,28 @@ async def create_block(
         created_by=admin_id,
     )
     db.add(row)
+    if username:
+        await _sign_out(db, username, scope, but=admin_id)
     await db.commit()
+    forget_gate()
     await db.refresh(row)
     return row.id
+
+
+async def _sign_out(db: AsyncSession, name: str, scope: str, *, but: int | None) -> None:
+    """Close what the owners of this name have open where it is now blocked, but for the
+    administrator who blocks it: under a name of theirs, they would lock themselves out."""
+    scopes = SIGN_IN_SCOPES if scope == ALL_SCOPES else {scope}.intersection(SIGN_IN_SCOPES)
+    if not scopes:
+        return
+    owners = [user_id for user_id in await owners_of(db, name) if user_id != but]
+    # All the profiles, then the accounts, in the order of every other writer (``lock_account``).
+    await db.execute(
+        select(UserProfile.id).where(UserProfile.user_id.in_(owners))
+        .order_by(UserProfile.user_id).with_for_update(key_share=True)
+    )
+    for user in await db.scalars(select(User).where(User.id.in_(owners)).order_by(User.id)):
+        await revoke_sessions(db, user, scopes, only_sign_out=True)
 
 
 async def release_block(db: AsyncSession, block_id: int) -> dict | None:
@@ -98,6 +127,7 @@ async def release_block(db: AsyncSession, block_id: int) -> dict | None:
         .execution_options(synchronize_session="fetch")
     )
     await db.commit()
+    forget_gate()
     return summary
 
 

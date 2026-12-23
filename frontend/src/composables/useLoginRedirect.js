@@ -21,7 +21,7 @@ const RESUME_RETRY_MS = 15_000
  * startup-flow state — the form inputs stay in the component, which passes the
  * refs this flow writes into.
  */
-export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, submitting }) {
+export function useLoginRedirect({ username, errorMsg, loggedOutMsg, submitting }) {
   const route = useRoute()
   const router = useRouter()
   const { t } = useI18n()
@@ -120,9 +120,7 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
   // meanwhile, and overwriting only its name would pair it with the wrong password.
   function prefillSavedUsername() {
     const saved = localStorage.getItem(STORAGE_KEYS.SAVED_USERNAME)
-    if (!saved) return
-    remember.value = true
-    if (!username.value) username.value = saved
+    if (saved && !username.value) username.value = saved
   }
 
   // Leaves for the page asked for when a session is open. Null when the server could not say.
@@ -149,6 +147,11 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
             redirectOn401: false,
           })
           if (isTemporaryFailure(entered.status)) return null
+          if (!entered.ok) {
+            // The portal is not open to them, and would only send them back here.
+            router.replace('/')
+            return true
+          }
         } catch {
           return null
         }
@@ -182,15 +185,13 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
     const redirect = getRedirectTarget()
 
     if (justLoggedOut) {
-      const appUpdated = sessionStorage.getItem(STORAGE_KEYS.APP_UPDATED) === '1'
       try {
         sessionStorage.removeItem(STORAGE_KEYS.JUST_LOGGED_OUT)
-        sessionStorage.removeItem(STORAGE_KEYS.APP_UPDATED)
         sessionStorage.removeItem(STORAGE_KEYS.SESSION_EXPIRED)
       } catch {
         /* ignore */
       }
-      loggedOutMsg.value = t(appUpdated ? 'app.rebuilt_logout' : 'login.justLoggedOut')
+      loggedOutMsg.value = t('login.justLoggedOut')
       loggedOutTimer = setTimeout(() => {
         loggedOutMsg.value = ''
         loggedOutTimer = null

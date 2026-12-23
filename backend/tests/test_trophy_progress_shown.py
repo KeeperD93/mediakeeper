@@ -3,13 +3,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from core.security import create_access_token
 from models.portal.achievement import UserAchievement
 from services.portal.achievements import (
     get_achievements_for_profile,
     seed_achievements,
 )
 from tests._portal_profile_helpers import make_portal_user
+from tests._session_tokens import session_token
 
 
 async def _alice(db, **progress: tuple[int, bool]) -> tuple[int, int]:
@@ -42,7 +42,7 @@ async def test_more_than_asked_for_waits_for_the_next_check(client, db_session, 
     assert (warrior["progress"], warrior["threshold"], warrior["status"]) == (20, 20, "progress")
     assert payload["next_achievement"]["id"] == "movie_buff_1"
 
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
     drawer = (await client.get(f"/api/portal/admin/users/{profile}/trophies")).json()["in_progress"]
     assert {trophy["id"]: (trophy["progress"], trophy["threshold"]) for trophy in drawer} == {
         "weekend_warrior_2": (20, 20), "movie_buff_1": (1, 10),

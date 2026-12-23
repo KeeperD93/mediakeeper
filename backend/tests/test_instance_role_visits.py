@@ -81,12 +81,12 @@ async def test_a_new_device(client, db_session, monkeypatch, phones, role, on_th
 
 @pytest.mark.asyncio
 @EACH_ROLE
-async def test_a_level_reached_by_signing_in(client, db_session, monkeypatch, phones, role, on_the_phone):
+async def test_a_level_reached_by_opening_the_portal(client, db_session, monkeypatch, phones, role, on_the_phone):
     monkeypatch.setenv(MK_INSTANCE_ROLE, role)
     await add_member(db_session, "alice", emby_id="emby-id-a", xp=level_floor_xp(2) - 1, level=1)
+    client.cookies.set(PORTAL_COOKIE, portal_token("alice"))
 
-    with media_server(ACCEPTED):
-        assert (await sign_in(client, "alice")).status_code == 200
+    assert (await client.get("/api/portal/auth/me")).status_code == 200
 
     assert await _bell_and_phone(db_session, phones, NOTIF_LEVEL_UP) == (1, int(on_the_phone))
 

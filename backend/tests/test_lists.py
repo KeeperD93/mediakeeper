@@ -2,13 +2,14 @@
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.social import (
     UserList, PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE, PRIVACY_PRIVATE,
 )
 from models.user import User
 from services.portal._pseudo_words import generate_pseudo
+from tests._session_tokens import session_token
 
 
 async def _bootstrap(db, username, role="viewer"):
@@ -30,10 +31,7 @@ async def _bootstrap(db, username, role="viewer"):
 
 
 def _rq(client, user):
-    client.cookies.set(
-        "rq_token",
-        create_access_token({"sub": user.username, "scope": "portal"}),
-    )
+    client.cookies.set("rq_token", session_token(user.username, "portal"))
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
+import { isTemporaryFailure } from '@/composables/apiClient'
 import { fetchApiResponse } from '@/composables/useApi'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { prefersReducedMotion } from '@/composables/usePrefersReducedMotion'
@@ -163,10 +164,14 @@ router.beforeEach(async to => {
       try {
         const res = await fetchApiResponse('/api/portal/admin/requests/enter', {
           method: 'POST',
+          redirectOn401: false,
         })
         if (res.ok) {
           ok = await portalAuth.checkPortalAuth()
           if (ok) return true
+        } else if (!isTemporaryFailure(res.status)) {
+          // The portal is not open to them, the administration is.
+          return { path: '/' }
         }
       } catch {
         // Fall through to the shared login page.

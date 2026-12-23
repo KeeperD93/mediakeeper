@@ -10,9 +10,10 @@ from api.portal_changelog import (
     _parse_changelog,
 )
 from constants.changelog import SEEN_VERSION_MAX_CHARS
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.user import User
 from models.portal.profile import UserProfile
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
@@ -54,7 +55,7 @@ async def _seed_portal_viewer(client, db_session, username: str = "viewer_portal
     ))
     await db_session.commit()
 
-    token = create_access_token({"sub": username, "scope": "portal"})
+    token = session_token(username, "portal")
     client.cookies.set("rq_token", token)
 
 

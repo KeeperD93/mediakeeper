@@ -9,7 +9,6 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.security import create_access_token
 from models.portal.achievement import UserAchievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
@@ -22,6 +21,7 @@ from services.portal import lists_items
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.requests_fulfill import fulfill_open_requests
 from services.portal.xp import account_earns, grant_xp
+from tests._session_tokens import session_token
 
 ACTIVE = pytest.mark.parametrize("active", [True, False], ids=["active", "deactivated"])
 
@@ -59,7 +59,7 @@ def _assert_paid(earned: tuple[int, int], earns: bool) -> None:
 
 
 def _sign_in(client, username: str) -> None:
-    client.cookies.set("rq_token", create_access_token({"sub": username, "scope": "portal"}))
+    client.cookies.set("rq_token", session_token(username, "portal"))
 
 
 @pytest.fixture

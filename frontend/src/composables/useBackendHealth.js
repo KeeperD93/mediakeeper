@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { STORAGE_KEYS } from '@/constants/storage'
 
 const FAIL_THRESHOLD = 3
 const POLL_INTERVAL_MS = 5000
@@ -7,15 +6,14 @@ const POLL_INTERVAL_MS = 5000
 /**
  * Polls /api/health to drive the reconnect overlay.
  *
- * Detects backend rebuilds via the `boot_id` field: when the identifier
- * changes between two successful checks, the JWT may be stale (Fernet
- * key rotation, session purge), so we force a logout + redirect to /login.
- * Same boot_id after a downtime is the legacy reload-in-place behaviour.
+ * Once the server is back, the page loads again where it is: after a downtime,
+ * or when `boot_id` changed between two successful checks, a restart too quick
+ * to be noticed. It may be a new version. A restart closes no session: should
+ * this one be over, the reloaded page finds out and asks for a sign-in.
  */
 export function useBackendHealth({
   fetchApiResponse,
   router,
-  logout,
   reload = () => window.location.reload(),
   setInterval: setIntervalFn = (cb, ms) => setInterval(cb, ms),
   clearInterval: clearIntervalFn = id => clearInterval(id),
@@ -24,27 +22,6 @@ export function useBackendHealth({
   let pollHandle = null
   let failCount = 0
   let knownBootId = null
-
-  async function handleRebuilt() {
-    backendDown.value = false
-    knownBootId = null
-    // Not confirmed: the session stands, and the new version loads in place.
-    if (!(await logout())) {
-      reload()
-      return
-    }
-    try {
-      // Said on the sign-in page: a full load takes this one's toasts away.
-      sessionStorage.setItem(STORAGE_KEYS.APP_UPDATED, '1')
-    } catch {
-      /* ignore */
-    }
-    try {
-      await router.push('/login')
-    } catch {
-      /* ignore navigation errors (already on /login etc.) */
-    }
-  }
 
   async function tick() {
     if (router.currentRoute.value?.name === 'login') {
@@ -79,20 +56,12 @@ export function useBackendHealth({
       /* response body absent or non-JSON: treat as legacy backend */
     }
 
-    if (knownBootId === null) {
-      knownBootId = receivedBootId
-      if (backendDown.value) {
-        backendDown.value = false
-        reload()
-      }
-    } else if (receivedBootId && receivedBootId !== knownBootId) {
-      await handleRebuilt()
-    } else if (backendDown.value) {
-      backendDown.value = false
-      reload()
-    }
-
+    const restarted = knownBootId && receivedBootId && receivedBootId !== knownBootId
+    knownBootId = receivedBootId ?? knownBootId
     failCount = 0
+    if (!restarted && !backendDown.value) return
+    backendDown.value = false
+    reload()
   }
 
   function start() {

@@ -3,17 +3,17 @@ from __future__ import annotations
 
 import pytest
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.settings import Setting
 from services.portal.admin import get_portal_settings, update_portal_settings
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 
 def _auth(client, admin_user) -> None:
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 
@@ -492,7 +492,7 @@ async def test_csrf_required_on_mutations(raw_client, admin_user, db_session):
         source="local", account_active=True,
     ))
     await db_session.commit()
-    raw_client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    raw_client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
     resp = await raw_client.patch(
         "/api/portal/admin/users/1/role",
         json={"role": "moderator"},

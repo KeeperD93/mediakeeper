@@ -2,9 +2,9 @@
 
 import pytest
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
+from tests._session_tokens import session_token
 
 
 async def _admin_cookie(client, admin_user, db_session):
@@ -18,7 +18,7 @@ async def _admin_cookie(client, admin_user, db_session):
     await db_session.commit()
     client.cookies.set(
         "rq_token",
-        create_access_token({"sub": admin_user.username, "scope": "portal"}),
+        session_token(admin_user.username, "portal"),
     )
 
 

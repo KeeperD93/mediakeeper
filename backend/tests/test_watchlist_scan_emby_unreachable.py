@@ -15,7 +15,6 @@ import httpx
 import pytest
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
-from core.security import create_access_token
 from services.settings import get_watchlist_data, set_watchlist_data
 from services.watchlist_scanner import _state
 from services.watchlist_scanner import scan as scan_mod
@@ -24,6 +23,7 @@ from services.watchlist_scanner._emby import (
     _get_all_emby_series,
     _get_emby_episodes,
 )
+from tests._session_tokens import session_token
 
 _EMBY_CONFIG = ("http://emby.test", "secret")
 
@@ -237,7 +237,7 @@ def _csrf_headers(client):
 
 async def _admin_client(raw_client, admin_user):
     raw_client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     await raw_client.get("/api/auth/me")
     return raw_client

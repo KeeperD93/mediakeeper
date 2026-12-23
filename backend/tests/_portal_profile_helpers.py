@@ -8,9 +8,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_token
 
 
 PORTAL_COOKIE = "rq_token"
@@ -22,7 +23,7 @@ _EMBY_USER_ID_UNSET: Any = object()
 
 
 def portal_token(username: str) -> str:
-    return create_access_token({"sub": username, "scope": "portal"})
+    return session_token(username, "portal")
 
 
 async def make_portal_user(

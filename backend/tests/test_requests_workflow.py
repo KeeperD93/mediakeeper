@@ -8,10 +8,11 @@ Covers the slice that was audit-flagged as ""zero HTTP coverage":
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest, RequestQuota
 from models.user import User
+from tests._session_tokens import session_token
 
 
 async def _bootstrap(db, username, role="viewer"):
@@ -38,7 +39,7 @@ async def _bootstrap(db, username, role="viewer"):
 def _rq(client, user):
     client.cookies.set(
         "rq_token",
-        create_access_token({"sub": user.username, "scope": "portal"}),
+        session_token(user.username, "portal"),
     )
 
 

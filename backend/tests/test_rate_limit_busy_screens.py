@@ -10,10 +10,10 @@ from datetime import datetime, timezone
 import pytest
 
 from core.rate_limit import limiter
-from core.security import create_access_token
 from models.portal.event import MKEvent, MKEventInvitation
 from tests._media_helpers import single_media_root
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
@@ -97,7 +97,6 @@ async def test_a_family_chats_with_the_panel_open_behind_one_address(client, db_
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("method", "path", "cookie"), [
     ("GET", "/api/auth/me", "mk_token"),
-    ("POST", "/api/auth/refresh", "mk_token"),
     ("GET", "/api/portal/auth/me", PORTAL_COOKIE),
 ])
 async def test_a_stranger_cannot_use_up_the_session_checks_of_a_neighbour(
@@ -109,5 +108,5 @@ async def test_a_stranger_cannot_use_up_the_session_checks_of_a_neighbour(
     assert strangers.index(429) == 120
 
     scope = "portal" if cookie == PORTAL_COOKIE else "admin"
-    client.cookies.set(cookie, create_access_token({"sub": "admin", "scope": scope}))
+    client.cookies.set(cookie, session_token("admin", scope))
     assert (await client.request(method, path)).status_code == 200

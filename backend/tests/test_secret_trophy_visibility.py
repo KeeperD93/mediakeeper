@@ -10,11 +10,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from core.security import create_access_token
 from models.portal.achievement import UserAchievement
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import seed_achievements
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 DEFS = {d["id"]: d for d in ACHIEVEMENT_DEFS}
 SECRET_ID = "secret_night_owl"  # threshold 50
@@ -140,7 +140,7 @@ async def test_admin_drawer_keeps_the_progress_of_an_unearned_secret(client, db_
     bob, bob_profile = await make_portal_user(db_session, username="bob")
     await _set_progress(db_session, bob.id, SECRET_ID, 30)
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
 
     r = await client.get(f"/api/portal/admin/users/{bob_profile.id}/trophies")

@@ -2,9 +2,6 @@
   "a11y": {
     "notifications": "Notifications"
   },
-  "app": {
-    "rebuilt_logout": "Mise à jour de l'application, reconnecte-toi."
-  },
   "donation": {
     "panelTitle": "Soutenir",
     "mkTitle": "Soutenir le projet",
@@ -1836,8 +1833,10 @@
       "unblockFailed": "Le déblocage a échoué.",
       "blockFailed": "Le blocage a échoué.",
       "blockIpConfirmTitle": "Bloquer cette adresse ?",
-      "blockIpConfirmMessage": "{ip} sera bloquée définitivement ({scope}). Vous pourrez la débloquer dans « Blocages actifs ».",
+      "blockIpConfirmMessage": "{ip} sera bloquée définitivement ({scope}), pages déjà ouvertes comprises. Vous pourrez la débloquer dans « Blocages actifs ».",
+      "blockIpConfirmMessagePassword": "{ip} sera bloquée définitivement ({scope}). Vous pourrez la débloquer dans « Blocages actifs ».",
       "permanentHint": "Le blocage est permanent : levez-le depuis « Blocages actifs ».",
+      "nameSignedOutHint": "Un nom bloqué est aussi déconnecté du périmètre choisi, sur tous ses appareils.",
       "errors": {
         "self_block_forbidden": "Impossible de bloquer votre propre compte ou votre adresse actuelle.",
         "invalid_ip": "Ce n'est pas une adresse IP valide."
@@ -1923,6 +1922,7 @@
       "healthcheck_scan": "Analyse santé de la médiathèque",
       "subtitle_auto": "Téléchargement automatique des sous-titres",
       "expire_users": "Expiration des comptes utilisateurs",
+      "emby_accounts_check": "Vérifier les comptes Emby",
       "feedback_purge": "Purge des remontées refusées",
       "gdpr_purge": "Purge RGPD des suppressions en attente",
       "quota_auto_recompute": "Recalcul auto des quotas de demandes",
@@ -1944,6 +1944,7 @@
     "healthcheck": "Analyse la santé des fichiers médias (codecs, résolution, sous-titres…).",
     "subtitle_auto": "Télécharge automatiquement les sous-titres pour les nouveaux médias selon le profil par défaut.",
     "expire_users": "Désactive automatiquement les comptes (Emby + MediaKeeper) dont la période d'accès a expiré.",
+    "emby_accounts_check": "Déconnecte du portail les membres bloqués ou supprimés dans Emby. Un compte supprimé l'est à la deuxième vérification ; dans le doute, personne n'est déconnecté.",
     "fulfill_requests": "Passe en Disponible les demandes dont le contenu est arrivé dans Emby, et prévient le demandeur.",
     "cleanup_available_requests": "Archive les demandes disponibles après le délai configuré ; elles restent comptées dans les statistiques.",
     "feedback_purge": "Supprime définitivement les remontées refusées depuis plus de 30 jours.",
@@ -2714,7 +2715,7 @@
           "watch_movie": "Film regardé",
           "watch_episode": "Épisode regardé",
           "complete_series": "Série terminée",
-          "daily_login": "Connexion quotidienne",
+          "daily_login": "Première visite du jour",
           "request_created": "Demande créée",
           "request_approved": "Demande approuvée",
           "event_created": "Événement créé",
@@ -2750,6 +2751,10 @@
           "embyLinked": "Compte Emby : {name}",
           "embyReplaced": "Compte Emby : {name}, à la place du précédent",
           "embyReleased": "Compte Emby donné à un autre compte",
+          "embyClosed": {
+            "blocked": "Compte bloqué dans Emby",
+            "removed": "Compte supprimé d'Emby"
+          },
           "tagsSet": "Tags : {tags}",
           "tagsCleared": "Tags retirés",
           "notification": "Titre : {title}",
@@ -2835,6 +2840,7 @@
           "emby_enabled": "Accès Emby activé",
           "emby_disabled": "Accès Emby désactivé",
           "emby_link_changed": "Lien Emby modifié",
+          "emby_access_closed": "Déconnecté : accès Emby fermé",
           "password_reset": "Mot de passe réinitialisé",
           "notes_updated": "Notes admin mises à jour",
           "tags_updated": "Tags mis à jour",
@@ -3342,7 +3348,7 @@
           "watch_movie": "Film regardé",
           "watch_episode": "Épisode regardé",
           "complete_series": "Série terminée",
-          "daily_login": "Connexion quotidienne",
+          "daily_login": "Première visite du jour",
           "request_created": "Demande créée",
           "request_approved": "Demande approuvée",
           "event_created": "Événement créé",
@@ -4789,6 +4795,7 @@
       "account": {
         "passwordSection": "Mot de passe",
         "passwordHint": "Votre mot de passe est géré par Emby. La connexion à MediaKeeper utilise les mêmes identifiants.",
+        "passwordDevicesHint": "Le changer dans Emby ne déconnecte pas les appareils déjà connectés au portail. Pour les déconnecter, demandez à votre administrateur.",
         "passwordEmbyCta": "Ouvrir Emby",
         "infoSection": "Informations",
         "embyUsername": "Identifiant Emby",
@@ -5303,7 +5310,7 @@
           "watch_movie": "Film regardé",
           "watch_episode": "Épisode regardé",
           "complete_series": "Série terminée",
-          "daily_login": "Connexion quotidienne",
+          "daily_login": "Première visite du jour",
           "request_created": "Demande créée",
           "request_approved": "Demande approuvée",
           "event_created": "Événement créé",
