@@ -122,7 +122,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Users — resetting a display name no longer erases text being typed in the panel.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
-- Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
+- Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.

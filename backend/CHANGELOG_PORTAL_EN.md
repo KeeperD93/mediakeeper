@@ -103,7 +103,7 @@ This section intentionally has no date so it is not shown to users.
 - Settings — Identity: the message by the username always matches the last text typed.
 - Usernames — an emptied username is refused with a message, no longer ignored.
 - Usernames — "MediaKeeper", "Modérateur", "Modératrice", "Moderator", "Support" and "Staff" can no longer be picked.
-- Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
+- Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
 - My profile — "Continue watching": titles that are in Emby no longer go missing.

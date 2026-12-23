@@ -122,7 +122,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
 - Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
-- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
+- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.
 - Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.

@@ -40,10 +40,17 @@
               />
               <div class="dd-grow">
                 <span v-if="wz.head.eyebrow" class="dd-date">{{ wz.head.eyebrow }}</span>
-                <h1 :id="headingId" ref="headingRef" class="dd-hello wz-hello" tabindex="-1">
+                <h1
+                  :id="headingId"
+                  ref="headingRef"
+                  class="dd-hello wz-hello"
+                  tabindex="-1"
+                  :aria-describedby="subId"
+                >
                   {{ wz.head.title }}
                 </h1>
-                <p class="dd-sub">{{ wz.head.sub }}</p>
+                <!-- Read with the title, and again if the server's answer changes it. -->
+                <p :id="subId" class="dd-sub" aria-live="polite">{{ wz.head.sub }}</p>
               </div>
             </header>
             <WizardStepHelp v-if="wz.step === WIZARD_STEP.HELP" :initial="wz.initial" />
@@ -81,7 +88,7 @@ import {
   useOnboardingWizard,
 } from '@/composables/portal/useOnboardingWizard'
 import { BRAND_BANNER_SRC } from '@/constants/brand'
-import { WIZARD_MODE, WIZARD_STEP } from '@/constants/portalOnboarding'
+import { WIZARD_ACCOUNT, WIZARD_MODE, WIZARD_STEP } from '@/constants/portalOnboarding'
 import WizardAvatar from './WizardAvatar.vue'
 import WizardFoot from './WizardFoot.vue'
 import WizardProgress from './WizardProgress.vue'
@@ -126,16 +133,20 @@ provide(ONBOARDING_WIZARD_KEY, wz)
 
 const titleId = useId()
 const headingId = useId()
+const subId = useId()
 provide(ONBOARDING_HEADING_KEY, headingId)
 const panelRef = ref(null)
 const bodyRef = ref(null)
 const headingRef = ref(null)
 const still = usePrefersReducedMotion()
 
-const dialogLabelKey = computed(() =>
-  wz.full ? 'portal.wizard.dialogLabel' : 'portal.wizard.dialogLabelReset',
-)
-// The banner opens the tour and tops the name reset; the steps between go without.
+const dialogLabelKey = computed(() => {
+  if (wz.full) return 'portal.wizard.dialogLabel'
+  return wz.account === WIZARD_ACCOUNT.UNCONFIRMED
+    ? 'portal.wizard.steps.name.title'
+    : 'portal.wizard.dialogLabelReset'
+})
+// The banner opens the tour and tops the name alone; the steps between go without.
 const banner = computed(() => !wz.full || wz.step === WIZARD_STEP.WELCOME)
 
 const open = ref(true)

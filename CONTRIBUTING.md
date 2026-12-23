@@ -13,7 +13,7 @@ Before anything else, please read the [Code of Conduct](CODE_OF_CONDUCT.md) and 
 ## Prerequisites
 
 - **Node.js** ≥ 22.22.2 or ≥ 24.15 and **npm** ≥ 10 (frontend)
-- **Python** ≥ 3.11 (backend — only when running it locally, otherwise Docker is enough)
+- **Python** 3.14 (backend — only when running it locally, otherwise Docker is enough)
 - **Docker** + **docker compose** (recommended for a production-like backend)
 - **Git**
 
@@ -188,6 +188,18 @@ cd .. && pytest --cov           # + coverage, from the repository root
 
 **Every new API endpoint must have at least one test.**
 
+**The Docker image.** A pull request that touches the server, the dependencies or the image itself also builds it, for both architectures (`image.yml`). It is installed on an empty volume, then replaces the last published version, filled with made-up data: once normally, once cut in the middle of the migrations. Pages, sign-in, settings and every row must come through. To run the same checks, with Docker and next to your own installation, which they leave alone:
+
+```sh
+docker build --tag mediakeeper:test .
+python3 .github/scripts/check-image.py install mediakeeper:test
+
+git show v1.2.3:docker-compose.prod.yml > published.yml   # the last published version
+python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
+```
+
+The made-up data is in `backend/tests/_filled_database.py`: a new table needs a row there, or a test fails. The migrations alone are tried on it in a few seconds, on an empty PostgreSQL database named by `DATABASE_URL`: `python backend/scripts/check_migration_drift.py 068`, with the number of the last published migration. Every value of these rows must come through: a migration that changes one on purpose says so in `ON_PURPOSE`, below them, and one that renames or removes a column or a table in `MOVED`.
+
 ### 5. Commit
 
 [Conventional Commits](https://www.conventionalcommits.org/) format:
@@ -239,7 +251,7 @@ In the PR description:
 - **Screenshots** if UI changes
 - **Breaking changes** if any
 
-CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
+CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`, `image.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
 
 ---
 
@@ -267,7 +279,17 @@ npm install --save <pkg>        # runtime dependency
 npm install --save-dev <pkg>    # dev dependency
 ```
 
-**Backend:** edit `backend/requirements.txt` manually (pin the version), then rebuild the container or `pip install -r requirements.txt`.
+**Backend:** pin its version in `backend/requirements.in`, or in `requirements-dev.in` for a tool or a test library. Then write the locked files again with [uv](https://docs.astral.sh/uv/); they hold every indirect dependency with its hash, and are never edited by hand:
+
+```sh
+cd backend
+uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements.txt requirements.in
+uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
+```
+
+These commands keep the versions already locked. To move an indirect dependency, one with a known vulnerability for instance, add `--upgrade-package <name>` to both.
+
+Rebuild the container, or `pip install -r requirements-dev.txt`.
 
 Before adding any dependency:
 
@@ -301,8 +323,9 @@ Releases are tagged from `main` via the CLI; the maintainer is the only person w
    - `APP_VERSION` in [`backend/api/changelog.py`](backend/api/changelog.py)
    - `PORTAL_VERSION` in [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` in [`frontend/package.json`](frontend/package.json)
-2. Once that PR is merged, the maintainer creates a signed `v*` tag locally and pushes only that tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
-3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds a multi-arch image (`linux/amd64` + `linux/arm64`), pushes it to GHCR, and creates the matching GitHub Release with a body extracted from the EN changelogs.
+2. The scan of its image stops that PR, then `main` until the tag: a tag never moves, so a version refused after it would lose its number. Once the PR is merged and the checks of `main` are green, the maintainer creates a signed `v*` tag locally and pushes only that tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
+3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds an image for `linux/amd64` and one for `linux/arm64`, runs the checks of `image.yml` on both and scans them. It then publishes those very images to GHCR, without building them again, and creates the matching GitHub Release with a body extracted from the EN changelogs. Nothing goes online if a check fails, if a critical or high vulnerability has a fix, or if the scan could not run. After a fix to the workflow, it can be run by hand from `main` with the number of the version: it builds the tag, and refuses a version that is already published.
+4. An image already online can be scanned again at any time, by hand (`image-scan.yml`). A vulnerability that now has a fix opens an alert under **Security → Code scanning**: rebuild with up-to-date base images, and release.
 
 ### Channels and GHCR tags
 

@@ -1,13 +1,16 @@
 """Migration 073: each watched title keeps the time its user watched it alone."""
+import asyncio
 from datetime import datetime, timedelta
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.base import Base
-from models.playback_stats import PlaybackCompletion
+from models.playback_stats import PlaybackCompletion, PlaybackSession
 from services.stats_aggregator.users_admin import merge_user_stats
 from tests._migration_073_helpers import (
     PAID,
@@ -234,3 +237,34 @@ async def test_merged_statistics_take_the_cautious_share(db_session):
     await merge_user_stats(db, "EMBY-2", "EMBY-1")
 
     assert (await backfilled(db))[done] < PAID
+
+
+async def test_a_title_that_counts_while_its_statistics_are_merged_keeps_its_share(db_session):
+    """The merge moves the sitting between its reading by the collector and the count, which
+    stays with the former user: the row the backfill needs belongs to someone else."""
+    db, counts = db_session, 102  # the poll that reaches 85 % of the runtime
+
+    async def merge(*_args) -> None:
+        async with AsyncSession(db.bind) as other:
+            await merge_user_stats(other, "EMBY-1", "EMBY-2")
+
+    for k in range(1, RUNTIME // 5 + 1):  # next to MOVIE-Y for 2 minutes, then alone, end credits included
+        at = T0 + STEP * k
+        playing = [
+            emby_session(at=at, position_s=5 * k, item=item, session=session, runtime_s=RUNTIME)
+            for item, session, until in (("MOVIE-Y", "S-Y", 24), ("MOVIE-X", "S-X", RUNTIME)) if k <= until
+        ]
+        if k == counts:
+            with patch("services.stats_collector.collect._refresh_metadata", new=AsyncMock(side_effect=merge)):
+                await asyncio.wait_for(poll(db, at, *playing), 30)
+        else:
+            await poll(db, at, *playing)
+    owners = (await db.execute(
+        select(PlaybackSession.user_id, PlaybackCompletion.user_id)
+        .join(PlaybackCompletion, PlaybackCompletion.session_id == PlaybackSession.id)
+    )).all()
+    assert owners == [("EMBY-2", "EMBY-1")]
+    live = await live_values(db)
+    assert 0 < max(live.values()) < PAID
+
+    assert await backfilled(db) == live

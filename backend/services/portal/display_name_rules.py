@@ -111,6 +111,22 @@ def same_name(a: str, b: str) -> bool:
     return display_name_key(a) == display_name_key(b) or bool(display_name_readings(a) & display_name_readings(b))
 
 
+async def lock_name_state(db: AsyncSession, profile: UserProfile) -> None:
+    """Lock the row and read again what a verdict on the name rests on. A name kept and a
+    role lost at the same moment would each go by the state before the other, and leave a
+    member under their sign-in name. The key and the skeleton too: only a value that
+    differs from the one read is saved, and a stale empty one would leave the name held for
+    nobody. Held until the commit or the rollback."""
+    await db.refresh(
+        profile,
+        attribute_names=[
+            "role", "display_name", "display_name_must_set", "display_name_changed_at",
+            "display_name_key", "display_name_skeleton",
+        ],
+        with_for_update=True,
+    )
+
+
 def is_display_name_locked(profile: UserProfile) -> bool:
     until = display_name_locked_until(profile)
     return bool(until and until > datetime.now(UTC))
@@ -149,19 +165,23 @@ async def is_display_name_taken(
     return (await db.execute(stmt)).first() is not None
 
 
-def _refused_even_if_stored(profile: UserProfile, name: str, *, must_set: bool, is_admin: bool) -> str | None:
+def _refused_even_if_stored(profile: UserProfile, name: str, *, owed: bool, is_admin: bool) -> str | None:
     """The refusals that hold before « same as now »: a name still owed cannot be
     the placeholder or the name an admin reset, nor look like them; a reserved
-    name or anyone's provisional pseudo cannot be kept from an older path."""
-    if must_set:
-        if same_name(name, profile.display_name or ""):
-            return dn.PREVIOUS if profile.display_name_changed_at else dn.GENERATED
-        if any(same_name(name, generate_pseudo(profile.user_id, lang)) for lang in ("fr", "en")):
-            return dn.GENERATED
+    name or anyone's provisional pseudo cannot be kept from an older path. Staff may
+    keep the name stored for them, their sign-in name: making it public is their choice.
+    A member may not, nor a former administrator the name their role let them wear."""
+    is_stored = owed and same_name(name, profile.display_name or "")
+    if is_stored and profile.display_name_changed_at:
+        return dn.PREVIOUS
+    if owed and any(same_name(name, generate_pseudo(profile.user_id, lang)) for lang in ("fr", "en")):
+        return dn.GENERATED
     if not is_admin and is_reserved_display_name(name):
         return dn.RESERVED
     if looks_provisional(name):
         return dn.GENERATED
+    if is_stored and not is_admin:
+        return dn.PREVIOUS
     return None
 
 
@@ -172,14 +192,13 @@ async def judge_display_name(db: AsyncSession, profile: UserProfile, name: str) 
     if not name or hides_text(name) or not has_ink(name):
         return dn.INVALID
     is_admin = profile.role == ROLE_ADMIN
-    # Staff carry the flag like anyone else, and every surface renders the
-    # generated pseudo while it is set. Only this verdict masks it: the names
-    # reserved for the role stay theirs to pick.
-    must_set = bool(profile.display_name_must_set) and not is_admin
-    refusal = _refused_even_if_stored(profile, name, must_set=must_set, is_admin=is_admin)
+    owed = bool(profile.display_name_must_set)
+    refusal = _refused_even_if_stored(profile, name, owed=owed, is_admin=is_admin)
     if refusal:
         return refusal
-    if display_name_key(name) == display_name_key(profile.display_name or ""):
+    # A name still owed is nobody's yet, and every surface shows the provisional pseudo:
+    # keeping it has to be saved.
+    if not owed and display_name_key(name) == display_name_key(profile.display_name or ""):
         return dn.CURRENT
     if not is_admin and is_team_display_name(name):
         return dn.RESERVED
@@ -187,7 +206,7 @@ async def judge_display_name(db: AsyncSession, profile: UserProfile, name: str) 
         return dn.MIXED_SCRIPTS
     if visible_length(name) < min_length(name):
         return dn.TOO_SHORT
-    if not must_set and is_display_name_locked(profile) and not stored_name_refused(profile):
+    if not owed and is_display_name_locked(profile) and not stored_name_refused(profile):
         return dn.LOCKED
     if await is_display_name_taken(db, name, exclude_user_id=profile.user_id):
         return dn.TAKEN

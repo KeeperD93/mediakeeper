@@ -1,7 +1,8 @@
 /**
  * First-login wizard, the name by account: a name reset before the tour, a lock not known
- * yet, a locked name the save refuses, and the reset alone refused. Fictional member
- * « Alice », answers of the server faked.
+ * yet, a locked name the save refuses, and the reset alone refused; an administrator's own
+ * name is in PortalOnboardingWizard.staffName.test.js. Fictional member « Alice », answers
+ * of the server faked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -97,7 +98,7 @@ describe('PortalOnboardingWizard, a name reset before the tour', () => {
     expect(input(wrapper).element.value).toBe('')
     expect(input(wrapper).attributes('placeholder')).toBe('Votre nouveau pseudo')
     expect(plain(wrapper.get('.dd-sub').text())).toContain(
-      'Un administrateur a réinitialisé votre pseudo « Alice_42 »',
+      'Votre pseudo « Alice_42 » a été réinitialisé.',
     )
     expect(wrapper.get('.wz-note').text()).toBe(
       'En attendant, les autres membres voient un pseudo provisoire tiré au hasard.',
@@ -215,7 +216,7 @@ describe('PortalOnboardingWizard, the reset alone refused', () => {
     const wrapper = await confirmReset('display_name_previous')
 
     expect(message(wrapper)).toBe(
-      'C’est votre ancien pseudo : il a été réinitialisé par un administrateur, choisissez-en un nouveau.',
+      'C’est votre ancien pseudo : il a été réinitialisé, choisissez-en un nouveau.',
     )
     expect(isOff(nextButton(wrapper))).toBe(true)
     expect(auth.replaceProfile).not.toHaveBeenCalled()

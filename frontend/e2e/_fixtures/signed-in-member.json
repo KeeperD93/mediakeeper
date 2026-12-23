@@ -33,7 +33,8 @@
     "access_end_date": null,
     "has_backoffice_access": false,
     "instance_language": "en",
-    "effective_language": "en"
+    "effective_language": "en",
+    "display_name_is_sign_in_name": false
   },
   "unread_news_count": 0,
   "ui": { "show_requests_tab": false, "hero_trend_count": 10 }

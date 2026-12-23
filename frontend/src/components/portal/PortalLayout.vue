@@ -64,7 +64,7 @@
     <PortalHelpOverlay v-if="!isMaintenancePage" :open="helpOpen" @close="helpOpen = false" />
 
     <!-- First-login wizard, blocking: the whole tour once per account
-         (``onboarding_pending``), the name alone after an admin reset it
+         (``onboarding_pending``), the name alone to whoever owes one again
          (``display_name_must_set``). The server's flags are the only truth:
          its final save clears them, and the wizard hands over to the digest. -->
     <PortalOnboardingWizard
@@ -162,12 +162,13 @@ function onOpenHelp() {
 const activeTab = computed(() => route.name || PORTAL_TAB.HOME)
 const homeBehindWindow = computed(() => activeTab.value === PORTAL_TAB.HOME && isKeyboardTrapped())
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
-// First-login gate: the whole tour once per account, admins included; else the
-// name alone when an admin reset it (never owed by an admin). Until it is done,
-// nothing else opens by itself and the FAB stays hidden.
+// First-login gate: the whole tour once per account, else the name alone when one is
+// owed: reset, or never confirmed. Admins included, whom the others see under a
+// provisional name meanwhile. Until it is done, nothing else opens by itself and the
+// FAB stays hidden.
 const wizardMode = computed(() => {
   if (profile.value?.onboarding_pending) return WIZARD_MODE.FULL
-  if (!isAdmin.value && profile.value?.display_name_must_set) return WIZARD_MODE.RESET
+  if (profile.value?.display_name_must_set) return WIZARD_MODE.RESET
   return null
 })
 // The wizard opens the digest itself when it ends: the digest does not look for

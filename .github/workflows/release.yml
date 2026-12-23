@@ -6,13 +6,18 @@ name: Release — build multi-arch image + publish GitHub Release
 #
 # It can also be run manually via workflow_dispatch with a `version` input,
 # for when a release tag is immutable (branch/tag ruleset) and the run must be
-# re-triggered after a workflow fix. That version's git tag and changelog
-# section must already exist; the GitHub Release is attached to the tag.
+# re-triggered after a workflow fix. The workflow and its scripts are then those
+# of the branch it runs from; the image and the notes are those of the git tag,
+# which must already exist. A version already published is refused.
 #
 # The release body is extracted from the matching `## [X.Y.Z]` section of
 # backend/CHANGELOG_EN.md and backend/CHANGELOG_PORTAL_EN.md. The workflow
 # fails if neither file has a section for the version being released, which
 # forces the maintainer to rename `[Unreleased]` before tagging.
+#
+# Nothing goes online before image.yml has installed, updated and scanned the
+# image of each architecture. What it built is then published as it is: a pull
+# request rehearses the same steps on a throwaway registry.
 
 on:
   push:
@@ -21,40 +26,44 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to (re)release, e.g. 1.0.0-rc.5 (its git tag and changelog section must already exist)'
+        description: 'Version to publish, e.g. 1.0.0-rc.5: its git tag must exist, and its release must not'
         required: true
         type: string
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
+
+concurrency:
+  # Two runs for one version: the second waits, then finds it published.
+  group: release-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
 
 jobs:
-  release:
-    name: Build, push and release
+  prepare:
+    name: Names and release notes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      images: ${{ steps.docker_tags.outputs.images }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
       - name: Parse release metadata from tag
         id: meta
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            version="${{ inputs.version }}"
-            tag="v${version}"
-          else
-            tag="${GITHUB_REF#refs/tags/}"
-            version="${tag#v}"
-          fi
+          tag="${TYPED_VERSION:+v$TYPED_VERSION}"
+          tag="${tag:-$GITHUB_REF_NAME}"
+          sh .github/scripts/check-version.sh "$tag"
+          version="${tag#v}"
           is_prerelease=false
           if [[ "$version" == *-* ]]; then
             is_prerelease=true
@@ -66,6 +75,9 @@ jobs:
             echo "minor=$minor"
             echo "is_prerelease=$is_prerelease"
           } >> "$GITHUB_OUTPUT"
+        env:
+          TYPED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
 
       - name: Compute Docker image tags
         id: docker_tags
@@ -73,84 +85,31 @@ jobs:
         run: |
           set -euo pipefail
           image="${REGISTRY}/${GITHUB_REPOSITORY,,}"
-          tags="${image}:${{ steps.meta.outputs.tag }}"
+          images="${image}:${{ steps.meta.outputs.tag }}"
           if [[ "${{ steps.meta.outputs.is_prerelease }}" == "true" ]]; then
-            tags="${tags},${image}:beta"
+            images="${images} ${image}:beta"
           else
-            tags="${tags},${image}:${{ steps.meta.outputs.minor }}"
-            tags="${tags},${image}:latest"
+            images="${images} ${image}:${{ steps.meta.outputs.minor }}"
+            images="${images} ${image}:latest"
           fi
-          echo "tags=$tags" >> "$GITHUB_OUTPUT"
-          echo "Image tags to push:"
-          tr ',' '\n' <<< "$tags"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "Image names to publish:"
+          tr ' ' '\n' <<< "$images"
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      - name: Login to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - name: Checkout the version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Build the amd64 image locally and scan it BEFORE the multi-arch push,
-      # so a vulnerable image is never published. The push step below reuses
-      # these layers from the gha cache (only arm64 is built fresh).
-      - name: Build amd64 image for vulnerability scan
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          platforms: linux/amd64
-          push: false
-          load: true
-          tags: mediakeeper:scan-candidate
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Scan image with Trivy — block release on fixable CRITICAL/HIGH
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: 'image'
-          # Vulnerability scan only — this step is a fixable-CVE gate. Trivy's
-          # secret scanner otherwise flags the Debian base image's default
-          # ssl-cert snakeoil private key (a per-install placeholder pulled in
-          # by postgresql-16, not a real secret) as HIGH and blocks the release.
-          # Source secrets stay covered by GitGuardian + GitHub secret scanning.
-          scanners: 'vuln'
-          image-ref: 'mediakeeper:scan-candidate'
-          format: 'table'
-          exit-code: '1'
-          ignore-unfixed: true
-          severity: 'CRITICAL,HIGH'
-
-      - name: Build and push multi-arch image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.docker_tags.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          # SLSA provenance (max detail) + SBOM attestations for the public
-          # image. Safe here: the build declares no ARG/secrets, so mode=max
-          # leaks nothing. Attestations require a registry push (done above).
-          provenance: mode=max
-          sbom: true
+          ref: refs/tags/${{ steps.meta.outputs.tag }}
+          path: version
 
       - name: Extract changelog sections for this version
-        id: changelog
         shell: bash
         run: |
           set -euo pipefail
           version="${{ steps.meta.outputs.version }}"
-          body_file="$(mktemp)"
+          body_file="$RUNNER_TEMP/release-notes.md"
 
-          printf '## %s\n\n' "$version" >> "$body_file"
+          printf '## %s\n\n' "$version" > "$body_file"
 
           # Extract the section that matches the released version, flatten the
           # `### Added / Changed / Fixed` sub-headers into plain bullets, and
@@ -177,8 +136,8 @@ jobs:
             fi
           }
 
-          extract_section backend/CHANGELOG_EN.md "Admin app"
-          extract_section backend/CHANGELOG_PORTAL_EN.md "Portal"
+          extract_section version/backend/CHANGELOG_EN.md "Admin app"
+          extract_section version/backend/CHANGELOG_PORTAL_EN.md "Portal"
 
           # Strip the version header if no surface section followed (means
           # neither changelog has an entry for this version — fail loud).
@@ -187,9 +146,68 @@ jobs:
             exit 1
           fi
 
-          echo "body_file=$body_file" >> "$GITHUB_OUTPUT"
           echo "----- Release body preview -----"
           cat "$body_file"
+
+      - name: Keep the release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  image:
+    name: Image
+    needs: prepare
+    uses: ./.github/workflows/image.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+
+  release:
+    name: Publish the image and the release
+    needs: [prepare, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch the tested images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}
+
+      - name: Fetch the release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}
+
+      - name: Publish the images as they were tested
+        # Asked again: "Re-run failed jobs" starts here, and the version may be out since.
+        run: |
+          sh .github/scripts/check-version.sh "$TAG"
+          sh .github/scripts/publish-image.sh "$IMAGES" "$RUNNER_TEMP/image-amd64" "$RUNNER_TEMP/image-arm64"
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          IMAGES: ${{ needs.prepare.outputs.images }}
+          GH_TOKEN: ${{ github.token }}
 
       - name: Create GitHub Release
         env:
@@ -198,11 +216,11 @@ jobs:
         run: |
           set -euo pipefail
           flags=()
-          if [[ "${{ steps.meta.outputs.is_prerelease }}" == "true" ]]; then
+          if [[ "${{ needs.prepare.outputs.is_prerelease }}" == "true" ]]; then
             flags+=(--prerelease)
           fi
-          gh release create "${{ steps.meta.outputs.tag }}" \
-            --title "${{ steps.meta.outputs.tag }}" \
-            --notes-file "${{ steps.changelog.outputs.body_file }}" \
-            --target "$GITHUB_SHA" \
+          gh release create "${{ needs.prepare.outputs.tag }}" \
+            --title "${{ needs.prepare.outputs.tag }}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --verify-tag \
             "${flags[@]}"

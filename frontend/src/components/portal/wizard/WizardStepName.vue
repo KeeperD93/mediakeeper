@@ -1,5 +1,5 @@
 <template>
-  <div v-if="resetName" class="wz-note">
+  <div v-if="name.asReset" class="wz-note">
     <Info :size="18" aria-hidden="true" />
     <p>{{ $t('portal.wizard.name.resetInfo') }}</p>
   </div>
@@ -77,10 +77,8 @@ const inputId = useId()
 const rulesId = useId()
 const messageId = useId()
 
-// The name an admin reset: alone after the reset, or inside the tour.
-const resetName = computed(() => !wz.full || wz.account === WIZARD_ACCOUNT.RESET)
 const placeholder = computed(() => {
-  if (resetName.value) return t('portal.wizard.name.placeholderReset')
-  return wz.account === WIZARD_ACCOUNT.NEW ? t('portal.wizard.name.placeholderNew') : ''
+  if (name.asReset) return t('portal.wizard.name.placeholderReset')
+  return wz.account === WIZARD_ACCOUNT.EXISTING ? '' : t('portal.wizard.name.placeholderNew')
 })
 </script>

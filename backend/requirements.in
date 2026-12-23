@@ -1,0 +1,22 @@
+# Runtime dependencies. Edit this file, then write requirements.txt, which the image, the CI
+# and the security audit install: see "Adding a dependency" in CONTRIBUTING.md.
+# Test-only tooling (pytest, aiosqlite) lives in requirements-dev.in and is
+# installed in CI only, never shipped in the public image.
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+sqlalchemy[asyncio]==2.1.9
+asyncpg==0.32.0
+pydantic==2.14.4
+httpx==0.29.0
+python-dotenv==1.2.4
+psutil==5.9.8
+bcrypt==5.1.0
+PyJWT[crypto]==2.15.1
+python-multipart==0.0.34
+aiofiles==25.1.0
+alembic==1.20.1
+slowapi==0.1.10
+chardet==5.2.0
+cryptography==50.0.2
+bleach[css]==6.4.0
+cachetools==7.2.4
