@@ -52,6 +52,11 @@
   background: rgb(var(--portal-color-success-rgb), 0.25);
   color: var(--portal-color-success-soft);
 }
+.pt-evd-kind--under-way {
+  margin-left: 6px;
+  background: rgb(var(--portal-color-warning-rgb), 0.2);
+  color: var(--portal-color-warning);
+}
 .pt-evd-kind--ended {
   margin-left: 6px;
   background: rgb(var(--portal-color-error-rgb), 0.18);
