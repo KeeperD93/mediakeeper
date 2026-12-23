@@ -13,7 +13,7 @@ from services.settings import get_active_media_source
 
 from ._inventory import Reading, forget_titles, list_titles, start_reading
 from ._listing import Listing, MediaServer, fetch_counts, fetch_listing
-from ._repair import repair_library_names
+from ._repair import follow_new_names, repair_library_names
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -45,13 +45,14 @@ async def refresh_library_cache(db: AsyncSession):
         reading = await start_reading(db, datetime.now(UTC))
         if libraries:
             await _keep_libraries(db, libraries)
-        await _heal_plays(db)
         for lib_id in libraries:
             await _refresh_library(db, server, lib_id, reading)
         if libraries:
             await forget_titles(db, libraries, reading)
         await db.commit()
         logger.info("Library cache refreshed: %s libraries", len(libraries))
+        # Last: the media server can be asked about thousands of titles, one by one.
+        await repair_library_names(db)
     except Exception as e:
         # The passes that follow use the same session.
         await db.rollback()
@@ -60,6 +61,7 @@ async def refresh_library_cache(db: AsyncSession):
 
 async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
     """The libraries there are, before any is read: one that cannot be is known to exist."""
+    await follow_new_names(db, {lib_id: library.get("Name") or "" for lib_id, library in libraries.items()})
     upsert = insert_into(db, LibraryCache)
     await db.execute(
         upsert.on_conflict_do_update(
@@ -73,17 +75,6 @@ async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
     )
     await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.not_in(libraries)))
     await db.commit()
-
-
-async def _heal_plays(db: AsyncSession) -> None:
-    """Give the plays still on a sub-folder, or on the name a library bore before, the one it has:
-    idempotent, only those are resolved again. Before the titles are read, which can take minutes:
-    the page would show no play of a library just renamed. Failing, it does not stop the reading."""
-    try:
-        await repair_library_names(db)
-    except Exception:
-        await db.rollback()
-        logger.warning("[LIBRARIES] library names of the plays not repaired", exc_info=True)
 
 
 async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, reading: Reading) -> None:

@@ -1,17 +1,15 @@
 """What the page of the libraries shows of a pass that is not over, or that brought nothing."""
 import asyncio
-from unittest.mock import AsyncMock, patch
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.playback_stats import PlaybackSession
 from services.stats_aggregator.libraries import (
     get_libraries_stats,
     refresh_library_cache,
-    repair_library_names,
 )
 from tests._library_inventory_helpers import (
-    SOURCE,
     START,
     MediaServer,
     answering,
@@ -23,8 +21,6 @@ from tests._library_inventory_helpers import (
 )
 from tests._postgres_database import needs_postgres
 from tests._stats_library_helpers import _session
-
-REPAIR = "services.stats_aggregator.libraries._repair"
 
 
 async def _shown(db, server: MediaServer) -> dict[str, tuple]:
@@ -83,15 +79,21 @@ async def test_the_page_reads_the_libraries_when_nothing_is_known_of_any(db_sess
     assert await _shown(db_session, server) == {"films": (2, 20)}
 
 
+async def _played(db, *plays: tuple[str, str, str | None]) -> None:
+    """The name of the library a title was played in, and its id when it was kept."""
+    for item_id, name, library_id in plays:
+        play = _session(f"k-{item_id}", item_id, name)
+        play.library_id = library_id
+        db.add(play)
+    await db.commit()
+
+
 async def test_a_library_renamed_keeps_its_plays_on_the_page_while_its_titles_are_read(db_session):
+    """Those of a title gone since, or recorded before the id was kept, as well."""
     server = MediaServer(films=[film(1)])
     await read(db_session, server)
-    play = _session("k1", "f1", "films")
-    play.library_id = "films"
-    db_session.add(play)
-    await db_session.commit()
+    await _played(db_session, ("f1", "films", "films"), ("gone", "films", "films"), ("old", "films", None))
     server.names["films"] = "Test Cinema"
-    ancestors = AsyncMock(return_value=[{"Type": "CollectionFolder", "Name": "Test Cinema", "Id": "films"}])
     shown, ask = [], server.get
 
     async def watched(url, params=None, **more):
@@ -101,29 +103,42 @@ async def test_a_library_renamed_keeps_its_plays_on_the_page_while_its_titles_ar
             await db_session.commit()
         return await ask(url, params=params, **more)
     server.get = watched
-    with answering(server, repair=repair_library_names) as clock, \
-         patch(f"{REPAIR}.get_active_media_source", AsyncMock(return_value=SOURCE)), \
-         patch("services.stats_collector._fetch_ancestors", ancestors), \
-         patch("services.stats_collector._emby_admin_user_id", AsyncMock(return_value="1")):
-        clock.now.return_value = START
-        await refresh_library_cache(db_session)
+    await read(db_session, server)
 
-    assert shown == [("Test Cinema", 1)]
+    assert shown == [("Test Cinema", 3)]
 
 
-async def test_the_libraries_are_read_even_when_the_plays_cannot_be_repaired(db_session, caplog):
+async def test_a_play_that_only_has_a_name_two_libraries_bear_follows_neither(db_session):
+    """« Series » becomes « Shows », and « Films » takes its name."""
+    server = MediaServer(films=[film(1)], series=[episode(1)], other=[film(2)])
+    server.names = {"films": "Films", "series": "Series", "other": "Other"}
+    at = await read(db_session, server)
+    await _played(db_session, ("s1", "Series", "series"), ("either", "Series", None), ("f1", "Films", "films"), ("f2", "Other", "other"))
+
+    server.names |= {"films": "Series", "series": "Shows"}
+    await read(db_session, server, at)
+
+    where = await db_session.execute(select(PlaybackSession.item_id, PlaybackSession.library_name, PlaybackSession.library_id))
+    assert {item_id: at for item_id, *at in where} == {
+        "s1": ["Shows", "series"], "either": ["Series", None], "f1": ["Series", "films"], "f2": ["Other", "other"],
+    }
+
+
+async def test_the_libraries_are_read_before_any_play_is_asked_about(db_session, caplog):
+    """There can be thousands of them, each a question to the media server; and nothing is lost when they fail."""
     async def fails(db):
+        assert not db.in_transaction()
+        assert (await library(db, "films")).count_movies == 1
         await db.execute(text("SELECT nothing FROM nowhere"))
     server = MediaServer(films=[film(1)])
-    held, server.refuses = [], lambda params: held.append(db_session.in_transaction())
 
     with answering(server, repair=fails) as clock:
         clock.now.return_value = START
         await refresh_library_cache(db_session)
 
+    assert not db_session.in_transaction()
     assert (await library(db_session, "films")).count_movies == 1
-    assert not any(held)
-    assert "library names of the plays not repaired" in caplog.text
+    assert "SELECT nothing" in caplog.text
 
 
 @needs_postgres
