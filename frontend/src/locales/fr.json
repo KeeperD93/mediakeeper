@@ -4792,6 +4792,7 @@
       "account": {
         "passwordSection": "Mot de passe",
         "passwordHint": "Votre mot de passe est géré par Emby. La connexion à MediaKeeper utilise les mêmes identifiants.",
+        "passwordDevicesHint": "Le changer dans Emby ne déconnecte pas les appareils déjà connectés au portail. Pour les déconnecter, demandez à votre administrateur.",
         "passwordEmbyCta": "Ouvrir Emby",
         "infoSection": "Informations",
         "embyUsername": "Identifiant Emby",

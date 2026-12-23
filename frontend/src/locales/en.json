@@ -4792,6 +4792,7 @@
       "account": {
         "passwordSection": "Password",
         "passwordHint": "Your password is managed by Emby. MediaKeeper sign-in uses the same credentials.",
+        "passwordDevicesHint": "Changing it in Emby does not sign out the devices already signed in to the portal. To sign them out, ask your administrator.",
         "passwordEmbyCta": "Open Emby",
         "infoSection": "Information",
         "embyUsername": "Emby username",
