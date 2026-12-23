@@ -8,10 +8,10 @@ filled for staff too, which hands the name to its holder.
 Existing staff names are filled here. Where one collides with a member who holds
 the same key or the same reading, the staff account takes it and the member goes
 back to « must choose »: they pick a new one at the next visit and show a
-provisional pseudo until then. Of two staff accounts with one name, the older one
-keeps it and the other one chooses again. Downgrade empties the staff columns, which
-frees those names; the members sent back to « must choose » stay so, their own
-name having been handed over.
+provisional pseudo until then. Of two staff accounts with one name, the one still in
+service keeps it, else the older one, and the other one chooses again. Downgrade
+empties the staff columns, which frees those names; the members sent back to « must
+choose » stay so, their own name having been handed over.
 
 Offline (``--sql``), nothing renders: sorting the names needs the rows.
 
@@ -31,10 +31,12 @@ _ROLE_ADMIN = "admin"
 
 
 def _rows(bind):
-    """Profiles that hold a name: id, role, stored name, and both comparison keys."""
+    """Profiles that hold a name: id, role, stored name, and both comparison keys. The
+    accounts in service come first, to win a name they share with one that is not."""
     return list(bind.execute(sa.text(
         "SELECT id, role, display_name, display_name_key, display_name_skeleton "
-        "FROM user_profiles WHERE display_name_must_set = :owed ORDER BY id"
+        "FROM user_profiles WHERE display_name_must_set = :owed "
+        "ORDER BY account_active DESC, id"
     ), {"owed": False}).fetchall())
 
 

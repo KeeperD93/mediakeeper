@@ -3,8 +3,9 @@
 Bootstraps a fresh database from the current metadata, stamps it at 076, then
 runs the 077 upgrade, its downgrade and the upgrade again, with a staff account
 whose name nobody else reads, one whose name a member reads the same way, the
-member who gives it back, and two staff accounts that share a name. Once on
-SQLite, once on PostgreSQL, which alone checks the type of a parameter.
+member who gives it back, two staff accounts that share a name, and two more, the
+older one removed since. Once on SQLite, once on PostgreSQL, which alone checks the
+type of a parameter.
 """
 from __future__ import annotations
 
@@ -21,7 +22,10 @@ from tests._postgres_database import needs_postgres
 REVISION = "077_staff_hold_their_name"
 PREVIOUS = "076_staff_owe_a_public_name"
 
-STAFF_ALONE, STAFF_SHARED, MEMBER_SHARED, MEMBER_OWN, STAFF_FIRST, STAFF_SECOND, STAFF_SIGN, MEMBER_SIGN = range(1, 9)
+(
+    STAFF_ALONE, STAFF_SHARED, MEMBER_SHARED, MEMBER_OWN, STAFF_FIRST, STAFF_SECOND, STAFF_SIGN, MEMBER_SIGN,
+    STAFF_GONE, STAFF_IN_OFFICE,
+) = range(1, 11)
 # (user id, role, stored name) — the keys start empty, as before the migration.
 CASES = [
     (STAFF_ALONE, "admin", "Olivia"),
@@ -32,6 +36,8 @@ CASES = [
     (STAFF_SECOND, "admin", "ZO\u00c9"),  # one name, which lower() of the published version took for two
     (STAFF_SIGN, "admin", "\U0001f3ac"),  # no letter: it reads as nothing, like the next one
     (MEMBER_SIGN, "viewer", "\U0001f389"),
+    (STAFF_GONE, "admin", "\u00c9lodie"),
+    (STAFF_IN_OFFICE, "admin", "\u00e9lodie"),
 ]
 
 
@@ -63,12 +69,12 @@ def _seed(conn) -> None:
         skeleton = display_name_skeleton(stored) or None if holds else None
         conn.execute(
             sa.text(
-                "INSERT INTO user_profiles (user_id, display_name, role, "
+                "INSERT INTO user_profiles (user_id, display_name, role, account_active, "
                 "display_name_must_set, display_name_key, display_name_skeleton) "
-                "VALUES (:uid, :name, :role, :owes, :key, :skeleton)"
+                "VALUES (:uid, :name, :role, :active, :owes, :key, :skeleton)"
             ),
             {
-                "uid": uid, "name": stored, "role": role, "owes": False,
+                "uid": uid, "name": stored, "role": role, "active": uid != STAFF_GONE, "owes": False,
                 "key": key, "skeleton": skeleton,
             },
         )
@@ -99,6 +105,9 @@ def test_upgrade_hands_each_staff_name_to_its_holder(alembic_db):
     # Of two staff accounts with one name, the older one holds it.
     assert state[STAFF_FIRST] == (False, display_name_key("Zo\u00e9"))
     assert state[STAFF_SECOND] == (True, None)
+    # Unless it was removed: the one in office does not lose its name to it.
+    assert state[STAFF_GONE] == (True, None)
+    assert state[STAFF_IN_OFFICE] == (False, display_name_key("\u00e9lodie"))
     # Two names without a letter read as nothing: neither is taken for the other.
     assert state[STAFF_SIGN] == (False, display_name_key("\U0001f3ac"))
     assert state[MEMBER_SIGN] == (False, display_name_key("\U0001f389"))
