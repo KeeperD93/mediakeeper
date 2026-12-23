@@ -1,11 +1,12 @@
 """The media server, as the passes that complete the history ask it: many titles at once, and
 nothing more once it is in trouble."""
 import logging
-import time
 
 import httpx
 
 from core.http_client import get_internal_client
+
+from ._waits import LONGEST_WAIT_SECONDS, due, space_out
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -18,9 +19,6 @@ _SILENCES_BEFORE_STOPPING = 2
 _SILENCES_IN_A_PASS = 8
 # Batches refused in one pass, halves included: to tell one title it chokes on takes about six.
 _REFUSED_BATCHES_IN_A_PASS = 20
-# Such a title is asked about again a day later, so the next pass starts with the others.
-_REFUSED_WAIT_SECONDS = 24 * 3600
-_refused: dict[tuple[str, str], float] = {}  # (pass, item id) -> asked again from
 # Ids asked for in one call: well under the length of a query a reverse proxy may refuse.
 BATCH_SIZE = 100
 # One title of the server, whichever it is.
@@ -29,7 +27,8 @@ _ANY_TITLE = {"Recursive": "true", "IncludeItemTypes": "Movie,Episode", "Limit":
 
 class MediaServer:
     """Asked as few times as possible, and no more once it stops answering: what it said until
-    then is right, and the next pass asks for the rest. ``task`` names that pass in the logs."""
+    then is right, and the next pass asks for the rest. ``task`` names that pass, in the logs and
+    for what it asks about again later."""
 
     def __init__(self, url: str, api_key: str, task: str) -> None:
         self._url, self._headers, self._task = url, {"X-Emby-Token": api_key}, task
@@ -83,13 +82,12 @@ class MediaServer:
 
     async def titles(self, item_ids: list[str], fields: str) -> dict[str, dict]:
         """What the server says of each id, empty for one it does not hold. An id it was not
-        asked about, or did not answer for, is absent.
+        asked about, too soon after the last time included, or did not answer for, is absent.
 
         A batch refused by a server that answers anything else is cut in two, down to the title it
-        chokes on: that one waits, and holds back no other."""
-        now = time.monotonic()
-        due = [item_id for item_id in item_ids if _refused.get((self._task, item_id), now) <= now]
-        batches = [due[start:start + BATCH_SIZE] for start in range(0, len(due), BATCH_SIZE)]
+        chokes on: that one waits for a day, so the next pass starts with the others."""
+        asked = due(self._task, item_ids)
+        batches = [asked[start:start + BATCH_SIZE] for start in range(0, len(asked), BATCH_SIZE)]
         found: dict[str, dict] = {}
         while batches and not self._gone and self._refused_batches < _REFUSED_BATCHES_IN_A_PASS:
             batch = batches.pop(0)
@@ -101,7 +99,7 @@ class MediaServer:
             if await self.any_title() is None:
                 continue
             if len(batch) == 1:
-                _refused[self._task, batch[0]] = time.monotonic() + _REFUSED_WAIT_SECONDS
+                space_out(self._task, batch[0], first_wait=LONGEST_WAIT_SECONDS)
             else:
                 half = len(batch) // 2
                 batches[:0] = [batch[:half], batch[half:]]

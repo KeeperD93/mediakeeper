@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import select
 
 from models.playback_stats import LibraryCache, PlaybackSession
+from services.stats_aggregator import _waits
 from services.stats_aggregator.libraries import _repair, repair_library_names
 from services.stats_collector._cache import _item_lib_cache
 from tests._stats_library_helpers import _session
@@ -177,7 +178,7 @@ async def test_a_title_the_media_server_no_longer_has_is_asked_about_less_and_le
         return None
     with _asking(nothing) as asked:
         for hour in range(100):
-            monkeypatch.setattr(_repair, "time", SimpleNamespace(monotonic=lambda hour=hour: hour * 3600))
+            monkeypatch.setattr(_waits, "time", SimpleNamespace(monotonic=lambda hour=hour: hour * 3600))
             asked.clear()
             await repair_library_names(db_session)
             hours += [hour] * len(asked)

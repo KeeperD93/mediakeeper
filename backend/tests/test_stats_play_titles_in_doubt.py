@@ -6,7 +6,7 @@ from sqlalchemy import delete
 
 from models.playback_stats import PlaybackSession
 from models.portal.removed_title import RemovedTitle
-from services.stats_aggregator import _media_server, play_titles
+from services.stats_aggregator import _media_server, _waits
 from tests._play_titles_helpers import (
     EPISODE,
     HOUR,
@@ -118,7 +118,7 @@ async def test_a_server_in_trouble_makes_nobody_guess(db_session, monkeypatch, t
     stored = await by_key(db_session, PlaybackSession.series_id)
     assert all(series in (None, both[key[:3]]) for key, series in stored.items() if key != "known")
 
-    play_titles._waits.clear()
+    _waits._until.clear()
     await repair(db_session, a_server(held))
     assert await by_key(db_session, PlaybackSession.series_id) == {
         "old-0": "SERIES-1", "old-1": "SERIES-1", "new-0": "SERIES-2", "new-1": "SERIES-2", "known": "SERIES-1",
@@ -268,7 +268,7 @@ async def test_a_film_gone_from_the_library_still_bore_its_name(db_session, medi
 @pytest.mark.asyncio
 async def test_a_title_the_server_knows_nothing_of_is_asked_about_less_and_less(db_session, monkeypatch):
     clock = SimpleNamespace(monotonic=lambda: clock.now, now=0)
-    monkeypatch.setattr(play_titles, "time", clock)
+    monkeypatch.setattr(_waits, "time", clock)
     db_session.add(an_episode("gone", "EP-1"))
     await db_session.commit()
 
@@ -283,7 +283,16 @@ async def test_a_title_the_server_knows_nothing_of_is_asked_about_less_and_less(
     clock.now = 80 * 3600
     assert (await repair(db_session, a_server(status=503)))["asked"] == 0
     found = await repair(db_session, a_server([{"Id": "EP-1", **EPISODE}]))
-    assert (found["series"], play_titles._waits) == (1, {})
+    assert (found["series"], _waits._until) == (1, {})
+
+
+@pytest.mark.asyncio
+async def test_a_play_without_an_id_is_not_asked_about(db_session):
+    """Asked for no title in particular, the server gives them all."""
+    db_session.add(an_episode("k", ""))
+    await db_session.commit()
+
+    assert (await repair(db_session, a_server()))["calls"] == 0
 
 
 @pytest.mark.asyncio

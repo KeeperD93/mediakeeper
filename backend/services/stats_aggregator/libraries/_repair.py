@@ -5,9 +5,8 @@ Shared by the manual ``/api/stats/migrate/library-names`` endpoint and the perio
 refresh.
 """
 import logging
-import time
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from itertools import batched
 
 from sqlalchemy import and_, func, or_, select, update
@@ -18,14 +17,13 @@ from models.playback_stats import LibraryCache, PlaybackCompletion, PlaybackSess
 from services.settings import get_active_media_source
 
 from .._helpers import _names_shown_as
+from .._waits import due, space_out
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
+_TASK = "LIBRARY_NAMES"
 # Titles asked about between two commits: what was learnt is not lost with the rest.
 _WRITTEN_AT_ONCE = 100
-# A title the media server places in no library is asked about less and less, up to once a day.
-_FIRST_WAIT_SECONDS, _LONGEST_WAIT_SECONDS = 3600, 24 * 3600
-_waits: dict[str, tuple[float, int]] = {}  # item id -> (asked again from, how long it waited)
 
 
 async def follow_new_names(db: AsyncSession, names: Mapping[str, str]) -> None:
@@ -94,7 +92,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
         select(PlaybackSession.item_id, PlaybackSession.item_name).where(misplaced).order_by(PlaybackSession.id)
     ):
         plays[item_id].append(item_name)
-    asked = list(plays) if collect_details else _due(plays)
+    asked = list(plays) if collect_details else due(_TASK, plays)
 
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
@@ -112,7 +110,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
             name = said.get("library_name")
             if name:
                 found[name, lib_id].append(item_id)
-            _space_out(item_id, settled=name in valid_names)
+            space_out(_TASK, item_id, settled=name in valid_names)
             counts[said["status"]] += len(plays[item_id])
             if collect_details:
                 details += [{"item_id": item_id, "item_name": item_name, **said} for item_name in plays[item_id]]
@@ -156,18 +154,6 @@ async def _ask_about(
         "status": "unresolved", "fallback": name,
         "ancestors": [{"type": a.get("Type"), "name": a.get("Name")} for a in ancestors],
     }, None
-
-
-def _due(item_ids: Iterable[str]) -> list[str]:
-    now = time.monotonic()
-    return [item_id for item_id in item_ids if _waits.get(item_id, (0, 0))[0] <= now]
-
-
-def _space_out(item_id: str, *, settled: bool) -> None:
-    _, waited = _waits.pop(item_id, (0, 0))
-    if not settled:
-        wait = min(max(waited * 2, _FIRST_WAIT_SECONDS), _LONGEST_WAIT_SECONDS)
-        _waits[item_id] = (time.monotonic() + wait, wait)
 
 
 async def _align_completions(db: AsyncSession) -> int:

@@ -18,9 +18,8 @@ No XP and no trophy comes out of it: the length stays apart from ``duration_tick
 is declared watched to the end.
 """
 import logging
-import time
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 
 from sqlalchemy import ColumnElement, Row, and_, bindparam, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,9 +33,11 @@ from services.settings import get_active_media_source
 from services.title_evidence import Clues, plain, same_runtime, same_title
 
 from ._media_server import MediaServer
+from ._waits import space_out
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
+_TASK = "PLAY_TITLES"
 _EPISODE = "Episode"
 _SERIES = "Series"
 # The place and the length of an episode prove it when its title does not.
@@ -44,9 +45,6 @@ _PROOF = "LocationType,ParentIndexNumber,IndexNumber,RunTimeTicks"
 _MAX_EPISODES = 5000
 # Titles written between two commits, so nobody waits long for a row.
 _WRITTEN_AT_ONCE = 200
-# A title the server says nothing of is asked about less and less, up to once a day.
-_FIRST_WAIT_SECONDS, _LONGEST_WAIT_SECONDS = 3600, 24 * 3600
-_waits: dict[str, tuple[float, int]] = {}  # item id -> (asked again from, how long it waited)
 
 _WITHOUT_SERIES = and_(PlaybackSession.item_type == _EPISODE, PlaybackSession.series_id.is_(None))
 # A play of no time at all says nothing about its title: its length would only mislead.
@@ -70,7 +68,7 @@ class _Server(MediaServer):
     """The media server, which also lists the episodes of a series."""
 
     def __init__(self, url: str, api_key: str) -> None:
-        super().__init__(url, api_key, "PLAY_TITLES")
+        super().__init__(url, api_key, _TASK)
         self._episodes: dict[str, dict[str, list[dict]]] = {}
 
     async def episodes(self, series_id: str, title: str) -> list[dict]:
@@ -158,20 +156,6 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
     return (str(title.get("SeriesId") or ""), _length(title)) if known else ("", 0)
 
 
-def _due(item_ids: Iterable[str]) -> list[str]:
-    now = time.monotonic()
-    return sorted(item_id for item_id in item_ids if item_id and _waits.get(item_id, (0, 0))[0] <= now)
-
-
-def _space_out(asked: Iterable[str], still_missing: set[str]) -> None:
-    now = time.monotonic()
-    for item_id in asked:
-        _, waited = _waits.pop(item_id, (0, 0))
-        if item_id in still_missing:
-            wait = min(max(waited * 2, _FIRST_WAIT_SECONDS), _LONGEST_WAIT_SECONDS)
-            _waits[item_id] = (now + wait, wait)
-
-
 async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]]) -> None:
     """Write ``column`` on the plays that say the same of their title and still miss it."""
     def is_said(said) -> ColumnElement[bool]:
@@ -229,7 +213,7 @@ async def repair_play_titles(db: AsyncSession) -> dict:
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     server = _Server(url, api_key)
-    titles = await server.titles(_due({play.item_id for play in plays}), f"SeriesId,SeriesName,{_PROOF}")
+    titles = await server.titles(sorted({play.item_id for play in plays} - {""}), f"SeriesId,SeriesName,{_PROOF}")
     series, lengths, still_missing = [], [], set()
     for play in plays:
         title = titles.get(play.item_id)
@@ -240,7 +224,8 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             series.append((play, series_id)) if series_id else still_missing.add(play.item_id)
         if play.no_length:
             lengths.append((play, length)) if length else still_missing.add(play.item_id)
-    _space_out(titles, still_missing)
+    for item_id in titles:
+        space_out(_TASK, item_id, settled=item_id not in still_missing)
     await _fill(db, PlaybackSession.series_id, _WITHOUT_SERIES, series)
     await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, lengths)
     await _align_completions(db)
