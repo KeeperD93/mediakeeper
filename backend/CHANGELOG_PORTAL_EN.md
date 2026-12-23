@@ -85,6 +85,7 @@ This section intentionally has no date so it is not shown to users.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
+- Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
 - Bell — from an open issue, it does lead to another one.
 - Issues — ticket dates: colons placed right in English and French.

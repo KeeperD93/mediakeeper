@@ -3996,6 +3996,7 @@
       "upcoming": "Prochains événements",
       "empty": "Aucun événement à venir",
       "marathon": "{n} films",
+      "underWay": "En cours",
       "kind": {
         "private": "Privé",
         "public": "Public"
@@ -4005,7 +4006,8 @@
         "accepted-public": "Public · accepté",
         "pending-public": "Public · en attente",
         "pending": "En attente",
-        "declined": "Refusé"
+        "declined": "Refusé",
+        "removed": "Retiré"
       }
     },
     "cinema": {

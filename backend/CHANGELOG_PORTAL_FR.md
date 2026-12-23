@@ -87,6 +87,7 @@ utilisateurs.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
+- Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
 - Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
