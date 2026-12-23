@@ -39,16 +39,24 @@ _UNSETTLED = and_(
     PlaybackSession.item_id != "",
     PlaybackSession.is_active.is_not(True),
 )
+# Not on a play moved onto another id since it was read: the answer was about the former one.
 _WRITE = (
-    update(PlaybackSession).where(PlaybackSession.id == bindparam("play")).values(language_certain=bindparam("certain"))
+    update(PlaybackSession)
+    .where(
+        PlaybackSession.id == bindparam("play"), PlaybackSession.item_id == bindparam("title"),
+        PlaybackSession.language_certain.is_(None),
+    )
+    .values(language_certain=bindparam("certain"))
 )
+# Whether the server holds a single title.
+_ANY_TITLE = {"Recursive": "true", "IncludeItemTypes": "Movie,Episode", "Limit": "1"}
 
 
 def _is_certain(play: Row, title: dict) -> bool:
     """Whether the title is one file, which speaks the language noted and no other, and is still
     the one played: a track taken out of it, or another file in its place, changes the bitrate.
 
-    Several versions are a doubt: a session bears the bitrate of the one picked, whichever plays."""
+    Several versions are a doubt: nothing kept which of them was played."""
     versions = title.get("MediaSources") or []
     if len(versions) != 1:
         return False
@@ -73,7 +81,9 @@ async def _settle(db: AsyncSession, titles: dict[str, dict]) -> list[bool]:
             PlaybackSession.resolution, PlaybackSession.video_codec, PlaybackSession.audio_codec,
         ).where(_UNSETTLED, PlaybackSession.item_id.in_(titles)).order_by(PlaybackSession.id)
     )).all()
-    verdicts = [{"play": play.id, "certain": _is_certain(play, titles[play.item_id])} for play in plays]
+    verdicts = [
+        {"play": play.id, "title": play.item_id, "certain": _is_certain(play, titles[play.item_id])} for play in plays
+    ]
     if verdicts:
         # On the connection: a session takes such a list for rows named by their primary key alone.
         await (await db.connection()).execute(_WRITE, verdicts)
@@ -91,9 +101,13 @@ async def settle_certain_languages(db: AsyncSession) -> dict:
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     server = MediaServer(*config, "CERTAIN_LANGUAGES")
-    answered, verdicts = 0, []
+    answered, verdicts, holds_some = 0, [], False
     for start in range(0, len(item_ids), BATCH_SIZE):
         titles = await server.titles(item_ids[start:start + BATCH_SIZE], _VERSIONS)
+        # An empty server, new or not restored yet, does not say that these are gone for good.
+        holds_some = holds_some or any(titles.values())
+        if titles and not holds_some and not (holds_some := bool(await server.items("/Items", _ANY_TITLE))):
+            break
         if titles:
             answered += len(titles)
             verdicts += await _settle(db, titles)

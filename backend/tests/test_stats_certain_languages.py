@@ -265,7 +265,7 @@ async def test_a_title_the_server_recreated_is_asked_about_again(db_session):
     """A server installed again knew none of the former ids. What was certain stays so."""
     db_session.add_all([_play("gone", "old-1"), _play("sure", "old-1", language_certain=True)])
     await db_session.commit()
-    await _settle(db_session, a_server())
+    await _settle(db_session, a_server(episodes={"emby.test": [{"Id": "other"}]}))  # it holds something else
     assert await _verdicts(db_session) == {"gone": False, "sure": True}
 
     movie = {"Id": "new-1", "Name": "Test Movie", "RunTimeTicks": FILM}
@@ -275,3 +275,55 @@ async def test_a_title_the_server_recreated_is_asked_about_again(db_session):
 
     await _settle(db_session, a_server([_title("new-1", _version("fre"))]))
     assert await _verdicts(db_session) == {"gone": True, "sure": True}
+
+
+def _holding(*items: dict):
+    """A media server that holds ``items`` and nothing else, whatever it is asked."""
+    async def get(_url, params, **_kwargs):
+        asked = params["Ids"].split(",") if "Ids" in params else None
+        held = [item for item in items if asked is None or item["Id"] in asked]
+        return SimpleNamespace(status_code=200, json=lambda: {"Items": held})
+
+    return SimpleNamespace(get=AsyncMock(side_effect=get))
+
+
+@pytest.mark.asyncio
+async def test_a_play_moved_before_its_verdict_is_written_is_asked_about_again(db_session, monkeypatch):
+    """An administrator relinks the history at that very moment: the former id is gone, not the title."""
+    db_session.add(_play("k", "old-1"))
+    await db_session.commit()
+    connection = db_session.connection
+
+    async def moved_first():
+        await db_session.execute(update(PlaybackSession).values(item_id="new-1"))
+        return await connection()
+
+    monkeypatch.setattr(db_session, "connection", moved_first)
+    await _settle(db_session, _holding(_title("new-1", _version("fre"))))
+
+    assert await _verdicts(db_session) == {"k": None}
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_holds_nothing_says_nothing_of_the_titles(db_session):
+    """New, or not restored yet. One that holds other titles did lose this one."""
+    db_session.add(_play("k"))
+    await db_session.commit()
+
+    await _settle(db_session, _holding())
+    assert await _verdicts(db_session) == {"k": None}
+    await _settle(db_session, _holding(_title("MOVIE-2", _version("fre"))))
+    assert await _verdicts(db_session) == {"k": False}
+
+
+@pytest.mark.asyncio
+async def test_the_sound_compared_is_the_one_of_the_first_track(db_session):
+    """Two French tracks: an older version noted the format of the first one, whichever was heard."""
+    file = _version("fre", "fre")
+    file["MediaStreams"][1]["Codec"] = "dts"
+    db_session.add_all([_play("the first", audio_codec="DTS"), _play("the second", audio_codec="AC3")])
+    await db_session.commit()
+
+    await _settle(db_session, a_server([_title("MOVIE-1", file)]))
+
+    assert await _verdicts(db_session) == {"the first": True, "the second": False}

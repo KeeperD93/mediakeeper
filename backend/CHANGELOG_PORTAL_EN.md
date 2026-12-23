@@ -59,7 +59,7 @@ This section intentionally has no date so it is not shown to users.
 - "World Palette" trophy — counts the original languages of the works.
 - "The Bilingual" trophy — only movies watched since this update.
 - "Polyglot" trophy — only subtitles shown since this update; your tiers stay.
-- "Globe-Trotter" and "The Purist" trophies — earlier plays count when the title has a single language.
+- "Globe-Trotter" and "The Purist" trophies — an earlier play counts when the title, still there, is a single file in a single language.
 - "Triple Feature" trophy — three movies of one collection on the same day.
 - "Explorer" trophy — only movie and series libraries, renamed or not.
 - "The Classic" trophy — movies from before 1980.
