@@ -114,10 +114,15 @@ def same_name(a: str, b: str) -> bool:
 async def lock_name_state(db: AsyncSession, profile: UserProfile) -> None:
     """Lock the row and read again what a verdict on the name rests on. A name kept and a
     role lost at the same moment would each go by the state before the other, and leave a
-    member under their sign-in name. Held until the commit or the rollback."""
+    member under their sign-in name. The key and the skeleton too: only a value that
+    differs from the one read is saved, and a stale empty one would leave the name held for
+    nobody. Held until the commit or the rollback."""
     await db.refresh(
         profile,
-        attribute_names=["role", "display_name", "display_name_must_set", "display_name_changed_at"],
+        attribute_names=[
+            "role", "display_name", "display_name_must_set", "display_name_changed_at",
+            "display_name_key", "display_name_skeleton",
+        ],
         with_for_update=True,
     )
 

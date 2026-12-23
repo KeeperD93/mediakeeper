@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
 from services.portal.admin_users_actions import update_role
+from services.portal.display_name_text import display_name_key, display_name_skeleton
 from services.portal.profiles import update_profile
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
@@ -36,11 +37,15 @@ async def test_a_role_lost_since_the_page_was_read_still_refuses_the_name(db_ses
 
 async def test_a_name_kept_since_the_page_was_read_is_taken_back_with_the_role(db_session):
     _, profile = await make_portal_user(db_session, username="olivia", role="admin", must_set=True)
-    await _change_beside(db_session, profile, display_name_must_set=False)
+    await _change_beside(
+        db_session, profile, display_name_must_set=False,
+        display_name_key=display_name_key("olivia"), display_name_skeleton=display_name_skeleton("olivia"),
+    )
 
     await update_role(db_session, profile, role="viewer", admin_user_id=None)
     await db_session.refresh(profile)
     assert profile.display_name_must_set is True
+    assert (profile.display_name_key, profile.display_name_skeleton) == (None, None)  # Free for anybody.
 
 
 @needs_postgres
@@ -65,6 +70,7 @@ async def test_both_at_once_never_leave_the_name_to_a_member(db_session):
         )
 
     stored = (await db_session.execute(
-        select(UserProfile.role, UserProfile.display_name_must_set).where(UserProfile.user_id == owner.id)
+        select(UserProfile.role, UserProfile.display_name_must_set, UserProfile.display_name_key)
+        .where(UserProfile.user_id == owner.id)
     )).one()
-    assert tuple(stored) == ("viewer", True)
+    assert tuple(stored) == ("viewer", True, None)
