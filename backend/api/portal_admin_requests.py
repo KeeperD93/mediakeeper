@@ -17,11 +17,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.auth import ADMIN_SCOPE, COOKIE_NAME
+from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_SCOPE
 from core.database import get_db
+from core.proxy import get_client_ip
 from models.user import User
 from api.auth import get_current_user, grant_portal_admin_session, require_csrf
-from services.auth_sessions import read_session
+from services.auth_sessions import load_portal_session, read_session
 from services.portal.report_notifications import tell_chat_reports_handled
 
 router = APIRouter(prefix="/api/portal/admin/requests", tags=["portal-admin-requests"])
@@ -44,12 +45,15 @@ async def enter_as_admin(
       account_active=True). This makes the MK admin a first-class
       Portal admin without having to import themselves from Emby.
     - Always issues the ``rq_token`` cookie with ``scope=portal``: same sign-in
-      as the ``mk_token`` presented, and same end.
+      as the ``mk_token`` presented, and same end. Refused when the portal is
+      not open to them: their name or address blocked there, their access ended.
     - The ``mk_token`` cookie is untouched, so the admin keeps access
       to the MediaKeeper backoffice in parallel.
     """
     session = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)
     await grant_portal_admin_session(request, response, current, db, session)
+    # One that opens nothing for them would send the page back and forth to the sign-in.
+    await load_portal_session(db, {**session, "scope": PORTAL_SCOPE}, get_client_ip(request))
     logger.info("[PORTAL_ADMIN] Admin Portal session granted for user=%s", current.username)
     return {"ok": True}
 

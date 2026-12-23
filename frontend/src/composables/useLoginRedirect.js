@@ -149,6 +149,11 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
             redirectOn401: false,
           })
           if (isTemporaryFailure(entered.status)) return null
+          if (!entered.ok) {
+            // The portal is not open to them, and would only send them back here.
+            router.replace('/')
+            return true
+          }
         } catch {
           return null
         }

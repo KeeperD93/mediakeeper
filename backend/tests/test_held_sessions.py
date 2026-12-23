@@ -10,6 +10,7 @@ from sqlalchemy import event, select
 import main
 from models.portal.account_sign_in import AccountSignIn
 from models.security import SecurityBlock
+from models.settings import Setting
 from services import session_gate
 from services.portal.maintenance import update_maintenance_settings
 from services.security import create_block, record_failure, release_block
@@ -187,6 +188,48 @@ async def test_an_access_that_ended_opens_nothing_whatever_the_timer_does(client
          patch("services.portal.admin_users_expiration.set_emby_user_enabled", new=AsyncMock(return_value={"ok": True})):
         told = await sign_in(client, "alice", "any")
     assert (told.status_code, told.json()["detail"]) == (403, "account_disabled")
+
+
+# The portal of an administrator
+
+
+@pytest.mark.parametrize("held_back", ["address", "name", "end of access"])
+async def test_an_administrator_is_told_when_the_portal_is_not_open_to_them(
+    db_session, admin_user, device, monkeypatch, held_back,
+):
+    """Their session of the backoffice opens the portal by itself: handed one that opens
+    nothing, the page would go back and forth between the portal and the sign-in."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,alice")
+    member = await add_member(db_session, "alice", role="admin")
+    alice = await device("alice", "admin")
+    csrf = {"X-CSRF-Token": "pytest-csrf-token-padded-to-pass-allowlist"}
+    alice.cookies.set("mk_csrf", csrf["X-CSRF-Token"])
+    enter = "/api/portal/admin/requests/enter"
+    assert "rq_token" in (await alice.post(enter, headers=csrf)).cookies
+
+    if held_back == "address":
+        await _blocks(db_session, ip=HERE, scope="portal")
+    elif held_back == "name":
+        await _blocks(db_session, username="alice", scope="portal", admin_id=admin_user.id)
+    else:
+        await update_profile(db_session, member.id, access_end_date=datetime.now(UTC) - timedelta(seconds=1))
+
+    refused = await alice.post(enter, headers=csrf)
+    assert (refused.status_code, dict(refused.cookies)) == (401, {})
+    assert await _codes(alice, ADMIN_ME) == [200]
+
+
+async def test_the_state_of_the_maintenance_is_the_one_members_meet(db_session, device):
+    """Said open while their calls are refused, the page would go back and forth too."""
+    await add_member(db_session, "alice")
+    alice = await device("alice")
+    assert await _codes(alice, PAGE) == [200]
+    db_session.add(Setting(key="maintenance.enabled", value="true"))  # As a restored backup does.
+    await db_session.commit()
+    for _ in range(2):
+        said, met = await alice.get("/api/portal/maintenance"), await alice.get(PAGE)
+        assert said.json()["enabled"] is (met.status_code == 403)
+        session_gate.forget_gate()
 
 
 # The maintenance

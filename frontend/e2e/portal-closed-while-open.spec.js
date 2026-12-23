@@ -4,7 +4,11 @@
 
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
-import { portalLayoutHandlers, portalListsHandlers } from './_fixtures/portal-auth-mocks.js'
+import {
+  ADMIN_SIGN_IN_ANSWER,
+  portalLayoutHandlers,
+  portalListsHandlers,
+} from './_fixtures/portal-auth-mocks.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 
 // What a member keeps meanwhile, as on the server.
@@ -44,4 +48,38 @@ test('an open page leaves for the waiting page, then comes back', async ({ page 
   await page.clock.fastForward(31_000)
   await page.waitForURL(url => url.pathname === '/portal')
   await expect(page.locator('.pt-avatar-trigger')).toBeVisible()
+})
+
+test('an administrator the portal is not open to ends on the dashboard', async ({ page }) => {
+  const refused = jsonResponse({ detail: 'login_blocked' }, 401)
+  let loads = 0
+  await mockApi(page, {
+    overrides: [
+      {
+        name: 'the portal is closed to them',
+        match: url =>
+          ['/api/portal/auth/me', '/api/portal/admin/requests/enter'].includes(url.pathname),
+        handler: refused,
+      },
+      {
+        name: 'signed in to the administration',
+        match: url => url.pathname === '/api/auth/me',
+        handler: jsonResponse(ADMIN_SIGN_IN_ANSWER),
+      },
+      {
+        name: 'anything else',
+        match: url => url.pathname !== '/api/health',
+        handler: jsonResponse({}),
+      },
+    ],
+  })
+  page.on('load', () => (loads += 1))
+
+  await page.goto('/login?redirect=/portal')
+
+  await page.waitForURL(url => url.pathname === '/')
+  await expect(page.locator('.mk-app-shell')).toBeVisible()
+  await page.goto('/portal')
+  await page.waitForURL(url => url.pathname === '/')
+  expect(loads).toBe(2)
 })
