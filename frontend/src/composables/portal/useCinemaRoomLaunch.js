@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { resolveScopedError } from '@/composables/useApi'
 import { isTv as isTvMedia } from '@/constants/media'
 import { TOAST_TYPE } from '@/constants/toast'
 import { safeHref } from '@/utils/safeUrl'
@@ -7,6 +8,7 @@ import { safeHref } from '@/utils/safeUrl'
 // re-poll, so the launching viewer sees their own bar grow without
 // waiting for the next 3 s tick.
 const LAUNCH_POLL_KICK_MS = 2_000
+const ERRORS = 'portal.cinema.errors'
 
 /**
  * Cinema room — launch CTA. Owns the floating "Launch / next film"
@@ -103,7 +105,7 @@ export function useCinemaRoomLaunch({
     // at event creation), so an unresolved url means the availability index
     // is momentarily behind — ask the viewer to retry instead of routing
     // them away to the portal detail page.
-    showToast(t('portal.cinema.errors.launch_unavailable'), TOAST_TYPE.WARN)
+    showToast(t(`${ERRORS}.launch_unavailable`), TOAST_TYPE.WARN)
   }
 
   async function onAdvanceSelfClick() {
@@ -112,8 +114,16 @@ export function useCinemaRoomLaunch({
     // The seat row's "En retard" tag flips off for this viewer; peers
     // unaffected. Used for the next-film CTA that follows the launch.
     if (!event.value) return
-    const res = await advanceSelf(event.value.id).catch(() => null)
-    if (!res || res.error) return
+    let res
+    try {
+      res = await advanceSelf(event.value.id)
+    } catch (err) {
+      showToast(
+        resolveScopedError(ERRORS, err.message, `${ERRORS}.advance_failed`),
+        TOAST_TYPE.WARN,
+      )
+      return
+    }
     if (event.value?.invitations) {
       event.value.invitations = event.value.invitations.map(inv =>
         inv.user_id === myUserId.value ? { ...inv, user_step: res.user_step } : inv,

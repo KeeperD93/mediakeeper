@@ -139,6 +139,7 @@ utilisateurs.
 - Soirées ciné — retiré d'une soirée privée, tu ne la vois plus au calendrier ; la cloche te le dit.
 - Soirées ciné — ouvrir la salle sans avoir accepté affiche la soirée, avec son bouton « Accepter ».
 - Soirées ciné — arrivé en avance, tu es assis à l'ouverture de la salle, si la page est devant toi.
+- Soirées ciné — un marathon reste ouvert six heures par film ; « Film suivant » dit quand il échoue.
 - Soirées ciné — les invités se cherchent par pseudo ; le nom de connexion ne trouve plus personne.
 - Chat — un modérateur ne voit plus le nom de connexion de qui signale un message.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.

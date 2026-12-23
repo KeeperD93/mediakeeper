@@ -32,11 +32,9 @@ MAX_INVITE_RETRIES = 3
 MAX_PARTICIPANTS = 20
 ROOM_OPEN_BEFORE_MIN = 15
 # Hard time-based cutoff so an event that nobody marked ``done`` can't
-# stay "live" forever — the cinema room closes that many hours past
-# ``scheduled_at``, even for marathons. Covers a single movie or a short
-# back-to-back screening; longer events can still be re-opened by an
-# admin via the explicit ``done`` status reset (out of scope here).
-ROOM_CLOSE_AFTER_HOURS = 6
+# stay "live" forever: the cinema room closes that many hours past
+# ``scheduled_at`` for each title on the bill, so a marathon runs to its end.
+ROOM_HOURS_PER_TITLE = 6
 # Live presence in the cinema room: a viewer is ``online`` when the
 # front-end has heart-beat them within this window; past it the seat
 # avatar disappears from peers' view though the seat stays reserved
@@ -77,8 +75,8 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
     - ``status == "cancelled"`` — explicit creator cancellation.
     - ``status == "done"`` — explicit marker (unset in production today,
       but reserved for the future "everyone left" cleanup job).
-    - ``now > scheduled_at + ROOM_CLOSE_AFTER_HOURS`` — soft cutoff so
-      stale events drop out of the live UI without manual housekeeping.
+    - ``now > scheduled_at + ROOM_HOURS_PER_TITLE`` for each title — soft
+      cutoff so stale events drop out of the live UI without housekeeping.
     """
     if event.status in (EventStatus.CANCELLED.value, EventStatus.DONE.value):
         return True
@@ -88,7 +86,8 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
     # PostgreSQL keeps it, and callers may pass a naive ``now``.
     reference = assume_utc(now or datetime.now(timezone.utc))
     scheduled = assume_utc(event.scheduled_at)
-    return reference > scheduled + timedelta(hours=ROOM_CLOSE_AFTER_HOURS)
+    titles = len(event.tmdb_ids or []) or 1
+    return reference > scheduled + timedelta(hours=ROOM_HOURS_PER_TITLE * titles)
 
 
 def closed_reason(event: MKEvent, now: datetime | None = None) -> str | None:

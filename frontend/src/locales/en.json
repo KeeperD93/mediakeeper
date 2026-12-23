@@ -4030,7 +4030,8 @@
         "removed_user": "The host removed you from this event.",
         "not_found": "This event no longer exists.",
         "load_failed": "The room could not open. Check your connection, then try again.",
-        "launch_unavailable": "Launch temporarily unavailable, please retry."
+        "launch_unavailable": "Launch temporarily unavailable, please retry.",
+        "advance_failed": "Could not move on to the next film, please retry."
       },
       "marathon": {
         "title": "Marathon · film {current} of {total}",

@@ -8,18 +8,20 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from models.portal.event import EventStatus, InvitationStatus, MKEvent, MKEventInvitation
-from services.portal.mk_events_utils import ROOM_CLOSE_AFTER_HOURS, ROOM_OPEN_BEFORE_MIN
+from services.portal.mk_events_utils import ROOM_HOURS_PER_TITLE, ROOM_OPEN_BEFORE_MIN
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 OPEN = timedelta(minutes=ROOM_OPEN_BEFORE_MIN - 10)
 EARLY = timedelta(days=1)
-OVER = -timedelta(hours=ROOM_CLOSE_AFTER_HOURS + 1)
+OVER = -timedelta(hours=ROOM_HOURS_PER_TITLE + 1)
 
 ACCEPTED = InvitationStatus.ACCEPTED.value
 REMOVED = InvitationStatus.REMOVED.value
 
 
-async def _guest_at_the_door(client, db, *, starts_in: timedelta, status: str | None, kind="private"):
+async def _guest_at_the_door(
+    client, db, *, starts_in: timedelta, status: str | None, kind="private", titles: int = 1,
+):
     """An event and its guest, signed in; no invitation at all when ``status`` is None."""
     host, _ = await make_portal_user(db, username="alice")
     guest, _ = await make_portal_user(db, username="bob")
@@ -27,7 +29,9 @@ async def _guest_at_the_door(client, db, *, starts_in: timedelta, status: str | 
         creator_user_id=host.id,
         title="Movie Night",
         kind=kind,
-        tmdb_ids=[{"tmdb_id": 12345, "media_type": "movie", "title": "Test Movie"}],
+        tmdb_ids=[
+            {"tmdb_id": 12345 + n, "media_type": "movie", "title": f"Test Movie {n}"} for n in range(titles)
+        ],
         scheduled_at=datetime.now(UTC) + starts_in,
         status=EventStatus.SCHEDULED.value,
         max_participants=5,
@@ -146,3 +150,45 @@ async def test_a_guest_removed_from_their_seat_is_told_by_the_next_heartbeat(cli
     r = await client.post(beat)
 
     assert (r.status_code, r.json()["detail"]) == (403, "removed_user")
+
+
+async def test_a_marathon_goes_on_six_hours_per_title(client, db_session):
+    """Past the time of a single movie, whoever is seated stays seen, moves on to the next
+    title and finds their seat again after a reload; one who is late still comes in."""
+    event, invitation = await _guest_at_the_door(
+        client, db_session, starts_in=OPEN, status=ACCEPTED, titles=3,
+    )
+    room = f"/api/portal/events/rooms/{event.id}"
+    assert (await client.post(f"{room}/enter")).status_code == 200
+    late, _ = await make_portal_user(db_session, username="carol")
+    db_session.add(MKEventInvitation(
+        event_id=event.id, user_id=late.id, status=InvitationStatus.PENDING.value, invite_count=1,
+    ))
+    event.scheduled_at = datetime.now(UTC) - timedelta(hours=3 * ROOM_HOURS_PER_TITLE - 1)
+    await db_session.commit()
+
+    assert (await client.post(f"{room}/heartbeat")).status_code == 200
+    moved = await client.post(f"{room}/advance-self")
+    assert (moved.status_code, moved.json().get("user_step")) == (200, 1)
+    back = await client.post(f"{room}/enter")
+    assert (back.status_code, back.json()["event"]["is_terminated"]) == (200, False)
+
+    client.cookies.set(PORTAL_COOKIE, portal_token(late.username))
+    joined = await client.post(f"{room}/respond", json={"decision": "accept"})
+    assert joined.status_code == 200, joined.text
+    assert (await client.post(f"{room}/enter")).status_code == 200
+
+
+async def test_a_marathon_ends_too(client, db_session):
+    """A page forgotten in a tab does not keep its reader in the room for ever."""
+    event, _ = await _guest_at_the_door(
+        client, db_session, starts_in=OPEN, status=ACCEPTED, titles=3,
+    )
+    room = f"/api/portal/events/rooms/{event.id}"
+    assert (await client.post(f"{room}/enter")).status_code == 200
+    event.scheduled_at = datetime.now(UTC) - timedelta(hours=3 * ROOM_HOURS_PER_TITLE + 1)
+    await db_session.commit()
+
+    beat = await client.post(f"{room}/heartbeat")
+    assert (beat.status_code, beat.json()["detail"]) == (410, "event_ended")
+    assert (await client.get(room)).json()["is_terminated"] is True

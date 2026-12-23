@@ -137,6 +137,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — removed from a private event, you no longer see it in the calendar; the bell tells you.
 - Movie nights — opening the room before accepting shows the event, with its "Accept" button.
 - Movie nights — when you arrive early, you are seated as the room opens, if its page is in front of you.
+- Movie nights — a marathon stays open six hours per film; "Next film" tells you when it fails.
 - Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
 - Chat — a moderator no longer sees the sign-in name of whoever reports a message.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.

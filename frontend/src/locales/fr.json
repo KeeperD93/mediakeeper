@@ -4030,7 +4030,8 @@
         "removed_user": "L'organisateur vous a retiré de cet événement.",
         "not_found": "Cet événement n'existe plus.",
         "load_failed": "La salle n'a pas pu s'ouvrir. Vérifiez votre connexion, puis réessayez.",
-        "launch_unavailable": "Lancement momentanément indisponible, réessaie."
+        "launch_unavailable": "Lancement momentanément indisponible, réessaie.",
+        "advance_failed": "Impossible de passer au film suivant, réessaie."
       },
       "marathon": {
         "title": "Marathon · film {current}/{total}",

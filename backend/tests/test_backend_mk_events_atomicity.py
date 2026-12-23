@@ -44,7 +44,7 @@ from services.portal.mk_events_room import enter_room
 from services.portal.mk_events_utils import (
     MAX_INVITE_RETRIES,
     MAX_PARTICIPANTS,
-    ROOM_CLOSE_AFTER_HOURS,
+    ROOM_HOURS_PER_TITLE,
 )
 
 
@@ -587,13 +587,13 @@ async def test_invite_user_reinvite_caps_at_max_retries(db_session):
 async def test_enter_room_rejects_event_past_close_cutoff(
     db_session, patch_naive_now,
 ):
-    """An event scheduled long enough ago to be past ``ROOM_CLOSE_AFTER_HOURS``
+    """An event scheduled long enough ago to be past ``ROOM_HOURS_PER_TITLE``
     must return ``event_ended`` even if its ``status`` row is still
     ``scheduled`` (no autonomous closer job runs yet)."""
     creator = await _make_user(db_session, username="ended-creator")
     member = await _make_user(db_session, username="ended-member")
     scheduled_at = datetime.now(timezone.utc) - timedelta(
-        hours=ROOM_CLOSE_AFTER_HOURS + 2,
+        hours=ROOM_HOURS_PER_TITLE + 2,
     )
     event = MKEvent(
         creator_user_id=creator.id,
@@ -621,7 +621,7 @@ async def test_respond_accept_rejects_event_past_close_cutoff(db_session):
     creator = await _make_user(db_session, username="ended-respond-creator")
     member = await _make_user(db_session, username="ended-respond-member")
     scheduled_at = datetime.now(timezone.utc) - timedelta(
-        hours=ROOM_CLOSE_AFTER_HOURS + 2,
+        hours=ROOM_HOURS_PER_TITLE + 2,
     )
     event = MKEvent(
         creator_user_id=creator.id,
