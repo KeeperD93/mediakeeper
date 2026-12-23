@@ -112,3 +112,9 @@ def test_offline_sql_renders_090():
     assert "FOREIGN KEY(mark_id) REFERENCES adult_marks (id) ON DELETE CASCADE" in sql
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
     assert "CREATE INDEX ix_adult_mark_reports_user_id ON adult_mark_reports (user_id)" in sql
+
+
+def test_offline_sql_renders_the_failures_that_spare_their_address():
+    sql = _render("096_a_watched_title_is_remembered:097_a_right_password_spares_the_address")
+    assert "ALTER TABLE security_attempts ADD COLUMN on_address INTEGER DEFAULT '1' NOT NULL" in sql
+    assert "ADD CONSTRAINT ck_security_attempts_on_address_bool CHECK (on_address IN (0, 1))" in sql

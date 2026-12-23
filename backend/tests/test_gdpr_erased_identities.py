@@ -182,6 +182,15 @@ async def test_an_id_only_a_switched_off_profile_holds_is_remembered(db_session)
     assert is_erased(await load_erased_identities(db_session), GUID, None)
 
 
+async def test_an_id_left_on_a_local_account_does_not_keep_its_person_on_record(db_session):
+    # An older version linked an administrator's account to the Emby user of the same name.
+    await gdpr_on(db_session)
+    await member(db_session, "alice")
+    await member(db_session, "admin", source=SOURCE_LOCAL, overdue=False)
+    assert await purge_pending_deletions(db_session) == 1
+    assert is_erased(await load_erased_identities(db_session), GUID, None)
+
+
 async def test_the_last_profile_of_a_shared_id_remembers_it(db_session):
     await gdpr_on(db_session)
     await member(db_session, "alice-old")

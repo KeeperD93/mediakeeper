@@ -10,6 +10,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Action
+- Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
+- Portail — un administrateur entre avec son mot de passe MediaKeeper.
+
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
 - Actualités — donner une image à une actualité en collant son adresse, avec aperçu.
@@ -31,6 +35,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 - Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
+- Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, même repris à un autre, noté au journal.
 - Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
 
 ### Changed
@@ -115,9 +120,16 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — bandes-annonces, photos et téléchargements lus lentement ne bloquent plus l'application.
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
+- Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
+- Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
-- Utilisateurs — import : un nom déjà pris est ignoré, plus de compte en double.
+- Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.
+- Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.
+- Utilisateurs — import : bien plus rapide, et plus personne n'attend pour se connecter pendant ce temps.
+- Utilisateurs — un membre créé à la main devient un compte Emby à sa connexion : XP et trophées comptent.
+- Utilisateurs — « Synchroniser les ID Emby » corrige les photos, montre les liens à changer ou partagés et attend votre accord.
+- Utilisateurs — fenêtres sur téléphone : croix plus grande, ligne touchée qui ne reste plus éclairée.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
@@ -128,6 +140,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Connexion — un compte s'ouvre avec le compte Emby qui lui est relié.
+- Connexion — un nom à majuscule accentuée se tape aussi en minuscules.
+- Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 

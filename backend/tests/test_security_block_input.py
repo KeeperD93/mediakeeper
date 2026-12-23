@@ -27,20 +27,38 @@ async def test_username_blocks_apply_whatever_the_case(authed_client, db_session
 
 
 @pytest.mark.asyncio
-async def test_self_block_is_refused_whatever_the_case(client, db_session, monkeypatch):
-    """Both sides are compared lower-cased: the typed name and the admin's stored name."""
-    monkeypatch.setenv("MK_ADMIN_USERS", "AdminUser")
+@pytest.mark.parametrize(
+    "stored", ["e\u0301lodie", "\u00c9lodie", " E\u0301LODIE "], ids=["decomposed", "capital", "untrimmed"],
+)
+async def test_a_block_an_older_version_stored_still_refuses(authed_client, db_session, stored):
+    """The tab lists it as in force, however its accent or its capitals were written."""
+    await create_block(db_session, admin_id=None, ip=None, username=stored, scope="all", permanent=True)
+    assert len((await authed_client.get("/api/security/blocks")).json()["items"]) == 1
+
+    for typed in ("\u00e9lodie", "E\u0301lodie"):
+        login = await authed_client.post("/api/auth/login", json={"username": typed, "password": "wrong"})
+        assert (login.status_code, login.json()["detail"]) == (429, "login_blocked")
+    assert await active_blocks(db_session, "198.51.100.3", "elodie", "admin") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "typed"), [
+    ("AdminUser", " ADMINUSER "), ("\u00e9lodie", "E\u0301LODIE"), ("e\u0301lodie", "\u00c9lodie"),
+], ids=["capitals", "decomposed", "decomposed account"])
+async def test_self_block_is_refused_whatever_the_spelling(client, db_session, monkeypatch, name, typed):
+    """Both sides are compared folded: the typed name and the admin's stored name."""
+    monkeypatch.setenv("MK_ADMIN_USERS", name)
     db_session.add(User(
-        username="AdminUser",
+        username=name,
         hashed_password=hash_password("TestPassword123!"),
         is_active=True,
         must_change_password=False,
     ))
     await db_session.commit()
-    login = await client.post("/api/auth/login", json={"username": "adminuser", "password": "TestPassword123!"})
+    login = await client.post("/api/auth/login", json={"username": name, "password": "TestPassword123!"})
     assert login.status_code == 200, login.text
 
-    resp = await client.post("/api/security/blocks", json={"username": " ADMINUSER ", "scope": "all"})
+    resp = await client.post("/api/security/blocks", json={"username": typed, "scope": "all"})
     assert resp.status_code == 400
     assert resp.json()["detail"] == "self_block_forbidden"
 

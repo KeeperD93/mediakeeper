@@ -19,6 +19,15 @@ export const USER_SOURCE = Object.freeze({
 
 export const USER_SOURCES = [USER_SOURCE.EMBY, USER_SOURCE.LOCAL]
 
+// On the Emby link screens, the label of an account nobody can enter today, by its state
+// (``requestsAdmin.users.labels``).
+export const ACCOUNT_STATE_LABEL = Object.freeze({
+  never_activated: 'neverActivated',
+  expired: 'expired',
+  deactivated: 'deactivated',
+  deleted: 'deletedShort',
+})
+
 // Request-quota mode, exchanged with the backend (RequestQuota.mode).
 export const QUOTA_MODE = Object.freeze({
   MANUAL: 'manual',

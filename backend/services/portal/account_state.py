@@ -6,10 +6,46 @@ Deactivating, expiring or deleting an account clears ``users.is_active``
 collector provisioned and nobody activated yet does count: it earns XP and trophies
 before its first sign-in (``stats_collector._closure``), so its plays are its own.
 Select ``User``, or join it, before using the clause.
+
+And which of them the media server may open.
 """
+from core.security import is_backoffice_admin
+from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.admin_users_constants import ROLE_ADMIN, SOURCE_LOCAL
 
 # ``user_profiles.account_active`` is deliberately not read here: a profile still
 # waiting for its first activation earns from its plays, and dropping it would hand
 # those plays to a profile sharing its media-server id, counting them twice.
 ACTIVE_ACCOUNT = User.is_active.is_(True)
+
+
+def in_service(profile: UserProfile, user: User) -> bool:
+    """Whether somebody can enter this account today."""
+    return bool(user.is_active and profile.account_active)
+
+
+def never_let_in(profile: UserProfile, user: User) -> bool:
+    """Seen watching or imported, but never activated. Switching an account off stamps this
+    date."""
+    return profile.tokens_invalidated_at is None and not in_service(profile, user)
+
+
+def administers(profile: UserProfile, username: str) -> bool:
+    """Listed in ``MK_ADMIN_USERS`` or given the role: rights that a name alone never opens."""
+    return profile.role == ROLE_ADMIN or is_backoffice_admin(username)
+
+
+def has_its_own_password(profile: UserProfile, username: str) -> bool:
+    """A local account of the backoffice: its own password opens it, the media server never
+    does. On any other local account that password opens nothing."""
+    return profile.source == SOURCE_LOCAL and is_backoffice_admin(username)
+
+
+def opens_by_link(profile: UserProfile, username: str) -> bool:
+    """Whether the media-server id on this account lets its user in. Older versions wrote it
+    from the name alone, on local accounts too: on one that administers, it proves nothing
+    until an administrator makes the link."""
+    return bool(profile.emby_user_id) and not (
+        profile.source == SOURCE_LOCAL and administers(profile, username)
+    )

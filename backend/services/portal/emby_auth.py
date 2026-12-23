@@ -2,16 +2,26 @@
 import logging
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import MEDIA_SERVER_NOT_CONFIGURED, MEDIA_SERVER_UNREACHABLE
+from core.account_names import fold_account_name
 from core.http_client import get_internal_client
 from core.security import create_access_token
 from models.user import User
 from models.user_preferences import UserPreference
 from models.portal.profile import UserProfile
-from services.emby.users import email_from_emby_user
+from services.account_lookup import account_named, the_one_spelled
+from services.emby.users import email_from_emby_user, emby_avatar_url
+from services.portal.account_state import in_service, never_let_in, opens_by_link
+from services.portal.admin_users_constants import SOURCE_EMBY
+from services.portal.emby_links import (
+    hold_link,
+    links_seen_changing,
+    name_is_enough,
+)
+from services.portal.gdpr_erased import load_erased_identities
 from services.settings import get_active_media_source
 
 logger = logging.getLogger("mediakeeper.portal.emby_auth")
@@ -33,6 +43,10 @@ class AccountInactive(Exception):
     """The media server accepted the password of an account disabled or expired here."""
 
 
+class AccountNotLinked(Exception):
+    """The media server accepted the password, but the account of that name is not theirs."""
+
+
 def _authenticated_user(res: httpx.Response) -> dict | None:
     """The user named by a 200 answer. Without one, this is not the media server
     talking (a proxy's page, say), and nobody has been authenticated."""
@@ -48,36 +62,33 @@ def _authenticated_user(res: httpx.Response) -> dict | None:
 
 
 async def _imported_account(
-    db: AsyncSession, emby_user_id: str, username: str
+    db: AsyncSession, emby_user_id: str, emby_name: str
 ) -> tuple[User, UserProfile] | None:
     """The MediaKeeper account of this media-server user, by the server's own id
-    first: a name can change there, and not every database lower-cases an accented
-    capital the way Python does. Older profiles only have the name."""
-    by_id = (await db.execute(
+    first: a name can change there. An account never linked only has the name
+    (``name_is_enough``). ``emby_name`` is the one the server gives them, never the one
+    typed. Raises AccountNotLinked for the name of an account that is not theirs."""
+    rows = await db.execute(
         select(User, UserProfile)
         .join(UserProfile, UserProfile.user_id == User.id)
         .where(UserProfile.emby_user_id == emby_user_id)
-    )).all()
+    )
+    by_id = [(user, profile) for user, profile in rows if opens_by_link(profile, user.username)]
     if len(by_id) == 1:
-        return by_id[0][0], by_id[0][1]
+        return by_id[0]
     if by_id:
-        # A rename followed by the id sync can link two profiles to one server
-        # account: only the name typed can tell which, never a guess.
-        for user, profile in by_id:
-            if user.username.lower() == username.lower():
-                return user, profile
-        logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", username)
+        # A rename followed by the id sync of older versions left two profiles on one
+        # server account: only their name there can tell which, never a guess.
+        folded = fold_account_name(emby_name)
+        alike = {user: profile for user, profile in by_id if fold_account_name(user.username) == folded}
+        if named := the_one_spelled(list(alike), emby_name):
+            return named, alike[named]
+        logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", emby_name)
         return None
 
-    # Lookup case-insensitive so a user typing any casing matches the
-    # canonical username stored in the DB (Emby itself is case-insensitive
-    # on login, so the lookup here must follow suit).
-    result = await db.execute(
-        select(User).where(func.lower(User.username) == username.lower())
-    )
-    user = result.scalar_one_or_none()
+    user = await account_named(db, emby_name)
     if not user:
-        logger.warning("[EMBY_AUTH] Login refused: %r not imported", username)
+        logger.warning("[EMBY_AUTH] Login refused: %r not imported", emby_name)
         return None
 
     prof_result = await db.execute(
@@ -85,9 +96,47 @@ async def _imported_account(
     )
     profile = prof_result.scalar_one_or_none()
     if not profile:
-        logger.warning("[EMBY_AUTH] Login refused: %r has no profile", username)
+        logger.warning("[EMBY_AUTH] Login refused: %r has no profile", emby_name)
         return None
-    return user, profile
+
+    if name_is_enough(
+        profile, user, await links_seen_changing(db, user.id), await load_erased_identities(db),
+        emby_user_id, emby_name,
+    ):
+        return user, profile
+    # Read again before refusing: another of their devices, or a play, may have made this very
+    # link since the first read, and the trail then tells of theirs.
+    linked = await db.scalar(
+        select(UserProfile)
+        .where(UserProfile.user_id == user.id, UserProfile.emby_user_id == emby_user_id)
+        .execution_options(populate_existing=True)
+    )
+    if linked and opens_by_link(linked, user.username):
+        return user, linked
+    logger.warning("[EMBY_AUTH] Login refused: %r is not linked to this media-server user", emby_name)
+    # Told apart from a wrong password, an account never let in would confirm the
+    # password of anyone on the media server.
+    if never_let_in(profile, user):
+        return None
+    raise AccountNotLinked
+
+
+async def _complete_account(db: AsyncSession, user: User, profile: UserProfile, emby_user: dict) -> None:
+    """Fill in what the account still lacks, from the media-server user who signs in."""
+    # A member's account made by hand in an older version says "local".
+    profile.source = SOURCE_EMBY
+    if not profile.avatar_url:
+        profile.avatar_url = emby_avatar_url(emby_user["Id"])
+    # Never clobber an address an admin typed in manually.
+    if not profile.email and (emby_email := email_from_emby_user(emby_user)):
+        profile.email = emby_email
+
+    # Rows created before every account came with its preferences.
+    pref_exists = (await db.execute(
+        select(UserPreference.id).where(UserPreference.user_id == user.id)
+    )).scalar_one_or_none()
+    if not pref_exists:
+        db.add(UserPreference(user_id=user.id))
 
 
 async def authenticate_emby_user(
@@ -97,8 +146,8 @@ async def authenticate_emby_user(
     Authenticate against Emby API.
     Returns {"token": jwt, "user": User, "profile": UserProfile}, or None for a
     refused password or an account never imported or never activated, which must
-    read the same. Raises MediaServerUnavailable or AccountInactive for the cases
-    told apart.
+    read the same. Raises MediaServerUnavailable, AccountInactive or AccountNotLinked
+    for the cases told apart.
     """
     source = await get_active_media_source(db) or {}
     url = source.get("url", "").rstrip("/")
@@ -134,6 +183,7 @@ async def authenticate_emby_user(
         logger.error("[EMBY_AUTH] A 200 answer named no user")
         raise MediaServerUnavailable(MEDIA_SERVER_UNREACHABLE)
     emby_user_id = emby_user["Id"]
+    emby_name = str(emby_user.get("Name") or "").strip()
 
     # --- Security gate --------------------------------------------------
     # Users MUST be pre-imported by an admin before they can log in.
@@ -141,17 +191,14 @@ async def authenticate_emby_user(
     # that was the old "just-in-time" provisioning flow and it let
     # any Emby user self-provision a Portal account, which is not what
     # we want. Import first, activate, then login.
-    account = await _imported_account(db, emby_user_id, username)
+    account = await _imported_account(db, emby_user_id, emby_name)
     if account is None:
         return None
     user, profile = account
 
     # Emby may still accept the password of an account disabled here.
-    if not user.is_active or not profile.account_active:
-        # Seen watching or imported, but never let in: told apart, the page would
-        # confirm the password of anyone on the media server. Switching an account
-        # off stamps this date.
-        if profile.tokens_invalidated_at is None:
+    if not in_service(profile, user):
+        if never_let_in(profile, user):
             logger.warning("[EMBY_AUTH] Login refused: %r never activated", username)
             return None
         logger.warning("[EMBY_AUTH] Disabled account: %r", username)
@@ -166,41 +213,14 @@ async def authenticate_emby_user(
         logger.warning("[EMBY_AUTH] Expired account: %r", username)
         raise AccountInactive
 
-    # Keep the avatar in sync with Emby on every successful login so
-    # admins see the right picture when browsing the user list.
-    needs_commit = False
-    if not profile.avatar_url:
-        profile.avatar_url = f"/api/emby/user-image/{emby_user_id}"
-        db.add(profile)
-        needs_commit = True
-    # Backfill the Emby GUID on profiles that pre-date migration 035, so
-    # the admin enable/disable toggle has a target.
-    if not profile.emby_user_id:
-        profile.emby_user_id = emby_user_id
-        db.add(profile)
-        needs_commit = True
-    # Fill the email from Emby Connect on first sight; never clobber an
-    # address an admin typed in manually.
-    if not profile.email:
-        emby_email = email_from_emby_user(emby_user)
-        if emby_email:
-            profile.email = emby_email
-            db.add(profile)
-            needs_commit = True
-
-    # Backfill a UserPreference row on first login if none exists yet
-    # (covers pre-import users or rows created before this safeguard).
-    pref_exists = (await db.execute(
-        select(UserPreference.id).where(UserPreference.user_id == user.id)
-    )).scalar_one_or_none()
-    if not pref_exists:
-        db.add(UserPreference(user_id=user.id))
-        needs_commit = True
-
-    if needs_commit:
-        await db.commit()
-
+    if not await hold_link(db, profile, user, emby_user_id, emby_name):
+        logger.warning("[EMBY_AUTH] Login refused: %r changed hands meanwhile", username)
+        await db.commit()  # nothing to write: gives the lock back before the refusal goes out
+        raise AccountNotLinked
+    await _complete_account(db, user, profile, emby_user)
+    # Dated before the link can change again: whoever changes it next closes this session too.
     token = create_access_token({"sub": user.username, "scope": "portal"})
+    await db.commit()
     # Authenticated path: log the numeric user id instead of the
     # PII-bearing username. Failure branches above keep the username
     # clear on purpose for enumeration / brute-force diagnostics.

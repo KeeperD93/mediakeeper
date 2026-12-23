@@ -235,6 +235,7 @@ async def purge_pending_deletions(db: AsyncSession) -> int:
     rows = (await db.execute(
         select(User).where(User.pending_deletion_at.isnot(None))
         .where(User.pending_deletion_at <= now)
+        .order_by(User.id)  # the order of everything that writes several accounts
     )).scalars().all()
 
     purged = 0

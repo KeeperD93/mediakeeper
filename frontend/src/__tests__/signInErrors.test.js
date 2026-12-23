@@ -79,6 +79,12 @@ describe('signInErrorMessage', () => {
     )
   })
 
+  it('tells everyone alike whom no account is linked to, an administrator included', () => {
+    expect(message('account_not_linked')).toBe(
+      "Ce compte Emby n'est pas relié à MediaKeeper. Contactez l'administrateur. Si vous administrez MediaKeeper, utilisez votre mot de passe MediaKeeper.",
+    )
+  })
+
   it('ignores a wait on any other refusal', () => {
     expect(message('invalid_credentials', 42)).toBe('Identifiants incorrects.')
   })

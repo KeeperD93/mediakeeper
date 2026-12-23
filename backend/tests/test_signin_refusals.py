@@ -51,7 +51,7 @@ async def test_the_placeholder_opens_no_admin_session_on_the_common_page(client,
     monkeypatch.setenv("MK_ADMIN_USERS", "admin,member-e")
     await _add_user(db_session, "member-e", EXTERNAL_AUTH_PASSWORD_SENTINEL)
 
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(return_value=None)):
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(return_value=None)):
         resp = await client.post("/api/auth/portal-login", json={
             "username": "member-e", "password": EXTERNAL_AUTH_PASSWORD_SENTINEL,
         })
@@ -79,7 +79,7 @@ async def test_a_disabled_admin_account_is_told_so_only_after_its_password(clien
     monkeypatch.setenv("MK_ADMIN_USERS", "admin,old-admin")
     await _add_user(db_session, "old-admin", "Old-Synthetic-1!", active=False)
 
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(return_value=None)), \
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(return_value=None)), \
          caplog.at_level(logging.WARNING, logger="mediakeeper.api.auth"):
         wrong = await client.post("/api/auth/portal-login", json={"username": "old-admin", "password": "nope"})
         right = await client.post("/api/auth/portal-login", json={
@@ -91,13 +91,13 @@ async def test_a_disabled_admin_account_is_told_so_only_after_its_password(clien
     assert any("[PORTAL_LOGIN] Account disabled for user='old-admin'" in r.getMessage() for r in caplog.records)
 
 
-@pytest.mark.parametrize("name", ["bad\x00name", "bad\nname", "   ", "İ" * 51])
+@pytest.mark.parametrize("name", ["bad\x00name", "bad\nname", "   ", "İ" * 51, "\u0958" * 51])
 @pytest.mark.parametrize("path", ["/api/auth/login", "/api/auth/portal-login"])
 @pytest.mark.asyncio
 async def test_odd_names_are_refused_before_any_check(client, db_session, path, name):
     """A blank name escapes the per-name counter, control characters forge log
-    lines or break the database query, and some capitals grow when lower-cased
-    past the 100 characters a name is stored in."""
+    lines or break the database query, and some letters grow when lower-cased or
+    composed, past the 100 characters a name is stored in."""
     resp = await client.post(path, json={"username": name, "password": "whatever"})
 
     assert resp.status_code == 422
@@ -106,7 +106,7 @@ async def test_odd_names_are_refused_before_any_check(client, db_session, path, 
 
 @pytest.mark.asyncio
 async def test_a_name_that_still_fits_once_lower_cased_is_checked(client, db_session):
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(return_value=None)):
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(return_value=None)):
         resp = await client.post("/api/auth/portal-login", json={"username": "İ" * 50, "password": "x"})
 
     assert resp.status_code == 401
@@ -150,7 +150,7 @@ async def test_an_admin_name_costs_the_same_with_or_without_an_account(
     must not tell whether a listed admin name has an account."""
     monkeypatch.setenv("MK_ADMIN_USERS", "admin,ghost-admin")
     rounds = {}
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(return_value=None)):
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(return_value=None)):
         for name in ("admin", "ADMIN", "ghost-admin", "GHOST-ADMIN"):
             # Every try starts with no failure on record, so no block cuts it short.
             await db_session.execute(delete(SecurityAttempt))

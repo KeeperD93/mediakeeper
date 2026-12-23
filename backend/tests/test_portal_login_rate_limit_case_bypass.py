@@ -23,7 +23,7 @@ async def test_portal_failures_under_different_casings_share_one_bucket(
     """3 failed portal attempts using 3 distinct casings must collapse into
     a single lowercase per-username row family in ``security_attempts``."""
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value=None),
     ):
         for username_variant in ("PortalUser", "PORTALUSER", "portaluser"):
@@ -57,7 +57,7 @@ async def test_portal_4th_attempt_is_blocked_regardless_of_casing(
     another casing — must be rate-limited (429) by ``ensure_not_blocked``
     before the Emby cascade is reached."""
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value=None),
     ):
         for username_variant in ("PortalUser", "PORTALUSER", "portaluser"):

@@ -73,6 +73,13 @@ def hash_password(plain: str) -> str:
     return hashed.decode("utf-8")
 
 
+@lru_cache(maxsize=1)
+def external_auth_password_hash() -> str:
+    """What an account opened by the media server holds for a password. Its text is public:
+    one hash serves them all, and bcrypt (~0.3 s on the NAS) runs once, not per account."""
+    return hash_password(EXTERNAL_AUTH_PASSWORD_SENTINEL)
+
+
 def verify_password(plain: str, hashed: str) -> bool:
     """Verify a plaintext password against its bcrypt hash.
 
