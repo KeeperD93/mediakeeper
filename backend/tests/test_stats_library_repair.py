@@ -4,13 +4,16 @@ A row whose library is a sub-folder, a slug or nothing at all is asked again; a 
 already names a real library is left alone. The manual path also reports what it found,
 row by row, so an admin can see why one could not be mapped.
 """
+import asyncio
+from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy import select
 
 from models.playback_stats import LibraryCache, PlaybackSession
-from services.stats_aggregator.libraries import repair_library_names
+from services.stats_aggregator.libraries import _repair, repair_library_names
 from services.stats_collector._cache import _item_lib_cache
 from tests._stats_library_helpers import _session
 
@@ -18,6 +21,7 @@ SOURCE = "services.stats_aggregator.libraries._repair.get_active_media_source"
 ADMIN_ID = "services.stats_collector._emby_admin_user_id"
 ANCESTORS = "services.stats_collector._fetch_ancestors"
 EMBY = {"source": "emby", "url": "http://emby", "api_key": "k"}
+IN_MOVIES = [{"Type": "CollectionFolder", "Name": "Movies", "Id": "1"}]
 
 
 @pytest.fixture(autouse=True)
@@ -124,3 +128,78 @@ async def test_repair_details_report_error(db_session):
 
     assert result["errors"] == 1
     assert result["details"][0]["status"] == "error"
+
+
+@contextmanager
+def _asking(ancestors):
+    """The media server says of each title what ``ancestors`` does. Yields the titles asked about."""
+    asked = []
+
+    async def ask(item_id, *_):
+        asked.append(item_id)
+        return await ancestors(item_id)
+    with patch(SOURCE, AsyncMock(return_value=EMBY)), patch(ADMIN_ID, AsyncMock(return_value="admin-1")), patch(ANCESTORS, ask):
+        yield asked
+
+
+async def _where(db) -> dict[str, str | None]:
+    return dict((await db.execute(select(PlaybackSession.session_key, PlaybackSession.library_name))).all())
+
+
+@pytest.mark.asyncio
+async def test_a_title_is_asked_about_once_whatever_its_plays(db_session):
+    db_session.add(LibraryCache(lib_id="1", name="Movies", collection_type="movies"))
+    db_session.add(LibraryCache(lib_id="2", name="Archives", collection_type="movies"))
+    db_session.add_all(_session(f"k{n}", "seen often", "Sub-folder" if n % 2 else None) for n in range(4))
+    db_session.add_all([_session("before", "seen often", "Archives"), _session("gone 1", "gone", "Films"), _session("gone 2", "gone", None)])
+    await db_session.commit()
+
+    async def ancestors(item_id):
+        assert not db_session.in_transaction()  # It can take minutes: nobody else waits for its connection.
+        return IN_MOVIES if item_id == "seen often" else None
+    with _asking(ancestors) as asked:
+        result = await repair_library_names(db_session, collect_details=True)
+
+    assert asked == ["seen often", "gone"]
+    assert await _where(db_session) == {f"k{n}": "Movies" for n in range(4)} | {"before": "Archives", "gone 1": "Films", "gone 2": None}
+    assert (result["candidates"], result["migrated"], result["unresolved"], result["errors"]) == (6, 4, 2, 0)
+    assert [detail["status"] for detail in result["details"]] == ["migrated"] * 4 + ["unresolved"] * 2
+
+
+@pytest.mark.asyncio
+async def test_a_title_the_media_server_no_longer_has_is_asked_about_less_and_less(db_session, monkeypatch):
+    db_session.add(LibraryCache(lib_id="1", name="Movies", collection_type="movies"))
+    db_session.add(_session("k1", "gone", "Films"))
+    await db_session.commit()
+    hours = []
+
+    async def nothing(_):
+        return None
+    with _asking(nothing) as asked:
+        for hour in range(100):
+            monkeypatch.setattr(_repair, "time", SimpleNamespace(monotonic=lambda hour=hour: hour * 3600))
+            asked.clear()
+            await repair_library_names(db_session)
+            hours += [hour] * len(asked)
+        assert hours == [0, 1, 3, 7, 15, 31, 55, 79]  # Once a day in the end.
+
+        await repair_library_names(db_session, collect_details=True)
+        assert asked == ["gone"]  # Somebody asks for it by hand.
+
+
+@pytest.mark.asyncio
+async def test_what_was_learnt_before_a_restart_is_kept(db_session, monkeypatch):
+    monkeypatch.setattr(_repair, "_WRITTEN_AT_ONCE", 2)
+    db_session.add(LibraryCache(lib_id="1", name="Movies", collection_type="movies"))
+    db_session.add_all(_session(f"k{n}", f"i{n}", None) for n in range(4))
+    await db_session.commit()
+
+    async def ancestors(item_id):
+        if item_id == "i3":
+            raise asyncio.CancelledError
+        return IN_MOVIES
+    with _asking(ancestors), pytest.raises(asyncio.CancelledError):
+        await repair_library_names(db_session)
+    await db_session.rollback()
+
+    assert await _where(db_session) == {"k0": "Movies", "k1": "Movies", "k2": None, "k3": None}
