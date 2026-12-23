@@ -87,8 +87,8 @@ STANDARD_DEFS: list[dict] = [
 
     # ═══ WEEKEND WARRIOR ═══
     {"id": "weekend_warrior_1", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 1, "xp_reward": 20, "threshold": 10, "condition_type": "weekend_plays", "next_tier_id": "weekend_warrior_2", "secret": False, "sort_order": 110},
-    {"id": "weekend_warrior_2", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 2, "xp_reward": 50, "threshold": 25, "condition_type": "weekend_plays", "next_tier_id": "weekend_warrior_3", "secret": False, "sort_order": 111},
-    {"id": "weekend_warrior_3", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 3, "xp_reward": 110, "threshold": 50, "condition_type": "weekend_plays", "next_tier_id": None, "secret": False, "sort_order": 112},
+    {"id": "weekend_warrior_2", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 2, "xp_reward": 50, "threshold": 20, "condition_type": "weekend_plays", "next_tier_id": "weekend_warrior_3", "secret": False, "sort_order": 111},
+    {"id": "weekend_warrior_3", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 3, "xp_reward": 110, "threshold": 30, "condition_type": "weekend_plays", "next_tier_id": None, "secret": False, "sort_order": 112},
 
     # ═══ SEASON IN ONE GO ═══
     {"id": "season_binge_1", "category": "special", "name_key": "portal.achievements.seasonBinge", "description_key": "portal.achievements.seasonBinge_desc", "icon": "FastForward", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "season_binge", "next_tier_id": "season_binge_2", "secret": False, "sort_order": 120},

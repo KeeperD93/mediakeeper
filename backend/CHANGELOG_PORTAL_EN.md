@@ -50,7 +50,9 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
-- Trophies — movies, series and binges: only titles watched to the end count.
+- Trophies — movies, series, nights, weekends and holidays: only titles watched to the end count.
+- "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
+- "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 
 ### Fixed

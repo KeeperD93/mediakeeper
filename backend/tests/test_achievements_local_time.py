@@ -1,6 +1,6 @@
 """Trophy rules on the local clock: each rule on both sides of its limit, in UTC and in Paris."""
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -43,10 +43,6 @@ def _values(condition: str, rows: list[Play]) -> tuple[int, int]:
         ("secret_early_bird", _at(2026, 1, 16, 4, 0), 0, 1),  # 05:00
         ("secret_early_bird", _at(2026, 1, 16, 5, 0), 1, 0),  # 06:00
         ("secret_early_bird", _at(2026, 7, 16, 3, 0), 0, 1),  # 05:00
-        ("secret_newyear", _at(2025, 12, 31, 22, 59), 0, 0),  # 23:59 on the 31st
-        ("secret_newyear", _at(2025, 12, 31, 23, 0), 0, 1),  # 00:00 on the 1st
-        ("secret_newyear", _at(2025, 12, 31, 23, 59), 0, 1),  # 00:59 on the 1st
-        ("secret_newyear", _at(2026, 1, 1, 0, 0), 1, 0),  # 01:00 on the 1st
         ("secret_ghost", _at(2026, 1, 15, 23, 59), 0, 0),  # 00:59
         ("secret_ghost", _at(2026, 1, 16, 0, 0), 0, 1),  # 01:00
         ("secret_ghost", _at(2026, 1, 16, 2, 59), 1, 1),  # 03:59
@@ -62,6 +58,25 @@ def _values(condition: str, rows: list[Play]) -> tuple[int, int]:
 )
 def test_rules_on_the_hour_of_a_play(condition, moment, in_utc, in_paris):
     assert _values(condition, [a_play(moment)]) == (in_utc, in_paris)
+
+
+@pytest.mark.parametrize(
+    ("started", "minutes", "in_utc", "in_paris"),
+    [
+        (_at(2025, 12, 31, 22, 0), 59, 0, 0),  # over at 23:59 in Paris
+        (_at(2025, 12, 31, 22, 0), 60, 0, 1),  # at midnight in Paris
+        (_at(2025, 12, 31, 22, 0), 120, 1, 1),  # at both midnights
+        (_at(2025, 12, 31, 23, 0), 30, 0, 1),  # started on the stroke of midnight in Paris
+        (_at(2025, 12, 31, 23, 1), 30, 0, 0),  # a minute late
+        (_at(2026, 12, 30, 23, 30), 60, 0, 0),  # another night
+    ],
+)
+def test_the_new_year_comes_while_a_title_is_playing(started, minutes, in_utc, in_paris):
+    ended = started + timedelta(minutes=minutes)
+    assert _values("secret_newyear", [a_play(started, ended_at=ended, completed_at=ended)]) == (in_utc, in_paris)
+    # Counted as watched before midnight, during the last scene: it was still playing.
+    assert _values("secret_newyear", [a_play(started, ended_at=ended)]) == (in_utc, in_paris)
+    assert _values("secret_newyear", [a_play(started, ended_at=ended, completed_at=None)]) == (0, 0)
 
 
 @pytest.mark.parametrize(
@@ -84,10 +99,10 @@ def test_friday_the_13th(moment, genres, in_utc, in_paris):
 @pytest.mark.parametrize(
     ("moment", "genres", "in_utc", "in_paris"),
     [
-        (_at(2026, 6, 30, 21, 59), "Action", 0, 0),  # 23:59 on June 30
-        (_at(2026, 6, 30, 22, 0), "Action", 0, 1),  # 00:00 on July 1
-        (_at(2026, 8, 31, 21, 59), "Aventure", 1, 1),  # 23:59 on August 31
-        (_at(2026, 8, 31, 22, 0), "adventure", 1, 0),  # 00:00 on September 1
+        (_at(2026, 6, 20, 21, 59), "Action", 0, 0),  # 23:59 on June 20
+        (_at(2026, 6, 20, 22, 0), "Action", 0, 1),  # 00:00 on June 21
+        (_at(2026, 9, 22, 21, 59), "Aventure", 1, 1),  # 23:59 on September 22
+        (_at(2026, 9, 22, 22, 0), "adventure", 1, 0),  # 00:00 on September 23
         (_at(2026, 7, 15, 12, 0), "Comedy", 0, 0),
         (_at(2026, 7, 15, 12, 0), None, 0, 0),
     ],

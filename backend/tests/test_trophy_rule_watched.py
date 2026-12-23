@@ -10,6 +10,8 @@ from tests._trophy_history_helpers import TICKS
 from tests._trophy_rule_helpers import a_play, dropped, player_of, value_of
 
 NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
+NIGHT = datetime(2026, 3, 10, tzinfo=UTC)
+NEW_YEAR = datetime(2026, 1, 1, tzinfo=UTC)
 MINUTE = timedelta(minutes=1)
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
@@ -30,6 +32,16 @@ def _episodes(count: int, **fields) -> list[Play]:
     ("secret_nostalgia", _titles(2, DAY * 180, item_id="item-1")),
     ("speed_runner", _titles(5)),
     ("binge_session", _episodes(10)),
+    ("night_watch", [a_play(NIGHT)]),
+    ("secret_early_bird", [a_play(NIGHT + timedelta(hours=5))]),
+    ("weekend_plays", [a_play(NOON - 3 * DAY)]),
+    ("secret_newyear", [a_play(NEW_YEAR, ended_at=NEW_YEAR + HOUR)]),
+    ("secret_friday13", [a_play(datetime(2026, 3, 13, 21, tzinfo=UTC), genres="Horror")]),
+    ("secret_halloween", [a_play(datetime(2025, 10, 31, 21, tzinfo=UTC), genres="Horror")]),
+    ("secret_valentine", [a_play(datetime(2026, 2, 14, 21, tzinfo=UTC), genres="Romance")]),
+    ("secret_easter", [a_play(datetime(2026, 4, 5, 14, tzinfo=UTC), genres="Family")]),
+    ("secret_christmas", [a_play(datetime(2025, 12, 20, 21, tzinfo=UTC), item_name="A Test Christmas")]),
+    ("secret_summer", [a_play(datetime(2025, 9, 22, 21, tzinfo=UTC), genres="Adventure")]),
 ])
 def test_a_title_started_counts_once_it_is_watched_to_the_end(key, plays):
     """Two minutes of each used to be enough."""
@@ -37,6 +49,25 @@ def test_a_title_started_counts_once_it_is_watched_to_the_end(key, plays):
     assert value_of(key, [*plays[:-1], plays[-1]._replace(completed_at=None)]) == 0
     late = plays[-1].started_at + timedelta(hours=3)
     assert RULES[key].read(player_of([*plays[:-1], plays[-1]._replace(completed_at=late)])).steps[0] == late
+
+
+def test_the_gourmet_finishes_what_he_starts_at_noon():
+    week = [a_play(NOON + DAY * n, item_id=f"item-{n}", completed_at=NOON + DAY * n + HOUR) for n in range(7)]
+    gourmet = RULES["secret_gourmet"].read(player_of(week))
+    assert (gourmet.value, gourmet.reached(7)) == (7, NOON + DAY * 6 + HOUR)
+    assert value_of("secret_gourmet", [*week[:3], week[3]._replace(completed_at=None), *week[4:]]) == 0
+
+
+def test_faithful_counts_the_days_a_title_ends_on():
+    """In a row or not, and the day it ends: a film of the evening finished past midnight is of the next one."""
+    late = datetime(2026, 3, 10, 23, tzinfo=UTC)
+    films = [
+        a_play(NOON), a_play(NOON + HOUR, item_id="item-2"), dropped(NOON + 5 * DAY, item_id="item-3"),
+        a_play(late, item_id="item-4", completed_at=late + 2 * HOUR), a_play(NOON + 40 * DAY, item_id="item-5"),
+    ]
+    faithful = RULES["secret_dedication"].read(player_of(films))
+    assert [faithful.reached(day) for day in (1, 2, 3)] == [NOON, late + 2 * HOUR, NOON + 40 * DAY]
+    assert faithful.value == 3
 
 
 @pytest.mark.parametrize("key", ["speed_runner", "binge_session"])

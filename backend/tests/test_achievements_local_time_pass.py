@@ -44,6 +44,7 @@ async def _viewer(db, username: str = "alice") -> User:
 
 def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1", **fields) -> None:
     seconds = fields.pop("seconds", 60)
+    ended = fields.pop("ended_at", started + timedelta(seconds=seconds))
     db.add(PlaybackSession(
         session_key=f"{user}-{item}-{started.timestamp()}",
         user_id=f"emby-{user}",
@@ -53,7 +54,8 @@ def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1"
         item_type=fields.pop("item_type", "Movie"),
         started_at=started,
         last_seen_at=started,
-        ended_at=fields.pop("ended_at", started + timedelta(seconds=seconds)),
+        ended_at=ended,
+        completed_at=ended,
         measured=True,
         exclusive_seconds=seconds,
         watched_by_hour=spread_over_hours(started, seconds),
@@ -154,7 +156,7 @@ async def test_a_rule_that_breaks_costs_the_others_nothing(db_session, monkeypat
     [
         ("night_watch", _at(2026, 1, 15, 23, 30)),
         ("secret_early_bird", _at(2026, 1, 16, 4, 30)),
-        ("secret_newyear", _at(2025, 12, 31, 23, 30)),
+        ("secret_newyear", _at(2025, 12, 31, 22, 59, 30)),
         ("secret_ghost", _at(2026, 1, 16, 0, 30)),
         ("secret_countdown", _at(2026, 1, 15, 23, 0)),
     ],

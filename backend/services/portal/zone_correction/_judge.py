@@ -31,8 +31,6 @@ from ._context import AchievementInfo, Context, Side
 
 _STREAK = "streak_days"
 _KING = "secret_king"
-# The one streak that counts the days a play started on.
-_FAITHFUL = "secret_dedication"
 
 
 def hour_rule(ach: AchievementInfo) -> Rule | None:
@@ -106,8 +104,6 @@ class Judge:
             held = self._plays.others.plays and king_month(leaders, self._plays.keys)
             return KING_REQUIRED_CONSECUTIVE_MONTHS if held else 0
         if condition == _STREAK:
-            if ach.id == _FAITHFUL:
-                return self._streak(ach, side, native, started=True)
             # Regular moved from start days to days watched: on each clock, a tier either
             # rule holds counts as held.
             return max(

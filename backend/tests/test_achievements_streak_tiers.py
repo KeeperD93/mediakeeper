@@ -1,4 +1,4 @@
-"""Regular and Faithful: tiers earned on the longest run, bars on the run in progress."""
+"""Regular: tiers earned on the longest run, bars on the run in progress. Faithful: days, in a row or not."""
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -42,6 +42,7 @@ async def _viewer(db, username: str = "alice") -> User:
 def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1", **fields) -> None:
     seconds = fields.pop("seconds", 10 * 60)
     item_type = fields.pop("item_type", "Movie")
+    ended = fields.pop("ended_at", started + timedelta(seconds=seconds))
     db.add(PlaybackSession(
         session_key=f"{user}-{item}-{started.timestamp()}",
         user_id=f"emby-{user}",
@@ -51,7 +52,8 @@ def _session(db, started: datetime, *, user: str = "alice", item: str = "item-1"
         item_type=item_type,
         started_at=started,
         last_seen_at=started,
-        ended_at=fields.pop("ended_at", started + timedelta(seconds=seconds)),
+        ended_at=ended,
+        completed_at=ended if item_type in WATCH_ITEM_TYPES else None,
         measured=True,
         exclusive_seconds=seconds,
         # As the collector writes it: only video keeps watched hours.
@@ -103,8 +105,9 @@ async def test_a_past_run_earns_its_tier_and_the_bar_shows_the_run_in_progress(
     assert await _unlocked(db_session, alice, "regular_1")
     next_tier = await _progress(db_session, alice, "regular_2")
     assert (next_tier.unlocked, next_tier.progress) == (False, 2)
+    # Faithful adds up the days of both runs.
     faithful = await _progress(db_session, alice, "secret_dedication")
-    assert (faithful.unlocked, faithful.progress) == (False, 2)
+    assert (faithful.unlocked, faithful.progress) == (False, 5)
 
 
 async def _with_a_past_run(db, monkeypatch) -> User:
@@ -242,14 +245,14 @@ async def test_music_fills_no_day_and_a_tier_won_stays(db_session, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_faithful_keeps_counting_the_days_a_play_started_on(db_session, monkeypatch):
-    """A minute a day: no day of Regular, three of Faithful, whose own rule is yet to come."""
+async def test_faithful_counts_the_days_a_title_was_finished_on(db_session, monkeypatch):
+    """The last minute of an episode a day: no day of Regular, three of Faithful, a week apart."""
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
     now = _at(2026, 10, 16, 18)
     for day in range(3):
-        _session(db_session, now - timedelta(days=day), seconds=60)
+        _session(db_session, now - timedelta(days=7 * day), seconds=60)
     await db_session.commit()
     _freeze(monkeypatch, _load, now)
 

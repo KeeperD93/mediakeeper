@@ -52,7 +52,9 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
-- Trophées — films, séries et marathons : seuls les titres vus en entier comptent.
+- Trophées — films, séries, nuits, week-ends et fêtes : seuls les titres vus en entier comptent.
+- Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
+- Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 
 ### Fixed

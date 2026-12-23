@@ -24,6 +24,7 @@ from constants.playback import (
     IMPORTED_BY_SERIES_PREFIX,
     IMPORTED_SESSION_KEY_PREFIXES,
 )
+from services.instance_time import to_local
 
 from ._progress import Moments, Progress
 
@@ -189,6 +190,10 @@ class Player:
     catalogue: Collection[str] = frozenset()
     # From ``_doubts``: the moment each thing read stops being all that counted in its time.
     doubts: "Mapping[Need, datetime]" = field(default_factory=dict)
+
+    def on_clock(self, moment: datetime) -> datetime:
+        """``moment`` on the clock of the instance."""
+        return to_local(moment, self.zone) or moment
 
     def title_of(self, play: Play) -> Title | None:
         """What is known of the title played, while it is in the library.

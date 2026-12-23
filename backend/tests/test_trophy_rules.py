@@ -29,11 +29,13 @@ from tests._trophy_history_helpers import EXCLUDED, make_history
 from tests._trophy_rule_helpers import a_play, dropped, player_of
 
 NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
-# A date to the day: the day is held once enough was watched, or once a play started on it.
-DAY_RULES = {"streak_days", "secret_dedication"}
+# A date to the day: the day is held once enough was watched.
+DAY_RULES = {"streak_days"}
 # Taken when a title counts as watched, when a play ends, and otherwise when one starts.
 WATCHED_RULES = {
     "watch_movies", "watch_series", "rewatch_count", "secret_nostalgia", "speed_runner", "binge_session",
+    "night_watch", "weekend_plays", "secret_early_bird", "secret_gourmet", "secret_dedication", "secret_newyear",
+    "secret_friday13", "secret_halloween", "secret_valentine", "secret_easter", "secret_christmas", "secret_summer",
 }
 END_RULES = {
     "marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon", "secret_indecisive",
@@ -56,7 +58,7 @@ async def history(db_session):
     await seed_achievements(db_session)
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
     await set_setting(db_session, "stats.exclusions", EXCLUDED)
-    ids = await make_history(db_session, seed=5, plays=300)
+    ids = await make_history(db_session, seed=5, plays=600)
     await make_accounts(db_session, 5, ids)
     return ids
 
@@ -102,6 +104,7 @@ def test_one_ordinary_film_gives_next_to_nothing():
     )
     assert {key: value for key, rule in RULES.items() if (value := rule.read(player).value)} == {
         "watch_movies": 1, "audio_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
+        "secret_dedication": 1,
     }
 
 
@@ -362,14 +365,13 @@ async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(d
     condition = {definition["id"]: definition["condition_type"] for definition in ACHIEVEMENT_DEFS}
     unlocks = await check_all_achievements(db_session, history["alice"])
     assert list(dict.fromkeys(condition[unlock["achievement_id"]] for unlock in unlocks)) == [
-        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "genre_diversity",
-        "requests_created", "season_binge", "library_explorer", "night_watch", "marathon_hours",
-        "weekend_plays", "secret_early_bird", "secret_indecisive", "secret_summer", "secret_ghost",
-        "secret_sunday", "secret_butterfly", "secret_triple", "streak_days", "secret_lonely",
-        "leaderboard_top10", "leaderboard_top5", "leaderboard_top3", "leaderboard_first", "profile_level",
-        "member_years", "tickets_created", "total_watch_hours", "requests_approved", "events_created",
-        "surprise_used", "series_completed", "decades_watched", "lists_public_created", "lists_max_items",
-        "secret_first_play", "secret_classic", "secret_nostalgia", "secret_double", "secret_4k",
-        "secret_bilingual", "secret_bgNoise", "secret_zapper", "secret_allnight", "secret_no_life",
-        "secret_pilot", "secret_pipi", "secret_late",
+        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count",
+        "genre_diversity", "requests_created", "season_binge", "library_explorer", "night_watch",
+        "marathon_hours", "secret_early_bird", "secret_indecisive", "secret_ghost", "secret_sunday",
+        "secret_butterfly", "secret_triple", "streak_days", "leaderboard_top10", "leaderboard_top5",
+        "leaderboard_top3", "leaderboard_first", "profile_level", "member_years", "tickets_created",
+        "total_watch_hours", "requests_approved", "events_created", "surprise_used", "series_completed",
+        "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play", "secret_classic",
+        "secret_nostalgia", "secret_double", "secret_4k", "secret_bilingual", "secret_bgNoise", "secret_zapper",
+        "secret_sync", "secret_allnight", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
     ]

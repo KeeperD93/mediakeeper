@@ -86,15 +86,14 @@ def test_plays_side_by_side_do_not_say_when_a_day_was_watched():
 
 
 @pytest.mark.parametrize("zone", [UTC, ZoneInfo("Europe/Paris")])
-@pytest.mark.parametrize("key", ["streak_days", "secret_dedication"])
-def test_a_run_is_dated_by_the_first_one_that_got_that_far(key, zone):
+def test_a_run_is_dated_by_the_first_one_that_got_that_far(zone):
     """Five days in a row in March, then three up to today, whether a zone was chosen or not."""
     days = [NOON + DAY * n for n in (*range(5), 60, 61, 62)]
     plays = [
         a_play(at, item_id=f"item-{n}", watched_by_hour={at.strftime("%Y-%m-%dT%H"): 3600}, watched_seconds=3600)
         for n, at in enumerate(days)
     ]
-    run = RULES[key].read(player_of(plays, zone, now=days[-1] + timedelta(hours=1)))
+    run = RULES["streak_days"].read(player_of(plays, zone, now=days[-1] + timedelta(hours=1)))
     assert (run.value, [run.reached(length) for length in (1, 2, 3)]) == (3, days[:3])
 
 

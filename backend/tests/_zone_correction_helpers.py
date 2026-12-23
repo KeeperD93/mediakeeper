@@ -64,6 +64,7 @@ async def player(db, name: str, *, xp: int = 0, active: bool = True) -> int:
 
 
 def play(db, name: str, started: datetime, *, key: str | None = None, seconds: int = 60, **fields) -> None:
+    ended = started + timedelta(seconds=seconds)
     db.add(PlaybackSession(
         session_key=key or f"{name}-{started.timestamp()}",
         user_id=f"emby-{name}",
@@ -73,7 +74,8 @@ def play(db, name: str, started: datetime, *, key: str | None = None, seconds: i
         item_type=fields.pop("item_type", "Movie"),
         started_at=started,
         last_seen_at=started,
-        ended_at=started + timedelta(seconds=seconds),
+        ended_at=ended,
+        completed_at=ended,
         measured=True,
         exclusive_seconds=seconds,
         watched_by_hour=spread_over_hours(started, seconds),
