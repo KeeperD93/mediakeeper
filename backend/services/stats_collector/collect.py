@@ -102,10 +102,10 @@ async def _refresh_metadata(
     # The last track heard, and the last subtitles read, until the title counts as watched: what
     # the viewer tries over the credits is not what they watched it with. From there, only a sound
     # nobody named yet is awaited: no subtitles is an answer.
+    nobody_named = row.audio_language is None
     for column, value in tracks_in_use(session).items():
-        kept = getattr(row, column)
-        awaited = row.completed_at is None or (kept is None and column != "subtitle_language")
-        if awaited and value and value != kept:
+        awaited = row.completed_at is None or (nobody_named and column != "subtitle_language")
+        if awaited and value and value != getattr(row, column):
             setattr(row, column, value)
     if not row.genres:
         row.genres = genres(now_playing) or await episode_genres(now_playing, url, api_key)
@@ -120,9 +120,12 @@ async def _refresh_metadata(
         )
         if row.library_name:
             logger.info("Session %s: library_name resolved → %s", row.session_key, row.library_name)
-    if not row.file_name:
+    # Not once the title counts: a file name tells a play whose language was heard.
+    if not row.file_name and row.completed_at is None:
         row.file_name = await session_file_name(now_playing, row.item_id, url, api_key)
         if row.file_name:
+            # A play opened by an older version bears the language of its first track.
+            row.audio_language = tracks_in_use(session)["audio_language"]
             logger.info("Session %s: file name resolved → %s", row.session_key, row.file_name)
 
 

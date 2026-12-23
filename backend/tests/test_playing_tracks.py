@@ -96,13 +96,30 @@ async def test_a_track_tried_over_the_credits_changes_nothing(db_session):
 
 async def test_a_track_named_after_the_end_is_the_one_heard(db_session):
     """Resumed a few seconds before its end: the title counts before the player names its tracks."""
-    for n, (audio, subtitle) in enumerate([(None, None), (2, 4), (1, 4)]):
+    for n, (audio, subtitle) in enumerate([(None, None), (1, 4), (2, 4)]):
         at = T0 + n * STEP
         await poll(db_session, at, _playing(emby_session(at=at, position_s=5 * (n + 1)), audio, subtitle))
         [row] = await rows(db_session)
         row.completed_at = T0
         await db_session.commit()
-    assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("eng", "AC3", None)
+    assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("fre", "AAC", None)
+
+
+@pytest.mark.parametrize(("audio", "counted", "kept"), [
+    (2, False, ("eng", "Test.mkv")),
+    (None, False, (None, "Test.mkv")),
+    (2, True, ("fre", None)),
+], ids=["heard in English", "nobody says", "over already"])
+async def test_a_play_opened_by_an_older_version(db_session, audio, counted, kept):
+    """It bears the language of the first track, and no file name: with one, that language was heard."""
+    await poll(db_session, T0, _playing(emby_session(at=T0, position_s=5), 1))
+    [row] = await rows(db_session)
+    row.completed_at = T0 if counted else None
+    await db_session.commit()
+    later = T0 + STEP
+    await poll(db_session, later, _playing(emby_session(at=later, position_s=10), audio), file_name="Test.mkv")
+    [row] = await rows(db_session)
+    assert (row.audio_language, row.file_name) == kept
 
 
 async def test_a_paused_player_changes_nothing(db_session):
