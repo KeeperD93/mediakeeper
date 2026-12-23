@@ -134,6 +134,14 @@ def _live_shares(bind) -> list[dict]:
         live.c.source == "live", live.c.user_id == _SESSIONS.c.user_id, live.c.item_id == _SESSIONS.c.item_id,
     ))).all():
         sittings[(s.user_id, s.item_id)].append(s)
+    # Statistics merged while the collector counted a title moved its row, not the count.
+    # That row alone had been added up: the share stays exact.
+    moved = {s.id: s for s in bind.execute(
+        sa.select(_SESSIONS).join(live, live.c.session_id == _SESSIONS.c.id).where(
+            live.c.source == "live",
+            sa.or_(live.c.user_id != _SESSIONS.c.user_id, live.c.item_id != _SESSIONS.c.item_id),
+        )
+    )}
 
     shares, previous = [], {}
     for c in done:
@@ -142,8 +150,7 @@ def _live_shares(bind) -> list[dict]:
             since = at - _COMPLETION_WINDOW
             if title in previous and previous[title] > since:
                 since = previous[title]
-            # The own row moves with its watched title (statistics merge): always in the group.
-            own = next(s for s in sittings[title] if s.id == c.session_id)
+            own = moved.get(c.session_id) or next(s for s in sittings[title] if s.id == c.session_id)
             others = [
                 s for s in sittings[title]
                 if s.id != c.session_id and s.started_at is not None and since <= _utc(s.started_at) <= at
