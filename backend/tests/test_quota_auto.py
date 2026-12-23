@@ -86,10 +86,11 @@ async def test_a_member_who_stays_signed_in_counts_by_their_visits(client, db_se
     assert last_active == assume_utc(profile.last_seen_at)
 
 
-async def test_only_the_days_of_the_window_count(admin_user, db_session):
+async def test_only_their_own_days_of_the_window_count(admin_user, make_user, db_session):
     _seed_auto_quota(db_session, admin_user)
     now = datetime.now(timezone.utc)
     _came_every_day(db_session, admin_user, now, days=12)
+    _came_every_day(db_session, await make_user("bob"), now)
     # What the ledger keeps besides says nothing of a visit.
     db_session.add(XpLedger(user_id=admin_user.id, action="watch_movie", reference="tt-1", xp=40, created_at=now))
     await db_session.commit()
