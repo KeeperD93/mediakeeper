@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 import httpx
 
+from models.base import storable
 from services.stats_collector._measure import parse_emby_date
 from services.title_evidence import plain
 
@@ -58,12 +59,6 @@ class MediaServer:
         return None
 
 
-def _storable(name: str | None) -> str:
-    """Without a null character nor half of an emoji: the database refuses them, and one title
-    would hold back its whole library."""
-    return (name or "").replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")[:_NAME_LENGTH]
-
-
 class Listed(NamedTuple):
     """One title, under the names of ``LibraryTitle``."""
 
@@ -79,7 +74,8 @@ class Listed(NamedTuple):
 
     @classmethod
     def of(cls, item: Mapping) -> "Listed":
-        name = _storable(item.get("Name"))
+        # The database refuses what it cannot store, and one title would hold back its whole library.
+        name = storable(item.get("Name") or "", _NAME_LENGTH)
         runtime = item.get("RunTimeTicks") or None
         if item.get("Type") != EPISODE:
             return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None)
