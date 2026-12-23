@@ -55,6 +55,7 @@ utilisateurs.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 
 ### Fixed
+- Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.

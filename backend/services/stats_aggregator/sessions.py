@@ -4,6 +4,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
+from services.emby.streams import language_of_track, playing_audio, playing_subtitle
 from services.settings import get_active_media_source
 from .playback import _load_mk_profile_map, _resolve_user_avatar
 
@@ -63,7 +64,7 @@ async def get_detailed_sessions(db: AsyncSession):
         transcode_info = s.get("TranscodingInfo", {})
         media_streams = np.get("MediaStreams", [])
         video_stream = next((ms for ms in media_streams if ms.get("Type") == "Video"), {})
-        audio_stream = next((ms for ms in media_streams if ms.get("Type") == "Audio"), {})
+        audio_stream = playing_audio(s)
 
         height = video_stream.get("Height", 0)
         width = video_stream.get("Width", 0)
@@ -95,10 +96,7 @@ async def get_detailed_sessions(db: AsyncSession):
         else:
             thumb_id = np.get("Id", "")
 
-        subtitle_info = next(
-            (ms for ms in media_streams if ms.get("Type") == "Subtitle"),
-            {}
-        )
+        subtitle_info = playing_subtitle(s)
 
         def ticks_to_time(t):
             total_sec = t // 10_000_000
@@ -145,8 +143,8 @@ async def get_detailed_sessions(db: AsyncSession):
             "audio_channels": audio_stream.get("Channels", 0),
             "audio_decision": audio_decision,
             "audio_bitrate": round((audio_stream.get("BitRate") or 0) / 1000, 1),
-            "audio_language": audio_stream.get("Language", ""),
-            "subtitle_language": subtitle_info.get("Language", ""),
+            "audio_language": language_of_track(audio_stream) or "",
+            "subtitle_language": language_of_track(subtitle_info) or "",
             "subtitle_codec": subtitle_info.get("Codec", "").upper(),
         })
 
