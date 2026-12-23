@@ -160,6 +160,7 @@ utilisateurs.
 - Soirées ciné — un marathon reste ouvert six heures par film, au calendrier comme dans la salle.
 - Soirées ciné — « Film suivant » n'avance que d'un film à la fois, et dit quand il échoue.
 - Soirées ciné — une soirée se prévoit au plus deux ans à l'avance.
+- Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.
 - Soirées ciné — les invités se cherchent par pseudo ; le nom de connexion ne trouve plus personne.
 - Chat — un modérateur ne voit plus le nom de connexion de qui signale un message.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
