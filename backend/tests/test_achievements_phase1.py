@@ -55,6 +55,7 @@ async def test_ten_movie_plays_unlock_movie_buff_bronze(db_session):
             started_at=started + timedelta(hours=i),
             last_seen_at=started + timedelta(hours=i, minutes=120),
             ended_at=started + timedelta(hours=i, minutes=120),
+            completed_at=started + timedelta(hours=i, minutes=110),
             is_active=False,
         )
         for i in range(10)

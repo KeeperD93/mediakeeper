@@ -1,5 +1,5 @@
 """Plays and players made by hand, to ask a trophy rule without any database."""
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 
 from services.portal.trophy_rules import RULES, Play, Player, on_clock
 
@@ -16,8 +16,14 @@ _A_PLAY = Play(
 
 
 def a_play(started: datetime | None, **fields) -> Play:
-    """One minute of a movie by Alice, unless told otherwise."""
-    return _A_PLAY._replace(started_at=started, **fields)
+    """A one-minute movie watched to the end by Alice, unless told otherwise. It counts at once, to
+    keep the expected dates short; what counts, and when, has tests of its own."""
+    return _A_PLAY._replace(**{"started_at": started, "completed_at": started, **fields})
+
+
+def dropped(started: datetime, **fields) -> Play:
+    """A movie given up after a minute."""
+    return a_play(started, **{"completed_at": None, "ended_at": started + timedelta(minutes=1), **fields})
 
 
 def player_of(plays: list[Play], zone: tzinfo = UTC, **fields) -> Player:

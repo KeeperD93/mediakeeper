@@ -50,6 +50,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
+- Trophies — movies, series and binges: only titles watched to the end count.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 
 ### Fixed

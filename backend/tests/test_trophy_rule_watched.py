@@ -1,0 +1,118 @@
+"""What counts as watched for a trophy: a title seen to the end, when it was, and which title it was."""
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from models.playback_stats import PlaybackSession
+from services.portal.trophy_rules import RULES, Play, load_player
+from tests._portal_profile_helpers import make_portal_user
+from tests._trophy_history_helpers import TICKS
+from tests._trophy_rule_helpers import a_play, dropped, player_of, value_of
+
+NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
+MINUTE = timedelta(minutes=1)
+HOUR = timedelta(hours=1)
+DAY = timedelta(days=1)
+
+
+def _titles(count: int, gap: timedelta = HOUR / 2, **fields) -> list[Play]:
+    return [a_play(NOON - 6 * HOUR + gap * n, **{"item_id": f"item-{n}", **fields}) for n in range(count)]
+
+
+def _episodes(count: int, **fields) -> list[Play]:
+    return _titles(count, item_type="Episode", series_name="Test Show", **fields)
+
+
+@pytest.mark.parametrize(("key", "plays"), [
+    ("watch_movies", _titles(1)),
+    ("watch_series", _episodes(1)),
+    ("rewatch_count", _titles(5, item_id="item-1")),
+    ("secret_nostalgia", _titles(2, DAY * 180, item_id="item-1")),
+    ("speed_runner", _titles(5)),
+    ("binge_session", _episodes(10)),
+])
+def test_a_title_started_counts_once_it_is_watched_to_the_end(key, plays):
+    """Two minutes of each used to be enough."""
+    assert value_of(key, plays) == 1
+    assert value_of(key, [*plays[:-1], plays[-1]._replace(completed_at=None)]) == 0
+    late = plays[-1].started_at + timedelta(hours=3)
+    assert RULES[key].read(player_of([*plays[:-1], plays[-1]._replace(completed_at=late)])).steps[0] == late
+
+
+@pytest.mark.parametrize("key", ["speed_runner", "binge_session"])
+def test_a_title_belongs_to_the_day_the_play_that_finished_it_started(key):
+    """The last one of the evening ends after midnight: it is still one of that day."""
+    plays = _titles(5) if key == "speed_runner" else _episodes(10)
+    evening = datetime(2026, 3, 10, 23, 30, tzinfo=UTC)
+    assert value_of(key, [*plays[:-1], plays[-1]._replace(started_at=evening, completed_at=evening + HOUR)]) == 1
+    after_midnight = plays[-1]._replace(started_at=evening + HOUR, completed_at=evening + 2 * HOUR)
+    assert value_of(key, [*plays[:-1], after_midnight]) == 0
+
+
+def test_songs_are_neither_zapped_nor_given_up():
+    """An album goes by in ten titles, and nothing ever says a song was listened to in full."""
+    songs = [dropped(NOON + 2 * MINUTE * n, item_id=f"song-{n}", item_type="Audio") for n in range(10)]
+    assert [value_of(key, songs) for key in ("secret_zapper", "secret_indecisive")] == [0, 0]
+    films = [song._replace(item_type="Movie") for song in songs]
+    assert [value_of(key, films) for key in ("secret_zapper", "secret_indecisive")] == [1, 1]
+
+
+def test_giving_up_ten_titles_comes_before_finishing_one():
+    left = [dropped(NOON + 5 * MINUTE * n, item_id=f"item-{n}") for n in range(10)]
+    tenth = NOON + 46 * MINUTE
+
+    def read(*others: Play):
+        return RULES["secret_indecisive"].read(player_of([*left, *others]))
+
+    assert read().reached(1) == tenth
+    # A film of the evening takes nothing back, and one of the morning leaves no chance.
+    assert read(a_play(NOON + 8 * HOUR, item_id="film")).reached(1) == tenth
+    assert read(a_play(NOON - 3 * HOUR, item_id="film")).value == 0
+    # Neither does the film running on the television meanwhile, as long as it is not over.
+    assert read(a_play(NOON - HOUR, item_id="film", completed_at=NOON + HOUR)).reached(1) == tenth
+    assert read(a_play(NOON - HOUR, item_id="film", completed_at=tenth - MINUTE)).value == 0
+    # One of the day before is not of this day, and one still running is not given up.
+    assert read(a_play(NOON - DAY, item_id="film")).reached(1) == tenth
+    assert value_of("secret_indecisive", [*left[:-1], left[-1]._replace(ended_at=None)]) == 0
+
+
+def test_an_imported_title_of_unknown_length_may_have_been_finished():
+    """Ten episodes watched in a day with another tool: nothing says any was given up."""
+    imported = [dropped(NOON + 30 * MINUTE * n, item_id=f"item-{n}", session_key=f"jsplugin_{n}") for n in range(10)]
+    assert value_of("secret_indecisive", imported) == 0
+    assert value_of("secret_indecisive", [play._replace(runtime_ticks=3600 * TICKS) for play in imported]) == 1
+
+
+def test_episodes_imported_under_the_id_of_their_series_are_different_titles():
+    plays = [
+        play._replace(session_key=f"js_{n}", item_id="show-1", season_number=1, episode_number=n, item_name=f"Test Episode {n}")
+        for n, play in enumerate(_episodes(10))
+    ]
+    assert value_of("binge_session", plays) == 1
+    assert value_of("rewatch_count", plays) == 0
+    again = [plays[0]._replace(started_at=NOON + DAY * n, completed_at=NOON + DAY * n) for n in range(5)]
+    assert value_of("rewatch_count", again) == 1
+    assert value_of("binge_session", again) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("key", "played", "runtime", "finished"), [
+    ("js_1", 85, 100, True),
+    ("jsplugin_1", 85, 100, True),
+    ("js_1", 84, 100, False),
+    ("js_1", 85, None, False),  # nobody knows how long it lasts
+    ("play-1", 85, 100, False),  # the collector would have said so
+])
+async def test_an_imported_title_is_watched_once_its_played_time_reaches_the_end(db_session, key, played, runtime, finished):
+    """An import only gives the time played, and the library pass the length of the title."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    ended = NOON + MINUTE * played
+    db_session.add(PlaybackSession(
+        session_key=key, user_id="emby-alice", user_name="alice", item_id="item-1", item_name="Test Movie", item_type="Movie",
+        started_at=NOON, last_seen_at=ended, ended_at=ended, is_active=False, watched_seconds=played * 60, exclusive_seconds=played * 60,
+        duration_ticks=0, position_ticks=played * 60 * TICKS, runtime_ticks=runtime and runtime * 60 * TICKS,
+    ))
+    await db_session.commit()
+    player = await load_player(db_session, alice.id, ["watch_movies"], dated=True)
+    assert [play.completed_at for play in player.finished] == ([ended] if finished else [])
+    assert RULES["watch_movies"].read(player).steps == ([ended] if finished else [])

@@ -15,6 +15,8 @@ from services.stats_aggregator.users_admin import delete_user_stats, merge_user_
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_loss_helpers import DAY, HOUR, NOON, REFERENCES, dates_of, watch
 
+# When the film of the first day, started at noon, counted as watched.
+SEEN = NOON + HOUR
 whoever_paid = pytest.mark.parametrize("reference", REFERENCES)
 
 
@@ -35,7 +37,7 @@ async def test_a_play_an_admin_erased_leaves_the_others_without_a_date(db_sessio
     keys = ("watch_movies", "secret_first_play", "secret_pipi")
     pause = timedelta(minutes=3)
     assert [await dates_of(db_session, alice, key) for key in keys] == [
-        [NOON, NOON + DAY, NOON + DAY * 2], [NOON], [NOON + pause, NOON + DAY + pause, NOON + DAY * 2 + pause],
+        [SEEN, SEEN + DAY, SEEN + DAY * 2], [NOON], [NOON + pause, NOON + DAY + pause, NOON + DAY * 2 + pause],
     ]
 
     await _an_admin_erases(db_session, alice, 0)
@@ -85,8 +87,8 @@ async def test_a_play_erased_leaves_the_dates_long_before_it(db_session, referen
 
     await _an_admin_erases(db_session, alice, 1)
 
-    assert await dates_of(db_session, alice, "watch_movies") == [NOON, None]
-    assert await dates_of(db_session, bob, "watch_movies") == [NOON + DAY * n for n in (0, 100, 200)]
+    assert await dates_of(db_session, alice, "watch_movies") == [SEEN, None]
+    assert await dates_of(db_session, bob, "watch_movies") == [SEEN + DAY * n for n in (0, 100, 200)]
     for user in (alice, bob):
         assert await dates_of(db_session, user, "secret_sync") == [NOON]
 
@@ -139,13 +141,14 @@ async def test_plays_merged_into_another_player_leave_no_date(db_session, refere
     await watch(db_session, bob, 0, 2, reference=reference)
     await watch(db_session, alice, 1, reference=reference)
     await watch(db_session, carol, 1, reference=reference)
-    assert await dates_of(db_session, alice, "watch_movies") == [NOON + DAY]
+    assert await dates_of(db_session, alice, "watch_movies") == [SEEN + DAY]
     assert (await load_player(db_session, carol.id, ["secret_king"], dated=True)).doubts == {}
 
     await merge_user_stats(db_session, "emby-bob", "emby-alice")
     await watch(db_session, bob, 3, reference=reference)
 
-    assert await dates_of(db_session, alice, "watch_movies") == [None] * 4
+    assert await dates_of(db_session, alice, "watch_movies") == [None] * 3
+    assert await dates_of(db_session, alice, "secret_first_play") == [None]
     assert await dates_of(db_session, bob, "watch_movies") == [None]
     assert (await load_player(db_session, carol.id, ["secret_king"], dated=True)).doubts.keys() == {Need.OTHERS}
 

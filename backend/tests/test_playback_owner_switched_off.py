@@ -28,10 +28,10 @@ async def _member(db, name, *, live):
 
 
 def _film(db, name, started, *, minutes=60, emby_id=FAMILY):
-    key = f"{name}-{started.timestamp()}"
+    key, ended = f"{name}-{started.timestamp()}", started + timedelta(minutes=minutes)
     db.add(PlaybackSession(
         session_key=key, user_id=emby_id, user_name=name, item_id=key, item_name="Test Movie",
-        item_type="Movie", started_at=started, ended_at=started + timedelta(minutes=minutes),
+        item_type="Movie", started_at=started, ended_at=ended, completed_at=ended,
     ))
 
 

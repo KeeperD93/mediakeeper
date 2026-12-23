@@ -1,11 +1,12 @@
 """Trophy rules on a local day: each rule on both sides of midnight, in UTC and in Paris."""
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from services.portal.trophy_rules import Play
-from tests._trophy_rule_helpers import a_play, value_of
+from tests._trophy_rule_helpers import a_play, dropped, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -14,9 +15,9 @@ def _at(*parts: int) -> datetime:
     return datetime(*parts, tzinfo=UTC)
 
 
-def _rows(moments: list[datetime], **fields) -> list[Play]:
+def _rows(moments: list[datetime], make: Callable[..., Play] = a_play, **fields) -> list[Play]:
     """One play per moment, each on a title of its own."""
-    return [a_play(moment, item_id=f"item-{n}", **fields) for n, moment in enumerate(moments)]
+    return [make(moment, item_id=f"item-{n}", **fields) for n, moment in enumerate(moments)]
 
 
 def _values(condition: str, rows: list[Play]) -> tuple[int, int]:
@@ -37,7 +38,7 @@ def _split(moments: list[datetime], before: int, after: int) -> list[datetime]:
 @pytest.mark.parametrize(
     ("condition", "count", "fields"),
     [
-        ("secret_indecisive", 10, {}),
+        ("secret_indecisive", 10, {"make": dropped}),
         ("secret_triple", 3, {}),
         ("speed_runner", 5, {}),
         ("binge_session", 10, {"item_type": "Episode", "series_name": "Test Show"}),
@@ -64,7 +65,8 @@ def test_rules_counting_titles_in_a_day(condition, count, fields):
     ],
 )
 def test_the_same_title_again_counts_once(condition, fields):
-    rows = [a_play(_at(2026, 1, 15, 12, minute), **fields) for minute in range(12)]
+    make = dropped if condition == "secret_indecisive" else a_play
+    rows = [make(_at(2026, 1, 15, 12, minute), **fields) for minute in range(12)]
     assert _values(condition, rows) == (0, 0)
 
 
@@ -91,14 +93,6 @@ def test_binge_needs_one_named_series():
         for n, moment in enumerate(moments)
     ]
     assert _values("binge_session", split) == (0, 0)
-
-
-def test_indecisive_refuses_a_long_session():
-    rows = _rows([_at(2026, 1, 15, 12, minute) for minute in range(10)])
-    rows[0] = rows[0]._replace(counted_seconds=30 * 60)
-    assert _values("secret_indecisive", rows) == (0, 0)
-    rows[0] = rows[0]._replace(counted_seconds=30 * 60 - 1)
-    assert _values("secret_indecisive", rows) == (1, 1)
 
 
 def test_butterfly_counts_the_genres_of_a_day():

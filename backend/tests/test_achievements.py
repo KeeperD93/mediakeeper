@@ -40,6 +40,7 @@ def _make_session(
         started_at=started_at,
         last_seen_at=started_at + timedelta(minutes=45),
         ended_at=started_at + timedelta(minutes=45),
+        completed_at=started_at + timedelta(minutes=40),
         is_active=False,
     )
 

@@ -102,7 +102,7 @@ def test_a_play_without_a_start_leaves_no_date_at_all():
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}") for n in range(3)]
     movies = RULES["watch_movies"]
     assert movies.read(player_of(plays)).reached(1) == NOON
-    with_one_more = movies.read(player_of([*plays, a_play(None, item_id="item-9")]))
+    with_one_more = movies.read(player_of([*plays, a_play(None, item_id="item-9", completed_at=NOON + DAY * 9)]))
     assert (with_one_more.value, with_one_more.reached(1), with_one_more.reached(4)) == (4, None, None)
 
 

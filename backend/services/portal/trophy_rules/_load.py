@@ -6,6 +6,11 @@ from datetime import UTC, datetime, tzinfo
 from sqlalchemy import ColumnElement, and_, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.playback import (
+    IMPORTED_SESSION_KEY_PREFIXES,
+    TICKS_PER_SECOND,
+    WATCH_ITEM_TYPES,
+)
 from core.datetimes import to_utc
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -13,6 +18,7 @@ from models.portal.profile import UserProfile
 from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import get_instance_zone, to_local
+from services.portal._watch_threshold import WATCHED_THRESHOLD
 from services.portal.achievements_utils import (
     PlayerIdentity,
     _normalize_library_name,
@@ -105,6 +111,16 @@ async def load_plays(
     return [play for play, row in zip(every_play, rows, strict=True) if row.counts], every_play
 
 
+def finished_at(row) -> datetime | None:
+    """When the title counted as watched. The collector says it of the plays it measured; an
+    imported one, known by its played time alone, needs that time to reach the end."""
+    if row.completed_at or not row.runtime_ticks or row.item_type not in WATCH_ITEM_TYPES:
+        return to_utc(row.completed_at)
+    imported = row.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
+    reached = row.watched_seconds * TICKS_PER_SECOND >= row.runtime_ticks * WATCHED_THRESHOLD
+    return to_utc(row.ended_at) if imported and reached else None
+
+
 def _play(row, zone: tzinfo) -> Play:
     started = to_utc(row.started_at)
     return Play(
@@ -126,7 +142,7 @@ def _play(row, zone: tzinfo) -> Play:
         resolution=row.resolution,
         started_at=started,
         ended_at=to_utc(row.ended_at),
-        completed_at=to_utc(row.completed_at),
+        completed_at=finished_at(row),
         watched_seconds=row.watched_seconds,
         watched_by_hour=row.watched_by_hour,
         counted_seconds=_session_duration_seconds(row),

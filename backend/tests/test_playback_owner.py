@@ -29,7 +29,7 @@ def _play(db, emby_id: str, name: str, key: str, started: datetime = CHRISTMAS) 
         session_key=key, user_id=emby_id, user_name=name, item_id=f"item-{key}",
         item_name="Test Movie", item_type="Movie", library_name="Movies",
         started_at=started, last_seen_at=started + timedelta(hours=2),
-        ended_at=started + timedelta(hours=2), is_active=False, measured=True,
+        ended_at=started + timedelta(hours=2), completed_at=started + timedelta(hours=2), is_active=False, measured=True,
         watched_seconds=7200, exclusive_seconds=7200,
     ))
 

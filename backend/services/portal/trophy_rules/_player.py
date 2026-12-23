@@ -7,6 +7,7 @@ from collections import defaultdict
 from collections.abc import (
     Callable,
     Collection,
+    Hashable,
     Iterable,
     Iterator,
     Mapping,
@@ -27,8 +28,10 @@ from constants.playback import (
 from ._progress import Moments, Progress
 
 type Month = tuple[int, int]
-# When a play started: not always known. Written the long way, as a covariant one has to be.
+# When a play started, and when its title counted as watched: not always known. Written the long
+# way, as a covariant one has to be.
 Start = TypeVar("Start", bound=datetime | None, default=datetime | None, covariant=True)
+Finish = TypeVar("Finish", bound=datetime | None, default=datetime | None, covariant=True)
 
 MOVIE = "Movie"
 EPISODE = "Episode"
@@ -42,7 +45,7 @@ def month_end(month: Month, zone: tzinfo) -> datetime:
     return datetime(year + number // 12, number % 12 + 1, 1, tzinfo=zone)
 
 
-class Play(NamedTuple, Generic[Start]):
+class Play(NamedTuple, Generic[Start, Finish]):
     """One play, under the names of its table. Moments are in UTC, ``local_start`` aside."""
 
     session_key: str
@@ -66,8 +69,9 @@ class Play(NamedTuple, Generic[Start]):
     # ``None`` on a play never dated, or never closed.
     started_at: Start
     ended_at: datetime | None
-    # Set on the play that brought its title to the end: a title counted as watched.
-    completed_at: datetime | None
+    # Set on the play that brought its title to the end: a title counted as watched. An imported
+    # play is judged on its played time, once the length of its title is known (``_load``).
+    completed_at: Finish
     watched_seconds: int
     watched_by_hour: Mapping[str, int] | None
     # The seconds that count as this player's watching, measured or estimated.
@@ -83,8 +87,16 @@ class Play(NamedTuple, Generic[Start]):
         """From another statistics tool: only its played time is known."""
         return self.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
 
+    @property
+    def title_key(self) -> Hashable:
+        """Tells one title from another: some imported episodes only bear the id of their series."""
+        if self.item_type == EPISODE and self.session_key.startswith(IMPORTED_BY_SERIES_PREFIX):
+            return self.item_id, self.season_number, self.episode_number, self.item_name
+        return self.item_id
+
 
 type DatedPlay = Play[datetime]
+type FinishedPlay = Play[datetime | None, datetime]
 
 
 class Title(NamedTuple):
@@ -112,7 +124,7 @@ type DatedOtherPlay = OtherPlay[datetime]
 
 
 @overload
-def with_start(plays: Iterable[Play]) -> list[DatedPlay]: ...
+def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]: ...
 @overload
 def with_start(plays: Iterable[OtherPlay]) -> list[DatedOtherPlay]: ...
 def with_start(plays: Iterable[Play] | Iterable[OtherPlay]) -> list:
@@ -228,9 +240,18 @@ class Player:
         return days
 
     @cached_property
-    def finished(self) -> list[Play]:
+    def finished(self) -> list[FinishedPlay]:
         """The titles counted as watched, by the play that reached the end of each, oldest first."""
-        return sorted((play for play in self.plays if play.completed_at), key=attrgetter("completed_at"))
+        finished: list = [play for play in self.plays if play.completed_at]
+        return sorted(finished, key=attrgetter("completed_at"))
+
+    @cached_property
+    def finished_on(self) -> dict[date, list[Play[datetime, datetime]]]:
+        """The titles counted as watched, by the local day their last play started on."""
+        days: dict[date, list[Play[datetime, datetime]]] = defaultdict(list)
+        for play in with_start(self.finished):
+            days[play.local_start.date()].append(play)
+        return days
 
 
 class Need(Enum):

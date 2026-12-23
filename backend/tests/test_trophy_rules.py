@@ -26,13 +26,18 @@ from services.portal.trophy_rules._player import OtherPlay, Title
 from services.settings import set_setting
 from tests._trophy_account_helpers import make_accounts
 from tests._trophy_history_helpers import EXCLUDED, make_history
-from tests._trophy_rule_helpers import a_play, player_of
+from tests._trophy_rule_helpers import a_play, dropped, player_of
 
 NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
 # A date to the day: the day is held once enough was watched, or once a play started on it.
 DAY_RULES = {"streak_days", "secret_dedication"}
-# Taken once the time of a play is all there, at its end.
-END_RULES = {"marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon"}
+# Taken when a title counts as watched, when a play ends, and otherwise when one starts.
+WATCHED_RULES = {
+    "watch_movies", "watch_series", "rewatch_count", "secret_nostalgia", "speed_runner", "binge_session",
+}
+END_RULES = {
+    "marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon", "secret_indecisive",
+}
 # Taken while a play runs: in the morning, at the end of a run of plays, when somebody else joins, or
 # with the month.
 LATER_THAN_A_START = {"secret_allnight", "secret_no_life", "secret_sync", "secret_king"}
@@ -57,13 +62,16 @@ async def history(db_session):
 
 
 def _played_until(player: Player, limit: datetime, *, included: bool, moment: str = "started_at") -> Player:
-    """The same player before ``limit``, the plays of that very ``moment`` kept or not."""
+    """The same player before ``limit``, the plays of that very ``moment`` kept or not. One not
+    watched to the end by then had only been started."""
     def kept(plays):
-        return [
-            play for play in plays
-            if (at := getattr(play, moment)) and (at < limit or included and at == limit)
-        ]
-    return replace(player, plays=kept(player.plays), every_play=kept(player.every_play))
+        for play in plays:
+            at = getattr(play, moment)
+            if at and (at < limit or included and at == limit):
+                yield play
+            elif moment == "completed_at":
+                yield play._replace(completed_at=None)
+    return replace(player, plays=list(kept(player.plays)), every_play=list(kept(player.every_play)))
 
 
 def test_a_value_is_its_number_of_steps():
@@ -85,7 +93,8 @@ def test_a_tier_a_past_run_reached_stays_earned():
 
 def test_one_ordinary_film_gives_next_to_nothing():
     """The players of the reference do so much that they hold the easy trophies whatever these ask."""
-    film = a_play(NOON, ended_at=NOON + timedelta(hours=2), counted_seconds=7200, audio_language="fre")
+    end = NOON + timedelta(hours=2)
+    film = a_play(NOON, ended_at=end, completed_at=end, counted_seconds=7200, audio_language="fre")
     player = player_of(
         [film], libraries={"movies", "shows"}, counters=dict.fromkeys(COUNTERS, ()),
         titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
@@ -108,6 +117,10 @@ def _season(*episodes: int, gap: timedelta = timedelta(hours=12)) -> list[Play]:
     ]
 
 
+def _dropped(count: int) -> list[Play]:
+    return [dropped(NOON + timedelta(minutes=2 * n), item_id=f"item-{n}") for n in range(count)]
+
+
 def _heard(*items: str) -> list[Play]:
     return [a_play(NOON, item_id=item, audio_language=language) for item, language in zip(items, ("fre", "eng"), strict=True)]
 
@@ -117,7 +130,9 @@ def _heard(*items: str) -> list[Play]:
     ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=180), 2)),
     ("secret_bilingual", _heard("item-1", "item-1"), _heard("item-1", "item-2")),
     ("library_explorer", [a_play(NOON, library_name=name) for name in ("Movies", "Shows")], [a_play(NOON), a_play(NOON)]),
-    ("secret_zapper", _every(timedelta(minutes=7.5), 5), _every(timedelta(minutes=7.6), 5)),
+    ("secret_zapper", _every(timedelta(minutes=2.5), 5), _every(timedelta(minutes=2.6), 5)),
+    ("rewatch_count", _every(timedelta(days=1), 5, item_id="item-1"), _every(timedelta(days=1), 4, item_id="item-1")),
+    ("secret_indecisive", _dropped(10), _dropped(9)),
     ("genre_master", _every(timedelta(hours=1), 100, genres="Drama"), _every(timedelta(hours=1), 99, genres="Drama")),
     ("season_binge", _season(1, 2, 3), _season(1, 2, 3, gap=timedelta(hours=12.1))),
     ("season_binge", _season(1, 2, 3), _season(2, 3, 4)),  # from the first episode on
@@ -150,9 +165,9 @@ async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, hi
             if at is None:
                 continue
             dates += 1
-            if key in END_RULES:
-                assert rule.read(_played_until(player, at, included=True, moment="ended_at")).met(threshold), (key, at)
-                assert not rule.read(_played_until(player, at, included=False, moment="ended_at")).met(threshold), (key, at)
+            if moment := {**dict.fromkeys(END_RULES, "ended_at"), **dict.fromkeys(WATCHED_RULES, "completed_at")}.get(key):
+                assert rule.read(_played_until(player, at, included=True, moment=moment)).met(threshold), (key, at)
+                assert not rule.read(_played_until(player, at, included=False, moment=moment)).met(threshold), (key, at)
                 continue
             limit = datetime.combine(at.astimezone(player.zone), time.max, player.zone) if key in DAY_RULES else at
             assert rule.read(_played_until(player, limit, included=True)).met(threshold), (key, threshold, at)
@@ -304,7 +319,7 @@ def test_the_titles_watched_to_the_end_come_in_the_order_they_ended():
     late, early = NOON + timedelta(days=2), NOON
     player = player_of([
         a_play(NOON - timedelta(days=5), item_id="item-1", completed_at=late),
-        a_play(NOON - timedelta(days=4), item_id="item-2"),
+        dropped(NOON - timedelta(days=4), item_id="item-2"),
         a_play(NOON - timedelta(days=3), item_id="item-3", completed_at=early),
     ])
     assert [play.item_id for play in player.finished] == ["item-3", "item-1"]
@@ -347,13 +362,14 @@ async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(d
     condition = {definition["id"]: definition["condition_type"] for definition in ACHIEVEMENT_DEFS}
     unlocks = await check_all_achievements(db_session, history["alice"])
     assert list(dict.fromkeys(condition[unlock["achievement_id"]] for unlock in unlocks)) == [
-        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count", "genre_diversity",
-        "requests_created", "season_binge", "library_explorer", "night_watch", "marathon_hours", "weekend_plays",
-        "speed_runner", "binge_session", "secret_early_bird", "secret_summer", "secret_ghost", "secret_sunday",
-        "secret_butterfly", "secret_triple", "streak_days", "secret_lonely", "leaderboard_top10", "leaderboard_top5",
-        "leaderboard_top3", "leaderboard_first", "profile_level", "member_years", "tickets_created",
-        "total_watch_hours", "requests_approved", "events_created", "surprise_used",
-        "series_completed", "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play",
-        "secret_classic", "secret_nostalgia", "secret_double", "secret_4k", "secret_bilingual", "secret_bgNoise",
-        "secret_zapper", "secret_allnight", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
+        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "genre_diversity",
+        "requests_created", "season_binge", "library_explorer", "night_watch", "marathon_hours",
+        "weekend_plays", "secret_early_bird", "secret_indecisive", "secret_summer", "secret_ghost",
+        "secret_sunday", "secret_butterfly", "secret_triple", "streak_days", "secret_lonely",
+        "leaderboard_top10", "leaderboard_top5", "leaderboard_top3", "leaderboard_first", "profile_level",
+        "member_years", "tickets_created", "total_watch_hours", "requests_approved", "events_created",
+        "surprise_used", "series_completed", "decades_watched", "lists_public_created", "lists_max_items",
+        "secret_first_play", "secret_classic", "secret_nostalgia", "secret_double", "secret_4k",
+        "secret_bilingual", "secret_bgNoise", "secret_zapper", "secret_allnight", "secret_no_life",
+        "secret_pilot", "secret_pipi", "secret_late",
     ]
