@@ -10,16 +10,17 @@ end. ``runtime_ticks`` holds that length, read from the media server. It stays
 apart from ``duration_ticks``, whose 0 is how every screen tells an imported play.
 
 The index of the library learns the TMDB collection a film is part of, and when
-TMDB answered: a film of no collection is not one still to ask about. A series has
-no collection, so one whose language is known has nothing left to ask.
+TMDB answered: a film of no collection is not one still to ask about. TMDB is asked
+about every title once more, those whose language is known included: an id that went
+from one title to another kept the language of the first.
 
 A title that leaves the library leaves the index too, and everything the trophies
 read of it was lost. ``removed_titles`` keeps it for the titles somebody watched,
 apart from the index: whoever asks that one what is available goes on not finding
 them. Those removed before this are gone for good.
 
-Nullable with no backfill beyond that: only the media server and TMDB know, and a
-migration cannot depend on them. The periodic passes fill in what is already here.
+Nullable with no backfill: only the media server and TMDB know, and a migration
+cannot depend on them. The periodic passes fill in what is already here.
 
 Revision ID: 096_a_watched_title_is_remembered
 Revises: 095_help_when_you_are_told
@@ -56,10 +57,6 @@ def upgrade() -> None:
     for table, column in _new_columns():
         if not _has_column(table, column.name):
             op.add_column(table, column)
-    op.execute(
-        "UPDATE emby_tmdb_index SET enriched_at = CURRENT_TIMESTAMP "
-        "WHERE media_type = 'tv' AND original_language IS NOT NULL"
-    )
     if not sa.inspect(op.get_bind()).has_table(_REMOVED):
         op.create_table(
             _REMOVED,

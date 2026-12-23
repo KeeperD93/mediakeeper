@@ -54,7 +54,7 @@ async def _remember_watched(db: AsyncSession, index_ids: list[int]) -> None:
         if removed := known.get(title.emby_item_id):
             removed.removed_at = datetime.now(UTC)
             # Removed twice, a title may leave less known of it than the first time.
-            same_title = removed.tmdb_id == title.tmdb_id
+            same_title = (removed.tmdb_id, removed.media_type) == (title.tmdb_id, title.media_type)
             for field, value in kept.items():
                 if value is not None or not same_title:
                     setattr(removed, field, value)

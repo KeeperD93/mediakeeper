@@ -92,7 +92,8 @@ async def test_a_remembered_title_is_available_to_nobody(db_session):
 
 
 @pytest.mark.asyncio
-async def test_a_title_removed_twice_keeps_the_most_known_of_it(db_session):
+@pytest.mark.parametrize("identified_as", [(2, "movie"), (1, "tv")])
+async def test_a_title_removed_twice_keeps_the_most_known_of_it(db_session, identified_as):
     db_session.add_all([_title("seen", 1), _play("seen")])
     await db_session.commit()
     await purge_removed(db_session, "movie", {"another"})
@@ -105,11 +106,11 @@ async def test_a_title_removed_twice_keeps_the_most_known_of_it(db_session):
     assert (kept.title, kept.original_language, kept.collection_id) == ("Test Movie, restored", "fr", 77)
 
     # The same item identified as another title: nothing of the first one is left.
-    db_session.add(_title("seen", 2, original_language=None, collection_id=None, enriched_at=None))
-    await purge_removed(db_session, "movie", {"another"})
+    db_session.add(_title("seen", *identified_as, original_language=None, collection_id=None, enriched_at=None))
+    await purge_removed(db_session, identified_as[1], {"another"})
     await db_session.commit()
     kept = (await _removed(db_session))["seen"]
-    assert (kept.tmdb_id, kept.original_language, kept.collection_id) == (2, None, None)
+    assert (kept.tmdb_id, kept.media_type, kept.original_language, kept.collection_id) == (*identified_as, None, None)
 
 
 @pytest.mark.asyncio

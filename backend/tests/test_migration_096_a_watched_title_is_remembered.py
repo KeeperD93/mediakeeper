@@ -82,7 +82,8 @@ def test_the_plays_already_recorded_are_untouched(alembic_db):
     assert tuple(play) == ("Test Series", 0, None, None)
 
 
-def test_only_the_films_and_the_unknown_are_left_to_ask_about(alembic_db):
+def test_every_title_is_left_to_ask_about(alembic_db):
+    """The language already there can be that of the title the id had before."""
     cfg, engine = alembic_db
     _go_back(cfg)
     with engine.begin() as conn:
@@ -95,4 +96,4 @@ def test_only_the_films_and_the_unknown_are_left_to_ask_about(alembic_db):
 
     with engine.connect() as conn:
         left = conn.execute(sa.text("SELECT emby_item_id FROM emby_tmdb_index WHERE enriched_at IS NULL")).scalars()
-        assert set(left) == {"film", "new-series"}
+        assert set(left) == {"film", "series", "new-series"}

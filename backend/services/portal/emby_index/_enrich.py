@@ -9,7 +9,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, desc, func, select, update
+from sqlalchemy import Row, desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
@@ -74,12 +74,13 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
             "enriched_at": datetime.now(UTC),
         }
         if language := details.get("original_language"):
-            # A language already there is never overwritten.
-            values["original_language"] = func.coalesce(model.original_language, language[:2].lower())
+            # Over the one already there, which can be that of the title the id had before.
+            values["original_language"] = language[:2].lower()
         result = await db.execute(
             # Identified again meanwhile, it is another title: this answer is not about it.
-            update(model).where(model.id == title.id, model.tmdb_id == title.tmdb_id).values(values)
-            .execution_options(synchronize_session=False)
+            update(model).where(
+                model.id == title.id, model.tmdb_id == title.tmdb_id, model.media_type == title.media_type,
+            ).values(values).execution_options(synchronize_session=False)
         )
         if result.rowcount:
             written.append(title)

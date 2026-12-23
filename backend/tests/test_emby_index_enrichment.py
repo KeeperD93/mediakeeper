@@ -1,11 +1,13 @@
 """The index asks TMDB about the titles somebody watched first, and once each."""
 import logging
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.emby_index import (
@@ -149,33 +151,37 @@ async def test_no_connection_is_held_while_tmdb_is_asked(db_session, tmdb, monke
 
 
 @pytest.mark.asyncio
-async def test_an_answer_is_not_given_to_a_title_identified_again_meanwhile(db_session, tmdb, monkeypatch):
+@pytest.mark.parametrize("now", [(2, "movie"), (1, "tv")])
+async def test_an_answer_is_not_given_to_a_title_identified_again_meanwhile(db_session, tmdb, monkeypatch, now):
     tmdb.answers[1] = SAGA
     db_session.add(_title("film-1", 1))
     await db_session.commit()
     ask = _enrich._ask_tmdb
 
     async def identified_again(*args):
-        await _upsert_index(db_session, "film-1", 2, "movie", "Test Movie")
+        await _upsert_index(db_session, "film-1", *now, "Test Movie")
         await db_session.commit()
         return await ask(*args)
 
     monkeypatch.setattr(_enrich, "_ask_tmdb", identified_again)
     assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 1
     title = (await _index(db_session))["film-1"]
-    assert (title.tmdb_id, title.collection_id, title.enriched_at) == (2, None, None)
+    assert (title.tmdb_id, title.media_type, title.collection_id, title.enriched_at) == (*now, None, None)
 
 
 @pytest.mark.asyncio
-async def test_a_language_already_there_is_never_overwritten(db_session, tmdb):
-    tmdb.answers[1] = SAGA
-    db_session.add(_title("film-1", 1, original_language="ja"))
+async def test_the_language_follows_tmdb(db_session, tmdb):
+    """The one already there can be that of the title the id had before."""
+    tmdb.answers |= {1: SAGA, 2: 404, 3: {}}
+    db_session.add_all([_title(f"film-{n}", n, original_language="ja") for n in (1, 2, 3)])
     await db_session.commit()
 
     await _enrich.enrich_index(db_session, "key")
 
-    title = (await _index(db_session))["film-1"]
-    assert (title.original_language, title.collection_id) == ("ja", 77)
+    index = await _index(db_session)
+    assert (index["film-1"].original_language, index["film-1"].collection_id) == ("en", 77)
+    # TMDB says nothing of these: what is there stays.
+    assert (index["film-2"].original_language, index["film-3"].original_language) == ("ja", "ja")
 
 
 @pytest.mark.asyncio
@@ -196,9 +202,10 @@ async def test_a_title_identified_again_is_asked_about_again(db_session, tmdb):
     assert tmdb.asked == ["movie/1", "movie/2"]
 
 
-@pytest.mark.asyncio
-async def test_a_full_scan_enriches_and_says_what_is_left(db_session, tmdb, monkeypatch):
-    items = {"Movie": [{"Id": "film-1", "Name": "Test Movie", "ProviderIds": {"Tmdb": "1"}}], "Series": []}
+@pytest.fixture
+def emby(monkeypatch):
+    """What the media server lists, by type."""
+    items: dict[str, list[dict]] = {"Movie": [], "Series": []}
 
     async def get(_url, params=None, **_kwargs):
         found = items[params["IncludeItemTypes"]]
@@ -209,6 +216,44 @@ async def test_a_full_scan_enriches_and_says_what_is_left(db_session, tmdb, monk
         return_value={"source": "emby", "url": "http://emby.test", "api_key": "k"},
     ))
     monkeypatch.setattr(_sync, "_get_tmdb_key", AsyncMock(return_value="key"))
+    return items
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("already_wrong", [False, True], ids=["from now on", "since an older version"])
+async def test_a_server_installed_again_gives_each_id_to_the_next_title(db_session, tmdb, emby, already_wrong):
+    """What the index says of each, once the server counts its ids from one again."""
+    films = {n: (1950 + n, ("en", "fr", "ja")[n % 3], datetime(2020, 1, n, tzinfo=UTC)) for n in range(1, 7)}
+    tmdb.answers |= {n: {"original_language": language} for n, (_, language, _) in films.items()}
+
+    def listed(shift: int) -> list[dict]:
+        return [{
+            "Id": f"film-{n + shift}", "Name": f"Test Movie {n}", "ProviderIds": {"Tmdb": str(n)},
+            "ProductionYear": year, "DateCreated": added.isoformat(),
+        } for n, (year, _, added) in films.items()]
+
+    if already_wrong:
+        # Each id, one title further on, with the year and the language of the title before.
+        db_session.add_all([_title(
+            f"film-{n + 1}", n, production_year=films[n + 1][0], original_language=films[n + 1][1],
+            date_created=films[n][2],
+        ) for n in range(1, 6)])
+        await db_session.commit()
+    else:
+        emby["Movie"] = listed(0)
+        await sync_emby_tmdb_index(db_session)
+    emby["Movie"] = listed(1)
+    await sync_emby_tmdb_index(db_session)
+
+    assert {
+        title.tmdb_id: (title.production_year, title.original_language, to_utc(title.date_created))
+        for title in (await _index(db_session)).values()
+    } == films
+
+
+@pytest.mark.asyncio
+async def test_a_full_scan_enriches_and_says_what_is_left(db_session, tmdb, emby):
+    emby["Movie"] = [{"Id": "film-1", "Name": "Test Movie", "ProviderIds": {"Tmdb": "1"}}]
 
     recent = await sync_emby_tmdb_index(db_session, recent_limit=50)
     assert "enriched" not in recent and tmdb.asked == []
