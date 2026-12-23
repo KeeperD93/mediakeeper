@@ -29,7 +29,7 @@ from services.portal.xp import (
 
 from ._cascade import Holdings, cascade
 from ._context import AchievementInfo, Context
-from ._judge import HOUR_CONDITIONS, Judge, PlayerPlays
+from ._judge import Judge, PlayerPlays, hour_rule
 
 logger = logging.getLogger("mediakeeper.portal.zone_correction")
 
@@ -109,7 +109,7 @@ async def plan_player(db: AsyncSession, ctx: Context, profile: UserProfile) -> P
     # Unlocked once the zone was saved, a trophy was judged on its clock: never taken back here.
     hour_trophies = [
         ctx.achievements[a] for a, unlocked_at in sorted(held.items())
-        if ctx.achievements[a].condition_type in HOUR_CONDITIONS
+        if hour_rule(ctx.achievements[a])
         and a not in PLACEHOLDER_IDS
         and (unlocked_at is None or unlocked_at < ctx.zone_saved_at)
     ]

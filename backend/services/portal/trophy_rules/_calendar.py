@@ -177,19 +177,19 @@ def gourmet(player: Player) -> Progress:
 
 _WITH_PAUSED_DAYS = frozenset({Need.PLAYS, Need.PAUSED_DAYS})
 RULES = {
-    "night_watch": Rule(night_watch),
-    "weekend_plays": Rule(weekend_plays),
-    "secret_early_bird": Rule(early_bird),
-    "secret_newyear": Rule(new_year),
-    "secret_friday13": Rule(friday_13),
-    "secret_halloween": Rule(halloween),
-    "secret_valentine": Rule(valentine),
-    "secret_easter": Rule(easter),
-    "secret_christmas": Rule(christmas),
-    "secret_summer": Rule(summer),
-    "secret_countdown": Rule(countdown),
-    "secret_gourmet": Rule(gourmet, _WITH_PAUSED_DAYS),
-    "streak_days": Rule(watched_days, _WITH_PAUSED_DAYS),
+    "night_watch": Rule(night_watch, by_the_clock=True),
+    "weekend_plays": Rule(weekend_plays, by_the_clock=True),
+    "secret_early_bird": Rule(early_bird, by_the_clock=True),
+    "secret_newyear": Rule(new_year, by_the_clock=True),
+    "secret_friday13": Rule(friday_13, by_the_clock=True),
+    "secret_halloween": Rule(halloween, by_the_clock=True),
+    "secret_valentine": Rule(valentine, by_the_clock=True),
+    "secret_easter": Rule(easter, by_the_clock=True),
+    "secret_christmas": Rule(christmas, by_the_clock=True),
+    "secret_summer": Rule(summer, by_the_clock=True),
+    "secret_countdown": Rule(countdown, by_the_clock=True),
+    "secret_gourmet": Rule(gourmet, _WITH_PAUSED_DAYS, by_the_clock=True),
+    "streak_days": Rule(watched_days, _WITH_PAUSED_DAYS, by_the_clock=True),
     # By its id: it shares the condition of the Regular tiers, not their days.
-    "secret_dedication": Rule(started_days, _WITH_PAUSED_DAYS),
+    "secret_dedication": Rule(started_days, _WITH_PAUSED_DAYS, by_the_clock=True),
 }

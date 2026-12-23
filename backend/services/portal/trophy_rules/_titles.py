@@ -125,7 +125,7 @@ RULES = {
     "secret_bilingual": Rule(bilingual),
     "genre_diversity": Rule(genre_diversity),
     "genre_master": Rule(genre_master),
-    "secret_butterfly": Rule(butterfly),
+    "secret_butterfly": Rule(butterfly, by_the_clock=True),
     "library_explorer": Rule(explorer, frozenset({Need.PLAYS, Need.LIBRARIES})),
     "secret_4k": Rule(uhd),
     "secret_classic": Rule(classic, _WITH_TITLES, title_field="production_year"),

@@ -161,6 +161,11 @@ the titles the admin left out of the statistics still are, also says
 them. What else may have been lost since a play, whatever the rule, is
 looked for in `_doubts.py`.
 
+A rule that reads the clock of the instance (`play.local_start`,
+`player.days`, `player.zone`) says `by_the_clock=True`: once a time zone is
+chosen, `zone_correction` judges it again on the plays and the other players
+alone.
+
 Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test
 `test_every_condition_type_has_a_check_implementation` turns red.

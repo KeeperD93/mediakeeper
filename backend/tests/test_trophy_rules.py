@@ -1,4 +1,5 @@
 """The contract of the trophy rules: a value and its dates that agree, and nothing written."""
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
@@ -184,6 +185,42 @@ async def test_a_rule_says_whether_it_counts_the_titles_left_out(db_session, his
     assert {key for key, rule in RULES.items() if rule.every_play} == {
         "secret_allnight", "secret_no_life", "secret_sync", "secret_king", "secret_pilot",
     }
+
+
+class _LocalStart:
+    """The local start of a play, that tells ``note`` once a rule looks at it."""
+
+    def __init__(self, moment: datetime | None, note: Callable[[], None]) -> None:
+        self._moment, self._note = moment, note
+
+    def __getattr__(self, name: str):
+        self._note()
+        return getattr(self._moment, name)
+
+
+@pytest.mark.asyncio
+async def test_a_rule_says_whether_it_reads_the_clock_of_the_instance(db_session, history, monkeypatch):
+    """The trophies a time zone can give or take: one left out would keep what the wrong clock gave."""
+    looked = set()
+
+    def noted(player, name):
+        if name == "zone":
+            looked.add(key)
+        return object.__getattribute__(player, name)
+
+    def spied(plays):
+        return [play._replace(local_start=_LocalStart(play.local_start, lambda: looked.add(key))) for play in plays]
+
+    player = await load_player(db_session, history["alice"], RULES)
+    player = replace(player, plays=spied(player.plays), every_play=spied(player.every_play), podiums=[((2026, 3), 1)])
+    players = {key: replace(player) for key in RULES}  # one each: a player remembers the days
+    monkeypatch.setattr(Player, "__getattribute__", noted)
+    for key, rule in RULES.items():
+        rule.judge(players[key])
+
+    assert {key for key, rule in RULES.items() if rule.by_the_clock} == looked
+    read_again = {Need.PLAYS, Need.OTHERS, Need.PAUSED_DAYS, Need.PODIUMS}
+    assert all(RULES[key].needs <= read_again for key in looked), "zone_correction gives it nothing else to read"
 
 
 @pytest.mark.asyncio

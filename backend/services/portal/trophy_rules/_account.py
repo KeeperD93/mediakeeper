@@ -43,7 +43,10 @@ def member_years(player: Player) -> Progress:
 
 RULES = {
     **{key: Rule(_counted(key), frozenset({Need.COUNTERS})) for key in COUNTERS},
-    **{key: Rule(_ranked(limit), frozenset({Need.PODIUMS})) for key, limit in COMPETITOR_POSITIONS.items()},
+    **{
+        key: Rule(_ranked(limit), frozenset({Need.PODIUMS}), by_the_clock=True)
+        for key, limit in COMPETITOR_POSITIONS.items()
+    },
     "avatar_changed": Rule(picture, frozenset({Need.PROFILE})),
     "title_equipped": Rule(title, frozenset({Need.PROFILE})),
     "member_years": Rule(member_years, frozenset({Need.PROFILE})),

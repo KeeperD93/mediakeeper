@@ -111,11 +111,11 @@ def no_life(player: Player) -> Progress:
 
 
 RULES = {
-    "marathon_hours": Rule(marathon_days),
-    "secret_sunday": Rule(sunday),
+    "marathon_hours": Rule(marathon_days, by_the_clock=True),
+    "secret_sunday": Rule(sunday, by_the_clock=True),
     "total_watch_hours": Rule(total_hours),
     "secret_bgNoise": Rule(background_noise),
     "secret_ultramarathon": Rule(ultramarathon),
-    "secret_allnight": Rule(all_nighter, every_play=True),
+    "secret_allnight": Rule(all_nighter, every_play=True, by_the_clock=True),
     "secret_no_life": Rule(no_life, every_play=True),
 }

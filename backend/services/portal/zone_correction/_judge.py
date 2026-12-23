@@ -21,7 +21,9 @@ from services.portal.trophy_rules import (
     Others,
     Play,
     Player,
+    Rule,
     on_clock,
+    rule_key,
 )
 from services.portal.watch_days import watch_days
 
@@ -31,14 +33,12 @@ _STREAK = "streak_days"
 _KING = "secret_king"
 # The one streak that counts the days a play started on.
 _FAITHFUL = "secret_dedication"
-HOUR_CONDITIONS = frozenset({
-    "night_watch", "marathon_hours", "weekend_plays", "speed_runner", "binge_session",
-    "secret_early_bird", "secret_newyear", "secret_friday13", "secret_halloween",
-    "secret_valentine", "secret_easter", "secret_christmas", "secret_indecisive",
-    "secret_summer", "secret_ghost", "secret_countdown", "secret_sunday", "secret_butterfly",
-    "secret_triple", "secret_gourmet", "secret_lonely", "secret_allnight",
-    _STREAK, _KING, *COMPETITOR_POSITIONS,
-})
+
+
+def hour_rule(ach: AchievementInfo) -> Rule | None:
+    """The rule of a trophy that a time zone can give or take, ``None`` for any other."""
+    key = rule_key(ach.id, ach.condition_type)
+    return RULES[key] if key and RULES[key].by_the_clock else None
 
 
 @dataclass(frozen=True)
@@ -94,9 +94,10 @@ class Judge:
         return longest if longest >= ach.threshold else current_streak(days, today, paused)
 
     def value(self, ach: AchievementInfo, side: Side, *, native: bool = False) -> int:
+        rule = hour_rule(ach)
+        if rule is None:
+            raise ValueError(f"not a trophy of the hour: {ach.id}")
         condition = ach.condition_type
-        if condition not in HOUR_CONDITIONS:
-            raise ValueError(f"not a trophy of the hour: {condition}")
         if condition in COMPETITOR_POSITIONS:
             limit = COMPETITOR_POSITIONS[condition]
             return sum(rank <= limit for rank in side.competitor_ranks.get(self._user_id, []))
@@ -113,4 +114,4 @@ class Judge:
                 self._streak(ach, side, native, started=False),
                 self._streak(ach, side, native, started=True),
             )
-        return RULES[condition].read(self._player(side, native)).toward(ach.threshold)
+        return rule.read(self._player(side, native)).toward(ach.threshold)

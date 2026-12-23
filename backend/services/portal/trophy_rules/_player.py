@@ -257,6 +257,8 @@ class Rule:
     title_field: str | None = None
     # Counts the titles the admin left out as well: it reads ``Player.every_play``, not ``plays``.
     every_play: bool = False
+    # Reads the clock of the instance: ``zone_correction`` judges it again once a zone is chosen.
+    by_the_clock: bool = False
 
     def read(self, player: Player) -> Progress:
         """The progress, without the dates that something lost, or never known, could move."""

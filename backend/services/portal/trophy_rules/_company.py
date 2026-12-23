@@ -136,9 +136,9 @@ def king(player: Player) -> Progress:
 
 _WITH_OTHERS = frozenset({Need.PLAYS, Need.OTHERS})
 RULES = {
-    "secret_ghost": Rule(ghost),
-    "secret_lonely": Rule(lonely, _WITH_OTHERS),
+    "secret_ghost": Rule(ghost, by_the_clock=True),
+    "secret_lonely": Rule(lonely, _WITH_OTHERS, by_the_clock=True),
     "secret_sync": Rule(synchronized, _WITH_OTHERS, every_play=True),
-    "secret_king": Rule(king, _WITH_OTHERS, every_play=True),
+    "secret_king": Rule(king, _WITH_OTHERS, every_play=True, by_the_clock=True),
     "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created", every_play=True),
 }
