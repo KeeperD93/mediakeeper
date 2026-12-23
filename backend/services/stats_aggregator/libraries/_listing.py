@@ -54,6 +54,12 @@ class MediaServer:
         return None
 
 
+def _storable(name: str | None) -> str:
+    """Without a null character nor half of an emoji: the database refuses them, and one title
+    would hold back its whole library."""
+    return (name or "").replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")[:_NAME_LENGTH]
+
+
 class Listed(NamedTuple):
     """One title, under the names of ``LibraryTitle``."""
 
@@ -71,7 +77,7 @@ class Listed(NamedTuple):
 
     @classmethod
     def of(cls, item: Mapping) -> "Listed":
-        name = (item.get("Name") or "")[:_NAME_LENGTH]
+        name = _storable(item.get("Name"))
         runtime, added = item.get("RunTimeTicks") or None, parse_emby_date(item.get("DateCreated"))
         if item.get("Type") != EPISODE:
             return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None, added)

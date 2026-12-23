@@ -78,6 +78,25 @@ async def test_only_libraries_with_titles_of_their_own_are_listed(db_session):
     assert (await library(db_session, "boxes")).listed_at is None
 
 
+@pytest.mark.parametrize(("said", "kept"), [
+    ("Test\x00 Movie", "Test Movie"),
+    ("Test Movie \ud83d", "Test Movie "),  # Half of an emoji.
+    (None, ""),
+    ("é" * 600, "é" * 500),
+])
+async def test_a_name_the_database_would_refuse_holds_nobody_back(db_session, said, kept):
+    server = MediaServer(films=[film(1)], series=[episode(1)])
+    at = await read(db_session, server)
+
+    server.titles["films"] += [film(2), film(3, Name=said)]
+    server.titles["series"].append(episode(2, Name=said, SeriesName=f"{said}s1"))
+    await read(db_session, server, at)
+
+    names = {title.item_id: title.name for title in await titles(db_session)}
+    assert names == {"f1": "Test Movie 1", "f2": "Test Movie 2", "f3": kept, "s1-1-1": "Story 1 1", "s1-1-2": kept}
+    assert (await library(db_session, "films")).count_movies == 3
+
+
 @pytest.mark.parametrize("trouble", ["page refused", "one more", "one less", "one twice"])
 async def test_a_reading_that_misses_something_takes_nothing_away(db_session, trouble):
     films = [film(n) for n in range(6)]
