@@ -74,8 +74,24 @@ describe('EventDetailModal, an answer turned down', () => {
     const modal = await open()
 
     expect(modal.findAll('.pt-evd-footer button').map(button => button.text())).toEqual(['Fermer'])
-    expect(modal.get('.pt-evd-warn').text()).toBe("L'organisateur vous a retiré de cet événement.")
+    const first = modal.get('.pt-evd-body').element.firstElementChild
+    expect(first.textContent.trim()).toBe("L'organisateur vous a retiré de cet événement.")
     modal.unmount()
+  })
+
+  it('turns to "under way" on its own when the hour comes', async () => {
+    vi.useFakeTimers()
+    try {
+      const soon = new Date(Date.now() + 2_000).toISOString()
+      rooms.getOne.mockResolvedValue(event({ scheduled_at: soon }))
+      const modal = await open()
+      expect(modal.find('.pt-evd-kind--under-way').exists()).toBe(false)
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(modal.find('.pt-evd-kind--under-way').exists()).toBe(true)
+      modal.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([

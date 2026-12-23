@@ -34,6 +34,10 @@
         </header>
 
         <div class="pt-evd-body">
+          <!-- First: the list below may be long enough to hide it. -->
+          <div v-if="removed" class="pt-evd-warn pt-evd-warn--first">
+            {{ $t('portal.mkEvents.errors.removed_user') }}
+          </div>
           <div class="pt-evd-meta">
             <div class="pt-evd-meta-item">
               <span class="pt-evd-meta-label">{{ $t('portal.mkEvents.detail.scheduled') }}</span>
@@ -77,9 +81,6 @@
           <h3 class="pt-evd-section-title">{{ $t('portal.mkEvents.detail.invitees') }}</h3>
           <EventGuestList :event="event" :can-manage="canManage" @remove="removeMember" />
 
-          <div v-if="removed" class="pt-evd-warn">
-            {{ $t('portal.mkEvents.errors.removed_user') }}
-          </div>
           <div v-if="conflictWarning" class="pt-evd-warn">
             ⚠️ {{ $t('portal.mkEvents.detail.conflictWarning') }}
           </div>

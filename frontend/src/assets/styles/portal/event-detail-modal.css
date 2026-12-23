@@ -232,6 +232,9 @@
   font-size: var(--portal-text-sm);
   color: var(--portal-color-warning-soft);
 }
+.pt-evd-warn--first {
+  margin: 0 0 0.75rem;
+}
 
 .pt-evd-footer {
   display: flex;
