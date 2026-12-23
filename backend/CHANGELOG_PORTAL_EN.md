@@ -65,7 +65,7 @@ This section intentionally has no date so it is not shown to users.
 - "The Ghost" and "The Loner" trophies — nobody else may be watching; Christmas Eve counts too.
 - "In Sync" trophy — at least 5 minutes of the same title at the same time.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
-- "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; those already earned stay.
+- "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
 - "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
@@ -135,7 +135,7 @@ This section intentionally has no date so it is not shown to users.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
-- Trophies — alone on the instance, those that take another player no longer count towards 100 %.
+- Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
 - Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.

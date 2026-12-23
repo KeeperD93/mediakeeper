@@ -67,7 +67,7 @@ utilisateurs.
 - Trophées « Le Fantôme » et « Le Solitaire » — personne d'autre ne doit regarder ; Noël compte aussi.
 - Trophée « Le Synchronisé » — au moins 5 minutes du même titre en même temps.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
-- Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; ceux déjà gagnés restent.
+- Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
 - Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
@@ -137,7 +137,7 @@ utilisateurs.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
-- Trophées — seul sur l'instance, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
+- Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
 - Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.

@@ -4464,13 +4464,13 @@
       "secretFriday13": "Vendredi 13",
       "secretFriday13_desc": "Voir un film d'horreur en entier un vendredi 13",
       "secretIndecisive": "L'Indécis",
-      "secretIndecisive_desc": "Commencer 10 films ou épisodes dans la journée avant d'en finir un seul",
+      "secretIndecisive_desc": "Abandonner 10 films ou épisodes différents dans la journée, avant d'en finir un seul",
       "secretSummer": "Summer Vibes",
       "secretSummer_desc": "Voir en entier un film d'aventure ou d'action entre le 21 juin et le 22 septembre",
       "secretNostalgia": "Le Nostalgique",
       "secretNostalgia_desc": "Revoir en entier un film ou un épisode déjà vu il y a 6 mois ou plus",
       "secretPilot": "Pilote",
-      "secretPilot_desc": "Être le premier à voir en entier un film ou un épisode ajouté depuis 30 jours au plus",
+      "secretPilot_desc": "Être le premier à voir en entier un film ou un épisode, 30 jours au plus après l'ajout du film ou de la série",
       "secretGhost": "Le Fantôme",
       "secretGhost_desc": "Voir en entier un film ou un épisode lancé entre minuit et 5h, pendant que personne d'autre ne regarde",
       "secretDouble": "Doublé",
@@ -4504,7 +4504,7 @@
       "secretCountdown": "3, 2, 1... Action !",
       "secretCountdown_desc": "Lancer une lecture à minuit pile",
       "secretLate": "Le Retardataire",
-      "secretLate_desc": "Voir en entier un film, ou un épisode d'une série, ajoutés depuis plus d'un an",
+      "secretLate_desc": "Voir en entier un film ou un épisode, un an ou plus après l'ajout du film ou de la série",
       "secretGourmet": "Le Gourmand",
       "secretGourmet_desc": "Voir en entier un film ou un épisode lancé entre 12h et 13h, 7 jours d'affilée",
       "secretUltimateCollector": "Le Collectionneur Ultime",
@@ -4522,7 +4522,7 @@
       "metaMasterRanking": "Maître du Classement",
       "metaMasterRanking_desc": "Débloquer tous les trophées de la catégorie Classement",
       "metaMasterProfile": "Maître du Profil",
-      "metaMasterProfile_desc": "Débloquer tous les trophées de la catégorie Profil, sauf La Totale"
+      "metaMasterProfile_desc": "Débloquer tous les trophées de la catégorie Profil, sauf La Totale et Le Collectionneur Ultime"
     },
     "titles": {
       "projectionist": "Le Projectionniste",

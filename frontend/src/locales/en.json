@@ -4464,13 +4464,13 @@
       "secretFriday13": "Friday the 13th",
       "secretFriday13_desc": "Finish a horror movie on a Friday the 13th",
       "secretIndecisive": "The Indecisive",
-      "secretIndecisive_desc": "Start 10 movies or episodes in a day before finishing any",
+      "secretIndecisive_desc": "Give up 10 different movies or episodes in a day, before finishing any",
       "secretSummer": "Summer Vibes",
       "secretSummer_desc": "Finish an adventure or action movie between June 21 and September 22",
       "secretNostalgia": "The Nostalgic",
       "secretNostalgia_desc": "Finish again a movie or an episode you watched 6 or more months ago",
       "secretPilot": "Pilot",
-      "secretPilot_desc": "Be the first to finish a movie or an episode added within the last 30 days",
+      "secretPilot_desc": "Be the first to finish a movie or an episode, within 30 days of the movie or the series being added",
       "secretGhost": "The Ghost",
       "secretGhost_desc": "Finish a movie or an episode started between midnight and 5am, while nobody else is watching",
       "secretDouble": "Double Feature",
@@ -4504,7 +4504,7 @@
       "secretCountdown": "3, 2, 1... Action!",
       "secretCountdown_desc": "Start playback at exactly midnight",
       "secretLate": "The Latecomer",
-      "secretLate_desc": "Finish a movie, or an episode of a series, added over a year ago",
+      "secretLate_desc": "Finish a movie or an episode, a year or more after the movie or the series was added",
       "secretGourmet": "The Gourmet",
       "secretGourmet_desc": "Finish a movie or an episode started between 12pm and 1pm, 7 days in a row",
       "secretUltimateCollector": "The Ultimate Collector",
@@ -4522,7 +4522,7 @@
       "metaMasterRanking": "Master of Ranking",
       "metaMasterRanking_desc": "Unlock every trophy in the Ranking category",
       "metaMasterProfile": "Master of Profile",
-      "metaMasterProfile_desc": "Unlock every trophy of the Profile category, except The Whole Thing"
+      "metaMasterProfile_desc": "Unlock every trophy of the Profile category, except The Whole Thing and The Ultimate Collector"
     },
     "titles": {
       "projectionist": "The Projectionist",
