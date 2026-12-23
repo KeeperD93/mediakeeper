@@ -1,4 +1,4 @@
-"""A play is imported once: neither beside the one MediaKeeper measured, nor from both lists of a backup."""
+"""An import only brings the days on which nothing was recorded, by MediaKeeper or by another list."""
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -7,7 +7,6 @@ from sqlalchemy import select
 
 from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
-from services.stats_aggregator.users_admin import merge_user_stats
 from services.stats_import import (
     _already_here,
     import_jellystats_backup,
@@ -17,19 +16,15 @@ from services.stats_import import (
 EVENING = datetime(2026, 3, 7, 20, 0, tzinfo=UTC)
 MINUTE = timedelta(minutes=1)
 HOUR = timedelta(hours=1)
-FILM = {"item_id": "MOVIE-1", "item_name": "Test Movie", "item_type": "Movie"}
-EPISODE = {
-    "item_id": "EPISODE-3", "item_name": "The Third", "item_type": "Episode",
-    "series_name": "Test Show", "season_number": 1, "episode_number": 3,
-}
+DAY = timedelta(days=1)
 
 
 async def _measured(db, start: datetime, minutes: int, **more) -> None:
     end = start + minutes * MINUTE
     db.add(PlaybackSession(**{
-        "session_key": f"alice-{start.timestamp()}", "user_id": "EMBY-1", "user_name": "alice", "started_at": start,
-        "last_seen_at": end, "ended_at": end, "is_active": False, "watched_seconds": minutes * 60, "measured": True,
-        **FILM, **more,
+        "session_key": f"alice-{start.timestamp()}", "user_id": "EMBY-1", "user_name": "alice", "item_id": "MOVIE-1",
+        "item_name": "Test Movie", "item_type": "Movie", "started_at": start, "last_seen_at": end, "ended_at": end,
+        "is_active": False, "watched_seconds": minutes * 60, "measured": True, **more,
     }))
     await db.commit()
 
@@ -51,10 +46,15 @@ def _plugin(number, start: datetime, minutes: int, **more) -> dict:
     }
 
 
-async def _import(db, activity=(), plugin=(), users=()) -> tuple[int, int, list[str]]:
+def _copied(number, start: datetime, minutes: int) -> dict:
+    """A play of the second list that the other tool copied into the first: its start for a date, no tracks."""
+    return _activity(number, start, minutes, Id=str(number), MediaStreams=None, RemoteEndPoint=None, imported=True)
+
+
+async def _import(db, activity=(), plugin=()) -> tuple[int, int, list[str]]:
     """What it says it brought and left out, and the imported plays that are here after it."""
     report = await import_jellystats_backup(db, {
-        "jf_playback_activity": list(activity), "jf_playback_reporting_plugin_data": list(plugin), "jf_users": list(users),
+        "jf_playback_activity": list(activity), "jf_playback_reporting_plugin_data": list(plugin),
     })
     assert report["playback_errors"] + report["plugin_errors"] == 0
     keys = (await db.execute(select(PlaybackSession.session_key).where(PlaybackSession.session_key.like("js%")))).scalars()
@@ -64,141 +64,126 @@ async def _import(db, activity=(), plugin=(), users=()) -> tuple[int, int, list[
     )
 
 
-@pytest.mark.parametrize("sittings, entry", [
-    ([(0, 120)], _activity(1, EVENING + 120 * MINUTE, 120)),
-    ([(0, 112)], _activity(1, EVENING + 200 * MINUTE, 112)),
-    ([(0, 25), (60, 16)], _activity(1, EVENING + 76 * MINUTE, 41)),
-    ([(0, 50), (60, 50)], _activity(1, EVENING + 120 * MINUTE, 120)),
-    ([(30, 85)], _activity(1, EVENING + 120 * MINUTE, 120)),
-    ([(0, 25)], _activity(1, EVENING + 120 * MINUTE, 120)),
-    ([(0, 60)], _activity(1, EVENING + 40 * HOUR, 40 * 60)),
-    ([(0, 120)], _plugin(1, EVENING, 120)),
-    ([(0, 120)], _plugin(1, EVENING + 2 * HOUR, 120)),
-    ([(0, 120)], _plugin(1, EVENING - 5 * HOUR, 120)),
-    ([(0, 112)], _plugin(1, EVENING, 200)),
+@pytest.mark.parametrize("entry", [
+    _activity(1, EVENING + 2 * HOUR, 120),
+    _activity(1, EVENING + 10 * HOUR, 120),
+    _activity(1, EVENING + 40 * HOUR, 40 * 60),
+    _activity(1, EVENING + 2 * HOUR, 120, UserId="EMBY-OLD", NowPlayingItemId="MOVIE-9", NowPlayingItemName="Its Former Name"),
+    _plugin(1, EVENING, 120),
+    _plugin(1, EVENING + 11 * HOUR, 120),
+    _plugin(1, EVENING - 12 * HOUR, 120),
 ], ids=[
-    "watched straight through", "left paused at the credits", "in two sittings", "MediaKeeper restarted in the middle",
-    "MediaKeeper joined on the way",
-    "the television turned off", "the computer left on for two days", "second list", "east of Greenwich",
-    "west of Greenwich", "second list, pauses included",
+    "closed at its end", "left paused all night", "left on for two days", "under other names", "second list",
+    "far east of Greenwich", "far west of it",
 ])
-async def test_a_play_measured_here_is_not_imported(db_session, sittings, entry):
-    for start, minutes in sittings:
-        await _measured(db_session, EVENING + start * MINUTE, minutes)
+async def test_a_day_recorded_here_brings_nothing(db_session, entry):
+    await _measured(db_session, EVENING, 120)
     block = {"activity" if "Id" in entry else "plugin": [entry]}
     assert await _import(db_session, **block) == (0, 1, [])
 
 
-@pytest.mark.parametrize("more", [
-    {"UserId": "EMBY-2", "UserName": "bob"},
-    {"NowPlayingItemId": "MOVIE-2", "NowPlayingItemName": "Another Movie"},
-    {"ActivityDateInserted": (EVENING - 22 * HOUR).isoformat()},
-], ids=["another member", "another title", "the day before"])
-async def test_any_other_play_is_imported(db_session, more):
+async def test_whatever_was_recorded_says_mediakeeper_was_there(db_session):
+    """Bob in front of a live channel, still on: Alice was watched over as well."""
+    await _measured(
+        db_session, EVENING, 0, user_id="EMBY-2", user_name="bob", item_type="TvChannel", item_name="Test Channel",
+        is_active=True, ended_at=None,
+    )
+    assert await _import(db_session, [_activity(1, EVENING + 3 * HOUR, 120)]) == (0, 1, [])
+
+
+async def test_the_days_nobody_recorded_are_imported(db_session):
+    """Before MediaKeeper was installed, and while it was stopped for a while."""
+    for day in (0, 1, 6):
+        await _measured(db_session, EVENING + day * DAY, 120)
+    entries = [_activity(day, EVENING + day * DAY + 2 * HOUR, 120) for day in range(-3, 7)]
+    assert await _import(db_session, entries) == (7, 3, [f"js_uuid-{day}" for day in (-1, -2, -3, 2, 3, 4, 5)])
+
+
+async def test_a_row_of_an_older_version_stands_for_its_first_and_last_days(db_session):
+    """It kept one row for a cartoon played again and again on one device, and lost what was between."""
+    await _measured(db_session, EVENING - 30 * DAY, 11, ended_at=EVENING, last_seen_at=EVENING)
+    entries = [_activity(number, EVENING - 10 * number * DAY, 11) for number in range(4)]
+    assert await _import(db_session, entries) == (2, 2, ["js_uuid-1", "js_uuid-2"])
+
+
+async def test_the_second_list_fills_the_days_of_the_first(db_session):
+    """And the same backup, imported again, brings nothing."""
+    activity = [_activity(1, EVENING + 2 * HOUR, 120), _activity(2, EVENING + 5 * HOUR, 120)]
+    plugin = [_plugin(1, EVENING, 200), _plugin(2, EVENING - DAY, 60), _plugin(3, EVENING - DAY + HOUR, 60)]
+    kept = ["js_uuid-1", "js_uuid-2", "jsplugin_2", "jsplugin_3"]
+    assert await _import(db_session, activity, plugin) == (4, 1, kept)
+    assert await _import(db_session, activity, plugin) == (0, 5, kept)
+    # Measured here, that evening is not that of the second list either.
+    await purge_jellystats_import(db_session)
     await _measured(db_session, EVENING, 120)
-    assert await _import(db_session, [_activity(1, EVENING + 2 * HOUR, 120, **more)]) == (1, 0, ["js_uuid-1"])
+    assert await _import(db_session, activity, plugin) == (2, 3, kept[2:])
 
 
-@pytest.mark.parametrize("more, known", [
-    ({"NowPlayingItemName": "Test Show - S01E03 - Something else"}, True),
-    ({"NowPlayingItemName": "THE THIRD!"}, True),
-    ({"NowPlayingItemName": "Untold", "EpisodeId": "EPISODE-3"}, True),
-    ({"NowPlayingItemName": "Test Show - S01E04 - The Fourth", "EpisodeId": "EPISODE-4"}, False),
-], ids=["its place", "its name", "its id", "the next one"])
-async def test_an_episode_is_told_by_any_of_its_names(db_session, more, known):
-    """One list files it under its series, and the server may have given it another id since."""
-    await _measured(db_session, EVENING, 40, **EPISODE)
-    entry = _activity(1, EVENING + 40 * MINUTE, 40, NowPlayingItemId="SERIES-1", SeriesName="Test Show", **more)
-    assert (await _import(db_session, [entry]))[:2] == ((0, 1) if known else (1, 0))
+async def test_a_play_the_other_tool_copied_is_told_by_its_number(db_session):
+    copied, plugin = [_copied(7, EVENING, 60)], [_plugin(7, EVENING, 60, ItemType="Audio")]
+    assert await _import(db_session, copied, plugin) == (1, 0, ["jsplugin_7"])
+    [song] = (await db_session.execute(select(PlaybackSession))).scalars()
+    assert (song.item_type, song.library_name) == ("Audio", "Musique")
+    assert await _import(db_session, copied) == (0, 1, ["jsplugin_7"])
 
-
-async def test_a_song_the_server_made_again(db_session):
-    await _measured(db_session, EVENING, 4, item_id="SONG-1", item_name="Test Song", item_type="Audio")
-    song = {"NowPlayingItemId": "SONG-2", "MediaStreams": [{"Type": "Audio"}]}
-    entries = [
-        _activity(1, EVENING + 4 * MINUTE, 4, NowPlayingItemName="Test Song", **song),
-        _activity(2, EVENING + 9 * MINUTE, 4, NowPlayingItemName="Another Song", **song),
-    ]
-    assert await _import(db_session, entries) == (1, 1, ["js_uuid-2"])
-    assert await db_session.scalar(select(PlaybackSession.item_type).where(PlaybackSession.item_name == "Another Song")) == "Audio"
-
-
-async def test_both_lists_of_a_backup_give_a_play_once(db_session):
-    """Whether measured here or not, and imported again."""
-    before = EVENING - timedelta(days=9)
-    await _measured(db_session, EVENING, 60)
-    activity = [_activity(1, EVENING + HOUR, 60), _activity(2, before + HOUR, 60)]
-    plugin = [_plugin(1, EVENING, 60), _plugin(2, before, 70), _plugin(3, before - timedelta(days=9), 60)]
-    assert await _import(db_session, activity, plugin) == (2, 3, ["js_uuid-2", "jsplugin_3"])
-    assert await _import(db_session, activity, plugin) == (0, 5, ["js_uuid-2", "jsplugin_3"])
-
-
-async def test_a_play_one_list_took_from_the_other(db_session):
-    """Copied with its start for a date, and nothing of its tracks."""
-    copied = _activity(7, EVENING, 60, Id="7", MediaStreams=None, RemoteEndPoint=None, imported=True)
-    assert await _import(db_session, [copied], [_plugin(7, EVENING, 60)]) == (1, 1, ["js_7"])
+    # From a backup without the second list.
+    await purge_jellystats_import(db_session)
+    assert await _import(db_session, copied) == (1, 0, ["js_7"])
     assert assume_utc(await db_session.scalar(select(PlaybackSession.started_at))) == EVENING
+    assert await _import(db_session, copied, plugin) == (0, 1, ["js_7"])
 
 
-async def test_a_play_is_filed_at_the_time_it_was_watched(db_session):
-    """Closed at midnight, it was that evening's."""
-    midnight = EVENING + 4 * HOUR
-    await _import(db_session, [_activity(1, midnight, 120)])
-    [row] = (await db_session.execute(select(PlaybackSession))).scalars()
-    assert (assume_utc(row.started_at), assume_utc(row.ended_at)) == (midnight - 2 * HOUR, midnight)
-    assert row.watched_by_hour == {"2026-03-07T22": 3600, "2026-03-07T23": 3600}
-
-
-@pytest.mark.parametrize("measured", [[], [0], [61], [0, 61]], ids=["neither", "the first", "the second", "both"])
-async def test_twice_in_a_row_what_is_not_measured_is_imported(db_session, measured):
-    for start in measured:
-        await _measured(db_session, EVENING + start * MINUTE, 60)
-    entries = [_activity(2, EVENING + 121 * MINUTE, 60), _activity(1, EVENING + 60 * MINUTE, 60)]
-    missing = [f"js_uuid-{number}" for number, start in ((1, 0), (2, 61)) if start not in measured]
-    assert await _import(db_session, entries) == (len(missing), 2 - len(missing), missing)
-
-
-async def test_a_play_here_answers_for_one_only(db_session):
-    """The same film that morning, ten minutes shorter in the other tool: what is left is no other play."""
-    await _measured(db_session, EVENING - 10 * HOUR, 120)
-    entries = [_activity(1, EVENING - 8 * HOUR, 110), _activity(2, EVENING + 2 * HOUR, 120)]
-    assert await _import(db_session, entries) == (1, 1, ["js_uuid-2"])
-
-
-async def test_a_row_of_an_older_version_covers_months_and_counts_one_play(db_session):
-    """It kept one row for a cartoon played again and again on one device, from the first time to the last."""
-    await _measured(db_session, EVENING - timedelta(days=60), 11, ended_at=EVENING, last_seen_at=EVENING)
-    entries = [_activity(number, EVENING - timedelta(days=10 * number), 11) for number in range(4)]
-    assert (await _import(db_session, entries))[:2] == (3, 1)
-
-
-async def test_an_account_merged_into_another_keeps_its_plays_once(db_session):
-    await _measured(db_session, EVENING, 60, user_id="EMBY-OLD")
-    await _measured(db_session, EVENING + timedelta(days=5), 60)
-    await merge_user_stats(db_session, "EMBY-OLD", "EMBY-1")
-    old = {"UserId": "EMBY-OLD"}
-    activity = [_activity(1, EVENING + HOUR, 60, **old), _activity(2, EVENING - timedelta(days=5), 60, **old)]
-    plugin, users = [_plugin(1, EVENING, 60, **old)], [{"Id": "EMBY-OLD", "Name": "alice"}]
-    for expected in ((1, 2, ["js_uuid-2"]), (0, 3, ["js_uuid-2"])):  # imported twice
-        assert await _import(db_session, activity, plugin, users) == expected
+async def test_the_other_tool_saw_the_day_of_a_copied_play(db_session):
+    copied = [_copied(7, EVENING - HOUR, 60), _copied(8, EVENING - 3 * DAY, 60)]
+    assert await _import(db_session, [_activity(1, EVENING + HOUR, 60), *copied]) == (2, 1, ["js_8", "js_uuid-1"])
 
 
 async def test_the_backup_of_another_install_brings_nothing_twice(db_session):
     """The other tool installed again numbers the same plays anew."""
     assert (await _import(db_session, [_activity("a", EVENING + HOUR, 60)]))[0] == 1
-    assert await _import(db_session, [_activity("b", EVENING + HOUR, 60)]) == (0, 1, ["js_uuid-a"])
+    again = [_activity("b", EVENING + HOUR, 60), _activity("c", EVENING + 3 * DAY, 60)]
+    assert await _import(db_session, again) == (1, 1, ["js_uuid-a", "js_uuid-c"])
 
 
-async def test_a_play_joined_near_its_end_is_imported(db_session):
-    """MediaKeeper was installed that evening: the last minutes do not stand for the film."""
-    await _measured(db_session, EVENING + 110 * MINUTE, 10)
-    assert await _import(db_session, [_activity(1, EVENING + 2 * HOUR, 120)]) == (1, 0, ["js_uuid-1"])
+async def test_a_later_backup_brings_what_followed_that_evening(db_session):
+    """What came from the same backup before keeps nothing of it out."""
+    first, second = _activity(1, EVENING + HOUR, 60), _activity(2, EVENING + 3 * HOUR, 60)
+    assert await _import(db_session, [first]) == (1, 0, ["js_uuid-1"])
+    assert await _import(db_session, [first, second]) == (1, 1, ["js_uuid-1", "js_uuid-2"])
 
 
-async def test_an_entry_without_a_length_is_told_by_its_moment(db_session):
-    await _measured(db_session, EVENING, 60)
-    entries = [_activity(1, EVENING + 5 * MINUTE, 0), _activity(2, EVENING + 5 * HOUR, -1)]
-    assert await _import(db_session, entries) == (1, 1, ["js_uuid-2"])
+@pytest.mark.parametrize("minutes, before, watched", [(120, 2, 2), (40 * 60, 40, 24), (-1, 0, 0)], ids=["a film", "left on", "no length"])
+async def test_a_play_is_filed_at_the_time_it_was_watched(db_session, minutes, before, watched):
+    """Closed at midnight, it was that evening's."""
+    midnight = EVENING + 4 * HOUR
+    await _import(db_session, [_activity(1, midnight, minutes)])
+    [row] = (await db_session.execute(select(PlaybackSession))).scalars()
+    start = midnight - before * HOUR
+    assert (assume_utc(row.started_at), assume_utc(row.ended_at)) == (start, start + watched * HOUR)
+    assert (row.watched_seconds, len(row.watched_by_hour or {})) == (watched * 3600, watched)
+
+
+@pytest.mark.parametrize("streams, kind", [
+    ([{"Type": "Audio"}], "Audio"), ([{"Type": "Audio"}, {"Type": "Video"}], "Movie"), ([], "Movie"), (None, "Movie"),
+])
+async def test_what_has_no_picture_is_music(db_session, streams, kind):
+    await _import(db_session, [_activity(1, EVENING, 4, MediaStreams=streams)])
+    assert await db_session.scalar(select(PlaybackSession.item_type)) == kind
+
+
+async def test_an_episode_and_a_track_told_in_part(db_session):
+    """A number in small letters, and a track whose fields are null."""
+    unknown = [{"Type": kind, "Codec": None, "Height": None} for kind in ("Video", "Audio")]
+    await _import(db_session, [_activity(1, EVENING, 40, SeriesName="Test Show", NowPlayingItemName="Test Show - s01e03 - The Third", MediaStreams=unknown)])
+    [row] = (await db_session.execute(select(PlaybackSession))).scalars()
+    assert (row.season_number, row.episode_number, row.item_name) == (1, 3, "The Third")
+    assert (row.video_codec, row.audio_codec, row.resolution) == (None, None, None)
+
+
+async def test_a_row_nobody_can_read_is_counted_and_keeps_none_of_the_others(db_session):
+    entries = [_activity(1, EVENING, 4, PlaybackDuration="a while"), _activity(2, EVENING, 4, PlaybackDuration=-1), _activity(3, EVENING, 4, Id=None)]
+    report = await import_jellystats_backup(db_session, {"jf_playback_activity": entries})
+    assert (report["playback_imported"], report["playback_errors"]) == (1, 2)
 
 
 async def test_the_application_answers_during_the_import(db_session, monkeypatch):
@@ -206,8 +191,8 @@ async def test_the_application_answers_during_the_import(db_session, monkeypatch
     monkeypatch.setattr(_already_here, "_ENTRIES_BETWEEN_BREATHS", 10)
     await _measured(db_session, EVENING, 60)
     turns, seen = 0, []
-    hold = _already_here.PlaysHere.hold
-    monkeypatch.setattr(_already_here.PlaysHere, "hold", lambda *args, **more: seen.append(turns) or hold(*args, **more) or True)
+    around = _already_here.HoursRecorded.around
+    monkeypatch.setattr(_already_here.HoursRecorded, "around", lambda *args: seen.append(turns) or around(*args))
 
     async def the_rest():
         nonlocal turns
@@ -228,9 +213,8 @@ async def test_the_application_answers_during_the_import(db_session, monkeypatch
 
 async def test_a_purge_takes_back_the_import_alone_and_says_how_much(db_session):
     await _measured(db_session, EVENING, 60)
-    before = EVENING - timedelta(days=30)
-    activity, plugin = [_activity(1, before, 60)], [_plugin(1, before - timedelta(days=1), 60)]
-    assert (await _import(db_session, activity, plugin))[0] == 2
+    before = EVENING - 30 * DAY
+    assert (await _import(db_session, [_activity(1, before, 60)], [_plugin(1, before - 2 * DAY, 60)]))[0] == 2
 
     purged = await purge_jellystats_import(db_session)
 

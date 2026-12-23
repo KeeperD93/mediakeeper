@@ -5,12 +5,13 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.playback import AUDIO_ITEM_TYPES
 from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
 
-from ._activity import _LONGEST, _parse_date
-from ._already_here import PlaysHere, breathe
+from ._activity import LONGEST, _parse_date
+from ._already_here import HoursRecorded, breathe
 
 logger = logging.getLogger("mediakeeper.stats.import")
 
@@ -46,10 +47,9 @@ async def _import_plugin_reporting(
     db: AsyncSession,
     jf_plugin: list,
     existing_keys: set[str],
-    here: PlaysHere,
+    recorded: HoursRecorded,
     erased: frozenset[str],
     item_to_library: dict,
-    names: dict,
     report: dict,
     now: datetime,
 ) -> None:
@@ -64,7 +64,7 @@ async def _import_plugin_reporting(
     logger.info("Jellystats import: %s plugin reporting entries to process", len(jf_plugin))
     batch: list[PlaybackSession] = []
 
-    for count, entry in enumerate(sorted(jf_plugin, key=lambda entry: str(entry.get("DateCreated")))):
+    for count, entry in enumerate(jf_plugin):
         await breathe(count)
         try:
             if not entry.get("rowid"):
@@ -72,7 +72,8 @@ async def _import_plugin_reporting(
                 continue
 
             session_key = plugin_key(entry)
-            if session_key in existing_keys:
+            # Under the same number in the first list, when the other tool copied it there.
+            if session_key in existing_keys or f"js_{entry['rowid']}" in existing_keys:
                 report["plugin_skipped"] += 1
                 continue
 
@@ -90,13 +91,16 @@ async def _import_plugin_reporting(
 
             started_at = _parse_date(entry.get("DateCreated") or "", now)
 
-            duration_sec = min(duration_sec, _LONGEST)
+            duration_sec = min(duration_sec, LONGEST)
             ended_at = started_at + timedelta(seconds=duration_sec)
+            if recorded.around(started_at, ended_at):
+                report["plugin_skipped"] += 1
+                continue
 
             row = PlaybackSession(
                 session_key=session_key,
                 user_id=entry.get("UserId") or "",
-                user_name=names.get(entry.get("UserId")) or "",
+                user_name="",  # Plugin does not store UserName; enriched later via jf_users
                 item_id=entry.get("ItemId") or "",
                 item_name=item_name,
                 item_type=item_type,
@@ -106,6 +110,7 @@ async def _import_plugin_reporting(
                 library_name=item_to_library.get(entry.get("ItemId", "")) or (
                     "Séries" if series_name
                     else "Films" if item_type == "Movie"
+                    else "Musique" if item_type in AUDIO_ITEM_TYPES
                     else None
                 ),
                 client_name=entry.get("ClientName", ""),
@@ -125,10 +130,6 @@ async def _import_plugin_reporting(
                 is_active=False,
                 **history_measure(session_key, item_type, started_at, duration_sec),
             )
-            if here.hold(row):
-                report["plugin_skipped"] += 1
-                continue
-            here.add(row)
             batch.append(row)
             existing_keys.add(session_key)
             report["plugin_imported"] += 1

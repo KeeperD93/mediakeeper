@@ -49,7 +49,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 
 ### Fixed
-- Statistics — importing a history no longer adds a play already there, and files each at the time it was watched.
+- Statistics — importing a history only adds the days MediaKeeper did not record.
 - Statistics — the import also takes backups in the .jsonl format.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
