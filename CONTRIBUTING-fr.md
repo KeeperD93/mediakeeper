@@ -188,6 +188,18 @@ cd .. && pytest --cov           # + couverture, depuis la racine du dépôt
 
 **Tout nouvel endpoint API doit avoir au moins un test.**
 
+**L'image Docker.** Une PR qui touche l'image, son démarrage, ses dépendances ou les migrations la construit aussi, pour les deux architectures (`image.yml`). Elle est installée sur un volume vide, puis remplace la dernière version publiée, remplie de données fictives : une fois normalement, une fois coupée au milieu des migrations. Pages, connexion, réglages et chaque ligne doivent s'y retrouver. Pour lancer les mêmes contrôles, avec Docker et à côté de votre propre installation, à laquelle ils ne touchent pas :
+
+```sh
+docker build --tag mediakeeper:test .
+python3 .github/scripts/check-image.py install mediakeeper:test
+
+git show v1.2.3:docker-compose.prod.yml > published.yml   # la dernière version publiée
+python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
+```
+
+Les données fictives sont dans `backend/tests/_filled_database.py` : une nouvelle table y demande une ligne, sinon un test échoue. Les migrations seules s'y essaient en quelques secondes, sur une base PostgreSQL vide désignée par `DATABASE_URL` : `python backend/scripts/check_migration_drift.py 068`, avec le numéro de la dernière migration publiée.
+
 ### 5. Commit
 
 Format [Conventional Commits](https://www.conventionalcommits.org/) :
@@ -239,7 +251,7 @@ Dans la description de la PR :
 - **Captures d'écran** si changements UI
 - **Breaking changes** s'il y en a
 
-La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
+La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`, `image.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
 
 ---
 
@@ -310,7 +322,8 @@ Les releases sont taggées depuis `main` en CLI ; seul le mainteneur les déclen
    - `PORTAL_VERSION` dans [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` dans [`frontend/package.json`](frontend/package.json)
 2. Une fois cette PR mergée, le mainteneur crée un tag `v*` signé en local et pousse uniquement ce tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
-3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) build une image multi-arch (`linux/amd64` + `linux/arm64`), la pousse sur GHCR, et crée la GitHub Release correspondante avec un body extrait des changelogs EN.
+3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) construit une image pour `linux/amd64` et une pour `linux/arm64`, leur fait passer les contrôles de `image.yml` et les analyse. Il publie ensuite ces images-là sur GHCR, sans les reconstruire, et crée la GitHub Release correspondante avec un body extrait des changelogs EN. Rien n'est mis en ligne si un contrôle échoue, ou si une faille critique ou haute a un correctif.
+4. Chaque semaine, `image-scan.yml` analyse de nouveau l'image publiée. Une faille qui a désormais un correctif ouvre une alerte dans **Security → Code scanning** : reconstruire avec des images de base à jour, et publier.
 
 ### Canaux et tags GHCR
 

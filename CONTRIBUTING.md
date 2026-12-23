@@ -188,6 +188,18 @@ cd .. && pytest --cov           # + coverage, from the repository root
 
 **Every new API endpoint must have at least one test.**
 
+**The Docker image.** A pull request that touches the image, its start-up, its dependencies or the migrations also builds it, for both architectures (`image.yml`). It is installed on an empty volume, then replaces the last published version, filled with made-up data: once normally, once cut in the middle of the migrations. Pages, sign-in, settings and every row must come through. To run the same checks, with Docker and next to your own installation, which they leave alone:
+
+```sh
+docker build --tag mediakeeper:test .
+python3 .github/scripts/check-image.py install mediakeeper:test
+
+git show v1.2.3:docker-compose.prod.yml > published.yml   # the last published version
+python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
+```
+
+The made-up data is in `backend/tests/_filled_database.py`: a new table needs a row there, or a test fails. The migrations alone are tried on it in a few seconds, on an empty PostgreSQL database named by `DATABASE_URL`: `python backend/scripts/check_migration_drift.py 068`, with the number of the last published migration.
+
 ### 5. Commit
 
 [Conventional Commits](https://www.conventionalcommits.org/) format:
@@ -239,7 +251,7 @@ In the PR description:
 - **Screenshots** if UI changes
 - **Breaking changes** if any
 
-CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
+CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`, `image.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
 
 ---
 
@@ -310,7 +322,8 @@ Releases are tagged from `main` via the CLI; the maintainer is the only person w
    - `PORTAL_VERSION` in [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` in [`frontend/package.json`](frontend/package.json)
 2. Once that PR is merged, the maintainer creates a signed `v*` tag locally and pushes only that tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
-3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds a multi-arch image (`linux/amd64` + `linux/arm64`), pushes it to GHCR, and creates the matching GitHub Release with a body extracted from the EN changelogs.
+3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds an image for `linux/amd64` and one for `linux/arm64`, runs the checks of `image.yml` on both and scans them. It then publishes those very images to GHCR, without building them again, and creates the matching GitHub Release with a body extracted from the EN changelogs. Nothing goes online if a check fails, or if a critical or high vulnerability has a fix.
+4. Every week, `image-scan.yml` scans the published image again. A vulnerability that now has a fix opens an alert under **Security → Code scanning**: rebuild with up-to-date base images, and release.
 
 ### Channels and GHCR tags
 
