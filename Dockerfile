@@ -1,18 +1,20 @@
 # ============================================
 # STAGE 1: Build the Vue 3 frontend
 # ============================================
-FROM node:24-alpine AS frontend-build
+# Base images are pinned by digest, so that a rebuild starts from the same files. Dependabot
+# moves the digest when the tag is rebuilt.
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS frontend-build
 
 WORKDIR /build
-COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
 # ============================================
 # STAGE 2: Python application + built frontend
 # ============================================
-FROM python:3.14-slim
+FROM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
 
 # ============================================
 # System dependencies: PostgreSQL 16 + curl (healthcheck)

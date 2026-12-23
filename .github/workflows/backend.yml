@@ -33,7 +33,7 @@ jobs:
         # The tests also read what the interface shares with the server.
         run: >-
           sh .github/scripts/skip-unless-changed.sh
-          .github backend entrypoint.sh pytest.ini .coveragerc ruff.toml ruff-baseline.json
+          .github backend Dockerfile entrypoint.sh pytest.ini .coveragerc ruff.toml ruff-baseline.json
           pyrightconfig.json type-baseline.json frontend/package.json frontend/src/constants
           frontend/src/locales frontend/src/router frontend/e2e/_fixtures
 
