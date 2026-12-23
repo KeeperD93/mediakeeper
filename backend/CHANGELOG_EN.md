@@ -10,6 +10,10 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Action
+- Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
+- Portal — an administrator enters with their MediaKeeper password.
+
 ### Added
 - News — pin a news item, flagged in the list.
 - News — give a news item an image by pasting its address, with a preview.
@@ -31,6 +35,7 @@ This section intentionally has no date so it is not shown to users.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 - Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
+- Users — "Link to an Emby account" from a member's panel, even taken back from another, noted in the audit trail.
 - Portal — title page: see who watched it, how far and how often (administrators).
 
 ### Changed
@@ -115,9 +120,16 @@ This section intentionally has no date so it is not shown to users.
 - Portal — trailers, pictures and downloads read slowly no longer block the app.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
+- Users — resetting a display name no longer erases text being typed in the panel.
+- Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
-- Users — import: a name already taken is skipped, no more duplicate account.
+- Users — import or play: a name already taken is skipped, no more duplicate account.
+- Users — import: an Emby account still linked to a local account is offered again.
+- Users — import: much faster, and nobody waits to sign in meanwhile.
+- Users — a member created by hand becomes an Emby account when they sign in: XP and trophies count.
+- Users — "Sync Emby IDs" corrects the pictures, shows the links to change or shared and waits for your go-ahead.
+- Users — windows on a phone: larger close button, a tapped row no longer stays lit.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
@@ -128,6 +140,9 @@ This section intentionally has no date so it is not shown to users.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
+- Sign-in — an account opens with the Emby account linked to it.
+- Sign-in — a name with an accented capital can also be typed in small letters.
+- Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
 

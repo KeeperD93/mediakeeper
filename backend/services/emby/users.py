@@ -17,6 +17,20 @@ from .config import _get_emby_config
 logger = logging.getLogger("mediakeeper.emby.users")
 
 
+_AVATAR_PATH = "/api/emby/user-image/"
+
+
+def emby_avatar_url(emby_user_id: str | None) -> str | None:
+    """Where the app serves the picture of an Emby user (``core_routes``), which answers
+    204 when there is none: harmless for an account without one."""
+    return f"{_AVATAR_PATH}{emby_user_id}" if emby_user_id else None
+
+
+def is_emby_avatar(avatar_url: str | None) -> bool:
+    """Whether this picture is an Emby user's, whoever they are."""
+    return bool(avatar_url) and avatar_url.startswith(_AVATAR_PATH)
+
+
 def _looks_like_email(value: str) -> bool:
     """Minimal sanity gate (not RFC validation): exactly one ``@``, a
     dotted domain, no whitespace, within the column width."""
@@ -52,10 +66,14 @@ async def list_emby_users(db: AsyncSession) -> list[dict[str, Any]]:
         if res.status_code != 200:
             logger.warning("list_emby_users: HTTP %s", res.status_code)
             return []
-        return res.json() or []
+        users = res.json()
     except Exception as e:
         logger.error("list_emby_users error: %s", e)
         return []
+    if not isinstance(users, list):  # a proxy's page, or Emby still starting
+        logger.warning("list_emby_users: a 200 answer listed no user")
+        return []
+    return [user for user in users if isinstance(user, dict)]
 
 
 async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] | None:

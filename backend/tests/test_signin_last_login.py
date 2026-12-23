@@ -56,7 +56,7 @@ async def member(make_user, db_session):
             return None
         return {"token": "rq-member-a", "user": await db.get(User, user_id), "profile": await _profile(db, user_id)}
 
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(side_effect=_emby)), patch(
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(side_effect=_emby)), patch(
         "api.auth._portal.get_unread_news", new=AsyncMock(return_value=[]),
     ):
         yield user

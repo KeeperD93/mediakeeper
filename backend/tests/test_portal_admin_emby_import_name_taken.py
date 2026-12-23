@@ -1,5 +1,5 @@
-"""Twin names: the import never opens a second account for a name one already holds,
-and a play never provisions a name only its surrounding spaces tell apart."""
+"""Twin names: neither the import nor a play ever opens a second account for a name one
+already holds, and a play never provisions one only its surrounding spaces tell apart."""
 import unicodedata
 from unittest.mock import AsyncMock, patch
 
@@ -83,6 +83,19 @@ async def test_an_accent_never_opens_a_second_account(db_session, held, seen):
     result = await _import(db_session, [_emby_user(seen)], [EMBY_ID])
 
     assert result == {"ok": True, "created": 0, "skipped": 1, "skipped_name_taken": 1}
+    assert await _usernames(db_session) == [held]
+
+
+@pytest.mark.parametrize("emby_id", [EMBY_ID, None])
+@pytest.mark.parametrize(("held", "seen"), [(COMPOSED, COMPOSED.lower()), (COMPOSED, DECOMPOSED), (DECOMPOSED, COMPOSED)])
+async def test_an_accent_never_makes_a_play_open_a_second_account(db_session, held, seen, emby_id):
+    """The import and the link by name wait for them; the play is nobody's meanwhile."""
+    await _member(db_session, held)
+
+    assert await ensure_user_for_emby_session(db_session, emby_username=seen, emby_user_id=emby_id) is None
+
+    # The caller goes on with other plays: the lock every sign-in waits for is back by then.
+    assert not db_session.in_transaction()
     assert await _usernames(db_session) == [held]
 
 

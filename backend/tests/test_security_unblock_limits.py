@@ -150,6 +150,22 @@ async def test_a_block_stored_with_capitals_is_matched_with_its_name(db_session)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("lifted", ["e\u0301lodie", "\u00e9lodie"], ids=["older", "of-today"])
+async def test_every_spelling_of_the_name_is_freed_with_its_block(db_session, lifted):
+    """An older version counted each way to write an accent apart: what it left counts with the rest."""
+    for ip, name in ((HOME, "\u00e9lodie"), (AWAY, "e\u0301lodie"), (OTHER, "elodie")):
+        await add_attempt(db_session, ip, name)
+        await add_block(db_session, ip=ip)
+        await add_block(db_session, username=name)
+
+    released = await release_block(db_session, await find_block(db_session, username=lifted))
+
+    assert released["linked_addresses"] == 2
+    assert await remaining_blocks(db_session) == {(OTHER, None, "portal"), (None, "elodie", "portal")}
+    assert await still_counting(db_session) == [(OTHER, "elodie")]
+
+
+@pytest.mark.asyncio
 async def test_an_unknown_block_answers_none(db_session):
     assert await release_block(db_session, 12345) is None
 

@@ -13,6 +13,7 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import resolve_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
+from services.portal.account_state import administers, has_its_own_password
 from services.portal.avatars import resolve_avatar_url
 
 from .admin_users_constants import (
@@ -110,6 +111,8 @@ def serialize_admin_user_detail(profile: UserProfile, user: User) -> dict[str, A
         "last_name": profile.last_name,
         "bio": profile.bio,
         "emby_user_id": profile.emby_user_id,
+        "emby_linkable": not (profile.deleted_at or has_its_own_password(profile, user.username)),
+        "administrator": administers(profile, user.username),
         "language": profile.language,
         "is_public": profile.is_public,
         "hide_adult": profile.hide_adult,

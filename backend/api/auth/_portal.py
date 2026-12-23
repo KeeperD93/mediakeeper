@@ -119,13 +119,14 @@ async def _finish_sign_in(
 
 async def _count_refused_try(
     db: AsyncSession, client_ip: str, name: str, scope: str, user_agent: str | None,
+    *, on_address: bool = True,
 ) -> None:
     """Log a refused sign-in; the one that gets the name blocked is news to its owner.
 
     Handed over whether or not the name is anybody's, so that the answer never
     tells one from the other.
     """
-    if await record_failure(db, client_ip, name, scope, user_agent):
+    if await record_failure(db, client_ip, name, scope, user_agent, on_address=on_address):
         announce_refused_tries(name)
 
 

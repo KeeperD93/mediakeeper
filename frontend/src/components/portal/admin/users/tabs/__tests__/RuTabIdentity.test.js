@@ -14,7 +14,11 @@ vi.mock('vue-i18n', () => ({
 }))
 
 vi.mock('@/composables/portal/usePortalAdminUsers', () => ({
-  usePortalAdminUsers: () => ({ patchIdentity, resetDisplayName }),
+  usePortalAdminUsers: () => ({
+    patchIdentity,
+    resetDisplayName,
+    fetchEmbyAccounts: async () => ({ items: [] }),
+  }),
 }))
 
 vi.mock('@/composables/useToast', () => ({
@@ -35,6 +39,7 @@ vi.mock('@/composables/useConfirm', () => ({
 }))
 
 import RuTabIdentity from '@/components/portal/admin/users/tabs/RuTabIdentity.vue'
+import RuEmbyLinkModal from '@/components/portal/admin/users/RuEmbyLinkModal.vue'
 
 function mkUser(over = {}) {
   return {
@@ -71,6 +76,33 @@ describe('RuTabIdentity', () => {
     expect(firstNameInput.element.value).toBe('JanetUpdated')
   })
 
+  it('keeps what is being typed when the same member is read again', async () => {
+    const w = mount(RuTabIdentity, { props: { user: mkUser() } })
+    const [firstName, lastName] = w.findAll('input[maxlength="100"]')
+    const email = inputByMaxlength(w, 255)
+    await firstName.setValue('Janet')
+    await lastName.setValue('')
+
+    // Linked meanwhile: the email comes from the Emby account.
+    await w.setProps({ user: mkUser({ email: 'jane@emby.test' }) })
+    await w.setProps({ user: mkUser({ email: 'jane@emby.test' }) })
+
+    expect([firstName, lastName, email].map(input => input.element.value)).toEqual([
+      'Janet',
+      '',
+      'jane@emby.test',
+    ])
+  })
+
+  it('never carries what was typed over to another member', async () => {
+    const w = mount(RuTabIdentity, { props: { user: mkUser() } })
+    await inputByMaxlength(w, 255).setValue('janet@example.com')
+
+    await w.setProps({ user: mkUser({ id: 43, email: '' }) })
+
+    expect(inputByMaxlength(w, 255).element.value).toBe('')
+  })
+
   it('hydrates the form from the PATCH response so the displayed value is the persisted one', async () => {
     patchIdentity.mockResolvedValue({
       ok: true,
@@ -91,6 +123,18 @@ describe('RuTabIdentity', () => {
     )
     expect(displayInput.element.value).toBe('Janet')
     expect(w.emitted('changed')).toBeTruthy()
+  })
+
+  it('leaves the form of the next member alone when a slow save answers', async () => {
+    let answer
+    patchIdentity.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const w = mount(RuTabIdentity, { props: { user: mkUser() } })
+    await w.find('form').trigger('submit.prevent')
+    await w.setProps({ user: mkUser({ id: 43, email: 'bob@example.com' }) })
+    answer({ ok: true, changed: {}, user: mkUser() })
+    await flushPromises()
+
+    expect(inputByMaxlength(w, 255).element.value).toBe('bob@example.com')
   })
 
   it('arms the display-name reset and emits changed when the admin confirms', async () => {
@@ -133,6 +177,40 @@ describe('RuTabIdentity', () => {
       .findAll('button[type="button"]')
       .find(b => b.text().includes('displayNameResetAction'))
     expect(resetBtn.attributes('disabled')).toBeDefined()
+  })
+
+  describe('the Emby link', () => {
+    const linkButton = w =>
+      w.findAll('button').find(b => b.text() === 'requestsAdmin.users.embyLink.title')
+
+    it('is offered on a local account too, unless its own password opens it', () => {
+      const offered = over =>
+        linkButton(mount(RuTabIdentity, { props: { user: mkUser(over) } })) !== undefined
+
+      expect(offered({ emby_linkable: true })).toBe(true)
+      expect(offered({ emby_linkable: false })).toBe(false)
+    })
+
+    it('opens the choice of a member, then has the drawer read them again', async () => {
+      const w = mount(RuTabIdentity, { props: { user: mkUser({ emby_linkable: true }) } })
+      await linkButton(w).trigger('click')
+      const choice = w.getComponent(RuEmbyLinkModal)
+      expect(choice.props('open')).toBe(true)
+
+      choice.vm.$emit('linked')
+      await nextTick()
+
+      expect(choice.props('open')).toBe(false)
+      expect(w.emitted('changed')).toHaveLength(1)
+    })
+
+    it('says when there is none', async () => {
+      const w = mount(RuTabIdentity, { props: { user: mkUser({ emby_linkable: true }) } })
+      expect(w.text()).toContain('requestsAdmin.users.embyLink.none')
+
+      await w.setProps({ user: mkUser({ emby_linkable: true, emby_user_id: 'emby-a' }) })
+      expect(w.text()).not.toContain('requestsAdmin.users.embyLink.none')
+    })
   })
 
   describe('a failed save', () => {

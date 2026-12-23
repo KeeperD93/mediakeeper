@@ -1,7 +1,7 @@
 """Admin-facing helpers for login security."""
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import (
@@ -10,6 +10,7 @@ from constants.security import (
     TEMP_BLOCK_SECONDS,
 )
 from models.security import SecurityAttempt, SecurityBlock
+from services.account_lookup import spellings_of
 
 # A block in force began at most TEMP_BLOCK_SECONDS ago, and the failures behind it
 # are at most FAIL_WINDOW_SECONDS older than that.
@@ -110,11 +111,18 @@ async def _release_automatic(db: AsyncSession, row: SecurityBlock) -> list[Secur
         SecurityAttempt.created_at >= now - _BLOCK_HISTORY,
         SecurityAttempt.created_at <= now,
     )
+    in_force = (
+        SecurityBlock.automatic == 1,
+        SecurityBlock.scope == row.scope,
+        SecurityBlock.blocked_until > now,
+    )
     if row.username:
-        name = row.username.lower()
-        by_name = func.lower(SecurityAttempt.username) == name
+        by_name = SecurityAttempt.username.in_(
+            await spellings_of(db, row.username, SecurityAttempt.username, *failures)
+        )
+        blocked = await spellings_of(db, row.username, SecurityBlock.username, *in_force)
         same_target = or_(
-            and_(SecurityBlock.ip.is_(None), func.lower(SecurityBlock.username) == name),
+            and_(SecurityBlock.ip.is_(None), SecurityBlock.username.in_(blocked)),
             and_(
                 SecurityBlock.username.is_(None),
                 # Already neutralised or not, the name did fail from there.
@@ -126,15 +134,7 @@ async def _release_automatic(db: AsyncSession, row: SecurityBlock) -> list[Secur
         same_target = and_(SecurityBlock.username.is_(None), SecurityBlock.ip == row.ip)
 
     released = (await db.execute(
-        select(SecurityBlock).where(or_(
-            SecurityBlock.id == row.id,
-            and_(
-                same_target,
-                SecurityBlock.automatic == 1,
-                SecurityBlock.scope == row.scope,
-                SecurityBlock.blocked_until > now,
-            ),
-        ))
+        select(SecurityBlock).where(or_(SecurityBlock.id == row.id, and_(same_target, *in_force)))
     )).scalars().all()
 
     behind_block = SecurityAttempt.ip.in_([b.ip for b in released if b.ip])

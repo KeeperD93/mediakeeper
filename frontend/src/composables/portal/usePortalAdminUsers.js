@@ -162,6 +162,19 @@ export function usePortalAdminUsers() {
     return await apiPost(`${BASE}/emby/import`, { emby_user_ids })
   }
 
+  /** The Emby accounts this member can be linked to, and who stands in the way. */
+  async function fetchEmbyAccounts(id) {
+    return await apiGet(`${BASE}/emby/accounts${buildQuery({ profile_id: id })}`)
+  }
+
+  /**
+   * Each link is ``{ profile_id, emby_user_id }``. ``takenFrom``: the members in service, by
+   * profile id, the administrator agreed to take theirs from.
+   */
+  async function linkEmbyAccounts(links, takenFrom = []) {
+    return await apiPost(`${BASE}/emby/links`, { links, taken_from: takenFrom })
+  }
+
   async function createLocalUser(payload) {
     return await apiPost(`${BASE}/local`, payload)
   }
@@ -201,6 +214,8 @@ export function usePortalAdminUsers() {
     fetchEmbyUnimported,
     syncEmbyIds,
     importEmbySelected,
+    fetchEmbyAccounts,
+    linkEmbyAccounts,
     createLocalUser,
   }
 }

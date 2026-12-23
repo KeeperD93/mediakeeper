@@ -14,7 +14,14 @@ from models.user import User
 EMBY = {"source": "emby", "url": "http://emby.test", "api_key": "key"}
 WRONG = "Wrong-Synthetic-1!"
 ADMIN_PASSWORD = "TestPassword123!"
-ACCEPTED = httpx.Response(200, json={"User": {"Id": "emby-id-a"}})
+
+
+def accepted(name="member-a", emby_id="emby-id-a") -> httpx.Response:
+    """The password is right: the answer names whose it is."""
+    return httpx.Response(200, json={"User": {"Id": emby_id, "Name": name}})
+
+
+ACCEPTED = accepted()
 
 
 @contextmanager
@@ -28,7 +35,8 @@ def media_server(answer=None, *, raises=None, source=EMBY):
 
 
 async def add_member(
-    db_session, name="member-a", *, emby_id=None, active=True, account_active=True, switched_off=False, **profile,
+    db_session, name="member-a", *, emby_id=None, active=True, account_active=True, switched_off=False,
+    role="viewer", **profile,
 ) -> User:
     """``switched_off``: an admin or the expiry disabled it, which stamps this date.
     Inactive without it, the account has never been let in."""
@@ -37,7 +45,7 @@ async def add_member(
     db_session.add(user)
     await db_session.commit()
     db_session.add(UserProfile(
-        user_id=user.id, display_name=name, role="viewer", account_active=account_active, emby_user_id=emby_id,
+        user_id=user.id, display_name=name, role=role, account_active=account_active, emby_user_id=emby_id,
         tokens_invalidated_at=datetime.now(timezone.utc) if switched_off else None, **profile,
     ))
     await db_session.commit()

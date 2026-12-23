@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_PASSWORD_CHANGED
 from constants.security import UNKNOWN_CLIENT_IP
+from core.account_names import fold_account_name
 from core.database import get_db
 from core.proxy import get_client_ip
 from core.rate_limit import admin_user_or_ip_key, limiter
@@ -70,8 +71,8 @@ async def change_password(
 ):
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
-    # Lower-cased like the sign-in routes, so blocks and attempts carry one form of the name.
-    tracking_username = current_user.username.lower()
+    # As the sign-in routes do, so blocks and attempts carry one form of the name.
+    tracking_username = fold_account_name(current_user.username)
     await ensure_not_blocked(db, client_ip, tracking_username, PASSWORD_CHANGE_SCOPE)
 
     if req.new_password != req.confirm_password:
