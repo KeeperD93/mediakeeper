@@ -35,7 +35,7 @@ class LibraryTitle(Base):
     released_at         = Column(DateTime(timezone=True), nullable=True)
     # When it came here. For what a library holds when it is first read, that is the day the media
     # server says it was added, if it says one. A file replaced keeps the day of an episode, not of
-    # a film: nothing asks how long a film has been there, only whether its library still grows.
+    # a film: nothing asks how long a film has been there.
     arrived_at          = Column(DateTime(timezone=True), nullable=True)
     # Complete readings of the library in a row that did not show it: 0 while it is there.
     missed_readings     = Column(Integer, nullable=False, default=0)

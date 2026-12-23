@@ -16,7 +16,7 @@ from tests._postgres_database import needs_postgres
 
 REVISION = "100_what_each_library_holds"
 PREVIOUS = "099_a_sign_in_can_be_closed_for_good"
-ADDED = {"listed_at", "complete_readings"}
+ADDED = {"listed_at", "complete_readings", "quiet_readings"}
 
 
 @pytest.fixture(params=["sqlite", pytest.param("postgresql", marks=needs_postgres)])
@@ -69,9 +69,9 @@ def test_a_library_already_there_is_told_from_a_new_one(alembic_db):
     run(lambda conn: conn.execute(sa.insert(LibraryCache).values(lib_id="2", name="Series")))
 
     readings = run(lambda conn: conn.execute(sa.select(
-        LibraryCache.name, LibraryCache.count_movies, LibraryCache.complete_readings, LibraryCache.listed_at,
+        LibraryCache.name, LibraryCache.count_movies, LibraryCache.complete_readings, LibraryCache.quiet_readings, LibraryCache.listed_at,
     ).order_by(LibraryCache.name)).all())
-    assert [tuple(row) for row in readings] == [("Films", 600, None, None), ("Series", 0, 0, None)]
+    assert [tuple(row) for row in readings] == [("Films", 600, None, 0, None), ("Series", 0, 0, 0, None)]
 
 
 def test_a_title_is_listed_once_in_a_library_but_for_those_whose_id_was_given_away(alembic_db):

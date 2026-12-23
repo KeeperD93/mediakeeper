@@ -109,7 +109,9 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     for some in batched(changed, _AT_ONCE, strict=False):
         await _write(db, library, some)
 
-    if listing.complete and reading.counts_after(library.listed_at):
+    counts = listing.complete and reading.counts_after(library.listed_at)
+    library.quiet_readings = 0 if new else library.quiet_readings + int(counts)
+    if counts:
         await _on_rows(db, missed, _MISS)
         library.complete_readings += 1
         library.listed_at = reading.now

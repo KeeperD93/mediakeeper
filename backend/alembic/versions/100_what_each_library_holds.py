@@ -7,7 +7,8 @@ over the libraries keeps it, from the answers it already gets.
 A library is judged once its titles have been read completely for seven days, as the media server
 can take days to read a new one. ``complete_readings`` counts those readings from 0. It is left
 empty on the libraries already here: that is what tells the first reading that they are no
-newcomers, and that the counts of before can prove nothing is missing.
+newcomers, and that the counts of before can prove nothing is missing. ``quiet_readings`` counts
+the last ones that brought no title: a library that still fills up cannot be judged either.
 
 No backfill: only the media server knows the titles, and a migration cannot depend on it.
 
@@ -32,6 +33,7 @@ def _new_columns() -> list[sa.Column]:
     return [
         sa.Column("listed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("complete_readings", sa.Integer(), nullable=True),
+        sa.Column("quiet_readings", sa.Integer(), nullable=False, server_default="0"),
     ]
 
 
