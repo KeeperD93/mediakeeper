@@ -15,7 +15,12 @@ from services.portal.maintenance import update_maintenance_settings
 from services.security import create_block, record_failure, release_block
 from tests._chat_ws_helpers import update_profile
 from tests._session_tokens import session_token
-from tests._signin_media_server_helpers import accepted, add_member, media_server, sign_in
+from tests._signin_media_server_helpers import (
+    accepted,
+    add_member,
+    media_server,
+    sign_in,
+)
 from tests.test_notification_locks import ACCOUNT, locks_taken
 
 ADMIN_ME, PORTAL_ME, PAGE, PICTURE = (
