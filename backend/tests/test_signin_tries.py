@@ -15,6 +15,7 @@ from models.portal.profile import UserProfile
 from models.security import SecurityAttempt, SecurityBlock
 from models.user import User
 from services.security import create_block
+from tests._session_tokens import session_claims
 
 RIGHT = "Right-Synthetic-1!"
 WRONG = "Wrong-Synthetic-1!"
@@ -31,7 +32,7 @@ def members(make_user, db_session):
         profile = (await db_session.execute(
             select(UserProfile).where(UserProfile.user_id == user.id)
         )).scalar_one()
-        sessions[name] = {"token": f"rq-{name}", "user": user, "profile": profile}
+        sessions[name] = {"session": session_claims(name, "portal"), "user": user, "profile": profile}
 
     async def _emby(db, username, password):
         return sessions.get(username.lower()) if password == RIGHT else None
@@ -150,7 +151,7 @@ async def test_an_emby_success_neither_counts_nor_clears_the_admin_misses(client
     profile = (await db_session.execute(
         select(UserProfile).where(UserProfile.user_id == admin_user.id)
     )).scalar_one()
-    emby_session = {"token": "rq-admin", "user": admin_user, "profile": profile}
+    emby_session = {"session": session_claims("admin", "portal"), "user": admin_user, "profile": profile}
 
     async def _emby(db, username, password):
         return emby_session if password == RIGHT else None

@@ -2,7 +2,7 @@ import os
 import bcrypt
 import jwt
 from pathlib import Path
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from functools import lru_cache
 
 from core.datetimes import assume_utc
@@ -46,6 +46,11 @@ MAX_BCRYPT_PASSWORD_BYTES = 72
 # Server-issued tokens stay under ~1 KB and browsers cap a cookie at ~4 KB:
 # anything longer is forged, refused before PyJWT spends CPU parsing it.
 MAX_TOKEN_LENGTH = 4096
+
+# The versions before this one refuse a token that names an audience: gone back to, they ask
+# everyone to sign in instead of honouring sessions they cannot close.
+TOKEN_AUDIENCE = "mediakeeper-session-2"  # noqa: S105 -- names the format, never a credential
+_SESSION_CLAIMS = ["sub", "scope", "uid", "sid", "iat", "exp", "aud"]
 
 
 class PasswordTooLongError(ValueError):
@@ -203,28 +208,26 @@ def get_cookie_samesite(request) -> str:
     return "lax"
 
 
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """Create a signed JWT with expiration and issue date (iat)."""
-    to_encode = data.copy()
-    now = datetime.now(timezone.utc)
-    expire = now + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
-    # iat keeps its fraction (RFC 7519 allows it): a token renewed in the same
-    # second as a revocation must still fall before the pivot.
-    to_encode.update({"exp": expire, "iat": now.timestamp()})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+def sign_token(claims: dict) -> str:
+    """Sign the claims of a session, as ``services.auth_sessions`` fills them in."""
+    return jwt.encode({**claims, "aud": TOKEN_AUDIENCE}, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> dict | None:
-    """Decode and verify a JWT. Return None if invalid, expired or oversized."""
+def decode_access_token(token: str, *, whatever_its_dates: bool = False) -> dict | None:
+    """The claims of a token this server signed. None if it is invalid, expired or oversized,
+    or lacks one of the claims every session carries.
+
+    ``whatever_its_dates``: to close a session only, one that expired here may live on elsewhere."""
     if len(token) > MAX_TOKEN_LENGTH:
         return None
+    check_dates = not whatever_its_dates
     try:
         return jwt.decode(
             token,
             SECRET_KEY,
             algorithms=[ALGORITHM],
-            # Every token MediaKeeper mints carries these claims: refuse one that lacks any.
-            options={"require": ["exp", "iat", "sub"]},
+            audience=TOKEN_AUDIENCE,
+            options={"require": _SESSION_CLAIMS, "verify_exp": check_dates, "verify_iat": check_dates},
         )
     except jwt.PyJWTError:
         return None

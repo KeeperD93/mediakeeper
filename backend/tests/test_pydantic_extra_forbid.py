@@ -7,14 +7,14 @@ extra key on top of an otherwise valid payload and asserts a 422 with the
 from unittest.mock import patch
 
 import pytest
+from tests._session_tokens import session_token
 
-from core.security import create_access_token
 
 
 def _auth_admin(client, admin_user):
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 

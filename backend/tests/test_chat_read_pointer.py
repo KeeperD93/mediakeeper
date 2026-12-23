@@ -11,10 +11,10 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from core.security import create_access_token
 from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.profile import UserProfile
 from services.portal import chat as chat_svc
+from tests._session_tokens import session_token
 
 
 async def _lounge(db_session, make_user, count: int) -> tuple[int, int, int, list[int]]:
@@ -89,7 +89,7 @@ async def test_mark_read_route_marks_up_to_the_displayed_message(client, db_sess
         .execution_options(synchronize_session="fetch")
     )
     await db_session.commit()
-    client.cookies.set("rq_token", create_access_token({"sub": "reader_a", "scope": "portal"}))
+    client.cookies.set("rq_token", session_token("reader_a", "portal"))
 
     assert (await client.post("/api/portal/chat/mark-read", json={"up_to": ids[0]})).status_code == 200
     assert await _unread(db_session, reader_id) == 2

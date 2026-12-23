@@ -7,15 +7,15 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import create_access_token
 from services.stats_import._activity import _parse_date
+from tests._session_tokens import session_token
 
 _LEAK_MARKER = "/secret/path"
 
 
 @pytest.mark.asyncio
 async def test_jellystats_import_rejects_non_json(client, admin_user):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     resp = await client.post(
         "/api/stats/import/jellystats",
@@ -28,7 +28,7 @@ async def test_jellystats_import_rejects_non_json(client, admin_user):
 
 @pytest.mark.asyncio
 async def test_jellystats_import_reads_valid_json(client, admin_user):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     with patch(
         "api.stats._import.import_jellystats_backup",
@@ -45,7 +45,7 @@ async def test_jellystats_import_reads_valid_json(client, admin_user):
 
 @pytest.mark.asyncio
 async def test_jellystats_import_stops_when_file_is_too_large(client, admin_user, monkeypatch):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
     monkeypatch.setattr("api.stats._import._MAX_IMPORT_SIZE", 8)
 
     resp = await client.post(
@@ -60,7 +60,7 @@ async def test_jellystats_import_stops_when_file_is_too_large(client, admin_user
 @pytest.mark.asyncio
 async def test_jellystats_import_invalid_json_returns_short_code(client, admin_user):
     """Payload that passes the size gate but is not valid JSON must surface `import_invalid_json`."""
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     resp = await client.post(
         "/api/stats/import/jellystats",
@@ -75,7 +75,7 @@ async def test_jellystats_import_invalid_json_returns_short_code(client, admin_u
 async def test_jellystats_import_backup_failure_returns_short_code(client, admin_user):
     """When import_jellystats_backup raises, the route must surface `import_failed`
     with no fragment of the exception message leaking in the response."""
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     with patch(
         "api.stats._import.import_jellystats_backup",

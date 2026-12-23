@@ -4,7 +4,7 @@ import pytest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from api.changelog import APP_VERSION
-from core.security import create_access_token
+from tests._session_tokens import session_token
 
 # Default backoffice allowlist is {"admin"}, so this username passes
 # is_backoffice_admin without touching MK_ADMIN_USERS.
@@ -15,7 +15,7 @@ class _FakeAsyncSessionContext:
     def __init__(self, admin_user=None):
         # Same mock backs the Setting probe (result ignored) and the admin
         # lookup of the full-health auth gate.
-        result = SimpleNamespace(scalar_one_or_none=lambda: admin_user)
+        result = SimpleNamespace(one_or_none=lambda: admin_user and (admin_user, False))
         self._session = SimpleNamespace(execute=AsyncMock(return_value=result))
 
     async def __aenter__(self):
@@ -48,7 +48,7 @@ async def test_health_contains_version(client):
 async def test_health_full_checks_configured_media_source(client):
     """GET /api/health?full=1 should probe the configured media source
     when called by an authenticated admin."""
-    client.cookies.set("mk_token", create_access_token({"sub": "admin", "scope": "admin"}))
+    client.cookies.set("mk_token", session_token("admin", "admin"))
     fake_client = SimpleNamespace(
         get=AsyncMock(return_value=SimpleNamespace(is_success=True, status_code=200)),
     )
@@ -74,7 +74,7 @@ async def test_health_full_checks_configured_media_source(client):
 @pytest.mark.asyncio
 async def test_health_full_returns_503_when_configured_media_source_is_down(client):
     """GET /api/health?full=1 should surface media source outages."""
-    client.cookies.set("mk_token", create_access_token({"sub": "admin", "scope": "admin"}))
+    client.cookies.set("mk_token", session_token("admin", "admin"))
     fake_client = SimpleNamespace(
         get=AsyncMock(return_value=SimpleNamespace(is_success=False, status_code=503)),
     )
@@ -127,14 +127,14 @@ def _fake_request(token=None):
 
 
 def _fake_db(user):
-    result = SimpleNamespace(scalar_one_or_none=lambda: user)
+    result = SimpleNamespace(one_or_none=lambda: user and (user, False))
     return SimpleNamespace(execute=AsyncMock(return_value=result))
 
 
 @pytest.mark.asyncio
 async def test_resolve_valid_admin_session_returns_active_admin():
     from api.auth import resolve_valid_admin_session
-    token = create_access_token({"sub": "admin", "scope": "admin"})
+    token = session_token("admin", "admin")
     user = await resolve_valid_admin_session(_fake_request(token), _fake_db(_FAKE_ADMIN))
     assert user is _FAKE_ADMIN
 
@@ -148,14 +148,14 @@ async def test_resolve_valid_admin_session_rejects_missing_cookie():
 @pytest.mark.asyncio
 async def test_resolve_valid_admin_session_rejects_non_admin_scope():
     from api.auth import resolve_valid_admin_session
-    token = create_access_token({"sub": "admin", "scope": "portal"})
+    token = session_token("admin", "portal")
     assert await resolve_valid_admin_session(_fake_request(token), _fake_db(_FAKE_ADMIN)) is None
 
 
 @pytest.mark.asyncio
 async def test_resolve_valid_admin_session_rejects_inactive_user():
     from api.auth import resolve_valid_admin_session
-    token = create_access_token({"sub": "admin", "scope": "admin"})
+    token = session_token("admin", "admin")
     inactive = SimpleNamespace(username="admin", is_active=False, tokens_invalidated_at=None)
     assert await resolve_valid_admin_session(_fake_request(token), _fake_db(inactive)) is None
 
@@ -164,7 +164,7 @@ async def test_resolve_valid_admin_session_rejects_inactive_user():
 async def test_resolve_valid_admin_session_rejects_non_backoffice_user():
     from api.auth import resolve_valid_admin_session
     # "bob" is not in the default backoffice allowlist {"admin"}.
-    token = create_access_token({"sub": "bob", "scope": "admin"})
+    token = session_token("bob", "admin")
     user = SimpleNamespace(username="bob", is_active=True, tokens_invalidated_at=None)
     assert await resolve_valid_admin_session(_fake_request(token), _fake_db(user)) is None
 
@@ -174,7 +174,7 @@ async def test_resolve_valid_admin_session_rejects_revoked_session():
     from datetime import datetime, timezone
     from api.auth import resolve_valid_admin_session
     # A force-logout pivot in the future invalidates a token issued now.
-    token = create_access_token({"sub": "admin", "scope": "admin"})
+    token = session_token("admin", "admin")
     revoked = SimpleNamespace(
         username="admin", is_active=True,
         tokens_invalidated_at=datetime(2999, 1, 1, tzinfo=timezone.utc),
@@ -188,7 +188,7 @@ async def test_resolve_valid_admin_session_ignores_must_change_password():
     # The soft helper deliberately omits get_current_user's must-change-password
     # gate so the bootstrap admin reaches the wizard with the seed password
     # pending. A regression re-adding that gate must fail this test.
-    token = create_access_token({"sub": "admin", "scope": "admin"})
+    token = session_token("admin", "admin")
     pending = SimpleNamespace(
         username="admin", is_active=True, tokens_invalidated_at=None,
         must_change_password=True,
@@ -206,7 +206,7 @@ async def test_resolve_valid_admin_session_rejects_malformed_token():
 @pytest.mark.asyncio
 async def test_resolve_valid_admin_session_rejects_token_without_sub():
     from api.auth import resolve_valid_admin_session
-    token = create_access_token({"scope": "admin"})  # no sub claim
+    token = session_token("admin", "admin", without="sub")
     assert await resolve_valid_admin_session(_fake_request(token), _fake_db(_FAKE_ADMIN)) is None
 
 
@@ -214,5 +214,5 @@ async def test_resolve_valid_admin_session_rejects_token_without_sub():
 async def test_resolve_valid_admin_session_rejects_unknown_user():
     from api.auth import resolve_valid_admin_session
     # Valid admin token whose sub maps to no DB row (deleted/renamed account).
-    token = create_access_token({"sub": "ghost", "scope": "admin"})
+    token = session_token("ghost", "admin")
     assert await resolve_valid_admin_session(_fake_request(token), _fake_db(None)) is None

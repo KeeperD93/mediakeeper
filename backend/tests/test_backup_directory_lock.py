@@ -5,14 +5,14 @@ must return a dedicated, actionable code instead of a generic 400 — so the UI
 can explain the lock rather than implying the submitted path is malformed.
 """
 import pytest
+from tests._session_tokens import session_token
 
-from core.security import create_access_token
 
 
 def _auth_admin(client, admin_user):
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 

@@ -1,18 +1,15 @@
-"""Portal session: the signed-in member (/me) and sign-out (/logout).
+"""Portal session: the signed-in member (/me).
 
-Signing in goes through /api/auth/portal-login.
+Signing in goes through /api/auth/portal-login, signing out through /api/auth/logout.
 """
 import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
-from core.security import decode_access_token
-from api.auth import PORTAL_COOKIE_NAME
 from api.auth._csrf import ensure_csrf_cookie
 from api.portal.deps import get_current_profile
 from models.user import User
@@ -147,41 +144,3 @@ async def _safe_serialize_gdpr(db: AsyncSession, user: User) -> dict:
         "deletion_requested_at": requested.isoformat() if requested else None,
         "pending_deletion_at": pending.isoformat() if pending else None,
     }
-
-
-@router.post("/logout")
-async def portal_logout(
-    request: Request,
-    response: Response,
-    db: AsyncSession = Depends(get_db),
-):
-    """Clear the portal cookie and revoke the server-side session.
-
-    Stamps ``user_profiles.tokens_invalidated_at`` so a leaked ``rq_token``
-    cannot be replayed after the legitimate owner clicked "logout". The
-    handler is intentionally tolerant: a missing or already-revoked
-    cookie still returns 200 so the frontend logout flow stays
-    idempotent.
-    """
-    response.delete_cookie(key=PORTAL_COOKIE_NAME, path="/")
-    token = request.cookies.get(PORTAL_COOKIE_NAME)
-    payload = decode_access_token(token) if token else None
-    username = (payload or {}).get("sub")
-    if username:
-        try:
-            user = (
-                await db.execute(select(User).where(User.username == username))
-            ).scalar_one_or_none()
-            if user:
-                await db.execute(
-                    update(UserProfile)
-                    .where(UserProfile.user_id == user.id)
-                    .values(tokens_invalidated_at=datetime.now(timezone.utc))
-                )
-                await db.commit()
-        except Exception as exc:
-            logger.warning(
-                "[PORTAL_LOGOUT] token revoke failed for user=%s: %s", username, exc,
-            )
-            await db.rollback()
-    return {"ok": True}

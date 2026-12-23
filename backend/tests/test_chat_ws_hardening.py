@@ -22,6 +22,7 @@ from api.portal.chat import (
     is_storable,
 )
 from models.portal.profile import UserProfile
+from tests._session_tokens import session_claims
 
 
 # Sliding-window throttle (pure)
@@ -59,13 +60,13 @@ def _profile(user_id: int, **overrides) -> UserProfile:
 async def test_still_authorized_true_for_active_chatter(db_session, admin_user):
     db_session.add(_profile(admin_user.id))
     await db_session.commit()
-    ok = await _ws_still_authorized(db_session, admin_user.id, datetime.now(timezone.utc))
+    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"))
     assert ok is True
 
 
 @pytest.mark.asyncio
 async def test_still_authorized_false_when_no_profile(db_session, admin_user):
-    ok = await _ws_still_authorized(db_session, admin_user.id, datetime.now(timezone.utc))
+    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"))
     assert ok is False
 
 
@@ -74,7 +75,7 @@ async def test_still_authorized_false_when_no_profile(db_session, admin_user):
 async def test_still_authorized_false_when_flag_revoked(db_session, admin_user, flag):
     db_session.add(_profile(admin_user.id, **{flag: False}))
     await db_session.commit()
-    ok = await _ws_still_authorized(db_session, admin_user.id, datetime.now(timezone.utc))
+    ok = await _ws_still_authorized(db_session, session_claims("admin", "portal"))
     assert ok is False
 
 
@@ -84,10 +85,11 @@ async def test_still_authorized_honours_token_revocation_pivot(db_session, admin
     db_session.add(_profile(admin_user.id, tokens_invalidated_at=pivot))
     await db_session.commit()
     # token issued before the pivot → revoked
-    stale = await _ws_still_authorized(db_session, admin_user.id, pivot - timedelta(minutes=5))
+    before, after = ((pivot + timedelta(minutes=shift)).timestamp() for shift in (-5, 5))
+    stale = await _ws_still_authorized(db_session, session_claims("admin", "portal", iat=before))
     assert stale is False
     # token issued after the pivot → still valid
-    fresh = await _ws_still_authorized(db_session, admin_user.id, pivot + timedelta(minutes=5))
+    fresh = await _ws_still_authorized(db_session, session_claims("admin", "portal", iat=after))
     assert fresh is True
 
 

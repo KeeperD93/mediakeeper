@@ -3,9 +3,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password
+from core.security import (
+    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    decode_access_token,
+    hash_password,
+)
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_claims
 
 
 @pytest.mark.asyncio
@@ -124,7 +129,7 @@ async def test_portal_login_emby_user_redirects_to_portal(client, db_session):
     with patch(
         "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-test-token",
+            "session": session_claims(user.username, "portal", sid="rq-test-token"),
             "user": user,
             "profile": profile,
         }),
@@ -141,7 +146,7 @@ async def test_portal_login_emby_user_redirects_to_portal(client, db_session):
     assert resp.json()["scope"] == "portal"
     assert resp.json()["profile"]["display_name"] == "Emby User"
     assert client.cookies.get("mk_token") is None
-    assert client.cookies.get("rq_token") == "rq-test-token"
+    assert decode_access_token(client.cookies["rq_token"])["sid"] == "rq-test-token"
 
 
 @pytest.mark.asyncio
@@ -172,7 +177,7 @@ async def test_portal_login_emby_user_sets_csrf_cookie(raw_client, db_session):
     with patch(
         "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-csrf-token",
+            "session": session_claims(user.username, "portal", sid="rq-csrf-token"),
             "user": user,
             "profile": profile,
         }),
@@ -187,7 +192,7 @@ async def test_portal_login_emby_user_sets_csrf_cookie(raw_client, db_session):
 
     assert resp.status_code == 200
     assert resp.json()["scope"] == "portal"
-    assert raw_client.cookies.get("rq_token") == "rq-csrf-token"
+    assert decode_access_token(raw_client.cookies["rq_token"])["sid"] == "rq-csrf-token"
     assert raw_client.cookies.get("mk_csrf")
 
 
@@ -217,7 +222,7 @@ async def test_portal_login_admin_allowlisted_user_can_fallback_to_emby(client, 
     with patch(
         "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-admin-emby-token",
+            "session": session_claims(user.username, "portal", sid="rq-admin-emby-token"),
             "user": user,
             "profile": profile,
         }),
@@ -233,7 +238,7 @@ async def test_portal_login_admin_allowlisted_user_can_fallback_to_emby(client, 
     assert resp.status_code == 200
     assert resp.json()["scope"] == "portal"
     assert client.cookies.get("mk_token") is None
-    assert client.cookies.get("rq_token") == "rq-admin-emby-token"
+    assert decode_access_token(client.cookies["rq_token"])["sid"] == "rq-admin-emby-token"
 
 
 @pytest.mark.asyncio
@@ -262,7 +267,7 @@ async def test_portal_login_emby_user_tolerates_post_login_service_failures(clie
     with patch(
         "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-safe-token",
+            "session": session_claims(user.username, "portal", sid="rq-safe-token"),
             "user": user,
             "profile": profile,
         }),
@@ -282,7 +287,7 @@ async def test_portal_login_emby_user_tolerates_post_login_service_failures(clie
     assert resp.json()["scope"] == "portal"
     assert resp.json()["unread_news_count"] == 0
     assert resp.json()["ui"]["show_requests_tab"] is True
-    assert client.cookies.get("rq_token") == "rq-safe-token"
+    assert decode_access_token(client.cookies["rq_token"])["sid"] == "rq-safe-token"
 
 
 @pytest.mark.asyncio
@@ -315,7 +320,7 @@ async def test_portal_login_emby_user_survives_xp_rollback(client, db_session):
     with patch(
         "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-xp-token",
+            "session": session_claims(user.username, "portal", sid="rq-xp-token"),
             "user": user,
             "profile": profile,
         }),
@@ -335,7 +340,7 @@ async def test_portal_login_emby_user_survives_xp_rollback(client, db_session):
     assert resp.json()["scope"] == "portal"
     assert resp.json()["username"] == "emby-xp-user"
     assert resp.json()["profile"]["display_name"] == "XP User"
-    assert client.cookies.get("rq_token") == "rq-xp-token"
+    assert decode_access_token(client.cookies["rq_token"])["sid"] == "rq-xp-token"
 
 
 @pytest.mark.asyncio
@@ -378,7 +383,7 @@ async def test_portal_login_refuses_member_during_maintenance(client, db_session
 
     with patch(
         "api.auth._media_server.authenticate_emby_user",
-        new=AsyncMock(return_value={"token": "rq-x", "user": user, "profile": None}),
+        new=AsyncMock(return_value={"session": session_claims(user.username, "portal", sid="rq-x"), "user": user, "profile": None}),
     ):
         resp = await client.post("/api/auth/portal-login", json={
             "username": "emby-maint-user",

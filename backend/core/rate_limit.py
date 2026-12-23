@@ -139,17 +139,29 @@ class GeneralRateLimitMiddleware(BaseHTTPMiddleware):
     async def _call_with_own_limit(self, request: Request, call_next, key: tuple[str, str]) -> Response:
         """A route's own limit only runs once the call is accepted. One refused before
         it (no session, a body that does not fit) counts against the general limit, for
-        whoever the route counts: a stranger never uses up the calls of a member."""
+        whoever the route counts: a stranger never uses up the calls of a member. One whose
+        cookie names a member and opens nothing any more is a stranger too, known once
+        answered: it counts for the address, without holding back who is signed in there."""
         if not limiter.limiter.test(_GENERAL_LIMIT.limit, *key):
-            logger.warning("[RATE-LIMIT] %s: too many refused calls to %s", *key)
-            request.state.view_rate_limit = (_GENERAL_LIMIT.limit, key)
-            return rate_limit_exceeded_handler(request, RateLimitExceeded(_GENERAL_LIMIT))
+            return self._too_many(request, key)
         try:
-            return await call_next(request)
-        finally:
-            # slowapi sets it as soon as it looks at a limit.
-            if not hasattr(request.state, "view_rate_limit"):
-                limiter.limiter.hit(_GENERAL_LIMIT.limit, *key)
+            answer = await call_next(request)
+        except Exception:
+            limiter.limiter.hit(_GENERAL_LIMIT.limit, *key)
+            raise
+        # slowapi sets it as soon as it looks at a limit: the handler ran.
+        if hasattr(request.state, "view_rate_limit"):
+            return answer
+        counted, name = key
+        if answer.status_code == 401 and counted.startswith("user:"):
+            key = (f"ip:{ip_key(request)}", name)
+        return answer if limiter.limiter.hit(_GENERAL_LIMIT.limit, *key) else self._too_many(request, key)
+
+    @staticmethod
+    def _too_many(request: Request, key: tuple[str, str]) -> Response:
+        logger.warning("[RATE-LIMIT] %s: too many refused calls to %s", *key)
+        request.state.view_rate_limit = (_GENERAL_LIMIT.limit, key)
+        return rate_limit_exceeded_handler(request, RateLimitExceeded(_GENERAL_LIMIT))
 
 
 def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> Response:

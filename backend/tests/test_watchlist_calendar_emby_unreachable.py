@@ -16,11 +16,11 @@ import pytest
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
 from constants.watchlist import CALENDAR_KEY_PREFIX
-from core.security import create_access_token
 from services.settings import get_watchlist_data
 from services.watchlist_scanner import _state
 from services.watchlist_scanner._emby import EmbyUnavailable, get_series_libraries
 from services.watchlist_scanner.calendar import get_calendar, refresh_calendar_month
+from tests._session_tokens import session_token
 
 _EMBY_CONFIG = ("http://emby.test", "secret")
 _MONTH = (2026, 5)
@@ -122,7 +122,7 @@ def _csrf_headers(client):
 
 async def _admin_client(raw_client, admin_user):
     raw_client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     await raw_client.get("/api/auth/me")
     return raw_client

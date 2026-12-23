@@ -1,48 +1,38 @@
-"""JWT cookie helpers for the admin backoffice and portal."""
-from fastapi import Request, Response
+"""The session cookies of the backoffice and of the portal."""
+import time
 
-from constants.auth import COOKIE_NAME, PORTAL_COOKIE_NAME
+from fastapi import Request, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_COOKIE_NAME, PORTAL_SCOPE
 from core.security import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
     get_cookie_samesite,
     should_use_secure_cookies,
+    sign_token,
 )
+from services.auth_sessions import close_sessions
 
-# Keep the cookie alive exactly as long as the token it carries.
-# If the operator raises JWT_EXPIRE_MINUTES, the cookie follows; without
-# this, the cookie would silently expire before the token and force a
-# reconnect even though the JWT is still valid.
-_COOKIE_MAX_AGE_SECONDS = ACCESS_TOKEN_EXPIRE_MINUTES * 60
+_COOKIE_OF = {ADMIN_SCOPE: COOKIE_NAME, PORTAL_SCOPE: PORTAL_COOKIE_NAME}
 
 
-def _set_jwt_cookie(response: Response, token: str, request: Request):
-    """Place the JWT in a secure httpOnly cookie."""
-    secure_cookie = should_use_secure_cookies(request)
+def set_session_cookie(request: Request, response: Response, session: dict, scope: str) -> None:
+    """Give the browser this session on one side. The cookie ends with its token."""
     response.set_cookie(
-        key=COOKIE_NAME,
-        value=token,
+        key=_COOKIE_OF[scope],
+        value=sign_token({**session, "scope": scope}),
         httponly=True,
-        secure=secure_cookie,
+        secure=should_use_secure_cookies(request),
         samesite=get_cookie_samesite(request),
         path="/",
-        max_age=_COOKIE_MAX_AGE_SECONDS,
+        max_age=max(0, session["exp"] - int(time.time())),
     )
 
 
-def _clear_jwt_cookie(response: Response):
-    """Clear the admin JWT cookie."""
-    response.delete_cookie(key=COOKIE_NAME, path="/")
+def clear_session_cookie(response: Response, scope: str) -> None:
+    response.delete_cookie(key=_COOKIE_OF[scope], path="/")
 
 
-def _set_portal_jwt_cookie(response: Response, token: str, request: Request):
-    """Place the portal JWT in a secure httpOnly cookie."""
-    secure_cookie = should_use_secure_cookies(request)
-    response.set_cookie(
-        key=PORTAL_COOKIE_NAME,
-        value=token,
-        httponly=True,
-        secure=secure_cookie,
-        samesite=get_cookie_samesite(request),
-        path="/",
-        max_age=_COOKIE_MAX_AGE_SECONDS,
-    )
+async def close_sessions_of_browser(request: Request, db: AsyncSession) -> None:
+    """Close for good what this browser was signed in to, on both sides, and commit."""
+    await close_sessions(db, *(request.cookies.get(name) for name in _COOKIE_OF.values()))
+    await db.commit()

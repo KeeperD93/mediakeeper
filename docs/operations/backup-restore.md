@@ -402,6 +402,21 @@ their deletion request, the purge erases them again when its delay
 ends. Otherwise no administrator screen schedules a deletion: only
 that person can request it again.
 
+The sign-ins go back to that date too, those signed out since
+included. Once the application is up, have everyone sign in again:
+
+```bash
+docker exec -i mediakeeper psql -U mediakeeper -d mediakeeper_db <<'SQL'
+UPDATE users SET tokens_invalidated_at = now() WHERE is_active;
+UPDATE user_profiles SET tokens_invalidated_at = now()
+FROM users
+WHERE users.id = user_profiles.user_id AND users.is_active AND account_active;
+SQL
+```
+
+It leaves the accounts that are not in service alone, and needs no
+restart.
+
 ---
 
 ## 6. Post-restore validation checklist

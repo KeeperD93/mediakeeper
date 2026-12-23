@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import lock_account, revoke_sessions
 from services.emby.users import set_emby_user_enabled
 from services.portal import daily_digest as dd_svc
 from services.portal.display_name_rules import (
@@ -224,17 +225,17 @@ async def set_account_active(
     # would 401 and they would be locked out of MK with no escape hatch.
     if not active and admin_user_id is not None and admin_user_id == user.id:
         return {"error": ERR_SELF_ACTION_FORBIDDEN}
-    profile.account_active = active
-    user.is_active = active
-    if not active:
+    if active:
+        await lock_account(db, user)
+    else:
         # Stamp the revocation pivot on both scopes so any JWT minted
         # before the deactivation is rejected by the auth deps even if
         # the ``is_active`` / ``account_active`` checks were bypassed.
         # Re-activation deliberately keeps the pivot in place — a fresh
         # login mints a JWT with a newer ``iat`` that beats the stamp.
-        revoked_at = now_utc()
-        profile.tokens_invalidated_at = revoked_at
-        user.tokens_invalidated_at = revoked_at
+        await revoke_sessions(db, user)
+    profile.account_active = active
+    user.is_active = active
     db.add(profile)
     db.add(user)
     await record_audit(

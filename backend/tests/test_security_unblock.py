@@ -19,6 +19,7 @@ from tests._security_unblock_helpers import (
     remaining_blocks,
     still_counting,
 )
+from tests._session_tokens import session_claims
 
 RIGHT = "Right-Synthetic-1!"
 WRONG = "Wrong-Synthetic-1!"
@@ -36,7 +37,7 @@ def member(make_user, db_session):
         profile = (await db_session.execute(
             select(UserProfile).where(UserProfile.user_id == user.id)
         )).scalar_one()
-        sessions["member-a"] = {"token": "rq-member-a", "user": user, "profile": profile}
+        sessions["member-a"] = {"session": session_claims("member-a", "portal"), "user": user, "profile": profile}
 
     async def _emby(db, username, password):
         return sessions.get(username.lower()) if password == RIGHT else None

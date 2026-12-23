@@ -5,13 +5,7 @@ Re-exports kept for ``from api.auth import X`` import-path compatibility.
 """
 from fastapi import APIRouter
 
-from ._cookies import (
-    COOKIE_NAME,
-    PORTAL_COOKIE_NAME,
-    _clear_jwt_cookie,
-    _set_portal_jwt_cookie,
-    _set_jwt_cookie,
-)
+from ._cookies import COOKIE_NAME, PORTAL_COOKIE_NAME
 from ._csrf import (
     CSRF_COOKIE_NAME,
     clear_csrf_cookie,
@@ -32,9 +26,6 @@ __all__ = [
     "COOKIE_NAME",
     "CSRF_COOKIE_NAME",
     "PORTAL_COOKIE_NAME",
-    "_clear_jwt_cookie",
-    "_set_portal_jwt_cookie",
-    "_set_jwt_cookie",
     "clear_csrf_cookie",
     "ensure_portal_admin_profile",
     "ensure_csrf_cookie",

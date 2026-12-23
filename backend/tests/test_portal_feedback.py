@@ -8,12 +8,13 @@ from sqlalchemy import func, select
 
 from api.portal.auth import _serialize_ui_flags
 from api.portal.deps import require_permission
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, create_access_token, hash_password
+from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password
 from models.portal.feedback_report import FeedbackReport
 from models.portal.profile import UserProfile
 from models.user import User
 from services.feedback import create_pending_report, save_feedback_config
 from services.portal.admin_users_constants import PERMISSION_KEYS
+from tests._session_tokens import session_token
 
 _WEBHOOK = "https://discord.com/api/webhooks/123/abcDEF"
 _REPORT = {"title": "x", "description": "y", "platform": "desktop"}
@@ -34,7 +35,7 @@ async def _sign_in_reporter(client, db_session, user):
     ).scalar_one()
     profile.can_report_feedback = True
     await db_session.commit()
-    client.cookies.set("rq_token", create_access_token({"sub": user.username, "scope": "portal"}))
+    client.cookies.set("rq_token", session_token(user.username, "portal"))
 
 
 async def _queued_count(db_session):

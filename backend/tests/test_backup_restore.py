@@ -6,13 +6,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import create_access_token
 from services.backup import restore as restore_module
 from services.backup.restore import (
     ENCRYPTION_KEY_ARCHIVE_NAME,
     BackupRestoreError,
 )
 from services.settings import get_setting, set_setting
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
@@ -188,7 +188,7 @@ async def test_restore_signals_missing_key_with_recovery_hint(
 
 @pytest.mark.asyncio
 async def test_restore_endpoint_returns_error_on_partial_restore(client, admin_user):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     with patch(
         "api.backup._restore._validate_uploaded_backup_archive",
@@ -211,7 +211,7 @@ async def test_restore_endpoint_returns_error_on_partial_restore(client, admin_u
 
 def _as_admin(client, admin_user):
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
 
 

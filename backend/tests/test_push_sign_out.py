@@ -6,11 +6,11 @@ import pytest
 from sqlalchemy import select, update
 
 from constants.auth import COOKIE_NAME, NOT_AUTHENTICATED
-from core.security import create_access_token
 from models.portal.push_subscription import PushSubscription
 from services.portal.push import account_mark, ensure_keys, forget_device
 from services.portal.push._keys import VapidKeys
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 HELD = "/api/portal/push/held"
 LOGOUT = "/api/auth/logout"
@@ -86,7 +86,7 @@ async def test_a_browser_without_notifications_signs_out_all_the_same(client, db
 
 
 @pytest.mark.asyncio
-async def test_a_failing_database_keeps_nobody_signed_in(client, db_session, household, caplog):
+async def test_notifications_that_do_not_stop_keep_nobody_signed_in(client, db_session, household, caplog):
     """The browser lets go by itself: only the mark is lost."""
     _sign_in(client, "alice")
 
@@ -113,10 +113,11 @@ async def test_what_was_left_of_somebody_else_stops_too_and_stays_theirs(
     _sign_in(client, "alice")
     alice = await _mark(client)
     _sign_in(client, "bob")
+    bob = await _mark(client)
 
     released = (await client.post(LOGOUT, json=BROWSER)).json()["mark"]
 
-    assert released == alice != await _mark(client)
+    assert released == alice != bob
     assert BROWSER["endpoint"] not in await _addresses(db_session)
 
 
@@ -161,7 +162,7 @@ async def test_a_visitor_learns_and_stops_nothing(client, db_session, household,
 
 @pytest.mark.asyncio
 async def test_a_session_of_the_backoffice_alone_stops_them_too(client, admin_user, db_session, household):
-    client.cookies.set(COOKIE_NAME, create_access_token({"sub": "admin", "scope": "admin"}))
+    client.cookies.set(COOKIE_NAME, session_token("admin", "admin"))
 
     assert (await client.post(LOGOUT, json=BROWSER)).json()["mark"]
     assert BROWSER["endpoint"] not in await _addresses(db_session)

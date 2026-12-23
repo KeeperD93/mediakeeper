@@ -8,19 +8,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user, resolve_valid_admin_session
-from constants.auth import NOT_AUTHENTICATED, TOKEN_INVALID
+from constants.auth import (
+    ADMIN_SCOPE,
+    COOKIE_NAME,
+    NOT_AUTHENTICATED,
+    PORTAL_COOKIE_NAME,
+    PORTAL_SCOPE,
+)
 from core.encryption import get_persistent_fernet_key
 from core.http_client import get_internal_client
 from core.rate_limit import ip_key, limiter
 from core.database import engine, get_db
-from core.security import (
-    decode_access_token,
-    is_backoffice_admin,
-    is_token_valid_for_revocation_pivot,
-)
 from models.settings import Setting
 from models.user import User
-from models.portal.profile import UserProfile
+from services.auth_sessions import (
+    load_admin_session,
+    load_portal_session,
+    read_session,
+)
 from services.emby import (
     get_activity_logs,
     get_alerts,
@@ -40,40 +45,6 @@ router = APIRouter()
 # detect the rebuild and force a fresh login (the JWT may be invalidated by
 # session rotation or a Fernet key rotation at boot).
 BOOT_ID = uuid.uuid4().hex
-
-
-async def _admin_session_valid(username: str, iat: float | None, db: AsyncSession) -> bool:
-    """True iff ``username`` still maps to an active backoffice admin whose
-    session predates any force-logout pivot. Mirrors get_current_user's live
-    checks (minus its must-change-password UX gate)."""
-    user = (
-        await db.execute(select(User).where(User.username == username))
-    ).scalar_one_or_none()
-    return bool(
-        user
-        and user.is_active
-        and is_backoffice_admin(user.username)
-        and is_token_valid_for_revocation_pivot(iat, user.tokens_invalidated_at)
-    )
-
-
-async def _portal_session_valid(username: str, iat: float | None, db: AsyncSession) -> bool:
-    """True iff ``username`` maps to an active portal profile whose session
-    predates any force-logout pivot. Mirrors get_current_profile's checks
-    (minus its must-change-password gate, like the admin check)."""
-    user = (
-        await db.execute(select(User).where(User.username == username))
-    ).scalar_one_or_none()
-    if not user or not user.is_active:
-        return False
-    profile = (
-        await db.execute(select(UserProfile).where(UserProfile.user_id == user.id))
-    ).scalar_one_or_none()
-    return bool(
-        profile
-        and profile.account_active
-        and is_token_valid_for_revocation_pivot(iat, profile.tokens_invalidated_at)
-    )
 
 
 async def _is_health_full_authorized(request: Request, db: AsyncSession) -> bool:
@@ -226,37 +197,25 @@ async def emby_refresh(
     return await refresh_library(db)
 
 
-async def _authenticate_media_proxy_request(request: Request, db: AsyncSession) -> str:
+async def _authenticate_media_proxy_request(request: Request, db: AsyncSession) -> None:
     """
     Validate the JWT on image proxy routes against the live account state.
 
     Accepts both the admin and the portal cookies because posters and avatars
-    are consumed by both surfaces; each token must carry an explicit ``scope``
-    claim. The backing account is checked for deactivation and force-logout
-    (revocation pivot) so a revoked session stops loading images immediately
-    instead of riding the JWT to its natural expiry.
+    are consumed by both surfaces, and the first of the two that still opens
+    something: one that is over must not hide the other. A temporary password
+    does not hold the images back.
     """
-    from api.auth import COOKIE_NAME, PORTAL_COOKIE_NAME
-
-    jwt_token = request.cookies.get(COOKIE_NAME) or request.cookies.get(PORTAL_COOKIE_NAME)
-    payload = decode_access_token(jwt_token) if jwt_token else None
-    scope = payload.get("scope") if payload else None
-    if scope not in ("admin", "portal"):
-        raise HTTPException(status_code=401, detail=NOT_AUTHENTICATED)
-
-    username = payload.get("sub")
-    if not username:
-        raise HTTPException(status_code=401, detail=TOKEN_INVALID)
-
-    iat = payload.get("iat")
-    valid = (
-        await _admin_session_valid(username, iat, db)
-        if scope == "admin"
-        else await _portal_session_valid(username, iat, db)
-    )
-    if not valid:
-        raise HTTPException(status_code=401, detail=NOT_AUTHENTICATED)
-    return username
+    for name, scope, load in (
+        (COOKIE_NAME, ADMIN_SCOPE, load_admin_session),
+        (PORTAL_COOKIE_NAME, PORTAL_SCOPE, load_portal_session),
+    ):
+        try:
+            await load(db, read_session(request.cookies.get(name), scope))
+            return
+        except HTTPException:
+            continue
+    raise HTTPException(status_code=401, detail=NOT_AUTHENTICATED)
 
 
 @router.get("/api/emby/image/{item_id}")

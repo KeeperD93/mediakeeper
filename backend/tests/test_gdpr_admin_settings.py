@@ -10,15 +10,15 @@ Covers:
 """
 import pytest
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from services.settings import get_setting, set_setting
+from tests._session_tokens import session_token
 
 
 def _auth(client, admin_user) -> None:
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 

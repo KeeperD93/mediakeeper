@@ -12,21 +12,19 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.websockets import WebSocketState
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.auth import PORTAL_COOKIE_NAME, PORTAL_SCOPE
 from core.csrf_helpers import same_origin, websocket_canonical_origin
 from core.database import get_db, AsyncSessionLocal
 from core.rate_limit import limiter, portal_user_or_ip_key
-from core.security import decode_access_token, is_token_valid_for_revocation_pivot
 from models.user import User
 from models.portal.profile import UserProfile
-from api.auth import PORTAL_COOKIE_NAME
 from api.portal._chat_schemas import MarkRead, ReportMessage, SendMessage, is_storable
 from api.portal.deps import get_request_lang, require_permission
+from services.auth_sessions import load_portal_session, read_session
 from services.portal import chat as chat_svc
 from services.portal.achievements import safe_check_all_achievements_in_new_session
-from services.portal.profiles import get_or_create_profile
 from services.portal.admin_users_constants import ROLE_ADMIN
 
 router = APIRouter(prefix="/chat", tags=["portal-chat"])
@@ -129,16 +127,6 @@ def _origin_is_allowed(origin: str | None, websocket: WebSocket | None = None) -
         _log_auto_derive_warning_once()
         return True
     return False
-
-
-def _coerce_epoch(value) -> datetime | None:
-    if value is None:
-        return None
-    try:
-        # float: iat carries a fraction, and a pivot can fall inside the same second.
-        return datetime.fromtimestamp(float(value), tz=timezone.utc)
-    except (TypeError, ValueError):
-        return None
 
 
 def _over_rate_limit(times: deque, now: float) -> bool:
@@ -317,11 +305,11 @@ async def websocket_chat(websocket: WebSocket, room_id: int):
         await websocket.close(code=WS_CLOSE_ORIGIN_REJECTED)
         return
 
-    auth = await _authenticate_ws(websocket)
-    if not auth:
+    session = await _authenticate_ws(websocket)
+    if not session:
         await websocket.close(code=WS_CLOSE_AUTH_FAILED)
         return
-    user_id, jwt_iat, jwt_exp = auth
+    user_id = session["uid"]
 
     # Hand-shake membership gate: refuse the connection if the user is
     # not allowed in this room. Without this, an attacker who knows a
@@ -341,7 +329,7 @@ async def websocket_chat(websocket: WebSocket, room_id: int):
     try:
         await websocket.accept()
         _ws_rooms.setdefault(room_id, {})[websocket] = user_id
-        watchdog = asyncio.create_task(_ws_watchdog(websocket, room_id, user_id, jwt_iat, jwt_exp))
+        watchdog = asyncio.create_task(_ws_watchdog(websocket, room_id, session))
         while True:
             message = await websocket.receive()
             # The watchdog may have closed the socket from its own task: a frame
@@ -391,72 +379,41 @@ async def websocket_chat(websocket: WebSocket, room_id: int):
             await asyncio.gather(watchdog, return_exceptions=True)
 
 
-async def _authenticate_ws(websocket: WebSocket) -> tuple[int, datetime, datetime] | None:
+async def _authenticate_ws(websocket: WebSocket) -> dict | None:
     """Authenticate WebSocket via the Portal-specific cookie.
 
-    Returns ``(user_id, jwt_iat, jwt_exp)`` on success: the watchdog needs both
-    timestamps to enforce revocation and expiry for the life of the connection.
+    Returns the claims of the session: the watchdog needs them to enforce its
+    closing and its expiry for the life of the connection.
     """
-    token = websocket.cookies.get(PORTAL_COOKIE_NAME)
-    if not token:
+    try:
+        session = read_session(websocket.cookies.get(PORTAL_COOKIE_NAME), PORTAL_SCOPE)
+    except HTTPException:
         return None
-    payload = decode_access_token(token)
-    if not payload or payload.get("scope") != "portal":
-        return None
-    username = payload.get("sub")
-    if not username:
-        return None
-    iat = _coerce_epoch(payload.get("iat"))
-    exp = _coerce_epoch(payload.get("exp"))
-    if iat is None or exp is None:
-        return None
-
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(User).where(User.username == username, User.is_active == True)  # noqa: E712
-        )
-        user = result.scalar_one_or_none()
-        # A temporary password opens nothing until it is changed, chat included.
-        if not user or user.must_change_password:
-            return None
-        profile = await get_or_create_profile(db, user)
-        if not profile.chat_enabled or not profile.can_chat or not profile.account_active:
-            return None
-        if not is_token_valid_for_revocation_pivot(payload.get("iat"), profile.tokens_invalidated_at):
-            return None
-        return user.id, iat, exp
+        return session if await _ws_still_authorized(db, session) else None
 
 
-async def _ws_still_authorized(db: AsyncSession, user_id: int, jwt_iat: datetime) -> bool:
-    """Re-check, mid-session, that the user may still chat: active account,
-    chat permission not revoked, and JWT not invalidated since the handshake.
-    Lets a permission change take effect within one watchdog tick, without a
-    global token bump that would log the user out everywhere."""
-    row = (await db.execute(
-        select(
-            UserProfile.chat_enabled,
-            UserProfile.can_chat,
-            UserProfile.account_active,
-            UserProfile.tokens_invalidated_at,
-        ).where(UserProfile.user_id == user_id)
-    )).first()
-    if not row:
+async def _ws_still_authorized(db: AsyncSession, session: dict) -> bool:
+    """Whether this session may chat, at the handshake then all along: still open,
+    and chat permission not revoked. Lets a permission change take effect within
+    one watchdog tick, without a revocation that would log the user out everywhere."""
+    try:
+        user, profile = await load_portal_session(db, session)
+    except HTTPException:
         return False
-    if not row.chat_enabled or not row.can_chat or not row.account_active:
-        return False
-    return is_token_valid_for_revocation_pivot(jwt_iat.timestamp(), row.tokens_invalidated_at)
+    # A temporary password opens nothing until it is changed, chat included.
+    return bool(profile.chat_enabled and profile.can_chat and not user.must_change_password)
 
 
-async def _ws_watchdog(
-    websocket: WebSocket, room_id: int, user_id: int, jwt_iat: datetime, jwt_exp: datetime,
-) -> None:
+async def _ws_watchdog(websocket: WebSocket, room_id: int, session: dict) -> None:
     """Close the socket at token expiry, once a periodic recheck finds the session
     revoked or chat access removed, or once a broadcast dropped it for not reading,
     even if the client never sends a frame."""
     code = WS_CLOSE_AUTH_FAILED
-    while (remaining := (jwt_exp - datetime.now(timezone.utc)).total_seconds()) > 0:
+    expires_at = datetime.fromtimestamp(session["exp"], tz=timezone.utc)
+    while (remaining := (expires_at - datetime.now(timezone.utc)).total_seconds()) > 0:
         await asyncio.sleep(min(remaining, WS_PERM_RECHECK_INTERVAL_SEC))
-        if datetime.now(timezone.utc) >= jwt_exp:
+        if datetime.now(timezone.utc) >= expires_at:
             break
         if websocket not in _ws_rooms.get(room_id, {}):
             # Left behind by _send_or_drop: closing it makes the client reconnect and catch up.
@@ -464,11 +421,11 @@ async def _ws_watchdog(
             break
         try:
             async with AsyncSessionLocal() as db:
-                if not await _ws_still_authorized(db, user_id, jwt_iat):
+                if not await _ws_still_authorized(db, session):
                     break
         except Exception as exc:
             # A DB hiccup must not drop every socket; expiry stays enforced.
-            logger.warning("[CHAT_WS] recheck failed for user_id=%s: %s", user_id, exc)
+            logger.warning("[CHAT_WS] recheck failed for user_id=%s: %s", session["uid"], exc)
     try:
         await websocket.close(code=code)
     except Exception:  # noqa: S110 -- the peer may already be gone

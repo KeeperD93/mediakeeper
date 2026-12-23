@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.quota import QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from models.user import User
 from models.portal.profile import UserProfile
+from services.auth_sessions import lock_account, revoke_sessions
 
 from .admin_users_actions import set_account_active, update_permissions, update_role
 from .admin_users_audit import record_audit
@@ -101,11 +102,11 @@ async def soft_delete_user(
         return {"error": ERR_SELF_ACTION_FORBIDDEN}
     if profile.deleted_at is not None:
         return {"error": "already_deleted"}
-    profile.deleted_at = now_utc()
+    profile_deleted_at = await revoke_sessions(db, user)
+    profile.deleted_at = profile_deleted_at
     profile.deleted_by_user_id = admin_user_id
     profile.account_active = False
     user.is_active = False
-    profile.tokens_invalidated_at = user.tokens_invalidated_at = profile.deleted_at  # revoke any JWT minted before the disable on both auth scopes
     db.add(profile)
     db.add(user)
     await record_audit(
@@ -132,6 +133,7 @@ async def restore_user(
 ) -> dict[str, Any]:
     if profile.deleted_at is None:
         return {"error": "not_deleted"}
+    await lock_account(db, user)
     profile.deleted_at = None
     profile.deleted_by_user_id = None
     profile.account_active = True

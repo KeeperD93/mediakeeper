@@ -13,6 +13,7 @@ This section intentionally has no date so it is not shown to users.
 ### Action
 - Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
 - Portal — an administrator enters with their MediaKeeper password.
+- Sign-in — everyone signs in once more after this update.
 
 ### Added
 - News — pin a news item, flagged in the list.
@@ -47,6 +48,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
+- Sign-out — the server closes the session of this device; the others stay signed in.
 
 ### Fixed
 - Media Manager — moving, extracting or merging never overwrites a file unasked.

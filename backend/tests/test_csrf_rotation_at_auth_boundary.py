@@ -18,9 +18,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password
+from core.security import (
+    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    decode_access_token,
+    hash_password,
+)
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_claims
 
 
 # A value that satisfies the allowlist regex so we know the change after
@@ -87,7 +92,7 @@ async def test_portal_login_emby_branch_rotates_csrf_cookie(raw_client, db_sessi
     with patch(
         "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-rotate-token",
+            "session": session_claims(user.username, "portal", sid="rq-rotate-token"),
             "user": user,
             "profile": profile,
         }),

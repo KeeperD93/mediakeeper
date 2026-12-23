@@ -1,11 +1,12 @@
 """Endpoints /login and /portal-login."""
 import logging
 import secrets
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.auth import BACKOFFICE_FORBIDDEN
+from constants.auth import ADMIN_SCOPE, BACKOFFICE_FORBIDDEN, PORTAL_SCOPE
 from constants.security import (
     ACCOUNT_DISABLED,
     INVALID_CREDENTIALS,
@@ -18,7 +19,6 @@ from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
 from core.security import (
     EXTERNAL_AUTH_PASSWORD_SENTINEL,
-    create_access_token,
     get_backoffice_admin_usernames,
     hash_password,
     is_backoffice_admin,
@@ -27,10 +27,15 @@ from core.security import (
 )
 from models.user import User
 from services.account_lookup import account_named
+from services.auth_sessions import issue_session
 from services.portal.maintenance import is_maintenance_enabled
 from services.portal.profiles import resolve_admin_identity, serialize_profile_with_effective_lang
 
-from ._cookies import _set_portal_jwt_cookie, _set_jwt_cookie
+from ._cookies import (
+    clear_session_cookie,
+    close_sessions_of_browser,
+    set_session_cookie,
+)
 from ._csrf import rotate_csrf_cookie
 from ._media_server import open_media_server_session
 from ._portal import (
@@ -65,6 +70,7 @@ def _local_password_ok(password: str, user: User | None) -> bool:
 @limiter.limit("5/minute", key_func=ip_key, error_message=LOGIN_RATE_LIMITED)
 async def login(req: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     """Authenticate and place the admin JWT in an httpOnly cookie."""
+    signed_in_at = datetime.now(UTC)
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
     # Normalize input for brute-force tracking so every spelling of a name resolves
@@ -75,7 +81,7 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
 
     user = await account_named(db, req.username.strip())
 
-    if not _local_password_ok(req.password, user):
+    if not _local_password_ok(req.password, user) or user is None:
         await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
         logger.warning("[LOGIN] Failure for user=%r from %s", req.username, client_ip)
         raise HTTPException(
@@ -99,8 +105,11 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
 
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
-    token = create_access_token({"sub": username, "scope": "admin"})
-    _set_jwt_cookie(response, token, request)
+    session = await issue_session(db, user, signed_in_at)
+    await close_sessions_of_browser(request, db)
+    set_session_cookie(request, response, session, ADMIN_SCOPE)
+    # Closed just above, and maybe somebody else's.
+    clear_session_cookie(response, PORTAL_SCOPE)
     rotate_csrf_cookie(response, request)
     attempt_id = await record_success(db, client_ip, tracking_username, "admin", user_agent)
     await _finish_sign_in(db, user_id, attempt_id, client_ip, user_agent)
@@ -124,6 +133,7 @@ async def _admin_signed_in(
     db: AsyncSession,
     user: User,
     *,
+    signed_in_at: datetime,
     client_ip: str,
     tracking_username: str,
     user_agent: str | None,
@@ -131,10 +141,11 @@ async def _admin_signed_in(
     """Backoffice and portal sessions for an admin whose local password matched."""
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
-    token = create_access_token({"sub": username, "scope": "admin"})
-    _set_jwt_cookie(response, token, request)
+    session = await issue_session(db, user, signed_in_at)
+    await close_sessions_of_browser(request, db)
+    set_session_cookie(request, response, session, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
-    await grant_portal_admin_session(request, response, user, db)
+    await grant_portal_admin_session(request, response, user, db, session)
     attempt_id = await record_success(db, client_ip, tracking_username, "admin", user_agent)
     await _finish_sign_in(db, user_id, attempt_id, client_ip, user_agent)
     logger.info("[PORTAL_LOGIN] Admin success for user_id=%s", user_id)
@@ -166,6 +177,7 @@ async def portal_login(
     - Imported Emby/Jellyfin accounts only receive rq_token and
       are redirected to the portal on the frontend.
     """
+    signed_in_at = datetime.now(UTC)
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
     # Same normalization as /login for brute-force tracking; the trimmed name
@@ -196,7 +208,7 @@ async def portal_login(
                     detail=ACCOUNT_DISABLED,
                 )
             return await _admin_signed_in(
-                request, response, db, user,
+                request, response, db, user, signed_in_at=signed_in_at,
                 client_ip=client_ip, tracking_username=tracking_username, user_agent=user_agent,
             )
         logger.info(
@@ -230,7 +242,10 @@ async def portal_login(
             detail="maintenance",
         )
 
-    _set_portal_jwt_cookie(response, portal_session["token"], request)
+    # Only now: a sign-in refused above closes nothing.
+    await close_sessions_of_browser(request, db)
+    set_session_cookie(request, response, portal_session["session"], PORTAL_SCOPE)
+    clear_session_cookie(response, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
     attempt_id = await record_success(db, client_ip, tracking_username, "portal", user_agent)
 

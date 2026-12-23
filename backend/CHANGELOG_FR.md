@@ -13,6 +13,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Action
 - Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
+- Connexion — tout le monde se reconnecte une fois après cette mise à jour.
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
@@ -47,6 +48,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
+- Déconnexion — le serveur ferme la connexion de cet appareil ; les autres restent connectés.
 
 ### Fixed
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
