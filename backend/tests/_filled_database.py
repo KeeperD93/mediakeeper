@@ -1,7 +1,8 @@
 """Made-up rows for every table, put in the database of a published version before its update.
 
 A row may name a table or a column that the published version does not hold yet: it is left
-out there. After a rename, keep both names until a version holding the new one is published.
+out there. After a rename, keep both names, in ``KEPT`` too, until a version holding the new
+one is published, and say it in ``MOVED``.
 Ids start at 101, past the few rows the server creates by itself.
 
 Also a program, which the check of the image runs in a container of either version, so
@@ -267,6 +268,11 @@ ON_PURPOSE = {
     "user_achievements.notified": {"101": "True"},
 }
 
+# The tables and the columns the migrations rename, "table" or "table.column", with their new
+# name, or None for what they take away: anything else that is gone is a loss. An entry goes
+# with those of ``ON_PURPOSE``, which use the new names.
+MOVED: dict[str, str | None] = {}
+
 # What members wrote or earned, and a running server leaves alone: all the check of the image
 # compares. The replay of the migrations, where no server runs, compares every column.
 KEPT = {
@@ -361,10 +367,22 @@ def snapshot(connection: Connection, *, every_column: bool = False) -> dict[str,
     return found
 
 
+def _where_expected(before: dict) -> dict:
+    """A snapshot under the names the migrations give, without what they take away on purpose."""
+    expected = {}
+    for table, rows in before.items():
+        if name := MOVED.get(table, table):
+            expected[name] = {
+                key: {new: value for old, value in values.items() if (new := MOVED.get(f"{table}.{old}", old))}
+                for key, values in rows.items()
+            }
+    return expected
+
+
 def losses(before: dict, after: dict, *, free: set[str] = CATALOGUES) -> list[str]:
     """What an update should have kept: rows, and their values but for ``ON_PURPOSE``. New rows
     and new columns are fine, and so is whatever happens to the ``free`` tables."""
-    found = []
+    before, found = _where_expected(before), []
     for name in sorted(before.keys() - free):
         rows = after.get(name, {})
         gone = [key for key in before[name] if key not in rows]

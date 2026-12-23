@@ -14,6 +14,7 @@ from models.base import Base
 from models.portal.social import VALID_PRIVACY
 from services.portal.achievements import check_all_achievements, seed_achievements
 from tests._filled_database import (
+    MOVED,
     ON_PURPOSE,
     ROWS,
     fill,
@@ -42,10 +43,11 @@ async def test_every_table_gets_rows(db_session):
     empty = sorted(name for name in Base.metadata.tables if not held[name])
     assert not empty, f"Add rows for {empty} to tests/_filled_database.py: updates are tried on them"
     # A renamed column would be left out without a word.
-    columns = {(table, column) for table, rows in ROWS.items() for row in rows for column in row}
-    columns |= {tuple(name.split(".")) for name in ON_PURPOSE}
-    unknown = sorted((t, c) for t, c in columns if t not in Base.metadata.tables or c not in Base.metadata.tables[t].c)
-    assert not unknown
+    known = {f"{table.name}.{column.name}" for table in Base.metadata.tables.values() for column in table.c}
+    rows = {f"{table}.{column}" for table, rows in ROWS.items() if table not in MOVED for row in rows for column in row}
+    assert sorted(((rows - MOVED.keys()) | ON_PURPOSE.keys()) - known) == []
+    # What is still there is compared as it is.
+    assert sorted(MOVED.keys() & (known | Base.metadata.tables.keys())) == []
 
 
 async def test_the_rows_read_as_what_the_server_writes(db_session, caplog):
@@ -76,6 +78,23 @@ async def test_what_an_update_loses_is_seen(db_session):
         "news: 1 rows gone, ['101']",
         "watch_parties: 1 rows gone, ['101']",
     ]
+
+
+def test_only_what_is_said_to_move_may_go(monkeypatch):
+    before = {"a": {"1": {"kept": "x", "old": "y", "away": "z"}}, "b": {"1": {"kept": "x"}}, "c": {"1": {"kept": "x"}}}
+    after = {"a": {"1": {"kept": "x", "new": "y"}}, "d": {"1": {"kept": "x"}}}
+    assert losses(before, after) == [
+        "a.old: 1 rows changed, {'1': 'no such column any more'}",
+        "a.away: 1 rows changed, {'1': 'no such column any more'}",
+        "b: 1 rows gone, ['1']",
+        "c: 1 rows gone, ['1']",
+    ]
+    for old, new in {"a.old": "new", "a.away": None, "b": "d", "c": None}.items():
+        monkeypatch.setitem(MOVED, old, new)
+    assert losses(before, after) == []
+    # A rename written as a removal and a new column leaves the values behind.
+    after["a"]["1"]["new"] = "None"
+    assert losses(before, after) == ["a.new: 1 rows changed, {'1': 'None'}"]
 
 
 async def test_a_migration_that_changes_a_value_is_seen_in_any_column(db_session):

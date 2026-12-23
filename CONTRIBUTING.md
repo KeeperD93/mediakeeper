@@ -198,7 +198,7 @@ git show v1.2.3:docker-compose.prod.yml > published.yml   # the last published v
 python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
 ```
 
-The made-up data is in `backend/tests/_filled_database.py`: a new table needs a row there, or a test fails. The migrations alone are tried on it in a few seconds, on an empty PostgreSQL database named by `DATABASE_URL`: `python backend/scripts/check_migration_drift.py 068`, with the number of the last published migration. Every value of these rows must come through: a migration that changes one on purpose says so in `ON_PURPOSE`, below them.
+The made-up data is in `backend/tests/_filled_database.py`: a new table needs a row there, or a test fails. The migrations alone are tried on it in a few seconds, on an empty PostgreSQL database named by `DATABASE_URL`: `python backend/scripts/check_migration_drift.py 068`, with the number of the last published migration. Every value of these rows must come through: a migration that changes one on purpose says so in `ON_PURPOSE`, below them, and one that renames or removes a column or a table in `MOVED`.
 
 ### 5. Commit
 

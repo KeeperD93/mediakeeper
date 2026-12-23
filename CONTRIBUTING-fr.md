@@ -198,7 +198,7 @@ git show v1.2.3:docker-compose.prod.yml > published.yml   # la dernière version
 python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
 ```
 
-Les données fictives sont dans `backend/tests/_filled_database.py` : une nouvelle table y demande une ligne, sinon un test échoue. Les migrations seules s'y essaient en quelques secondes, sur une base PostgreSQL vide désignée par `DATABASE_URL` : `python backend/scripts/check_migration_drift.py 068`, avec le numéro de la dernière migration publiée. Chaque valeur de ces lignes doit s'y retrouver : une migration qui en change une exprès le dit dans `ON_PURPOSE`, sous les données.
+Les données fictives sont dans `backend/tests/_filled_database.py` : une nouvelle table y demande une ligne, sinon un test échoue. Les migrations seules s'y essaient en quelques secondes, sur une base PostgreSQL vide désignée par `DATABASE_URL` : `python backend/scripts/check_migration_drift.py 068`, avec le numéro de la dernière migration publiée. Chaque valeur de ces lignes doit s'y retrouver : une migration qui en change une exprès le dit dans `ON_PURPOSE`, sous les données ; une qui renomme ou retire une colonne ou une table le dit dans `MOVED`.
 
 ### 5. Commit
 
