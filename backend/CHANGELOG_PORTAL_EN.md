@@ -82,6 +82,7 @@ This section intentionally has no date so it is not shown to users.
 - My lists — the "Public" tab shows the lists made public.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
+- Requesting a title — an automatic quota counts the days you visit, even without signing in again.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.

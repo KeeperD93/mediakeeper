@@ -19,13 +19,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.quota import QUOTA_AUTO_DEFAULTS, QUOTA_BAND_MAX, QUOTA_BAND_MIN
+from constants.xp_actions import DAILY_VISIT_XP_ACTION
 from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
-from models.portal.login_history import UserLoginHistory
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest, RequestQuota
 from models.portal.social import UserList
 from models.portal.ticket import Ticket
+from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import ACTION_USER_QUOTA_CHANGED
@@ -36,8 +37,8 @@ logger = logging.getLogger("mediakeeper.portal.quota")
 # Per-signal weight × per-signal cap. The cap stops a single, cheaply-farmed
 # metric (junk tickets, throwaway lists) from inflating the allowance; Emby
 # playback is the hardest signal to fake, so it weighs the most.
-_WEIGHTS = {"play": 1.0, "login": 0.5, "request": 0.4, "list": 0.6, "ticket": 0.3}
-_CAPS = {"play": 20, "login": 15, "request": 10, "list": 5, "ticket": 5}
+_WEIGHTS = {"play": 1.0, "visit": 0.5, "request": 0.4, "list": 0.6, "ticket": 0.3}
+_CAPS = {"play": 20, "visit": 15, "request": 10, "list": 5, "ticket": 5}
 # Score at which a user reaches the top of their band. Set near the
 # theoretical max (36) so the band ceiling needs broad engagement across
 # signals, not heavy streaming alone — moderate use lands mid-band.
@@ -99,10 +100,11 @@ async def _gather(
     uid = user.id
     play_filter = _playback_user_filter(user, profile)
     counts = {
-        "login": await _scalar(db, select(func.count()).select_from(UserLoginHistory).where(
-            UserLoginHistory.user_id == uid,
-            UserLoginHistory.success.is_(True),
-            UserLoginHistory.created_at >= cutoff,
+        # Days, not sign-ins: whoever stays signed in comes just as often.
+        "visit": await _scalar(db, select(func.count()).select_from(XpLedger).where(
+            XpLedger.user_id == uid,
+            XpLedger.action == DAILY_VISIT_XP_ACTION,
+            XpLedger.created_at >= cutoff,
         )),
         "request": await _scalar(db, select(func.count()).select_from(MediaRequest).where(
             MediaRequest.user_id == uid, MediaRequest.created_at >= cutoff,
@@ -119,11 +121,6 @@ async def _gather(
             play_filter, PlaybackSession.started_at >= cutoff,
         )),
     }
-    last_login = (await db.execute(
-        select(func.max(UserLoginHistory.created_at)).where(
-            UserLoginHistory.user_id == uid, UserLoginHistory.success.is_(True),
-        )
-    )).scalar()
     last_play = (await db.execute(
         select(func.max(PlaybackSession.started_at)).where(play_filter)
     )).scalar()
@@ -131,11 +128,7 @@ async def _gather(
     # requests/lists/tickets but never streams still counts as present — else
     # the decay would shrink their cap despite real engagement.
     last_seen = profile.last_seen_at if profile else None
-    stamps = [
-        s
-        for s in (assume_utc(last_login), assume_utc(last_play), assume_utc(last_seen))
-        if s is not None
-    ]
+    stamps = [s for s in (assume_utc(last_play), assume_utc(last_seen)) if s is not None]
     return counts, (max(stamps) if stamps else None)
 
 
