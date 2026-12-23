@@ -35,6 +35,7 @@ class ChatMessage(Base):
                          default=lambda: datetime.now(timezone.utc))
 
 
+# No code writes or reads these rows any more: the table stays so that nothing is erased.
 class ChatMute(Base):
     __tablename__ = "chat_mutes"
 
