@@ -49,7 +49,7 @@ async def test_a_film_and_an_episode_are_kept_as_the_media_server_tells_them(db_
     assert (story.series_id, story.series_key) == ("s1", "ete24h")
     assert (story.season_number, story.episode_number, story.last_episode_number) == (1, 2, 3)
     assert to_utc(story.released_at) == datetime(2010, 3, 1, tzinfo=UTC)
-    assert {(title.arrived_at, title.missed_readings) for title in (story, movie)} == {(None, 0)}
+    assert {(to_utc(title.arrived_at), title.missed_readings) for title in (story, movie)} == {(START, 0)}
 
 
 async def test_an_episode_without_a_release_date_came_out_when_it_was_added(db_session):

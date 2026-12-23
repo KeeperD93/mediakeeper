@@ -177,7 +177,7 @@ async def _library(db, number: int, name: str, kind: str | None, *, holds: str |
     """One whose titles were read. ``holds``: the type of the one it has."""
     db.add(LibraryCache(lib_id=f"lib-{number}", name=name, collection_type=kind, listed_at=NOON))
     if holds:
-        db.add(LibraryTitle(library_id=f"lib-{number}", item_id="1", item_type=holds, name="Test title"))
+        db.add(LibraryTitle(library_id=f"lib-{number}", item_id="1", item_type=holds, name="Test title", arrived_at=NOON))
 
 
 def _finished(n: int, **fields) -> PlaybackSession:

@@ -64,7 +64,7 @@ def upgrade() -> None:
         sa.Column("runtime_ticks", sa.BigInteger(), nullable=True),
         sa.Column("tmdb_id", sa.Integer(), nullable=True),
         sa.Column("released_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("arrived_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("arrived_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("missed_readings", sa.Integer(), nullable=False),
         sa.UniqueConstraint("library_id", "item_id", name="uq_library_titles_library_item"),
     )

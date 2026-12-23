@@ -3,6 +3,7 @@
 The database is built from the current models, which already hold everything: the round trip
 downgrade → upgrade is what proves the migration adds it back. On SQLite, then on PostgreSQL.
 """
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -82,7 +83,7 @@ def test_a_title_is_listed_once_in_a_library_but_for_those_whose_id_was_given_aw
 
     def add(library_id, item_id):
         run(lambda conn: conn.execute(sa.insert(LibraryTitle).values(
-            library_id=library_id, item_id=item_id, item_type="Movie", name="Test Movie",
+            library_id=library_id, item_id=item_id, item_type="Movie", name="Test Movie", arrived_at=datetime.now(UTC),
         )))
     for row in (("1", "f1"), ("2", "f1"), ("1", None), ("1", None)):
         add(*row)

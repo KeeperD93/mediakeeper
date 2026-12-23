@@ -30,7 +30,7 @@ async def _index(db, **names: str) -> None:
 
 
 async def test_an_id_given_to_another_film_leaves_the_first_one_asked_for(db_session):
-    server = MediaServer(films=[film(1, DateCreated=(START - HOUR).isoformat()), film(2)])
+    server = MediaServer(films=[film(1), film(2)])
     at = await read(db_session, server)
 
     # Installed again: a first film is read, under the id of another.
@@ -108,7 +108,7 @@ async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session, known):
     server = MediaServer(films=[film(2)])
     at = await read(db_session, server) if known else START
 
-    server.titles["films"].append(film(1, Name="test.movie.1.1080p", RunTimeTicks=None, DateCreated=(at - HOUR).isoformat()))
+    server.titles["films"].append(film(1, Name="test.movie.1.1080p", RunTimeTicks=None))
     at = await read(db_session, server, at)
     server.titles["films"][1] = film(1)
     await read(db_session, server, at)
@@ -116,16 +116,15 @@ async def test_the_name_of_a_file_not_read_yet_is_no_title(db_session, known):
     assert [title.name for title in await titles(db_session)] == ["Test Movie 1", "Test Movie 2"]
 
 
-@pytest.mark.parametrize("since", [None, "2026-05-31T11:00:00Z"])
-async def test_a_title_that_never_has_a_length_is_asked_for_once_its_id_is_given_away(db_session, since):
+async def test_a_title_that_never_has_a_length_is_asked_for_once_its_id_is_given_away(db_session):
     """A link to a video: the media server cannot tell how long it lasts."""
-    link = {"RunTimeTicks": 0, "DateCreated": since}
+    link = {"RunTimeTicks": 0}
     server = MediaServer(films=[film(1, **link), film(2, **link)])
-    at = await read(db_session, server)
+    await read(db_session, server)
     assert {title.runtime_ticks for title in await titles(db_session)} == {None}
 
     server.titles["films"] = [film(2, Id="f1", **link)]  # Installed again.
-    await read(db_session, server, at)
+    await read(db_session, server, START + timedelta(days=1))
 
     assert [(title.name, title.item_id) for title in await titles(db_session)] == [
         ("Test Movie 1", None), ("Test Movie 2", "f2"), ("Test Movie 2", "f1"),
@@ -143,30 +142,24 @@ async def test_a_title_comes_when_it_is_first_seen_and_not_before(db_session):
 
     came = {title.name: to_utc(title.arrived_at) for title in await titles(db_session)}
     third = START + timedelta(days=3)
-    assert came == {"Story 1 1": None, "Story 1 2": third, "Test Movie 1": None, "Test Movie 2": third}
+    assert came == {"Story 1 1": START, "Story 1 2": third, "Test Movie 1": START, "Test Movie 2": third}
 
 
-async def test_what_the_first_reading_finds_came_when_the_media_server_says(db_session):
-    """A season can be half there that day: it is not one that always was."""
-    server = MediaServer(series=[
-        episode(1, DateCreated="2026-05-31T20:00:00.0000000Z"), episode(2),
-        episode(3, DateCreated="2031-01-01T00:00:00.0000000Z"),  # Its clock was wrong.
-    ], films=[film(1, DateCreated="2026-05-31T20:00:00.0000000Z")])
+@pytest.mark.parametrize("said", [None, "2015-01-01T00:00:00.0000000Z", "2031-01-01T00:00:00.0000000Z"])
+async def test_no_title_came_when_the_media_server_says(db_session, said):
+    """That can be the day of the file. Copied with its dates, half a season there the day of the
+    first reading would pass for one that always was."""
+    server = MediaServer(series=[episode(1, DateCreated=said)], films=[film(1, DateCreated=said)])
     at = await read(db_session, server)
-
-    # Afterwards it is seen to come, whatever the age of its file.
-    server.titles["series"].append(episode(4, DateCreated="2015-01-01T00:00:00.0000000Z"))
+    server.titles["series"].append(episode(2, DateCreated=said))
     await read(db_session, server, at)
 
-    came = [to_utc(title.arrived_at) for title in await titles(db_session)]
-    before = datetime(2026, 5, 31, 20, tzinfo=UTC)
-    assert came == [before, None, START, at, before]
+    assert [to_utc(title.arrived_at) for title in await titles(db_session)] == [START, at, START]
 
 
-async def test_a_first_reading_cut_short_dates_nothing(db_session, monkeypatch):
-    """What the next one brings was there all along."""
+async def test_what_a_first_reading_cut_short_left_out_came_with_the_next(db_session, monkeypatch):
     monkeypatch.setattr(_listing, "_PAGE_SIZE", 2)
-    server = MediaServer(series=[episode(1), episode(2), episode(3, DateCreated="2015-01-01T00:00:00.0000000Z")])
+    server = MediaServer(series=[episode(1), episode(2), episode(3)])
     server.refuses = lambda params: params.get("StartIndex") == 2
     at = await read(db_session, server)
     assert len(await titles(db_session)) == 2
@@ -174,7 +167,7 @@ async def test_a_first_reading_cut_short_dates_nothing(db_session, monkeypatch):
     server.refuses = lambda params: False
     await read(db_session, server, at)
 
-    assert [to_utc(title.arrived_at) for title in await titles(db_session)] == [None, None, datetime(2015, 1, 1, tzinfo=UTC)]
+    assert [to_utc(title.arrived_at) for title in await titles(db_session)] == [START, START, at]
 
 
 async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_session):
@@ -195,7 +188,7 @@ async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_ses
 
     arrivals = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
     assert arrivals == {
-        "s1-1-1": None, "better": None, "s1-1-2": None, "s9-1-1": None,
+        "s1-1-1": START, "better": START, "s1-1-2": START, "s9-1-1": START,
         "s1-1-3": came, "better too": came, "s9-1-3": came,
     }
 
@@ -218,20 +211,22 @@ async def test_an_episode_whose_place_is_taken_is_new_unless_its_series_is_the_s
     await read(db_session, server, at)
 
     [title] = await titles(db_session, item_id="s9-1-1")
-    assert to_utc(title.arrived_at) == (at if is_new else None)
+    assert to_utc(title.arrived_at) == (at if is_new else START)
 
 
-async def test_an_episode_held_twice_has_been_here_since_the_first_of_the_two(db_session):
-    server = MediaServer(series=[
-        episode(1, DateCreated="2015-01-01T00:00:00Z"), episode(1, Id="better", DateCreated="2020-01-01T00:00:00Z"),
-    ])
+async def test_an_episode_that_is_either_of_two_has_been_here_since_the_first(db_session):
+    """The story of one, in the series of the other."""
+    server = MediaServer(series=[episode(1)])
     at = await read(db_session, server)
+    namesake = {"series": "s9", "SeriesName": "Test Series S1"}
+    server.titles["series"].append(episode(1, Name="Another Story", **namesake))
+    at = await read(db_session, server, at)
 
-    server.titles["series"].append(episode(1, Id="best"))
+    server.titles["series"].append(episode(1, Id="either", **namesake))
     await read(db_session, server, at)
 
-    [title] = await titles(db_session, item_id="best")
-    assert to_utc(title.arrived_at) == datetime(2015, 1, 1, tzinfo=UTC)
+    came = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert came == {"s1-1-1": START, "s9-1-1": START + HOUR, "either": START}
 
 
 async def test_an_episode_read_with_a_clock_years_behind_did_not_come_then(db_session):

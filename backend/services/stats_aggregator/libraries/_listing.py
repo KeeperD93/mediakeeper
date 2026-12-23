@@ -76,19 +76,17 @@ class Listed(NamedTuple):
     last_episode_number: int | None
     runtime_ticks: int | None
     released_at: datetime | None
-    # When the media server says it was added.
-    arrived_at: datetime | None
 
     @classmethod
     def of(cls, item: Mapping) -> "Listed":
         name = _storable(item.get("Name"))
-        runtime, added = item.get("RunTimeTicks") or None, parse_emby_date(item.get("DateCreated"))
+        runtime = item.get("RunTimeTicks") or None
         if item.get("Type") != EPISODE:
-            return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None, added)
+            return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None)
         return cls(
             EPISODE, name, item.get("SeriesId"), series_key(item.get("SeriesName")),
             item.get("ParentIndexNumber"), item.get("IndexNumber"), item.get("IndexNumberEnd"), runtime,
-            parse_emby_date(item.get("PremiereDate")) or added, added,
+            parse_emby_date(item.get("PremiereDate")) or parse_emby_date(item.get("DateCreated")),
         )
 
 

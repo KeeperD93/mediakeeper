@@ -7,7 +7,7 @@ the media server goes on answering for it. A title leaves once enough complete r
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from itertools import batched
 from typing import cast
 
@@ -31,7 +31,6 @@ _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
 # The hourly pass never comes that soon.
 _ONE_READING = timedelta(minutes=50)
-_ALWAYS = datetime.min.replace(tzinfo=UTC)
 # How long the media server can take to open a file it has just found.
 _TO_OPEN = timedelta(days=1)
 
@@ -63,8 +62,9 @@ class Reading:
 
     @property
     def arrival(self) -> datetime:
-        """When what it shows for the first time came. Not before the last reading: a server can
-        start with its clock years behind."""
+        """When what it shows for the first time came, the first of all included: the day the media
+        server says can be that of the file. Not before the last reading: a server can start with
+        its clock years behind."""
         return max(self.now, self.last or self.now)
 
 
@@ -105,7 +105,7 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     await _on_rows(db, renumbered, update(_TITLES).values(item_id=None))
     # Little by little too: all of a library made again is new.
     for some in batched(new.items(), _AT_ONCE, strict=False):
-        await _write(db, library, await _first_seen(db, library, dict(some), reading))
+        await _write(db, library, await _first_seen(db, dict(some), reading))
     for some in batched(changed, _AT_ONCE, strict=False):
         await _write(db, library, some)
 
@@ -117,22 +117,15 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
         library.listed_at = reading.now
 
 
-async def _first_seen(db: AsyncSession, library: LibraryCache, new: Mapping[str, Listed], reading: Reading) -> list[dict]:
-    known_since, rows = await _known_since(db, new), []
-    for item_id, title in new.items():
-        if item_id in known_since:
-            arrived_at = known_since[item_id]
-        elif library.listed_at:
-            arrived_at = reading.arrival
-        else:  # The first reading: only the media server knows since when it is there.
-            arrived_at = title.arrived_at and min(title.arrived_at, reading.arrival)
-        rows.append(_values(item_id, title, reading, arrived_at=arrived_at))
-    return rows
+async def _first_seen(db: AsyncSession, new: Mapping[str, Listed], reading: Reading) -> list[dict]:
+    known_since = await _known_since(db, new)
+    return [
+        _values(item_id, title, reading, arrived_at=known_since.get(item_id, reading.arrival))
+        for item_id, title in new.items()
+    ]
 
 
-def _values(
-    item_id: str, title: Listed, reading: Reading, *, tmdb_id: int | None = None, arrived_at: datetime | None = None,
-) -> dict:
+def _values(item_id: str, title: Listed, reading: Reading, *, arrived_at: datetime, tmdb_id: int | None = None) -> dict:
     return {
         "item_id": item_id, **title._asdict(), "tmdb_id": reading.tmdb_id(item_id, title) or tmdb_id,
         "arrived_at": arrived_at, "missed_readings": 0,
@@ -162,8 +155,7 @@ async def forget_titles(db: AsyncSession, library_ids: Collection[str], reading:
 def _just_came(row: Row, reading: Reading) -> bool:
     """What has had no length for longer is no file about to be opened, but a link to a video: the
     media server never gives it one."""
-    came = assume_utc(row.arrived_at)
-    return came is not None and reading.arrival - came < _TO_OPEN
+    return reading.arrival - cast(datetime, assume_utc(row.arrived_at)) < _TO_OPEN
 
 
 def _is_still(row: Row, title: Listed) -> bool:
@@ -189,18 +181,18 @@ def _place(title: Row | Listed) -> tuple:
     return title.series_key, *numbers, plain(title.name) if None in numbers else None
 
 
-async def _known_since(db: AsyncSession, new: Mapping[str, Listed]) -> dict[str, datetime | None]:
+async def _known_since(db: AsyncSession, new: Mapping[str, Listed]) -> dict[str, datetime]:
     """When the episodes that bring nothing new came: a file replaced by a better copy, a library
-    made again. Empty for one that always was here."""
+    made again."""
     series = {title.series_key for title in new.values() if title.series_key}
     held = defaultdict(list)
     for row in await db.execute(select(_TITLES).where(_TITLES.c.series_key.in_(series))) if series else ():
         held[_place(row)].append(row)
     since = {}
     for item_id, title in new.items():
-        days = [to_utc(row.arrived_at) for row in held.get(_place(title), ()) if _is_of_that_series(row, title)]
+        days = [row.arrived_at for row in held.get(_place(title), ()) if _is_of_that_series(row, title)]
         if days:
-            since[item_id] = min(days, key=lambda day: day or _ALWAYS)
+            since[item_id] = min(days)
     return since
 
 
