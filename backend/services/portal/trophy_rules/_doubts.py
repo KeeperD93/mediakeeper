@@ -4,17 +4,33 @@ A date is worked out from what is left. Whatever was erased since, or went to so
 have counted: the steps after it would look later, or earlier, than they were. This is where the
 traces of a loss are read, whichever rule asks. Any of them is enough, and a rule then dates
 nothing from there on.
+
+Most of these traces are XP a watched title brought, and a recalculation of the watch XP erases
+them: it has to come after the doubts are read.
 """
 from collections.abc import Collection
-from datetime import datetime
+from datetime import datetime, timedelta
+from string import digits
 
-from sqlalchemy import String, cast, exists, func, select
+from sqlalchemy import (
+    ColumnElement,
+    String,
+    and_,
+    case,
+    cast,
+    extract,
+    func,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
+from models.user import User
 from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal.achievements_utils import PlayerIdentity
 from services.portal.admin_users_constants import SOURCE_EMBY
@@ -24,10 +40,31 @@ from services.portal.xp import ACTIVITY_XP_ACTIONS, COMPLETION_MARK, WATCH_XP_AC
 
 from ._player import ALWAYS, Need
 
-_OF_THE_PLAYER = frozenset({Need.PLAYS, Need.BREAKS})
+_ON_THE_PLAYS = frozenset({Need.PLAYS, Need.BREAKS, Need.OTHERS})
+
+
+def _without_last(text: ColumnElement[str], count: int) -> ColumnElement[str]:
+    return func.substr(text, 1, func.length(text) - count)
+
+
 _WATCH_XP = XpLedger.action.in_(tuple(WATCH_XP_ACTIONS.values()))
-# The gain a watched title brought: the reference ``completion_reference`` gives it.
-_PAID = XpLedger.reference == PlaybackCompletion.item_id + COMPLETION_MARK + cast(PlaybackCompletion.id, String)
+# A gain names a title counted as watched, « film:c12 »: the reference ``completion_reference``
+# gives it. The former rule named the item alone or, most often, with the day: « film:2026-03-10 ».
+_NAMES_A_TITLE = XpLedger.reference.contains(COMPLETION_MARK, autoescape=True)
+_ITEM_PAID = case(
+    (_NAMES_A_TITLE, _without_last(func.rtrim(XpLedger.reference, digits), len(COMPLETION_MARK))),
+    (XpLedger.reference.like("%:____-__-__"), _without_last(XpLedger.reference, len(":2026-03-10"))),
+    else_=XpLedger.reference,
+)
+_OF_THE_TITLE = XpLedger.reference == PlaybackCompletion.item_id + COMPLETION_MARK + cast(PlaybackCompletion.id, String)
+# The former rule paid when a playback closed: at once, unless the server was stopped meanwhile.
+_OF_THE_PLAYBACK = and_(
+    ~_NAMES_A_TITLE,
+    PlaybackSession.started_at <= XpLedger.created_at,
+    extract("epoch", XpLedger.created_at)
+    - extract("epoch", func.coalesce(PlaybackSession.ended_at, PlaybackSession.last_seen_at))
+    <= timedelta(days=1).total_seconds(),
+)
 
 
 async def find_doubts(
@@ -35,17 +72,16 @@ async def find_doubts(
 ) -> dict[Need, datetime]:
     """The moment each of ``needs`` stops being certain, for those that do."""
     doubts: dict[Need, datetime] = {}
-    if not _OF_THE_PLAYER.isdisjoint(needs) and await _plays_changed_hands(db, user_id, identity):
-        doubts |= dict.fromkeys(_OF_THE_PLAYER, ALWAYS)
-    if Need.OTHERS in needs and (await _shared_ids(db) or await _a_title_paid_is_gone(db)):
-        doubts[Need.OTHERS] = ALWAYS
+    if not _ON_THE_PLAYS.isdisjoint(needs):
+        shared = await _shared_ids(db)
+        lost, lost_by_anybody, came = await _plays_gone(db, user_id, identity)
+        if lost or came or identity.emby_user_id in shared or await _bears_an_erased_name(db, identity):
+            doubts |= {Need.PLAYS: ALWAYS, Need.BREAKS: ALWAYS}
+        if shared or lost_by_anybody:
+            doubts[Need.OTHERS] = ALWAYS
     if Need.PODIUMS in needs and (moment := await _rival_gone_since(db)):
         doubts[Need.PODIUMS] = moment
     return doubts
-
-
-async def _found(db: AsyncSession, query) -> bool:
-    return await db.scalar(query.limit(1)) is not None
 
 
 async def _shared_ids(db: AsyncSession) -> set[str]:
@@ -57,33 +93,45 @@ async def _shared_ids(db: AsyncSession) -> set[str]:
     )).scalars())
 
 
-async def _plays_changed_hands(db: AsyncSession, user_id: int, identity: PlayerIdentity) -> bool:
-    """Whether some of the player's plays were erased, or were somebody else's before."""
-    if identity.emby_user_id in await _shared_ids(db):
-        return True
-    plays, watched = played_by(PlaybackSession, *identity), played_by(PlaybackCompletion, *identity)
-    if erased := await load_erased_identities(db):
-        names = (await db.execute(select(PlaybackSession.user_name).where(plays).distinct())).scalars()
-        if any(is_erased(erased, None, name) for name in names):
-            return True
-    # The XP of a title went to whoever watched it, so the ledger and the plays have to agree.
-    theirs = XpLedger.user_id == user_id
-    by_title = XpLedger.reference.contains(COMPLETION_MARK, autoescape=True)
-    if await _found(db, select(XpLedger.id).where(theirs, _WATCH_XP, by_title, ~exists().where(_PAID, watched))):
-        return True
-    if await _found(db, select(XpLedger.id).join(PlaybackCompletion, _PAID).where(~theirs, _WATCH_XP, watched)):
-        return True
-    # Under the former rule a gain only names the item: gone when no play of it is left.
-    paid = (await db.execute(select(XpLedger.reference).where(theirs, _WATCH_XP, ~by_title))).scalars()
-    items = (await db.execute(select(PlaybackSession.item_id).where(plays).distinct())).scalars()
-    return not {reference.partition(":")[0] for reference in paid} <= set(items)
+async def _bears_an_erased_name(db: AsyncSession, identity: PlayerIdentity) -> bool:
+    if not (erased := await load_erased_identities(db)):
+        return False
+    names = await db.execute(
+        select(PlaybackSession.user_name).where(played_by(PlaybackSession, *identity)).distinct()
+    )
+    return any(is_erased(erased, None, name) for name in names.scalars())
 
 
-async def _a_title_paid_is_gone(db: AsyncSession) -> bool:
-    """Whether anybody lost a play: they may have been first, or there, or ahead."""
-    return await _found(db, select(XpLedger.id).where(
-        _WATCH_XP, XpLedger.reference.contains(COMPLETION_MARK, autoescape=True), ~exists().where(_PAID),
-    ))
+def _play_paid(whose: ColumnElement[bool]) -> ColumnElement[bool]:
+    """Whether the play a gain came from is still there, among those ``whose`` keeps."""
+    return (
+        select(PlaybackSession.id)
+        .outerjoin(PlaybackCompletion, PlaybackCompletion.session_id == PlaybackSession.id)
+        .where(whose, PlaybackSession.item_id == _ITEM_PAID, or_(_OF_THE_TITLE, _OF_THE_PLAYBACK))
+        .exists()
+    )
+
+
+async def _plays_gone(db: AsyncSession, user_id: int, identity: PlayerIdentity) -> tuple[bool, bool, bool]:
+    """Whether plays of this player are gone, then plays of anybody, and whether some of another are
+    now theirs. A gain went to whoever watched the title, so the ledger and the plays have to agree."""
+    profile, account, own = aliased(UserProfile), aliased(User), aliased(XpLedger)
+    # An id shared with a closed account: each is left the plays under its own name.
+    by_its_owner = played_by(PlaybackSession, profile.emby_user_id, account.username, live=False)
+    # Two members can watch a title the same day: a play that paid its player came from nobody.
+    paid_here = select(own.id).where(own.user_id == user_id, own.reference == XpLedger.reference).exists()
+    by_this_player = and_(played_by(PlaybackSession, *identity), PlaybackSession.completed_at.is_not(None))
+    mine, anybody, came = (await db.execute(
+        select(
+            func.max(case((XpLedger.user_id == user_id, 1), else_=0)),
+            func.count(),
+            func.max(case((and_(~paid_here, _play_paid(by_this_player)), 1), else_=0)),
+        )
+        .join(account, account.id == XpLedger.user_id)
+        .outerjoin(profile, profile.user_id == XpLedger.user_id)
+        .where(_WATCH_XP, ~_play_paid(by_its_owner))
+    )).one()
+    return bool(mine), bool(anybody), bool(came)
 
 
 async def _rival_gone_since(db: AsyncSession) -> datetime | None:
