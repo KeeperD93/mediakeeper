@@ -4,7 +4,11 @@ import random
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.stats_aggregator.libraries import _inventory, _listing, refresh_library_cache
+from services.stats_aggregator.libraries import (
+    _inventory,
+    _listing,
+    refresh_library_cache,
+)
 from tests._library_inventory_helpers import (
     HOUR,
     START,
