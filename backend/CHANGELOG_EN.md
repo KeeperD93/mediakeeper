@@ -29,6 +29,7 @@ This section intentionally has no date so it is not shown to users.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
 - Scheduler — "Daily notification summary" task, sent at the hour each member picked.
+- Scheduler — "Check Emby accounts" task: signs a member blocked or removed on Emby out of the portal.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
 - Moderation — handling a member's report (feedback, chat message, adult title) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.

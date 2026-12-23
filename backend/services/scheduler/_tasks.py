@@ -6,6 +6,7 @@ from ._handlers import (
     _handler_cleanup_available_requests,
     _handler_clear_image_cache,
     _handler_duplicates,
+    _handler_emby_accounts_check,
     _handler_emby_full_scan,
     _handler_emby_recent_scan,
     _handler_emby_refresh,
@@ -152,6 +153,17 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "acts_outside": True,
         "handler":     _handler_expire_users,
         "description": "scheduler.expire_users",
+    },
+    "emby_accounts_check": {
+        "label":       "Check Emby accounts",
+        "label_key":   "scheduler.tasks.emby_accounts_check",
+        "default_sec": 3600,    # 1h: what a member removed or blocked on Emby still
+                                # has open here lasts that long at most.
+        "default_on":  True,
+        # Reads the media server, and closes sessions of this instance alone.
+        "acts_outside": False,
+        "handler":     _handler_emby_accounts_check,
+        "description": "scheduler.emby_accounts_check",
     },
     "feedback_purge": {
         "label":       "Purge rejected feedback",
