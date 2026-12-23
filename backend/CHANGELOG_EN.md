@@ -137,6 +137,7 @@ This section intentionally has no date so it is not shown to users.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
 - Server restart — the open pages reload, and nobody is signed out.
+- Portal — opens even when the time of the visit cannot be saved.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Password — a refused change says which rule is not met.

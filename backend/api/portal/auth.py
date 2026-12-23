@@ -83,6 +83,26 @@ async def _safe_get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
         return []
 
 
+async def _save_visit(db: AsyncSession, user: User, profile: UserProfile) -> None:
+    """What this visit leaves behind. A failure costs it alone: the portal opens all the same."""
+    user_id = user.id
+    try:
+        # Bump last_seen_at so the admin "Users" page can drive its online
+        # indicator. We only re-write when the previous bump is older than
+        # 30s to avoid hammering the DB on a noisy /me poll.
+        now = datetime.now(timezone.utc)
+        previous = profile.last_seen_at
+        if previous is None or previous.tzinfo is None or (now - previous) > timedelta(seconds=30):
+            profile.last_seen_at = now
+            await db.commit()
+    except Exception as exc:
+        logger.warning("[PORTAL_ME] visit not saved for user_id=%s: %s", user_id, exc)
+        await db.rollback()
+        # Rolled back, neither can be read any more until it is loaded again.
+        await db.refresh(user)
+        await db.refresh(profile)
+
+
 @router.get("/me")
 # Per member: refused because of a neighbour behind the same address, a signed-in
 # member would be sent to the sign-in page.
@@ -96,22 +116,7 @@ async def portal_me(
     """Get current portal user info."""
     ensure_csrf_cookie(response, request)
     user, profile = up
-
-    # Bump last_seen_at so the admin "Users" page can drive its online
-    # indicator. We only re-write when the previous bump is older than
-    # 30s to avoid hammering the DB on a noisy /me poll.
-    try:
-        now = datetime.now(timezone.utc)
-        previous = profile.last_seen_at
-        if previous is None or previous.tzinfo is None or (now - previous) > timedelta(seconds=30):
-            profile.last_seen_at = now
-            db.add(profile)
-            await db.commit()
-    except Exception as exc:
-        logger.warning(
-            "[PORTAL_ME] last_seen bump failed for user_id=%s: %s", user.id, exc,
-        )
-        await db.rollback()
+    await _save_visit(db, user, profile)
 
     unread = await _safe_get_unread_news(db, user.id)
     return {
