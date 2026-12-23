@@ -24,7 +24,7 @@ from models.user import User
 from models.portal.profile import UserProfile
 
 from services.portal import daily_digest as dd_svc
-from services.portal.display_name_rules import is_display_name_taken
+from services.portal.display_name_rules import is_display_name_taken, lock_name_state
 from services.portal.requests_quota import get_user_quota
 from .admin_users_audit import record_audit
 from .admin_users_constants import (
@@ -253,6 +253,7 @@ async def update_user_identity(
         new_name = display_name.strip()[:50]
         if not new_name:
             return {"error": "display_name_empty"}
+        await lock_name_state(db, profile)  # a reset at the same moment would leave it owed
         if new_name != (profile.display_name or ''):
             if profile.role != ROLE_ADMIN and await is_display_name_taken(
                 db, new_name, exclude_user_id=profile.user_id,

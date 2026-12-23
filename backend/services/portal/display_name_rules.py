@@ -6,7 +6,9 @@ The live check, the profile update and the first-login wizard all ask
 import unicodedata
 from datetime import UTC, datetime
 
+from fastapi import HTTPException
 from sqlalchemy import or_, select
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import display_name as dn
@@ -117,14 +119,17 @@ async def lock_name_state(db: AsyncSession, profile: UserProfile) -> None:
     member under their sign-in name. The key and the skeleton too: only a value that
     differs from the one read is saved, and a stale empty one would leave the name held for
     nobody. Held until the commit or the rollback."""
-    await db.refresh(
-        profile,
-        attribute_names=[
-            "role", "display_name", "display_name_must_set", "display_name_changed_at",
-            "display_name_key", "display_name_skeleton",
-        ],
-        with_for_update=True,
-    )
+    try:
+        await db.refresh(
+            profile,
+            attribute_names=[
+                "role", "display_name", "display_name_must_set", "display_name_changed_at",
+                "display_name_key", "display_name_skeleton",
+            ],
+            with_for_update=True,
+        )
+    except InvalidRequestError as erased:  # the account went away since it was read
+        raise HTTPException(status_code=404, detail="profile_not_found") from erased
 
 
 def is_display_name_locked(profile: UserProfile) -> bool:
