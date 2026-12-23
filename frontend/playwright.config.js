@@ -10,6 +10,9 @@ const PORT = Number(process.env.MK_E2E_PORT || 4173)
 const HOST = process.env.MK_E2E_HOST || '127.0.0.1'
 const BASE_URL = `http://${HOST}:${PORT}`
 const isCI = !!process.env.CI
+// Enough to catch what the engines of Safari and Firefox do differently: the whole suite
+// runs on Chromium.
+const MAIN_JOURNEYS = 'main-journeys.spec.js'
 
 export default defineConfig({
   testDir: './e2e',
@@ -45,6 +48,19 @@ export default defineConfig({
     {
       name: 'chromium-mobile',
       use: { ...devices['Pixel 5'] },
+    },
+    {
+      name: 'webkit-mobile',
+      testMatch: MAIN_JOURNEYS,
+      use: { ...devices['iPhone 15'] },
+    },
+    {
+      name: 'firefox-desktop',
+      testMatch: MAIN_JOURNEYS,
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 1280, height: 800 },
+      },
     },
   ],
 

@@ -1,0 +1,8 @@
+{
+  "include": ["backend"],
+  "exclude": ["backend/tests", "backend/alembic/versions"],
+  "extraPaths": ["backend"],
+  "pythonVersion": "3.14",
+  "pythonPlatform": "Linux",
+  "typeCheckingMode": "standard"
+}

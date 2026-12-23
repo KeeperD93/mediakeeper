@@ -46,7 +46,6 @@ The list is built from `frontend/package.json`, `backend/requirements.txt` and `
 | `husky` | MIT | Git hooks runner. |
 | `lint-staged` | MIT | Run linters on staged files. |
 | `jsdom` | MIT | DOM implementation used by Vitest. |
-| `openapi-typescript` | MIT | Generates TypeScript types from OpenAPI. |
 | `lighthouse` | Apache-2.0 | Performance audits. |
 | `@playwright/test`, `playwright` | Apache-2.0 | End-to-end test runner and browser automation. |
 | `@axe-core/playwright` | MPL-2.0 | Accessibility testing engine, Playwright integration. |
@@ -91,6 +90,9 @@ Installed in CI and for local test runs only, never shipped in the Docker image.
 | `pytest-xdist` | MIT | Runs the test suite on several CPU cores. |
 | `aiosqlite` | MIT | Async SQLite driver used by the test suite. |
 | `ruff` | MIT | Python linter, run in CI and by the commit hook. |
+| `bandit` | Apache-2.0 | Security linter for Python, run in CI. |
+| `basedpyright` | MIT | Python type checker, run in CI. |
+| `PyYAML` | MIT | Lets the test suite read the CI workflows. |
 
 ---
 

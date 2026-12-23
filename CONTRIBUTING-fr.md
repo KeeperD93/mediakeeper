@@ -99,7 +99,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 
 ### Frontend
 
-- **i18n** — chaque chaîne user-facing passe par `$t('clé')` / `t('clé')`. Ne jamais hardcoder de texte français ou anglais dans les templates ou scripts. Ajoutez la clé **dans les deux** `frontend/src/locales/fr.json` et `frontend/src/locales/en.json` (FR est la source, EN est le miroir).
+- **i18n** — chaque chaîne user-facing passe par `$t('clé')` / `t('clé')`. Ne jamais hardcoder de texte français ou anglais dans les templates ou scripts. Ajoutez la clé **dans les deux** `frontend/src/locales/fr.json` et `frontend/src/locales/en.json` (FR est la source, EN est le miroir). `npm run i18n:check`, aussi lancé par la CI, échoue quand le code demande une clé absente des deux fichiers.
 - **Mobile-first** — les styles par défaut ciblent le plus petit viewport ; élargir via `@media (min-width: ...)`. Utilisez uniquement les breakpoints du projet dans `frontend/src/styles/breakpoints.css`. Touch targets ≥ 44 × 44 px sur mobile. Les effets `:hover` doivent être wrappés dans `@media (hover: hover) { … }`.
 - **Sûreté overflow** — les racines de page utilisent `overflow-x: clip` (pas `hidden`) pour qu'un descendant large ne déclenche pas l'auto-zoom-out mobile et que le document continue à scroller verticalement.
 - **Design tokens** — ne jamais hardcoder une couleur, un radius, une font-size, une ombre ou un espacement si un token existe. Préférez le token du projet (par ex. `var(--accent-500)`, `var(--radius-btn)`) à une valeur littérale.
@@ -107,7 +107,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 - **Pattern à quatre couches** — répartissez le travail entre :
   - **Composant** (Vue SFC) — présentation, props, events, style scoped
   - **Composable** (`use*.js`) — logique réutilisable + état partagé
-  - **`useApi`** — l'unique frontière HTTP (gère refresh JWT, CSRF, redirection 401). Ne jamais appeler `fetch()` directement depuis un composant.
+  - **`useApi`** — l'unique frontière HTTP (gère refresh JWT, CSRF, redirection 401). Ne jamais appeler `fetch()` directement depuis un composant. `npm run api:check`, aussi lancé par la CI, échoue quand une adresse ou sa méthode n'existe pas sur le serveur ; il lui faut les dépendances du backend dans l'environnement vers lequel pointe `python`.
   - **Constantes** (`frontend/src/constants/*.js`) — chaque chaîne partagée (statut, slug, nom d'événement)
 - **Vue scoped CSS** — quand vous extrayez des styles d'un composant vers `assets/styles/...`, préfixez chaque sélecteur avec la classe racine du composant (par ex. `.pt-help-…`) pour simuler le scoping. Valeurs uniquement par tokens.
 - **Icônes** — source unique `lucide-vue-next` ; pas de `<svg>` inline ni de `<path>` à la main pour une icône déjà exposée par Lucide.
@@ -122,7 +122,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 
 ### Transverse
 
-- **Taille des fichiers** — chaque fichier applicatif (Vue, JS/TS, Python, CSS, tests inclus) vise **300 lignes ou moins** comme limite souple. Un fichier peut légitimement atteindre **jusqu'à 400 lignes** quand il couvre un widget fortement couplé ou un scénario de test qui ne peut pas être splitté proprement — signalez l'exception explicitement dans la description de la PR. **500 lignes est le plafond dur** : au-delà, le fichier doit être splitté avant d'ajouter toute nouvelle feature.
+- **Taille des fichiers** — chaque fichier applicatif (Vue, JS/TS, Python, CSS, tests inclus) vise **300 lignes ou moins** comme limite souple. Un fichier peut légitimement atteindre **jusqu'à 400 lignes** quand il couvre un widget fortement couplé ou un scénario de test qui ne peut pas être splitté proprement — signalez l'exception explicitement dans la description de la PR. **500 lignes est le plafond dur**, vérifié par le hook de commit et la CI ; seules les migrations en sont exclues. Les fichiers qui étaient déjà plus longs sont listés avec leur taille dans `file-size-baseline.json` : ils peuvent raccourcir, jamais grossir. Après en avoir découpé un, lancez `npm run sizes:check -- --update` depuis `frontend/` et committez la base.
 - **Langue du code** — les commentaires, docstrings, messages de log, identifiants sont écrits en anglais. Les locales `*.fr.json` et les fichiers `CHANGELOG_FR.md` sont les seules surfaces françaises par design.
 - **Dates / fuseaux horaires** — stockez en UTC avec timezone, transmettez en ISO 8601, formatez côté frontend avec `Intl.DateTimeFormat` et la locale utilisateur. Ne jamais hardcoder un fuseau horaire ou `'fr-FR'`.
 
@@ -157,9 +157,11 @@ Pour le backend, depuis la racine du dépôt :
 ```sh
 pip install -r backend/requirements-dev.txt
 python backend/scripts/ruff_baseline.py   # ruff, comparé aux remarques figées
+python backend/scripts/type_baseline.py   # types, comparés aux erreurs figées
+bandit -r backend -ll -ii --exclude backend/tests   # sécurité, rien n'est toléré
 ```
 
-Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et tolérées ; le hook de commit et la CI échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.
+Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et `type-baseline.json`, et tolérées ; la CI, et le hook de commit pour ruff, échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Les erreurs de types dépendent des versions des bibliothèques : installez d'abord celles qui sont figées. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.
 
 Une fois les hooks Husky actifs (voir _Configuration initiale_), `git commit` déclenche automatiquement `lint-staged` sur les fichiers stagés. Committer des fichiers Python demande les dépendances de développement ci-dessus, dans l'environnement vers lequel pointe `python`.
 
@@ -172,12 +174,16 @@ npm run test:unit               # passe unique
 npm run test:unit:watch         # mode watch
 npm run test:coverage           # + rapport de couverture
 
+# Tests de bout en bout, API simulée (avant : npx playwright install)
+npm run test:e2e                # toute la suite, sur Chromium
+npm run test:e2e:engines        # parcours principaux, sur les moteurs de Safari et de Firefox
+
 # Tests backend
 cd backend
 pytest                          # suite complète
 pytest -n auto                  # suite complète, en parallèle (bien plus rapide)
-pytest --cov                    # + couverture
 pytest tests/test_auth_login.py -v   # fichier spécifique
+cd .. && pytest --cov           # + couverture, depuis la racine du dépôt
 ```
 
 **Tout nouvel endpoint API doit avoir au moins un test.**
@@ -233,7 +239,7 @@ Dans la description de la PR :
 - **Captures d'écran** si changements UI
 - **Breaking changes** s'il y en a
 
-La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `commitlint.yml`, `security.yml`). Chaque PR doit passer avant relecture.
+La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
 
 ---
 

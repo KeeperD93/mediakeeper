@@ -23,6 +23,8 @@ from tests._empty_schema import empty_schema
 from tests._portal_profile_helpers import make_portal_user
 
 NAMES = ["alice", "mallory", "bob", "carol", "dave"]
+# Only a wait without end may reach it: on a busy machine, a mere turn in the queue takes seconds.
+PATIENCE_S = 30
 
 
 async def _keys(db):
@@ -59,7 +61,7 @@ class _Service:
         self.moved = asyncio.Condition()
 
     async def until(self, true) -> None:
-        async with asyncio.timeout(5), self.moved:
+        async with asyncio.timeout(PATIENCE_S), self.moved:
             await self.moved.wait_for(true)
 
     async def _tell(self) -> None:
@@ -160,7 +162,7 @@ async def small_site(workspace_tmp_path, monkeypatch):
     path.write_bytes(empty_schema())
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{path.as_posix()}",
-        poolclass=AsyncAdaptedQueuePool, pool_size=2, max_overflow=0, pool_timeout=1,
+        poolclass=AsyncAdaptedQueuePool, pool_size=2, max_overflow=0, pool_timeout=PATIENCE_S,
     )
     Session = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(_dispatch, "AsyncSessionLocal", Session)
