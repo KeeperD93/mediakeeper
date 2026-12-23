@@ -15,10 +15,11 @@ HOUR = 3600 * TICK
 EPISODE = {"Type": "Episode", "Name": "An episode", "SeriesId": "SERIES-1", "SeriesName": "Test Series"}
 
 
-def a_server(items=(), episodes=None, fail_from=None, status=200, empty=False):
+def a_server(items=(), episodes=None, fail_from=None, status=200, refused=None, empty=False):
     """A media server holding ``items``, and for each series of ``episodes`` its listing.
 
-    ``fail_from`` is the number of the call it stops answering at; ``empty`` answers, with nothing.
+    ``fail_from`` is the number of the call it stops answering at; ``status`` is what it answers to
+    the calls whose number is in ``refused``, to all of them by default; ``empty`` answers, with nothing.
     """
     held = {item["Id"]: item for item in items}
     asked = []
@@ -33,7 +34,8 @@ def a_server(items=(), episodes=None, fail_from=None, status=200, empty=False):
             answer = [held[item_id] for item_id in params["Ids"].split(",") if item_id in held]
         else:
             answer = (episodes or {}).get(url.split("/")[-2], [])
-        return SimpleNamespace(status_code=status, json=lambda: {"Items": answer})
+        code = status if refused is None or len(asked) in refused else 200
+        return SimpleNamespace(status_code=code, json=lambda: {"Items": answer})
 
     return SimpleNamespace(get=AsyncMock(side_effect=get), asked=asked)
 

@@ -160,6 +160,25 @@ async def test_without_a_media_server_nothing_is_asked(db_session):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("trouble", "calls", "found"), [
+    ({"status": 401}, 5, 0),  # its key was revoked
+    ({"status": 503}, 5, 0),
+    ({"fail_from": 3}, 3, 2),  # each call would wait for the timeout
+    ({"status": 500, "refused": {1, 2, 3, 4, 6, 7, 8, 9}}, 12, 4),  # some titles it cannot tell of
+])
+async def test_a_server_that_answers_no_more_is_left_alone(db_session, monkeypatch, caplog, trouble, calls, found):
+    monkeypatch.setattr(play_titles, "_BATCH_SIZE", 1)
+    plays = [an_episode(f"k{n}", f"EP-{n}") for n in range(12)]
+    db_session.add_all(plays)
+    await db_session.commit()
+
+    result = await repair(db_session, a_server([{"Id": play.item_id, **EPISODE} for play in plays], **trouble))
+
+    assert (result["calls"], result["series"]) == (calls, found)
+    assert [record.levelname for record in caplog.records if "media server" in record.getMessage()] == ["WARNING"]
+
+
+@pytest.mark.asyncio
 async def test_a_play_keeps_the_series_the_collector_sees(db_session):
     """From its first poll, and on the title counted as watched it becomes."""
     def session(at, position):

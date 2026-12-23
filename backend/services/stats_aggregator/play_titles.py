@@ -39,6 +39,8 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 _EPISODE = "Episode"
 _SERIES = "Series"
 _EMBY_TIMEOUT_SECONDS = 30.0
+# As many refusals in a row, such as a revoked key or a server starting up, and nothing else will do.
+_REFUSALS_BEFORE_STOPPING = 5
 # The place and the length of an episode prove it when its title does not.
 _PROOF = "LocationType,ParentIndexNumber,IndexNumber,RunTimeTicks"
 # Ids asked for in one call: well under the length of a query a reverse proxy may refuse.
@@ -77,6 +79,8 @@ class _Server:
         self._client = get_internal_client()
         self._episodes: dict[str, dict[str, list[dict]]] = {}
         self._gone = False
+        self._refusals = 0  # in a row
+        self._warned = False
         self.calls = 0
 
     async def _items(self, path: str, params: dict[str, str]) -> list[dict] | None:
@@ -89,11 +93,17 @@ class _Server:
                 f"{self._url}{path}", params=params, headers=self._headers, timeout=_EMBY_TIMEOUT_SECONDS,
             )
             if res.status_code == 200:
+                self._refusals = 0
                 return (res.json() or {}).get("Items") or []
-            logger.warning("[PLAY_TITLES] the media server answered %s", res.status_code)
         except Exception:
             self._gone = True
             logger.warning("[PLAY_TITLES] media server unreachable, the rest is for later", exc_info=True)
+            return None
+        if not self._warned:
+            logger.warning("[PLAY_TITLES] the media server answered %s, what it refuses is for later", res.status_code)
+        self._warned = True
+        self._refusals += 1
+        self._gone = self._refusals == _REFUSALS_BEFORE_STOPPING
         return None
 
     async def titles(self, item_ids: list[str]) -> dict[str, dict]:
