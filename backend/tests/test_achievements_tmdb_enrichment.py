@@ -30,6 +30,7 @@ from services.portal.achievements import (
     seed_achievements,
 )
 from services.portal.iso_lang_map import audio_matches_original
+from services.watchlist_scanner._emby import _extract_audio_languages
 from sqlalchemy import select
 
 
@@ -279,6 +280,12 @@ async def test_secret_purist_unlocks_at_threshold_50(db_session):
 ])
 def test_audio_matches_original_handles_iso_mismatch_and_suffix(audio, original, expected):
     assert audio_matches_original(audio, original) is expected
+
+
+def test_the_languages_an_episode_shows_are_those_it_showed():
+    """The watchlist keeps the first few of a file: a language the trophies tell apart takes no place there."""
+    tracks = [{"Type": "Audio", "Language": code} for code in ("eng", "dan", "fin", "nor", "isl", "swe", "fra")]
+    assert _extract_audio_languages(tracks) == ["EN", "SV", "FR"]
 
 
 # ── 6. Placeholder set no longer seals the TMDB family ──────────────────

@@ -31,6 +31,21 @@ ISO_639_1_TO_2: dict[str, str] = {
     "sv": "swe",
     "tr": "tur",
     "pl": "pol",
+}
+
+# Reverse lookup, including the alternative ISO 639-2/T forms Emby may
+# emit for languages where 639-2/B and 639-2/T diverge (e.g. ``"fra"`` vs
+# ``"fre"``, ``"deu"`` vs ``"ger"``). Built once at import-time.
+_ISO_639_2_TO_1: dict[str, str] = {v: k for k, v in ISO_639_1_TO_2.items()}
+_ISO_639_2_TO_1.update({
+    "fra": "fr",
+    "deu": "de",
+    "zho": "zh",
+    "nld": "nl",
+})
+# More of them, to tell a language from another. ``to_display_code`` leaves them out: an episode
+# only shows its first few languages, and these would push out the ones people look for.
+_MORE_LANGUAGES: dict[str, str] = {
     "da": "dan",
     "no": "nor",
     "fi": "fin",
@@ -67,16 +82,7 @@ ISO_639_1_TO_2: dict[str, str] = {
     # What TMDB calls Cantonese.
     "cn": "yue",
 }
-
-# Reverse lookup, including the alternative ISO 639-2/T forms Emby may
-# emit for languages where 639-2/B and 639-2/T diverge (e.g. ``"fra"`` vs
-# ``"fre"``, ``"deu"`` vs ``"ger"``). Built once at import-time.
-_ISO_639_2_TO_1: dict[str, str] = {v: k for k, v in ISO_639_1_TO_2.items()}
-_ISO_639_2_TO_1.update({
-    "fra": "fr",
-    "deu": "de",
-    "zho": "zh",
-    "nld": "nl",
+_LANGUAGE_NAMES: dict[str, str] = _ISO_639_2_TO_1 | {v: k for k, v in _MORE_LANGUAGES.items()} | {
     "isl": "is",
     "ces": "cs",
     "slk": "sk",
@@ -91,7 +97,7 @@ _ISO_639_2_TO_1.update({
     "nob": "no",
     "nno": "no",
     "fil": "tl",
-})
+}
 # Undetermined, several, none, or kept for private use; "xx" is what TMDB says of a film without words.
 _NO_LANGUAGE = frozenset({"", "und", "unk", "mul", "mis", "zxx", "qaa", "xx"})
 
@@ -102,7 +108,7 @@ def language_of(code: str | None) -> str | None:
     ``None`` when the code names no language at all.
     """
     code = (code or "").strip().lower().replace("_", "-").split("-", 1)[0]
-    return None if code in _NO_LANGUAGE else _ISO_639_2_TO_1.get(code, code)
+    return None if code in _NO_LANGUAGE else _LANGUAGE_NAMES.get(code, code)
 
 
 def audio_matches_original(
