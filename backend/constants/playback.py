@@ -23,5 +23,6 @@ AUDIO_ITEM_TYPES = frozenset({"Audio", "AudioBook"})
 WATCH_HOUR_KEY_FORMAT = "%Y-%m-%dT%H"
 
 # History imported from another statistics tool keeps these session key prefixes;
-# the collector never writes them.
-IMPORTED_SESSION_KEY_PREFIXES = ("js_", "jsplugin_")
+# the collector never writes them. Under the first one, an episode bears the id of its series.
+IMPORTED_BY_SERIES_PREFIX = "js_"
+IMPORTED_SESSION_KEY_PREFIXES = (IMPORTED_BY_SERIES_PREFIX, "jsplugin_")

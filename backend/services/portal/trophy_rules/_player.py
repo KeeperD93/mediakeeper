@@ -19,7 +19,10 @@ from functools import cached_property
 from operator import attrgetter
 from typing import Generic, NamedTuple, TypeVar, overload
 
-from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
+from constants.playback import (
+    IMPORTED_BY_SERIES_PREFIX,
+    IMPORTED_SESSION_KEY_PREFIXES,
+)
 
 from ._progress import Moments, Progress
 
@@ -185,11 +188,19 @@ class Player:
         return None if title is None or title.removed else title
 
     def unknown_title_at(self, field: str | None, plays: Iterable[DatedPlay]) -> datetime | None:
-        """When a film was first played whose ``field`` is not known for certain: what the rules on
+        """When a title was first played whose ``field`` is not known for certain: what the rules on
         the titles now find in a later play, they may have found in that one."""
         return next((
-            play.started_at for play in plays if play.item_type == MOVIE and not self._knows(play, field)
+            play.started_at for play in plays if self._looks_up(play) and not self._knows(play, field)
         ), None)
+
+    def _looks_up(self, play: DatedPlay) -> bool:
+        """Whether ``title_of`` has, or once had, something to say of the play: always of a film, and
+        of an episode under the id of its series. Nobody ever knew the id of an episode."""
+        return (
+            play.item_type == MOVIE or play.item_id in self.titles
+            or play.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
+        )
 
     def _knows(self, play: DatedPlay, field: str | None) -> bool:
         """Whether the library holds the title and says its ``field``."""
@@ -242,7 +253,7 @@ class Rule:
     needs: frozenset[Need] = frozenset({Need.PLAYS})
     # Reads what the player holds at its turn, with what the same check has just given.
     at_its_turn: bool = False
-    # The field of ``Title`` it looks at: a film whose own is not known leaves a doubt.
+    # The field of ``Title`` it looks at: a title whose own is not known leaves a doubt.
     title_field: str | None = None
     # Counts the titles the admin left out as well: it reads ``Player.every_play``, not ``plays``.
     every_play: bool = False
