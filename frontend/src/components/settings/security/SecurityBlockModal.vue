@@ -35,6 +35,7 @@
           <input v-model.trim="form.reason" :maxlength="BLOCK_FIELD_MAX.REASON" />
         </label>
         <p class="sec-modal-hint">{{ t('settings.security.permanentHint') }}</p>
+        <p class="sec-modal-hint">{{ t('settings.security.nameSignedOutHint') }}</p>
         <div class="sec-modal-actions">
           <button type="button" class="sec-btn" :disabled="busy" @click="close">
             {{ t('common.cancel') }}

@@ -1835,7 +1835,9 @@
       "blockFailed": "Le blocage a échoué.",
       "blockIpConfirmTitle": "Bloquer cette adresse ?",
       "blockIpConfirmMessage": "{ip} sera bloquée définitivement ({scope}), pages déjà ouvertes comprises. Vous pourrez la débloquer dans « Blocages actifs ».",
+      "blockIpConfirmMessagePassword": "{ip} sera bloquée définitivement ({scope}). Vous pourrez la débloquer dans « Blocages actifs ».",
       "permanentHint": "Le blocage est permanent : levez-le depuis « Blocages actifs ».",
+      "nameSignedOutHint": "Un nom bloqué est aussi déconnecté du périmètre choisi, sur tous ses appareils.",
       "errors": {
         "self_block_forbidden": "Impossible de bloquer votre propre compte ou votre adresse actuelle.",
         "invalid_ip": "Ce n'est pas une adresse IP valide."

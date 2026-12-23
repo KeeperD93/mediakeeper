@@ -53,9 +53,9 @@ This section intentionally has no date so it is not shown to users.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 - Sign-out — the server closes the session of this device; the others stay signed in.
-- Security — a blocked name or address loses access at once, open pages included.
+- Security — a blocked name or address also loses the pages already open, within about a minute.
 - Users — an end of access applies on time, without waiting for the scheduled task.
-- Maintenance — members move at once to the waiting page, then come back to the portal by themselves.
+- Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 
 ### Fixed
 - Discord — announcements follow the default language of the instance until one is picked.

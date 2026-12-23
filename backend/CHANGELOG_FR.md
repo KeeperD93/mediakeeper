@@ -53,9 +53,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 - Déconnexion — le serveur ferme la connexion de cet appareil ; les autres restent connectés.
-- Sécurité — un nom ou une adresse bloqués perdent l'accès aussitôt, pages ouvertes comprises.
+- Sécurité — un nom ou une adresse bloqués perdent aussi les pages déjà ouvertes, en une minute environ.
 - Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
-- Maintenance — les membres passent aussitôt sur la page d'attente, puis reviennent seuls au portail.
+- Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 
 ### Fixed
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
