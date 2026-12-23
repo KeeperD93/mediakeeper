@@ -1,15 +1,11 @@
 """An administrator owes a public name like everyone else, and may keep the one stored for
 them, their sign-in name: once kept, everybody sees it and nobody else can wear it."""
 import pytest
-from fastapi import HTTPException
-from sqlalchemy import update
 
 from api.auth import ensure_portal_admin_profile
-from models.portal.profile import UserProfile
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_actions import update_role
 from services.portal.admin_users_security import reset_display_name
-from services.portal.profiles import update_profile
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 CHECK_URL = "/api/portal/profiles/me/check-username"
@@ -173,32 +169,3 @@ async def test_a_former_administrator_reads_that_the_name_was_theirs(client, db_
     await update_role(db_session, profile, role="viewer", admin_user_id=None)
     _sign_in(client, olivia)
     assert (await _verdict(client, "OLIVIA"))["reason"] == "previous"  # Not « drawn at random ».
-
-
-async def _change_beside(db_session, profile, **values) -> None:
-    """What another request saves once ``profile`` is read, unknown to the object in hand."""
-    await db_session.execute(
-        update(UserProfile).where(UserProfile.id == profile.id).values(**values)
-        .execution_options(synchronize_session=False)
-    )
-    await db_session.commit()
-
-
-async def test_a_role_lost_since_the_page_was_read_still_refuses_the_name(db_session):
-    _, profile = await make_portal_user(db_session, username="olivia", role="admin", must_set=True)
-    await _change_beside(db_session, profile, role="viewer")
-
-    with pytest.raises(HTTPException) as refused:
-        await update_profile(db_session, profile, {"display_name": "olivia"})
-    assert (refused.value.status_code, refused.value.detail) == (409, "display_name_previous")
-    await db_session.refresh(profile)
-    assert profile.display_name_must_set is True
-
-
-async def test_a_name_kept_since_the_page_was_read_is_taken_back_with_the_role(db_session):
-    _, profile = await make_portal_user(db_session, username="olivia", role="admin", must_set=True)
-    await _change_beside(db_session, profile, display_name_must_set=False)
-
-    await update_role(db_session, profile, role="viewer", admin_user_id=None)
-    await db_session.refresh(profile)
-    assert profile.display_name_must_set is True

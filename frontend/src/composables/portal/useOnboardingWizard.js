@@ -39,9 +39,8 @@ const NOTIFY_IMPOSSIBLE = [
   NOTIFY_STATE.UNSUPPORTED,
 ]
 
-// A name still owed was never chosen, or chosen then reset: the server tells them apart
-// by the date of the last choice, which a reset keeps. An administrator may keep the one
-// they never chose.
+// A name still owed was reset, or never confirmed: the server dates only the first. An
+// administrator may keep the one they never confirmed, or that a change of role took back.
 function firstAccount(profile) {
   if (!profile.display_name_must_set) return WIZARD_ACCOUNT.EXISTING
   if (profile.display_name_changed_at) return WIZARD_ACCOUNT.RESET
