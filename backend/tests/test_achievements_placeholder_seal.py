@@ -126,3 +126,22 @@ async def test_the_hidden_trophy_is_absent_from_the_profile(db_session):
     assert HIDDEN not in shown
     assert shown.isdisjoint(PLACEHOLDER_IDS)
     assert payload["total_count"] == len(shown)
+
+
+def test_placeholder_set_no_longer_seals_python_algo_family():
+    for ach_id in ("secret_allnight", "secret_no_life", "secret_king"):
+        assert ach_id not in PLACEHOLDER_IDS
+
+
+def test_placeholder_set_no_longer_seals_overlap_family():
+    for ach_id in ("secret_lonely", "secret_sync"):
+        assert ach_id not in PLACEHOLDER_IDS
+
+
+def test_placeholder_set_no_longer_seals_emby_meta_family():
+    for ach_id in ("secret_pilot", "secret_late"):
+        assert ach_id not in PLACEHOLDER_IDS
+
+
+def test_secret_pipi_no_longer_in_placeholder_ids():
+    assert "secret_pipi" not in PLACEHOLDER_IDS

@@ -4,7 +4,6 @@ from datetime import timedelta
 import pytest
 
 from services.portal.achievements import seed_achievements
-from services.portal.achievements_local_time import local_plays
 from services.portal.zone_correction import _judge, simulate_zone_correction
 from tests._zone_correction_helpers import at, freeze, hold, play, player, save_zone
 
@@ -44,7 +43,7 @@ async def test_the_old_rule_gives_the_same_outcome_for_a_launch_alone(db_session
     await _a_launch_alone_on_the_11th_in_paris(db_session, "regular_1")
     summary = await simulate_zone_correction(db_session)
     monkeypatch.setattr(
-        _judge, "watch_days", lambda rows, zone, **_: {play.at.date() for play in local_plays(rows, zone)},
+        _judge, "watch_days", lambda plays, _zone, **_: {play.local_start.date() for play in plays},
     )
     assert await simulate_zone_correction(db_session) == summary
 

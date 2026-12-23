@@ -21,15 +21,15 @@ from models.portal.achievement import UserAchievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.playback_king import king_month_leaders, king_monthly_totals
-from services.portal.playback_overlap import someone_else_has_played
 from services.portal.playback_owner import played_by, single_holder_ids
+from services.portal.trophy_rules import load_others
 from services.portal.zone_correction._plan import _player_plays
 from tests._portal_profile_helpers import make_portal_user
 
 SHARED_ID = "emby-bob"
 NEW_YEAR = datetime(2025, 12, 31, 22, tzinfo=UTC)
 MID_DECEMBER = datetime(2025, 12, 10, 20, tzinfo=UTC)
-NO_EXCLUSION = type("Ctx", (), {"excl_filters": []})()
+NO_EXCLUSION = type("Ctx", (), {"excluded": [], "zone": UTC})()
 
 
 def _play(
@@ -178,11 +178,11 @@ async def test_the_neighbour_of_a_shared_id_counts_for_the_guard(db_session):
     bob_rows = played_by(PlaybackSession, SHARED_ID, "Bob")
     _play(db_session, "Bob", "bob-only", NEW_YEAR)
     await db_session.commit()
-    assert not await someone_else_has_played(db_session, bob_rows)
+    assert (await load_others(db_session, bob_rows)).plays == []
 
     _play(db_session, "Carl", "carl-too", NEW_YEAR + timedelta(days=1))
     await db_session.commit()
-    assert await someone_else_has_played(db_session, bob_rows)
+    assert [play.player_name for play in (await load_others(db_session, bob_rows)).plays] == ["carl"]
 
 
 @pytest.mark.asyncio
@@ -200,7 +200,7 @@ async def test_one_human_on_two_emby_ids_is_still_alone(db_session):
     await db_session.commit()
 
     alice_rows = played_by(PlaybackSession, "emby-new", "Alice")
-    assert not await someone_else_has_played(db_session, alice_rows)
+    assert (await load_others(db_session, alice_rows)).plays == []
 
     await check_all_achievements(db_session, alice.id)
     assert not await _unlocked(db_session, alice.id, "secret_lonely")
@@ -262,4 +262,6 @@ async def test_the_correction_tool_reads_only_the_player_own_spans(db_session):
     plays = await _player_plays(db_session, NO_EXCLUSION, bob.id)
 
     assert plays.keys == {(SHARED_ID, "bob")}
-    assert plays.spans == [(NEW_YEAR, NEW_YEAR + timedelta(hours=3))]
+    assert [(play.started_at, play.ended_at) for play in plays.every_play] == [
+        (NEW_YEAR, NEW_YEAR + timedelta(hours=3)),
+    ]

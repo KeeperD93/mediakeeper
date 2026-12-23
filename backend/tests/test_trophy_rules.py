@@ -1,0 +1,359 @@
+"""The contract of the trophy rules: a value and its dates that agree, and nothing written."""
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import replace
+from datetime import UTC, datetime, time, timedelta
+
+import pytest
+from sqlalchemy import event, update
+
+from models.playback_stats import PlaybackSession
+from services.instance_time import INSTANCE_TIMEZONE_KEY
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
+from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.trophy_rules import (
+    RULES,
+    Need,
+    Others,
+    Play,
+    Player,
+    Progress,
+    load_player,
+    rule_key,
+)
+from services.portal.trophy_rules._counters import COUNTERS
+from services.portal.trophy_rules._player import OtherPlay, Title
+from services.settings import set_setting
+from tests._trophy_account_helpers import make_accounts
+from tests._trophy_history_helpers import EXCLUDED, make_history
+from tests._trophy_rule_helpers import a_play, player_of
+
+NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
+# A date to the day: the day is held once enough was watched, or once a play started on it.
+DAY_RULES = {"streak_days", "secret_dedication"}
+# Taken once the time of a play is all there, at its end.
+END_RULES = {"marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon"}
+# Taken while a play runs: in the morning, at the end of a run of plays, when somebody else joins, or
+# with the month.
+LATER_THAN_A_START = {"secret_allnight", "secret_no_life", "secret_sync", "secret_king"}
+THRESHOLDS = {
+    key: sorted({
+        definition["threshold"] for definition in ACHIEVEMENT_DEFS
+        if rule_key(definition["id"], definition["condition_type"]) == key
+    })
+    for key in RULES
+}
+
+
+@pytest.fixture
+async def history(db_session):
+    """Four players in Paris with a year of plays, and everything else an account can do."""
+    await seed_achievements(db_session)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
+    await set_setting(db_session, "stats.exclusions", EXCLUDED)
+    ids = await make_history(db_session, seed=5, plays=300)
+    await make_accounts(db_session, 5, ids)
+    return ids
+
+
+def _played_until(player: Player, limit: datetime, *, included: bool, moment: str = "started_at") -> Player:
+    """The same player before ``limit``, the plays of that very ``moment`` kept or not."""
+    def kept(plays):
+        return [
+            play for play in plays
+            if (at := getattr(play, moment)) and (at < limit or included and at == limit)
+        ]
+    return replace(player, plays=kept(player.plays), every_play=kept(player.every_play))
+
+
+def test_a_value_is_its_number_of_steps():
+    progress = Progress([NOON, NOON + timedelta(days=1), None])
+    assert (progress.value, progress.toward(3), progress.met(3), progress.met(4)) == (3, 3, True, False)
+    assert progress.reached(1) == NOON
+    assert progress.reached(2) == NOON + timedelta(days=1)
+    assert progress.reached(3) is None  # taken, on a day nothing kept
+    assert progress.reached(4) is None
+
+
+def test_a_tier_a_past_run_reached_stays_earned():
+    run = [NOON + timedelta(days=day) for day in range(5)]
+    progress = Progress(steps=[NOON + timedelta(days=90)], record=run)
+    assert (progress.value, progress.toward(5), progress.toward(6)) == (1, 5, 1)
+    assert progress.reached(3) == run[2]
+    assert progress.reached(6) is None
+
+
+def test_one_ordinary_film_gives_next_to_nothing():
+    """The players of the reference do so much that they hold the easy trophies whatever these ask."""
+    film = a_play(NOON, ended_at=NOON + timedelta(hours=2), counted_seconds=7200, audio_language="fre")
+    player = player_of(
+        [film], libraries={"movies", "shows"}, counters=dict.fromkeys(COUNTERS, ()),
+        titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
+        others=Others([OtherPlay("emby-bob", "bob", "item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
+    )
+    assert {key: value for key, rule in RULES.items() if (value := rule.read(player).value)} == {
+        "watch_movies": 1, "audio_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
+    }
+
+
+def _every(gap: timedelta, count: int, **fields) -> list[Play]:
+    """As many films, each started ``gap`` after the one before."""
+    return [a_play(NOON + gap * n, **{"item_id": f"item-{n}", **fields}) for n in range(count)]
+
+
+def _season(*episodes: int, gap: timedelta = timedelta(hours=12)) -> list[Play]:
+    return [
+        play._replace(item_type="Episode", series_name="Test Series", season_number=1, episode_number=number)
+        for number, play in zip(episodes, _every(gap, len(episodes)), strict=True)
+    ]
+
+
+def _heard(*items: str) -> list[Play]:
+    return [a_play(NOON, item_id=item, audio_language=language) for item, language in zip(items, ("fre", "eng"), strict=True)]
+
+
+@pytest.mark.parametrize(("key", "enough", "one_short"), [
+    ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=179), 2, item_id="item-1")),
+    ("secret_nostalgia", _every(timedelta(days=180), 2, item_id="item-1"), _every(timedelta(days=180), 2)),
+    ("secret_bilingual", _heard("item-1", "item-1"), _heard("item-1", "item-2")),
+    ("library_explorer", [a_play(NOON, library_name=name) for name in ("Movies", "Shows")], [a_play(NOON), a_play(NOON)]),
+    ("secret_zapper", _every(timedelta(minutes=7.5), 5), _every(timedelta(minutes=7.6), 5)),
+    ("genre_master", _every(timedelta(hours=1), 100, genres="Drama"), _every(timedelta(hours=1), 99, genres="Drama")),
+    ("season_binge", _season(1, 2, 3), _season(1, 2, 3, gap=timedelta(hours=12.1))),
+    ("season_binge", _season(1, 2, 3), _season(2, 3, 4)),  # from the first episode on
+    ("season_binge", _season(1, 2, 3), _season(0, 2, 3)),  # which a special is not
+    ("season_binge", _season(1, 2, 3), _season(1, 2, 4)),  # and none left out
+])
+def test_a_trophy_asks_for_just_that_much(key, enough, one_short):
+    assert [
+        RULES[key].read(player_of(plays, libraries={"movies", "shows"})).value for plays in (enough, one_short)
+    ] == [1, 0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["alice", "bob"])
+async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, history, name):
+    """Cut the history at that date: the rule is met with the last play, and not without it."""
+    player = await load_player(db_session, history[name], RULES, dated=True)
+    # Whatever leaves a doubt in this history is set aside: the rules alone are looked at.
+    player = replace(
+        player, plays=player.dated, every_play=[play for play in player.every_play if play.started_at], doubts={},
+        others=replace(player.others, plays=[play for play in player.others.plays if play.started_at]),
+    )
+    dates = 0
+    for key, rule in RULES.items():
+        if not {Need.PLAYS} <= rule.needs:
+            continue
+        progress = rule.read(player)
+        for threshold in THRESHOLDS[key]:
+            at = progress.reached(threshold)
+            if at is None:
+                continue
+            dates += 1
+            if key in END_RULES:
+                assert rule.read(_played_until(player, at, included=True, moment="ended_at")).met(threshold), (key, at)
+                assert not rule.read(_played_until(player, at, included=False, moment="ended_at")).met(threshold), (key, at)
+                continue
+            limit = datetime.combine(at.astimezone(player.zone), time.max, player.zone) if key in DAY_RULES else at
+            assert rule.read(_played_until(player, limit, included=True)).met(threshold), (key, threshold, at)
+            if key not in DAY_RULES | LATER_THAN_A_START:
+                assert not rule.read(_played_until(player, at, included=False)).met(threshold), (key, threshold, at)
+    assert dates > 30
+
+
+def test_a_rule_on_the_titles_says_what_it_reads_of_them():
+    """Without it, a film whose year or language nobody knows would leave no doubt."""
+    for key, rule in RULES.items():
+        assert (rule.title_field in Title._fields) == (Need.TITLES in rule.needs), key
+
+
+class _Unread(list):
+    """Plays a rule has no business with."""
+
+    def __iter__(self):
+        raise AssertionError("read all the same")
+
+    __len__ = __getitem__ = __bool__ = __iter__
+
+
+@pytest.mark.asyncio
+async def test_a_rule_says_whether_it_counts_the_titles_left_out(db_session, history):
+    """A doubt on one of them only touches the rules that count them."""
+    player = await load_player(db_session, history["alice"], RULES)
+    for rule in RULES.values():
+        rule.read(replace(player, **{"plays" if rule.every_play else "every_play": _Unread()}))
+    assert {key for key, rule in RULES.items() if rule.every_play} == {
+        "secret_allnight", "secret_no_life", "secret_sync", "secret_king", "secret_pilot",
+    }
+
+
+class _LocalStart:
+    """The local start of a play, that tells ``note`` once a rule looks at it."""
+
+    def __init__(self, moment: datetime | None, note: Callable[[], None]) -> None:
+        self._moment, self._note = moment, note
+
+    def __getattr__(self, name: str):
+        self._note()
+        return getattr(self._moment, name)
+
+
+@pytest.mark.asyncio
+async def test_a_rule_says_whether_it_reads_the_clock_of_the_instance(db_session, history, monkeypatch):
+    """The trophies a time zone can give or take: one left out would keep what the wrong clock gave."""
+    looked = set()
+
+    def noted(player, name):
+        if name == "zone":
+            looked.add(key)
+        return object.__getattribute__(player, name)
+
+    def spied(plays):
+        return [play._replace(local_start=_LocalStart(play.local_start, lambda: looked.add(key))) for play in plays]
+
+    player = await load_player(db_session, history["alice"], RULES)
+    player = replace(player, plays=spied(player.plays), every_play=spied(player.every_play), podiums=[((2026, 3), 1)])
+    players = {key: replace(player) for key in RULES}  # one each: a player remembers the days
+    monkeypatch.setattr(Player, "__getattribute__", noted)
+    for key, rule in RULES.items():
+        rule.judge(players[key])
+
+    assert {key for key, rule in RULES.items() if rule.by_the_clock} == looked
+    read_again = {Need.PLAYS, Need.OTHERS, Need.PAUSED_DAYS, Need.PODIUMS}
+    assert all(RULES[key].needs <= read_again for key in looked), "zone_correction gives it nothing else to read"
+
+
+@pytest.mark.asyncio
+async def test_dates_change_no_value(db_session, history):
+    for user_id in history.values():
+        counted = await load_player(db_session, user_id, RULES)
+        dated = await load_player(db_session, user_id, RULES, dated=True)
+        for key, rule in RULES.items():
+            assert rule.read(counted).value == rule.read(dated).value, key
+        for key in COUNTERS:
+            moments = dated.counters[key]
+            assert len(moments) == len(counted.counters[key]), key
+            known = [moment for moment in moments if moment]
+            assert moments == sorted(known) + [None] * (len(moments) - len(known)), key
+
+
+@contextmanager
+def _statements(db):
+    """What is sent to the database meanwhile."""
+    sent: list[str] = []
+
+    def note(_conn, _cursor, statement, *_rest):
+        sent.append(statement)
+
+    event.listen(db.get_bind(), "before_cursor_execute", note)
+    try:
+        yield sent
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", note)
+
+
+@pytest.mark.asyncio
+async def test_a_check_reads_the_plays_once_and_the_level_at_the_turn_of_veteran(db_session, history):
+    with _statements(db_session) as sent:
+        await check_all_achievements(db_session, history["alice"])
+    assert sum("FROM playback_sessions" in statement for statement in sent) == 4
+    assert sum(statement.split()[:4] == ["SELECT", "user_profiles.level", "FROM", "user_profiles"] for statement in sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_player_is_read_once_and_nothing_is_written(db_session, history):
+    with _statements(db_session) as statements:
+        player = await load_player(db_session, history["alice"], RULES, dated=True)
+        for rule in RULES.values():
+            rule.read(player)
+
+    assert {statement.split()[0] for statement in statements} == {"SELECT"}
+    # The player's plays and those of the others; the titles, in the library and removed, look
+    # up which ones the player played; and what is left to compare with the XP already paid.
+    assert sum("FROM playback_sessions" in statement for statement in statements) == 5
+
+
+@pytest.mark.asyncio
+async def test_what_is_held_costs_no_reading(db_session, history):
+    """Only the rules a trophy still depends on have their data loaded."""
+    player = await load_player(db_session, history["alice"], {"watch_movies": None})
+    assert player.plays and not player.others.plays and not player.titles and not player.counters
+
+
+@pytest.mark.asyncio
+async def test_a_title_left_out_of_the_statistics_is_kept_apart(db_session, history):
+    player = await load_player(db_session, history["alice"], RULES)
+    left_out = {play.item_name for play in player.every_play} - {play.item_name for play in player.plays}
+    assert left_out and all(name == "Test Intro" or "jingle" in name.lower() for name in left_out)
+
+
+@pytest.mark.asyncio
+async def test_an_undated_play_comes_last_and_still_counts(db_session, history):
+    await db_session.execute(
+        update(PlaybackSession).where(PlaybackSession.session_key == "play-7").values(started_at=None)
+    )
+    await db_session.commit()
+    plays = (await load_player(db_session, history["alice"], RULES)).every_play
+    moments = [play.started_at for play in plays]
+    dated = [moment for moment in moments if moment]
+    assert len(dated) < len(plays)
+    assert moments == sorted(dated) + [None] * (len(plays) - len(dated))
+
+
+def test_the_titles_watched_to_the_end_come_in_the_order_they_ended():
+    late, early = NOON + timedelta(days=2), NOON
+    player = player_of([
+        a_play(NOON - timedelta(days=5), item_id="item-1", completed_at=late),
+        a_play(NOON - timedelta(days=4), item_id="item-2"),
+        a_play(NOON - timedelta(days=3), item_id="item-3", completed_at=early),
+    ])
+    assert [play.item_id for play in player.finished] == ["item-3", "item-1"]
+
+
+def test_the_trophies_earned_by_holding_others():
+    later = NOON + timedelta(days=1)
+    held = {"secret_4k": later, "movie_buff_1": NOON, "photogenic_1": later}
+    player = player_of([], held=held, catalogue={"movie_buff_1", "secret_4k", "secret_ultimate_collector"})
+    assert RULES["achievements_unlocked"].read(player).steps == [NOON, later, later]
+    assert RULES["meta_master_watching"].read(player).steps == [NOON, later]
+    ultimate = RULES["secret_ultimate_collector"].read(player)
+    assert (ultimate.value, ultimate.reached(1)) == (1, later)
+    # One unlocked nobody knows when could be the first of all, or the last.
+    unknown = replace(player, held={**held, "photogenic_1": None})
+    assert RULES["achievements_unlocked"].read(unknown).steps == [None] * 3
+    assert RULES["secret_ultimate_collector"].read(unknown).steps == (None,)
+    assert RULES["meta_master_watching"].read(unknown).steps == [NOON, later]
+    missing_two = replace(player, catalogue={"a", "b", "c", "d", "secret_ultimate_collector"})
+    assert RULES["secret_ultimate_collector"].read(missing_two).value == 0
+
+
+@pytest.mark.asyncio
+async def test_the_check_stores_what_the_rules_answer(db_session, history):
+    """The simulation a recalculation needs and the check give the same trophies."""
+    player = await load_player(db_session, history["bob"], RULES)
+    direct = {
+        definition["id"] for definition in ACHIEVEMENT_DEFS
+        if (key := rule_key(definition["id"], definition["condition_type"]))
+        and not RULES[key].at_its_turn and RULES[key].needs
+        and RULES[key].read(player).met(definition["threshold"])
+    }
+    unlocked = {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, history["bob"])}
+    assert direct and direct == {trophy for trophy in unlocked if not trophy.startswith(("veteran", "meta", "collector"))}
+
+
+@pytest.mark.asyncio
+async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(db_session, history):
+    """The bell and the level reached follow it, and it owes nothing to the file a rule lives in."""
+    condition = {definition["id"]: definition["condition_type"] for definition in ACHIEVEMENT_DEFS}
+    unlocks = await check_all_achievements(db_session, history["alice"])
+    assert list(dict.fromkeys(condition[unlock["achievement_id"]] for unlock in unlocks)) == [
+        "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count", "genre_diversity",
+        "requests_created", "season_binge", "library_explorer", "night_watch", "marathon_hours", "weekend_plays",
+        "speed_runner", "binge_session", "secret_early_bird", "secret_summer", "secret_ghost", "secret_sunday",
+        "secret_butterfly", "secret_triple", "streak_days", "secret_lonely", "leaderboard_top10", "leaderboard_top5",
+        "leaderboard_top3", "leaderboard_first", "profile_level", "member_years", "tickets_created",
+        "total_watch_hours", "requests_approved", "events_created", "surprise_used",
+        "series_completed", "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play",
+        "secret_classic", "secret_nostalgia", "secret_double", "secret_4k", "secret_bilingual", "secret_bgNoise",
+        "secret_zapper", "secret_allnight", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
+    ]

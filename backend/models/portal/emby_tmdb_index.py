@@ -17,6 +17,11 @@ class EmbyTmdbIndex(Base):
     # ISO 639-1 from TMDB. Filled lazily by the sync; compared against the
     # PlaybackSession audio track (ISO 639-2) via iso_lang_map helpers.
     original_language  = Column(String(2), nullable=True)
+    # The TMDB collection a film is part of, such as a trilogy; none for a series.
+    collection_id      = Column(Integer, nullable=True)
+    # When TMDB answered about this title, whatever it had to say: a film of no
+    # collection is not one still to ask about.
+    enriched_at        = Column(DateTime(timezone=True), nullable=True)
     # Cached from Emby ``/Items?Fields=DateCreated`` — drives secret_pilot
     # (freshness window) and secret_late (>= 1 year).
     date_created       = Column(DateTime(timezone=True), nullable=True)
