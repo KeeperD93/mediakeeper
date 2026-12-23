@@ -97,7 +97,6 @@ async def test_a_family_chats_with_the_panel_open_behind_one_address(client, db_
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("method", "path", "cookie"), [
     ("GET", "/api/auth/me", "mk_token"),
-    ("POST", "/api/auth/refresh", "mk_token"),
     ("GET", "/api/portal/auth/me", PORTAL_COOKIE),
 ])
 async def test_a_stranger_cannot_use_up_the_session_checks_of_a_neighbour(

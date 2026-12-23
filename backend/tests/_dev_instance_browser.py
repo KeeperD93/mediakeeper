@@ -61,5 +61,5 @@ async def test_the_session_of_the_main_instance_opens_nothing_here(browser, admi
 async def test_a_form_still_has_to_prove_where_it_comes_from(browser, admin_user):
     browser.cookies.set("mk_token_dev", session_token("admin", "admin"))
     browser.headers["X-CSRF-Token"] = "another"
-    refused = await browser.post("/api/auth/refresh")
+    refused = await browser.post("/api/auth/locale", json={"locale": "fr"})
     assert (refused.status_code, refused.json()["detail"]) == (403, "csrf_token_invalid")

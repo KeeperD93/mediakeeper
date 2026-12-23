@@ -105,7 +105,7 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
 
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
-    session = await issue_session(db, user, signed_in_at)
+    session = await issue_session(db, user, signed_in_at, remember=req.remember)
     await close_sessions_of_browser(request, db)
     set_session_cookie(request, response, session, ADMIN_SCOPE)
     # Closed just above, and maybe somebody else's.
@@ -134,6 +134,7 @@ async def _admin_signed_in(
     user: User,
     *,
     signed_in_at: datetime,
+    remember: bool,
     client_ip: str,
     tracking_username: str,
     user_agent: str | None,
@@ -141,7 +142,7 @@ async def _admin_signed_in(
     """Backoffice and portal sessions for an admin whose local password matched."""
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
-    session = await issue_session(db, user, signed_in_at)
+    session = await issue_session(db, user, signed_in_at, remember=remember)
     await close_sessions_of_browser(request, db)
     set_session_cookie(request, response, session, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
@@ -208,7 +209,7 @@ async def portal_login(
                     detail=ACCOUNT_DISABLED,
                 )
             return await _admin_signed_in(
-                request, response, db, user, signed_in_at=signed_in_at,
+                request, response, db, user, signed_in_at=signed_in_at, remember=req.remember,
                 client_ip=client_ip, tracking_username=tracking_username, user_agent=user_agent,
             )
         logger.info(
@@ -224,7 +225,7 @@ async def portal_login(
         user.hashed_password if user else _DUMMY_PASSWORD_HASH
     )
     portal_session = await open_media_server_session(
-        db, username, req.password, user,
+        db, username, req.password, user, remember=req.remember,
         admin_guessed=admin_listed and not imported, client_ip=client_ip, user_agent=user_agent,
     )
 

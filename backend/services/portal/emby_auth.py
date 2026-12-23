@@ -141,7 +141,7 @@ async def _complete_account(db: AsyncSession, user: User, profile: UserProfile, 
 
 
 async def authenticate_emby_user(
-    db: AsyncSession, username: str, password: str
+    db: AsyncSession, username: str, password: str, *, remember: bool = False,
 ) -> dict | None:
     """
     Authenticate against Emby API.
@@ -221,7 +221,7 @@ async def authenticate_emby_user(
         raise AccountNotLinked
     await _complete_account(db, user, profile, emby_user)
     # The link cannot change before the commit: whoever changes it next closes this session too.
-    session = await issue_session(db, user, signed_in_at)
+    session = await issue_session(db, user, signed_in_at, remember=remember)
     await db.commit()
     # Authenticated path: log the numeric user id instead of the
     # PII-bearing username. Failure branches above keep the username

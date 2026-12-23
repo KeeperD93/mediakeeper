@@ -105,7 +105,8 @@ async function portal(page) {
     signedIn: () => member,
     askToSignOut,
     expire: () => (member = null),
-    signIn: async name => {
+    signIn: async (name, { remember = true } = {}) => {
+      await page.locator('.login-checkbox').setChecked(remember)
       await page.locator('input[autocomplete="username"]').fill(name)
       await page.locator('input[type="password"]').fill('not-a-real-password')
       await page.locator('button.login-submit').click()
@@ -128,7 +129,7 @@ const OFF = 'Notifications are off for this device.'
 test('stop when a member signs out, and start again for that member alone', async ({ page }) => {
   const device = await portal(page)
   await page.goto('/login?redirect=/portal')
-  await device.signIn('Alice')
+  await device.signIn('Alice', { remember: false })
   const state = await device.openSettings()
   await expect(state).toHaveText(OFF)
   await page.getByRole('button', { name: 'Turn notifications on' }).click()
@@ -137,7 +138,7 @@ test('stop when a member signs out, and start again for that member alone', asyn
 
   await device.signOut()
   expect(device.served()).toEqual([])
-  // What stays in the browser says who it was to nobody.
+  // With the box unticked, what stays in the browser says who it was to nobody.
   const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }))
   expect(kept).toContain(MARKS.Alice)
   expect(kept).not.toMatch(/alice/i)

@@ -37,6 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
+- Sign-in — "Remember me", ticked by default, keeps you signed in for 90 days after your last visit.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

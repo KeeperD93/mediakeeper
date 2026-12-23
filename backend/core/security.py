@@ -2,7 +2,7 @@ import os
 import bcrypt
 import jwt
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from core.datetimes import assume_utc
@@ -34,7 +34,9 @@ if len(SECRET_KEY.encode("utf-8")) < 32:
     raise RuntimeError("JWT_SECRET_KEY must contain at least 32 bytes for HS256.")
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = env_int("JWT_EXPIRE_MINUTES", 60)
+# How long somebody stays signed in without a visit: with "Remember me", then without it.
+REMEMBERED_SESSION = timedelta(days=90)
+SHORT_SESSION = timedelta(minutes=env_int("JWT_EXPIRE_MINUTES", 60))
 EXTERNAL_AUTH_PASSWORD_SENTINEL = "__emby_auth__"  # noqa: S105 -- sentinel marker for delegated auth, never used as a credential
 
 # bcrypt 5 raises ``ValueError`` instead of silently truncating once the
@@ -50,7 +52,7 @@ MAX_TOKEN_LENGTH = 4096
 # An older version refuses a token that names an audience: gone back to, it asks everyone to
 # sign in.
 TOKEN_AUDIENCE = "mediakeeper-session-2"  # noqa: S105 -- names the format, never a credential
-_SESSION_CLAIMS = ["sub", "scope", "uid", "sid", "iat", "exp", "aud"]
+_SESSION_CLAIMS = ["sub", "scope", "uid", "sid", "iat", "remember", "exp", "aud"]
 
 
 class PasswordTooLongError(ValueError):

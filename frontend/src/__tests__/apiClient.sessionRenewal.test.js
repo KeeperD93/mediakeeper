@@ -1,8 +1,7 @@
 /**
- * fetchApiResponse after a 401: an admin session is renewed (refresh, then the
- * portal session through /enter on a portal route) and the call retried; a member
- * whose session ended is sent to the login page, and the call throws. The chat
- * reconnect relies on both.
+ * fetchApiResponse after a 401: the portal session of a signed-in admin is opened
+ * again (/enter) and the call made once more; whoever is signed in no longer is sent
+ * to the login page, and the call throws. The chat reconnect relies on both.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SESSION_ENDED } from '@/composables/apiClient'
@@ -42,14 +41,12 @@ describe('fetchApiResponse — expired session', () => {
   })
 
   it('renews an admin portal session through /enter and retries the call', async () => {
-    answerWith(401, 200, 401, 200, 200)
+    answerWith(401, 200, 200)
 
     const res = await fetchApiResponse(PORTAL_CALL)
 
     expect(res.status).toBe(200)
     expect(calls).toEqual([
-      `GET ${PORTAL_CALL}`,
-      'POST /api/auth/refresh',
       `GET ${PORTAL_CALL}`,
       'POST /api/portal/admin/requests/enter',
       `GET ${PORTAL_CALL}`,
@@ -58,9 +55,9 @@ describe('fetchApiResponse — expired session', () => {
   })
 
   it.each([
-    ['the renewal is refused', [401, 401]],
-    ['the renewed session is refused too', [401, 200, 401, 403]],
-    ['the portal session cannot be reopened', [401, 200, 401, 200, 401]],
+    ['the portal session cannot be reopened', [401, 401]],
+    ['its way in is closed to them', [401, 403]],
+    ['the reopened session is refused too', [401, 200, 401]],
   ])('throws and leaves for the login page when %s', async (_, statuses) => {
     answerWith(...statuses)
 
@@ -71,9 +68,8 @@ describe('fetchApiResponse — expired session', () => {
   })
 
   it.each([
-    ['the renewal is refused for a moment', [401, 429]],
-    ['the server restarts during the renewal', [401, 503]],
-    ['the portal session cannot be reopened for now', [401, 200, 401, 429]],
+    ['the portal session cannot be reopened for now', [401, 429]],
+    ['the server restarts meanwhile', [401, 503]],
   ])('stays, and gives the caller that answer, when %s', async (_, statuses) => {
     answerWith(...statuses)
 
@@ -83,6 +79,25 @@ describe('fetchApiResponse — expired session', () => {
     expect(calls).toHaveLength(statuses.length)
     expect(fakeLocation.href).toBe('')
     expect(sessionStorage.getItem(STORAGE_KEYS.SESSION_EXPIRED)).toBeNull()
+  })
+
+  it('leaves at once from the administration: nothing there opens a session again', async () => {
+    fakeLocation.pathname = '/scheduler'
+    fakeLocation.search = ''
+    answerWith(401)
+
+    await expect(fetchApiResponse('/api/scheduler/tasks')).rejects.toThrow(SESSION_ENDED)
+
+    expect(calls).toEqual(['GET /api/scheduler/tasks'])
+    expect(fakeLocation.href).toBe('/login?redirect=%2Fscheduler')
+  })
+
+  it('asks once only when the caller wants no second try', async () => {
+    answerWith(401)
+
+    const res = await fetchApiResponse(PORTAL_CALL, { retryOn401: false, redirectOn401: false })
+
+    expect([res.status, calls.length]).toEqual([401, 1])
   })
 
   it('hands the 401 to a caller that asked for no redirect', async () => {
@@ -99,7 +114,7 @@ describe('fetchApiResponse — expired session', () => {
 
     await expect(fetchApiResponse(PORTAL_CALL)).rejects.toThrow(SESSION_ENDED)
 
-    expect(calls).toEqual([`GET ${PORTAL_CALL}`, 'POST /api/auth/refresh'])
+    expect(calls).toEqual([`GET ${PORTAL_CALL}`, 'POST /api/portal/admin/requests/enter'])
     expect(fakeLocation.href).toBe(
       `/login?redirect=${encodeURIComponent('/portal/requests?tab=open')}`,
     )

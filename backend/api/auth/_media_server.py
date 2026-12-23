@@ -26,7 +26,7 @@ logger = logging.getLogger("mediakeeper.api.auth")
 
 async def open_media_server_session(
     db: AsyncSession, name: str, password: str, account: User | None,
-    *, admin_guessed: bool, client_ip: str, user_agent: str | None,
+    *, remember: bool, admin_guessed: bool, client_ip: str, user_agent: str | None,
 ) -> dict:
     """The session this password opens on the media server, or the refusal to answer.
     ``account`` is the one that bears the name typed.
@@ -50,7 +50,7 @@ async def open_media_server_session(
         raise
 
     try:
-        session = await authenticate_emby_user(db, name, password)
+        session = await authenticate_emby_user(db, name, password, remember=remember)
     except (AccountInactive, AccountNotLinked) as exc:
         if admin_guessed:
             await count("admin", on_address=False)

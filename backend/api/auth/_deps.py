@@ -1,5 +1,5 @@
 """FastAPI dependency: resolve the current user via a JWT cookie/header."""
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, MUST_CHANGE_PASSWORD
@@ -8,24 +8,29 @@ from core.proxy import get_client_ip
 from models.user import User
 from services.auth_sessions import load_admin_session, read_session
 
+from ._cookies import renew_session_cookies
 
-async def _admin_of(request: Request, db: AsyncSession) -> User:
+
+async def _admin_of(request: Request, db: AsyncSession) -> tuple[User, dict]:
     session = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)
-    return await load_admin_session(db, session, get_client_ip(request))
+    return await load_admin_session(db, session, get_client_ip(request)), session
 
 
 async def get_current_user(
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    """Verify the JWT cookie and return the current admin user.
+    """Verify the JWT cookie and return the current admin user. The visit renews
+    their session.
 
     Cookies-only on purpose: the legacy ``Authorization: Bearer`` fallback
     was removed so a stolen JWT can no longer be replayed via header.
     """
-    user = await _admin_of(request, db)
+    user, session = await _admin_of(request, db)
+    renew_session_cookies(request, response, session)
 
-    ALLOWED_PATHS = {"/api/auth/change-password", "/api/auth/me", "/api/auth/preferences", "/api/auth/refresh", "/api/auth/logout"}
+    ALLOWED_PATHS = {"/api/auth/change-password", "/api/auth/me", "/api/auth/preferences", "/api/auth/logout"}
     if user.must_change_password and request.url.path not in ALLOWED_PATHS:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -49,6 +54,7 @@ async def resolve_valid_admin_session(
     soft fallback). For the strict raising dependency, use :func:`get_current_user`.
     """
     try:
-        return await _admin_of(request, db)
+        user, _ = await _admin_of(request, db)
+        return user
     except HTTPException:
         return None

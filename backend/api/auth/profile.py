@@ -1,4 +1,4 @@
-"""Current-account endpoints: profile, password change, session refresh and logout, preferences."""
+"""Current-account endpoints: profile, password change, sign-out, preferences."""
 import json
 import logging
 
@@ -18,7 +18,6 @@ from services.auth_sessions import (
     issue_session,
     lock_account,
     read_session,
-    renewed,
     revoke_sessions,
 )
 from services.portal import notifications as notifs, push
@@ -46,8 +45,8 @@ MAX_TABLE_PREFS = 50
 
 
 @router.get("/me")
-# Per account, here and on ``/refresh``: refused because of a neighbour behind the
-# same address, a signed-in admin would be sent to the sign-in page.
+# Per account: refused because of a neighbour behind the same address, a signed-in
+# admin would be sent to the sign-in page.
 @limiter.limit("120/minute", key_func=admin_user_or_ip_key)
 async def get_me(
     request: Request,
@@ -107,7 +106,8 @@ async def change_password(
     revoked_at = await revoke_sessions(db, current_user)
     current_user.hashed_password = new_hash
     current_user.must_change_password = False
-    session = await issue_session(db, current_user, revoked_at)
+    remember = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)["remember"]
+    session = await issue_session(db, current_user, revoked_at, remember=remember)
     async with notifs.best_effort(db, "an account change"):
         await notifs.create(db, user_id, NOTIF_PASSWORD_CHANGED)
     await db.commit()
@@ -116,21 +116,6 @@ async def change_password(
     set_session_cookie(request, response, session, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
     logger.info("[PASSWORD] Password changed for user_id=%s", user_id)
-    return {"success": True}
-
-
-@router.post("/refresh")
-@limiter.limit("120/minute", key_func=admin_user_or_ip_key)
-async def refresh_token(
-    request: Request,
-    response: Response,
-    csrf_protected: None = Depends(require_csrf),
-    current_user: User = Depends(get_current_user),
-):
-    """Renew the admin JWT cookie: the same sign-in, with a later end."""
-    session = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)
-    set_session_cookie(request, response, renewed(session), ADMIN_SCOPE)
-    ensure_csrf_cookie(response, request)
     return {"success": True}
 
 

@@ -51,7 +51,7 @@ async def member(make_user, db_session):
     (await _profile(db_session, user_id)).emby_user_id = "emby-member-a"
     await db_session.commit()
 
-    async def _emby(db, username, password):
+    async def _emby(db, username, password, **_):
         if password != RIGHT:
             return None
         return {

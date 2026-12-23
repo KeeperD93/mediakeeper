@@ -33,7 +33,8 @@ from constants.security import (
 )
 from core.datetimes import assume_utc
 from core.security import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
+    REMEMBERED_SESSION,
+    SHORT_SESSION,
     decode_access_token,
     is_backoffice_admin,
     is_token_valid_for_revocation_pivot,
@@ -47,7 +48,9 @@ from services.session_gate import is_address_blocked, is_portal_closed
 
 logger = logging.getLogger("mediakeeper.auth_sessions")
 
-SESSION_LENGTH = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+# A visit moves the end of a session, but not at every call: the last one that did has to be
+# this old, with "Remember me" and without it.
+_RENEWED_EVERY = {True: timedelta(days=1), False: min(timedelta(minutes=5), SHORT_SESSION / 10)}
 # A closed sign-in is remembered past the end of its last cookie: the clock of the server may go back.
 _CLOSED_MARGIN = timedelta(days=7)
 
@@ -156,9 +159,9 @@ async def lock_account(db: AsyncSession, user: User) -> bool:
     return await _still_as_read(db, user)
 
 
-async def issue_session(db: AsyncSession, user: User, signed_in_at: datetime) -> dict:
+async def issue_session(db: AsyncSession, user: User, signed_in_at: datetime, *, remember: bool) -> dict:
     """The claims of a new sign-in, for the caller to commit. ``signed_in_at``: taken before
-    the request read anything of the account.
+    the request read anything of the account. ``remember``: what the box of the sign-in says.
 
     A revocation may be written while the password is being checked. One that takes the
     account first is seen here, and one that comes next is dated after this session."""
@@ -174,12 +177,22 @@ async def issue_session(db: AsyncSession, user: User, signed_in_at: datetime) ->
         # The fraction is kept (RFC 7519 allows it): a sign-in of the same second as a
         # revocation must still fall before it.
         "iat": signed_in_at.timestamp(),
+        "remember": remember,
     })
+
+
+def _length(claims: dict) -> timedelta:
+    return REMEMBERED_SESSION if claims["remember"] else SHORT_SESSION
 
 
 def renewed(claims: dict) -> dict:
     """The same session with a new end, the only thing that ever moves."""
-    return {**claims, "exp": int((datetime.now(UTC) + SESSION_LENGTH).timestamp())}
+    return {**claims, "exp": int((datetime.now(UTC) + _length(claims)).timestamp())}
+
+
+def is_due_for_renewal(claims: dict) -> bool:
+    given_at = datetime.fromtimestamp(claims["exp"], UTC) - _length(claims)
+    return datetime.now(UTC) - given_at > _RENEWED_EVERY[claims["remember"]]
 
 
 async def revoke_sessions(
@@ -204,7 +217,7 @@ async def close_sessions(db: AsyncSession, *tokens: str | None) -> None:
     now, ends = datetime.now(UTC), {}
     for token in filter(None, tokens):
         if claims := decode_access_token(token, whatever_its_dates=True):
-            end = max(now + SESSION_LENGTH, datetime.fromtimestamp(claims["exp"], UTC))
+            end = max(now + _length(claims), datetime.fromtimestamp(claims["exp"], UTC))
             ends[claims["sid"]] = max(end, ends.get(claims["sid"], end))
     # In one order, or two requests closing the same two would each wait for the other.
     for sid in sorted(ends):

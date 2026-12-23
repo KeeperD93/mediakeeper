@@ -68,7 +68,7 @@ async def test_a_revocation_waits_for_the_sign_in_it_closes(client, db_session):
     """Dated only once the account is its own, it comes after that sign-in."""
     alice, _ = await make_portal_user(db_session, username="alice")
     async with asyncio.timeout(30), AsyncSession(db_session.bind, expire_on_commit=False) as phone:
-        session = await issue_session(phone, await _account(phone, "alice"), datetime.now(UTC))
+        session = await issue_session(phone, await _account(phone, "alice"), datetime.now(UTC), remember=True)
 
         async def signed_out_by_an_admin():
             async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
@@ -80,7 +80,7 @@ async def test_a_revocation_waits_for_the_sign_in_it_closes(client, db_session):
         await phone.commit()
         assert (await signing_out)["ok"] is True
 
-    client.cookies.set("rq_token", session_token("alice", "portal", **{key: session[key] for key in ("sid", "iat", "exp")}))
+    client.cookies.set("rq_token", session_token("alice", "portal", **{key: session[key] for key in ("sid", "iat", "remember", "exp")}))
     refused = await client.get(ME)
     assert (refused.status_code, refused.json()["detail"]) == (401, "session_revoked")
 
@@ -124,7 +124,7 @@ async def test_a_sign_out_wins_over_a_renewal_at_the_same_moment(client, admin_u
     client.cookies.set("mk_token", copy)
 
     async with asyncio.timeout(30):
-        renewed, signed_out = await asyncio.gather(client.post("/api/auth/refresh"), client.post("/api/auth/logout"))
+        renewed, signed_out = await asyncio.gather(client.get("/api/auth/me"), client.post("/api/auth/logout"))
 
     assert signed_out.status_code == 200
     for token in filter(None, (copy, renewed.cookies.get("mk_token"))):

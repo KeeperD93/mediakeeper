@@ -4,7 +4,6 @@ import { isLeavingForSignIn, openSignInPage } from '@/utils/signInPage'
 
 const SAFE_METHODS = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
 
-const AUTH_REFRESH_URL = '/api/auth/refresh'
 const PORTAL_ADMIN_ENTER_URL = '/api/portal/admin/requests/enter'
 const CSRF_COOKIE = 'mk_csrf'
 const PORTAL_API = '/api/portal/'
@@ -132,10 +131,13 @@ export async function fetchApiResponse(
 }
 
 /**
- * Fetch with the session cookies. A 401 renews the session once and retries;
- * past that, it leaves for the sign-in and throws ``SESSION_ENDED``, unless
- * ``redirectOn401`` is off: the caller then gets the 401 itself. A renewal that
- * fails for a moment is the caller's answer: the session may still be good.
+ * Fetch with the session cookies, which the server renews by itself. Once the session
+ * is over, it leaves for the sign-in and throws ``SESSION_ENDED``, unless
+ * ``redirectOn401`` is off: the caller then gets the 401 itself.
+ *
+ * A signed-in admin may have no portal session yet: a portal call refused for that is
+ * made again once theirs is open, unless ``retryOn401`` is off. When it cannot be opened
+ * for a moment, that is the caller's answer: the session may still be good.
  */
 async function fetchWithSession(url: string, options: ApiFetchOptions): Promise<Response> {
   const { retryOn401 = true, redirectOn401 = true, ...fetchOptions } = options
@@ -147,41 +149,15 @@ async function fetchWithSession(url: string, options: ApiFetchOptions): Promise<
       headers: buildApiHeaders(nextOptions),
     })
 
-  const res = await runFetch(url)
-  const isSelfRefresh = url === AUTH_REFRESH_URL || url === PORTAL_ADMIN_ENTER_URL
-  const canRetry = retryOn401 && !isSelfRefresh
+  let res = await runFetch(url)
+  if (res.status !== 401) return res
 
-  if (res.status !== 401 || !canRetry) {
-    if (res.status === 401 && redirectOn401) leaveForSignIn()
-    return res
+  if (retryOn401 && url.startsWith(PORTAL_API) && url !== PORTAL_ADMIN_ENTER_URL) {
+    const entered = await runFetch(PORTAL_ADMIN_ENTER_URL, { method: 'POST' })
+    if (isTemporaryFailure(entered.status)) return entered
+    if (entered.ok) res = await runFetch(url)
   }
 
-  const refreshRes = await runFetch(AUTH_REFRESH_URL, { method: 'POST' })
-  if (isTemporaryFailure(refreshRes.status)) return refreshRes
-  if (!refreshRes.ok) {
-    if (redirectOn401) leaveForSignIn()
-    return res
-  }
-
-  const retryRes = await runFetch(url)
-
-  // Portal admin routes use a separate ``rq_token`` cookie that
-  // ``/api/auth/refresh`` does NOT renew. When the admin's portal
-  // session has lapsed independently of mk_token, the retry still
-  // 401s — re-issue rq_token via the existing admin bypass and try
-  // once more before giving up. Skip if the call IS /enter to avoid
-  // infinite loops.
-  if (retryRes.status === 401 && url.startsWith('/api/portal/') && url !== PORTAL_ADMIN_ENTER_URL) {
-    const enterRes = await runFetch(PORTAL_ADMIN_ENTER_URL, { method: 'POST' })
-    if (isTemporaryFailure(enterRes.status)) return enterRes
-    if (enterRes.ok) {
-      const finalRes = await runFetch(url)
-      if (finalRes.status === 401 && redirectOn401) leaveForSignIn()
-      return finalRes
-    }
-  }
-
-  if (retryRes.status === 401 && redirectOn401) leaveForSignIn()
-
-  return retryRes
+  if (res.status === 401 && redirectOn401) leaveForSignIn()
+  return res
 }

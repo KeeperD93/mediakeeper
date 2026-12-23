@@ -23,7 +23,7 @@ def session_claims(username: str, scope: str, *, lasts: float = 3600, **claims: 
     now = time.time()
     return {
         "sub": username, "scope": scope, "uid": _ids.get(username, 0), "sid": secrets.token_urlsafe(16),
-        "iat": now, "exp": int(now + lasts), **claims,
+        "iat": now, "remember": False, "exp": int(now + lasts), **claims,
     }
 
 

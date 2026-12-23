@@ -158,7 +158,7 @@ async def test_a_renewed_cookie_stays_the_same_sign_in(client, admin_user):
     """Renewed with a new number or a new date, a copy would outlive the sign-out."""
     copy = session_token("admin", "admin", iat=time.time() - 1800, lasts=60)
 
-    renewed = (await _ask(client, copy, "admin", "/api/auth/refresh", "POST")).cookies["mk_token"]
+    renewed = (await _ask(client, copy, "admin")).cookies["mk_token"]
 
     before, after = decode_access_token(copy), decode_access_token(renewed)
     assert after["exp"] > before["exp"] + 3000

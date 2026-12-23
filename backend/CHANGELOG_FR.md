@@ -14,6 +14,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
 - Connexion — tout le monde se reconnecte une fois après cette mise à jour.
+- Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
@@ -39,6 +40,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres, et garde sa propre connexion.
 - Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, même repris à un autre, noté au journal.
 - Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
+- Connexion — « Se souvenir de moi », cochée d'avance : 90 jours après la dernière visite ; décochée, 1 heure.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.

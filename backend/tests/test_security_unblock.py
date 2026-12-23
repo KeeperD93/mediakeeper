@@ -39,7 +39,7 @@ def member(make_user, db_session):
         )).scalar_one()
         sessions["member-a"] = {"session": session_claims("member-a", "portal"), "user": user, "profile": profile}
 
-    async def _emby(db, username, password):
+    async def _emby(db, username, password, **_):
         return sessions.get(username.lower()) if password == RIGHT else None
 
     with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(side_effect=_emby)), patch(

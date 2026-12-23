@@ -14,6 +14,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
 - Portal — an administrator enters with their MediaKeeper password.
 - Sign-in — everyone signs in once more after this update.
+- Sign-in — `JWT_EXPIRE_MINUTES` now only sets the unticked box: put 60 back if you had raised it.
 
 ### Added
 - News — pin a news item, flagged in the list.
@@ -39,6 +40,7 @@ This section intentionally has no date so it is not shown to users.
 - Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members, and keeps its own sign-in.
 - Users — "Link to an Emby account" from a member's panel, even taken back from another, noted in the audit trail.
 - Portal — title page: see who watched it, how far and how often (administrators).
+- Sign-in — "Remember me", ticked by default: 90 days after the last visit; unticked, 1 hour.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.

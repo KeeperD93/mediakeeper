@@ -176,7 +176,19 @@ describe('LoginView — signing in', () => {
     await submit(w)
     await flushPromises()
 
-    expect(loginMock).toHaveBeenCalledExactlyOnceWith('someone', 'not-a-real-password')
+    expect(loginMock).toHaveBeenCalledExactlyOnceWith('someone', 'not-a-real-password', true)
+  })
+
+  it('stays signed in unless the box is unticked', async () => {
+    loginMock.mockRejectedValue(wrongPassword())
+    const w = await filledForm()
+    const box = w.find('.login-checkbox')
+    expect(box.element.checked).toBe(true)
+
+    await box.setValue(false)
+    await submit(w)
+
+    expect(loginMock).toHaveBeenCalledExactlyOnceWith('someone', 'not-a-real-password', false)
   })
 
   it('ignores a submission while a sign-in is running, then listens again', async () => {
