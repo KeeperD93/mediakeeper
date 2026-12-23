@@ -15,12 +15,15 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { HardHat } from 'lucide-vue-next'
 import { useMaintenance } from '@/composables/portal/useMaintenance'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 
 const ASK_AGAIN_MS = 30_000
+const VISIT_AGAIN_MS = 5 * 60 * 1000
 
 const { t } = useI18n()
 const router = useRouter()
 const { fetchMaintenanceState } = useMaintenance()
+const { isPortalAuth, refreshAuthOlderThan } = usePortalAuth()
 
 const text = ref('')
 const loaded = ref(false)
@@ -32,6 +35,8 @@ async function ask() {
   if (!state.enabled && !state.unsure) router.replace('/portal')
   text.value = state.text || t('portal.maintenance.defaultText')
   loaded.value = true
+  // Waiting is a visit too: nothing else here moves the end of the session.
+  if (isPortalAuth.value) refreshAuthOlderThan(VISIT_AGAIN_MS)
 }
 
 onMounted(() => {
