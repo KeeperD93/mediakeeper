@@ -111,6 +111,17 @@ def same_name(a: str, b: str) -> bool:
     return display_name_key(a) == display_name_key(b) or bool(display_name_readings(a) & display_name_readings(b))
 
 
+async def lock_name_state(db: AsyncSession, profile: UserProfile) -> None:
+    """Lock the row and read again what a verdict on the name rests on. A name kept and a
+    role lost at the same moment would each go by the state before the other, and leave a
+    member under their sign-in name. Held until the commit or the rollback."""
+    await db.refresh(
+        profile,
+        attribute_names=["role", "display_name", "display_name_must_set", "display_name_changed_at"],
+        with_for_update=True,
+    )
+
+
 def is_display_name_locked(profile: UserProfile) -> bool:
     until = display_name_locked_until(profile)
     return bool(until and until > datetime.now(UTC))

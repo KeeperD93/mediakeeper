@@ -18,6 +18,7 @@ from services.portal.display_name_rules import (
     clean_display_name,
     is_display_name_taken,
     judge_display_name,
+    lock_name_state,
     same_name,
 )
 from services.portal.profile_serializers import (
@@ -182,10 +183,12 @@ async def update_profile(
             if value is None:  # no name sent: a name is replaced, never removed
                 continue
             cleaned = clean_display_name(value)
+            await lock_name_state(db, profile)
             verdict = await judge_display_name(db, profile, cleaned)
             if verdict == dn.CURRENT:
                 continue
             if verdict != dn.FREE:
+                await db.rollback()
                 raise HTTPException(
                     status_code=dn.REFUSAL_STATUS[verdict], detail=f"display_name_{verdict}",
                 )

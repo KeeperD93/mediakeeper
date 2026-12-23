@@ -7,6 +7,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,7 +20,9 @@ from models.portal.event import (
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.xp_ledger import XpLedger
+from services.portal.admin_users_actions import update_role
 from services.portal.mk_events_room import enter_room
+from services.portal.profiles import update_profile
 from services.portal.requests import create_request
 from services.portal.xp import grant_xp
 from tests._portal_profile_helpers import make_portal_user
@@ -89,3 +92,28 @@ async def test_xp_earned_several_times_at_once_all_counts(db_session, members):
     stored = await db_session.scalar(select(UserProfile.xp).where(UserProfile.user_id == alice))
     written = await db_session.scalar(select(func.sum(XpLedger.xp)).where(XpLedger.user_id == alice))
     assert stored == written == 80
+
+
+async def test_a_name_kept_while_the_role_is_lost_never_stays_with_a_member(db_session):
+    """Both requests read the profile first: an administrator who may keep their sign-in name."""
+    owner, _ = await make_portal_user(db_session, username="olivia", role="admin", must_set=True)
+    both_read = asyncio.Barrier(2)
+
+    async def read_then(db, act):
+        profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == owner.id))
+        await both_read.wait()
+        try:
+            await act(db, profile)
+        except HTTPException:  # the role went first: the name is refused
+            pass
+
+    await _at_once(
+        db_session, read_then,
+        lambda db, profile: update_profile(db, profile, {"display_name": "olivia"}),
+        lambda db, profile: update_role(db, profile, role="viewer", admin_user_id=None),
+    )
+
+    stored = (await db_session.execute(
+        select(UserProfile.role, UserProfile.display_name_must_set).where(UserProfile.user_id == owner.id)
+    )).one()
+    assert tuple(stored) == ("viewer", True)

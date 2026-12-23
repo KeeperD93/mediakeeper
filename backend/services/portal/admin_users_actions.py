@@ -18,6 +18,7 @@ from services.portal import daily_digest as dd_svc
 from services.portal.display_name_rules import (
     is_display_name_taken,
     is_team_display_name,
+    lock_name_state,
     same_name,
     stored_name_refused,
 )
@@ -82,6 +83,7 @@ async def update_role(
 ) -> dict[str, Any]:
     if role not in ROLES:
         return {"error": "invalid_role"}
+    await lock_name_state(db, profile)
     previous = profile.role
     _apply_role_preset(profile, role)
     if previous == ROLE_ADMIN and role != ROLE_ADMIN:
