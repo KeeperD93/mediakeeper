@@ -124,10 +124,16 @@ onBeforeUnmount(() => {
   shutdownGlobalChat()
 })
 
-// Boot the persistent chat as soon as the profile is known. Re-runs if
-// the profile is replaced (account switch).
+// Maintenance lockdown: non-admins are redirected here by the router guard.
+// Hide the whole portal chrome (nav, FAB, banners, auto-popping overlays) so
+// only the holding page — and a name owed after a reset — remain. The tour
+// waits for the portal to open again.
+const isMaintenancePage = computed(() => route.name === 'portal-maintenance')
+
+// Boot the persistent chat as soon as the profile is known, and the portal
+// open to it. Re-runs if the profile is replaced (account switch).
 watch(
-  () => profile.value?.user_id || profile.value?.id || null,
+  () => (isMaintenancePage.value ? null : profile.value?.user_id || profile.value?.id || null),
   uid => {
     if (uid) initGlobalChat(profile.value)
   },
@@ -179,11 +185,6 @@ const wizardShownThisVisit = ref(!!wizardMode.value)
 watch(wizardMode, mode => {
   if (mode) wizardShownThisVisit.value = true
 })
-// Maintenance lockdown: non-admins are redirected here by the router guard.
-// Hide the whole portal chrome (nav, FAB, banners, auto-popping overlays) so
-// only the holding page — and a name owed after a reset — remain. The tour
-// waits for the portal to open again.
-const isMaintenancePage = computed(() => route.name === 'portal-maintenance')
 const wizardShown = computed(
   () => wizardMode.value === WIZARD_MODE.RESET || (!!wizardMode.value && !isMaintenancePage.value),
 )

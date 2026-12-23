@@ -67,6 +67,20 @@ describe('usePortalChat', () => {
       expect(sockets()).toHaveLength(0)
     })
 
+    it('starts at the next call when the rooms could not be read', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const chat = await loadChat()
+      const answer = replies.rooms
+      replies.rooms = () => Promise.reject(new Error('http_503'))
+      await chat.initGlobalChat({ user_id: VIEWER })
+      expect(sockets()).toHaveLength(0)
+
+      replies.rooms = answer
+      await chat.initGlobalChat({ user_id: VIEWER })
+
+      expect(sockets()).toHaveLength(1)
+    })
+
     it('lets a session check from before a restart touch nothing', async () => {
       const chat = await bootChat()
       lastSocket().open()
