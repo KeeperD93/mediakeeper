@@ -55,7 +55,7 @@ COPY backend/requirements.txt .
 # libraries fail the image scan.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         gcc python3-dev libffi-dev libssl-dev \
-    && pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir --require-hashes -r requirements.txt \
     && pip uninstall -y pip \
     && apt-get purge -y --auto-remove gcc python3-dev libffi-dev libssl-dev \
     && apt-get clean && rm -rf /var/lib/apt/lists/*

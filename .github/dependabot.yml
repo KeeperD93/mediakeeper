@@ -49,8 +49,9 @@ updates:
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
 
-  # Backend — pip
-  - package-ecosystem: "pip"
+  # Backend — requirements*.in, and the locked requirements*.txt written from them.
+  # "uv" and not "pip": it runs the command named at the top of the locked files again.
+  - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "weekly"

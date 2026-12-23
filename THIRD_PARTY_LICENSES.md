@@ -4,7 +4,7 @@ MediaKeeper is distributed under the **GNU General Public License v3.0 or later*
 
 This document lists the main third-party components shipped with or required by MediaKeeper, the licence each one is published under, and how they relate to the project. It is meant as a starting point for due-diligence reviews; for the authoritative licence text always consult the upstream project.
 
-The list is built from `frontend/package.json`, `backend/requirements.txt` and `backend/requirements-dev.txt`. Transitive dependencies are not enumerated here — `npm ls` and `pip show` give the full tree on a given install.
+The list is built from `frontend/package.json`, `backend/requirements.in` and `backend/requirements-dev.in`. Transitive dependencies are not enumerated here — `npm ls` and `backend/requirements.txt` give the full tree.
 
 > **Note on licence identifiers.** SPDX identifiers below are the most commonly published licences for each project; some packages are dual-licensed or have evolved over time. When in doubt, check the upstream `LICENSE` file in the installed version.
 
@@ -54,7 +54,7 @@ The list is built from `frontend/package.json`, `backend/requirements.txt` and `
 | `@types/node` | MIT | Node.js type definitions. |
 | `storybook` and `@storybook/addon-a11y`, `@storybook/addon-docs`, `@storybook/vue3-vite`, `eslint-plugin-storybook` | MIT | Component catalogue and its lint rules. |
 
-## Backend runtime dependencies (`backend/requirements.txt`)
+## Backend runtime dependencies (`backend/requirements.in`)
 
 | Package | SPDX licence | Notes |
 |---|---|---|
@@ -77,7 +77,7 @@ The list is built from `frontend/package.json`, `backend/requirements.txt` and `
 | `bleach[css]` | Apache-2.0 | HTML sanitiser. |
 | `cachetools` | MIT | In-memory caches with expiry. |
 
-## Backend test dependencies (`backend/requirements-dev.txt`)
+## Backend test dependencies (`backend/requirements-dev.in`)
 
 Installed in CI and for local test runs only, never shipped in the Docker image.
 

@@ -13,7 +13,7 @@ Avant toute chose, merci de lire le [Code de conduite](CODE_OF_CONDUCT-fr.md) et
 ## Prérequis
 
 - **Node.js** ≥ 22.22.2 ou ≥ 24.15 et **npm** ≥ 10 (frontend)
-- **Python** ≥ 3.11 (backend — uniquement si vous l'exécutez localement, sinon Docker suffit)
+- **Python** 3.14 (backend — uniquement si vous l'exécutez localement, sinon Docker suffit)
 - **Docker** + **docker compose** (recommandé pour un backend en mode production-like)
 - **Git**
 
@@ -267,7 +267,15 @@ npm install --save <pkg>        # dépendance runtime
 npm install --save-dev <pkg>    # dépendance dev
 ```
 
-**Backend :** éditez `backend/requirements.txt` manuellement (pin de la version), puis rebuild le container ou `pip install -r requirements.txt`.
+**Backend :** fixez sa version dans `backend/requirements.in`, ou dans `requirements-dev.in` pour un outil ou une bibliothèque de test. Réécrivez ensuite les fichiers verrouillés avec [uv](https://docs.astral.sh/uv/) ; ils contiennent chaque dépendance indirecte avec son empreinte et ne se modifient jamais à la main :
+
+```sh
+cd backend
+uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements.txt requirements.in
+uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
+```
+
+Reconstruisez le conteneur, ou lancez `pip install -r requirements-dev.txt`.
 
 Avant d'ajouter une dépendance :
 
