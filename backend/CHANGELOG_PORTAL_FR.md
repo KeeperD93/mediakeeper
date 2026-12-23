@@ -52,6 +52,25 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
+- Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
+- Trophées — les épisodes comptent aussi pour les décennies, la version originale et les nouveautés.
+- Trophées — un titre retiré de la bibliothèque compte toujours.
+- Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
+- Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
+- Trophée « Le Bilingue » — seulement les films vus depuis cette mise à jour.
+- Trophée « Triplé » — trois films d'une même saga le même jour.
+- Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
+- Trophée « Le Classique » — films d'avant 1980.
+- Trophées « Marathonien Ultime » et « Background Noise » — plusieurs titres à la suite, enfin possibles à gagner.
+- Trophées « No Life » et « Nuit Blanche Ultime » — seul le temps vraiment regardé compte.
+- Trophées « Marathonien » et « Le Dimanche » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Le Roi » — suit le classement du mois que tu vois, 12 mois de suite.
+- Trophées « Le Fantôme » et « Le Solitaire » — personne d'autre ne doit regarder ; Noël compte aussi.
+- Trophée « Le Synchronisé » — au moins 5 minutes du même titre en même temps.
+- Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
+- Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
+- Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
+- Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 
 ### Fixed
@@ -68,6 +87,7 @@ utilisateurs.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
+- Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
 - Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
@@ -116,11 +136,11 @@ utilisateurs.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 - Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
-- Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
+- Trophée « Doublé » — récompense deux films différents vus en entier à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
-- Trophées — « La Totale », que rien ne pouvait gagner, est mise de côté : le 100 % redevient atteignable.
-- Trophées « Le Collectionneur Ultime » et « Maître du Profil » — ne demandent plus un trophée que personne ne peut gagner.
+- Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
+- Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
 - Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.

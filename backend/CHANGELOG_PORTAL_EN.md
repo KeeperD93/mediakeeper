@@ -50,6 +50,25 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
 - Organizer trophy — only counts evenings that happened with someone attending.
+- Trophies — watching means watching to the end: starting a title is no longer enough.
+- Trophies — episodes also count for decades, original language and new titles.
+- Trophies — a title removed from the library still counts.
+- "Time Traveler" trophy — real decades, no longer neighbouring years.
+- "World Palette" trophy — counts the original languages of the works.
+- "The Bilingual" trophy — only movies watched since this update.
+- "Triple Feature" trophy — three movies of one collection on the same day.
+- "Explorer" trophy — only movie and series libraries, renamed or not.
+- "The Classic" trophy — movies from before 1980.
+- "Ultimate Marathoner" and "Background Noise" trophies — several titles in a row, within reach at last.
+- "No Life" and "Ultimate All-Nighter" trophies — only the time really watched counts.
+- "Marathoner" and "Sunday Funday" trophies — an evening past midnight counts on both days.
+- "The King" trophy — follows the monthly ranking you see, 12 months in a row.
+- "The Ghost" and "The Loner" trophies — nobody else may be watching; Christmas Eve counts too.
+- "In Sync" trophy — at least 5 minutes of the same title at the same time.
+- "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
+- "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
+- "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
+- "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 
 ### Fixed
@@ -66,6 +85,7 @@ This section intentionally has no date so it is not shown to users.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
+- Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
 - Bell — from an open issue, it does lead to another one.
 - Issues — ticket dates: colons placed right in English and French.
@@ -114,11 +134,11 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
 - Portal home — its animations stop while a window is open over it.
 - Trailers — several playing at the same time no longer block the portal.
-- "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
+- "Double Feature" trophy — rewards two different movies finished in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
-- Trophies — "The Whole Thing", which nothing could earn, is set aside: 100 % is reachable again.
-- "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
+- Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
+- Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
 - Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.

@@ -7,6 +7,7 @@ confirmed, the admin label for an admin.
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import event as sql_event
 from sqlalchemy import select
 
 from constants.staff_badge import STAFF_BADGE_ADMIN
@@ -14,7 +15,6 @@ from core.i18n import DEFAULT_LOCALE
 from core.security import hash_password
 from models.portal.event import EventStatus, MKEvent, MKEventInvitation, MKNotification
 from models.user import User
-from services.portal import mk_events_crud
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.mk_events_crud import create_event, list_for_user
 from services.portal.mk_events_members import respond
@@ -189,21 +189,39 @@ async def test_admin_upcoming_widget_follows_the_reader_language(client, db_sess
 
 
 @pytest.mark.asyncio
-async def test_event_list_reads_the_portal_language_once(db_session, monkeypatch):
-    creator, _ = await make_portal_user(db_session, username="kim_emby", must_set=True)
-    guest, _ = await make_portal_user(db_session, username="liam_emby", must_set=True)
-    for _ in range(3):
-        await _event(db_session, creator.id, [guest.id])
-    calls = []
+async def test_ten_events_cost_what_one_does(db_session):
+    """And each keeps its own host and its own guests."""
+    kim, mona, liam = [(await make_portal_user(db_session, username=f"{name}_emby", must_set=True))[0].id for name in ("kim", "mona", "liam")]
+    statements = []
 
-    async def _counting_default(*_):
-        calls.append(1)
-        return "fr"
+    def note(*_):
+        statements.append(1)
 
-    monkeypatch.setattr(mk_events_crud, "get_portal_default_language", _counting_default)
+    async def listed() -> tuple[list[dict], int]:
+        statements.clear()
+        db_session.expire_all()
+        return await list_for_user(db_session, liam), len(statements)
 
-    assert len(await list_for_user(db_session, guest.id)) == 3
-    assert len(calls) == 1
+    engine = db_session.get_bind()
+    guests = {kim: [liam, mona], mona: [liam]}
+    sql_event.listen(engine, "before_cursor_execute", note)
+    try:
+        await _event(db_session, kim, guests[kim])
+        _, for_one = await listed()
+        for n in range(9):
+            host = mona if n % 2 else kim
+            await _event(db_session, host, guests[host])
+        items, for_ten = await listed()
+    finally:
+        sql_event.remove(engine, "before_cursor_execute", note)
+
+    assert (len(items), for_ten) == (10, for_one)
+    for item in items:
+        host = item["creator_user_id"]
+        assert item["creator_label"] == generate_pseudo(host, DEFAULT_LOCALE)
+        assert {invitation["user_id"]: invitation["username"] for invitation in item["invitations"]} == {
+            guest: generate_pseudo(guest, DEFAULT_LOCALE) for guest in guests[host]
+        }
 
 
 @pytest.mark.asyncio

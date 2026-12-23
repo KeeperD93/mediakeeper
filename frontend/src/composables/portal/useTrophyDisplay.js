@@ -36,8 +36,7 @@ export function useTrophyDisplay(trophies, profileData) {
 
   // Group standard trophies by family (name_key); show next un-unlocked tier or
   // the highest tier when all are unlocked. Secrets aren't stacked.
-  const displayTrophies = computed(() => {
-    const items = trophies.value?.items || []
+  function stackFamilies(items) {
     const secrets = items.filter(a => a.secret)
     const standards = items.filter(a => !a.secret)
 
@@ -54,7 +53,11 @@ export function useTrophyDisplay(trophies, profileData) {
       stacked.push(nextTier ? { ...nextTier } : { ...achs[achs.length - 1] })
     }
 
-    const all = [...stacked, ...secrets]
+    return [...stacked, ...secrets]
+  }
+
+  const displayTrophies = computed(() => {
+    const all = stackFamilies(trophies.value?.items || [])
     const statusOrder = a => {
       if (a.status === TROPHY_STATUS.UNLOCKED) return 0
       if (a.status === TROPHY_STATUS.PROGRESS) return 1
@@ -73,9 +76,14 @@ export function useTrophyDisplay(trophies, profileData) {
     return all
   })
 
-  const displayTrophiesUnlocked = computed(
-    () => displayTrophies.value.filter(a => a.status === TROPHY_STATUS.UNLOCKED).length,
+  // What the counters and the percentage are made of: a family is complete with the last of
+  // its tiers the server asks for, even when a higher one is still shown.
+  const countedTrophies = computed(() =>
+    stackFamilies((trophies.value?.items || []).filter(a => a.required)),
   )
+  const unlockedIn = items => items.filter(a => a.status === TROPHY_STATUS.UNLOCKED).length
+  const countedTrophiesTotal = computed(() => countedTrophies.value.length)
+  const countedTrophiesUnlocked = computed(() => unlockedIn(countedTrophies.value))
 
   // A trophy belongs to a category if its primary OR its secondary category
   // matches. Lets seasonal secrets show up both in "Secrets" and in their
@@ -83,14 +91,14 @@ export function useTrophyDisplay(trophies, profileData) {
   const trophyInCategory = (a, catId) => a.category === catId || a.secondary_category === catId
 
   const categoriesWithStats = computed(() => {
-    const items = displayTrophies.value
+    const items = countedTrophies.value
     return CATEGORIES.map(cat => {
       const filtered = cat.id === 'all' ? items : items.filter(a => trophyInCategory(a, cat.id))
       return {
         ...cat,
         icon: ICON_MAP[cat.icon] || Trophy,
         total: filtered.length,
-        unlocked: filtered.filter(a => a.status === TROPHY_STATUS.UNLOCKED).length,
+        unlocked: unlockedIn(filtered),
       }
     })
   })
@@ -102,9 +110,9 @@ export function useTrophyDisplay(trophies, profileData) {
   })
 
   const globalProgressPct = computed(() => {
-    const total = displayTrophies.value.length
+    const total = countedTrophiesTotal.value
     if (!total) return 0
-    return Math.round((100 * displayTrophiesUnlocked.value) / total)
+    return Math.round((100 * countedTrophiesUnlocked.value) / total)
   })
 
   function trophyDesc(ach) {
@@ -140,7 +148,8 @@ export function useTrophyDisplay(trophies, profileData) {
     selectedTrophy,
     unlockToast,
     displayTrophies,
-    displayTrophiesUnlocked,
+    countedTrophiesTotal,
+    countedTrophiesUnlocked,
     categoriesWithStats,
     filteredTrophies,
     globalProgressPct,

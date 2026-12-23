@@ -15,8 +15,8 @@ _EVERY_RULE = {
 # Trophies given by one check are announced in this order. Veteran (``profile_level``) reads the
 # level those before it have just raised, never the ones after it: moving a rule could move a tier.
 _ORDER = (
-    "watch_movies", "watch_series", "audio_languages", "subtitle_languages", "rewatch_count",
-    "genre_diversity", "requests_created", "chat_messages", "season_binge", "library_explorer",
+    "watch_movies", "watch_series", "audio_languages", "original_languages", "subtitle_languages",
+    "rewatch_count", "genre_diversity", "requests_created", "chat_messages", "season_binge", "library_explorer",
     "night_watch", "marathon_hours", "weekend_plays", "speed_runner", "binge_session",
     "secret_early_bird", "secret_newyear", "secret_friday13", "secret_halloween",
     "secret_valentine", "secret_easter", "secret_christmas", "secret_indecisive", "secret_summer",

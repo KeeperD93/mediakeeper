@@ -13,6 +13,7 @@ from sqlalchemy import select
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import UserAchievement
 from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.achievements_seasonal import SEASONAL_IDS
 from tests._portal_profile_helpers import make_portal_user
 
 # Noon keeps every case on the same calendar day: with no zone saved, the
@@ -31,14 +32,16 @@ def _play(
     genres: str | None = None,
     item_name: str = "Test Movie",
     item_type: str = "Movie",
+    finished: bool = True,
 ) -> None:
-    """One finished two-hour play for that player."""
+    """One two-hour play for that player."""
     key = f"sess-{started:%Y%m%d}-{item_name}"
     db.add(PlaybackSession(
         session_key=key, user_id=emby_id, user_name="Alice", item_id=f"item-{key}",
         item_name=item_name, item_type=item_type, library_name="Movies",
         genres=genres, started_at=started, last_seen_at=started + timedelta(hours=2),
-        ended_at=started + timedelta(hours=2), is_active=False, measured=True,
+        ended_at=started + timedelta(hours=2), completed_at=started + timedelta(hours=2) if finished else None,
+        is_active=False, measured=True,
         watched_seconds=7200, exclusive_seconds=7200,
     ))
 
@@ -102,6 +105,21 @@ async def test_a_dated_secret_stays_locked_without_what_it_asks(
     await check_all_achievements(db_session, alice.id)
 
     assert not await _unlocked(db_session, alice.id, achievement_id)
+
+
+@pytest.mark.asyncio
+async def test_a_festive_movie_given_up_unlocks_nothing(db_session):
+    alice, _ = await make_portal_user(db_session, username="Alice")
+    await seed_achievements(db_session)
+    for started, genres in ((HALLOWEEN, "Horror"), (VALENTINE, "Romance"), (EASTER, "Family"), (DECEMBER, None)):
+        _play(db_session, emby_id="emby-Alice", started=started, genres=genres,
+              item_name="A Test Christmas", finished=False)
+    await db_session.commit()
+
+    unlocks = await check_all_achievements(db_session, alice.id)
+
+    assert "secret_first_play" in {unlock["achievement_id"] for unlock in unlocks}
+    assert {unlock["achievement_id"] for unlock in unlocks}.isdisjoint(SEASONAL_IDS)
 
 
 @pytest.mark.asyncio

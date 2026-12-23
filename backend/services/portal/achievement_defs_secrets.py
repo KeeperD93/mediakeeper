@@ -9,7 +9,7 @@ condition_type values used here include:
   - secret_first_play, secret_early_bird, night_watch (shared with tiered)
   - secret_christmas, secret_halloween, secret_valentine, secret_newyear
   - secret_friday13, secret_easter, secret_summer
-  - secret_no_life, secret_purist, secret_allnight, streak_days (shared)
+  - secret_no_life, secret_purist, secret_allnight, secret_dedication
   - secret_classic, secret_king, secret_indecisive, secret_nostalgia
   - secret_pilot, secret_ghost, secret_double, secret_4k, secret_total
   - secret_lonely, secret_triple, secret_ultramarathon, secret_pipi
@@ -46,8 +46,8 @@ SECRET_DEFS: list[dict] = [
     # Ultimate All-Nighter — play from 22:00 to 06:00 non-stop
     {"id": "secret_allnight", "category": "secret", "name_key": "portal.achievements.secretAllnight", "description_key": "portal.achievements.secretAllnight_desc", "icon": "Eye", "tier": 4, "xp_reward": 200, "threshold": 1, "condition_type": "secret_allnight", "next_tier_id": None, "secret": True, "sort_order": 208},
 
-    # Faithful — 365 consecutive days
-    {"id": "secret_dedication", "category": "secret", "name_key": "portal.achievements.secretDedication", "description_key": "portal.achievements.secretDedication_desc", "icon": "Crown", "tier": 6, "xp_reward": 1200, "threshold": 365, "condition_type": "streak_days", "next_tier_id": None, "secret": True, "sort_order": 309},
+    # Faithful — 1,000 different days a title was finished on
+    {"id": "secret_dedication", "category": "secret", "name_key": "portal.achievements.secretDedication", "description_key": "portal.achievements.secretDedication_desc", "icon": "Crown", "tier": 6, "xp_reward": 1200, "threshold": 1000, "condition_type": "secret_dedication", "next_tier_id": None, "secret": True, "sort_order": 309},
 
     # Bonne Year — watch at midnight Jan 1
     {"id": "secret_newyear", "category": "secret", "name_key": "portal.achievements.secretNewYear", "description_key": "portal.achievements.secretNewYear_desc", "icon": "PartyPopper", "tier": 3, "xp_reward": 40, "threshold": 1, "condition_type": "secret_newyear", "next_tier_id": None, "secret": True, "sort_order": 310},

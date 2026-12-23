@@ -9,6 +9,7 @@ nowhere else, a trophy is unlocked, paid and announced.
   - achievements_seed.py         — seed definitions into DB on startup
   - achievements_profile.py      — build profile trophy payload
   - achievements_seasonal.py     — compute unlock years for seasonal secrets
+  - achievements_required.py     — what the Masters, the last one and the percentage ask for
   - achievements_badges.py       — pin/unpin + leaderboard
 
 Consumers import from this file, not the split files, to keep the public API stable.
@@ -28,6 +29,11 @@ from models.portal.profile import UserProfile
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_badges import get_leaderboard, pin_badge, unpin_badge
 from services.portal.achievements_profile import get_achievements_for_profile
+from services.portal.achievements_required import (
+    load_required_trophies,
+    master_thresholds,
+    threshold_of,
+)
 from services.portal.achievements_seed import seed_achievements
 from services.portal.achievements_utils import (
     MAX_PINNED_BADGES,
@@ -118,9 +124,9 @@ async def check_all_achievements(
     player = await load_player(db, user_id, to_earn)
     if player is None:
         return unlocks
-    player = replace(
-        player, held=held, catalogue=frozenset(trophy.id for trophy in trophies) - PLACEHOLDER_IDS,
-    )
+    required = await load_required_trophies(db, user_id)
+    thresholds = master_thresholds(required)
+    player = replace(player, held=held, required=required)
 
     for key, tiers in to_earn.items():
         if RULES[key].at_its_turn:
@@ -134,8 +140,9 @@ async def check_all_achievements(
         if progress is None:
             continue
         for trophy in tiers:
+            threshold = threshold_of(trophy, thresholds)
             unlock = await update_progress(
-                db, user_id, trophy.id, new_value=progress.toward(trophy.threshold), ua_map=ua_map,
+                db, user_id, trophy.id, new_value=progress.toward(threshold), threshold=threshold, ua_map=ua_map,
             )
             if unlock:
                 unlocks.append(unlock)

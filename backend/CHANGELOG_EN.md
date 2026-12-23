@@ -45,6 +45,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
+- Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 

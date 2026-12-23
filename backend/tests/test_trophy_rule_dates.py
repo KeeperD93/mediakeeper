@@ -23,8 +23,10 @@ from services.portal.lists_items import add_items, remove_items
 from services.portal.mk_events_crud import update_event
 from services.portal.requests_status import delete_request
 from services.portal.trophy_rules import RULES, load_player
-from services.portal.trophy_rules._player import OtherPlay, Others, Title
+from services.portal.trophy_rules._others import OtherPlay, Others
+from services.portal.trophy_rules._player import Title
 from services.portal.xp import level_from_xp, xp_for_level
+from services.watch_hours import spread_over_hours
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_rule_helpers import a_play, player_of
 
@@ -41,6 +43,7 @@ def _hours(key: str, *plays: tuple[int, int, int]):
     return RULES[key].read(player_of([
         a_play(
             NOON + timedelta(hours=start), item_id=f"item-{start}", counted_seconds=counted * 3600,
+            watched_by_hour=spread_over_hours(NOON + timedelta(hours=start), counted * 3600),
             ended_at=None if end is None else NOON + timedelta(hours=end),
         ) for start, end, counted in plays
     ]))
@@ -62,15 +65,14 @@ def test_a_play_that_never_closed_leaves_no_date_after_its_start():
 
 @pytest.mark.parametrize(("key", "plays"), [
     ("secret_allnight", [(9, 13, 4), (13, None, 0), (17, 19, 2)]),  # from 21:00 to 07:00
-    ("secret_allnight", [(5.95, None, 0), (10.02, 19, 8)]),  # it alone leads to ten o'clock
+    ("secret_allnight", [(5.95, None, 0), (10.02, 19, 9)]),  # it alone leads to ten o'clock
     ("secret_no_life", [(0, 21, 21), (22, None, 0)]),
     ("secret_no_life", [(0, 5, 5), (6, None, 0), (11, 26, 15)]),
 ])
-def test_an_exploit_held_by_a_play_that_never_closed_is_not_dated(key, plays):
-    """It counts for the four hours the collector allows it, which are nobody's end."""
-    held = _hours(key, *plays)
-    assert (held.value, held.reached(1)) == (1, None)
-    closed = _hours(key, *[(start, start + 4 if end is None else end, counted) for start, end, counted in plays])
+def test_a_play_that_never_closed_holds_no_exploit(key, plays):
+    """Its time is not all there: the check that follows its end will tell."""
+    assert _hours(key, *plays).value == 0
+    closed = _hours(key, *[(start, start + 4 if end is None else end, counted or 4) for start, end, counted in plays])
     assert closed.reached(1) is not None
 
 
@@ -79,22 +81,21 @@ def test_an_exploit_the_closed_plays_hold_alone_is_dated():
     assert _hours("secret_no_life", (0, 20, 20), (21, 25, 4), (26, None, 0)).reached(1) == NOON + timedelta(hours=25)
 
 
-def test_plays_side_by_side_do_not_say_when_a_day_was_watched():
-    """The second one ends at five, when only nine hours were behind."""
-    side_by_side = _hours("secret_no_life", (0, 20, 20), (1, 5, 4))
-    assert (side_by_side.value, side_by_side.reached(1)) == (1, None)
+def test_plays_side_by_side_count_when_each_of_them_ends():
+    """The short one ends first, and the day is only full with the long one."""
+    side_by_side = _hours("secret_no_life", (0, 25, 20), (1, 5, 4))
+    assert (side_by_side.value, side_by_side.reached(1)) == (1, NOON + timedelta(hours=25))
 
 
 @pytest.mark.parametrize("zone", [UTC, ZoneInfo("Europe/Paris")])
-@pytest.mark.parametrize("key", ["streak_days", "secret_dedication"])
-def test_a_run_is_dated_by_the_first_one_that_got_that_far(key, zone):
+def test_a_run_is_dated_by_the_first_one_that_got_that_far(zone):
     """Five days in a row in March, then three up to today, whether a zone was chosen or not."""
     days = [NOON + DAY * n for n in (*range(5), 60, 61, 62)]
     plays = [
         a_play(at, item_id=f"item-{n}", watched_by_hour={at.strftime("%Y-%m-%dT%H"): 3600}, watched_seconds=3600)
         for n, at in enumerate(days)
     ]
-    run = RULES[key].read(player_of(plays, zone, now=days[-1] + timedelta(hours=1)))
+    run = RULES["streak_days"].read(player_of(plays, zone, now=days[-1] + timedelta(hours=1)))
     assert (run.value, [run.reached(length) for length in (1, 2, 3)]) == (3, days[:3])
 
 
@@ -102,18 +103,19 @@ def test_a_play_without_a_start_leaves_no_date_at_all():
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}") for n in range(3)]
     movies = RULES["watch_movies"]
     assert movies.read(player_of(plays)).reached(1) == NOON
-    with_one_more = movies.read(player_of([*plays, a_play(None, item_id="item-9")]))
+    with_one_more = movies.read(player_of([*plays, a_play(None, item_id="item-9", completed_at=NOON + DAY * 9)]))
     assert (with_one_more.value, with_one_more.reached(1), with_one_more.reached(4)) == (4, None, None)
 
 
-@pytest.mark.parametrize("lost", ["removed", "never known", "not asked yet"])
+@pytest.mark.parametrize("lost", ["given to another title", "never known", "not asked yet"])
 @pytest.mark.parametrize("played", [
     {"item_type": "Movie"}, {"item_type": "Episode", "session_key": "js_1"},  # an import names the series
 ])
-def test_a_title_the_library_no_longer_holds_leaves_no_date_after_it(lost, played):
+def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
     """It may have been the first classic of all: the trophy was given on what was known then."""
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre", **played) for n in range(3)]
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    bob = Others([OtherPlay("item-9", NOON, NOON)])
+    episodes = played["item_type"] == "Episode"
 
     def dates(key: str, first: Title, gone: str | None = None) -> list:
         titles = {"item-0": first, "item-1": first, "item-2": first._replace(production_year=1950)}
@@ -121,12 +123,17 @@ def test_a_title_the_library_no_longer_holds_leaves_no_date_after_it(lost, playe
             del titles[gone]
         elif gone:
             unsaid = {"production_year": None, "original_language": None, "date_created": None}
-            titles[gone] = titles[gone]._replace(**{"removed": True} if lost == "removed" else unsaid)
+            titles[gone] = titles[gone]._replace(
+                **{"removed": True, "name": "Another Title"} if lost == "given to another title" else unsaid,
+            )
         return list(RULES[key].read(player_of(plays, others=bob, titles=titles)).steps)
 
-    old = Title(1960, "fr", NOON - DAY * 400, None, removed=False)
+    old = Title(1960, "fr", NOON - DAY * 400, None, removed=False, is_series=episodes)
     new = old._replace(date_created=NOON)
-    for key, first in (("secret_classic", old), ("secret_late", old), ("secret_pilot", new)):
+    # No episode is a classic, whose text names a movie, and an imported one proves no pilot.
+    for key, first in (("secret_late", old),) if episodes else (
+        ("secret_classic", old), ("secret_late", old), ("secret_pilot", new),
+    ):
         assert dates(key, first) == [NOON]
         assert dates(key, first, "item-1") == [NOON]
         assert dates(key, first, "item-0") == [None]
@@ -143,7 +150,7 @@ def test_a_title_the_library_no_longer_holds_leaves_no_date_after_it(lost, playe
 def test_a_rule_doubts_a_film_for_the_one_thing_it_reads_of_it(key, read, unknown):
     full = Title(1960, "fr", NOON - DAY * (0 if key == "secret_pilot" else 400), None, removed=False)
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre") for n in range(2)]
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    bob = Others([OtherPlay("item-9", NOON, NOON)])
     titles = {"item-0": full._replace(**{unknown: None}), "item-1": full}
     first, *_ = RULES[key].read(player_of(plays, others=bob, titles=titles)).steps
     assert first == (None if unknown == read else NOON)
@@ -154,7 +161,7 @@ def test_a_film_the_server_recreated_leaves_no_date(key, added):
     """Its folder was renamed two days after it was played, and it now looks added that day."""
     later = NOON + DAY * 60
     plays = [a_play(NOON), a_play(later, item_id="item-2")]
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    bob = Others([OtherPlay("item-9", NOON, NOON)])
 
     def dates(first_added: datetime) -> list:
         titles = {
@@ -167,19 +174,23 @@ def test_a_film_the_server_recreated_leaves_no_date(key, added):
     assert dates(NOON + DAY * 2) == [None]
 
 
-@pytest.mark.parametrize("session_key", ["play-1", "jsplugin_1"])
-def test_an_episode_under_its_own_id_is_no_title_lost(session_key):
-    """The index holds films and series: it never had anything to say of an episode."""
-    plays = [a_play(NOON, item_id="episode-1", item_type="Episode", session_key=session_key), a_play(NOON + DAY)]
-    titles = {"item-1": Title(1960, None, None, None, removed=False)}
-    assert RULES["secret_classic"].read(player_of(plays, titles=titles)).steps == (NOON + DAY,)
-    # Unless something once stood in it under that id: a rule may have counted it.
-    titles["episode-1"] = Title(None, None, None, None, removed=False)
-    assert RULES["secret_classic"].read(player_of(plays, titles=titles)).steps == [None]
+@pytest.mark.parametrize("key", ["secret_ghost", "secret_lonely", "secret_pilot"])
+def test_what_came_before_anybody_else_has_no_date(key):
+    """Given the day somebody else played for the first time, on a night when nobody did."""
+    night = datetime(2026, 1, 1, 0, 30, tzinfo=UTC)
+    play = a_play(night, ended_at=night + timedelta(hours=1), completed_at=night + timedelta(hours=1))
+    titles = {"item-1": Title(2025, "fr", night - DAY, None, removed=False)}
+
+    def dates(somebody_since: datetime) -> list:
+        others = Others([OtherPlay("item-9", since, since) for since in (somebody_since, night + DAY * 90)])
+        return list(RULES[key].read(player_of([play], others=others, titles=titles)).steps)
+
+    assert dates(night - DAY) == [play.completed_at]
+    assert dates(night + DAY) == [None]
 
 
 def test_nothing_says_which_libraries_there_were():
-    explorer = RULES["library_explorer"].read(player_of([a_play(NOON)], libraries={"movies"}))
+    explorer = RULES["library_explorer"].read(player_of([a_play(NOON)], libraries={"lib-1": "movies"}))
     assert explorer.steps == (None,)
 
 
