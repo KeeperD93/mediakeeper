@@ -345,7 +345,8 @@ def update_cut_short(server: Installation, image: str, published: Published) -> 
 def explain(server: Installation) -> None:
     with contextlib.suppress(CheckFailed):
         print(server.logs()[-20_000:])
-        print(docker("cp", f"{CONTAINER}:/data/logs/postgresql.log", "-")[-5_000:])
+        # An archive, padded with empty bytes: "exec" would need a container that still runs.
+        print(docker("cp", f"{CONTAINER}:/data/logs/postgresql.log", "-").rstrip("\0")[-5_000:])
 
 
 if __name__ == "__main__":
