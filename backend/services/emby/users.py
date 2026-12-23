@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
@@ -120,6 +121,9 @@ async def set_emby_user_enabled(
     Returns ``{"ok": True}`` on success, ``{"error": "..."}`` otherwise.
     When ``enabled=False`` we also try to log out every active session
     so the change is enforced instantly on the user's clients.
+
+    Commits what the caller has pending: up to four calls follow, and none
+    of them may hold a connection (``release_connection``).
     """
     cfg = await _get_emby_config(db)
     if not cfg:
@@ -132,6 +136,7 @@ async def set_emby_user_enabled(
     url, api_key = cfg
     headers = {"X-Emby-Token": api_key, "Content-Type": "application/json"}
 
+    await release_connection(db)
     user = await get_emby_user(db, emby_user_id)
     if not user:
         logger.warning(

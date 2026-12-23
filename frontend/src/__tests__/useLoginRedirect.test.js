@@ -34,6 +34,7 @@ vi.mock('@/utils/signInPage', () => signInPage)
 
 import { ref } from 'vue'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
+import { STORAGE_KEYS } from '@/constants/storage'
 
 async function startSignInPage() {
   const flow = useLoginRedirect({
@@ -82,6 +83,54 @@ describe('useLoginRedirect — existing admin session', () => {
     await startSignInPage()
 
     expect(replace).toHaveBeenCalledExactlyOnceWith('/')
+  })
+})
+
+describe('useLoginRedirect — a page left for the sign-in after a refusal', () => {
+  beforeEach(() => {
+    sessionStorage.setItem(STORAGE_KEYS.SESSION_EXPIRED, '1')
+    checkPortalAuth.mockResolvedValue(false)
+  })
+
+  async function whatItSays(meanwhile = () => {}) {
+    const [errorMsg, submitting] = [ref(''), ref(false)]
+    const flow = useLoginRedirect({
+      username: ref(''),
+      loggedOutMsg: ref(''),
+      errorMsg,
+      submitting,
+    })
+    const started = flow.start()
+    await vi.waitFor(() => expect(checkAuth).toHaveBeenCalled())
+    meanwhile(errorMsg, submitting)
+    await started
+    expect(sessionStorage.getItem(STORAGE_KEYS.SESSION_EXPIRED)).toBeNull()
+    return errorMsg.value
+  }
+
+  it('says the session expired when none is open', async () => {
+    checkAuth.mockResolvedValue(false)
+    expect(await whatItSays()).toBe('login.sessionExpired')
+  })
+
+  it('does not say it to an admin whose session is good, the portal alone being closed', async () => {
+    fetchApiResponse.mockImplementation(async url =>
+      url === ENTER_URL ? { status: 401, ok: false } : { status: 200, ok: true },
+    )
+    expect(await whatItSays()).toBe('')
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/')
+  })
+
+  it.each([
+    ['refused', 'invalid_credentials', false],
+    ['under way', '', true],
+  ])('leaves the last word to a sign-in %s meanwhile', async (_, said, busy) => {
+    checkAuth.mockResolvedValue(false)
+    const signIn = (errorMsg, submitting) => {
+      errorMsg.value = said
+      submitting.value = busy
+    }
+    expect(await whatItSays(signIn)).toBe(said)
   })
 })
 

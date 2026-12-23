@@ -139,7 +139,8 @@ async def _admin_signed_in(
     tracking_username: str,
     user_agent: str | None,
 ) -> dict:
-    """Backoffice and portal sessions for an admin whose local password matched."""
+    """Backoffice and portal sessions for an admin whose local password matched: the first
+    alone when their name is blocked on the portal."""
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
     session = await issue_session(db, user, signed_in_at, remember=remember)

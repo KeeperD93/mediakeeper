@@ -164,8 +164,11 @@ async def issue_session(db: AsyncSession, user: User, signed_in_at: datetime, *,
     the request read anything of the account. ``remember``: what the box of the sign-in says.
 
     A revocation may be written while the password is being checked. One that takes the
-    account first is seen here, and one that comes next is dated after this session."""
-    if not await _still_as_read(db, user):
+    account first is seen here, and one that comes next is dated after this session. One the
+    account was read with, dated after ``signed_in_at``, leaves a session that opens nothing."""
+    if not await _still_as_read(db, user) or not is_token_valid_for_revocation_pivot(
+        signed_in_at.timestamp(), user.tokens_invalidated_at,
+    ):
         user_id = user.id
         await db.rollback()
         logger.warning("[SESSION] Sign-in refused: user_id=%s changed meanwhile", user_id)

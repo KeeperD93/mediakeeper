@@ -37,6 +37,7 @@ from models.security import SecurityAttempt, SecurityBlock
 from services.account_lookup import spellings_of
 from services.security_admin import (
     create_block as create_block,
+    is_name_blocked as is_name_blocked,
     list_active_blocks as list_active_blocks,
     list_recent_attempts as list_recent_attempts,
     release_block as release_block,

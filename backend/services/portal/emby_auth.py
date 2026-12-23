@@ -1,5 +1,6 @@
 """Authenticate portal users via Emby API."""
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 import httpx
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import MEDIA_SERVER_NOT_CONFIGURED, MEDIA_SERVER_UNREACHABLE
 from core.account_names import fold_account_name
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.user import User
 from models.user_preferences import UserPreference
@@ -73,6 +75,7 @@ async def _imported_account(
         select(User, UserProfile)
         .join(UserProfile, UserProfile.user_id == User.id)
         .where(UserProfile.emby_user_id == emby_user_id)
+        .execution_options(populate_existing=True)
     )
     by_id = [(user, profile) for user, profile in rows if opens_by_link(profile, user.username)]
     if len(by_id) == 1:
@@ -140,17 +143,9 @@ async def _complete_account(db: AsyncSession, user: User, profile: UserProfile, 
         db.add(UserPreference(user_id=user.id))
 
 
-async def authenticate_emby_user(
-    db: AsyncSession, username: str, password: str, *, remember: bool = False,
-) -> dict | None:
-    """
-    Authenticate against Emby API.
-    Returns {"session": claims, "user": User, "profile": UserProfile}, or None for a
-    refused password or an account never imported or never activated, which must
-    read the same. Raises MediaServerUnavailable, AccountInactive or AccountNotLinked
-    for the cases told apart.
-    """
-    signed_in_at = datetime.now(UTC)
+async def _ask_media_server(db: AsyncSession, username: str, password: str) -> dict | None:
+    """The media-server user this password opens, None if it is refused. Raises
+    MediaServerUnavailable."""
     source = await get_active_media_source(db) or {}
     url = source.get("url", "").rstrip("/")
     api_key = source.get("api_key", "")
@@ -158,6 +153,7 @@ async def authenticate_emby_user(
         logger.warning("[EMBY_AUTH] No media server configured")
         raise MediaServerUnavailable(MEDIA_SERVER_NOT_CONFIGURED)
 
+    await release_connection(db)  # it may take fifteen seconds to answer
     client = get_internal_client()
     try:
         res = await client.post(
@@ -184,6 +180,29 @@ async def authenticate_emby_user(
     if emby_user is None:
         logger.error("[EMBY_AUTH] A 200 answer named no user")
         raise MediaServerUnavailable(MEDIA_SERVER_UNREACHABLE)
+    return emby_user
+
+
+async def authenticate_emby_user(
+    db: AsyncSession, username: str, password: str, *, remember: bool = False,
+    ask_again: Callable[[], Awaitable[None]] | None = None,
+) -> dict | None:
+    """
+    Authenticate against Emby API.
+    Returns {"session": claims, "user": User, "profile": UserProfile}, or None for a
+    refused password or an account never imported or never activated, which must
+    read the same. Raises MediaServerUnavailable, AccountInactive or AccountNotLinked
+    for the cases told apart.
+
+    The media server may be long: the account is read after it answered, and ``ask_again``
+    then refuses whoever was blocked meanwhile, before anything is said of the password.
+    """
+    signed_in_at = datetime.now(UTC)
+    emby_user = await _ask_media_server(db, username, password)
+    if ask_again:
+        await ask_again()
+    if emby_user is None:
+        return None
     emby_user_id = emby_user["Id"]
     emby_name = str(emby_user.get("Name") or "").strip()
 

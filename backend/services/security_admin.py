@@ -11,6 +11,8 @@ from constants.security import (
     SIGN_IN_SCOPES,
     TEMP_BLOCK_SECONDS,
 )
+from core.account_names import fold_account_name
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.security import SecurityAttempt, SecurityBlock
 from models.user import User
@@ -97,6 +99,34 @@ async def _sign_out(db: AsyncSession, name: str, scope: str, *, but: int | None)
     )
     for user in await db.scalars(select(User).where(User.id.in_(owners)).order_by(User.id)):
         await revoke_sessions(db, user, scopes, only_sign_out=True)
+
+
+async def is_name_blocked(db: AsyncSession, user_id: int, scope: str) -> bool:
+    """Whether a name block shuts this side to the account: those that signed it out
+    (``_sign_out``), for as long as they last. Not the automatic ones, that anybody sets by
+    typing wrong passwords.
+
+    Holds the account until the commit: a block being set meanwhile either is seen here, or
+    comes next and closes what the caller opened."""
+    carried = await db.scalars(
+        select(User.username).where(User.id == user_id).with_for_update(key_share=True)
+    )
+    used = await db.scalars(select(AccountSignIn.name).where(AccountSignIn.user_id == user_id))
+    theirs = {fold_account_name(name) for name in (*carried, *used)}
+    blocked = await db.scalars(
+        select(SecurityBlock.username).where(
+            SecurityBlock.automatic == 0,
+            SecurityBlock.username.is_not(None),
+            SecurityBlock.scope.in_((scope, ALL_SCOPES)),
+            SecurityBlock.created_by.is_distinct_from(user_id),
+            or_(SecurityBlock.permanent == 1, SecurityBlock.blocked_until > datetime.now(timezone.utc)),
+        ).distinct()
+    )
+    # Their names alone, not every blocked one: ``owners_of`` reads all the accounts.
+    for name in theirs.intersection(map(fold_account_name, blocked)):
+        if user_id in await owners_of(db, name):
+            return True
+    return False
 
 
 async def release_block(db: AsyncSession, block_id: int) -> dict | None:

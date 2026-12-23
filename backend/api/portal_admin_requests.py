@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_SCOPE
+from constants.security import LOGIN_BLOCKED
 from core.database import get_db
 from core.proxy import get_client_ip
 from models.user import User
@@ -51,7 +52,9 @@ async def enter_as_admin(
       to the MediaKeeper backoffice in parallel.
     """
     session = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)
-    await grant_portal_admin_session(request, response, current, db, session)
+    if not await grant_portal_admin_session(request, response, current, db, session):
+        # Never a 429: the page would take it for a server that is busy, and ask again.
+        raise HTTPException(status_code=401, detail=LOGIN_BLOCKED)
     # One that opens nothing for them would send the page back and forth to the sign-in.
     await load_portal_session(db, {**session, "scope": PORTAL_SCOPE}, get_client_ip(request))
     logger.info("[PORTAL_ADMIN] Admin Portal session granted for user=%s", current.username)

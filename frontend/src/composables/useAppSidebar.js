@@ -7,15 +7,15 @@ import { fetchApiResponse, useApi } from '@/composables/useApi'
  * Extracted so AppSidebar.vue stays a presentation layer.
  */
 export function useAppSidebar() {
-  const { apiPost } = useApi()
+  const { apiFetch } = useApi()
   const appVersion = ref('...')
   const hasNewChangelog = ref(false)
 
   async function provisionPortalEntry() {
     try {
-      await apiPost('/api/portal/admin/requests/enter')
+      await apiFetch('/api/portal/admin/requests/enter', { method: 'POST', redirectOn401: false })
     } catch {
-      // Non-fatal: navigation will land on the portal login if provisioning failed.
+      // The router asks again, and sends each to the page left open to them.
     }
   }
 

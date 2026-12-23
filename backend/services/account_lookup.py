@@ -18,12 +18,14 @@ def the_one_spelled(alike: list[User], name: str) -> User | None:
 
 
 async def account_named(db: AsyncSession, name: str) -> User | None:
-    """The account of this name in any case, as Emby itself signs in (``the_one_spelled``)."""
+    """The account of this name in any case, as Emby itself signs in (``the_one_spelled``), as
+    it is now: a sign-in asks before and after the media server has answered."""
     folded = fold_account_name(name)
     accounts = await db.execute(select(User.id, User.username))
     alike = [user_id for user_id, username in accounts if fold_account_name(username) == folded]
     # Asked for nobody too: the answer to an unknown name takes as long.
-    return the_one_spelled(list(await db.scalars(select(User).where(User.id.in_(alike)))), name)
+    found = select(User).where(User.id.in_(alike)).execution_options(populate_existing=True)
+    return the_one_spelled(list(await db.scalars(found)), name)
 
 
 async def spellings_of(
