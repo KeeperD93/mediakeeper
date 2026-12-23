@@ -34,6 +34,8 @@ _NOT_A_PLAYER = or_(
     UserProfile.account_active.is_(False),
     UserProfile.deleted_at.isnot(None),
 )
+# Whom the ranking never shows: with everybody else among them, a player plays alone.
+LEFT_OUT_OF_RANKING = or_(_NOT_A_PLAYER, UserProfile.is_public.is_(False))
 
 
 async def _user_ids_where(db: AsyncSession, condition: ColumnElement[bool]) -> list[int]:
@@ -52,7 +54,7 @@ async def excluded_from_leaderboard(db: AsyncSession) -> list[int]:
     Emby admins and moderators DO appear: the ranking is open to every
     Emby user regardless of their MediaKeeper role.
     """
-    return await _user_ids_where(db, or_(_NOT_A_PLAYER, UserProfile.is_public.is_(False)))
+    return await _user_ids_where(db, LEFT_OUT_OF_RANKING)
 
 
 async def activity_xp_by_user(

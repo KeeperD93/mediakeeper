@@ -15,9 +15,9 @@ const m = vi.hoisted(() => ({
 // The few texts these checks read; any other key comes back as is.
 const MESSAGES = vi.hoisted(() => ({
   'common.apiError.import_invalid_json': 'Invalid JSON file',
-  'stats.importResult': '{imported}, {skipped}',
   'stats.playsImported': '{n} imported',
   'stats.duplicatesIgnored': '{n} skipped',
+  'stats.playsUnreadable': '{n} unreadable',
   'stats.playsPurged': '{n} deleted',
   'stats.episodeGenres.done': '{filled} ({left})',
   'stats.episodeGenres.filled': '{n} filled in',
@@ -70,6 +70,26 @@ describe('useStatsTools — history import', () => {
     expect(opts.body.get('file').name).toBe('history.json')
     expect(s.importStatus.value).toEqual({ type: TOAST_TYPE.OK, text: '12 imported, 3 skipped' })
     expect(m.loadTotals).toHaveBeenCalledOnce()
+  })
+
+  it('counts both lists of a backup, and the rows it could not read', async () => {
+    m.apiFetch.mockResolvedValue(
+      answer({
+        playback_imported: 12,
+        playback_skipped: 3,
+        playback_errors: 0,
+        plugin_imported: 4,
+        plugin_skipped: 5,
+        plugin_errors: 2,
+      }),
+    )
+    const s = useStatsTools()
+    await s.importJellystats(file())
+    expect(s.importStatus.value.text).toBe('16 imported, 8 skipped, 2 unreadable')
+
+    m.apiFetch.mockResolvedValue(answer({ playback_imported: 1, playback_skipped: 0 }))
+    await s.importJellystats(file())
+    expect(s.importStatus.value.text).toBe('1 imported')
   })
 
   it("names the server's reason, else the failed import", async () => {

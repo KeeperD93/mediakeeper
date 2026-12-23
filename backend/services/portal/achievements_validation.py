@@ -22,14 +22,17 @@ from pathlib import Path
 
 from services.portal.achievement_defs import (
     ACHIEVEMENT_DEFS,
-    EXCLUSIVE_FROM_META,
     META_DEFS,
     META_TARGET_CATEGORY,
     SECRET_THEMES,
-    achievements_for_category,
 )
-from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.achievement_defs_constants import (
+    NEEDS_SOMEBODY_ELSE,
+    NEVER_REQUIRED,
+    PLACEHOLDER_IDS,
+)
 from services.portal.achievement_defs_secrets import SECRET_DEFS
+from services.portal.achievements_required import required_trophies, trophies_of
 from services.portal.trophy_rules import RULES, rule_key
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
@@ -122,23 +125,23 @@ def find_secrets_without_theme() -> list[str]:
 
 
 def find_meta_targets_with_no_members() -> list[str]:
-    """Meta achievements pointing at a category that no def actually feeds."""
+    """Meta achievements pointing at a category that no def actually feeds, as soon as two play."""
+    required = required_trophies(alone=False)
     issues: list[str] = []
     for d in META_DEFS:
         target = META_TARGET_CATEGORY.get(d["id"])
         if not target:
             issues.append(f"{d['id']}: no META_TARGET_CATEGORY entry")
             continue
-        members = achievements_for_category(target)
-        if not members:
+        if required.isdisjoint(trophies_of(target)):
             issues.append(f"{d['id']}: target category '{target}' has no members")
     return issues
 
 
-def find_exclusive_from_meta_orphans() -> list[str]:
-    """EXCLUSIVE_FROM_META entries that no longer match any declared id."""
+def find_not_required_orphans() -> list[str]:
+    """Trophies nothing asks for that no longer match any declared id."""
     all_ids = set(collect_all_ids())
-    return sorted(EXCLUSIVE_FROM_META - all_ids)
+    return sorted((NEVER_REQUIRED | NEEDS_SOMEBODY_ELSE) - all_ids)
 
 
 def find_placeholder_orphans() -> list[str]:
@@ -228,8 +231,8 @@ def collect_violations() -> list[str]:
         violations.append(f"secret without SECRET_THEMES entry: {sid}")
     for issue in find_meta_targets_with_no_members():
         violations.append(f"meta target has no members: {issue}")
-    for ex in find_exclusive_from_meta_orphans():
-        violations.append(f"EXCLUSIVE_FROM_META references unknown id: {ex}")
+    for unknown in find_not_required_orphans():
+        violations.append(f"NEVER_REQUIRED or NEEDS_SOMEBODY_ELSE references unknown id: {unknown}")
     for ph in find_placeholder_orphans():
         violations.append(f"PLACEHOLDER_IDS references unknown id: {ph}")
     for missing in find_missing_i18n_keys():

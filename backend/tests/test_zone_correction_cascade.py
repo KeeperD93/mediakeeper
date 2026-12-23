@@ -3,7 +3,7 @@ import builtins
 
 import pytest
 
-from services.portal.achievement_defs import achievements_for_category
+from services.portal.achievements_required import required_trophies, trophies_of
 from services.portal.xp import xp_for_level
 from services.portal.zone_correction import _cascade
 from services.portal.zone_correction._cascade import Holdings, cascade
@@ -29,7 +29,7 @@ LEDGER = {"dawn": 50, "collector": 200, "veteran": 10}
 
 
 def _holdings(held: set[str], xp: int) -> Holdings:
-    return Holdings(frozenset(held), xp, LEDGER, CATALOGUE)
+    return Holdings(frozenset(held), xp, LEDGER, CATALOGUE, frozenset(CATALOGUE))
 
 
 def test_collector_does_not_count_itself():
@@ -68,7 +68,7 @@ def test_tiers_kept_that_hold_each_other_up_still_count_for_the_others():
         **_catalogue(collector=("achievements_unlocked", 6), big=("achievements_unlocked", 4)),
     }
     held = {"collector", "veteran", "big", "dawn", "t1", "t2", "t3"}
-    outcome = cascade(Holdings(frozenset(held), 400, LEDGER, catalogue), {"dawn"}, set())
+    outcome = cascade(Holdings(frozenset(held), 400, LEDGER, catalogue, frozenset(catalogue)), {"dawn"}, set())
     assert outcome.removed == {} and outcome.kept_nowhere == ["collector", "veteran"]
 
 
@@ -102,17 +102,21 @@ def test_the_order_tiers_are_judged_in_changes_nothing(monkeypatch, reverse):
 
 
 def test_the_master_of_a_category_goes_with_one_of_its_trophies():
-    ranking = achievements_for_category("ranking")
+    ranking = trophies_of("ranking")
     catalogue = {
         **_catalogue(**{a: ("leaderboard_top10", 1) for a in ranking}),
         **_catalogue(meta_master_ranking=("meta", len(ranking))),
     }
-    holdings = Holdings(frozenset({*ranking, "meta_master_ranking"}), 0, {}, catalogue)
+    holdings = Holdings(frozenset({*ranking, "meta_master_ranking"}), 0, {}, catalogue, required_trophies(alone=False))
     outcome = cascade(holdings, {"competitor_1"}, set())
     assert outcome.removed == {"meta_master_ranking": len(ranking) - 1}
 
 
-def test_the_ultimate_collector_goes_with_any_trophy():
+def test_the_ultimate_collector_goes_with_any_trophy_it_asks_for():
     catalogue = {**CATALOGUE, **_catalogue(secret_ultimate_collector=("secret_ultimate_collector", 1))}
-    holdings = Holdings(frozenset(catalogue), 0, {}, catalogue)
-    assert cascade(holdings, {"t1"}, set()).removed == {"secret_ultimate_collector": 0}
+    everything = Holdings(frozenset(catalogue), 0, {}, catalogue, frozenset(catalogue))
+    assert cascade(everything, {"t1"}, set()).removed == {"secret_ultimate_collector": 0}
+    # Whether t1 is held or not, one nothing asks for holds nothing up.
+    without_t1 = Holdings(frozenset(catalogue) - {"dawn"}, 0, {}, catalogue, frozenset(catalogue) - {"dawn", "t1"})
+    assert cascade(without_t1, {"t1"}, set()).removed == {}
+    assert cascade(without_t1, {"t2"}, set()).removed == {"secret_ultimate_collector": 0}

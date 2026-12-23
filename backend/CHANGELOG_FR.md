@@ -50,6 +50,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
+- Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 - Déconnexion — le serveur ferme la connexion de cet appareil ; les autres restent connectés.
@@ -58,6 +59,11 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 
 ### Fixed
+- Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
+- Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
+- Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
+- Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
+- Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.

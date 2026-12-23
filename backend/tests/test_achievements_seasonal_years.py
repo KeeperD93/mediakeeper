@@ -9,6 +9,7 @@ disagree: around local midnight, where a Paris day and a UTC day part ways.
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from models.playback_stats import PlaybackSession
 from services.instance_time import INSTANCE_TIMEZONE_KEY
@@ -22,6 +23,7 @@ from services.portal.achievements_seasonal import (
 from services.portal.trophy_rules import RULES, Player
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user
+from tests._trophy_history_helpers import TICKS
 
 # 23:30 UTC on Thursday the 12th is 00:30 on Friday the 13th in Paris.
 EVE_OF_FRIDAY_13 = datetime(2026, 2, 12, 23, 30, tzinfo=UTC)
@@ -30,13 +32,14 @@ END_OF_FRIDAY_13 = datetime(2026, 2, 13, 23, 30, tzinfo=UTC)
 
 
 def _play(db, *, started: datetime, genres: str | None = None,
-          item_name: str = "Test Movie", item_type: str = "Movie") -> None:
+          item_name: str = "Test Movie", item_type: str = "Movie", finished: bool = True) -> None:
     key = f"sess-{started:%Y%m%d%H%M}-{item_name}"
     db.add(PlaybackSession(
         session_key=key, user_id="emby-Alice", user_name="Alice",
         item_id=f"item-{key}", item_name=item_name, item_type=item_type,
         library_name="Movies", genres=genres, started_at=started,
         last_seen_at=started + timedelta(hours=2), ended_at=started + timedelta(hours=2),
+        completed_at=started + timedelta(hours=2) if finished else None,
         is_active=False, measured=True, watched_seconds=7200, exclusive_seconds=7200,
     ))
 
@@ -146,7 +149,7 @@ TRIGGERING_DAY = {
     "secret_halloween": datetime(2026, 10, 31, 12, tzinfo=UTC),
     "secret_valentine": datetime(2026, 2, 14, 12, tzinfo=UTC),
     "secret_easter": datetime(2026, 4, 5, 12, tzinfo=UTC),
-    "secret_newyear": datetime(2026, 1, 1, 0, 30, tzinfo=UTC),
+    "secret_newyear": datetime(2026, 1, 1, tzinfo=UTC),
     "secret_summer": datetime(2026, 7, 15, 12, tzinfo=UTC),
     "secret_friday13": datetime(2026, 2, 13, 12, tzinfo=UTC),
 }
@@ -160,19 +163,52 @@ GENRES = {
 
 @pytest.mark.parametrize("achievement_id", SEASONAL_IDS)
 def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id):
-    """The badges load four columns, not whole rows, to keep the profile quick.
+    """The badges load a few columns, not whole rows, to keep the profile quick.
 
-    A rule that comes to need a fifth would raise on a real profile, where only
-    these four are there. Here it raises in CI instead, naming the attribute.
+    A rule that comes to need another would raise on a real profile, where only
+    these are there. Here it raises in CI instead, naming the attribute.
     Each rule is asked on a day it answers to, so it reaches the columns.
     """
-    assert {column.key for column in SEASONAL_COLUMNS} | {"local_start"} == set(SeasonalPlay._fields)
+    only_for_finished_at = {"session_key", "runtime_ticks", "watched_seconds"}
+    assert {column.key for column in SEASONAL_COLUMNS} - only_for_finished_at | {"local_start"} == set(SeasonalPlay._fields)
     day = TRIGGERING_DAY[achievement_id]
     play = SeasonalPlay(
-        started_at=day, local_start=day, genres=GENRES[achievement_id], item_name="A Test Christmas", item_type="Movie",
+        started_at=day, ended_at=day, completed_at=day, local_start=day, genres=GENRES[achievement_id], item_name="A Test Christmas", item_type="Movie",
     )
 
     assert RULES[achievement_id].read(Player(now=day, zone=UTC, plays=[play])).value == 1
+
+
+@pytest.mark.asyncio
+async def test_no_badge_for_a_movie_given_up(db_session, alice_in_paris):
+    _play(db_session, started=EVE_OF_FRIDAY_13, genres="Horror", finished=False)
+    await db_session.commit()
+
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == []
+
+
+@pytest.mark.asyncio
+async def test_an_imported_movie_gets_its_badge_once_its_length_is_known(db_session, alice_in_paris):
+    _play(db_session, started=EVE_OF_FRIDAY_13, genres="Horror", finished=False)
+    await db_session.execute(update(PlaybackSession).values(session_key="js_1"))
+    await db_session.commit()
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == []
+
+    await db_session.execute(update(PlaybackSession).values(runtime_ticks=7200 * TICKS))
+    await db_session.commit()
+    assert await _years(db_session, alice_in_paris.id, "secret_friday13") == [2026]
+
+
+@pytest.mark.asyncio
+async def test_the_badge_of_the_new_year_is_the_year_that_begins(db_session, alice_in_paris):
+    """Started on December 31, 2025 at 23:00 in Paris: the year celebrated is 2026."""
+    _play(db_session, started=datetime(2025, 12, 31, 22, tzinfo=UTC))
+    await db_session.commit()
+
+    unlocks = await check_all_achievements(db_session, alice_in_paris.id)
+
+    assert "secret_newyear" in {unlock["achievement_id"] for unlock in unlocks}
+    assert await _years(db_session, alice_in_paris.id, "secret_newyear") == [2026]
 
 
 @pytest.mark.asyncio

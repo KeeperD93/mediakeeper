@@ -1,6 +1,7 @@
 """Import of jf_playback_activity entries (Jellystats playbacks)."""
 import logging
 import re
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,12 +11,20 @@ from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
 
+from ._already_here import HoursRecorded, breathe
+
 logger = logging.getLogger("mediakeeper.stats.import")
+
+LONGEST = 86400  # 24 h, in seconds
+
+
+def activity_key(entry: dict) -> str:
+    return f"js_{entry.get('Id') or ''}"
 
 
 def _parse_se(item_name: str) -> tuple[int | None, int | None, str]:
     """Extract (season, episode, episode_title) from 'Series - S01E06 - Title'."""
-    se_match = re.search(r'S(\d+)E(\d+)', item_name)
+    se_match = re.search(r'S(\d+)E(\d+)', item_name, re.IGNORECASE)
     season_number: int | None = None
     episode_number: int | None = None
     if se_match:
@@ -43,10 +52,45 @@ def _parse_date(date_str: str, fallback: datetime) -> datetime:
     return fallback
 
 
+def is_copied(entry: dict) -> bool:
+    """Taken by the other tool from its second list, under the number the play has there."""
+    return bool(entry.get("imported")) or str(entry.get("Id")).isdigit()
+
+
+def _played(entry: dict, now: datetime) -> tuple[datetime, datetime, int]:
+    """When it started and ended, and its seconds as they are told. The date is the moment the player
+    was closed; that of a copied play, its start."""
+    date = entry.get("ActivityDateInserted") or entry.get("DateCreated") or entry.get("Date") or entry.get("date") or ""
+    seconds = max(int(entry.get("PlaybackDuration") or 0), 0)
+    start = _parse_date(date, now)
+    if not is_copied(entry):
+        start -= timedelta(seconds=seconds)
+    return start, start + timedelta(seconds=min(seconds, LONGEST)), seconds
+
+
+def first_hand_plays(jf_activity: list, now: datetime) -> Iterator[tuple[datetime, datetime]]:
+    """When the plays the other tool saw itself started and ended."""
+    for entry in jf_activity:
+        try:
+            if not is_copied(entry):
+                yield _played(entry, now)[:2]
+        except (ValueError, TypeError, OverflowError):  # told unreadable by the import itself
+            continue
+
+
+def _item_type(series_name: str | None, streams: list) -> str:
+    """The list does not say it: what has no picture is music."""
+    if series_name:
+        return "Episode"
+    return "Movie" if not streams or any(s.get("Type") == "Video" for s in streams) else "Audio"
+
+
 async def _import_playback_activity(
     db: AsyncSession,
     jf_activity: list,
     existing_keys: set[str],
+    recorded: HoursRecorded,
+    or_first_hand: HoursRecorded,
     erased: frozenset[str],
     item_to_library: dict,
     report: dict,
@@ -63,14 +107,14 @@ async def _import_playback_activity(
 
     batch: list[PlaybackSession] = []
 
-    for entry in jf_activity:
+    for count, entry in enumerate(jf_activity):
+        await breathe(count)
         try:
-            js_id = entry.get("Id", "")
-            if not js_id:
+            if not entry.get("Id"):
                 report["playback_errors"] += 1
                 continue
 
-            session_key = f"js_{js_id}"
+            session_key = activity_key(entry)
             if session_key in existing_keys:
                 report["playback_skipped"] += 1
                 continue
@@ -78,24 +122,28 @@ async def _import_playback_activity(
             if is_erased(erased, entry.get("UserId"), None):
                 continue  # not a duplicate: the report counts those
 
+            started_at, ended_at, duration_sec = _played(entry, now)
+            if (or_first_hand if is_copied(entry) else recorded).around(started_at, ended_at):
+                report["playback_skipped"] += 1
+                continue
+
             series_name = entry.get("SeriesName")
-            item_type = "Episode" if series_name else "Movie"
+            # Null on a copied play.
+            streams = entry.get("MediaStreams") or []
+            item_type = _item_type(series_name, streams)
 
             season_number = None
             episode_number = None
-            item_name = entry.get("NowPlayingItemName", "")
+            item_name = entry.get("NowPlayingItemName") or ""
             if series_name and item_name:
                 season_number, episode_number, item_name = _parse_se(item_name)
 
-            streams = entry.get("MediaStreams", [])
             video_stream = next((s for s in streams if s.get("Type") == "Video"), {})
             audio_stream = next((s for s in streams if s.get("Type") == "Audio" and s.get("IsDefault")), None)
             if not audio_stream:
                 audio_stream = next((s for s in streams if s.get("Type") == "Audio"), {})
-            else:
-                audio_stream = audio_stream or {}
 
-            height = video_stream.get("Height", 0)
+            height = video_stream.get("Height") or 0
             resolution = (
                 "4K" if height >= 2100 else
                 "1080p" if height >= 1000 else
@@ -107,33 +155,23 @@ async def _import_playback_activity(
             if entry.get("TranscodingInfo"):
                 play_method = "Transcode"
 
-            duration_sec = int(entry.get("PlaybackDuration", 0) or 0)
             position_ticks = duration_sec * 10_000_000
+            duration_sec = min(duration_sec, LONGEST)
 
-            date_str = (entry.get("ActivityDateInserted")
-                        or entry.get("DateCreated")
-                        or entry.get("Date")
-                        or entry.get("date")
-                        or "")
-            started_at = _parse_date(date_str, now)
-
-            duration_sec = min(duration_sec, 86400)  # Cap 24h
-            ended_at = started_at + timedelta(seconds=duration_sec) if duration_sec > 0 else started_at
-
-            item_id_str = entry.get("NowPlayingItemId", "")
-            episode_id_str = entry.get("EpisodeId", "")
+            item_id_str = entry.get("NowPlayingItemId") or ""
+            episode_id_str = entry.get("EpisodeId") or ""
             library_name = item_to_library.get(episode_id_str) or item_to_library.get(item_id_str)
             if not library_name:
                 if item_type == "Episode":
                     library_name = "Séries"
-                elif item_type == "Movie":
-                    library_name = "Films"
+                else:
+                    library_name = "Films" if item_type == "Movie" else "Musique"
 
             row = PlaybackSession(
                 session_key=session_key,
-                user_id=entry.get("UserId", ""),
-                user_name=entry.get("UserName", ""),
-                item_id=entry.get("NowPlayingItemId", ""),
+                user_id=entry.get("UserId") or "",
+                user_name=entry.get("UserName") or "",
+                item_id=item_id_str,
                 item_name=item_name,
                 item_type=item_type,
                 series_name=series_name,
@@ -145,8 +183,8 @@ async def _import_playback_activity(
                 ip_address=entry.get("RemoteEndPoint", ""),
                 play_method=play_method,
                 container=entry.get("OriginalContainer", ""),
-                video_codec=video_stream.get("Codec", "").upper() or None,
-                audio_codec=audio_stream.get("Codec", "").upper() if audio_stream else None,
+                video_codec=(video_stream.get("Codec") or "").upper() or None,
+                audio_codec=(audio_stream.get("Codec") or "").upper() or None,
                 resolution=resolution,
                 bitrate=video_stream.get("BitRate"),
                 duration_ticks=0,

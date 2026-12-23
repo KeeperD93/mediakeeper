@@ -6,8 +6,8 @@ next unreached tier while hiding earlier ones from the grid.
 
 condition_type values used here:
   - watch_movies, watch_series, streak_days, night_watch, marathon_hours
-  - audio_languages, requests_created, rewatch_count, genre_diversity
-  - subtitle_languages, weekend_plays, season_binge, library_explorer
+  - audio_languages, original_languages, requests_created, rewatch_count
+  - genre_diversity, subtitle_languages, weekend_plays, season_binge, library_explorer
   - chat_messages, leaderboard_top{10,5,3}, leaderboard_first
   - achievements_unlocked, profile_level, avatar_changed, member_years
   - title_equipped, tickets_created, decades_watched, total_watch_hours
@@ -61,10 +61,10 @@ STANDARD_DEFS: list[dict] = [
 
     # ═══ REQUESTER (requests created) ═══
     {"id": "requester_1", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "requests_created", "next_tier_id": "requester_2", "secret": False, "sort_order": 70},
-    {"id": "requester_2", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 2, "xp_reward": 50, "threshold": 5, "condition_type": "requests_created", "next_tier_id": "requester_3", "secret": False, "sort_order": 71},
-    {"id": "requester_3", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 3, "xp_reward": 110, "threshold": 20, "condition_type": "requests_created", "next_tier_id": "requester_4", "secret": False, "sort_order": 72},
-    {"id": "requester_4", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 4, "xp_reward": 220, "threshold": 50, "condition_type": "requests_created", "next_tier_id": "requester_5", "secret": False, "sort_order": 73},
-    {"id": "requester_5", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 5, "xp_reward": 500, "threshold": 150, "condition_type": "requests_created", "next_tier_id": None, "secret": False, "sort_order": 74},
+    {"id": "requester_2", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 2, "xp_reward": 50, "threshold": 25, "condition_type": "requests_created", "next_tier_id": "requester_3", "secret": False, "sort_order": 71},
+    {"id": "requester_3", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 3, "xp_reward": 110, "threshold": 100, "condition_type": "requests_created", "next_tier_id": "requester_4", "secret": False, "sort_order": 72},
+    {"id": "requester_4", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 4, "xp_reward": 220, "threshold": 250, "condition_type": "requests_created", "next_tier_id": "requester_5", "secret": False, "sort_order": 73},
+    {"id": "requester_5", "category": "community", "name_key": "portal.achievements.requester", "description_key": "portal.achievements.requester_desc", "icon": "Send", "tier": 5, "xp_reward": 500, "threshold": 500, "condition_type": "requests_created", "next_tier_id": None, "secret": False, "sort_order": 74},
 
     # ═══ REWATCH KING (items rewatched 5+ times) ═══
     {"id": "rewatch_king_1", "category": "watching", "name_key": "portal.achievements.rewatchKing", "description_key": "portal.achievements.rewatchKing_desc", "icon": "RotateCcw", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "rewatch_count", "next_tier_id": "rewatch_king_2", "secret": False, "sort_order": 80},
@@ -87,8 +87,8 @@ STANDARD_DEFS: list[dict] = [
 
     # ═══ WEEKEND WARRIOR ═══
     {"id": "weekend_warrior_1", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 1, "xp_reward": 20, "threshold": 10, "condition_type": "weekend_plays", "next_tier_id": "weekend_warrior_2", "secret": False, "sort_order": 110},
-    {"id": "weekend_warrior_2", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 2, "xp_reward": 50, "threshold": 25, "condition_type": "weekend_plays", "next_tier_id": "weekend_warrior_3", "secret": False, "sort_order": 111},
-    {"id": "weekend_warrior_3", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 3, "xp_reward": 110, "threshold": 50, "condition_type": "weekend_plays", "next_tier_id": None, "secret": False, "sort_order": 112},
+    {"id": "weekend_warrior_2", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 2, "xp_reward": 50, "threshold": 20, "condition_type": "weekend_plays", "next_tier_id": "weekend_warrior_3", "secret": False, "sort_order": 111},
+    {"id": "weekend_warrior_3", "category": "special", "name_key": "portal.achievements.weekendWarrior", "description_key": "portal.achievements.weekendWarrior_desc", "icon": "Gamepad2", "tier": 3, "xp_reward": 110, "threshold": 30, "condition_type": "weekend_plays", "next_tier_id": None, "secret": False, "sort_order": 112},
 
     # ═══ SEASON IN ONE GO ═══
     {"id": "season_binge_1", "category": "special", "name_key": "portal.achievements.seasonBinge", "description_key": "portal.achievements.seasonBinge_desc", "icon": "FastForward", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "season_binge", "next_tier_id": "season_binge_2", "secret": False, "sort_order": 120},
@@ -117,7 +117,7 @@ STANDARD_DEFS: list[dict] = [
     {"id": "collector_3", "category": "meta", "name_key": "portal.achievements.collector", "description_key": "portal.achievements.collector_desc", "icon": "Award", "tier": 3, "xp_reward": 110, "threshold": 30, "condition_type": "achievements_unlocked", "next_tier_id": "collector_4", "secret": False, "sort_order": 162},
     {"id": "collector_4", "category": "meta", "name_key": "portal.achievements.collector", "description_key": "portal.achievements.collector_desc", "icon": "Award", "tier": 4, "xp_reward": 220, "threshold": 50, "condition_type": "achievements_unlocked", "next_tier_id": "collector_5", "secret": False, "sort_order": 163},
     {"id": "collector_5", "category": "meta", "name_key": "portal.achievements.collector", "description_key": "portal.achievements.collector_desc", "icon": "Award", "tier": 5, "xp_reward": 500, "threshold": 100, "condition_type": "achievements_unlocked", "next_tier_id": "collector_6", "secret": False, "sort_order": 164},
-    {"id": "collector_6", "category": "meta", "name_key": "portal.achievements.collector", "description_key": "portal.achievements.collector_desc", "icon": "Award", "tier": 6, "xp_reward": 1200, "threshold": 200, "condition_type": "achievements_unlocked", "next_tier_id": None, "secret": False, "sort_order": 166},
+    {"id": "collector_6", "category": "meta", "name_key": "portal.achievements.collector", "description_key": "portal.achievements.collector_desc", "icon": "Award", "tier": 6, "xp_reward": 1200, "threshold": 150, "condition_type": "achievements_unlocked", "next_tier_id": None, "secret": False, "sort_order": 166},
 
     # ═══ VETERAN (profile level) ═══
     {"id": "veteran_1", "category": "meta", "name_key": "portal.achievements.veteran", "description_key": "portal.achievements.veteran_desc", "icon": "TrendingUp", "tier": 1, "xp_reward": 20, "threshold": 5, "condition_type": "profile_level", "next_tier_id": "veteran_2", "secret": False, "sort_order": 170},
@@ -158,8 +158,8 @@ STANDARD_DEFS: list[dict] = [
 
     # ═══ AMBASSADOR (requests approved) ═══
     {"id": "ambassador_1", "category": "community", "name_key": "portal.achievements.ambassador", "description_key": "portal.achievements.ambassador_desc", "icon": "CheckCircle", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "requests_approved", "next_tier_id": "ambassador_2", "secret": False, "sort_order": 220},
-    {"id": "ambassador_2", "category": "community", "name_key": "portal.achievements.ambassador", "description_key": "portal.achievements.ambassador_desc", "icon": "CheckCircle", "tier": 2, "xp_reward": 50, "threshold": 10, "condition_type": "requests_approved", "next_tier_id": "ambassador_3", "secret": False, "sort_order": 221},
-    {"id": "ambassador_3", "category": "community", "name_key": "portal.achievements.ambassador", "description_key": "portal.achievements.ambassador_desc", "icon": "CheckCircle", "tier": 3, "xp_reward": 110, "threshold": 30, "condition_type": "requests_approved", "next_tier_id": None, "secret": False, "sort_order": 222},
+    {"id": "ambassador_2", "category": "community", "name_key": "portal.achievements.ambassador", "description_key": "portal.achievements.ambassador_desc", "icon": "CheckCircle", "tier": 2, "xp_reward": 50, "threshold": 100, "condition_type": "requests_approved", "next_tier_id": "ambassador_3", "secret": False, "sort_order": 221},
+    {"id": "ambassador_3", "category": "community", "name_key": "portal.achievements.ambassador", "description_key": "portal.achievements.ambassador_desc", "icon": "CheckCircle", "tier": 3, "xp_reward": 110, "threshold": 500, "condition_type": "requests_approved", "next_tier_id": None, "secret": False, "sort_order": 222},
 
     # ═══ COMPLETIONIST (finish all seasons of a series) ═══
     {"id": "completionist_1", "category": "watching", "name_key": "portal.achievements.completionist", "description_key": "portal.achievements.completionist_desc", "icon": "BookOpen", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "series_completed", "next_tier_id": "completionist_2", "secret": False, "sort_order": 230},
@@ -173,9 +173,9 @@ STANDARD_DEFS: list[dict] = [
     {"id": "speed_runner_3", "category": "special", "name_key": "portal.achievements.speedRunner", "description_key": "portal.achievements.speedRunner_desc", "icon": "Rabbit", "tier": 3, "xp_reward": 110, "threshold": 5, "condition_type": "speed_runner", "next_tier_id": None, "secret": False, "sort_order": 242},
 
     # ═══ PALETTE MONDIALE (distinct countries via audio language) ═══
-    {"id": "world_palette_1", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 1, "xp_reward": 20, "threshold": 5, "condition_type": "audio_languages", "next_tier_id": "world_palette_2", "secret": False, "sort_order": 250},
-    {"id": "world_palette_2", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 2, "xp_reward": 50, "threshold": 10, "condition_type": "audio_languages", "next_tier_id": "world_palette_3", "secret": False, "sort_order": 251},
-    {"id": "world_palette_3", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 3, "xp_reward": 110, "threshold": 20, "condition_type": "audio_languages", "next_tier_id": None, "secret": False, "sort_order": 252},
+    {"id": "world_palette_1", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 1, "xp_reward": 20, "threshold": 5, "condition_type": "original_languages", "next_tier_id": "world_palette_2", "secret": False, "sort_order": 250},
+    {"id": "world_palette_2", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 2, "xp_reward": 50, "threshold": 10, "condition_type": "original_languages", "next_tier_id": "world_palette_3", "secret": False, "sort_order": 251},
+    {"id": "world_palette_3", "category": "diversity", "name_key": "portal.achievements.worldPalette", "description_key": "portal.achievements.worldPalette_desc", "icon": "MapPin", "tier": 3, "xp_reward": 110, "threshold": 20, "condition_type": "original_languages", "next_tier_id": None, "secret": False, "sort_order": 252},
 
     # ═══ BINGE ABSOLU (10+ episodes in one session) ═══
     {"id": "absolute_binge_1", "category": "special", "name_key": "portal.achievements.absoluteBinge", "description_key": "portal.achievements.absoluteBinge_desc", "icon": "PlayCircle", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "binge_session", "next_tier_id": "absolute_binge_2", "secret": False, "sort_order": 260},

@@ -1,8 +1,9 @@
 """Made-up play histories, drawn from a seed: the same seed gives the same rows every time.
 
 They mix what a real table holds: measured plays and estimated ones, plays still open or
-never dated, titles left out of the statistics, a media server reinstalled in between,
-two members on one account of it, and festive evenings the dated trophies wait for.
+never dated, titles watched to the end and titles dropped, some left out of the statistics,
+a media server reinstalled in between, two members on one account of it, and festive evenings
+the dated trophies wait for.
 """
 import random
 from collections.abc import Iterator
@@ -30,7 +31,8 @@ _GENRES = (
 )
 _AUDIO = ("fre", "eng", "jpn", "ger", "spa", "ita", "kor", None)
 _ORIGINAL = ("fr", "en", "ja", "de", "es", "it", "ko", None)
-_LIBRARIES = ("Films", "Test Shows", " films ", "Archives", None)
+# A play recorded before the id was kept only has the name.
+_LIBRARIES = (("Films", "lib-0"), ("Test Shows", "lib-1"), (" films ", None), ("Archives", "lib-2"), (None, None))
 # Halloween, Valentine's day, Easter, Christmas, a Friday the 13th, summer, New Year's Eve and Day.
 _FESTIVE_DAYS = (
     (2024, 10, 31), (2025, 2, 14), (2025, 4, 20), (2024, 12, 20), (2024, 9, 13),
@@ -55,6 +57,9 @@ class Titles:
             "production_year": rng.choice((None, rng.randint(1950, 2024), rng.randint(1990, 2024))),
             "original_language": rng.choice(_ORIGINAL),
             "date_created": rng.choice((None, FIRST_DAY + timedelta(days=rng.randint(-900, 500)))),
+            # One film in three is part of no collection.
+            "collection_id": len(self.index) // 6 if media_type == "movie" and len(self.index) % 3 else None,
+            "enriched_at": FIRST_DAY,
         })
 
     def _movie(self, rng: random.Random, n: int) -> dict:
@@ -63,7 +68,7 @@ class Titles:
         return {
             "item_id": f"movie-{n}", "item_name": name, "item_type": "Movie",
             "genres": rng.choice((None, ",".join(rng.sample(_GENRES, rng.randint(1, 4))))),
-            "series_name": None, "season_number": None, "episode_number": None,
+            "series_name": None, "series_id": None, "season_number": None, "episode_number": None,
         }
 
     def _show(self, rng: random.Random, n: int) -> dict:
@@ -78,7 +83,10 @@ class Titles:
         return {
             "item_id": f"show-{show['number']}-{season}-{number}", "item_name": f"Test Episode {number}",
             "item_type": "Episode", "genres": show["genres"],
-            "series_name": f"Test Show {show['number']}", "season_number": season, "episode_number": number,
+            "series_name": f"Test Show {show['number']}",
+            # Nobody found the series of the last one again.
+            "series_id": f"show-{show['number']}" if show["number"] != 11 else None,
+            "season_number": season, "episode_number": number,
         }
 
     def draw(self, rng: random.Random) -> dict:
@@ -118,15 +126,20 @@ def _play_row(rng: random.Random, n: int, who: tuple[str, str], at: datetime, ti
     stored = seconds if measured or rng.random() < 0.7 else 0
     ended = at + timedelta(seconds=seconds + rng.choice((0, 0, 0, 5400)))
     started = None if rng.random() < 0.01 else at
+    open_ended, runtime = rng.random() < 0.02, rng.choice((0, 5400, 7200))
+    watched = is_video and runtime and seconds >= 0.85 * runtime and stored >= 0.75 * runtime
+    audio, subtitles = rng.choice(_AUDIO), rng.choice(_AUDIO)
+    resolution, (library_name, library_id) = rng.choice(("4K", "1080p", None)), rng.choice(_LIBRARIES)
     return {
         **title, "session_key": f"play-{n}", "user_id": user_id, "user_name": user_name,
-        "started_at": started, "last_seen_at": ended, "ended_at": None if rng.random() < 0.02 else ended,
+        "started_at": started, "last_seen_at": ended, "ended_at": None if open_ended else ended,
+        "completed_at": at + timedelta(seconds=0.85 * runtime) if watched else None,
         "is_active": False, "measured": measured,
         "watched_seconds": stored, "exclusive_seconds": stored if is_video else 0,
         "watched_by_hour": spread_over_hours(at, stored) if is_video and stored else None,
-        "duration_ticks": rng.choice((0, 5400, 7200)) * TICKS, "position_ticks": seconds * TICKS,
-        "audio_language": rng.choice(_AUDIO), "subtitle_language": rng.choice(_AUDIO),
-        "resolution": rng.choice(("4K", "1080p", None)), "library_name": rng.choice(_LIBRARIES),
+        "duration_ticks": runtime * TICKS, "position_ticks": seconds * TICKS,
+        "file_name": "Test Movie.mkv", "audio_language": audio, "subtitle_language": subtitles,
+        "resolution": resolution, "library_name": library_name, "library_id": library_id,
     }
 
 
@@ -155,7 +168,8 @@ async def make_history(db, seed: int, *, plays: int = 300, days: int = 420) -> d
     await insert_rows(db, PlaybackSession, rows)
     await insert_rows(db, EmbyTmdbIndex, titles.index)
     await insert_rows(db, LibraryCache, [
-        {"lib_id": f"lib-{n}", "name": name} for n, name in enumerate(("Films", "Test Shows", "Archives"))
+        {"lib_id": f"lib-{n}", "name": name, "collection_type": kind, "total_items": 9, "count_movies": 9}
+        for n, (name, kind) in enumerate((("Films", "movies"), ("Test Shows", "tvshows"), ("Archives", "unknown")))
     ])
     await insert_rows(db, PlaybackPauseEvent, _pauses(rng, rows))
     await db.commit()

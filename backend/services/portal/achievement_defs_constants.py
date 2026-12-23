@@ -129,12 +129,23 @@ SECONDARY_CATEGORIES: dict[str, str] = {
     "secret_ultimate_collector": "meta",
 }
 
-# Achievements that must NOT count toward any meta ("master of category")
-# because they are either one-person-only by design or circular.
-EXCLUSIVE_FROM_META: set[str] = {
-    "secret_first_play",           # whoever clicks play first on the instance
-    "secret_ultimate_collector",   # requires all other trophies → circular dep
-}
+# Trophies that can be earned, but that nothing asks for: neither a Master, nor
+# the Ultimate Collector, nor the percentage.
+NEVER_REQUIRED: frozenset[str] = frozenset({
+    "secret_total",       # a whole library: out of reach once it is large
+    "longtime_member_4",  # ten years
+})
+# Not asked for either where the ranking shows a single player: they take another one,
+# to rank against, to watch with or without, or to come to an evening.
+NEEDS_SOMEBODY_ELSE: frozenset[str] = frozenset({
+    *(f"competitor_{tier}" for tier in range(1, 7)),
+    *(f"organizer_{tier}" for tier in range(1, 5)),
+    "secret_king",
+    "secret_sync",
+    "secret_lonely",
+    "secret_ghost",
+    "secret_pilot",
+})
 
 # Achievements whose check is intentionally a stub — the signal underneath is
 # not wired yet. They stay declared so the catalogue remains stable across

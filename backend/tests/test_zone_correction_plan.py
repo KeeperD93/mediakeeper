@@ -4,10 +4,12 @@ from datetime import datetime
 import pytest
 
 from models.portal.audit import AdminAuditLog
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import seed_achievements
+from services.portal.achievements_required import required_trophies, trophies_of
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_LOCKED,
     ACTION_DEBUG_ACHIEVEMENT_UNLOCKED,
@@ -170,6 +172,24 @@ async def test_collector_goes_with_the_trophy_it_counted(db_session):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("bob", ["shown", "private"])
+async def test_a_master_goes_when_the_list_of_that_player_gave_it(db_session, bob):
+    """Alice is private. With Bob in the ranking, her Master of Dedication also asks for an evening without
+    anybody else: she misses it, so the early bird did not give her the Master, and does not take it back."""
+    alice = await _alice_with_dawn(db_session)
+    (await profile_of(db_session, alice)).is_public = False
+    other = await player(db_session, "bob")
+    (await profile_of(db_session, other)).is_public = bob == "shown"
+    await _activity(db_session, (other, at(2026, 1, 5)))
+    for achievement_id in required_trophies(alone=True).intersection(trophies_of("dedication")) - {EARLY}:
+        await hold(db_session, alice, achievement_id, xp=0, unlocked_at=at(2026, 2, 3))
+    await hold(db_session, alice, "meta_master_dedication", xp=0)
+    summary = await simulate_zone_correction(db_session)
+    master = {"meta_master_dedication": (0, 1)} if bob == "private" else {}
+    assert _removed(summary) == {EARLY: (1, 0)} | master
+
+
+@pytest.mark.asyncio
 async def test_a_renamed_player_is_judged_on_all_their_emby_names(db_session):
     # The play carries an older Emby name: the end of that playback passed it to the check.
     await seed_achievements(db_session)
@@ -269,20 +289,51 @@ async def test_competitor_reads_the_last_hours_of_a_month_west_of_utc(db_session
 
 
 @pytest.mark.asyncio
-async def test_the_king_loses_a_month_the_zone_gives_to_another(db_session):
-    """Bob's last play of May is one of June in Paris, and June is then his."""
+async def test_the_king_stays_whatever_the_months_of_the_zone(db_session):
+    """Bob's last films of May are of June in Paris, and June is then his. But the crown went to the most
+    hours of the month until today's rule, and nothing adds these up any more."""
     await seed_achievements(db_session)
     await save_zone(db_session)
-    alice = await player(db_session, "alice")
-    for month in range(1, 13):
-        play(db_session, "alice", at(2025, month, 10, 12), seconds=(6 if month == 5 else 4) * 3600)
-        play(db_session, "bob", at(2025, month, 12, 12), seconds=3 * 3600)
+    alice, bob = await player(db_session, "alice"), await player(db_session, "bob")
+    await _activity(db_session, *(
+        (user_id, at(2025, month, 10, n)) for month in range(1, 13)
+        for user_id, count in ((alice, 5 if month == 5 else 3), (bob, 2)) for n in range(count)
+    ))
     await hold(db_session, alice, "secret_king")
     assert _removed(await simulate_zone_correction(db_session)) == {}
 
-    play(db_session, "bob", at(2025, 5, 31, 22, 30), seconds=2 * 3600)
-    await db_session.commit()
-    assert _removed(await simulate_zone_correction(db_session)) == {"secret_king": (1, 0)}
+    await _activity(db_session, (bob, at(2025, 5, 31, 22, 30)), (bob, at(2025, 5, 31, 22, 40)))
+    summary = await simulate_zone_correction(db_session)
+    assert (_removed(summary), _kept(summary["kept_nowhere"])) == ({}, {"secret_king": 1})
+
+
+@pytest.mark.asyncio
+async def test_alone_in_the_ranking_nobody_else_is_asked_for(db_session):
+    """Alice is in it herself, and no rival of her own."""
+    alice = await _alice_with_dawn(db_session)
+    await _activity(db_session, (alice, at(2026, 1, 5)))
+    for achievement_id in required_trophies(alone=True).intersection(trophies_of("dedication")) - {EARLY}:
+        await hold(db_session, alice, achievement_id, xp=0, unlocked_at=at(2026, 2, 3))
+    await hold(db_session, alice, "meta_master_dedication", xp=0)
+    assert _removed(await simulate_zone_correction(db_session)) == {EARLY: (1, 0), "meta_master_dedication": (0, 1)}
+
+
+@pytest.mark.asyncio
+async def test_a_saga_and_a_night_of_utc_only_are_taken_back(db_session):
+    """Three films on a day of UTC, two days of Paris; and a night there alone."""
+    await seed_achievements(db_session)
+    await save_zone(db_session)
+    alice = await player(db_session, "alice")
+    for n, started in enumerate((at(2026, 1, 5, 12), at(2026, 1, 5, 15), at(2026, 1, 5, 23, 10))):
+        play(db_session, "alice", started, item_id=f"item-{n}")
+        db_session.add(EmbyTmdbIndex(
+            emby_item_id=f"item-{n}", tmdb_id=n, media_type="movie", title="Test Movie", collection_id=7, enriched_at=started,
+        ))
+    # From ten to six in UTC, eleven to seven in Paris.
+    play(db_session, "alice", at(2026, 1, 10, 22), item_id="long", seconds=8 * 3600)
+    await hold(db_session, alice, "secret_triple")
+    await hold(db_session, alice, "secret_allnight")
+    assert _removed(await simulate_zone_correction(db_session)) == {"secret_triple": (1, 0), "secret_allnight": (1, 0)}
 
 
 @pytest.mark.asyncio

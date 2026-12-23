@@ -103,7 +103,7 @@ on the domain:
 
 | Module           | Domain                                                          |
 |------------------|-----------------------------------------------------------------|
-| `_viewing.py`    | Films, series and episodes started, by title, by day or in a row. |
+| `_viewing.py`    | Films, series and episodes watched, by title, by day or in a row. |
 | `_series.py`     | Whole seasons and whole series.                                 |
 | `_titles.py`     | Year, language, genres, library and picture of a title.         |
 | `_calendar.py`   | Anything that reads an hour, a day or a weekday.                |
@@ -123,7 +123,8 @@ Saving a zone does not take back what the UTC clock gave. On an instance that ra
 the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
 simulate, then apply. Only the trophies of the hour unlocked before the zone was first saved are
 judged, and a backup is made just before. The UTC clock is judged without pause days: there, they
-could only take a trophy back.
+could only take a trophy back. What the rule of the time gave on the saved clock stays: before you
+make a rule of the hour ask for more, keep the one it replaces in `zone_correction/_former.py`.
 
 Write the rule as a function that returns one moment per step, oldest
 first. The value is their number, so it can never disagree with the dates:
@@ -131,13 +132,21 @@ first. The value is their number, so it can never disagree with the dates:
 ```python
 def classic(player: Player) -> Progress:
     return once(
-        play.started_at for play in player.plays
-        if (title := player.title_of(play)) and title.production_year is not None
+        play.completed_at for play in player.finished
+        if play.item_type == MOVIE and (title := player.title_of(play)) and title.production_year is not None
         and title.production_year < _CLASSIC_BEFORE
     )
 ```
 
+- Watching means watching to the end: count `player.finished`, or
+  `player.finished_on` by day, dated by `completed_at`. `player.plays` is for
+  the few trophies about starting a title or giving it up.
 - `once` serves a yes-or-no rule; `_progress.py` holds the other helpers.
+- To count different titles, tell them apart with `player.apart(play)`: an
+  episode watched here and imported as well is one. To find the same title
+  again, compare `play.title_key`.
+- What nobody knows gives nothing. An imported play whose title has no known
+  length may have reached the end, or not (`length_unknown`).
 - A step whose date is not known for certain is `None`, never a close date:
   a recalculation would write it for good.
 - For something counted outside of watching (`lists_public_created`,
@@ -151,24 +160,32 @@ Add it to the `RULES` of its module, under its `condition_type`, with what
 it needs loaded:
 
 ```python
-"secret_classic": Rule(classic, frozenset({Need.PLAYS, Need.TITLES}), title_field="production_year"),
+"secret_classic": Rule(
+    classic, frozenset({Need.PLAYS, Need.TITLES}), title_field="production_year", films_only=True,
+),
 ```
 
-`title_field` is what the rule reads of a title: no date is given after a
-film for which it is not known. A rule that reads `Player.every_play`, where
-the titles the admin left out of the statistics still are, also says
-`every_play=True`: a doubt on one of them only touches the rules that count
-them. What else may have been lost since a play, whatever the rule, is
+`title_field` is what the rule reads of a title: no date is given after one
+for which it is not known, an episode's series included unless the rule says
+`films_only=True`. The titles the admin left out of the statistics reach no
+rule. What else may have been lost since a play, whatever the rule, is
 looked for in `_doubts.py`.
 
 A rule that reads the clock of the instance (`play.local_start`,
-`player.days`, `player.zone`) says `by_the_clock=True`: once a time zone is
-chosen, `zone_correction` judges it again on the plays and the other players
-alone.
+`player.days`, `player.finished_on`, `player.watched_on`, `player.zone`) says
+`by_the_clock=True`: once a time zone is chosen, `zone_correction` judges it
+again on both clocks.
 
 Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test
 `test_every_condition_type_has_a_check_implementation` turns red.
+
+A trophy that takes another player, to rank against, to watch with or to be
+without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
+`achievements_required.py` leaves it out for a player the ranking shows nobody
+else beside: the Masters, the Ultimate Collector and the percentage read that
+one list, and would otherwise ask for what cannot be earned there. Out of reach
+anywhere, or nearly, a trophy goes in `NEVER_REQUIRED`.
 
 ### 2.4 Wire the trigger
 
@@ -280,8 +297,8 @@ secret is left without a CSS theme.
   creating a new family.
 - **`next_tier_id`**: change supported; the seed updates the chain in pass
   2 without touching individual progress.
-- **`category`**: impacts the category's meta-master (automatic
-  recomputation of the matching meta's `threshold` at the next seed).
+- **`category`**: impacts the category's meta-master (each check works out how
+  many trophies it asks that player for).
 
 ---
 
@@ -335,8 +352,8 @@ The meta-test covers:
 - every secret has its `SECRET_THEMES` entry;
 - every meta targets a non-empty category;
 - every `name_key` / `description_key` has FR + EN translations;
-- `EXCLUSIVE_FROM_META` and `PLACEHOLDER_IDS` only reference existing
-  `id`s.
+- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE` and `PLACEHOLDER_IDS` only
+  reference existing `id`s.
 
 If the suite passes and boot does not complain, the catalogue is
 consistent.
@@ -377,11 +394,11 @@ When a placeholder is implemented for real:
   callsites, the indirection costs more than the benefits. Reassess
   post-v1.0 if the number of subscribers (Discord notifications per
   business event, dedicated audit log, …) exceeds 2.
-- **Duplicating a `condition_type`** across two families: `audio_languages`
-  is shared between `globe_trotter_*` and `world_palette_*`. This is
-  intentional — two families, two scales, same signal. But do not
-  multiply the pattern: when possible, distinguish via a new dedicated
-  `condition_type`.
+- **Duplicating a `condition_type`** across two families: `night_watch`
+  is shared between `all_nighter_*`, `secret_night_owl` and
+  `secret_insomnia`. This is intentional — one signal, several scales. But
+  do not multiply the pattern: when possible, distinguish via a new
+  dedicated `condition_type`.
 - **Modifying a seed already applied**: `seed_achievements` is
   re-entrant; you change the definitions, you re-run, that is all. No
   Alembic migration for catalogue data; only a schema change needs one.

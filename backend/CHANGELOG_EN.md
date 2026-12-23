@@ -50,6 +50,7 @@ This section intentionally has no date so it is not shown to users.
 - Live TV — does not count toward watch time, XP or day streaks.
 - XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
+- Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 - Sign-out — the server closes the session of this device; the others stay signed in.
@@ -58,6 +59,11 @@ This section intentionally has no date so it is not shown to users.
 - Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 
 ### Fixed
+- Statistics — importing a history only adds the days MediaKeeper did not record.
+- Statistics — the import also takes backups in the .jsonl format.
+- Statistics — the language noted is the one heard, and the subtitles those on screen.
+- Statistics — an overlong device, title or genre name is shortened.
+- Backups — the guide restores an older backup on an installation already updated.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — an interrupted replacement or move no longer loses a file.

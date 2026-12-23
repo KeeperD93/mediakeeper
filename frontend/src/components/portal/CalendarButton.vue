@@ -41,6 +41,9 @@
                   <span class="pt-cal-kind" :class="`pt-cal-kind--${ev.kind}`">
                     {{ $t(`portal.mkCalendar.kind.${ev.kind}`) }}
                   </span>
+                  <span v-if="isUnderWay(ev)" class="pt-cal-kind pt-cal-kind--under-way">
+                    {{ $t('portal.mkCalendar.underWay') }}
+                  </span>
                   <span v-if="ev.tmdb_ids?.length > 1" class="pt-cal-marathon">
                     {{ $t('portal.mkCalendar.marathon', { n: ev.tmdb_ids.length }) }}
                   </span>
@@ -65,7 +68,7 @@ import { Calendar, X } from 'lucide-vue-next'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import EventDetailModal from './EventDetailModal.vue'
-import { EVENT_STATUS, EVENT_KIND, INVITATION_STATUS } from '@/constants/events'
+import { EVENT_STATUS, EVENT_KIND, INVITATION_STATUS, isUnderWay } from '@/constants/events'
 import { localizedDate, localizedTime } from '@/utils/datetime'
 
 import '@/assets/styles/portal/calendar-button.css'
@@ -152,6 +155,7 @@ function statusClass(ev) {
   if (inv.status === INVITATION_STATUS.ACCEPTED)
     return ev.kind === EVENT_KIND.PUBLIC ? 'accepted-public' : 'accepted-private'
   if (inv.status === INVITATION_STATUS.DECLINED) return 'declined'
+  if (inv.status === INVITATION_STATUS.REMOVED) return 'removed'
   return 'pending'
 }
 function statusLabel(ev) {
