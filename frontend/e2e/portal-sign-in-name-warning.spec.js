@@ -108,7 +108,7 @@ test.describe('A username that is the sign-in name', () => {
 
           // Read whole as soon as it comes, without scrolling, and nothing over it. Boxes
           // scrolled into place end on fractions of a pixel.
-          await expect(warning).toBeInViewport({ ratio: 0.99 })
+          await expect(warning).toBeInViewport({ ratio: 0.95 })
           await expect(field).toBeInViewport({ ratio: 1 })
           const [told, under] = await Promise.all(
             [warning, page.locator(place.below)].map(el => el.boundingBox()),

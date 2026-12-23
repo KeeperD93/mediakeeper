@@ -14,6 +14,8 @@ _TIMEOUT_SECONDS = 30.0
 _REFUSALS_BEFORE_STOPPING = 5
 # Fewer when it only stays silent: each time takes the whole timeout.
 _SILENCES_BEFORE_STOPPING = 2
+# And in one pass, even if it answers in between: to tell one title it is silent on takes about six.
+_SILENCES_IN_A_PASS = 8
 # Batches refused in one pass, halves included: to tell one title it chokes on takes about six.
 _REFUSED_BATCHES_IN_A_PASS = 20
 # Such a title is asked about again a day later, so the next pass starts with the others.
@@ -35,6 +37,7 @@ class MediaServer:
         self._gone = False
         self._refusals = 0  # in a row
         self._refused_batches = 0  # in all
+        self._silences = 0  # in all
         self._warned = False
         self.calls = 0
 
@@ -55,7 +58,8 @@ class MediaServer:
         # Reached, it gave nothing to read to this question: it may well answer another.
         except httpx.ReadTimeout:
             said, most_in_a_row = "silence", _SILENCES_BEFORE_STOPPING
-        except (httpx.RemoteProtocolError, ValueError) as exc:
+            self._silences += 1
+        except (httpx.RemoteProtocolError, httpx.ReadError, httpx.DecodingError, ValueError) as exc:
             said = type(exc).__name__
         except Exception:
             self._gone = True
@@ -70,7 +74,7 @@ class MediaServer:
             )
         self._warned = True
         self._refusals += 1
-        self._gone = self._refusals >= most_in_a_row
+        self._gone = self._refusals >= most_in_a_row or self._silences >= _SILENCES_IN_A_PASS
         return None
 
     async def any_title(self) -> list[dict] | None:

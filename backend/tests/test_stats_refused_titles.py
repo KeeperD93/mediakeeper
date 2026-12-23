@@ -31,6 +31,8 @@ HALTS = {
     "an error": 500,
     "no answer in time": httpx.ReadTimeout("slow"),
     "the line cut": httpx.RemoteProtocolError("cut"),
+    "the line cut short": httpx.ReadError("reset"),
+    "an answer nobody can unpack": httpx.DecodingError("not gzip"),
     "half an answer": ValueError("Unterminated string"),
 }
 
@@ -88,6 +90,19 @@ async def test_the_languages_are_asked_of_a_few_titles_at_once(db_session):
 
     assert (await _settle(db_session, server))["certain"] == 60
     assert [len(ids) for ids in server.asked] == [25, 25, 10]
+
+
+@pytest.mark.asyncio
+async def test_a_server_silent_on_every_title_is_not_waited_for_all_along(db_session):
+    """It answers the question that names none, so it never stays silent twice in a row: each
+    silence lasts half a minute."""
+    db_session.add_all(_films(300))
+    await db_session.commit()
+    server = _server(None, httpx.ReadTimeout("slow"))
+
+    await _settle(db_session, server)
+
+    assert len([ids for ids in server.asked if ids]) == 8
 
 
 @pytest.mark.asyncio
