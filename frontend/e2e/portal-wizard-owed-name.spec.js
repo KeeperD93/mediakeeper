@@ -100,6 +100,11 @@ for (const [language, words] of Object.entries(WORDS)) {
       if (inTour) await page.locator('.wz-next').click()
       await expect(page.locator('.wz-next')).toHaveText(words.keep)
       await expect(page.locator('.wz-next')).toBeEnabled()
+      // Heard with the title, where the focus lands (« \s »: French has no-break spaces).
+      const title = page.locator('.wz h1')
+      await expect(title).toBeFocused()
+      const heard = new RegExp(words.sub.replaceAll(' ', '\\s'))
+      await expect(title).toHaveAccessibleDescription(heard)
 
       for (const size of SMALL_SCREENS) {
         await page.setViewportSize(size)

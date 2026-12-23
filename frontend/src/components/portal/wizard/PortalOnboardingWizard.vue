@@ -40,10 +40,17 @@
               />
               <div class="dd-grow">
                 <span v-if="wz.head.eyebrow" class="dd-date">{{ wz.head.eyebrow }}</span>
-                <h1 :id="headingId" ref="headingRef" class="dd-hello wz-hello" tabindex="-1">
+                <h1
+                  :id="headingId"
+                  ref="headingRef"
+                  class="dd-hello wz-hello"
+                  tabindex="-1"
+                  :aria-describedby="subId"
+                >
                   {{ wz.head.title }}
                 </h1>
-                <p class="dd-sub">{{ wz.head.sub }}</p>
+                <!-- Read with the title, and again if the server's answer changes it. -->
+                <p :id="subId" class="dd-sub" aria-live="polite">{{ wz.head.sub }}</p>
               </div>
             </header>
             <WizardStepHelp v-if="wz.step === WIZARD_STEP.HELP" :initial="wz.initial" />
@@ -126,6 +133,7 @@ provide(ONBOARDING_WIZARD_KEY, wz)
 
 const titleId = useId()
 const headingId = useId()
+const subId = useId()
 provide(ONBOARDING_HEADING_KEY, headingId)
 const panelRef = ref(null)
 const bodyRef = ref(null)

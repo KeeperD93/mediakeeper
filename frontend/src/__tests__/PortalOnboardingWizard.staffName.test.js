@@ -58,6 +58,11 @@ const input = wrapper => wrapper.get('.wz-input')
 const message = wrapper => plain(wrapper.get('.wz-msg').text())
 const sub = wrapper => plain(wrapper.get('.dd-sub').text())
 const isOff = button => button.attributes('disabled') !== undefined
+/** What a screen reader adds to the title of the step, once the focus lands on it. */
+const spokenWithTitle = wrapper => {
+  const id = wrapper.get('h1').attributes('aria-describedby')
+  return plain(wrapper.get(`[id="${id}"]`).text())
+}
 /** What a screen reader calls the window. */
 const spokenTitle = wrapper => {
   const id = wrapper.get('[role="dialog"]').attributes('aria-labelledby')
@@ -109,6 +114,17 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
     serverAnswers({ verdicts: { olivia: { reason: 'taken', available: false } } })
     const refused = await openOnName(member(signInName))
     expect(sub(refused)).toBe(SUB_REFUSED)
+  })
+
+  it.each([
+    ['in the tour, where the name is already judged', openOnName, {}],
+    ['alone', profile => open(profile, WIZARD_MODE.RESET), { onboarding_pending: false }],
+  ])('hears it with the title of the step, %s', async (_where, reach, past) => {
+    serverAnswers({ verdicts: { olivia: FREE } })
+    const wrapper = await reach(member({ ...ADMIN, ...past, display_name_is_sign_in_name: true }))
+
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+    expect(spokenWithTitle(wrapper)).toContain('est aussi votre nom de connexion')
   })
 
   it('is asked the name alone once past the tour, in words that speak of no reset', async () => {
@@ -168,6 +184,8 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
     await vi.advanceTimersByTimeAsync(400)
     await flushPromises()
     expect(sub(wrapper)).toBe(SUB)
+    // It came after the title was read: announced by itself.
+    expect(wrapper.get('.dd-sub').attributes('aria-live')).toBe('polite')
   })
 
   it('keeps the offer while they type a name the server refuses', async () => {
