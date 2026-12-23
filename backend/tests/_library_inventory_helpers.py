@@ -70,11 +70,11 @@ def pages(params: dict) -> bool:
 
 
 @contextmanager
-def answering(server: MediaServer):
-    """The hourly pass asks ``server``. Yields its clock."""
+def answering(server: MediaServer, repair=None):
+    """The hourly pass asks ``server``. Yields its clock. ``repair``: what heals the names of the plays."""
     with patch(f"{REFRESH}.get_active_media_source", AsyncMock(return_value=SOURCE)), \
          patch(f"{REFRESH}.get_internal_client", return_value=server), \
-         patch(f"{REFRESH}.repair_library_names", AsyncMock()), \
+         patch(f"{REFRESH}.repair_library_names", repair or AsyncMock()), \
          patch(f"{REFRESH}.datetime") as clock:
         yield clock
 

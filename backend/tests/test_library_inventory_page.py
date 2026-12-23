@@ -1,13 +1,16 @@
 """What the page of the libraries shows of a pass that is not over, or that brought nothing."""
 import asyncio
+from unittest.mock import AsyncMock, patch
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.stats_aggregator.libraries import (
     get_libraries_stats,
     refresh_library_cache,
+    repair_library_names,
 )
 from tests._library_inventory_helpers import (
+    SOURCE,
     START,
     MediaServer,
     answering,
@@ -18,6 +21,9 @@ from tests._library_inventory_helpers import (
     read,
 )
 from tests._postgres_database import needs_postgres
+from tests._stats_library_helpers import _session
+
+REPAIR = "services.stats_aggregator.libraries._repair"
 
 
 async def _shown(db, server: MediaServer) -> dict[str, tuple]:
@@ -74,6 +80,48 @@ async def test_the_page_reads_the_libraries_when_nothing_is_known_of_any(db_sess
 
     server.refuses = lambda params: False
     assert await _shown(db_session, server) == {"films": (2, 20)}
+
+
+async def test_a_library_renamed_keeps_its_plays_on_the_page_while_its_titles_are_read(db_session):
+    server = MediaServer(films=[film(1)])
+    await read(db_session, server)
+    play = _session("k1", "f1", "films")
+    play.library_id = "films"
+    db_session.add(play)
+    await db_session.commit()
+    server.names["films"] = "Test Cinema"
+    ancestors = AsyncMock(return_value=[{"Type": "CollectionFolder", "Name": "Test Cinema", "Id": "films"}])
+    shown, ask = [], server.get
+
+    async def watched(url, params=None, **more):
+        assert not db_session.in_transaction()
+        if params and pages(params):
+            shown.extend((one["name"], one["total_plays"]) for one in await get_libraries_stats(db_session))
+            await db_session.commit()
+        return await ask(url, params=params, **more)
+    server.get = watched
+    with answering(server, repair=repair_library_names) as clock, \
+         patch(f"{REPAIR}.get_active_media_source", AsyncMock(return_value=SOURCE)), \
+         patch("services.stats_collector._fetch_ancestors", ancestors), \
+         patch("services.stats_collector._emby_admin_user_id", AsyncMock(return_value="1")):
+        clock.now.return_value = START
+        await refresh_library_cache(db_session)
+
+    assert shown == [("Test Cinema", 1)]
+
+
+async def test_the_libraries_are_read_even_when_the_plays_cannot_be_repaired(db_session, caplog):
+    async def fails(db):
+        await library(db, "films")
+        raise RuntimeError("no database")
+    server = MediaServer(films=[film(1)])
+
+    with answering(server, repair=fails) as clock:
+        clock.now.return_value = START
+        await refresh_library_cache(db_session)
+
+    assert (await library(db_session, "films")).count_movies == 1
+    assert "library names of the plays not repaired" in caplog.text
 
 
 @needs_postgres
