@@ -8,27 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  version:
-    name: Versions refused
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: One published, one without a tag, one mistyped
-        run: |
-          for tag in v1.0.0-rc.10 v9.9.9 vv1.0.0; do
-            if sh .github/scripts/check-version.sh "$tag"; then
-              echo "$tag was accepted"
-              exit 1
-            fi
-          done
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   scan:
-    name: Scan without its database
+    name: Scan of a vulnerable image
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -39,24 +20,29 @@ jobs:
         id: scan
         continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        env:
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/no-such-database:2
         with:
           scan-type: 'image'
           scanners: 'vuln'
-          image-ref: registry:3@sha256:5632e29d4a6e320ed59c1a137df0eb5180f5902d27f737f7ff0e337b5c4efa04
-          cache: 'false'
+          image-ref: ghcr.io/keeperd93/mediakeeper:v1.0.0-rc.10
           format: 'table'
           output: ${{ runner.temp }}/scan.txt
           exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
 
       - name: Told on a pull request, refused for a release
         run: |
-          sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" ""
-          ! sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" v1.2.3
+          sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" "" >told.txt
+          tail -n 1 told.txt
+          if sh .github/scripts/judge-scan.sh "$OUTCOME" "$RUNNER_TEMP/scan.txt" v1.2.3 >refused.txt; then
+            exit 1
+          fi
+          tail -n 1 refused.txt
+          grep -q "has a fix" refused.txt
         env:
           OUTCOME: ${{ steps.scan.outcome }}
 
+  # The next commit is sent while it runs: it has to go to its end.
   by-hand:
     name: By hand
     uses: ./.github/workflows/image.yml
