@@ -3,6 +3,7 @@
 A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited, nothing
 written. The same rule serves the check that follows a play and a whole recalculation.
 """
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import (
     Callable,
@@ -116,6 +117,11 @@ class Play(NamedTuple, Generic[Start, Finish]):
         return self.series_name, self.season_number, self.episode_number
 
     @property
+    def title_in_series(self) -> Hashable:
+        """An episode by its title, cut as the imports cut it: « Series - s01e01 - Title »."""
+        return self.series_name, _plain(self.item_name.rpartition(" - ")[2])
+
+    @property
     def bears_its_series(self) -> bool:
         """An episode imported under the id of its series."""
         return self.item_type == EPISODE and self.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
@@ -214,7 +220,13 @@ class Player:
 
     def apart(self, play: Play) -> Hashable:
         """What only differs between two titles for certain, to count different ones: watched here and
-        imported as well, an episode bears two ids, and its place in the series says it is one."""
+        imported as well, an episode bears two ids. Its place in the series says it is one, or its title
+        when the import has no number."""
+        if play.place is None and play.bears_its_series and (same := self._titled.get(play.title_in_series)):
+            # Seasons share titles, « Episode 1 »: the one played the closest in time.
+            moment = play.started_at or ALWAYS
+            after = bisect_left(same, moment, key=attrgetter("started_at"))
+            play = min(same[max(after - 1, 0):after + 1], key=lambda other: abs(other.started_at - moment))
         return self._numbered.get(play.place, play.title_key)
 
     @cached_property
@@ -224,6 +236,15 @@ class Player:
         for play in sorted(self.plays, key=attrgetter("bears_its_series")):
             if play.place:
                 titles.setdefault(play.place, play.title_key)
+        return titles
+
+    @cached_property
+    def _titled(self) -> dict[Hashable, list[DatedPlay]]:
+        """The episodes known by a number or an id of their own, by title, oldest first."""
+        titles: dict[Hashable, list[DatedPlay]] = defaultdict(list)
+        for play in self.dated:
+            if play.item_type == EPISODE and (play.place or not play.bears_its_series):
+                titles[play.title_in_series].append(play)
         return titles
 
     def unknown_title_at(self, field: str, films_only: bool) -> datetime | None:

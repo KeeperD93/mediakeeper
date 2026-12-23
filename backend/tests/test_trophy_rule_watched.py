@@ -127,32 +127,59 @@ def test_episodes_imported_under_the_id_of_their_series_are_different_titles():
     assert value_of("binge_session", again) == 0
 
 
-def _here_and_imported(count: int, **fields) -> list[Play]:
-    """Episodes watched once each, then found again in the history of another tool, a few seconds off."""
+def _here_and_imported(count: int, imported_as: str | None = None, **fields) -> list[Play]:
+    """Episodes watched once each, then found again in the history of another tool, a few seconds off: with
+    their numbers, or under a name alone."""
     here = [
-        play._replace(season_number=1, episode_number=n + 1)
-        for n, play in enumerate(_episodes(count, MINUTE, genres="Drama", resolution="4K", audio_language="fre", **fields))
+        play._replace(season_number=1, episode_number=n, item_name=f"Test Title {n}") for n, play in
+        enumerate(_episodes(count, MINUTE, genres="Drama", resolution="4K", audio_language="fre", **fields), start=1)
     ]
     return here + [
         play._replace(
             session_key=f"js_{n}", item_id="show-1", started_at=play.started_at + timedelta(seconds=5), runtime_ticks=3600 * TICKS,
-        ) for n, play in enumerate(here)
+            **({"season_number": None, "episode_number": None, "item_name": imported_as.format(n=n)} if imported_as else {}),
+        ) for n, play in enumerate(here, start=1)
     ]
 
 
+_NAMES = [None, "Test Title {n}", "TEST  TITLE {n}", "Test Show - s01e{n:02} - Test Title {n}"]
+
+
+@pytest.mark.parametrize("imported_as", _NAMES)
 @pytest.mark.parametrize(("key", "count", "fields"), [
     ("binge_session", 5, {}), ("secret_zapper", 3, {}), ("genre_master", 50, {}),
     ("secret_indecisive", 5, {"completed_at": None, "ended_at": NOON}),
 ])
-def test_an_episode_watched_here_and_imported_as_well_is_one(key, count, fields):
-    assert value_of(key, _here_and_imported(count, **fields)) == 0
-    assert value_of(key, _here_and_imported(2 * count, **fields)) == 1
+def test_an_episode_watched_here_and_imported_as_well_is_one(key, count, fields, imported_as):
+    assert value_of(key, _here_and_imported(count, imported_as, **fields)) == 0
+    assert value_of(key, _here_and_imported(2 * count, imported_as, **fields)) == 1
 
 
+@pytest.mark.parametrize("key", ["binge_session", "secret_zapper"])
+def test_a_season_is_not_doubled_by_the_titles_of_another(key):
+    """« Episode 1 » of each: the import of tonight tells of the one played tonight."""
+    tonight = _here_and_imported(5 if key == "binge_session" else 3, "Test Title {n}")
+    for other in (-DAY, DAY):
+        another = [
+            play._replace(season_number=2, item_id=f"other-{n}", started_at=play.started_at + other, completed_at=play.completed_at + other)
+            for n, play in enumerate(tonight) if not play.imported
+        ]
+        assert value_of(key, tonight + another) == 0
+
+
+def test_the_lines_of_an_import_are_told_from_each_other():
+    """Ten titles without a number are ten episodes, and one of them found again with its number is no more."""
+    imported = [play for play in _here_and_imported(10, "Test Title {n}") if play.imported]
+    assert value_of("binge_session", imported) == 1
+    numbered = [play._replace(started_at=play.started_at + HOUR) for play in _here_and_imported(9) if play.imported]
+    assert value_of("binge_session", imported[:9] + numbered) == 0
+
+
+@pytest.mark.parametrize("imported_as", _NAMES)
 @pytest.mark.parametrize("key", ["secret_4k", "secret_purist"])
-def test_an_episode_under_two_ids_is_counted_once(key):
+def test_an_episode_under_two_ids_is_counted_once(key, imported_as):
     titles = {"show-1": Title(2000, "fr", None, None, removed=False, is_series=True)}
-    plays = _here_and_imported(3, series_id="show-1")
+    plays = _here_and_imported(3, imported_as, series_id="show-1")
     assert value_of(key, plays, titles=titles) == 3
     # Not numbered by one of the tools: under its own id, it is still the same.
     unnumbered = plays[0]._replace(season_number=None, episode_number=None)
