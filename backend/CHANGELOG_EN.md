@@ -47,6 +47,7 @@ This section intentionally has no date so it is not shown to users.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
+- Portal — Globe-Trotter and The Purist: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
 - XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.

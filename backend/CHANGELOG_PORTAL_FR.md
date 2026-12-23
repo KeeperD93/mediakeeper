@@ -60,6 +60,8 @@ utilisateurs.
 - Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
 - Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
 - Trophée « Le Bilingue » — seulement les films vus depuis cette mise à jour.
+- Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
+- Trophées « Globe-Trotter » et « Le Puriste » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
 - Trophée « Triplé » — trois films d'une même saga le même jour.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
 - Trophée « Le Classique » — films d'avant 1980.

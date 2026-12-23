@@ -65,6 +65,8 @@ class Play(NamedTuple, Generic[Start, Finish]):
     # ``None`` on the plays recorded before it was kept: their languages are those of the first tracks
     # of the file, heard or not.
     file_name: str | None
+    # Of those: whether the file held no other language, once the media server has said so.
+    language_certain: bool | None
     # The start on the clock of the instance.
     local_start: Start
 
@@ -72,6 +74,11 @@ class Play(NamedTuple, Generic[Start, Finish]):
     def imported(self) -> bool:
         """From another statistics tool: only its played time is known."""
         return self.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
+
+    @property
+    def heard(self) -> str | None:
+        """The language it was heard in, when that is certain."""
+        return self.audio_language if self.file_name or self.language_certain else None
 
     @property
     def title_key(self) -> Hashable:

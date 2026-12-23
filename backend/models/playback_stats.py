@@ -80,9 +80,12 @@ class PlaybackSession(Base):
     video_codec   = Column(OutsideText(50), nullable=True)
     audio_codec   = Column(OutsideText(50), nullable=True)
     resolution    = Column(String(20), nullable=True)  # ex: 1080p, 4K
-    bitrate       = Column(Integer, nullable=True)      # kbps
+    bitrate       = Column(Integer, nullable=True)      # bits per second
     audio_language    = Column(OutsideText(50), nullable=True)   # ex: fre, eng, jpn
     subtitle_language = Column(OutsideText(50), nullable=True)   # ex: fre, eng
+    # Only on a play without a file name: it bears the language of the first track of its file,
+    # and this says whether it had no other. Empty until the media server is asked.
+    language_certain  = Column(Boolean, nullable=True)
     genres            = Column(OutsideText(500), nullable=True)  # ex: "Action,Comedy,Drama"
 
     # Duration

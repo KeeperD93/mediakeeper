@@ -124,8 +124,9 @@ async def _refresh_metadata(
     if not row.file_name and row.completed_at is None:
         row.file_name = await session_file_name(now_playing, row.item_id, url, api_key)
         if row.file_name:
-            # A play opened by an older version bears the language of its first track.
-            row.audio_language = tracks_in_use(session)["audio_language"]
+            # A play opened by an older version bears the languages of the first tracks of the file.
+            in_use = tracks_in_use(session)
+            row.audio_language, row.subtitle_language = in_use["audio_language"], in_use["subtitle_language"]
             logger.info("Session %s: file name resolved → %s", row.session_key, row.file_name)
 
 
