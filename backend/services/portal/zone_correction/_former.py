@@ -19,7 +19,9 @@ _NEVER_CLOSED = timedelta(hours=4)
 # The tiers that asked for another number than today.
 THRESHOLDS = {"weekend_warrior_2": 25, "weekend_warrior_3": 50, "secret_dedication": 365}
 # Two genres counted on an episode too.
-_ANY_VIDEO = frozenset({"secret_friday13", "secret_summer"})
+_SUMMER = "secret_summer"
+_ANY_VIDEO = frozenset({"secret_friday13", _SUMMER})
+_SUMMER_MONTHS = (7, 8)
 # The one rule that also counted the titles the admin left out.
 ALL_NIGHT = "secret_allnight"
 # Judged on the hours of everybody, that nothing adds up any more: what gave it cannot be told.
@@ -103,10 +105,14 @@ def former_value(key: str, player: Player) -> int:
     if key in _RULES:
         return _RULES[key](player)
     any_video = key in _ANY_VIDEO
+    # Within today's summer, which begins before and ends after.
+    plays = player.plays if key != _SUMMER else [
+        play for play in player.dated if play.local_start.month in _SUMMER_MONTHS
+    ]
     as_finished = replace(player, plays=[
         play._replace(
             completed_at=play.completed_at or play.ended_at or play.started_at,
             item_type=MOVIE if any_video else play.item_type,
-        ) for play in player.plays
+        ) for play in plays
     ])
     return RULES[key].judge(as_finished).value

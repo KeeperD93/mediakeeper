@@ -108,6 +108,10 @@ async def test_what_the_former_rule_gives_on_the_saved_clock_stays(db_session, t
 @pytest.mark.parametrize(("trophy", "plays"), [
     # Given up at half past five in UTC: the hour alone gave it, whatever the rule asks since.
     ("secret_early_bird", _given_up(at(2026, 1, 5, 5, 30))),
+    # Summer was July and August, and is over in Paris; that film was never finished either.
+    ("secret_summer", _given_up(at(2025, 8, 31, 23), genres="Action")),
+    # The ghost came between one and four: not at half past, when this film was given up in Paris.
+    ("secret_ghost", _films(at(2026, 1, 10, 4, 30)) + _given_up(at(2026, 1, 12, 3, 30))),
     # Twenty-six started that weekend in UTC, twenty-two in Paris: twenty are enough today, once finished.
     ("weekend_warrior_2", _given_up(*(at(2026, 1, 10, 6) + timedelta(hours=n) for n in range(22)), *(at(2026, 1, 11, 23) + timedelta(minutes=n) for n in range(4)))),
     # A pause of ten minutes was no matter, and this night is one in UTC only.
