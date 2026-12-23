@@ -12,7 +12,11 @@ from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
 from services.scheduler import forget_interrupted_runs, init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
-from services.stats_aggregator import repair_episode_genres, repair_play_titles
+from services.stats_aggregator import (
+    repair_episode_genres,
+    repair_play_titles,
+    settle_certain_languages,
+)
 from services.stats_aggregator.recreated import repair_recreated_items
 from services.stats_collector import (
     POLL_INTERVAL_SECONDS,
@@ -118,15 +122,17 @@ class BackgroundTaskManager:
     async def _library_cache_pass(self):
         """Refresh the library cache, then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
-        titles, and the genres of episodes stored without any.
+        titles, the genres of episodes stored without any, and the plays whose
+        language is certain.
 
         The relink runs first: once the rows point at ids the server still
-        knows, the next two can read those titles from it."""
+        knows, the next ones can read those titles from it."""
         async with AsyncSession(self._engine, expire_on_commit=False) as session:
             await refresh_library_cache(session)
             await repair_recreated_items(session, apply=True)
             await repair_play_titles(session)
             await repair_episode_genres(session)
+            await settle_certain_languages(session)
 
     async def _periodic_library_cache(self):
         await asyncio.sleep(20)
