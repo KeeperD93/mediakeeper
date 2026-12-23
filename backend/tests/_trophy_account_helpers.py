@@ -148,7 +148,7 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
     long_ones = {"champion-0": 30, "champion-20": 9}  # a day and more in one sitting, a night asleep
     for play in plays:
         if hours := long_ones.get(play["session_key"]):
-            play.update(exclusive_seconds=hours * 3600, ended_at=play["started_at"] + timedelta(hours=hours))
+            play.update(exclusive_seconds=hours * 3600, watched_seconds=hours * 3600, ended_at=play["started_at"] + timedelta(hours=hours))
     # Evenings spent zapping, more on every weekend, and ten episodes of one series in a day.
     for n in range(240):
         at = FIRST_DAY + timedelta(days=5 + 7 * (n // 60), hours=10, minutes=n % 60)

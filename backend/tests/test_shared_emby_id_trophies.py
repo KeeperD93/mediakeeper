@@ -6,36 +6,30 @@ MediaKeeper profiles holding the same ``emby_user_id``. ``played_by`` tells thei
 apart by the name the row carries, and these tests pin both sides of that line:
 
 * the hours of the neighbour never count toward the observed player's own trophies
-  (the all-nighter, the no-life, the king of the month, the correction tool),
+  (the all-nighter, the no-life, the correction tool),
 * the neighbour is another player for the trophies that need one (watching along,
   the first viewer), and breaks the solitude of the one that needs nobody.
 """
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from constants.tmdb_media import TMDB_MEDIA_MOVIE
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import UserAchievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.playback_king import king_month_leaders, king_monthly_totals
-from services.portal.playback_owner import played_by, player_key, single_holder_ids
-from services.portal.trophy_rules import Player, load_others
+from services.portal.playback_owner import played_by
+from services.portal.trophy_rules import load_others
 from services.portal.zone_correction._context import AchievementInfo
 from services.portal.zone_correction._plan import _player
 from tests._portal_profile_helpers import make_portal_user
 
 SHARED_ID = "emby-bob"
 NEW_YEAR = datetime(2025, 12, 31, 22, tzinfo=UTC)
-MID_DECEMBER = datetime(2025, 12, 10, 20, tzinfo=UTC)
 IN_UTC = type("Ctx", (), {"zone": UTC})()
-KING = AchievementInfo("secret_king", "secret_king", 12, "")
-
-
-def _keys(player: Player) -> set:
-    return {player_key(play.user_id, play.player_name, player.others.single_holder) for play in player.every_play}
+ALL_NIGHTER = AchievementInfo("secret_allnight", "secret_allnight", 1, "")
 
 
 def _play(
@@ -160,36 +154,17 @@ async def test_the_neighbour_can_have_opened_the_fresh_title_first(db_session):
 
 
 @pytest.mark.asyncio
-async def test_the_month_ranks_each_player_of_a_shared_id_apart(db_session):
-    """Carl's four hours and Bob's one are two totals, and Carl wins the month."""
-    await _sharing_profiles(db_session)
-    _play(db_session, "Carl", "carl-month", datetime(2026, 5, 2, 20, tzinfo=UTC), hours=4)
-    _play(db_session, "Bob", "bob-month", datetime(2026, 5, 3, 20, tzinfo=UTC), hours=1)
-    await db_session.commit()
-
-    single_holder = await single_holder_ids(db_session)
-    rows = (await db_session.execute(select(
-        PlaybackSession.user_id, func.lower(PlaybackSession.user_name),
-        PlaybackSession.started_at, PlaybackSession.ended_at,
-    ))).all()
-    totals = king_monthly_totals(rows, UTC, single_holder)
-
-    assert totals[(2026, 5)] == {(SHARED_ID, "carl"): 4 * 3600.0, (SHARED_ID, "bob"): 3600.0}
-    assert king_month_leaders(totals)[(2026, 5)] == (SHARED_ID, "carl")
-
-
-@pytest.mark.asyncio
 async def test_the_neighbour_of_a_shared_id_counts_for_the_guard(db_session):
     """Nobody else has played until Carl does, though both profiles hold the same id."""
     bob, _ = await _sharing_profiles(db_session)
     bob_rows = played_by(PlaybackSession, SHARED_ID, "Bob")
     _play(db_session, "Bob", "bob-only", NEW_YEAR)
     await db_session.commit()
-    assert (await load_others(db_session, bob_rows)).plays == []
+    assert (await load_others(db_session, bob_rows, [])).plays == []
 
     _play(db_session, "Carl", "carl-too", NEW_YEAR + timedelta(days=1))
     await db_session.commit()
-    assert [play.player_name for play in (await load_others(db_session, bob_rows)).plays] == ["carl"]
+    assert [play.started_at for play in (await load_others(db_session, bob_rows, [])).plays] == [NEW_YEAR + timedelta(days=1)]
 
 
 @pytest.mark.asyncio
@@ -207,55 +182,10 @@ async def test_one_human_on_two_emby_ids_is_still_alone(db_session):
     await db_session.commit()
 
     alice_rows = played_by(PlaybackSession, "emby-new", "Alice")
-    assert (await load_others(db_session, alice_rows)).plays == []
+    assert (await load_others(db_session, alice_rows, [])).plays == []
 
     await check_all_achievements(db_session, alice.id)
     assert not await _unlocked(db_session, alice.id, "secret_lonely")
-
-
-@pytest.mark.asyncio
-async def test_a_renamed_player_alone_on_their_id_is_one_competitor(db_session):
-    """Two names, one holder: the month sees one total, not two."""
-    await make_portal_user(db_session, username="Bob", emby_user_id=SHARED_ID)
-    _play(db_session, "Bob", "bob-new-name", MID_DECEMBER, hours=1)
-    _play(db_session, "Robert", "bob-old-name", MID_DECEMBER + timedelta(days=1), hours=2)
-    await db_session.commit()
-
-    single_holder = await single_holder_ids(db_session)
-    rows = (await db_session.execute(select(
-        PlaybackSession.user_id, func.lower(PlaybackSession.user_name),
-        PlaybackSession.started_at, PlaybackSession.ended_at,
-    ))).all()
-
-    assert king_monthly_totals(rows, UTC, single_holder)[(2025, 12)] == {
-        (SHARED_ID, ""): 3 * 3600.0,
-    }
-
-
-@pytest.mark.asyncio
-async def test_an_id_no_profile_holds_still_ranks_each_name_apart(db_session):
-    """The media server was reinstalled: the old id carries two people, not one.
-
-    ``played_by`` already splits those rows by name — the login claims its own — so the
-    month has to rank them apart, or the hours of one are credited to the other.
-    """
-    alice, _ = await make_portal_user(db_session, username="Alice", emby_user_id="emby-new")
-    old = "emby-of-the-old-server"
-    _play(db_session, "Alice", "alice-old", MID_DECEMBER, hours=1, emby_id=old)
-    _play(db_session, "Zoe", "zoe-old", MID_DECEMBER + timedelta(days=1), hours=5, emby_id=old)
-    await db_session.commit()
-
-    single_holder = await single_holder_ids(db_session)
-    rows = (await db_session.execute(select(
-        PlaybackSession.user_id, func.lower(PlaybackSession.user_name),
-        PlaybackSession.started_at, PlaybackSession.ended_at,
-    ))).all()
-    totals = king_monthly_totals(rows, UTC, single_holder)
-
-    assert totals[(2025, 12)] == {(old, "alice"): 3600.0, (old, "zoe"): 5 * 3600.0}
-    assert king_month_leaders(totals)[(2025, 12)] == (old, "zoe")
-    plays = await _player(db_session, IN_UTC, alice.id, [KING])
-    assert _keys(plays) == {(old, "alice")}
 
 
 @pytest.mark.asyncio
@@ -266,9 +196,8 @@ async def test_the_correction_tool_reads_only_the_player_own_spans(db_session):
     _play(db_session, "Carl", "carl-span", NEW_YEAR + timedelta(days=1), hours=8)
     await db_session.commit()
 
-    plays = await _player(db_session, IN_UTC, bob.id, [KING])
+    plays = await _player(db_session, IN_UTC, bob.id, [ALL_NIGHTER])
 
-    assert _keys(plays) == {(SHARED_ID, "bob")}
-    assert [(play.started_at, play.ended_at) for play in plays.every_play] == [
+    assert [(play.started_at, play.ended_at) for play in plays.plays] == [
         (NEW_YEAR, NEW_YEAR + timedelta(hours=3)),
     ]

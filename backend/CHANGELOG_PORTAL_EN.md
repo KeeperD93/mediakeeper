@@ -61,6 +61,10 @@ This section intentionally has no date so it is not shown to users.
 - "Ultimate Marathoner" and "Background Noise" trophies — several titles in a row, within reach at last.
 - "No Life" and "Ultimate All-Nighter" trophies — only the time really watched counts.
 - "Marathoner" and "Sunday Funday" trophies — an evening past midnight counts on both days.
+- "The King" trophy — follows the monthly ranking you see, 12 months in a row.
+- "The Ghost" and "The Loner" trophies — nobody else may be watching; Christmas Eve counts too.
+- "In Sync" trophy — at least 5 minutes of the same title at the same time.
+- "Double Feature" trophy — both movies watched to the end.
 - "Faithful" trophy — 1,000 days with a finished title, in a row or not, instead of 365 days in a row.
 - "Weekend Warrior", "Summer Vibes" and "Happy New Year" trophies — tiers, dates and hour match their text.
 - Requesting a title — adult content, when allowed: only if you do not hide it.

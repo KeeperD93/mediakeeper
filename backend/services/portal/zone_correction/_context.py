@@ -8,11 +8,10 @@ gifts again just before planning them.
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, tzinfo
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.leaderboard import LeaderboardPeriod
-from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 from constants.zone_correction import (
     MONTH_TURNING,
     ZONE_NOT_CHOSEN,
@@ -20,7 +19,6 @@ from constants.zone_correction import (
 )
 from core.datetimes import to_utc
 from core.errors import CodedError
-from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement
 from models.portal.audit import AdminAuditLog
 from services.instance_time import get_instance_zone, to_local, zone_is_chosen
@@ -31,9 +29,11 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_UNLOCKED,
     ACTION_SYSTEM_TIMEZONE_CHANGED,
 )
-from services.portal.monthly_ranking import COMPETITOR_MIN_PLAYERS, month_rankings
-from services.portal.playback_king import king_month_leaders, king_monthly_totals
-from services.portal.playback_owner import PlayerKey, single_holder_ids
+from services.portal.monthly_ranking import (
+    COMPETITOR_MIN_PLAYERS,
+    MonthlyEntry,
+    month_rankings,
+)
 from services.portal.streak_pauses import load_paused_days
 
 type Month = tuple[int, int]
@@ -56,8 +56,7 @@ class Side:
     """One clock the rules are judged on: UTC, or the saved zone."""
 
     zone: tzinfo
-    competitor_ranks: dict[int, list[int]]
-    king_leaders: dict[Month, PlayerKey | None]
+    rankings: dict[Month, list[MonthlyEntry]]
 
 
 @dataclass(frozen=True)
@@ -67,20 +66,13 @@ class Context:
     achievements: dict[str, AchievementInfo]
     utc: Side
     local: Side
-    # Leaders in UTC without the imported history: tells a removal that rests on it.
-    king_leaders_native: dict[Month, PlayerKey | None]
     admin_gifts: frozenset[tuple[int, str]]
     competitor_months: dict[str, int]
-    king_months: dict[str, int]
     paused: frozenset[date]
 
     @property
     def zone_name(self) -> str:
         return getattr(self.zone, "key", "UTC")
-
-
-def is_imported(session_key: str | None) -> bool:
-    return bool(session_key) and session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
 
 
 async def _zone_saved_at(db: AsyncSession) -> datetime | None:
@@ -127,20 +119,12 @@ async def load_admin_gifts(db: AsyncSession, user_id: int | None = None) -> froz
 
 
 def _contested(rankings: dict) -> dict[Month, tuple[tuple[int, int], ...]]:
-    """The months Competitor counts, each as its ``(user_id, rank)`` pairs."""
+    """The months Competitor and The King count, each as its ``(user_id, rank)`` pairs."""
     return {
         month: tuple((entry.user_id, entry.rank) for entry in entries)
         for month, entries in rankings.items()
         if len(entries) >= COMPETITOR_MIN_PLAYERS
     }
-
-
-def _ranks_by_user(months: dict[Month, tuple[tuple[int, int], ...]]) -> dict[int, list[int]]:
-    ranks: dict[int, list[int]] = {}
-    for pairs in months.values():
-        for user_id, rank in pairs:
-            ranks.setdefault(user_id, []).append(rank)
-    return ranks
 
 
 def _month_differences(utc: dict[Month, object], local: dict[Month, object]) -> dict[str, int]:
@@ -165,27 +149,8 @@ async def build_context(db: AsyncSession) -> Context:
     local_now = to_local(now, zone)
     if (local_now.year, local_now.month) != (now.year, now.month):
         raise ZoneCorrectionRefused(MONTH_TURNING)
-    contested_utc = _contested(await month_rankings(
-        db, UTC, period_bounds(LeaderboardPeriod.MONTH, now).start,
-    ))
-    contested_local = _contested(await month_rankings(
-        db, zone, period_bounds(LeaderboardPeriod.MONTH, local_now).start,
-    ))
-
-    # Lowered by the database, as ``player_key`` requires: wherever an Emby id does not
-    # answer for one player alone, each name on it is ranked on its own hours.
-    single_holder = await single_holder_ids(db)
-    sessions = (await db.execute(select(
-        PlaybackSession.user_id, func.lower(PlaybackSession.user_name),
-        PlaybackSession.started_at, PlaybackSession.ended_at, PlaybackSession.session_key,
-    ))).all()
-    spans = [(user_id, name, started, ended) for user_id, name, started, ended, _ in sessions]
-    native = [
-        (user_id, name, started, ended)
-        for user_id, name, started, ended, key in sessions if not is_imported(key)
-    ]
-    king_utc = king_month_leaders(king_monthly_totals(spans, UTC, single_holder))
-    king_local = king_month_leaders(king_monthly_totals(spans, zone, single_holder))
+    in_utc = await month_rankings(db, UTC, period_bounds(LeaderboardPeriod.MONTH, now).start)
+    in_zone = await month_rankings(db, zone, period_bounds(LeaderboardPeriod.MONTH, local_now).start)
 
     achievements = {
         ach.id: AchievementInfo(ach.id, ach.condition_type, ach.threshold, ach.name_key)
@@ -195,11 +160,9 @@ async def build_context(db: AsyncSession) -> Context:
         zone=zone,
         zone_saved_at=zone_saved_at,
         achievements=achievements,
-        utc=Side(UTC, _ranks_by_user(contested_utc), king_utc),
-        local=Side(zone, _ranks_by_user(contested_local), king_local),
-        king_leaders_native=king_month_leaders(king_monthly_totals(native, UTC, single_holder)),
+        utc=Side(UTC, in_utc),
+        local=Side(zone, in_zone),
         admin_gifts=await load_admin_gifts(db),
-        competitor_months=_month_differences(contested_utc, contested_local),
-        king_months=_month_differences(king_utc, king_local),
+        competitor_months=_month_differences(_contested(in_utc), _contested(in_zone)),
         paused=await load_paused_days(db),
     )

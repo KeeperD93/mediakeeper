@@ -11,7 +11,7 @@ from operator import attrgetter
 
 from constants.playback import WATCH_ITEM_TYPES
 
-from ._player import EPISODE, MOVIE, DatedPlay, Need, Player, Rule
+from ._player import EPISODE, MOVIE, DatedPlay, Need, Player, Rule, with_start
 from ._progress import (
     Progress,
     first_times,
@@ -90,25 +90,27 @@ def binge_session(player: Player) -> Progress:
 
 
 def back_to_back(player: Player) -> Progress:
-    """Two different movies, the second one starting right after the first one ends.
+    """Two different movies watched to the end, the second one starting right after the first one ends.
 
-    Any play can be the second half, including one still running, so the starts are searched
-    by bisection: a long movie with many plays started while it ran stays cheap to check.
+    Whatever else started while the first one ran, so the starts are searched by bisection. Only
+    what the collector measured says when a movie really ended.
     """
-    starts = [play for play in player.dated if play.item_type == MOVIE]
-    moments = [play.started_at for play in starts]
+    films = sorted(
+        (play for play in with_start(player.finished) if play.item_type == MOVIE and play.measured),
+        key=attrgetter("started_at"),
+    )
+    starts = [play.started_at for play in films]
     found = []
-    for first in player.plays:
-        if first.item_type != MOVIE or first.ended_at is None:
+    for first in films:
+        if first.ended_at is None:
             continue
-        for position in range(bisect_left(moments, first.ended_at), len(starts)):
-            second = starts[position]
+        for second in films[bisect_left(starts, first.ended_at):]:
             if second.started_at - first.ended_at > _BACK_TO_BACK_MAX_GAP:
                 break
             if second.item_id != first.item_id:
-                found.append(second.started_at)
+                found.append(second.completed_at)
                 break
-    return once(in_order(found))
+    return once(sorted(found))
 
 
 def zapper(player: Player) -> Progress:

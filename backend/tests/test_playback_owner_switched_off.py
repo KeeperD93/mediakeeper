@@ -87,18 +87,6 @@ async def test_a_switched_off_account_alone_on_its_id_keeps_every_play(db_sessio
 
 
 @pytest.mark.asyncio
-async def test_a_switched_off_account_does_not_reign_with_the_months_of_another(db_session):
-    await _member(db_session, "alice", live=True)
-    eve = await _member(db_session, "eve", live=False)
-    _films(db_session, "alice", 13, minutes=120)
-    _films(db_session, "eve", 13, minutes=30)
-    _films(db_session, "bob", 13, minutes=60, emby_id="emby-bob")
-    await db_session.commit()
-
-    assert await _read(db_session, eve, "secret_king") == 0
-
-
-@pytest.mark.asyncio
 async def test_the_zone_correction_judges_a_switched_off_account_on_its_own_plays(db_session, monkeypatch):
     freeze(monkeypatch)
     await seed_achievements(db_session)

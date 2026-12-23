@@ -3,6 +3,7 @@
 A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited, nothing
 written. The same rule serves the check that follows a play and a whole recalculation.
 """
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import (
     Callable,
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from enum import Enum, auto
 from functools import cached_property, lru_cache
+from itertools import accumulate
 from operator import attrgetter
 from typing import Generic, NamedTuple, TypeVar, overload
 
@@ -54,9 +56,6 @@ class Play(NamedTuple, Generic[Start, Finish]):
     """One play, under the names of its table. Moments are in UTC, ``local_start`` aside."""
 
     session_key: str
-    user_id: str
-    # Lowered by the database, as ``playback_owner.player_key`` requires.
-    player_name: str
     item_id: str
     item_type: str
     item_name: str
@@ -137,12 +136,13 @@ _FROM_TMDB = frozenset({"original_language", "collection_id"})
 class OtherPlay(NamedTuple, Generic[Start]):
     """A play of anybody else, as far as a rule may look at it."""
 
-    user_id: str
-    player_name: str
     item_id: str
     started_at: Start
-    ended_at: datetime | None
+    # Its end, or the last moment it was seen playing while it runs.
+    until: datetime
     completed_at: datetime | None = None
+    watched_seconds: int = 0
+    measured: bool = True
 
 
 type DatedOtherPlay = OtherPlay[datetime]
@@ -157,13 +157,28 @@ def with_start(plays: Iterable[Play] | Iterable[OtherPlay]) -> list:
     return [play for play in plays if play.started_at is not None]
 
 
+class Timeline:
+    """Plays by start, to find those running at some time without going through all of them."""
+
+    def __init__(self, plays: Iterable[DatedOtherPlay]) -> None:
+        self._plays = sorted(plays, key=attrgetter("started_at"))
+        self._starts = [play.started_at for play in self._plays]
+        # The latest end among the plays begun by each start.
+        self._last_seen = list(accumulate((play.until for play in self._plays), max))
+
+    def between(self, since: datetime, until: datetime) -> Iterator[DatedOtherPlay]:
+        begun = bisect_left(self._starts, until)
+        while begun and self._last_seen[begun - 1] > since:
+            begun -= 1
+            if self._plays[begun].until > since:
+                yield self._plays[begun]
+
+
 @dataclass(frozen=True)
 class Others:
-    """Everybody else on the instance, the titles left out of the statistics included."""
+    """Everybody else on the instance: what they watch, music and the titles the admin left out aside."""
 
     plays: Sequence[OtherPlay] = ()
-    # From ``playback_owner.single_holder_ids``, to tell two players apart.
-    single_holder: Collection[str] = frozenset()
 
     @cached_property
     def dated(self) -> list[DatedOtherPlay]:
@@ -172,6 +187,10 @@ class Others:
     @cached_property
     def has_undated_plays(self) -> bool:
         return any(play.started_at is None for play in self.plays)
+
+    @cached_property
+    def timeline(self) -> "Timeline":
+        return Timeline(self.dated)
 
 
 class Break(NamedTuple):
@@ -189,10 +208,8 @@ class Player:
 
     now: datetime
     zone: tzinfo
-    # Oldest first, the undated ones last. ``plays`` leaves out the titles the admin excluded;
-    # ``every_play`` keeps them, for the rules that never applied that list.
+    # Oldest first, the undated ones last, without the titles the admin left out.
     plays: Sequence[Play] = ()
-    every_play: Sequence[Play] = ()
     # By item id: the titles played, and the series of the episodes.
     titles: Mapping[str, Title] = field(default_factory=dict)
     paused_days: Collection[date] = frozenset()
@@ -202,8 +219,9 @@ class Player:
     libraries: Mapping[str, str] = field(default_factory=dict)
     # Rule key -> one moment per thing done outside of watching.
     counters: Mapping[str, Moments] = field(default_factory=dict)
-    # The rank in each finished month at least two players took part in, oldest first.
-    podiums: Sequence[tuple[Month, int]] = ()
+    # The rank in each finished month at least two players took part in, oldest first; ``None`` in
+    # one this player did not.
+    podiums: Sequence[tuple[Month, int | None]] = ()
     joined_at: datetime | None = None
     has_picture: bool = False
     wears_title: bool = False
@@ -255,10 +273,6 @@ class Player:
     @cached_property
     def dated(self) -> list[DatedPlay]:
         return with_start(self.plays)
-
-    @cached_property
-    def every_dated(self) -> list[DatedPlay]:
-        return with_start(self.every_play)
 
     @cached_property
     def days(self) -> dict[date, list[DatedPlay]]:
@@ -323,8 +337,6 @@ class Rule:
     title_field: str | None = None
     # Leaves the episodes aside: a series nobody knows leaves no doubt.
     films_only: bool = False
-    # Counts the titles the admin left out as well: it reads ``Player.every_play``, not ``plays``.
-    every_play: bool = False
     # Reads the clock of the instance: ``zone_correction`` judges it again once a zone is chosen.
     by_the_clock: bool = False
 
@@ -337,8 +349,7 @@ class Rule:
     def _doubts(self, player: Player) -> Iterator[datetime]:
         yield from (moment for need, moment in player.doubts.items() if need in self.needs)
         # A play without a start may have come first, or last.
-        plays, dated = (player.every_play, player.every_dated) if self.every_play else (player.plays, player.dated)
-        if Need.PLAYS in self.needs and len(dated) < len(plays):
+        if Need.PLAYS in self.needs and len(player.dated) < len(player.plays):
             yield ALWAYS
         if Need.OTHERS in self.needs and player.others.has_undated_plays:
             yield ALWAYS

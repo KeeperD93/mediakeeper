@@ -4,8 +4,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from services.portal.trophy_rules import RULES, Play, Player, on_clock
 
 _A_PLAY = Play(
-    session_key="play-1", user_id="emby-alice", player_name="alice",
-    item_id="item-1", item_type="Movie", item_name="Test Movie",
+    session_key="play-1", item_id="item-1", item_type="Movie", item_name="Test Movie",
     series_name=None, series_id=None, season_number=None, episode_number=None,
     library_name="Movies", library_id="lib-1", genres=None,
     audio_language=None, subtitle_language=None, resolution=None,
@@ -30,7 +29,7 @@ def player_of(plays: list[Play], zone: tzinfo = UTC, **fields) -> Player:
     """Alice with these plays, given to the rules oldest first on the clock of ``zone``."""
     ordered = sorted(on_clock(plays, zone), key=lambda play: play.started_at or datetime.max.replace(tzinfo=UTC))
     return Player(**{
-        "now": datetime(2026, 6, 15, 12, tzinfo=UTC), "zone": zone, "plays": ordered, "every_play": ordered, **fields,
+        "now": datetime(2026, 6, 15, 12, tzinfo=UTC), "zone": zone, "plays": ordered, **fields,
     })
 
 

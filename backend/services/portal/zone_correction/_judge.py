@@ -1,21 +1,14 @@
 """The value a check would store for a trophy of the hour, on one clock, for one player.
 
-Same rules as the check, read on the plays it would read, with nothing written: the local
-clock rules, the day streak, the gourmet, the lonely new year, the all-nighter, the king,
-Competitor.
+Same rules as the check, read on the plays and the rankings it would read, with nothing written.
 """
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
 from services.instance_time import to_local
+from services.portal.monthly_ranking import podiums_of
 from services.portal.play_streak import current_streak, longest_streak
-from services.portal.playback_king import (
-    KING_REQUIRED_CONSECUTIVE_MONTHS,
-    king_month,
-)
-from services.portal.playback_owner import player_key
 from services.portal.trophy_rules import (
-    COMPETITOR_POSITIONS,
     RULES,
     Player,
     Rule,
@@ -27,7 +20,6 @@ from services.portal.watch_days import watch_days
 from ._context import AchievementInfo, Context, Side
 
 _STREAK = "streak_days"
-_KING = "secret_king"
 
 
 def hour_rule(ach: AchievementInfo) -> Rule | None:
@@ -49,13 +41,10 @@ class Judge:
     def _player(self, side: Side, native: bool) -> Player:
         key = (id(side), native)
         if key not in self._players:
-            plays, every_play = (
-                on_clock((play for play in kept if not (native and play.imported)), side.zone)
-                for kept in (self._loaded.plays, self._loaded.every_play)
-            )
+            kept = (play for play in self._loaded.plays if not (native and play.imported))
             self._players[key] = replace(
-                self._loaded, now=datetime.now(UTC), zone=side.zone, plays=plays, every_play=every_play,
-                paused_days=self._paused(side),
+                self._loaded, now=datetime.now(UTC), zone=side.zone, plays=on_clock(kept, side.zone),
+                paused_days=self._paused(side), podiums=podiums_of(self._user_id, side.rankings),
             )
         return self._players[key]
 
@@ -83,17 +72,7 @@ class Judge:
         rule = hour_rule(ach)
         if rule is None:
             raise ValueError(f"not a trophy of the hour: {ach.id}")
-        condition = ach.condition_type
-        if condition in COMPETITOR_POSITIONS:
-            limit = COMPETITOR_POSITIONS[condition]
-            return sum(rank <= limit for rank in side.competitor_ranks.get(self._user_id, []))
-        if condition == _KING:
-            leaders = self._ctx.king_leaders_native if native else side.king_leaders
-            others = self._loaded.others
-            own = {player_key(play.user_id, play.player_name, others.single_holder) for play in self._loaded.every_play}
-            held = others.plays and king_month(leaders, own)
-            return KING_REQUIRED_CONSECUTIVE_MONTHS if held else 0
-        if condition == _STREAK:
+        if ach.condition_type == _STREAK:
             # Regular moved from start days to days watched: on each clock, a tier either
             # rule holds counts as held.
             return max(

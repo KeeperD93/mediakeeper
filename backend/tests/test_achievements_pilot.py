@@ -95,7 +95,7 @@ def _bob_first(**fields) -> Player:
     """Alice watched an episode of a new series this evening, and Bob one an hour before."""
     evening = datetime(2026, 4, 10, 18, tzinfo=timezone.utc)
     hour = timedelta(hours=1)
-    bob = OtherPlay("emby-bob", "bob", "episode-1", evening - hour, evening, completed_at=evening - hour / 2)
+    bob = OtherPlay("episode-1", evening - hour, evening, completed_at=evening - hour / 2)
     return player_of(
         [a_play(
             evening, item_id="episode-1", item_type="Episode", series_name="Test Show", series_id="show-1",

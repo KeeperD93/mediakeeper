@@ -124,16 +124,13 @@ async def test_a_request_refused_once_accepted_leaves_no_date_after_it(db_sessio
     assert await dates_of(db_session, alice, "requests_approved") == [NOON + DAY, None]
 
 
-@pytest.mark.parametrize("trouble", ["not in the library", "without a start"])
-def test_a_title_left_out_of_the_statistics_takes_no_date_from_the_rules_that_skip_it(trouble):
-    """An import files an intro under the films: the library has nothing to say of it."""
+def test_a_film_known_in_full_leaves_no_doubt():
     films = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre") for n in range(2)]
-    intro = a_play(NOON - DAY if trouble == "not in the library" else None, item_id="intro")
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, NOON + HOUR)])
+    bob = Others([OtherPlay("item-9", NOON, NOON + HOUR)])
 
     def read(key: str, added: datetime) -> list:
         titles = dict.fromkeys(("item-0", "item-1"), Title(1960, "fr", added, None, removed=False))
-        player = player_of(films, every_play=[*films, intro], others=bob, titles=titles)
+        player = player_of(films, others=bob, titles=titles)
         return list(RULES[key].read(player).steps)
 
     long_ago = NOON - DAY * 400
@@ -143,18 +140,18 @@ def test_a_title_left_out_of_the_statistics_takes_no_date_from_the_rules_that_sk
     assert read("secret_pilot", NOON) == [NOON]
 
 
-@pytest.mark.parametrize("key", ["secret_sync", "secret_pilot", "secret_lonely"])
+@pytest.mark.parametrize("key", ["secret_sync", "secret_pilot", "secret_lonely", "secret_ghost"])
 def test_a_play_of_somebody_else_without_a_start_leaves_no_date(key):
     """He may have been there first, or at the same time."""
-    eve = datetime(2025, 12, 31, 20, tzinfo=UTC)
-    alice = [a_play(eve, ended_at=eve + HOUR)]
+    eve = datetime(2026, 1, 1, tzinfo=UTC)
+    alice = [a_play(eve, ended_at=eve + HOUR, watched_seconds=3600)]
     fresh = {"item-1": Title(None, None, eve - DAY, None, removed=False)}
-    bob = OtherPlay("emby-bob", "bob", "item-1", eve + HOUR / 2, eve + HOUR)
-    later = bob._replace(started_at=eve + DAY * 9, ended_at=eve + DAY * 9 + HOUR, completed_at=eve + DAY * 9)
+    bob = OtherPlay("item-1", eve + HOUR / 2, eve + HOUR, watched_seconds=1800)
+    later = bob._replace(started_at=eve + DAY * 9, until=eve + DAY * 9 + HOUR, completed_at=eve + DAY * 9)
     other = bob if key == "secret_sync" else later
 
     def read(*plays: OtherPlay) -> tuple:
         return tuple(RULES[key].read(player_of(alice, others=Others(plays), titles=fresh)).steps)
 
-    assert read(other) == (eve + HOUR / 2 if key == "secret_sync" else eve,)
+    assert read(other) == (eve + HOUR if key == "secret_sync" else eve,)
     assert read(other, bob._replace(started_at=None)) == (None,)

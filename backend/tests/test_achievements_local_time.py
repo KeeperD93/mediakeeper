@@ -43,11 +43,6 @@ def _values(condition: str, rows: list[Play]) -> tuple[int, int]:
         ("secret_early_bird", _at(2026, 1, 16, 4, 0), 0, 1),  # 05:00
         ("secret_early_bird", _at(2026, 1, 16, 5, 0), 1, 0),  # 06:00
         ("secret_early_bird", _at(2026, 7, 16, 3, 0), 0, 1),  # 05:00
-        ("secret_ghost", _at(2026, 1, 15, 23, 59), 0, 0),  # 00:59
-        ("secret_ghost", _at(2026, 1, 16, 0, 0), 0, 1),  # 01:00
-        ("secret_ghost", _at(2026, 1, 16, 2, 59), 1, 1),  # 03:59
-        ("secret_ghost", _at(2026, 1, 16, 3, 0), 1, 0),  # 04:00
-        ("secret_ghost", _at(2026, 7, 15, 23, 0), 0, 1),  # 01:00
         ("secret_countdown", _at(2026, 1, 15, 22, 58, 59), 0, 0),  # 23:58:59
         ("secret_countdown", _at(2026, 1, 15, 22, 59), 0, 1),  # 23:59:00
         ("secret_countdown", _at(2026, 1, 15, 23, 1, 59), 0, 1),  # 00:01:59
@@ -231,14 +226,30 @@ def test_half_hour_zones_keep_their_minutes():
     assert value_of("secret_countdown", [a_play(_at(2026, 1, 15, 18, 28))], kolkata) == 0  # 23:58
 
 
-def test_the_lonely_new_year_is_the_31st_and_the_1st_of_the_local_calendar():
-    somebody_else = Others([OtherPlay("emby-bob", "bob", "item-9", _at(2025, 6, 1, 12), _at(2025, 6, 1, 13))])
-    december_30 = [a_play(_at(2026, 12, 30, 23, 30))]  # the 31st in Paris
-    january_1 = [a_play(_at(2026, 1, 1, 23, 30))]  # the 2nd in Paris
-    assert value_of("secret_lonely", december_30, UTC, others=somebody_else) == 0
-    assert value_of("secret_lonely", december_30, PARIS, others=somebody_else) == 1
-    assert value_of("secret_lonely", january_1, UTC, others=somebody_else) == 1
-    assert value_of("secret_lonely", january_1, PARIS, others=somebody_else) == 0
+@pytest.mark.parametrize(
+    ("condition", "moment", "in_utc", "in_paris"),
+    [
+        ("secret_ghost", _at(2026, 1, 15, 22, 59), 0, 0),  # 23:59
+        ("secret_ghost", _at(2026, 1, 15, 23, 0), 0, 1),  # 00:00
+        ("secret_ghost", _at(2026, 1, 16, 3, 59), 1, 1),  # 04:59
+        ("secret_ghost", _at(2026, 1, 16, 4, 0), 1, 0),  # 05:00
+        ("secret_ghost", _at(2026, 10, 25, 0, 30), 1, 1),  # 02:30, for the first time that night
+        ("secret_lonely", _at(2026, 12, 24, 18, 59), 0, 0),  # 19:59 on the 24th
+        ("secret_lonely", _at(2026, 12, 24, 19, 0), 0, 1),  # 20:00
+        ("secret_lonely", _at(2026, 12, 24, 23, 59), 1, 1),  # 00:59 on the 25th
+        ("secret_lonely", _at(2026, 12, 25, 1, 0), 1, 0),  # 02:00
+        ("secret_lonely", _at(2026, 12, 31, 20, 0), 1, 1),  # 21:00 on the 31st
+        ("secret_lonely", _at(2027, 1, 1, 0, 59), 1, 1),  # 01:59 on the 1st
+        ("secret_lonely", _at(2026, 12, 31, 12, 0), 0, 0),  # not an evening
+        ("secret_lonely", _at(2026, 12, 30, 21, 0), 0, 0),  # another one
+        ("secret_lonely", _at(2027, 1, 1, 21, 0), 0, 0),
+    ],
+)
+def test_the_hours_to_be_alone_at_follow_the_local_clock(condition, moment, in_utc, in_paris):
+    somebody_else = Others([OtherPlay("item-9", _at(2025, 6, 1, 12), _at(2025, 6, 1, 13))])
+    film = [a_play(moment, ended_at=moment + timedelta(hours=1))]
+    values = tuple(value_of(condition, film, zone, others=somebody_else) for zone in (UTC, PARIS))
+    assert values == (in_utc, in_paris)
 
 
 def test_plays_without_a_start_are_left_out():

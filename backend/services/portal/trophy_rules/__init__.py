@@ -11,11 +11,11 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
   - ``_viewing``    films, series and episodes started; ``_series`` whole seasons and series
   - ``_titles``     year, language, genres, library and picture of a title
   - ``_calendar``   hours, festive days, weekends and runs of days
-  - ``_endurance``  time watched; ``_company`` the other players
+  - ``_endurance``  time watched; ``_company`` alone, together or first
   - ``_account``    everything beside watching; ``_held`` trophies earned by holding others
 """
 from ._account import COMPETITOR_POSITIONS
-from ._load import finished_at, load_others, load_player, load_plays, on_clock
+from ._load import finished_at, load_others, load_player, on_clock
 from ._player import Need, Others, Play, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
@@ -32,7 +32,6 @@ __all__ = [
     "finished_at",
     "load_others",
     "load_player",
-    "load_plays",
     "on_clock",
     "rule_key",
 ]

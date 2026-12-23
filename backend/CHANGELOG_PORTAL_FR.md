@@ -63,6 +63,10 @@ utilisateurs.
 - Trophées « Marathonien Ultime » et « Background Noise » — plusieurs titres à la suite, enfin possibles à gagner.
 - Trophées « No Life » et « Nuit Blanche Ultime » — seul le temps vraiment regardé compte.
 - Trophées « Marathonien » et « Le Dimanche » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Le Roi » — suit le classement du mois que tu vois, 12 mois de suite.
+- Trophées « Le Fantôme » et « Le Solitaire » — personne d'autre ne doit regarder ; Noël compte aussi.
+- Trophée « Le Synchronisé » — au moins 5 minutes du même titre en même temps.
+- Trophée « Doublé » — les deux films vus en entier.
 - Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
 - Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.

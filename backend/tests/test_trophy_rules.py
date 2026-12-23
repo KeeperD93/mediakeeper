@@ -37,15 +37,15 @@ WATCHED_RULES = {
     "night_watch", "weekend_plays", "secret_early_bird", "secret_gourmet", "secret_dedication", "secret_newyear",
     "audio_languages", "original_languages", "subtitle_languages", "secret_bilingual", "genre_diversity", "genre_master",
     "secret_butterfly", "secret_4k", "secret_classic", "decades_watched", "secret_purist", "secret_late", "secret_triple",
-    "secret_pilot",
+    "secret_pilot", "secret_ghost", "secret_lonely", "secret_double",
     "secret_friday13", "secret_halloween", "secret_valentine", "secret_easter", "secret_christmas", "secret_summer",
 }
 END_RULES = {
     "marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon", "secret_indecisive",
     "secret_no_life",
 }
-# Taken while a play runs: in the morning, when somebody else joins, or with the month.
-LATER_THAN_A_START = {"secret_allnight", "secret_sync", "secret_king"}
+# Taken while a play runs: in the morning, or once somebody else has stayed long enough.
+LATER_THAN_A_START = {"secret_allnight", "secret_sync"}
 LIBRARIES = {"lib-1": "movies", "lib-2": "shows"}
 THRESHOLDS = {
     key: sorted({
@@ -77,7 +77,7 @@ def _played_until(player: Player, limit: datetime, *, included: bool, moment: st
                 yield play
             elif moment == "completed_at":
                 yield play._replace(completed_at=None)
-    return replace(player, plays=list(kept(player.plays)), every_play=list(kept(player.every_play)))
+    return replace(player, plays=list(kept(player.plays)))
 
 
 def test_a_value_is_its_number_of_steps():
@@ -104,7 +104,7 @@ def test_one_ordinary_film_gives_next_to_nothing():
     player = player_of(
         [film], libraries=LIBRARIES, counters=dict.fromkeys(COUNTERS, ()),
         titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
-        others=Others([OtherPlay("emby-bob", "bob", "item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
+        others=Others([OtherPlay("item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
     )
     assert {key: value for key, rule in RULES.items() if (value := rule.read(player).value)} == {
         "watch_movies": 1, "audio_languages": 1, "original_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
@@ -159,8 +159,8 @@ async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, hi
     player = await load_player(db_session, history[name], RULES, dated=True)
     # Whatever leaves a doubt in this history is set aside: the rules alone are looked at.
     player = replace(
-        player, plays=player.dated, every_play=[play for play in player.every_play if play.started_at], doubts={},
-        others=replace(player.others, plays=[play for play in player.others.plays if play.started_at]),
+        player, plays=player.dated, doubts={},
+        others=replace(player.others, plays=player.others.dated),
     )
     dates = 0
     for key, rule in RULES.items():
@@ -189,26 +189,6 @@ def test_a_rule_on_the_titles_says_what_it_reads_of_them():
         assert (rule.title_field in Title._fields) == (Need.TITLES in rule.needs), key
 
 
-class _Unread(list):
-    """Plays a rule has no business with."""
-
-    def __iter__(self):
-        raise AssertionError("read all the same")
-
-    __len__ = __getitem__ = __bool__ = __iter__
-
-
-@pytest.mark.asyncio
-async def test_a_rule_says_whether_it_counts_the_titles_left_out(db_session, history):
-    """A doubt on one of them only touches the rules that count them."""
-    player = await load_player(db_session, history["alice"], RULES)
-    for rule in RULES.values():
-        rule.read(replace(player, **{"plays" if rule.every_play else "every_play": _Unread()}))
-    assert {key for key, rule in RULES.items() if rule.every_play} == {
-        "secret_sync", "secret_king",
-    }
-
-
 class _LocalStart:
     """The local start of a play, that tells ``note`` once a rule looks at it."""
 
@@ -234,7 +214,8 @@ async def test_a_rule_says_whether_it_reads_the_clock_of_the_instance(db_session
         return [play._replace(local_start=_LocalStart(play.local_start, lambda: looked.add(key))) for play in plays]
 
     player = await load_player(db_session, history["alice"], RULES)
-    player = replace(player, plays=spied(player.plays), every_play=spied(player.every_play), podiums=[((2026, 3), 1)])
+    podiums = [((2025 + n // 12, n % 12 + 1), 1) for n in range(12)]
+    player = replace(player, plays=spied(player.plays), podiums=podiums)
     players = {key: replace(player) for key in RULES}  # one each: a player remembers the days
     monkeypatch.setattr(Player, "__getattribute__", noted)
     for key, rule in RULES.items():
@@ -301,10 +282,22 @@ async def test_what_is_held_costs_no_reading(db_session, history):
 
 
 @pytest.mark.asyncio
-async def test_a_title_left_out_of_the_statistics_is_kept_apart(db_session, history):
-    player = await load_player(db_session, history["alice"], RULES)
-    left_out = {play.item_name for play in player.every_play} - {play.item_name for play in player.plays}
+async def test_a_title_left_out_of_the_statistics_reaches_no_rule(db_session, history):
+    """Neither hers nor those of the others, and no music of theirs: that is nobody watching."""
+    async def names() -> tuple[set[str], int]:
+        player = await load_player(db_session, history["alice"], RULES)
+        return {play.item_name for play in player.plays}, len(player.others.plays)
+
+    kept, others = await names()
+    assert kept and not any(name == "Test Intro" or "jingle" in name.lower() for name in kept)
+    await set_setting(db_session, "stats.exclusions", "[]")
+    everything, all_others = await names()
+    left_out = everything - kept
     assert left_out and all(name == "Test Intro" or "jingle" in name.lower() for name in left_out)
+    assert all_others > others
+    await db_session.execute(update(PlaybackSession).values(item_type="Audio"))
+    await db_session.commit()
+    assert (await names())[1] == 0
 
 
 @pytest.mark.asyncio
@@ -313,7 +306,7 @@ async def test_an_undated_play_comes_last_and_still_counts(db_session, history):
         update(PlaybackSession).where(PlaybackSession.session_key == "play-7").values(started_at=None)
     )
     await db_session.commit()
-    plays = (await load_player(db_session, history["alice"], RULES)).every_play
+    plays = (await load_player(db_session, history["alice"], RULES)).plays
     moments = [play.started_at for play in plays]
     dated = [moment for moment in moments if moment]
     assert len(dated) < len(plays)
@@ -374,6 +367,6 @@ async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(d
         "leaderboard_top3", "leaderboard_first", "profile_level", "member_years", "tickets_created",
         "total_watch_hours", "requests_approved", "events_created", "surprise_used", "series_completed",
         "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play", "secret_classic",
-        "secret_nostalgia", "secret_double", "secret_bilingual", "secret_bgNoise", "secret_zapper",
-        "secret_sync", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
+        "secret_nostalgia", "secret_bilingual", "secret_bgNoise", "secret_zapper", "secret_sync",
+        "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
     ]

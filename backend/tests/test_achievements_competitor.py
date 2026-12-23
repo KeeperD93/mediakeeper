@@ -282,10 +282,10 @@ async def test_the_ranking_is_built_once_and_only_when_a_tier_is_left(db_session
     rows = (await db_session.execute(
         select(UserAchievement).where(
             UserAchievement.user_id == alice.id,
-            UserAchievement.achievement_id.in_(ALL_TIERS),
+            UserAchievement.achievement_id.in_({*ALL_TIERS, "secret_king"}),
         )
     )).scalars().all()
-    assert {row.achievement_id for row in rows} == ALL_TIERS
+    assert {row.achievement_id for row in rows} == {*ALL_TIERS, "secret_king"}
     for row in rows:
         row.unlocked = True
         row.unlocked_at = _last_month()

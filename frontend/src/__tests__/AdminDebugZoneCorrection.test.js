@@ -48,7 +48,6 @@ const SUMMARY = {
   kept_nowhere: [{ achievement_id: 'secret_indecisive', name_key: 'x', count: 1 }],
   kept_gifts: [],
   competitor_months: { changed: 0, created: 0 },
-  king_months: { changed: 0, created: 0 },
 }
 const APPLIED = {
   ...SUMMARY,

@@ -51,6 +51,17 @@ def contested_ranks(
     return ranks
 
 
+def podiums_of(
+    user_id: int, rankings: dict[tuple[int, int], list[MonthlyEntry]],
+) -> list[tuple[tuple[int, int], int | None]]:
+    """``[(month, rank)]`` over the months that make a competition, oldest first: ``None`` in one
+    this player earned nothing in."""
+    own = dict(contested_ranks(rankings).get(user_id, []))
+    return [
+        (month, own.get(month)) for month in sorted(rankings) if len(rankings[month]) >= COMPETITOR_MIN_PLAYERS
+    ]
+
+
 async def finished_month_rankings(
     db: AsyncSession,
 ) -> dict[tuple[int, int], list[MonthlyEntry]]:

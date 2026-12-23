@@ -113,7 +113,7 @@ def test_a_play_without_a_start_leaves_no_date_at_all():
 def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
     """It may have been the first classic of all: the trophy was given on what was known then."""
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre", **played) for n in range(3)]
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    bob = Others([OtherPlay("item-9", NOON, NOON)])
     episodes = played["item_type"] == "Episode"
 
     def dates(key: str, first: Title, gone: str | None = None) -> list:
@@ -149,7 +149,7 @@ def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
 def test_a_rule_doubts_a_film_for_the_one_thing_it_reads_of_it(key, read, unknown):
     full = Title(1960, "fr", NOON - DAY * (0 if key == "secret_pilot" else 400), None, removed=False)
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre") for n in range(2)]
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    bob = Others([OtherPlay("item-9", NOON, NOON)])
     titles = {"item-0": full._replace(**{unknown: None}), "item-1": full}
     first, *_ = RULES[key].read(player_of(plays, others=bob, titles=titles)).steps
     assert first == (None if unknown == read else NOON)
@@ -160,7 +160,7 @@ def test_a_film_the_server_recreated_leaves_no_date(key, added):
     """Its folder was renamed two days after it was played, and it now looks added that day."""
     later = NOON + DAY * 60
     plays = [a_play(NOON), a_play(later, item_id="item-2")]
-    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, None)])
+    bob = Others([OtherPlay("item-9", NOON, NOON)])
 
     def dates(first_added: datetime) -> list:
         titles = {

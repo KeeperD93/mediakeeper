@@ -200,8 +200,8 @@ def test_the_days_the_clocks_change_are_one_day_on_the_calendar():
     assert trilogy(long_day) == (0, 1)
     next_day = [_at(2026, 10, 24, 22), _at(2026, 10, 25, 12), _at(2026, 10, 25, 23)]
     assert trilogy(next_day) == (0, 0)
-    # 02:30 happens twice in October, and not at all in March.
-    assert _values("secret_ghost", [a_play(_at(2026, 10, 25, 0, 30))]) == (0, 1)
-    assert _values("secret_ghost", [a_play(_at(2026, 10, 25, 1, 30))]) == (1, 1)
-    assert _values("secret_ghost", [a_play(_at(2026, 3, 29, 0, 59))]) == (0, 1)
-    assert _values("secret_ghost", [a_play(_at(2026, 3, 29, 1, 0))]) == (1, 1)
+    # 04:30 comes an hour later in October, and an hour sooner in March.
+    assert _values("night_watch", [a_play(_at(2026, 10, 25, 3, 30))]) == (1, 1)
+    assert _values("night_watch", [a_play(_at(2026, 10, 25, 4, 0))]) == (1, 0)
+    assert _values("night_watch", [a_play(_at(2026, 3, 29, 2, 59))]) == (1, 1)
+    assert _values("night_watch", [a_play(_at(2026, 3, 29, 3, 0))]) == (1, 0)

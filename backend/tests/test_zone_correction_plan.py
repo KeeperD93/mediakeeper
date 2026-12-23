@@ -3,7 +3,9 @@ from datetime import datetime
 
 import pytest
 
+from models.playback_stats import PlaybackPauseEvent
 from models.portal.audit import AdminAuditLog
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
@@ -270,19 +272,45 @@ async def test_competitor_reads_the_last_hours_of_a_month_west_of_utc(db_session
 
 @pytest.mark.asyncio
 async def test_the_king_loses_a_month_the_zone_gives_to_another(db_session):
-    """Bob's last play of May is one of June in Paris, and June is then his."""
+    """Bob's last films of May are of June in Paris, and June is then his."""
     await seed_achievements(db_session)
     await save_zone(db_session)
-    alice = await player(db_session, "alice")
-    for month in range(1, 13):
-        play(db_session, "alice", at(2025, month, 10, 12), seconds=(6 if month == 5 else 4) * 3600)
-        play(db_session, "bob", at(2025, month, 12, 12), seconds=3 * 3600)
+    alice, bob = await player(db_session, "alice"), await player(db_session, "bob")
+    await _activity(db_session, *(
+        (user_id, at(2025, month, 10, n)) for month in range(1, 13)
+        for user_id, count in ((alice, 5 if month == 5 else 3), (bob, 2)) for n in range(count)
+    ))
     await hold(db_session, alice, "secret_king")
     assert _removed(await simulate_zone_correction(db_session)) == {}
 
-    play(db_session, "bob", at(2025, 5, 31, 22, 30), seconds=2 * 3600)
-    await db_session.commit()
+    await _activity(db_session, (bob, at(2025, 5, 31, 22, 30)), (bob, at(2025, 5, 31, 22, 40)))
     assert _removed(await simulate_zone_correction(db_session)) == {"secret_king": (1, 0)}
+
+
+@pytest.mark.asyncio
+async def test_what_a_trophy_asks_of_the_titles_and_the_pauses_is_read_too(db_session):
+    """Three films of one saga on a day of UTC, two days of Paris; and a night there alone, with a pause."""
+    await seed_achievements(db_session)
+    await save_zone(db_session)
+    alice = await player(db_session, "alice")
+    for n, started in enumerate((at(2026, 1, 5, 12), at(2026, 1, 5, 15), at(2026, 1, 5, 23, 10))):
+        play(db_session, "alice", started, item_id=f"item-{n}")
+        db_session.add(EmbyTmdbIndex(
+            emby_item_id=f"item-{n}", tmdb_id=n, media_type="movie", title="Test Movie", collection_id=7, enriched_at=started,
+        ))
+    # From ten to six in UTC: a pause of ten minutes at five leaves no night of Paris either.
+    play(db_session, "alice", at(2026, 1, 10, 22), item_id="long", seconds=8 * 3600)
+    await hold(db_session, alice, "secret_triple")
+    await hold(db_session, alice, "secret_allnight")
+    assert _removed(await simulate_zone_correction(db_session)) == {"secret_triple": (1, 0), "secret_allnight": (1, 0)}
+
+    db_session.add(PlaybackPauseEvent(
+        session_key="long", user_id="emby-alice", user_name="alice", item_id="long", item_name="Test Movie", item_type="Movie",
+        pause_started_at=at(2026, 1, 11, 5), resumed_at=at(2026, 1, 11, 5, 10), duration_seconds=600,
+    ))
+    await db_session.commit()
+    summary = await simulate_zone_correction(db_session)
+    assert (_removed(summary), _kept(summary["kept_nowhere"])) == ({"secret_triple": (1, 0)}, {"secret_allnight": 1})
 
 
 @pytest.mark.asyncio

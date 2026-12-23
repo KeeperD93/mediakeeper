@@ -90,7 +90,7 @@ async def test_a_play_erased_leaves_the_dates_long_before_it(db_session, referen
     assert await dates_of(db_session, alice, "watch_movies") == [SEEN, None]
     assert await dates_of(db_session, bob, "watch_movies") == [SEEN + DAY * n for n in (0, 100, 200)]
     for user in (alice, bob):
-        assert await dates_of(db_session, user, "secret_sync") == [NOON]
+        assert await dates_of(db_session, user, "secret_sync") == [SEEN]
 
 
 @pytest.mark.asyncio
@@ -120,7 +120,7 @@ async def test_a_player_left_alone_on_a_family_account_has_no_dates(db_session):
     await db_session.execute(update(User).where(User.id == eve.id).values(is_active=False))
     await db_session.commit()
     assert await dates_of(db_session, alice, "watch_movies") == [None, None]
-    assert (await load_player(db_session, bob.id, ["secret_king"], dated=True)).doubts == {Need.OTHERS: ALWAYS}
+    assert (await load_player(db_session, bob.id, ["secret_sync"], dated=True)).doubts == {Need.OTHERS: ALWAYS}
 
     # Erased for good, only the name on the plays still tells.
     await prepare_erasure(db_session, eve)
@@ -142,7 +142,7 @@ async def test_plays_merged_into_another_player_leave_no_date(db_session, refere
     await watch(db_session, alice, 1, reference=reference)
     await watch(db_session, carol, 1, reference=reference)
     assert await dates_of(db_session, alice, "watch_movies") == [SEEN + DAY]
-    assert (await load_player(db_session, carol.id, ["secret_king"], dated=True)).doubts == {}
+    assert (await load_player(db_session, carol.id, ["secret_sync"], dated=True)).doubts == {}
 
     await merge_user_stats(db_session, "emby-bob", "emby-alice")
     await watch(db_session, bob, 3, reference=reference)
@@ -150,7 +150,7 @@ async def test_plays_merged_into_another_player_leave_no_date(db_session, refere
     assert await dates_of(db_session, alice, "watch_movies") == [None] * 3
     assert await dates_of(db_session, alice, "secret_first_play") == [None]
     assert await dates_of(db_session, bob, "watch_movies") == [None]
-    assert (await load_player(db_session, carol.id, ["secret_king"], dated=True)).doubts.keys() == {Need.OTHERS}
+    assert (await load_player(db_session, carol.id, ["secret_sync"], dated=True)).doubts.keys() == {Need.OTHERS}
 
 
 @pytest.mark.asyncio
@@ -162,7 +162,7 @@ async def test_a_play_erased_from_somebody_else_leaves_no_date_among_the_others(
     for user in (bob, alice):
         await watch(db_session, user, 0, item="film", reference=reference)
         await watch(db_session, user, 1, item="another film", reference=reference)
-    assert await dates_of(db_session, alice, "secret_sync") == [NOON]
+    assert await dates_of(db_session, alice, "secret_sync") == [SEEN]
 
     await _an_admin_erases(db_session, bob, 0)
 

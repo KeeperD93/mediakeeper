@@ -19,7 +19,8 @@ from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.trophy_rules import (
-    COMPETITOR_POSITIONS,
+    RULES,
+    Need,
     Player,
     load_player,
     rule_key,
@@ -69,7 +70,7 @@ async def _player(db: AsyncSession, ctx: Context, user_id: int, trophies: Iterab
     """What the check reads of this player for ``trophies``. The rankings are those of the run."""
     keys = {
         key for ach in trophies
-        if ach.condition_type not in COMPETITOR_POSITIONS and (key := rule_key(ach.id, ach.condition_type))
+        if (key := rule_key(ach.id, ach.condition_type)) and Need.PODIUMS not in RULES[key].needs
     }
     return await load_player(db, user_id, keys) or Player(now=datetime.now(UTC), zone=ctx.zone)
 
