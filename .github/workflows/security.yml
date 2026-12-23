@@ -3,19 +3,7 @@ name: Security — pip-audit + npm audit + bandit + ruff S + semgrep
 on:
   push:
     branches: [main]
-    paths:
-      - 'backend/**/*.py'
-      - 'backend/requirements.txt'
-      - 'backend/requirements-dev.txt'
-      - 'frontend/package-lock.json'
-      - '.github/workflows/security.yml'
   pull_request:
-    paths:
-      - 'backend/**/*.py'
-      - 'backend/requirements.txt'
-      - 'backend/requirements-dev.txt'
-      - 'frontend/package-lock.json'
-      - '.github/workflows/security.yml'
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
@@ -28,8 +16,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skips the jobs a pull request does not need: see backend.yml.
+  changes:
+    name: Files changed (security)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit GitHub builds for a pull request, and its parents.
+          fetch-depth: 2
+
+      - name: Compare with the target branch
+        id: compare
+        run: >-
+          sh .github/scripts/skip-unless-changed.sh
+          .github/workflows/security.yml 'backend/*.py' backend/requirements.txt
+          backend/requirements-dev.txt frontend/package-lock.json
+
   pip-audit:
     name: pip-audit (OSV)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -56,6 +67,8 @@ jobs:
 
   npm-audit:
     name: npm audit (high+)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -77,6 +90,8 @@ jobs:
 
   bandit:
     name: bandit (medium+)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -94,6 +109,8 @@ jobs:
 
   ruff-security:
     name: ruff (S rules only)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -112,6 +129,8 @@ jobs:
 
   semgrep:
     name: semgrep (p/security-audit)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     container:
       # Pinned by digest (not the implicit mutable :latest) for a reproducible,

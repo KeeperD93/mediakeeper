@@ -239,7 +239,7 @@ Dans la description de la PR :
 - **Captures d'écran** si changements UI
 - **Breaking changes** s'il y en a
 
-La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Chaque PR doit passer avant relecture.
+La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
 
 ---
 

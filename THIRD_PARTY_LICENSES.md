@@ -92,6 +92,7 @@ Installed in CI and for local test runs only, never shipped in the Docker image.
 | `ruff` | MIT | Python linter, run in CI and by the commit hook. |
 | `bandit` | Apache-2.0 | Security linter for Python, run in CI. |
 | `basedpyright` | MIT | Python type checker, run in CI. |
+| `PyYAML` | MIT | Lets the test suite read the CI workflows. |
 
 ---
 

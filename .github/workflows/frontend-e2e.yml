@@ -3,13 +3,7 @@ name: Frontend — E2E (Playwright)
 on:
   push:
     branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend-e2e.yml'
   pull_request:
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend-e2e.yml'
 
 permissions:
   contents: read
@@ -20,8 +14,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skips the jobs a pull request does not need: see backend.yml.
+  changes:
+    name: Files changed (end-to-end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit GitHub builds for a pull request, and its parents.
+          fetch-depth: 2
+
+      - name: Compare with the target branch
+        id: compare
+        run: >-
+          sh .github/scripts/skip-unless-changed.sh
+          .github/workflows/frontend-e2e.yml frontend
+
   shards:
     name: Playwright shard ${{ matrix.shard }} of 4
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -72,6 +88,8 @@ jobs:
 
   engines:
     name: Playwright ${{ matrix.browser }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -121,21 +139,27 @@ jobs:
   # The checks the branch protection asks for, whatever the number of runners.
   e2e:
     name: Playwright (Chromium desktop + mobile)
-    needs: shards
+    needs: [changes, shards]
     # Without it a failed shard would skip this job, and a skipped check passes.
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every shard passed
-        run: test "${{ needs.shards.result }}" = "success"
+      - name: Every shard passed, or had nothing to check
+        run: test "$RESULT" = success || test "$RESULT $SKIP" = "skipped true"
+        env:
+          RESULT: ${{ needs.shards.result }}
+          SKIP: ${{ needs.changes.outputs.skip }}
 
   e2e-engines:
     name: Playwright (WebKit + Firefox)
-    needs: engines
+    needs: [changes, engines]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both engines passed
-        run: test "${{ needs.engines.result }}" = "success"
+      - name: Both engines passed, or had nothing to check
+        run: test "$RESULT" = success || test "$RESULT $SKIP" = "skipped true"
+        env:
+          RESULT: ${{ needs.engines.result }}
+          SKIP: ${{ needs.changes.outputs.skip }}

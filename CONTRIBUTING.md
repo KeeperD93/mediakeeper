@@ -239,7 +239,7 @@ In the PR description:
 - **Screenshots** if UI changes
 - **Breaking changes** if any
 
-CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Every PR must pass before review.
+CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
 
 ---
 

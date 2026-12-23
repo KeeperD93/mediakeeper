@@ -3,27 +3,7 @@ name: Backend — pytest + coverage
 on:
   push:
     branches: [main]
-    paths:
-      - 'backend/**'
-      - 'entrypoint.sh'
-      - 'pytest.ini'
-      - '.coveragerc'
-      - 'ruff.toml'
-      - 'ruff-baseline.json'
-      - 'pyrightconfig.json'
-      - 'type-baseline.json'
-      - '.github/workflows/backend.yml'
   pull_request:
-    paths:
-      - 'backend/**'
-      - 'entrypoint.sh'
-      - 'pytest.ini'
-      - '.coveragerc'
-      - 'ruff.toml'
-      - 'ruff-baseline.json'
-      - 'pyrightconfig.json'
-      - 'type-baseline.json'
-      - '.github/workflows/backend.yml'
 
 permissions:
   contents: read
@@ -33,8 +13,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every check of this file is required, and a path filter above would leave them pending for
+  # good on the other pull requests. This job skips them instead: a skipped check has passed.
+  changes:
+    name: Files changed (backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit GitHub builds for a pull request, and its parents.
+          fetch-depth: 2
+
+      - name: Compare with the target branch
+        id: compare
+        # The tests also read what the interface shares with the server.
+        run: >-
+          sh .github/scripts/skip-unless-changed.sh
+          .github backend entrypoint.sh pytest.ini .coveragerc ruff.toml ruff-baseline.json
+          pyrightconfig.json type-baseline.json frontend/package.json frontend/src/constants
+          frontend/src/locales frontend/src/router frontend/e2e/_fixtures
+
   tests:
     name: pytest + coverage
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -81,6 +87,8 @@ jobs:
 
   types:
     name: Server types (basedpyright)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -105,6 +113,8 @@ jobs:
 
   postgresql:
     name: pytest on PostgreSQL
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -151,6 +161,8 @@ jobs:
 
   migration-drift:
     name: alembic replay + model drift
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
