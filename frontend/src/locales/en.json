@@ -2515,7 +2515,7 @@
         "created": "Administrator created",
         "bulkDone": "{count} action(s) applied",
         "bulkNoChange": "No changes applied",
-        "embyIdsSynced": "{updated} account(s) linked to Emby, {already} already up-to-date, {unmatched} unmatched, {emails} email(s) retrieved",
+        "embyIdsSynced": "{updated} account(s) updated, {already} already up-to-date, {unmatched} unmatched, {emails} email(s) retrieved",
         "embyLinked": "Account linked to Emby",
         "embyChangesDone": "{linked} account(s) linked to Emby",
         "embyChangesPartly": "{linked} account(s) linked to Emby, {refused} refused: run the sync again",

@@ -2515,7 +2515,7 @@
         "created": "Administrateur créé",
         "bulkDone": "{count} action(s) appliquée(s)",
         "bulkNoChange": "Aucune modification appliquée",
-        "embyIdsSynced": "{updated} compte(s) liés à Emby, {already} déjà à jour, {unmatched} non trouvés, {emails} email(s) récupéré(s)",
+        "embyIdsSynced": "{updated} compte(s) mis à jour, {already} déjà à jour, {unmatched} non trouvés, {emails} email(s) récupéré(s)",
         "embyLinked": "Compte relié à Emby",
         "embyChangesDone": "{linked} compte(s) relié(s) à Emby",
         "embyChangesPartly": "{linked} compte(s) relié(s) à Emby, {refused} refusé(s) : relancez la synchronisation",
