@@ -110,7 +110,8 @@ async def test_the_rest_of_a_series_follows_once_most_of_it_is_back(db_session):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("former", "followed"), [(2, True), (3, False)])
-async def test_the_plays_under_a_former_name_follow_the_id_of_their_series(db_session, former, followed):
+@pytest.mark.parametrize("alive", [(), ("old-1",)], ids=["", "an id given to another title since"])
+async def test_the_plays_under_a_former_name_follow_the_id_of_their_series(db_session, former, followed, alive):
     """The media server corrected the name between two evenings, then recreated the series. Its id tells
     what the name no longer does, once most of all that bore it is back."""
     names = {n: "Former Series" if n <= former else "Test Series" for n in range(1, 6)}
@@ -119,7 +120,7 @@ async def test_the_plays_under_a_former_name_follow_the_id_of_their_series(db_se
         _play("namesake", "other-1", 1, 1, "series-other", series_name="Former Series"),
     ])
 
-    out = await _run(db_session, _recreated(range(1, 6)), apply=True)
+    out = await _run(db_session, _recreated(range(1, 6), alive), apply=True)
 
     assert out["paired"] == 5 - former
     expected = {f"play-{n}": "series-new" if followed or n > former else "series-old" for n in names}

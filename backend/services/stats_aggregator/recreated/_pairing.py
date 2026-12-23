@@ -42,8 +42,8 @@ class Pairing:
     details: list[dict] = field(default_factory=list)
     # ``{old series name: id}`` of the series proved to be the same.
     series: dict[str, str] = field(default_factory=dict)
-    # ``{id: {(item id, series name)}}``: what is proved to be of one of them under another name.
-    renamed: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
+    # ``{id: {(old series id, plain name)}}``: what one of them is proved to have been played as.
+    known_as: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -184,11 +184,11 @@ async def _judge_series(server: _Server, pasts: list[_Past]) -> tuple[str | None
     return series[0].id if proof.same else None, verdicts
 
 
-async def _renamed(server: _Server, orphans: list, series: dict[str, str]) -> dict[str, set[tuple[str, str]]]:
-    """What was played of the series found again under another name, before the server corrected it.
+async def _known_as(server: _Server, orphans: list, series: dict[str, str]) -> dict[str, set[tuple[str, str]]]:
+    """The names each series found again was played under: the server may have corrected it.
 
-    The id they had is only where to look: a server installed again counts from one, and gives it
-    to another series. The episodes have to be those of the series found.
+    The id they share is only where to look: a server installed again counts from one, and gives
+    it to another series. Under each name, the episodes have to be those of the series found.
     """
     found_under: dict[str, set[str]] = defaultdict(set)
     names: dict[tuple[str, str], list] = defaultdict(list)
@@ -197,13 +197,13 @@ async def _renamed(server: _Server, orphans: list, series: dict[str, str]) -> di
             names[row.series_id, plain(row.series_name)].append(row)
             if row.series_name in series:
                 found_under[row.series_id].add(series[row.series_name])
-    renamed: dict[str, set[tuple[str, str]]] = defaultdict(set)
-    for (old_id, _), rows in names.items():
-        for new_id in found_under[old_id] - {series.get(rows[0].series_name)}:
+    known_as: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for (old_id, name), rows in names.items():
+        for new_id in found_under[old_id]:
             episodes = await server.episodes(new_id)
             if episodes and _compare(episodes, _by_item(rows))[1].same:
-                renamed[new_id] |= {(row.item_id, row.series_name) for row in rows}
-    return renamed
+                known_as[new_id].add((old_id, name))
+    return known_as
 
 
 async def pair_orphans(client, url: str, api_key: str, orphans: list) -> Pairing:
@@ -226,7 +226,7 @@ async def pair_orphans(client, url: str, api_key: str, orphans: list) -> Pairing
         verdicts.update(judged)
         if series_id:
             result.series.update({name: series_id for past in group for name in past.values("series_name")})
-    result.renamed = await _renamed(server, orphans, result.series)
+    result.known_as = await _known_as(server, orphans, result.series)
 
     for past in pasts:
         new_id, reason = verdicts[past.item_id]

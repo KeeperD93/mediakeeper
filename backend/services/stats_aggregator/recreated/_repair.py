@@ -37,6 +37,7 @@ from services.stats_aggregator.recreated._stores import (
     forget_watchlist_caches,
     rewrite_stores,
 )
+from services.title_evidence import plain
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -80,8 +81,8 @@ async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
             .where(or_(so_named, PlaybackSession.series_id.in_(select(PlaybackSession.series_id).where(so_named))))
             .order_by(PlaybackSession.id)
         )).all()
-        renamed = pairing.renamed.get(new_id, ())
-        plays = [play for play in plays if play.so_named or (play.item_id, play.series_name) in renamed]
+        known_as = pairing.known_as.get(new_id, ())
+        plays = [play for play in plays if play.so_named or (play.series_id, plain(play.series_name)) in known_as]
         episodes: dict[str, set[str]] = defaultdict(set)
         for play in plays:
             if play.series_id:
