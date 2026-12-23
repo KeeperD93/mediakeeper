@@ -6,7 +6,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DISPLAY_NAME_REASON } from '@/constants/displayName'
+import { DISPLAY_NAME_REASON, SIGN_IN_NAME_WARNING } from '@/constants/displayName'
 import { NAME_CHECK_FAILED, WIZARD_ACCOUNT } from '@/constants/portalOnboarding'
 import { useDisplayNameCheck } from '@/composables/portal/useDisplayNameCheck'
 import { localizedDate } from '@/utils/datetime'
@@ -83,12 +83,15 @@ export function useOnboardingName({
       account.value === WIZARD_ACCOUNT.RESET ||
       (reset && account.value !== WIZARD_ACCOUNT.UNCONFIRMED),
   )
+  const offersSignInName = computed(
+    () => account.value === WIZARD_ACCOUNT.UNCONFIRMED && keepable.value && isSignInName,
+  )
   const sentence = computed(() => {
     if (asReset.value) return t('portal.wizard.steps.reset.sub', { name: current })
     let key = SENTENCE[account.value]
-    if (account.value === WIZARD_ACCOUNT.UNCONFIRMED) {
-      if (!keepable.value) key = SENTENCE[WIZARD_ACCOUNT.NEW]
-      else if (isSignInName) key = 'subSignInName'
+    if (offersSignInName.value) key = 'subSignInName'
+    else if (account.value === WIZARD_ACCOUNT.UNCONFIRMED && !keepable.value) {
+      key = SENTENCE[WIZARD_ACCOUNT.NEW]
     }
     return t(`portal.wizard.steps.name.${key}`, { name: current })
   })
@@ -113,6 +116,13 @@ export function useOnboardingName({
     if (v === DISPLAY_NAME_REASON.FREE) return { tone: 'ok', text: t(`${K}.reason.free`) }
     if (v === DISPLAY_NAME_REASON.CURRENT) return { tone: 'info', text: t(`${K}.reason.current`) }
     return { tone: 'err', text: t(`${K}.reason.${v}`) }
+  })
+
+  /** Beside the message, unless the sentence above says it of that very name. */
+  const signInWarning = computed(() => {
+    if (frozen.value || !check.exposesSignInName) return ''
+    if (offersSignInName.value && trimmed.value === current) return ''
+    return t(SIGN_IN_NAME_WARNING)
   })
 
   const suggestions = computed(() =>
@@ -174,6 +184,7 @@ export function useOnboardingName({
     asReset,
     sentence,
     message,
+    signInWarning,
     suggestions,
     buttonLabel,
     shown,

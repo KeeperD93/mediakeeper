@@ -27,6 +27,7 @@ export const WIZARD_HANDLERS = [
   pathHandler('portal-check-username', '/api/portal/profiles/me/check-username', {
     available: true,
     reason: 'current',
+    exposes_sign_in_name: false,
     locked_until: null,
     suggestions: [],
   }),

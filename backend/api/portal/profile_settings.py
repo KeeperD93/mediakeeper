@@ -50,6 +50,7 @@ from services.portal.avatars import (
 from services.portal.display_name_rules import (
     clean_display_name,
     is_display_name_locked,
+    is_own_sign_in_name,
     judge_display_name,
     stored_name_refused,
 )
@@ -78,13 +79,15 @@ async def check_username(
 ):
     """Live validation for the username field, with the save's own rules.
 
-    Returns ``{available, reason, locked_until, suggestions}``: ``reason`` is the
-    verdict of ``judge_display_name`` (``current`` and ``free`` are available),
-    and up to 5 free variants come with ``taken``.
+    Returns ``{available, reason, exposes_sign_in_name, locked_until, suggestions}``:
+    ``reason`` is the verdict of ``judge_display_name`` (``current`` and ``free`` are
+    available), and up to 5 free variants come with ``taken``. The sign-in name is the
+    caller's own: that a name signs somebody else in is never told.
     """
     user, profile = up
     cleaned = clean_display_name(name)
     verdict = await judge_display_name(db, profile, cleaned)
+    available = verdict in dn.ACCEPTED
     locked_until = display_name_locked_until(profile)
     suggestions: list[str] = []
     if verdict == dn.TAKEN:
@@ -92,8 +95,9 @@ async def check_username(
             db, cleaned, exclude_user_id=user.id, limit=5,
         )
     return {
-        "available": verdict in dn.ACCEPTED,
+        "available": available,
         "reason": verdict,
+        "exposes_sign_in_name": available and await is_own_sign_in_name(db, user, cleaned),
         "locked_until": locked_until.isoformat() if locked_until else None,
         "suggestions": suggestions,
     }

@@ -53,6 +53,7 @@ utilisateurs.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
+- Pseudos — prévenu si le pseudo tapé est ton nom de connexion : tous les membres le verront.
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 - Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
 - Trophées — les épisodes comptent aussi pour les décennies, la version originale et les nouveautés.
