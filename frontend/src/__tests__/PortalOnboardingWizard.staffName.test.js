@@ -116,6 +116,17 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
     expect(sub(refused)).toBe(SUB_REFUSED)
   })
 
+  it('is told once: by the sentence of the name filled in, under the field for another', async () => {
+    const told = { ...FREE, exposes_sign_in_name: true }
+    serverAnswers({ verdicts: { olivia: told, OLIVIA: told } })
+    const wrapper = await openOnName(member({ ...ADMIN, display_name_is_sign_in_name: true }))
+    expect(sub(wrapper)).toContain('est aussi votre nom de connexion')
+    expect(message(wrapper)).toBe('Disponible')
+
+    await typeName(wrapper, 'OLIVIA')
+    expect(message(wrapper)).toContain('C’est aussi votre nom de connexion')
+  })
+
   it.each([
     ['in the tour, where the name is already judged', openOnName, {}],
     ['alone', profile => open(profile, WIZARD_MODE.RESET), { onboarding_pending: false }],

@@ -35,6 +35,9 @@ export const DISPLAY_NAME_FLAGS: Readonly<
   [DISPLAY_NAME_REASON.PREVIOUS]: { tone: 'err', key: `${IDENTITY}.usernamePrevious` },
 })
 
+/** Said under a name field, beside the verdict, of a name the member signs in with. */
+export const SIGN_IN_NAME_WARNING = `${IDENTITY}.usernameSignInName`
+
 const REFUSAL_PREFIX = 'display_name_'
 
 /** Verdict carried by a save refused for its name (`display_name_<reason>`), or null. */

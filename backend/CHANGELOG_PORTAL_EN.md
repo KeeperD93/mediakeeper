@@ -51,6 +51,7 @@ This section intentionally has no date so it is not shown to users.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Usernames — a warning if the username typed is your sign-in name: every member will see it.
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Trophies — watching means watching to the end: starting a title is no longer enough.
 - Trophies — episodes also count for decades, original language and new titles.

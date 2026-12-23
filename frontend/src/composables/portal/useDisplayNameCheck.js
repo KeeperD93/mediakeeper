@@ -19,6 +19,8 @@ export function useDisplayNameCheck({ suggestionsShown = NAME_SUGGESTIONS_SHOWN 
     pending: false,
     // A DISPLAY_NAME_REASON, NAME_CHECK_FAILED, or null before any verdict.
     reason: null,
+    // This name may be taken, and is the one the member signs in with.
+    exposesSignInName: false,
     lockedUntil: null,
     suggestions: [],
   })
@@ -32,6 +34,7 @@ export function useDisplayNameCheck({ suggestionsShown = NAME_SUGGESTIONS_SHOWN 
       name,
       pending: false,
       reason: null,
+      exposesSignInName: false,
       lockedUntil: null,
       suggestions: [],
       ...fields,
@@ -53,6 +56,7 @@ export function useDisplayNameCheck({ suggestionsShown = NAME_SUGGESTIONS_SHOWN 
         )
         if (mine !== ticket) return
         state.reason = res?.reason || NAME_CHECK_FAILED
+        state.exposesSignInName = !!res?.exposes_sign_in_name
         state.lockedUntil = res?.locked_until || null
         state.suggestions = (res?.suggestions || []).slice(0, suggestionsShown)
       } catch {

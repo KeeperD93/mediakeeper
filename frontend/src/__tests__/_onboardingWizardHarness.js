@@ -13,6 +13,9 @@ import { api, auth, applyPortalLocale, showToast } from './_onboardingWizardSpie
 
 export { api, auth, applyPortalLocale, showToast }
 
+// jsdom draws nothing, so it cannot scroll.
+export const scrollIntoView = (Element.prototype.scrollIntoView = vi.fn())
+
 export function member(overrides = {}) {
   return {
     id: 7,
