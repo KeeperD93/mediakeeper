@@ -4,12 +4,12 @@ from functools import partial
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
-from services.portal import emby_auth
+from services.portal import admin_users_expiration, emby_auth
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
 from services.portal.user_import import ensure_user_for_emby_session
@@ -34,6 +34,11 @@ def between_two_reads(db_session, monkeypatch):
         monkeypatch.setattr(emby_auth, "links_seen_changing", meanwhile)
 
     return run
+
+
+async def _links(db) -> dict[int, str | None]:
+    rows = await db.execute(select(UserProfile.user_id, UserProfile.emby_user_id))
+    return {user_id: emby_id for user_id, emby_id in rows}
 
 
 @pytest.mark.parametrize("arrives", [
@@ -63,6 +68,41 @@ async def test_a_link_made_for_somebody_else_meanwhile_keeps_them_out(db_session
 
     with media_server(ACCEPTED), pytest.raises(AccountNotLinked):
         await authenticate_emby_user(db_session, "member-a", "any")
+
+
+async def test_whoever_just_got_their_link_is_read_again(db_session, between_two_reads, monkeypatch):
+    """This session had read them without it: from memory, two members would share one Emby user."""
+    older = await add_member(db_session, "member-a")
+    chosen = await add_member(db_session, "member-b")
+    read_before = await db_session.scalar(select(UserProfile).where(UserProfile.user_id == chosen.id))
+    assert read_before.emby_user_id is None
+    monkeypatch.setattr(
+        "services.portal.admin_users_links.list_emby_users",
+        AsyncMock(return_value=[{"Id": "emby-id-a", "Name": "member-a"}]),
+    )
+    between_two_reads(partial(link_emby_accounts, links=[(read_before.id, "emby-id-a")], admin_user_id=None))
+
+    with media_server(ACCEPTED), pytest.raises(AccountNotLinked):
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert await _links(db_session) == {older.id: None, chosen.id: "emby-id-a"}
+
+
+async def test_a_link_emptied_during_the_sign_in_is_not_written_again(db_session, monkeypatch):
+    """Given to nobody else, only its absence tells that the account is no longer theirs."""
+    user = await add_member(db_session, "member-a", emby_id="emby-id-a")
+
+    async def emptied(*_):
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as elsewhere:
+            await elsewhere.execute(update(UserProfile).values(emby_user_id=None))
+            await elsewhere.commit()
+        return False
+
+    monkeypatch.setattr(admin_users_expiration, "expire_profile_if_due", emptied)
+    with media_server(ACCEPTED), pytest.raises(AccountNotLinked):
+        await authenticate_emby_user(db_session, "member-a", "any")
+
+    assert await _links(db_session) == {user.id: None}
 
 
 async def test_an_account_gone_meanwhile_is_refused_like_any_other(db_session, between_two_reads):

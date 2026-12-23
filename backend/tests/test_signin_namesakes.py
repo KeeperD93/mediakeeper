@@ -278,6 +278,7 @@ async def test_a_link_made_during_the_first_play_wins(db_session, monkeypatch):
     await ensure_user_for_emby_session(db_session, emby_username="member-a", emby_user_id=THEIR_ID)
 
     assert (await _link(db_session, older), await _link(db_session, chosen)) == (None, THEIR_ID)
+    assert (await _profile(db_session, older)).avatar_url is None
 
 
 @pytest.mark.parametrize("arrives", [

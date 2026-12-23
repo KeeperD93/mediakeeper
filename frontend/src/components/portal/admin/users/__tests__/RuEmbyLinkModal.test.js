@@ -406,7 +406,7 @@ describe('keyboard', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('does not close while the link is being made', async () => {
+  it('neither closes nor sends again while the link is being made', async () => {
     let answer
     linkEmbyAccounts.mockReturnValue(new Promise(resolve => (answer = resolve)))
     await openFor()
@@ -414,8 +414,10 @@ describe('keyboard', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(wrapper.emitted('close')).toBeUndefined()
+    expect(submitButton().element.disabled).toBe(true)
 
     answer({ ok: true, linked: 1, refused: [] })
     await flushPromises()
+    expect(submitButton().element.disabled).toBe(false)
   })
 })

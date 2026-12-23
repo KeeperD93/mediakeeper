@@ -43,6 +43,8 @@ const SYNCED = {
   changes: WAITING,
 }
 
+const linksOf = count =>
+  Array.from({ length: count }, (_, n) => ({ profile_id: n, emby_user_id: `emby-${n}` }))
 const changesWindow = w => w.getComponent(RuEmbyChangesModal)
 const syncButton = w => w.findAll('.ru-page-actions button')[0]
 
@@ -154,11 +156,22 @@ describe('the links that wait', () => {
     expect(api.fetchUsers).toHaveBeenCalledOnce()
   })
 
+  it('stop at the batch that finds no media server, and stay in the window', async () => {
+    api.linkEmbyAccounts
+      .mockResolvedValueOnce({ ok: true, linked: 100, refused: [] })
+      .mockResolvedValueOnce({ error: 'no_source' })
+    const w = await synced()
+    showToast.mockClear()
+    changesWindow(w).vm.$emit('apply', linksOf(250))
+    await flushPromises()
+
+    expect(api.linkEmbyAccounts).toHaveBeenCalledTimes(2)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(`${ERRORS}.no_source`, 'err')
+    expect(changesWindow(w).props()).toEqual({ changes: WAITING, busy: false })
+  })
+
   it('are sent in batches, and counted together', async () => {
-    const all = Array.from({ length: 501 }, (_, n) => ({
-      profile_id: n,
-      emby_user_id: `emby-${n}`,
-    }))
+    const all = linksOf(501)
     api.linkEmbyAccounts.mockImplementation(async links => ({
       ok: true,
       linked: links.length,
