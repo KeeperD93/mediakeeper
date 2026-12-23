@@ -1,8 +1,8 @@
 """
 Secret achievement definitions — unique, never stacked.
 
-Each secret has its own `condition_type` that maps to a check in the
-achievements checks module. The `secret_theme` (via SECRET_THEMES) triggers
+Each secret has its own `condition_type` that maps to a rule in the
+`trophy_rules` package. The `secret_theme` (via SECRET_THEMES) triggers
 a unique CSS visual effect on the frontend when unlocked.
 
 condition_type values used here include:

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import WATCH_ITEM_TYPES
 from core.datetimes import to_utc
-from models.playback_stats import PlaybackPauseEvent, PlaybackSession
+from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT
@@ -33,10 +33,6 @@ async def _player_identity(db: AsyncSession, user_id: int) -> PlayerIdentity:
 
 async def _build_playback_user_filter(db: AsyncSession, user_id: int):
     return played_by(PlaybackSession, *await _player_identity(db, user_id))
-
-
-async def _build_pause_user_filter(db: AsyncSession, user_id: int):
-    return played_by(PlaybackPauseEvent, *await _player_identity(db, user_id))
 
 
 def _session_duration_seconds(row: PlaybackSession | Row) -> int:

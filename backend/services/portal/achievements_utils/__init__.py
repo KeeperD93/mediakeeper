@@ -1,7 +1,6 @@
 """Shared helpers for les achievements (package split, Rule 9 <= 300 lines)."""
 from ._playback import (
     PlayerIdentity,
-    _build_pause_user_filter,
     _build_playback_user_filter,
     _normalize_library_name,
     _player_identity,
@@ -26,7 +25,6 @@ __all__ = [
     "PlayerIdentity",
     "_player_identity",
     "_build_playback_user_filter",
-    "_build_pause_user_filter",
     "_session_duration_seconds",
     "_normalize_library_name",
 ]

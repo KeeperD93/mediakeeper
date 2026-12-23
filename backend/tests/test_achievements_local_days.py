@@ -163,7 +163,7 @@ def test_weekend_counts_saturday_and_sunday_on_the_local_clock():
     assert _values("weekend_plays", []) == (0, 0)
 
 
-def test_gourmet_needs_seven_noons_in_aa_play():
+def test_gourmet_needs_seven_noons_in_a_row():
     # 11:30 UTC is 12:30 in Paris in January.
     noons = [_at(2026, 1, 10 + day, 11, 30) for day in range(7)]
     assert _values("secret_gourmet", _rows(noons)) == (0, 7)

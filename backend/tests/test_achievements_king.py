@@ -13,9 +13,6 @@ from tests._trophy_viewer_helpers import ach_unlocked, make_session, make_viewer
 
 
 def _month_start(year: int, month: int) -> datetime:
-    # Avoid 12:00 UTC: it triggers the unrelated ``secret_gourmet`` lunch
-    # window check, which has a preexisting SQLite-only bug when the test
-    # produces >= 7 distinct noon dates.
     return datetime(year, month, 1, 14, 0, tzinfo=timezone.utc)
 
 

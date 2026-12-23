@@ -10,10 +10,11 @@ from models.portal.achievement import UserAchievement
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.achievements_seasonal import _compute_seasonal_years
 from services.portal.achievements_utils import (
-    _build_pause_user_filter,
     _build_playback_user_filter,
+    _player_identity,
 )
 from services.portal.personal_utils import _count_total_plays, _playback_user_filter
+from services.portal.playback_owner import played_by
 from services.portal.profiles import update_profile
 from services.portal.user_import import ensure_user_for_emby_session
 from services.portal.zone_correction._plan import _player_plays
@@ -42,6 +43,12 @@ def _pause(db, emby_id: str, name: str, key: str) -> None:
 
 async def _keys(db, clause, model=PlaybackSession) -> set[str]:
     return set((await db.execute(select(model.session_key).where(clause))).scalars())
+
+
+async def _paused(db, user_id: int) -> set[str]:
+    """The pauses the trophies read of an account."""
+    clause = played_by(PlaybackPauseEvent, *await _player_identity(db, user_id))
+    return set() if clause is None else await _keys(db, clause, PlaybackPauseEvent)
 
 
 async def _movies_counted(db, user_id: int) -> int:
@@ -78,11 +85,10 @@ async def test_a_pseudo_equal_to_an_emby_name_takes_no_play(db_session):
 async def test_every_reader_ignores_the_pseudo(db_session):
     alice, _ = await _alice_takes_the_pseudo_of_bobs_login(db_session)
     played = await _build_playback_user_filter(db_session, alice.id)
-    paused = await _build_pause_user_filter(db_session, alice.id)
     plays = await _player_plays(db_session, NO_EXCLUSION, alice.id)
 
     assert await _keys(db_session, played) == {"alice-1"}
-    assert await _keys(db_session, paused, PlaybackPauseEvent) == {"alice-1"}
+    assert await _paused(db_session, alice.id) == {"alice-1"}
     assert [row.session_key for row in plays.plays] == ["alice-1"]
     assert plays.keys == {("emby-alice", "")}
     assert (await _compute_seasonal_years(db_session, alice.id))["secret_christmas"] == []
@@ -167,8 +173,7 @@ async def test_a_shared_emby_id_only_gives_each_profile_its_own_name(db_session)
 
     assert await _keys(db_session, _playback_user_filter(carl, carl_profile)) == {"after-rename", "carl-own"}
     assert await _keys(db_session, _playback_user_filter(bob, bob_profile)) == {"bob-history"}
-    paused = await _build_pause_user_filter(db_session, carl.id)
-    assert await _keys(db_session, paused, PlaybackPauseEvent) == {"after-rename"}
+    assert await _paused(db_session, carl.id) == {"after-rename"}
     plays = await _player_plays(db_session, NO_EXCLUSION, carl.id)
     assert {row.session_key for row in plays.plays} == {"after-rename", "carl-own"}
 
@@ -219,7 +224,7 @@ async def test_without_an_account_no_row_matches(db_session):
     await db_session.commit()
 
     assert await _build_playback_user_filter(db_session, 99999) is None
-    assert await _build_pause_user_filter(db_session, 99999) is None
+    assert await _paused(db_session, 99999) == set()
     assert await _keys(db_session, _playback_user_filter(None, None)) == set()
 
 
@@ -241,8 +246,7 @@ async def test_a_switched_off_profile_no_longer_splits_a_shared_id(db_session):
     assert await _keys(db_session, _playback_user_filter(bob, bob_profile)) == {
         "before-the-rename", "after-the-rename",
     }
-    paused = await _build_pause_user_filter(db_session, bob.id)
-    assert await _keys(db_session, paused, PlaybackPauseEvent) == {"before-the-rename"}
+    assert await _paused(db_session, bob.id) == {"before-the-rename"}
 
 
 @pytest.mark.asyncio
