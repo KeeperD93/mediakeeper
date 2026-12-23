@@ -39,11 +39,18 @@
       <Lock v-if="name.locked" class="wz-lockic" :size="18" aria-hidden="true" />
     </div>
     <p :id="rulesId" class="wz-rules">{{ $t('portal.wizard.name.rules') }}</p>
-    <p :id="messageId" class="wz-msg" :class="`wz-msg--${name.message.tone}`" aria-live="polite">
+    <p
+      :id="messageId"
+      ref="messageRef"
+      class="wz-msg"
+      :class="`wz-msg--${name.message.tone}`"
+      aria-live="polite"
+    >
       {{ name.message.text }}
       <button v-if="name.failed" type="button" class="wz-link" @click="name.retry()">
         {{ $t('portal.wizard.name.retry') }}
       </button>
+      <span v-if="name.signInWarning" class="wz-msg-warn">{{ name.signInWarning }}</span>
     </p>
     <div v-if="name.suggestions.length" class="wz-sugg">
       <span>{{ $t('portal.wizard.name.suggestions') }}</span>
@@ -63,7 +70,7 @@
 </template>
 
 <script setup>
-import { computed, inject, useId } from 'vue'
+import { computed, inject, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Info, Lock, TriangleAlert } from 'lucide-vue-next'
 import { ONBOARDING_WIZARD_KEY } from '@/composables/portal/useOnboardingWizard'
@@ -76,6 +83,16 @@ const name = wz.name
 const inputId = useId()
 const rulesId = useId()
 const messageId = useId()
+const messageRef = ref(null)
+
+// The answer to what is typed would stay under the footer of a short screen.
+watch(
+  () => [name.message.text, name.signInWarning],
+  () => {
+    if (name.touched) messageRef.value?.scrollIntoView({ block: 'nearest' })
+  },
+  { flush: 'post' },
+)
 
 const placeholder = computed(() => {
   if (name.asReset) return t('portal.wizard.name.placeholderReset')

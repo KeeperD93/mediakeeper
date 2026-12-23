@@ -164,7 +164,7 @@ async def test_without_a_media_server_nothing_is_asked(db_session):
     ({"status": 401}, 5, 0),  # its key was revoked
     ({"status": 503}, 5, 0),
     ({"fail_from": 3}, 3, 2),  # each call would wait for the timeout
-    ({"status": 500, "refused": {1, 2, 3, 4, 6, 7, 8, 9}}, 12, 4),  # some titles it cannot tell of
+    ({"status": 500, "refused": {1, 2, 3, 4, 6, 7, 8, 9}}, 16, 8),  # four refusals, then an answer, twice
 ])
 async def test_a_server_that_answers_no_more_is_left_alone(db_session, monkeypatch, caplog, trouble, calls, found):
     monkeypatch.setattr(_media_server, "BATCH_SIZE", 1)

@@ -4753,6 +4753,7 @@
         "usernameMixedScripts": "Mettez un espace entre les deux alphabets",
         "usernameGenerated": "Pseudo provisoire : choisissez le vôtre",
         "usernamePrevious": "Pseudo réinitialisé : choisissez-en un autre",
+        "usernameSignInName": "C’est aussi votre nom de connexion : avec ce pseudo, tous les membres le verront.",
         "usernameTakenSuggestion": "Pseudo déjà pris. Suggestions :",
         "usernameImposedHint": "Pseudo provisoire. Vous pouvez le modifier dès maintenant sans attendre.",
         "adminPreviewBanner": "Aperçu administrateur — votre profil n'est pas visible des autres utilisateurs.",

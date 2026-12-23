@@ -79,6 +79,25 @@ describe('useDisplayNameCheck', () => {
     expect(state).toMatchObject({ name: '', pending: false, reason: null })
   })
 
+  it('tells the sign-in name of the member, for the name it was said of only', async () => {
+    apiGet.mockResolvedValueOnce({ reason: 'free', available: true, exposes_sign_in_name: true })
+    const { state, check, refuse } = checker()
+    expect(state.exposesSignInName).toBe(false)
+
+    check('alice')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(state.exposesSignInName).toBe(true)
+
+    check('alice b')
+    expect(state.exposesSignInName).toBe(false)
+    apiGet.mockResolvedValueOnce({ reason: 'free', available: true, exposes_sign_in_name: true })
+    await vi.advanceTimersByTimeAsync(400)
+    expect(state.exposesSignInName).toBe(true)
+
+    refuse('alice b', 'reserved')
+    expect(state.exposesSignInName).toBe(false)
+  })
+
   it('shows a refusal of the save as a verdict, dropping a check under way', async () => {
     const pending = deferredAnswers()
     const { state, check, refuse } = checker()

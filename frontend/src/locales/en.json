@@ -4753,6 +4753,7 @@
         "usernameMixedScripts": "Put a space between the two alphabets",
         "usernameGenerated": "Temporary username: choose your own",
         "usernamePrevious": "Reset username: choose another one",
+        "usernameSignInName": "This is also your sign-in name: with this username, every member will see it.",
         "usernameTakenSuggestion": "Already taken. Suggestions:",
         "usernameImposedHint": "Provisional username. You can change it now without waiting.",
         "adminPreviewBanner": "Admin preview — your profile is not visible to other users.",

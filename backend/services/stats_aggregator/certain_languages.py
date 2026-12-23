@@ -5,8 +5,8 @@ holds no other there is no doubt, and the trophies on languages keep such a play
 
 The server only describes the file it holds today: the play has to be of that very one. Whatever
 is in doubt is not certain, and each title is asked about once, gone from the server included. Only
-what the server did not answer for is asked again, with the next library pass; ``recreated`` asks
-again about the plays it moves onto the new id of their title.
+what the server did not answer for is asked again, with the next library pass, or a day later for
+a title it chokes on; ``recreated`` asks again about the plays it moves onto the new id of their title.
 """
 import logging
 
@@ -25,10 +25,12 @@ from services.emby.streams import (
 )
 from services.portal.iso_lang_map import language_of
 
-from ._media_server import BATCH_SIZE, MediaServer
+from ._media_server import MediaServer
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
+# Titles in one call: describing the files of each takes the server far longer than naming it.
+BATCH_SIZE = 25
 # A list of titles can leave out the other versions of each, unless they are asked for by name.
 _VERSIONS = "MediaSources,AlternateMediaSources"
 _UNSETTLED = and_(
@@ -48,8 +50,6 @@ _WRITE = (
     )
     .values(language_certain=bindparam("certain"))
 )
-# Whether the server holds a single title.
-_ANY_TITLE = {"Recursive": "true", "IncludeItemTypes": "Movie,Episode", "Limit": "1"}
 
 
 def _is_certain(play: Row, title: dict) -> bool:
@@ -106,7 +106,7 @@ async def settle_certain_languages(db: AsyncSession) -> dict:
         titles = await server.titles(item_ids[start:start + BATCH_SIZE], _VERSIONS)
         # An empty server, new or not restored yet, does not say that these are gone for good.
         holds_some = holds_some or any(titles.values())
-        if titles and not holds_some and not (holds_some := bool(await server.items("/Items", _ANY_TITLE))):
+        if titles and not holds_some and not (holds_some := bool(await server.any_title())):
             break
         if titles:
             answered += len(titles)
