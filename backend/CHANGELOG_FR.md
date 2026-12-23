@@ -136,6 +136,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Redémarrage du serveur — les pages ouvertes se rechargent, sans déconnecter personne.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.

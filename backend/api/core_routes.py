@@ -41,9 +41,8 @@ from services.system import get_system_stats
 logger = logging.getLogger("mediakeeper")
 router = APIRouter()
 
-# Process-scoped identifier so a frontend that survives a backend restart can
-# detect the rebuild and force a fresh login (the JWT may be invalidated by
-# session rotation or a Fernet key rotation at boot).
+# Process-scoped identifier: a page that survives a restart of the backend sees it
+# change, and loads again to get the version that now answers.
 BOOT_ID = uuid.uuid4().hex
 
 

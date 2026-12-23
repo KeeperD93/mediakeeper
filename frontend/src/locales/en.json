@@ -2,9 +2,6 @@
   "a11y": {
     "notifications": "Notifications"
   },
-  "app": {
-    "rebuilt_logout": "App was updated, please sign in again."
-  },
   "donation": {
     "panelTitle": "Support",
     "mkTitle": "Support the project",

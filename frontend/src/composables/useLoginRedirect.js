@@ -182,15 +182,13 @@ export function useLoginRedirect({ username, remember, errorMsg, loggedOutMsg, s
     const redirect = getRedirectTarget()
 
     if (justLoggedOut) {
-      const appUpdated = sessionStorage.getItem(STORAGE_KEYS.APP_UPDATED) === '1'
       try {
         sessionStorage.removeItem(STORAGE_KEYS.JUST_LOGGED_OUT)
-        sessionStorage.removeItem(STORAGE_KEYS.APP_UPDATED)
         sessionStorage.removeItem(STORAGE_KEYS.SESSION_EXPIRED)
       } catch {
         /* ignore */
       }
-      loggedOutMsg.value = t(appUpdated ? 'app.rebuilt_logout' : 'login.justLoggedOut')
+      loggedOutMsg.value = t('login.justLoggedOut')
       loggedOutTimer = setTimeout(() => {
         loggedOutMsg.value = ''
         loggedOutTimer = null

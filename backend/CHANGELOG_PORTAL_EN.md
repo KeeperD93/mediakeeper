@@ -145,6 +145,7 @@ This section intentionally has no date so it is not shown to users.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
+- Server restart — an open page reloads, and you stay signed in.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Browser's Back — an account's page no longer returns once it is signed out.

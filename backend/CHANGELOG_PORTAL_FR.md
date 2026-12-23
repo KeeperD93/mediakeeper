@@ -147,6 +147,7 @@ utilisateurs.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
