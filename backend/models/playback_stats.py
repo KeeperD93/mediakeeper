@@ -15,6 +15,9 @@ from sqlalchemy import (
 
 from models.base import Base
 
+# A longer value would stop the reading of every play under way.
+LANGUAGE_LENGTH = 50
+
 
 class LibraryCache(Base):
     """
@@ -81,8 +84,8 @@ class PlaybackSession(Base):
     audio_codec   = Column(String(50), nullable=True)
     resolution    = Column(String(20), nullable=True)  # ex: 1080p, 4K
     bitrate       = Column(Integer, nullable=True)      # kbps
-    audio_language    = Column(String(50), nullable=True)   # ex: fre, eng, jpn
-    subtitle_language = Column(String(50), nullable=True)   # ex: fre, eng
+    audio_language    = Column(String(LANGUAGE_LENGTH), nullable=True)   # ex: fre, eng, jpn
+    subtitle_language = Column(String(LANGUAGE_LENGTH), nullable=True)   # ex: fre, eng
     genres            = Column(String(500), nullable=True)  # ex: "Action,Comedy,Drama"
 
     # Duration

@@ -6,7 +6,12 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from services.emby.streams import language_of_track, playing_audio, playing_subtitle
+from services.emby.streams import (
+    language_heard,
+    language_of_track,
+    playing_audio,
+    playing_subtitle,
+)
 from services.stats_aggregator import sessions as live
 from tests._watch_measurement_helpers import STEP, T0, emby_session, poll, rows
 
@@ -31,20 +36,35 @@ def _playing(session: dict, audio=None, subtitle=None) -> dict:
 @pytest.mark.parametrize(("audio", "subtitle", "heard", "read"), [
     (1, 4, "fre", "spa"),
     (2, -1, "eng", None),  # -1: turned off
-    (None, None, "eng", None),  # an application that names none plays the default track
-    (9, 9, "eng", None),  # not one of this file
-    (4, 1, "eng", None),  # of another kind
+    (None, None, None, None),  # named none: any of them may be playing
+    (9, 9, None, None),  # not one of this file
+    (4, 1, None, None),  # of another kind
 ])
 def test_the_tracks_the_player_names(audio, subtitle, heard, read):
     session = _playing(emby_session(at=T0, position_s=5), audio, subtitle)
-    assert language_of_track(playing_audio(session)) == heard
+    assert language_heard(session) == heard
     assert language_of_track(playing_subtitle(session)) == read
 
 
-def test_a_file_without_a_default_track_or_without_any():
+@pytest.mark.parametrize(("tracks", "heard"), [
+    ([{"Language": "fre"}, {"Language": "fre", "IsDefault": True}], "fre"),  # certain whichever it is
+    ([{"Language": "fre"}, {}], None),
+    ([{"DisplayLanguage": "French"}], "French"),
+    ([{"Language": "x" * 80}], "x" * 50),  # what the column holds
+    ([], None),
+])
+def test_a_player_that_names_no_track(tracks, heard):
+    session = emby_session(at=T0, position_s=5)
+    session["NowPlayingItem"]["MediaStreams"] = [{"Index": n, "Type": "Audio", **track} for n, track in enumerate(tracks)]
+    assert language_heard(session) == heard
+    if tracks:
+        session["PlayState"]["AudioStreamIndex"] = 0  # The first track of all is one like another.
+        assert playing_audio(session) == session["NowPlayingItem"]["MediaStreams"][0]
+
+
+def test_the_default_track_stands_for_the_picture_of_the_file_only():
     session = _playing(emby_session(at=T0, position_s=5))
-    session["NowPlayingItem"]["MediaStreams"] = [{**track, "IsDefault": False} for track in FILE]
-    assert language_of_track(playing_audio(session)) == "fre"
+    assert playing_audio(session)["Language"] == "eng"
     session["NowPlayingItem"]["MediaStreams"] = None
     assert (playing_audio(session), playing_subtitle(session)) == ({}, {})
 
@@ -59,8 +79,20 @@ async def test_a_play_follows_the_tracks_until_its_end(db_session):
             assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("fre", "AAC", None)
 
     [row] = await rows(db_session)
-    # The last track names no language: the one heard before it stays.
-    assert (row.audio_language, row.subtitle_language) == ("eng", "spa")
+    # The last track names no language: the one heard before it stays. Its codec is its own.
+    assert (row.audio_language, row.audio_codec, row.subtitle_language) == ("eng", "AAC", "spa")
+
+
+async def test_a_track_tried_over_the_credits_changes_nothing(db_session):
+    """Watched to the end in French; English tried once the title counts."""
+    runtime, at = 600, T0
+    for n in range(runtime // 5 - 1):
+        at = T0 + n * STEP
+        audio = 1 if 5 * n < 0.95 * runtime else 2
+        await poll(db_session, at, _playing(emby_session(at=at, position_s=5 * (n + 1), runtime_s=runtime), audio))
+    [row] = await rows(db_session)
+    assert row.completed_at is not None
+    assert row.audio_language == "fre"
 
 
 async def test_a_paused_player_changes_nothing(db_session):

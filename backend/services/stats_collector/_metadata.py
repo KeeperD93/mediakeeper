@@ -1,5 +1,10 @@
 """Description of a playback, read from an Emby session: once, but for the tracks in use."""
-from services.emby.streams import language_of_track, playing_audio, playing_subtitle
+from services.emby.streams import (
+    language_heard,
+    language_of_track,
+    playing_audio,
+    playing_subtitle,
+)
 
 
 def _stream(media_streams: list, kind: str) -> dict:
@@ -34,10 +39,9 @@ def genres(now_playing: dict) -> str | None:
 
 def tracks_in_use(session: dict) -> dict:
     """What is heard and read right now, which the player may change along the way."""
-    audio = playing_audio(session)
     return {
-        "audio_codec": audio.get("Codec", "").upper() or None,
-        "audio_language": language_of_track(audio),
+        "audio_codec": playing_audio(session).get("Codec", "").upper() or None,
+        "audio_language": language_heard(session),
         "subtitle_language": language_of_track(playing_subtitle(session)),
     }
 

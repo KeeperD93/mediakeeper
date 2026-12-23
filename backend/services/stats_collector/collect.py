@@ -99,11 +99,12 @@ async def _refresh_metadata(
     row: PlaybackSession, session: dict, url: str, api_key: str, aliases: dict,
 ) -> None:
     now_playing = session["NowPlayingItem"]
-    # The last track heard, and the last subtitles read: turned off for the credits, they were
-    # there all along.
-    for column, value in tracks_in_use(session).items():
-        if value and value != getattr(row, column):
-            setattr(row, column, value)
+    # The last track heard, and the last subtitles read, until the title counts as watched: what
+    # the viewer tries over the credits is not what they watched it with.
+    if row.completed_at is None:
+        for column, value in tracks_in_use(session).items():
+            if value and value != getattr(row, column):
+                setattr(row, column, value)
     if not row.genres:
         row.genres = genres(now_playing) or await episode_genres(now_playing, url, api_key)
         if row.genres:
