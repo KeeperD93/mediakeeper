@@ -122,6 +122,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — watch time: playback cut off early in a title no longer counted to the end.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
 - Statistics — libraries: size and number of titles kept when Emby does not answer.
+- Statistics — a renamed library keeps all its plays, even those of titles gone since.
 - Notification bell — reported chat messages translated, tag included.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
