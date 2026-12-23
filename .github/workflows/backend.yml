@@ -172,6 +172,8 @@ jobs:
         env:
           POSTGRES_PASSWORD: drift
           POSTGRES_DB: mkdrift
+          # What entrypoint.sh gives the image: LOWER then knows A to Z only.
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
         ports:
           - 5432:5432
         options: >-
@@ -197,11 +199,18 @@ jobs:
           pip install -r backend/requirements-dev.txt
 
       - name: Replay migrations on PostgreSQL and check model drift
+        # The database is filled at the last migration of the published version, named by the
+        # number its files start with.
         # Importing the models loads core/security, which needs a >=32-char
         # JWT_SECRET_KEY at import; generate a throwaway one at runtime so no
         # secret-looking literal lives in the workflow.
         run: |
+          tag="$(sh .github/scripts/last-published.sh)"
+          published="$(gh api "repos/$GITHUB_REPOSITORY/contents/backend/alembic/versions?ref=$tag" \
+            --jq '[.[].name | select(test("^[0-9]+_")) | split("_")[0]] | max')"
+          echo "Last migration of $tag: $published"
           export JWT_SECRET_KEY="$(openssl rand -hex 24)"
-          python backend/scripts/check_migration_drift.py
+          python backend/scripts/check_migration_drift.py "$published"
         env:
+          GH_TOKEN: ${{ github.token }}
           DATABASE_URL: postgresql://postgres:drift@localhost:5432/mkdrift
