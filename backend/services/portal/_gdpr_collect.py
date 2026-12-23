@@ -10,10 +10,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.account_names import fold_account_name
 from models.portal.account_sign_in import AccountSignIn
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.adult_mark import AdultMark, AdultMarkReport
@@ -32,6 +31,7 @@ from models.portal.social import (
 from models.security import SecurityAttempt
 from models.user import User
 from models.user_preferences import UserPreference
+from services.account_lookup import spellings_of
 
 from ._gdpr_profile import iso, profile_to_dict
 
@@ -254,18 +254,14 @@ async def collect_full_user_data(
         for h in history
     ]
 
-    # The log holds the name typed, not an account id: folded in Python, which the
-    # database may not match on accented capitals, or as typed in older rows. Older than
-    # the account, a row is a past holder's. A failure may carry a stranger's address.
+    # The log holds the name typed, not an account id. Older than the account, a row is a
+    # past holder's. A failure may carry a stranger's address.
+    theirs = (SecurityAttempt.success == 1, SecurityAttempt.created_at >= user.created_at)
+    names = await spellings_of(db, user.username, SecurityAttempt.username, *theirs)
     sign_ins = (await db.execute(
-        select(SecurityAttempt).where(
-            or_(
-                SecurityAttempt.username == fold_account_name(user.username),
-                func.lower(SecurityAttempt.username) == func.lower(user.username),
-            ),
-            SecurityAttempt.success == 1,
-            SecurityAttempt.created_at >= user.created_at,
-        ).order_by(SecurityAttempt.id)
+        select(SecurityAttempt)
+        .where(SecurityAttempt.username.in_(names), *theirs)
+        .order_by(SecurityAttempt.id)
     )).scalars().all()
     out["security_attempts"] = [
         {

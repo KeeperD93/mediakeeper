@@ -1,9 +1,10 @@
 """An account hears about a sign-in from a device it never used, once, and the
 sign-in itself never waits for it nor depends on it."""
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from constants.notifications import NOTIF_NEW_DEVICE
+from models.portal.account_sign_in import AccountSignIn
 from models.user import User
 from services.portal import account_notifications
 from services.portal.account_notifications import tell_of_new_device
@@ -149,6 +150,20 @@ async def test_the_log_is_read_whatever_the_accents_of_the_account_are_made_of(d
     await record_success(db_session, HOME, "\u00e9lodie", "portal", CHROME)
 
     assert await _signs_in(db_session, elodie, FIREFOX, name="name-on-emby") is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("account", ["e\u0301lodie", "another-name-here"])
+async def test_the_devices_an_older_version_logged_are_known(db_session, make_user, account):
+    """It kept the accent as it was typed."""
+    elodie = await make_user(account)
+    for agent in (CHROME, FIREFOX):
+        await record_success(db_session, HOME, "e\u0301lodie", "portal", agent)
+
+    told_of = [await _signs_in(db_session, elodie, agent, name="\u00e9lodie") for agent in (CHROME, PHONE, FIREFOX)]
+
+    assert told_of == [False, True, False]
+    assert set(await db_session.scalars(select(AccountSignIn.name))) == {"\u00e9lodie"}
 
 
 @pytest.mark.asyncio

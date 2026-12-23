@@ -56,6 +56,14 @@ async def test_a_block_that_never_ends_gives_no_wait(db_session):
 
 
 @pytest.mark.asyncio
+async def test_a_block_that_has_ended_refuses_nobody(db_session):
+    await _block_until(db_session, seconds=-1, username="member-a")
+    await _block_until(db_session, seconds=-1, ip=HOME)
+
+    await ensure_not_blocked(db_session, HOME, "member-a", "portal")
+
+
+@pytest.mark.asyncio
 async def test_the_wait_is_for_the_last_block_to_end(db_session):
     """Each block refuses alone: the first end would only lead to another refusal."""
     await _block_until(db_session, seconds=60, username="member-a")

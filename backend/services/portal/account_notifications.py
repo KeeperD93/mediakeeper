@@ -30,6 +30,7 @@ from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
 from models.security import SecurityAttempt
 from models.user import User
+from services.account_lookup import spellings_of
 from services.instance_time import get_instance_zone, to_local
 from services.portal import notifications as notifs
 from services.portal.account_state import ACTIVE_ACCOUNT
@@ -88,19 +89,22 @@ async def _known_from_the_log(
     """The same for an account nothing was kept of yet, from what is left of the
     sign-in log and the browser its profile remembers. A line older than the
     account is that of whoever had its name before."""
-    names = {fold_account_name(user.username), attempt.username}
+    sign_ins = (
+        SecurityAttempt.scope.in_(SIGN_IN_SCOPES),
+        SecurityAttempt.success == 1,
+        SecurityAttempt.created_at >= user.created_at,
+        SecurityAttempt.id < attempt.id,
+    )
+    names = [
+        spelling for name in (user.username, attempt.username)
+        for spelling in await spellings_of(db, name, SecurityAttempt.username, *sign_ins)
+    ]
     lines = await db.execute(
         select(SecurityAttempt.username, SecurityAttempt.user_agent)
-        .where(
-            SecurityAttempt.username.in_(names),
-            SecurityAttempt.scope.in_(SIGN_IN_SCOPES),
-            SecurityAttempt.success == 1,
-            SecurityAttempt.created_at >= user.created_at,
-            SecurityAttempt.id < attempt.id,
-        )
+        .where(SecurityAttempt.username.in_(names), *sign_ins)
         .distinct()
     )
-    known = {(name, _device(agent)) for name, agent in lines}
+    known = {(fold_account_name(name), _device(agent)) for name, agent in lines}
     if last_agent:
         known.add((fold_account_name(user.username), _device(last_agent)))
     return known

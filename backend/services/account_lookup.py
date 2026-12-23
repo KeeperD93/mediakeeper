@@ -2,7 +2,7 @@
 
 Compared as ``fold_account_name`` does, never by the database: in the locale of production,
 its ``lower()`` leaves an accented capital as it is, and of two twins only shows one."""
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.account_names import fold_account_name
@@ -24,6 +24,16 @@ async def account_named(db: AsyncSession, name: str) -> User | None:
     alike = [user_id for user_id, username in accounts if fold_account_name(username) == folded]
     # Asked for nobody too: the answer to an unknown name takes as long.
     return the_one_spelled(list(await db.scalars(select(User).where(User.id.in_(alike)))), name)
+
+
+async def spellings_of(
+    db: AsyncSession, name: str, column: ColumnElement[str], *where: ColumnElement[bool],
+) -> list[str]:
+    """How the rows of the sign-in log or its blocks that meet ``where`` write this name. Folded
+    today, it kept its accents, or its capitals too, in what older versions stored."""
+    folded = fold_account_name(name)
+    written = await db.scalars(select(column).where(column.is_not(None), *where).distinct())
+    return [spelling for spelling in written if fold_account_name(spelling) == folded]
 
 
 async def names_taken(db: AsyncSession) -> set[str]:

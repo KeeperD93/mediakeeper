@@ -103,6 +103,7 @@ async def test_another_name_stays_out(db_session):
     ("Émile", ["émile", "Émile", "ÉMILE"]),
     # An accent written as a letter then its mark: the rows of today, then the older ones.
     ("E\u0301mile", ["\u00e9mile", "e\u0301mile", "E\u0301mile"]),
+    ("\u00c9mile", ["\u00e9mile", "e\u0301mile", "E\u0301MILE"]),
 ])
 @pytest.mark.asyncio
 async def test_older_rows_kept_the_letter_case_typed(db_session, account, logged):
