@@ -1,4 +1,4 @@
-"""The media server may take long to judge a password. Nobody else waits meanwhile, and what the
+"""The media server may take long to judge a password. Whoever is signed in does not wait, and what the
 sign-in knew of the account and its blocks before is not trusted after."""
 import asyncio
 from collections.abc import Iterator
@@ -51,7 +51,7 @@ pytestmark = pytest.mark.asyncio
 HERE = "127.0.0.1"  # What the client of the tests signs in from.
 
 
-# Nobody else waits
+# Whoever is signed in does not wait
 
 
 @pytest.fixture
@@ -88,7 +88,7 @@ def device_at(number: int, **options) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=transport, base_url="http://test", **options)
 
 
-async def test_twenty_sign_ins_waiting_for_the_media_server_hold_nobody_back(site, monkeypatch):
+async def test_twenty_sign_ins_waiting_for_the_media_server_hold_back_nobody_signed_in(site, monkeypatch):
     """Whatever it is asked on the way: only the network is played here. Those whose turn has
     not come hold nothing either."""
     asked, answers = 0, asyncio.Event()
