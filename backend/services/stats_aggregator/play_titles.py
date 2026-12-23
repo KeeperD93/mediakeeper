@@ -75,7 +75,7 @@ class _Server:
     def __init__(self, url: str, api_key: str) -> None:
         self._url, self._headers = url, {"X-Emby-Token": api_key}
         self._client = get_internal_client()
-        self._episodes: dict[str, list[dict]] = {}
+        self._episodes: dict[str, dict[str, list[dict]]] = {}
         self._gone = False
         self.calls = 0
 
@@ -107,13 +107,16 @@ class _Server:
                 found |= dict.fromkeys(batch, {}) | {str(item.get("Id") or ""): item for item in items}
         return found
 
-    async def episodes(self, series_id: str) -> list[dict]:
-        """The episodes of a series, read once."""
+    async def episodes(self, series_id: str, title: str) -> list[dict]:
+        """The episodes of a series that bear this title. The series is read once and sorted by
+        title: an import can bring a thousand of its episodes, and each looks for its own."""
         if series_id not in self._episodes:
-            self._episodes[series_id] = await self._items(
+            by_title = self._episodes[series_id] = defaultdict(list)
+            for episode in await self._items(
                 f"/Shows/{series_id}/Episodes", {"Fields": _PROOF, "Limit": str(_MAX_EPISODES)},
-            ) or []
-        return self._episodes[series_id]
+            ) or []:
+                by_title[plain(episode.get("Name"))].append(episode)
+        return self._episodes[series_id].get(plain(title), [])
 
 
 def _same_name(said: str | None, held: str | None) -> bool:
@@ -172,7 +175,7 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
         same_name = _same_name(play.series_name, title.get("Name"))
         numbers = _numbers(play)
         episodes = [
-            episode for episode in (await server.episodes(play.item_id) if same_name else [])
+            episode for episode in (await server.episodes(play.item_id, play.item_name) if same_name else [])
             if (numbers is None or _has_numbers(numbers, episode))
             and _is_the_episode(play, episode, same_series=not play.duration_ticks)
         ]

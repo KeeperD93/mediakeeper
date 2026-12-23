@@ -1,4 +1,5 @@
 """The series of an episode and the length of an imported title, asked to the media server."""
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import event, func, select
@@ -86,6 +87,26 @@ async def test_every_imported_title_learns_its_length_in_one_pass(db_session):
 
     assert result["lengths"] == 3
     assert await by_key(db_session, PlaybackSession.runtime_ticks) == {f"js_film-{n}": (n + 1) * HOUR for n in range(3)}
+
+
+@pytest.mark.asyncio
+async def test_an_imported_series_is_not_compared_episode_by_episode(db_session, monkeypatch):
+    """A series of a thousand episodes, all of them watched, would hold everything else up for seconds."""
+    names = [f"Test Story {n}" for n in range(40)]
+    db_session.add_all([
+        an_import(str(n), "SERIES-1", item_type="Episode", series_name="Test Series", item_name=name) for n, name in enumerate(names)
+    ])
+    await db_session.commit()
+    compare = Mock(wraps=play_titles._is_the_episode)
+    monkeypatch.setattr(play_titles, "_is_the_episode", compare)
+
+    await repair(db_session, a_server(
+        [{"Id": "SERIES-1", "Type": "Series", "Name": "Test Series"}],
+        episodes={"SERIES-1": [{"Name": name, "RunTimeTicks": HOUR + n * TICK} for n, name in enumerate(names)]},
+    ))
+
+    assert await by_key(db_session, PlaybackSession.runtime_ticks) == {f"js_{n}": HOUR + n * TICK for n in range(40)}
+    assert compare.call_count == len(names)
 
 
 @pytest.mark.asyncio
