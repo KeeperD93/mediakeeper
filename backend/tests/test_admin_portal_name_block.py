@@ -3,7 +3,7 @@ their password as from the dashboard, and the dashboard stays open."""
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from core.security import hash_password
 from models.portal.account_sign_in import AccountSignIn
@@ -81,12 +81,38 @@ async def test_their_password_opens_the_dashboard_alone(client, admin_user, db_s
     assert await _opens(client, ADMIN_ME, PORTAL_ME) == [200, 200]
 
 
-async def test_a_name_they_sign_in_with_is_theirs_too(client, admin_user, db_session, alice):
+@pytest.mark.parametrize("written", ["alice-there", "Alice-There"], ids=["today", "by an older version"])
+async def test_a_name_they_sign_in_with_is_theirs_too(client, admin_user, db_session, alice, written):
     """The one the media server knows them by. It signed them out: it keeps them out."""
     db_session.add(AccountSignIn(user_id=alice.id, name="alice-there", device="Test Browser", first_seen_at=datetime.now(UTC)))
     await db_session.commit()
-    await _blocks(db_session, admin_user, username="alice-there")
+    await _blocks(db_session, admin_user, username=written)
     assert await _enters(client) == (401, "login_blocked")
+
+
+async def test_the_names_of_others_cost_nothing(client, admin_user, db_session, alice):
+    """Blocks have no end by default, they add up. Who owns a name is read from every account."""
+    asked, engine = [], db_session.bind.sync_engine
+
+    def note(_conn, _cursor, statement, *_):
+        asked.append(statement)
+
+    async def statements() -> int:
+        asked.clear()
+        assert await _enters(client) == (200, None)
+        return len(asked)
+
+    await _blocks(db_session, admin_user, username="robot")
+    await _enters(client)  # The first one writes her profile.
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        with_one = await statements()
+        db_session.add_all(SecurityBlock(username=f"robot-{n}", scope="all", permanent=1, automatic=0) for n in range(30))
+        await db_session.commit()
+        with_many = await statements()
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+    assert with_many == with_one
 
 
 @pytest.mark.parametrize("block", [

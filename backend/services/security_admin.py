@@ -11,6 +11,8 @@ from constants.security import (
     SIGN_IN_SCOPES,
     TEMP_BLOCK_SECONDS,
 )
+from core.account_names import fold_account_name
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.security import SecurityAttempt, SecurityBlock
 from models.user import User
@@ -106,8 +108,12 @@ async def is_name_blocked(db: AsyncSession, user_id: int, scope: str) -> bool:
 
     Holds the account until the commit: a block being set meanwhile either is seen here, or
     comes next and closes what the caller opened."""
-    await db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
-    names = await db.scalars(
+    carried = await db.scalars(
+        select(User.username).where(User.id == user_id).with_for_update(key_share=True)
+    )
+    used = await db.scalars(select(AccountSignIn.name).where(AccountSignIn.user_id == user_id))
+    theirs = {fold_account_name(name) for name in (*carried, *used)}
+    blocked = await db.scalars(
         select(SecurityBlock.username).where(
             SecurityBlock.automatic == 0,
             SecurityBlock.username.is_not(None),
@@ -116,7 +122,8 @@ async def is_name_blocked(db: AsyncSession, user_id: int, scope: str) -> bool:
             or_(SecurityBlock.permanent == 1, SecurityBlock.blocked_until > datetime.now(timezone.utc)),
         ).distinct()
     )
-    for name in names:
+    # Their names alone, not every blocked one: ``owners_of`` reads all the accounts.
+    for name in theirs.intersection(map(fold_account_name, blocked)):
         if user_id in await owners_of(db, name):
             return True
     return False
