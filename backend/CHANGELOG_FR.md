@@ -50,6 +50,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 
 ### Fixed
+- Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
+- Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
+- Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.

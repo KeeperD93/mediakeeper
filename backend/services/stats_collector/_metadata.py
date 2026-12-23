@@ -1,4 +1,10 @@
-"""Static description of a playback, read once from an Emby session."""
+"""Description of a playback, read from an Emby session: once, but for the tracks in use."""
+from services.emby.streams import (
+    language_heard,
+    language_of_track,
+    playing_audio,
+    playing_subtitle,
+)
 
 
 def _stream(media_streams: list, kind: str) -> dict:
@@ -31,16 +37,20 @@ def genres(now_playing: dict) -> str | None:
     return ",".join(g for g in names if g) or None
 
 
+def tracks_in_use(session: dict) -> dict:
+    """What is heard and read right now, which the player may change along the way."""
+    return {
+        "audio_codec": playing_audio(session).get("Codec", "").upper() or None,
+        "audio_language": language_heard(session),
+        "subtitle_language": language_of_track(playing_subtitle(session)),
+    }
+
+
 def session_metadata(session: dict) -> dict:
     """Columns of a new ``PlaybackSession`` that describe what is played and how."""
     now_playing = session.get("NowPlayingItem") or {}
     media_streams = now_playing.get("MediaStreams", [])
     video = _stream(media_streams, "Video")
-    audio = _stream(media_streams, "Audio")
-    subtitle = next(
-        (ms for ms in media_streams if ms.get("Type") == "Subtitle" and ms.get("IsExternal", False) is False),
-        None,
-    ) or next((ms for ms in media_streams if ms.get("Type") == "Subtitle"), None)
     return {
         "user_name": session.get("UserName", ""),
         "item_name": now_playing.get("Name", ""),
@@ -55,13 +65,9 @@ def session_metadata(session: dict) -> dict:
         "play_method": play_method(session),
         "container": now_playing.get("Container", ""),
         "video_codec": video.get("Codec", "").upper() or None,
-        "audio_codec": audio.get("Codec", "").upper() or None,
         "resolution": _resolution(video.get("Height", 0)),
         "bitrate": now_playing.get("Bitrate") or video.get("BitRate"),
-        "audio_language": audio.get("Language") or audio.get("DisplayLanguage") or None,
-        "subtitle_language": (
-            subtitle.get("Language") or subtitle.get("DisplayLanguage") if subtitle else None
-        ),
         "genres": genres(now_playing),
         "duration_ticks": now_playing.get("RunTimeTicks", 0),
+        **tracks_in_use(session),
     }
