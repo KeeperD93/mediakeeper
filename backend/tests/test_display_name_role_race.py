@@ -1,15 +1,18 @@
-"""An administrator keeps their name while a colleague turns them into a member, or resets
-it: whichever goes first, no member is left under a sign-in name, no reset is undone."""
+"""Two hands on one name at once: kept by its owner, reset or replaced by a colleague, taken
+back with the role. Whichever goes first, no member is left under a sign-in name, no reset
+is undone, and no name stays held for nobody."""
 import asyncio
 from datetime import UTC, datetime
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
+from services.portal.admin_users import update_user_identity
 from services.portal.admin_users_actions import update_role
+from services.portal.admin_users_security import reset_display_name
 from services.portal.display_name_text import display_name_key, display_name_skeleton
 from services.portal.profiles import update_profile
 from tests._portal_profile_helpers import make_portal_user
@@ -58,6 +61,34 @@ async def test_a_name_reset_since_the_page_was_read_is_still_refused(db_session)
     with pytest.raises(HTTPException) as refused:
         await update_profile(db_session, profile, {"display_name": "Chief"})
     assert (refused.value.status_code, refused.value.detail) == (409, "display_name_previous")
+
+
+async def test_a_member_renamed_since_a_reset_shows_the_name_given(db_session):
+    user, profile = await make_portal_user(db_session, username="olivia", display_name="Alice")
+    await _change_beside(
+        db_session, profile, display_name_must_set=True, display_name_key=None, display_name_skeleton=None,
+    )
+
+    await update_user_identity(db_session, profile, user, display_name="Nina")
+    await db_session.refresh(profile)
+    assert (profile.display_name, profile.display_name_must_set) == ("Nina", False)
+
+
+@pytest.mark.parametrize("act", [
+    lambda db, user, profile: update_role(db, profile, role="moderator", admin_user_id=None),
+    lambda db, user, profile: reset_display_name(db, profile, admin_user_id=None),
+    lambda db, user, profile: update_user_identity(db, profile, user, display_name="Nina"),
+], ids=["role", "reset", "rename"])
+async def test_an_account_erased_since_the_page_was_read_is_not_found(db_session, act):
+    user, profile = await make_portal_user(db_session, username="olivia")
+    await db_session.execute(
+        delete(UserProfile).where(UserProfile.id == profile.id).execution_options(synchronize_session=False)
+    )
+    await db_session.commit()
+
+    with pytest.raises(HTTPException) as refused:
+        await act(db_session, user, profile)
+    assert (refused.value.status_code, refused.value.detail) == (404, "profile_not_found")
 
 
 @needs_postgres
