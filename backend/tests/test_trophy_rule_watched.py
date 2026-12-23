@@ -155,6 +155,17 @@ def test_an_episode_watched_here_and_imported_as_well_is_one(key, count, fields,
     assert value_of(key, _here_and_imported(2 * count, imported_as, **fields)) == 1
 
 
+@pytest.mark.parametrize("undated", [False, True])
+def test_an_episode_nobody_numbered_is_one_too(undated):
+    """Neither here nor in the import, which may not date it either."""
+    plays = [
+        play._replace(started_at=None, local_start=None) if play.imported and undated
+        else play._replace(season_number=None, episode_number=None)
+        for play in _here_and_imported(5, "Test Title {n}")
+    ]
+    assert value_of("secret_4k", plays) == 5
+
+
 @pytest.mark.parametrize("key", ["binge_session", "secret_zapper"])
 def test_a_season_is_not_doubled_by_the_titles_of_another(key):
     """« Episode 1 » of each: the import of tonight tells of the one played tonight."""

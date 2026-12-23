@@ -308,6 +308,17 @@ async def test_the_king_stays_whatever_the_months_of_the_zone(db_session):
 
 
 @pytest.mark.asyncio
+async def test_alone_in_the_ranking_nobody_else_is_asked_for(db_session):
+    """Alice is in it herself, and no rival of her own."""
+    alice = await _alice_with_dawn(db_session)
+    await _activity(db_session, (alice, at(2026, 1, 5)))
+    for achievement_id in required_trophies(alone=True).intersection(trophies_of("dedication")) - {EARLY}:
+        await hold(db_session, alice, achievement_id, xp=0, unlocked_at=at(2026, 2, 3))
+    await hold(db_session, alice, "meta_master_dedication", xp=0)
+    assert _removed(await simulate_zone_correction(db_session)) == {EARLY: (1, 0), "meta_master_dedication": (0, 1)}
+
+
+@pytest.mark.asyncio
 async def test_a_saga_and_a_night_of_utc_only_are_taken_back(db_session):
     """Three films on a day of UTC, two days of Paris; and a night there alone."""
     await seed_achievements(db_session)

@@ -123,7 +123,7 @@ async def test_with_a_second_player_everything_else_is_asked_for(db_session, mis
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bob", ["never let in", "private", "switched off", "never seen", "shown"])
+@pytest.mark.parametrize("bob", ["never let in", "private", "switched off", "never seen", "given a trophy", "shown"])
 async def test_somebody_the_ranking_never_shows_gives_nobody_a_rank(db_session, bob):
     """Whoever watches on the media server gets an account, waiting for an admin, and the ones let in may
     never come: with no other player the monthly ranking makes no contest, and the hundred percent cannot
@@ -135,7 +135,9 @@ async def test_somebody_the_ranking_never_shows_gives_nobody_a_rank(db_session, 
     else:
         user, profile = await make_portal_user(db_session, username="bob", is_public=bob != "private")
         user.is_active = profile.account_active = bob != "switched off"
-    await _played(db_session, "alice", *([] if bob == "never seen" else ["bob"]))
+        if bob == "given a trophy":  # The ranking only adds up what somebody did.
+            db_session.add(XpLedger(user_id=user.id, action="achievement_unlocked", reference="ach:test", xp=20))
+    await _played(db_session, "alice", *([] if bob in {"never seen", "given a trophy"} else ["bob"]))
     await _hold(db_session, alice, ULTIMATE, *WITH_OTHERS, "meta_master_ranking")
     alone = bob != "shown"
     assert await load_required_trophies(db_session, alice.id) == required_trophies(alone)
