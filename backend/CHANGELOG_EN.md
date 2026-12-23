@@ -10,6 +10,10 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Action
+- Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
+- Portal — an administrator enters with their MediaKeeper password.
+
 ### Added
 - News — pin a news item, flagged in the list.
 - News — give a news item an image by pasting its address, with a preview.

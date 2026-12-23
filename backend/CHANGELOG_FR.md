@@ -10,6 +10,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Action
+- Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
+- Portail — un administrateur entre avec son mot de passe MediaKeeper.
+
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
 - Actualités — donner une image à une actualité en collant son adresse, avec aperçu.
