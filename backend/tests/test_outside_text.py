@@ -3,7 +3,11 @@ import pytest
 from sqlalchemy import String, func, select
 
 from models.base import OutsideText
-from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent, PlaybackSession
+from models.playback_stats import (
+    PlaybackCompletion,
+    PlaybackPauseEvent,
+    PlaybackSession,
+)
 from tests._watch_measurement_helpers import STEP, T0, emby_session, poll, rows
 
 PLAYS = (PlaybackSession, PlaybackPauseEvent, PlaybackCompletion)
