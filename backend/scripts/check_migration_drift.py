@@ -9,7 +9,8 @@ models, exiting non-zero on any table/column the migrations do not produce.
 
 Given a revision, the last one of the published version, it fills the database once
 there: an update meets rows, which an empty chain says nothing about. Whatever stops a
-migration or loses one of these rows fails the build too.
+migration, loses one of these rows or changes a value of theirs that ``ON_PURPOSE`` does
+not name fails the build too.
 
 Run by the CI ``migration-drift`` job, which provides a throwaway PostgreSQL
 service. It is deliberately NOT a pytest test: the suite builds its tables from
@@ -20,6 +21,7 @@ import asyncio
 import os
 import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -56,11 +58,12 @@ def _upgrade_filled(cfg: Config, async_url: str, published: str) -> list[str]:
     # Imported here: the tests are not in the image, unlike this folder.
     from tests._filled_database import fill, losses, snapshot
 
+    everything = partial(snapshot, every_column=True)
     command.upgrade(cfg, published)
     asyncio.run(_on_database(async_url, fill))
-    before = asyncio.run(_on_database(async_url, snapshot))
+    before = asyncio.run(_on_database(async_url, everything))
     command.upgrade(cfg, "head")
-    return losses(before, asyncio.run(_on_database(async_url, snapshot)))
+    return losses(before, asyncio.run(_on_database(async_url, everything)))
 
 
 def main(published: str | None = None) -> int:
@@ -77,7 +80,7 @@ def main(published: str | None = None) -> int:
         if lost := _upgrade_filled(cfg, async_url, published):
             print(f"[drift] FAIL - the update from {published} does not keep:", *lost, sep="\n    ")
             return 1
-        print(f"[drift] OK - a database filled at {published} keeps its rows.")
+        print(f"[drift] OK - a database filled at {published} keeps its rows and their values.")
     else:
         command.upgrade(cfg, "head")
 

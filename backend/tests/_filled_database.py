@@ -157,8 +157,8 @@ ROWS: dict[str, list[dict]] = {
         },
     ],
     "user_achievements": [
-        {"user_id": 101, "achievement_id": "requester_1", "progress": 1, "unlocked": True, "unlocked_at": ago(20)},
-        {"user_id": 104, "achievement_id": "requester_1"},  # Who asked for nothing yet.
+        {"id": 101, "user_id": 101, "achievement_id": "requester_1", "progress": 1, "unlocked": True, "unlocked_at": ago(20)},
+        {"id": 102, "user_id": 104, "achievement_id": "requester_1"},  # Who asked for nothing yet.
     ],
     "scheduler_tasks": [{"key": "essai", "label": "Essai", "interval_sec": 3600}],
     "request_quotas": [{"user_id": 101, "month": NOW.strftime("%Y-%m"), "used": 1, "max_allowed": 5, "updated_at": ago(1)}],
@@ -242,7 +242,20 @@ ROWS: dict[str, list[dict]] = {
 # Written by the server from its own code, and free to change with it.
 CATALOGUES = {"alembic_version", "achievements", "scheduler_tasks"}
 
-# What members wrote or earned: an update may not touch the values either.
+# What the migrations change on purpose in the rows above: the new value of each one, by its id.
+# An entry goes once a version that holds its migration is published.
+ON_PURPOSE = {
+    # 069: everyone starts at level 1.
+    "user_profiles.level": {"101": "1"},
+    # A name to choose again: it reads as an older choice (072), is a sign-in name nobody
+    # picked (076), or is worn by staff, by the one in service rather than the other (077).
+    "user_profiles.display_name_must_set": dict.fromkeys(("102", "103", "110", "112", "114"), "True"),
+    # 083: a trophy won before the bell told of them is no news.
+    "user_achievements.notified": {"101": "True"},
+}
+
+# What members wrote or earned, and a running server leaves alone: all the check of the image
+# compares. The replay of the migrations, where no server runs, compares every column.
 KEPT = {
     "users": ["username", "hashed_password", "is_active"],
     "user_profiles": ["user_id", "bio", "emby_user_id", "role", "deleted_at"],
@@ -283,25 +296,31 @@ def fill(connection: Connection) -> None:
             connection.execute(text(f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), (SELECT max(id) FROM {name}))"))
 
 
-def snapshot(connection: Connection) -> dict[str, dict[str, list[str]]]:
-    """The values to keep of every row, by table and by key."""
+def snapshot(connection: Connection, *, every_column: bool = False) -> dict[str, dict[str, dict[str, str]]]:
+    """The values to keep of every row, by table, key and column."""
     found = {}
     for name, table in _tables(connection).items():
-        kept = [table.c[column] for column in KEPT.get(name, []) if column in table.c]
-        rows = connection.execute(select(*table.primary_key.columns, *kept))
-        found[name] = {str(key): [str(value) for value in values] for key, *values in rows}
+        kept = [column.name for column in table.c if every_column or column.name in KEPT.get(name, [])]
+        rows = connection.execute(select(*table.primary_key.columns, *(table.c[column] for column in kept)))
+        found[name] = {str(key): dict(zip(kept, map(str, values), strict=True)) for key, *values in rows}
     return found
 
 
 def losses(before: dict, after: dict) -> list[str]:
-    """What an update should have kept: rows, and the values of ``KEPT``. New rows are fine."""
+    """What an update should have kept: rows, and their values but for ``ON_PURPOSE``. New rows
+    and new columns are fine."""
     found = []
     for name in sorted(before.keys() - CATALOGUES):
         rows = after.get(name, {})
         gone = [key for key in before[name] if key not in rows]
-        changed = [key for key, values in before[name].items() if key in rows and rows[key] != values]
         found += [f"{name}: {len(gone)} rows gone, {gone[:5]}"] if gone else []
-        found += [f"{name}: {len(changed)} rows changed, {changed[:5]}"] if changed else []
+        changed: dict[str, dict[str, str]] = {}
+        for key, values in before[name].items():
+            for column, value in values.items() if key in rows else ():
+                now = rows[key].get(column, "no such column any more")
+                if now not in (value, ON_PURPOSE.get(f"{name}.{column}", {}).get(key)):
+                    changed.setdefault(f"{name}.{column}", {})[key] = now
+        found += [f"{column}: {len(new)} rows changed, {dict(list(new.items())[:5])}" for column, new in changed.items()]
     return found
 
 
