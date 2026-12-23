@@ -102,7 +102,6 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
-- My profile — one figure that fails no longer takes the others down.
 - Genres — series count towards the profile's genres and the genre trophies.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.

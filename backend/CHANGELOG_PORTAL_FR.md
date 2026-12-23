@@ -104,7 +104,6 @@ utilisateurs.
 - Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
-- Mon profil — un calcul en échec n'entraîne plus les autres.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
