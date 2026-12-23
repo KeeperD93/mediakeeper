@@ -64,7 +64,8 @@ def generate_key_pair() -> tuple[str, str]:
     The public half is what a browser is handed to subscribe; the private half
     signs every send and never leaves the server.
     """
-    private = ec.generate_private_key(ec.SECP256R1())
+    # The curve Web Push imposes (RFC 8292).
+    private = ec.generate_private_key(ec.SECP256R1())  # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
     pem = private.private_bytes(
         Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()
     ).decode("ascii")
@@ -132,7 +133,8 @@ def encrypt_payload(plaintext: bytes, *, p256dh: str, auth: str) -> bytes:
             ua_public=ua_public,
             auth_secret=auth_secret,
             salt=secrets.token_bytes(16),
-            sender=ec.generate_private_key(ec.SECP256R1()),
+            # The curve Web Push imposes (RFC 8291).
+            sender=ec.generate_private_key(ec.SECP256R1()),  # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
         )
     except ValueError as exc:
         # from_encoded_point refuses a point that is not on the curve.

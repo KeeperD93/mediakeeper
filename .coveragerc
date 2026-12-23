@@ -1,0 +1,16 @@
+# Coverage of the server code, read from the repository root by `pytest --cov`.
+# coverage.py never looks in pytest.ini.
+[run]
+source = backend
+omit =
+    backend/tests/*
+    backend/alembic/*
+
+[report]
+# Added to the default exclusions, such as "pragma: no cover".
+exclude_also =
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    def __repr__
+show_missing = True
+precision = 1

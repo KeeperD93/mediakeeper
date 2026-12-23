@@ -1,0 +1,477 @@
+{
+  "backend/api/auth/_cookies.py": {
+    "reportArgumentType": 2
+  },
+  "backend/api/auth/_csrf.py": {
+    "reportArgumentType": 1
+  },
+  "backend/api/auth/login.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 6
+  },
+  "backend/api/core_routes.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/api/healthcheck.py": {
+    "reportArgumentType": 1,
+    "reportCallIssue": 1,
+    "reportGeneralTypeIssues": 2
+  },
+  "backend/api/media/_browse.py": {
+    "reportArgumentType": 2
+  },
+  "backend/api/media/_helpers.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/api/media/_metadata.py": {
+    "reportArgumentType": 5,
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/api/media/_rename.py": {
+    "reportArgumentType": 1
+  },
+  "backend/api/media/_tmdb.py": {
+    "reportArgumentType": 4
+  },
+  "backend/api/portal/_events_rooms.py": {
+    "reportReturnType": 1
+  },
+  "backend/api/portal/_events_seasonal.py": {
+    "reportReturnType": 2
+  },
+  "backend/api/portal/admin.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "backend/api/portal/admin_debug_watch_xp.py": {
+    "reportArgumentType": 1
+  },
+  "backend/api/portal/profile_settings.py": {
+    "reportOperatorIssue": 1
+  },
+  "backend/api/portal/top20.py": {
+    "reportIndexIssue": 1,
+    "reportOperatorIssue": 1
+  },
+  "backend/api/portal_admin_requests.py": {
+    "reportAttributeAccessIssue": 1
+  },
+  "backend/api/scheduler.py": {
+    "reportCallIssue": 1
+  },
+  "backend/api/subtitles/_batch.py": {
+    "reportArgumentType": 1
+  },
+  "backend/api/subtitles/_discovery.py": {
+    "reportArgumentType": 1
+  },
+  "backend/core/database.py": {
+    "reportArgumentType": 2,
+    "reportCallIssue": 1
+  },
+  "backend/core/logging_config.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "backend/core/safe_http.py": {
+    "reportArgumentType": 2,
+    "reportIncompatibleMethodOverride": 1
+  },
+  "backend/core/security.py": {
+    "reportOperatorIssue": 1
+  },
+  "backend/core/ttl_cache.py": {
+    "reportAttributeAccessIssue": 1
+  },
+  "backend/core/url_safety.py": {
+    "reportArgumentType": 1
+  },
+  "backend/main.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/background_tasks.py": {
+    "reportAttributeAccessIssue": 3
+  },
+  "backend/services/backup/directory.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/backup/restore.py": {
+    "reportArgumentType": 1,
+    "reportCallIssue": 1
+  },
+  "backend/services/duplicates.py": {
+    "reportArgumentType": 3,
+    "reportOptionalMemberAccess": 2,
+    "reportReturnType": 2
+  },
+  "backend/services/emby/images.py": {
+    "reportReturnType": 2
+  },
+  "backend/services/feedback.py": {
+    "reportOptionalMemberAccess": 14
+  },
+  "backend/services/heartbeat.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/instance_time.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/logs/_rotation.py": {
+    "reportOperatorIssue": 1,
+    "reportOptionalMemberAccess": 3
+  },
+  "backend/services/opensubtitles/_matroska.py": {
+    "reportPossiblyUnboundVariable": 1
+  },
+  "backend/services/opensubtitles/remove.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/opensubtitles/scan.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/opensubtitles/search.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/_gdpr_export.py": {
+    "reportCallIssue": 1
+  },
+  "backend/services/portal/_leaderboard_helpers.py": {
+    "reportReturnType": 1
+  },
+  "backend/services/portal/_summary_texts.py": {
+    "reportAssignmentType": 1
+  },
+  "backend/services/portal/account_notifications.py": {
+    "reportArgumentType": 3,
+    "reportCallIssue": 1,
+    "reportOptionalMemberAccess": 3,
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/achievements.py": {
+    "reportArgumentType": 1,
+    "reportAssignmentType": 1
+  },
+  "backend/services/portal/achievements_checks_local_time.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/achievements_checks_secrets_a.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/achievements_local_time.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/achievements_profile.py": {
+    "reportCallIssue": 2
+  },
+  "backend/services/portal/achievements_seasonal.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/achievements_validation.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/admin_settings.py": {
+    "reportArgumentType": 4,
+    "reportOperatorIssue": 2
+  },
+  "backend/services/portal/admin_users.py": {
+    "reportAssignmentType": 1,
+    "reportAttributeAccessIssue": 2
+  },
+  "backend/services/portal/admin_users_actions.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/admin_users_emby.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "backend/services/portal/admin_users_expiration.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/admin_users_feed.py": {
+    "reportCallIssue": 2
+  },
+  "backend/services/portal/adult_marks.py": {
+    "reportArgumentType": 1,
+    "reportReturnType": 1
+  },
+  "backend/services/portal/chat.py": {
+    "reportArgumentType": 1,
+    "reportCallIssue": 1
+  },
+  "backend/services/portal/chat_mentions.py": {
+    "reportGeneralTypeIssues": 1
+  },
+  "backend/services/portal/daily_digest.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/portal/daily_digest_account.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/daily_digest_for_you.py": {
+    "reportAssignmentType": 1
+  },
+  "backend/services/portal/daily_digest_sources.py": {
+    "reportOperatorIssue": 1,
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/emby_index/_sync.py": {
+    "reportArgumentType": 2,
+    "reportAttributeAccessIssue": 1
+  },
+  "backend/services/portal/lists_query.py": {
+    "reportArgumentType": 1,
+    "reportAssignmentType": 1,
+    "reportGeneralTypeIssues": 1,
+    "reportOptionalMemberAccess": 1,
+    "reportOptionalSubscript": 1
+  },
+  "backend/services/portal/media_title_localize.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/mk_events_chat.py": {
+    "reportCallIssue": 2
+  },
+  "backend/services/portal/mk_events_marathon.py": {
+    "reportCallIssue": 1
+  },
+  "backend/services/portal/mk_events_presence.py": {
+    "reportReturnType": 1
+  },
+  "backend/services/portal/mk_events_room.py": {
+    "reportOptionalMemberAccess": 7,
+    "reportOptionalOperand": 2
+  },
+  "backend/services/portal/mk_events_utils.py": {
+    "reportOperatorIssue": 1,
+    "reportOptionalOperand": 2
+  },
+  "backend/services/portal/monthly_ranking.py": {
+    "reportArgumentType": 2,
+    "reportOptionalMemberAccess": 2,
+    "reportReturnType": 1
+  },
+  "backend/services/portal/news.py": {
+    "reportArgumentType": 1,
+    "reportOperatorIssue": 1,
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/notification_prefs.py": {
+    "reportArgumentType": 3,
+    "reportCallIssue": 2
+  },
+  "backend/services/portal/notification_summary.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 1,
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/notification_timing.py": {
+    "reportArgumentType": 2,
+    "reportOptionalMemberAccess": 4
+  },
+  "backend/services/portal/personal_utils.py": {
+    "reportOperatorIssue": 1
+  },
+  "backend/services/portal/playback_algorithms.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/portal/playback_king.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/portal/profile_serializers.py": {
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/profile_stats_next.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/profile_stats_playback.py": {
+    "reportOptionalMemberAccess": 1,
+    "reportReturnType": 1
+  },
+  "backend/services/portal/profile_stats_ranking.py": {
+    "reportArgumentType": 7,
+    "reportCallIssue": 1
+  },
+  "backend/services/portal/progress_notifications.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/portal/push/_audience.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/push/_crypto.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/push/_dispatch.py": {
+    "reportArgumentType": 4
+  },
+  "backend/services/portal/push/_messages.py": {
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/push/_secret_titles.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/push/_windows.py": {
+    "reportArgumentType": 2,
+    "reportOptionalOperand": 2
+  },
+  "backend/services/portal/quota_auto.py": {
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/requests.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/requests_batch_status.py": {
+    "reportCallIssue": 1
+  },
+  "backend/services/portal/requests_fulfill.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/runtime_cache.py": {
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/streak_pauses.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/tickets.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/title_viewers.py": {
+    "reportArgumentType": 3,
+    "reportOperatorIssue": 1,
+    "reportPossiblyUnboundVariable": 1,
+    "reportReturnType": 1
+  },
+  "backend/services/portal/watch_days.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 2,
+    "reportOptionalOperand": 1
+  },
+  "backend/services/portal/watch_xp_recalc/_context.py": {
+    "reportArgumentType": 2
+  },
+  "backend/services/portal/watch_xp_recalc/_months.py": {
+    "reportArgumentType": 2,
+    "reportOperatorIssue": 1
+  },
+  "backend/services/portal/watch_xp_recalc/_plan.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/watch_xp_recalc/_run.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/portal/watch_xp_recalc/_summary.py": {
+    "reportArgumentType": 3
+  },
+  "backend/services/portal/watch_xp_recalc/_targets.py": {
+    "reportArgumentType": 7
+  },
+  "backend/services/portal/xp/_watch.py": {
+    "reportArgumentType": 4
+  },
+  "backend/services/portal/xp_boost.py": {
+    "reportOptionalMemberAccess": 1,
+    "reportReturnType": 3
+  },
+  "backend/services/portal/zone_correction/_context.py": {
+    "reportArgumentType": 8,
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/portal/zone_correction/_judge.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/portal/zone_correction/_run.py": {
+    "reportOptionalMemberAccess": 4
+  },
+  "backend/services/scheduler/_scheduler.py": {
+    "reportOperatorIssue": 1
+  },
+  "backend/services/security.py": {
+    "reportArgumentType": 1
+  },
+  "backend/services/security_admin.py": {
+    "reportReturnType": 1
+  },
+  "backend/services/settings/_kv.py": {
+    "reportCallIssue": 1
+  },
+  "backend/services/stats_aggregator/activity.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/stats_aggregator/charts.py": {
+    "reportOptionalMemberAccess": 5
+  },
+  "backend/services/stats_aggregator/episode_genres.py": {
+    "reportArgumentType": 4
+  },
+  "backend/services/stats_aggregator/libraries/_query.py": {
+    "reportCallIssue": 2
+  },
+  "backend/services/stats_aggregator/libraries/_repair.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 3
+  },
+  "backend/services/stats_aggregator/profile.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/stats_aggregator/records.py": {
+    "reportArgumentType": 3,
+    "reportOptionalMemberAccess": 3
+  },
+  "backend/services/stats_aggregator/recreated/_repair.py": {
+    "reportReturnType": 1
+  },
+  "backend/services/stats_aggregator/users_admin.py": {
+    "reportAttributeAccessIssue": 4
+  },
+  "backend/services/stats_collector/_held_hours.py": {
+    "reportArgumentType": 5,
+    "reportCallIssue": 3,
+    "reportReturnType": 1
+  },
+  "backend/services/stats_collector/_measure.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/stats_collector/_pauses.py": {
+    "reportOperatorIssue": 1
+  },
+  "backend/services/stats_collector/_player_reports.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/stats_collector/_resume_zones.py": {
+    "reportArgumentType": 1,
+    "reportOptionalOperand": 1
+  },
+  "backend/services/stats_collector/collect.py": {
+    "reportArgumentType": 4,
+    "reportOptionalMemberAccess": 16
+  },
+  "backend/services/stats_import/_activity.py": {
+    "reportReturnType": 1
+  },
+  "backend/services/subtitle_audit.py": {
+    "reportArgumentType": 2,
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/subtitle_tools/desync.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "backend/services/subtitle_tools/encoding.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/subtitle_tools/shift.py": {
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/title_evidence.py": {
+    "reportArgumentType": 3
+  },
+  "backend/services/update_check.py": {
+    "reportOperatorIssue": 1,
+    "reportReturnType": 1
+  },
+  "backend/services/watch_hours.py": {
+    "reportOperatorIssue": 1,
+    "reportOptionalMemberAccess": 2
+  },
+  "backend/services/watchlist_scanner/_localize.py": {
+    "reportArgumentType": 2
+  }
+}

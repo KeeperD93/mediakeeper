@@ -3,13 +3,7 @@ name: Frontend — lint, typecheck, test, build
 on:
   push:
     branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
   pull_request:
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
 
 permissions:
   contents: read
@@ -20,8 +14,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skips the jobs a pull request does not need: see backend.yml.
+  changes:
+    name: Files changed (frontend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit GitHub builds for a pull request, and its parents.
+          fetch-depth: 2
+
+      - name: Compare with the target branch
+        id: compare
+        run: >-
+          sh .github/scripts/skip-unless-changed.sh
+          .github/workflows/frontend.yml frontend
+
   checks:
     name: Lint + typecheck + tests + build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:

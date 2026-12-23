@@ -10,6 +10,8 @@
   "scripts": {
     "check": "node scripts/check-integrity.mjs && vite build",
     "i18n:check": "node scripts/check-i18n.mjs",
+    "api:check": "node scripts/check-api-routes.mjs",
+    "sizes:check": "node scripts/check-file-sizes.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -24,34 +26,37 @@
     "stylelint": "stylelint \"src/**/*.{css,vue}\"",
     "stylelint:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
     "typecheck": "vue-tsc --noEmit",
-    "types:api": "node scripts/generate-api-types.mjs",
-    "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed",
+    "test:e2e": "playwright test --project=chromium-*",
+    "test:e2e:headed": "playwright test --project=chromium-* --headed",
+    "test:e2e:engines": "playwright test --project=webkit-mobile --project=firefox-desktop",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
   "lint-staged": {
     "*.{js,ts,vue}": [
       "eslint --fix",
-      "prettier --write"
+      "prettier --write",
+      "node scripts/check-file-sizes.mjs"
     ],
     "*.{css,vue}": [
-      "stylelint --fix"
+      "stylelint --fix",
+      "node scripts/check-file-sizes.mjs"
+    ],
+    "*.{cjs,mjs}": [
+      "node scripts/check-file-sizes.mjs"
     ],
     "*.{json,md}": [
       "prettier --write"
     ],
     "../backend/**/*.py": [
-      "python ../backend/scripts/ruff_baseline.py"
+      "python ../backend/scripts/ruff_baseline.py",
+      "node scripts/check-file-sizes.mjs"
     ]
   },
   "overrides": {
     "fast-uri": "^3.1.9",
     "uuid": "^14.0.0",
     "esbuild": "^0.28.1",
-    "@redocly/openapi-core": {
-      "js-yaml": "^4.3.2"
-    },
     "cosmiconfig": {
       "js-yaml": "^4.3.2"
     },
@@ -105,7 +110,6 @@
     "jsdom": "^30.1.3",
     "lighthouse": "^13.8.0",
     "lint-staged": "^17.7.0",
-    "openapi-typescript": "^7.13.0",
     "playwright": "^1.64.0",
     "postcss": "^8.5.34",
     "postcss-html": "^2.0.1",

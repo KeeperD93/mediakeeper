@@ -99,7 +99,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 
 ### Frontend
 
-- **i18n** — every user-facing string goes through `$t('key')` / `t('key')`. Never hardcode French or English text in templates or scripts. Add the key to **both** `frontend/src/locales/fr.json` and `frontend/src/locales/en.json` (FR is the source, EN is the mirror).
+- **i18n** — every user-facing string goes through `$t('key')` / `t('key')`. Never hardcode French or English text in templates or scripts. Add the key to **both** `frontend/src/locales/fr.json` and `frontend/src/locales/en.json` (FR is the source, EN is the mirror). `npm run i18n:check`, also run by CI, fails when the code asks for a key that neither file holds.
 - **Mobile-first** — default styles target the smallest viewport; widen via `@media (min-width: ...)`. Only use the project breakpoints from `frontend/src/styles/breakpoints.css`. Touch targets ≥ 44 × 44 px on mobile. `:hover` effects must be wrapped in `@media (hover: hover) { … }`.
 - **Overflow safety** — page roots use `overflow-x: clip` (not `hidden`) so a wide descendant cannot trigger mobile auto-zoom-out and the document keeps scrolling vertically.
 - **Design tokens** — never hardcode a colour, radius, font size, shadow or spacing if a token exists. Prefer the project token (e.g. `var(--accent-500)`, `var(--radius-btn)`) over a literal value.
@@ -107,7 +107,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 - **Four-layer pattern** — split work between:
   - **Component** (Vue SFC) — presentation, props, events, scoped style
   - **Composable** (`use*.js`) — reusable logic + shared state
-  - **`useApi`** — the only HTTP boundary (handles JWT refresh, CSRF, 401 redirect). Never call `fetch()` directly from a component.
+  - **`useApi`** — the only HTTP boundary (handles JWT refresh, CSRF, 401 redirect). Never call `fetch()` directly from a component. `npm run api:check`, also run by CI, fails when an address or its method does not exist on the server; it needs the backend dependencies in the environment that `python` points to.
   - **Constants** (`frontend/src/constants/*.js`) — every shared string (status, slug, event name)
 - **Vue scoped CSS** — when extracting styles from a component into `assets/styles/...`, prefix every selector with the component's root class (e.g. `.pt-help-…`) to simulate scoping. Tokens-only values.
 - **Icons** — single source `lucide-vue-next`; no inline `<svg>` or hand-drawn `<path>` for an icon already exposed by Lucide.
@@ -122,7 +122,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 
 ### Cross-cutting
 
-- **File size** — every applicative file (Vue, JS/TS, Python, CSS, tests included) targets **300 lines or less** as the soft limit. A file may legitimately reach **up to 400 lines** when it covers a tightly coupled widget or test scenario that cannot be split cleanly — flag the exception explicitly in the PR description. **500 lines is the hard ceiling**: beyond that, the file must be split before adding any new feature.
+- **File size** — every applicative file (Vue, JS/TS, Python, CSS, tests included) targets **300 lines or less** as the soft limit. A file may legitimately reach **up to 400 lines** when it covers a tightly coupled widget or test scenario that cannot be split cleanly — flag the exception explicitly in the PR description. **500 lines is the hard ceiling**, checked by the commit hook and CI; migrations are the only exception. The files that were already longer are listed with their size in `file-size-baseline.json`: they may shrink, never grow. After splitting one, run `npm run sizes:check -- --update` from `frontend/` and commit the baseline.
 - **Code language** — comments, docstrings, log messages, identifiers are written in English. The `*.fr.json` locales and the `CHANGELOG_FR.md` files are the only French-by-design surfaces.
 - **Dates / timezones** — store UTC with timezone, transmit ISO 8601, format on the frontend with `Intl.DateTimeFormat` and the user locale. Never hardcode a timezone or `'fr-FR'`.
 
@@ -157,9 +157,11 @@ For the backend, from the repository root:
 ```sh
 pip install -r backend/requirements-dev.txt
 python backend/scripts/ruff_baseline.py   # ruff, against the frozen issues
+python backend/scripts/type_baseline.py   # types, against the frozen errors
+bandit -r backend -ll -ii --exclude backend/tests   # security, nothing tolerated
 ```
 
-Issues that predate these checks are counted in `ruff-baseline.json` and tolerated; the commit hook and CI fail as soon as a file's count for a rule goes up. After fixing old issues, or moving or splitting a file, run the script with `--update` and commit the updated baseline. To sort the imports of a file: `python -m ruff check --fix --select I <file>`.
+Issues that predate these checks are counted in `ruff-baseline.json` and `type-baseline.json`, and tolerated; CI, and the commit hook for ruff, fail as soon as a file's count for a rule goes up. After fixing old issues, or moving or splitting a file, run the script with `--update` and commit the updated baseline. Type errors depend on the versions of the libraries: install the pinned ones first. To sort the imports of a file: `python -m ruff check --fix --select I <file>`.
 
 Once Husky hooks are active (see _Initial setup_), `git commit` triggers `lint-staged` automatically on staged files. Committing Python files needs the development dependencies above, in the environment that `python` points to.
 
@@ -172,12 +174,16 @@ npm run test:unit               # single pass
 npm run test:unit:watch         # watch mode
 npm run test:coverage           # + coverage report
 
+# End-to-end tests, the API being mocked (first: npx playwright install)
+npm run test:e2e                # whole suite, on Chromium
+npm run test:e2e:engines        # main journeys, on the engines of Safari and Firefox
+
 # Backend tests
 cd backend
 pytest                          # full suite
 pytest -n auto                  # full suite, in parallel (much faster)
-pytest --cov                    # + coverage
 pytest tests/test_auth_login.py -v   # specific file
+cd .. && pytest --cov           # + coverage, from the repository root
 ```
 
 **Every new API endpoint must have at least one test.**
@@ -233,7 +239,7 @@ In the PR description:
 - **Screenshots** if UI changes
 - **Breaking changes** if any
 
-CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `commitlint.yml`, `security.yml`). Every PR must pass before review.
+CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
 
 ---
 
