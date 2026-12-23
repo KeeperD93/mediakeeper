@@ -5,10 +5,12 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import load_erased_identities
 
 from ._activity import _import_playback_activity
+from ._already_here import PlaysHere
 from ._blocks import _extract_blocks
 from ._enrich import _enrich_usernames, _migrate_library_names
 from ._libraries import _build_item_to_library, _import_libraries
@@ -22,7 +24,8 @@ async def import_jellystats_backup(db: AsyncSession, data: dict) -> dict:
     Importe un backup Jellystats JSON in les tables Mediakeeper.
     - jf_playback_activity → playback_sessions
     - jf_libraries → library_cache
-    Ignore duplicates (based on session_key = Jellystats Id).
+    Leaves out what is here already: the entries of an earlier import, by their id, and the
+    plays MediaKeeper has from its own measure or from the other list (``PlaysHere``).
     """
     report = {
         "playback_imported": 0,
@@ -43,13 +46,14 @@ async def import_jellystats_backup(db: AsyncSession, data: dict) -> dict:
 
     existing_keys_res = await db.execute(select(PlaybackSession.session_key))
     existing_keys = {r[0] for r in existing_keys_res.all()}
+    here = await PlaysHere.load(db)
     erased = await load_erased_identities(db)
 
     jf_activity = _extract_blocks(data, "jf_playback_activity")
-    await _import_playback_activity(db, jf_activity, existing_keys, erased, item_to_library, report, now)
+    await _import_playback_activity(db, jf_activity, existing_keys, here, erased, item_to_library, report, now)
 
     jf_plugin = _extract_blocks(data, "jf_playback_reporting_plugin_data")
-    await _import_plugin_reporting(db, jf_plugin, existing_keys, erased, item_to_library, report, now)
+    await _import_plugin_reporting(db, jf_plugin, existing_keys, here, erased, item_to_library, report, now)
 
     jf_users = _extract_blocks(data, "jf_users")
     await _enrich_usernames(db, jf_users, erased)
@@ -66,26 +70,17 @@ async def purge_jellystats_import(db: AsyncSession) -> dict:
     Identified by session_key starting with 'js_' or 'jsplugin_'.
     Does NOT touch the data collected natively by Mediakeeper.
     """
-    count_js = await db.execute(
-        select(func.count(PlaybackSession.id)).where(
-            PlaybackSession.session_key.like("js_%")
-        )
+    # Escaped: in a LIKE, the "_" of "js_" would stand for the "p" of "jsplugin_" too.
+    from_activity, from_plugin = (
+        PlaybackSession.session_key.startswith(prefix, autoescape=True) for prefix in IMPORTED_SESSION_KEY_PREFIXES
     )
-    count_plugin = await db.execute(
-        select(func.count(PlaybackSession.id)).where(
-            PlaybackSession.session_key.like("jsplugin_%")
-        )
-    )
+    count_js = await db.execute(select(func.count(PlaybackSession.id)).where(from_activity))
+    count_plugin = await db.execute(select(func.count(PlaybackSession.id)).where(from_plugin))
     total_js = count_js.scalar() or 0
     total_plugin = count_plugin.scalar() or 0
 
     await db.execute(
-        delete(PlaybackSession).where(
-            or_(
-                PlaybackSession.session_key.like("js_%"),
-                PlaybackSession.session_key.like("jsplugin_%"),
-            )
-        )
+        delete(PlaybackSession).where(or_(from_activity, from_plugin))
     )
 
     # library_cache is untouched: it is refreshed by the periodic task.

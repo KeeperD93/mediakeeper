@@ -10,6 +10,7 @@ from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
 
 from ._activity import _parse_date
+from ._already_here import PlaysHere
 
 logger = logging.getLogger("mediakeeper.stats.import")
 
@@ -41,6 +42,7 @@ async def _import_plugin_reporting(
     db: AsyncSession,
     jf_plugin: list,
     existing_keys: set[str],
+    here: PlaysHere,
     erased: frozenset[str],
     item_to_library: dict,
     report: dict,
@@ -118,6 +120,10 @@ async def _import_plugin_reporting(
                 is_active=False,
                 **history_measure(session_key, item_type, started_at, duration_sec),
             )
+            if here.hold(row, duration_sec):
+                report["plugin_skipped"] += 1
+                continue
+            here.add(row)
             batch.append(row)
             existing_keys.add(session_key)
             report["plugin_imported"] += 1

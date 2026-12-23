@@ -49,6 +49,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 
 ### Fixed
+- Statistiques — importer un historique n'ajoute plus une lecture déjà présente (ancien import : le purger, puis réimporter).
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.
