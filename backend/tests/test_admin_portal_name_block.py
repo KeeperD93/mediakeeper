@@ -90,6 +90,19 @@ async def test_a_name_they_sign_in_with_is_theirs_too(client, admin_user, db_ses
     assert await _enters(client) == (401, "login_blocked")
 
 
+async def test_blocked_everywhere_under_that_name_they_keep_the_dashboard_alone(client, admin_user, db_session, alice):
+    """Typed by the name of the account, their password still opens it."""
+    db_session.add(AccountSignIn(user_id=alice.id, name="alice-there", device="Test Browser", first_seen_at=datetime.now(UTC)))
+    await db_session.commit()
+    await _blocks(db_session, admin_user, username="alice-there", scope="all")
+    client.cookies.delete("mk_token")
+
+    assert (await sign_in(client, "alice", ADMIN_PASSWORD)).status_code == 200
+
+    assert client.cookies.keys() & {"mk_token", "rq_token"} == {"mk_token"}
+    assert await _enters(client) == (401, "login_blocked")
+
+
 async def test_the_names_of_others_cost_nothing(client, admin_user, db_session, alice):
     """Blocks have no end by default, they add up. Who owns a name is read from every account."""
     asked, engine = [], db_session.bind.sync_engine

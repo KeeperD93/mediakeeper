@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 import main
+from api.auth import _media_server
 from api.auth._media_server import SIGN_INS_AT_ONCE
 from core import app_startup, http_client
 from core.database import get_db
@@ -124,6 +125,29 @@ async def test_twenty_sign_ins_waiting_for_the_media_server_hold_nobody_back(sit
 
     assert (page.status_code, asked_at_once) == (200, SIGN_INS_AT_ONCE)
     assert (asked, ended) == (20, [503] * 20)
+
+
+async def test_a_turn_lasts_until_the_refusal_is_counted(site, monkeypatch):
+    """Given back sooner, it would have the next of a burst judged ahead of the block."""
+    seen, count = [], _media_server._count_refused_try
+
+    async def refuses(*_args, **_kwargs):
+        seen.append("judged")
+        return httpx.Response(401)
+
+    async def takes_its_time(*args, **kwargs):
+        await asyncio.sleep(0.1)  # Enough for the other to be judged, were it their turn.
+        await count(*args, **kwargs)
+        seen.append("counted")
+
+    monkeypatch.setattr(_media_server, "_turns", asyncio.Semaphore(1))
+    monkeypatch.setattr(_media_server, "_count_refused_try", takes_its_time)
+    monkeypatch.setattr(http_client, "_internal_client", SimpleNamespace(post=refuses))
+    async with asyncio.timeout(20), device_at(1) as one, device_at(2) as other:
+        answers = await asyncio.gather(sign_in(one, "member-1"), sign_in(other, "member-2"))
+
+    assert [answer.status_code for answer in answers] == [401, 401]
+    assert seen == ["judged", "counted"] * 2
 
 
 async def test_the_address_of_the_media_server_is_read_without_asking_it(client, db_session, admin_user, monkeypatch):
