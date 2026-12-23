@@ -198,7 +198,7 @@ git show v1.2.3:docker-compose.prod.yml > published.yml   # la dernière version
 python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
 ```
 
-Les données fictives sont dans `backend/tests/_filled_database.py` : une nouvelle table y demande une ligne, sinon un test échoue. Les migrations seules s'y essaient en quelques secondes, sur une base PostgreSQL vide désignée par `DATABASE_URL` : `python backend/scripts/check_migration_drift.py 068`, avec le numéro de la dernière migration publiée.
+Les données fictives sont dans `backend/tests/_filled_database.py` : une nouvelle table y demande une ligne, sinon un test échoue. Les migrations seules s'y essaient en quelques secondes, sur une base PostgreSQL vide désignée par `DATABASE_URL` : `python backend/scripts/check_migration_drift.py 068`, avec le numéro de la dernière migration publiée. Chaque valeur de ces lignes doit s'y retrouver : une migration qui en change une exprès le dit dans `ON_PURPOSE`, sous les données.
 
 ### 5. Commit
 
@@ -287,6 +287,8 @@ uv pip compile --universal --python-version 3.14 --generate-hashes --output-file
 uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
 ```
 
+Ces commandes gardent les versions déjà verrouillées. Pour faire monter une dépendance indirecte, par exemple une qui a une faille connue, ajoutez `--upgrade-package <nom>` aux deux.
+
 Reconstruisez le conteneur, ou lancez `pip install -r requirements-dev.txt`.
 
 Avant d'ajouter une dépendance :
@@ -322,8 +324,8 @@ Les releases sont taggées depuis `main` en CLI ; seul le mainteneur les déclen
    - `PORTAL_VERSION` dans [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` dans [`frontend/package.json`](frontend/package.json)
 2. Une fois cette PR mergée, le mainteneur crée un tag `v*` signé en local et pousse uniquement ce tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
-3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) construit une image pour `linux/amd64` et une pour `linux/arm64`, leur fait passer les contrôles de `image.yml` et les analyse. Il publie ensuite ces images-là sur GHCR, sans les reconstruire, et crée la GitHub Release correspondante avec un body extrait des changelogs EN. Rien n'est mis en ligne si un contrôle échoue, ou si une faille critique ou haute a un correctif.
-4. Chaque semaine, `image-scan.yml` analyse de nouveau l'image publiée. Une faille qui a désormais un correctif ouvre une alerte dans **Security → Code scanning** : reconstruire avec des images de base à jour, et publier.
+3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) construit une image pour `linux/amd64` et une pour `linux/arm64`, leur fait passer les contrôles de `image.yml` et les analyse. Il publie ensuite ces images-là sur GHCR, sans les reconstruire, et crée la GitHub Release correspondante avec un body extrait des changelogs EN. Rien n'est mis en ligne si un contrôle échoue, si une faille critique ou haute a un correctif, ou si l'analyse n'a pas pu se faire. Après une correction du workflow, il peut être lancé à la main depuis `main`, avec le numéro de la version : il construit le tag, et refuse une version déjà publiée.
+4. Une image déjà en ligne peut être analysée de nouveau à tout moment, à la main (`image-scan.yml`). Une faille qui a désormais un correctif ouvre une alerte dans **Security → Code scanning** : reconstruire avec des images de base à jour, et publier.
 
 ### Canaux et tags GHCR
 

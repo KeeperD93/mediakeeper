@@ -1,7 +1,11 @@
 """The rows an update is tried on cover every table, and what an update loses is seen."""
 import copy
 import logging
+import os
+import subprocess
+import sys
 from functools import partial
+from pathlib import Path
 
 from sqlalchemy import text
 
@@ -9,6 +13,17 @@ from models.base import Base
 from models.portal.social import VALID_PRIVACY
 from services.portal.achievements import check_all_achievements, seed_achievements
 from tests._filled_database import ON_PURPOSE, ROWS, fill, losses, snapshot
+
+
+def test_the_replay_asks_nobody_for_a_signing_key():
+    """The guide only names ``DATABASE_URL``, and the models read a key as they load."""
+    env = {name: value for name, value in os.environ.items() if name != "JWT_SECRET_KEY"}
+    load = "import runpy; runpy.run_path('scripts/check_migration_drift.py'); import core.security"
+    result = subprocess.run(
+        [sys.executable, "-c", load], cwd=Path(__file__).resolve().parents[1], env=env,
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 async def test_every_table_gets_rows(db_session):

@@ -198,7 +198,7 @@ git show v1.2.3:docker-compose.prod.yml > published.yml   # the last published v
 python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
 ```
 
-The made-up data is in `backend/tests/_filled_database.py`: a new table needs a row there, or a test fails. The migrations alone are tried on it in a few seconds, on an empty PostgreSQL database named by `DATABASE_URL`: `python backend/scripts/check_migration_drift.py 068`, with the number of the last published migration.
+The made-up data is in `backend/tests/_filled_database.py`: a new table needs a row there, or a test fails. The migrations alone are tried on it in a few seconds, on an empty PostgreSQL database named by `DATABASE_URL`: `python backend/scripts/check_migration_drift.py 068`, with the number of the last published migration. Every value of these rows must come through: a migration that changes one on purpose says so in `ON_PURPOSE`, below them.
 
 ### 5. Commit
 
@@ -287,6 +287,8 @@ uv pip compile --universal --python-version 3.14 --generate-hashes --output-file
 uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
 ```
 
+These commands keep the versions already locked. To move an indirect dependency, one with a known vulnerability for instance, add `--upgrade-package <name>` to both.
+
 Rebuild the container, or `pip install -r requirements-dev.txt`.
 
 Before adding any dependency:
@@ -322,8 +324,8 @@ Releases are tagged from `main` via the CLI; the maintainer is the only person w
    - `PORTAL_VERSION` in [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` in [`frontend/package.json`](frontend/package.json)
 2. Once that PR is merged, the maintainer creates a signed `v*` tag locally and pushes only that tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
-3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds an image for `linux/amd64` and one for `linux/arm64`, runs the checks of `image.yml` on both and scans them. It then publishes those very images to GHCR, without building them again, and creates the matching GitHub Release with a body extracted from the EN changelogs. Nothing goes online if a check fails, or if a critical or high vulnerability has a fix.
-4. Every week, `image-scan.yml` scans the published image again. A vulnerability that now has a fix opens an alert under **Security → Code scanning**: rebuild with up-to-date base images, and release.
+3. The [`.github/workflows/release.yml`](.github/workflows/release.yml) workflow builds an image for `linux/amd64` and one for `linux/arm64`, runs the checks of `image.yml` on both and scans them. It then publishes those very images to GHCR, without building them again, and creates the matching GitHub Release with a body extracted from the EN changelogs. Nothing goes online if a check fails, if a critical or high vulnerability has a fix, or if the scan could not run. After a fix to the workflow, it can be run by hand from `main` with the number of the version: it builds the tag, and refuses a version that is already published.
+4. An image already online can be scanned again at any time, by hand (`image-scan.yml`). A vulnerability that now has a fix opens an alert under **Security → Code scanning**: rebuild with up-to-date base images, and release.
 
 ### Channels and GHCR tags
 

@@ -4,8 +4,9 @@
 #
 # To change before the first version that has pre-releases after a stable one (1.1.0, once
 # 1.0.0 is out): the people on ":latest" then jump from stable to stable, and this still gives
-# the last pre-release. Image.yml and backend.yml will have to try the update from the last
-# stable version too (gh release list --exclude-pre-releases), and image-scan.yml to scan it.
+# the last pre-release. The update will have to be tried from the last stable version too
+# (gh release list --exclude-pre-releases), in image.yml and backend.yml, and that version
+# scanned by image-scan.yml.
 
 tag="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')" || exit 1
 if [ -z "$tag" ]; then

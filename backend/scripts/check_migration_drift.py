@@ -19,6 +19,7 @@ anyway.
 """
 import asyncio
 import os
+import secrets
 import sys
 from collections.abc import Callable
 from functools import partial
@@ -28,6 +29,8 @@ from typing import Any
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 os.chdir(BACKEND_ROOT)
+# Asked for by core/security, which the models import: it signs nothing here.
+os.environ.setdefault("JWT_SECRET_KEY", secrets.token_hex(32))
 
 from alembic import command  # noqa: E402
 from alembic.autogenerate import compare_metadata  # noqa: E402
