@@ -7,6 +7,7 @@ import pytest
 
 from services.portal.trophy_rules import Play
 from services.portal.trophy_rules._player import Title
+from services.watch_hours import spread_over_hours
 from tests._trophy_rule_helpers import a_play, dropped, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -110,34 +111,50 @@ def test_butterfly_counts_the_genres_of_a_day():
     assert _values("secret_butterfly", [a_play(_at(2026, 1, 15, 12), genres=" , ,Action")]) == (0, 0)
 
 
+def _watched(moment: datetime, seconds: int) -> Play:
+    """That long without a pause."""
+    return a_play(moment, counted_seconds=seconds, watched_by_hour=spread_over_hours(moment, seconds))
+
+
 def test_sunday_adds_up_the_seconds_of_a_local_sunday():
     six_hours = 6 * 3600
-    # Saturday 23:30 UTC is Sunday 00:30 in Paris, Sunday 23:30 UTC is Monday.
-    assert _values("secret_sunday", [a_play(_at(2026, 1, 17, 23, 30), counted_seconds=six_hours)]) == (0, 1)
-    assert _values("secret_sunday", [a_play(_at(2026, 1, 18, 23, 30), counted_seconds=six_hours)]) == (1, 0)
-    assert _values("secret_sunday", [a_play(_at(2026, 7, 18, 22, 0), counted_seconds=six_hours)]) == (0, 1)
-    too_short = [a_play(_at(2026, 1, 18, 12), counted_seconds=six_hours - 1)]
+    # Saturday 23:30 UTC is Sunday 00:30 in Paris, where Sunday 18:00 UTC is an hour closer to Monday.
+    assert _values("secret_sunday", [_watched(_at(2026, 1, 17, 23, 30), six_hours)]) == (0, 1)
+    assert _values("secret_sunday", [_watched(_at(2026, 1, 18, 18), six_hours)]) == (1, 0)
+    assert _values("secret_sunday", [_watched(_at(2026, 7, 18, 22, 0), six_hours)]) == (0, 1)
+    too_short = [_watched(_at(2026, 1, 18, 12), six_hours - 1)]
     assert _values("secret_sunday", too_short) == (0, 0)
     two_parts = [
-        a_play(_at(2026, 1, 18, 12), counted_seconds=six_hours - 1),
-        a_play(_at(2026, 1, 18, 20), counted_seconds=1),
+        _watched(_at(2026, 1, 18, 12), six_hours - 1),
+        _watched(_at(2026, 1, 18, 20), 1),
     ]
     assert _values("secret_sunday", two_parts) == (1, 1)
     two_sundays = [
-        a_play(_at(2026, 1, 18, 12), counted_seconds=six_hours - 1),
-        a_play(_at(2026, 1, 25, 12), counted_seconds=six_hours - 1),
+        _watched(_at(2026, 1, 18, 12), six_hours - 1),
+        _watched(_at(2026, 1, 25, 12), six_hours - 1),
     ]
     assert _values("secret_sunday", two_sundays) == (0, 0)
 
 
 def test_marathon_counts_the_days_of_eight_hours():
-    four_hours = 4 * 3600
-    together = [a_play(moment, counted_seconds=four_hours) for moment in _ACROSS_UTC_MIDNIGHT]
-    assert _values("marathon_hours", together) == (0, 1)
-    apart = [a_play(moment, counted_seconds=four_hours) for moment in _ACROSS_PARIS_MIDNIGHT]
-    assert _values("marathon_hours", apart) == (1, 0)
-    next_week = [a_play(moment + timedelta(days=7), counted_seconds=four_hours) for moment in _ACROSS_UTC_MIDNIGHT]
-    assert _values("marathon_hours", together + next_week) == (0, 2)
+    eight_hours = 8 * 3600
+    # From midnight to eight in Paris, then from midnight to eight in UTC.
+    in_paris, in_utc = _at(2026, 1, 15, 23), _at(2026, 1, 16)
+    assert _values("marathon_hours", [_watched(in_paris, eight_hours)]) == (0, 1)
+    assert _values("marathon_hours", [_watched(in_utc, eight_hours)]) == (1, 1)
+    assert _values("marathon_hours", [_watched(in_utc + timedelta(hours=16), eight_hours)]) == (1, 0)
+    halves = [_watched(in_paris, eight_hours // 2), _watched(_at(2026, 1, 16, 12), eight_hours // 2)]
+    assert _values("marathon_hours", halves) == (0, 1)
+    next_week = [_watched(in_paris + timedelta(days=7), eight_hours)]
+    assert _values("marathon_hours", halves + next_week) == (0, 2)
+
+
+def test_a_day_holds_the_hours_watched_in_it_not_those_of_the_day_before():
+    """Ten hours begun at eight in the evening: four of them on that day, six on the next."""
+    evening = _watched(_at(2026, 1, 17, 20), 10 * 3600)
+    assert value_of("marathon_hours", [evening], UTC) == 0
+    assert value_of("secret_sunday", [evening], UTC) == 1
+    assert value_of("marathon_hours", [evening, _watched(_at(2026, 1, 17, 8), 4 * 3600)], UTC) == 1
 
 
 def test_weekend_counts_saturday_and_sunday_on_the_local_clock():

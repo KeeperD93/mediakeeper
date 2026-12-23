@@ -3,7 +3,7 @@
 A rule takes a :class:`Player` and answers a :class:`Progress`: nothing awaited, nothing
 written. The same rule serves the check that follows a play and a whole recalculation.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import (
     Callable,
     Collection,
@@ -26,6 +26,7 @@ from constants.playback import (
 )
 from services.instance_time import to_local
 from services.title_evidence import plain
+from services.watch_hours import hour_start
 
 from ._progress import Moments, Progress
 
@@ -176,6 +177,8 @@ class Others:
 class Break(NamedTuple):
     """A pause that ended."""
 
+    item_id: str
+    paused_at: datetime
     resumed_at: datetime
     seconds: int | None
 
@@ -263,6 +266,22 @@ class Player:
         days: dict[date, list[DatedPlay]] = defaultdict(list)
         for play in self.dated:
             days[play.local_start.date()].append(play)
+        return days
+
+    @cached_property
+    def watched_on(self) -> dict[date, list[tuple[int, Play]]]:
+        """The seconds each film or episode was watched for on each local day, hour by hour: in a zone
+        off by half an hour, the half past midnight stays with the day before."""
+        days: dict[date, list[tuple[int, Play]]] = defaultdict(list)
+        day_of: dict[str, date] = {}
+        for play in self.plays:
+            seconds: Counter[date] = Counter()
+            for hour, watched in (play.watched_by_hour or {}).items():
+                if hour not in day_of:
+                    day_of[hour] = self.on_clock(hour_start(hour)).date()
+                seconds[day_of[hour]] += watched
+            for day, watched in seconds.items():
+                days[day].append((watched, play))
         return days
 
     @cached_property

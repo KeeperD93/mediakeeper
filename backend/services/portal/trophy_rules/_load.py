@@ -230,7 +230,10 @@ async def _breaks(asked: _Asked) -> dict:
     """The pauses that ended. The admin's list holds here too: a pause on an intro or a theme
     song cannot count."""
     rows = (await asked.db.execute(
-        select(PlaybackPauseEvent.resumed_at, PlaybackPauseEvent.duration_seconds)
+        select(
+            PlaybackPauseEvent.item_id, PlaybackPauseEvent.pause_started_at, PlaybackPauseEvent.resumed_at,
+            PlaybackPauseEvent.duration_seconds,
+        )
         .where(
             played_by(PlaybackPauseEvent, *asked.identity),
             PlaybackPauseEvent.resumed_at.isnot(None),
@@ -238,7 +241,10 @@ async def _breaks(asked: _Asked) -> dict:
         )
         .order_by(PlaybackPauseEvent.resumed_at)
     )).all()
-    return {"breaks": [Break(moment, seconds) for resumed_at, seconds in rows if (moment := to_utc(resumed_at))]}
+    return {"breaks": [
+        Break(item_id, paused, resumed, seconds) for item_id, paused_at, resumed_at, seconds in rows
+        if (paused := to_utc(paused_at)) and (resumed := to_utc(resumed_at))
+    ]}
 
 
 async def _libraries(asked: _Asked) -> dict:

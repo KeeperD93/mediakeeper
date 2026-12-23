@@ -11,6 +11,7 @@ from models.portal.achievement import UserAchievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.user import User
+from services.watch_hours import spread_over_hours
 
 
 async def make_user_and_profile(
@@ -55,9 +56,10 @@ def make_session(
     item_type: str = "Movie",
     suffix: str = "",
 ) -> None:
-    """Insert one ``PlaybackSession`` row with the minimum fields the
-    rules need. ``user_id`` is the **Emby user_id string**, which is
+    """Insert one ``PlaybackSession`` row, watched without a pause, with the
+    minimum fields the rules need. ``user_id`` is the **Emby user_id string**, which is
     what ``played_by`` keys off."""
+    seconds = int(((ended_at or started_at) - started_at).total_seconds())
     db.add(PlaybackSession(
         session_key=f"sess-{user_name}-{item_id}-{int(started_at.timestamp())}-{suffix}",
         user_id=emby_user_id,
@@ -70,6 +72,10 @@ def make_session(
         last_seen_at=ended_at or started_at,
         ended_at=ended_at,
         completed_at=ended_at,
+        measured=True,
+        watched_seconds=seconds,
+        exclusive_seconds=seconds,
+        watched_by_hour=spread_over_hours(started_at, seconds),
         is_active=ended_at is None,
     ))
 

@@ -233,7 +233,7 @@ async def test_the_all_nighter_trophy_receives_the_saved_zone(db_session):
     alice = await _viewer(db_session)
     await seed_achievements(db_session)
     start = _at(2026, 3, 28, 21)
-    _session(db_session, start, ended_at=start + timedelta(hours=7))
+    _session(db_session, start, seconds=7 * 3600)
     await db_session.commit()
 
     await check_all_achievements(db_session, alice.id)

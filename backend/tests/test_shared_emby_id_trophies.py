@@ -47,8 +47,9 @@ def _play(
     item_id: str = "item-1",
     emby_id: str = SHARED_ID,
 ) -> None:
+    seconds = int(hours * 3600)
     db.add(PlaybackSession(
-        session_key=key, user_id=emby_id, user_name=name, item_id=item_id,
+        session_key=key, measured=True, watched_seconds=seconds, exclusive_seconds=seconds, user_id=emby_id, user_name=name, item_id=item_id,
         item_name="Test Movie", item_type="Movie", library_name="Movies",
         started_at=started, last_seen_at=started + timedelta(hours=hours),
         ended_at=started + timedelta(hours=hours), completed_at=started + timedelta(hours=hours), is_active=False,

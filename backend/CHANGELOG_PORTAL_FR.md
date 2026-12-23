@@ -60,6 +60,9 @@ utilisateurs.
 - Trophée « Triplé » — trois films d'une même saga le même jour.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
 - Trophée « Le Classique » — films d'avant 1980.
+- Trophées « Marathonien Ultime » et « Background Noise » — plusieurs titres à la suite, enfin possibles à gagner.
+- Trophées « No Life » et « Nuit Blanche Ultime » — seul le temps vraiment regardé compte.
+- Trophées « Marathonien » et « Le Dimanche » — une soirée au-delà de minuit compte sur les deux jours.
 - Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
 - Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.

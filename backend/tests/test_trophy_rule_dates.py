@@ -25,6 +25,7 @@ from services.portal.requests_status import delete_request
 from services.portal.trophy_rules import RULES, load_player
 from services.portal.trophy_rules._player import OtherPlay, Others, Title
 from services.portal.xp import level_from_xp, xp_for_level
+from services.watch_hours import spread_over_hours
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_rule_helpers import a_play, player_of
 
@@ -41,6 +42,7 @@ def _hours(key: str, *plays: tuple[int, int, int]):
     return RULES[key].read(player_of([
         a_play(
             NOON + timedelta(hours=start), item_id=f"item-{start}", counted_seconds=counted * 3600,
+            watched_by_hour=spread_over_hours(NOON + timedelta(hours=start), counted * 3600),
             ended_at=None if end is None else NOON + timedelta(hours=end),
         ) for start, end, counted in plays
     ]))
@@ -62,15 +64,14 @@ def test_a_play_that_never_closed_leaves_no_date_after_its_start():
 
 @pytest.mark.parametrize(("key", "plays"), [
     ("secret_allnight", [(9, 13, 4), (13, None, 0), (17, 19, 2)]),  # from 21:00 to 07:00
-    ("secret_allnight", [(5.95, None, 0), (10.02, 19, 8)]),  # it alone leads to ten o'clock
+    ("secret_allnight", [(5.95, None, 0), (10.02, 19, 9)]),  # it alone leads to ten o'clock
     ("secret_no_life", [(0, 21, 21), (22, None, 0)]),
     ("secret_no_life", [(0, 5, 5), (6, None, 0), (11, 26, 15)]),
 ])
-def test_an_exploit_held_by_a_play_that_never_closed_is_not_dated(key, plays):
-    """It counts for the four hours the collector allows it, which are nobody's end."""
-    held = _hours(key, *plays)
-    assert (held.value, held.reached(1)) == (1, None)
-    closed = _hours(key, *[(start, start + 4 if end is None else end, counted) for start, end, counted in plays])
+def test_a_play_that_never_closed_holds_no_exploit(key, plays):
+    """Its time is not all there: the check that follows its end will tell."""
+    assert _hours(key, *plays).value == 0
+    closed = _hours(key, *[(start, start + 4 if end is None else end, counted or 4) for start, end, counted in plays])
     assert closed.reached(1) is not None
 
 
@@ -79,10 +80,10 @@ def test_an_exploit_the_closed_plays_hold_alone_is_dated():
     assert _hours("secret_no_life", (0, 20, 20), (21, 25, 4), (26, None, 0)).reached(1) == NOON + timedelta(hours=25)
 
 
-def test_plays_side_by_side_do_not_say_when_a_day_was_watched():
-    """The second one ends at five, when only nine hours were behind."""
-    side_by_side = _hours("secret_no_life", (0, 20, 20), (1, 5, 4))
-    assert (side_by_side.value, side_by_side.reached(1)) == (1, None)
+def test_plays_side_by_side_count_when_each_of_them_ends():
+    """The short one ends first, and the day is only full with the long one."""
+    side_by_side = _hours("secret_no_life", (0, 25, 20), (1, 5, 4))
+    assert (side_by_side.value, side_by_side.reached(1)) == (1, NOON + timedelta(hours=25))
 
 
 @pytest.mark.parametrize("zone", [UTC, ZoneInfo("Europe/Paris")])

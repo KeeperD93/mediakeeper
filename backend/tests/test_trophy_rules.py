@@ -42,10 +42,10 @@ WATCHED_RULES = {
 }
 END_RULES = {
     "marathon_hours", "secret_sunday", "total_watch_hours", "secret_bgNoise", "secret_ultramarathon", "secret_indecisive",
+    "secret_no_life",
 }
-# Taken while a play runs: in the morning, at the end of a run of plays, when somebody else joins, or
-# with the month.
-LATER_THAN_A_START = {"secret_allnight", "secret_no_life", "secret_sync", "secret_king"}
+# Taken while a play runs: in the morning, when somebody else joins, or with the month.
+LATER_THAN_A_START = {"secret_allnight", "secret_sync", "secret_king"}
 LIBRARIES = {"lib-1": "movies", "lib-2": "shows"}
 THRESHOLDS = {
     key: sorted({
@@ -205,7 +205,7 @@ async def test_a_rule_says_whether_it_counts_the_titles_left_out(db_session, his
     for rule in RULES.values():
         rule.read(replace(player, **{"plays" if rule.every_play else "every_play": _Unread()}))
     assert {key for key, rule in RULES.items() if rule.every_play} == {
-        "secret_allnight", "secret_no_life", "secret_sync", "secret_king",
+        "secret_sync", "secret_king",
     }
 
 
@@ -375,5 +375,5 @@ async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(d
         "total_watch_hours", "requests_approved", "events_created", "surprise_used", "series_completed",
         "decades_watched", "lists_public_created", "lists_max_items", "secret_first_play", "secret_classic",
         "secret_nostalgia", "secret_double", "secret_bilingual", "secret_bgNoise", "secret_zapper",
-        "secret_sync", "secret_allnight", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
+        "secret_sync", "secret_no_life", "secret_pilot", "secret_pipi", "secret_late",
     ]

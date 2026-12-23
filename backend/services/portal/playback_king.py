@@ -1,8 +1,6 @@
 """The ``secret_king`` trophy: twelve months in a row as the strict #1 of the instance.
 
-The monthly leaderboard it reads is built here rather than in
-:mod:`services.portal.playback_algorithms`: the two other algorithmic trophies only
-ever look at the viewer's own rows, where this one has to rank every player against
+The monthly leaderboard it reads is built here: it has to rank every player against
 each other. All date arithmetic is performed in Python so the helpers behave
 identically on SQLite (tests) and PostgreSQL (prod), and ``OPEN_SESSION_FALLBACK``
 is reused so an unclosed session is treated the same way the rest of the pipeline

@@ -4,16 +4,19 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from services.portal.playback_algorithms import all_night_end
-from services.portal.trophy_rules import Others, Play
+from services.portal.trophy_rules import RULES, Others, Play
 from services.portal.trophy_rules._player import OtherPlay
-from tests._trophy_rule_helpers import a_play, value_of
+from tests._trophy_rule_helpers import a_play, player_of, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
 
 
 def _at(*parts: int) -> datetime:
     return datetime(*parts, tzinfo=UTC)
+
+
+def _watched(start: datetime, end: datetime) -> Play:
+    return a_play(start, ended_at=end, counted_seconds=int((end - start).total_seconds()))
 
 
 @pytest.mark.parametrize(
@@ -43,9 +46,9 @@ def _at(*parts: int) -> datetime:
     ],
 )
 def test_the_all_nighter_follows_the_clock(zone, start, end, covers):
-    night_end = all_night_end([(start, end)], zone)
-    assert (night_end is not None) is covers
-    if covers:
+    night = RULES["secret_allnight"].read(player_of([_watched(start, end)], zone))
+    assert night.met(1) is covers
+    if night_end := night.reached(1):
         assert start < night_end <= end
         assert night_end.astimezone(zone).hour == 6
 
@@ -59,7 +62,7 @@ def test_the_all_nighter_follows_the_clock(zone, start, end, covers):
     ],
 )
 def test_a_chain_at_the_edge_of_the_calendar_covers_no_night(zone, start):
-    assert all_night_end([(start, start + timedelta(hours=4))], zone) is None
+    assert value_of("secret_allnight", [_watched(start, start + timedelta(hours=4))], zone) == 0
 
 
 def _plays(user: str, *starts_and_hours: tuple[datetime, float]) -> list[Play]:
