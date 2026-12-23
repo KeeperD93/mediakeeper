@@ -71,8 +71,8 @@ export function useOnboardingName({
   )
 
   // The last verdict on the name filled in, whatever is typed since: the sentence never
-  // offers to keep a name the server refuses.
-  const keepable = ref(true)
+  // offers to keep a name before the server accepts it.
+  const keepable = ref(false)
   watch([trimmed, ok, refused], () => {
     if (trimmed.value === current && (ok.value || refused.value)) keepable.value = ok.value
   })

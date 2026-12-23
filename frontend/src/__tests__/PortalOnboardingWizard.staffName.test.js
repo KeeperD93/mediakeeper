@@ -154,6 +154,22 @@ describe('PortalOnboardingWizard, an administrator who never confirmed their nam
     },
   )
 
+  it('is offered nothing before the server answers, nor when it does not', async () => {
+    api.apiGet.mockRejectedValue(new Error('no answer'))
+    const wrapper = await openWizard(alone(ADMIN), WIZARD_MODE.RESET)
+    wrappers.push(wrapper)
+    expect(sub(wrapper)).toBe(SUB_REFUSED)
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    expect(sub(wrapper)).toBe(SUB_REFUSED)
+
+    serverAnswers({ verdicts: { olivia: FREE } })
+    await wrapper.get('.wz-msg .wz-link').trigger('click')
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    expect(sub(wrapper)).toBe(SUB)
+  })
+
   it('keeps the offer while they type a name the server refuses', async () => {
     const reserved = { reason: 'reserved', available: false }
     serverAnswers({ verdicts: { olivia: FREE, Support: reserved } })
