@@ -38,7 +38,10 @@ async def test_debug_achievements_reports_computed_meta_threshold(client, db_ses
         ACHIEVEMENT_DEFS,
         META_TARGET_CATEGORY,
     )
-    from services.portal.achievements_required import master_thresholds, required_trophies
+    from services.portal.achievements_required import (
+        master_thresholds,
+        required_trophies,
+    )
     await _admin_client(client, db_session)
     meta = next(
         (
