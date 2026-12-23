@@ -48,22 +48,19 @@ ROOM_HOURS_PER_TITLE = 6
 PRESENCE_WINDOW_SECONDS = 90
 
 
+def _since(moment: datetime, now: datetime | None) -> timedelta:
+    """How long ago it was, negative for a moment to come. Both sides take the same rule:
+    SQLite strips the offset where PostgreSQL keeps it, and callers may pass a naive ``now``."""
+    return assume_utc(now or datetime.now(timezone.utc)) - assume_utc(moment)
+
+
 def is_currently_in_room(
     last_seen_at: datetime | None, now: datetime | None = None,
 ) -> bool:
-    """True when the viewer has heart-beat within the presence window.
-
-    Mirrors ``is_event_terminated`` tzinfo handling so the same payload
-    works against PostgreSQL (tz-aware) and SQLite (the test engine
-    strips ``tzinfo``).
-    """
+    """True when the viewer has heart-beat within the presence window."""
     if last_seen_at is None:
         return False
-    # Both sides take the same rule, so a naive ``now`` (the atomicity tests
-    # patch it) still subtracts against a stamp read on the same clock.
-    reference = assume_utc(now or datetime.now(timezone.utc))
-    stamped = assume_utc(last_seen_at)
-    return (reference - stamped) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
+    return _since(last_seen_at, now) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
 
 
 def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
@@ -82,12 +79,8 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
         return True
     if not event.scheduled_at:
         return False
-    # Both sides take the same rule: SQLite strips the offset where
-    # PostgreSQL keeps it, and callers may pass a naive ``now``.
-    reference = assume_utc(now or datetime.now(timezone.utc))
-    scheduled = assume_utc(event.scheduled_at)
     titles = len(event.tmdb_ids or []) or 1
-    return reference > scheduled + timedelta(hours=ROOM_HOURS_PER_TITLE * titles)
+    return _since(event.scheduled_at, now) > timedelta(hours=ROOM_HOURS_PER_TITLE * titles)
 
 
 def closed_reason(event: MKEvent, now: datetime | None = None) -> str | None:

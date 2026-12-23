@@ -4074,6 +4074,7 @@
         "title_required": "Title required",
         "no_media": "Select at least one media",
         "scheduled_in_past": "Date must be in the future",
+        "scheduled_too_far": "Date must be within the next two years",
         "too_many_invitees": "Too many invitees for the chosen capacity",
         "invalid_kind": "Invalid type",
         "max_participants_required": "Pick a capacity",

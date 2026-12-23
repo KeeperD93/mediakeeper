@@ -1,12 +1,9 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRooms } from '@/composables/portal/useRooms'
-import { EVENT_ERROR } from '@/constants/events'
+import { SHOWN_OUT_ERRORS } from '@/constants/events'
 import { leaveRoomOnClose } from '@/utils/portal/leaveRoomOnClose'
 
 const HEARTBEAT_INTERVAL_MS = 5_000
-// Who gets one of these while seated is shown out. Not `event_ended`: the time limit of
-// an event may fall in the middle of a marathon, and nobody is put out of that.
-const SHOWN_OUT = [EVENT_ERROR.CANCELLED, EVENT_ERROR.NOT_MEMBER, EVENT_ERROR.REMOVED]
 
 /**
  * Cinema room presence heartbeat. While mounted and `eventIdRef` holds an
@@ -43,7 +40,7 @@ export function usePresenceHeartbeat(eventIdRef, onShownOut) {
       await heartbeat(id)
     } catch (err) {
       // Anything else is a glitch: the next tick retries.
-      if (SHOWN_OUT.includes(err.message)) onShownOut(err.message)
+      if (SHOWN_OUT_ERRORS.includes(err.message)) onShownOut(err.message)
     }
   }
 

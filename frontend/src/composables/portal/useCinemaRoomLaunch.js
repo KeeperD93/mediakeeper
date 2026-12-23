@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
 import { resolveScopedError } from '@/composables/useApi'
+import { SHOWN_OUT_ERRORS } from '@/constants/events'
 import { isTv as isTvMedia } from '@/constants/media'
 import { TOAST_TYPE } from '@/constants/toast'
 import { safeHref } from '@/utils/safeUrl'
@@ -22,8 +23,8 @@ const ERRORS = 'portal.cinema.errors'
  *
  * Inputs (reactive, owned by the view): event (mutated on advance-self),
  * profile, flow (resetAcademy), marathonProgress (bump), advanceSelf
- * (useRooms), checkAvailability/getAvailability (useAvailability),
- * t/showToast.
+ * (useRooms), onShownOut(code) (no place here any more, as the heartbeat says it),
+ * checkAvailability/getAvailability (useAvailability), t/showToast.
  */
 export function useCinemaRoomLaunch({
   event,
@@ -31,6 +32,7 @@ export function useCinemaRoomLaunch({
   flow,
   marathonProgress,
   advanceSelf,
+  onShownOut,
   checkAvailability,
   getAvailability,
   t,
@@ -116,8 +118,9 @@ export function useCinemaRoomLaunch({
     if (!event.value) return
     let res
     try {
-      res = await advanceSelf(event.value.id)
+      res = await advanceSelf(event.value.id, myUserStep.value)
     } catch (err) {
+      if (SHOWN_OUT_ERRORS.includes(err.message)) return onShownOut(err.message)
       showToast(
         resolveScopedError(ERRORS, err.message, `${ERRORS}.advance_failed`),
         TOAST_TYPE.WARN,
