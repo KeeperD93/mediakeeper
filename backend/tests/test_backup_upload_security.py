@@ -4,8 +4,8 @@ import zipfile
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from tests._session_tokens import session_token
 
+from tests._session_tokens import session_token
 
 
 def _build_zip(entries):

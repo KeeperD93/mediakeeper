@@ -102,8 +102,7 @@ async def soft_delete_user(
         return {"error": ERR_SELF_ACTION_FORBIDDEN}
     if profile.deleted_at is not None:
         return {"error": "already_deleted"}
-    profile_deleted_at = await revoke_sessions(db, user)
-    profile.deleted_at = profile_deleted_at
+    profile.deleted_at = await revoke_sessions(db, user)
     profile.deleted_by_user_id = admin_user_id
     profile.account_active = False
     user.is_active = False

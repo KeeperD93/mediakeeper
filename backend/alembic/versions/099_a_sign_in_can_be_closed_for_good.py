@@ -1,8 +1,7 @@
 """A sign-in can be closed for good, on its own
 
-Signing out only took the cookies back from the browser that asked. A sign-in now has a
-number, which all its cookies carry, and ``closed_sessions`` holds the numbers of those that
-are over: the other sign-ins of the account go on.
+A sign-in has a number, which all its cookies carry, and ``closed_sessions`` holds the
+numbers of those that are over: the other sign-ins of the account go on.
 
 A row names nobody. It goes once every cookie of that sign-in is past its end.
 

@@ -47,8 +47,8 @@ MAX_BCRYPT_PASSWORD_BYTES = 72
 # anything longer is forged, refused before PyJWT spends CPU parsing it.
 MAX_TOKEN_LENGTH = 4096
 
-# The versions before this one refuse a token that names an audience: gone back to, they ask
-# everyone to sign in instead of honouring sessions they cannot close.
+# An older version refuses a token that names an audience: gone back to, it asks everyone to
+# sign in.
 TOKEN_AUDIENCE = "mediakeeper-session-2"  # noqa: S105 -- names the format, never a credential
 _SESSION_CLAIMS = ["sub", "scope", "uid", "sid", "iat", "exp", "aud"]
 

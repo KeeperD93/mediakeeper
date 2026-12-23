@@ -5,8 +5,8 @@ must return a dedicated, actionable code instead of a generic 400 — so the UI
 can explain the lock rather than implying the submitted path is malformed.
 """
 import pytest
-from tests._session_tokens import session_token
 
+from tests._session_tokens import session_token
 
 
 def _auth_admin(client, admin_user):

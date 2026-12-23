@@ -20,7 +20,6 @@ import pytest
 
 from core.security import (
     EXTERNAL_AUTH_PASSWORD_SENTINEL,
-    decode_access_token,
     hash_password,
 )
 from models.portal.profile import UserProfile

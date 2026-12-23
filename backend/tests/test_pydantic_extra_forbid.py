@@ -7,8 +7,8 @@ extra key on top of an otherwise valid payload and asserts a 422 with the
 from unittest.mock import patch
 
 import pytest
-from tests._session_tokens import session_token
 
+from tests._session_tokens import session_token
 
 
 def _auth_admin(client, admin_user):

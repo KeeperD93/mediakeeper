@@ -2,8 +2,8 @@
 import logging
 
 import pytest
-from tests._session_tokens import session_token
 
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
