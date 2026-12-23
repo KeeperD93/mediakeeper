@@ -47,7 +47,7 @@ This section intentionally has no date so it is not shown to users.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
-- Portal — Globe-Trotter and The Purist: an earlier play counts when its title is a single file in a single language.
+- Portal — Globe-Trotter: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
 - XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
@@ -90,6 +90,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a film no longer lists the subtitle files of another title.
 - Subtitles — a download out of step shows its warning and correction again.
 - Scheduler — a failed task retries after a few minutes, its row says so.
+- Scheduler — a task can no longer stop halfway without saying so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered.
 - XP bonus — a bonus that pays nothing is no longer announced to members.
@@ -134,6 +135,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — XP history: in date order, removals shown as "-20 XP", the XP actually taken, no line when XP stays the same.
 - Bonus events — XP rounded to the nearest, halves up.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
+- Debug tools — a trophy earned again after being locked is properly recorded.
 - Debug tools — trophies counted in UTC: a failed backup is reported as incomplete.
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
@@ -144,6 +146,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — resetting a display name no longer erases text being typed in the panel.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
+- Administrators — a username reset before this update has to be picked again.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.
@@ -625,7 +628,7 @@ This section intentionally has no date so it is not shown to users.
 - Edit user — clearing a field (first/last name, email) now persists as a removal
 - Edit user — form stays in sync after save
 - Trophies — XP history shows the unlocked trophy name
-- Trophies — Ultimate Marathoner threshold raised to 24 h in one session (was 12 h)
+- Trophies — Ultimate Marathoner: a problem that affected earning it has been fixed
 - Notifications — context-aware "series / full season / episodes" detection, template and synopsis applied
 - Notifications — titles rendered as clickable links (instead of raw text)
 - Admin notifications — long messages wrap onto multiple lines
@@ -812,7 +815,7 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - Achievement system: 150+ trophies across ~20 families + 29 secret trophies to unlock
 - Level system (max 50) based on XP
-- Year badges on seasonal trophies (Christmas, Halloween, New Year…)
+- Year badges on seasonal trophies
 - Reward titles displayed in the sidebar and leaderboard
 - Full-screen overlay dedicated to trophies, with categories and per-achievement details
 - Enriched profile statistics: member-since date, rank, genres, favorite day, most rewatched movies and series

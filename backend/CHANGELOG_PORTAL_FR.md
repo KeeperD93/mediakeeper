@@ -56,26 +56,19 @@ utilisateurs.
 - Pseudos — prévenu si le pseudo tapé est ton nom de connexion : tous les membres le verront.
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 - Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
-- Trophées — les épisodes comptent aussi pour les décennies, la version originale et les nouveautés.
+- Trophées — les épisodes comptent aussi pour les décennies.
 - Trophées — un titre retiré de la bibliothèque compte toujours.
 - Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
 - Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
-- Trophée « Le Bilingue » — seulement les films vus depuis cette mise à jour.
 - Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
-- Trophées « Globe-Trotter » et « Le Puriste » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
-- Trophée « Triplé » — trois films d'une même saga le même jour.
+- Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
-- Trophée « Le Classique » — films d'avant 1980.
-- Trophées « Marathonien Ultime » et « Background Noise » — plusieurs titres à la suite, enfin possibles à gagner.
-- Trophées « No Life » et « Nuit Blanche Ultime » — seul le temps vraiment regardé compte.
-- Trophées « Marathonien » et « Le Dimanche » — une soirée au-delà de minuit compte sur les deux jours.
-- Trophée « Le Roi » — suit le classement du mois que tu vois, 12 mois de suite.
-- Trophées « Le Fantôme » et « Le Solitaire » — personne d'autre ne doit regarder ; Noël compte aussi.
-- Trophée « Le Synchronisé » — au moins 5 minutes du même titre en même temps.
+- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
-- Trophée « Fidèle » — 1 000 jours avec un titre fini, d'affilée ou non, au lieu de 365 jours consécutifs.
-- Trophées « Weekend Warrior », « Summer Vibes » et « Bonne Année » — paliers, dates et heure accordés à leur texte.
+- Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
+- Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
+- Trophée « La Totale » — caché : personne ne pouvait le gagner ; il reviendra avec sa vraie règle.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
@@ -111,6 +104,8 @@ utilisateurs.
 - Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
+- Mon profil — un calcul en échec n'entraîne plus les autres.
+- Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
@@ -122,6 +117,7 @@ utilisateurs.
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
 - Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
 - Jours d'affilée — un appareil éteint au début d'un titre non vu ne compte plus.
+- Jours d'affilée — un film fini après minuit compte aussi pour le nouveau jour.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
 - Crédits — le point suit directement le lien.
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
@@ -135,6 +131,7 @@ utilisateurs.
 - Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).
 - Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
 - Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
+- Pseudos — un pseudo réservé dit pourquoi il est refusé.
 - Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
@@ -146,16 +143,14 @@ utilisateurs.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 - Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
-- Trophée « Doublé » — récompense deux films différents vus en entier à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
-- Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
+- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime » et « Le Collectionneur Ultime ».
+- Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
-- Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
 - Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
-- Trophées — le membre qui partage ton compte Emby compte comme quelqu'un d'autre.
 - Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
@@ -198,7 +193,6 @@ utilisateurs.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».
-- Genres — les séries comptent pour les genres du profil et les trophées de genre.
 
 ## [1.0.0-rc.10] - 2026-11-11
 
@@ -218,7 +212,8 @@ utilisateurs.
 - Classement — podium : cadre de métal avec un éclat qui tourne.
 - Mon profil — classement aligné sur la page Classement.
 - Trophées, classement, Mon profil, Quoi de neuf aujourd'hui — au fuseau de l'instance.
-- Trophées Régulier et Fidèle — débloqués sur la plus longue série, pas seulement l'actuelle.
+- Trophée Régulier — débloqué sur la plus longue série, pas seulement l'actuelle.
+- Trophée « Fidèle » — un problème qui touchait son obtention a été résolu.
 - XP et trophées — gagnés dès la première lecture Emby, même avant toute connexion.
 - Profil privé — page dédiée « Ce profil est privé », sans pseudo ni avatar.
 
