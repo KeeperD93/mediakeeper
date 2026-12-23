@@ -293,6 +293,18 @@ async def test_what_is_held_costs_no_reading(db_session, history):
 
 
 @pytest.mark.asyncio
+async def test_a_rule_asked_alone_answers_as_among_all_the_others(db_session, history):
+    """It says all it needs: what it forgets is not read once the rules that asked for it are earned."""
+    everything = await load_player(db_session, history["alice"], RULES)
+    for key, rule in RULES.items():
+        alone = await load_player(db_session, history["alice"], {key})
+        assert rule.read(alone) == rule.read(everything), key
+    # The plays of the whole instance are read at each check: no more of them than their moments, when it does.
+    watched = (await load_player(db_session, history["alice"], {"secret_ghost"})).others.plays
+    assert len(watched) == len(everything.others.plays) and not any(play.item_id for play in watched)
+
+
+@pytest.mark.asyncio
 async def test_a_title_left_out_of_the_statistics_reaches_no_rule(db_session, history):
     """Neither hers nor those of the others, and no music of theirs: that is nobody watching."""
     async def names() -> tuple[set[str], int]:

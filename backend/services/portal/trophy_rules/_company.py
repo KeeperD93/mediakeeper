@@ -110,9 +110,10 @@ def pilot(player: Player) -> Progress:
 
 
 _WITH_OTHERS = frozenset({Need.PLAYS, Need.OTHERS})
+_WITH_THEIR_TITLES = _WITH_OTHERS | {Need.THEIR_TITLES}
 RULES = {
     "secret_ghost": Rule(ghost, _WITH_OTHERS, by_the_clock=True),
     "secret_lonely": Rule(lonely, _WITH_OTHERS, by_the_clock=True),
-    "secret_sync": Rule(synchronized, _WITH_OTHERS),
-    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created"),
+    "secret_sync": Rule(synchronized, _WITH_THEIR_TITLES),
+    "secret_pilot": Rule(pilot, _WITH_THEIR_TITLES | {Need.TITLES}, title_field="date_created"),
 }

@@ -161,22 +161,37 @@ def on_clock(plays: Iterable[Play], zone: tzinfo) -> list[Play]:
     return [play._replace(local_start=to_local(play.started_at, zone)) for play in plays]
 
 
-async def load_others(db: AsyncSession, played: ColumnElement[bool], excluded: list[dict]) -> Others:
+# As long as a play runs, the last moment it was seen. An imported one has always ended.
+_UNTIL = func.coalesce(
+    PlaybackSession.ended_at, PlaybackSession.last_seen_at, PlaybackSession.started_at,
+).label("ended_at")
+
+
+async def load_others(
+    db: AsyncSession, played: ColumnElement[bool], excluded: list[dict], *, titles: bool = True,
+) -> Others:
     """What everybody but this player watched: the clause negated, so both sides agree on where
-    one player stops. A profile sharing their media server account is somebody else."""
-    rows = (await db.execute(select(
-        PlaybackSession.item_id, PlaybackSession.started_at, PlaybackSession.ended_at, PlaybackSession.last_seen_at,
-        PlaybackSession.completed_at, PlaybackSession.watched_seconds, PlaybackSession.measured,
-        PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.runtime_ticks,
-    ).where(
+    one player stops. A profile sharing their media server account is somebody else.
+
+    The plays of the whole instance, at each check: no more of them is read than what is asked for.
+    Without ``titles``, only when they were."""
+    columns = (PlaybackSession.started_at, _UNTIL)
+    if titles:
+        columns += (
+            PlaybackSession.item_id, PlaybackSession.completed_at, PlaybackSession.watched_seconds,
+            PlaybackSession.measured, PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.runtime_ticks,
+        )
+    rows = (await db.execute(select(*columns).where(
         ~played, PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES),
         *title_filters(PlaybackSession.item_name, excluded),
     ))).all()
+    if not titles:
+        return Others([OtherPlay("", to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS) for row in rows])
     return Others([
         OtherPlay(
-            row.item_id, started, to_utc(row.ended_at or row.last_seen_at) or started or ALWAYS,
-            _may_have_finished_at(row), row.watched_seconds, row.measured,
-        ) for row in rows for started in (to_utc(row.started_at),)
+            row.item_id, to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS,
+            to_utc(row.completed_at) or _may_have_finished_at(row), row.watched_seconds, row.measured,
+        ) for row in rows
     ])
 
 
@@ -223,7 +238,8 @@ async def _titles(asked: _Asked) -> dict:
 
 
 async def _others(asked: _Asked) -> dict:
-    return {"others": await load_others(asked.db, asked.played, asked.excluded)}
+    titles = any(Need.THEIR_TITLES in RULES[key].needs for key in asked.keys)
+    return {"others": await load_others(asked.db, asked.played, asked.excluded, titles=titles)}
 
 
 async def _paused_days(asked: _Asked) -> dict:

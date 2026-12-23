@@ -293,7 +293,9 @@ class Need(Enum):
 
     PLAYS = auto()
     TITLES = auto()
+    # When everybody else watched; what they did, and how much of it, on top of that.
     OTHERS = auto()
+    THEIR_TITLES = auto()
     PAUSED_DAYS = auto()
     BREAKS = auto()
     LIBRARIES = auto()

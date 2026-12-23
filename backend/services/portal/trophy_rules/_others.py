@@ -12,7 +12,8 @@ Start = TypeVar("Start", bound=datetime | None, default=datetime | None, covaria
 
 
 class OtherPlay(NamedTuple, Generic[Start]):
-    """A play of anybody else, as far as a rule may look at it."""
+    """A play of anybody else, as far as a rule may look at it: its two moments, unless it needs their
+    titles too (``Need.THEIR_TITLES``)."""
 
     item_id: str
     started_at: Start
