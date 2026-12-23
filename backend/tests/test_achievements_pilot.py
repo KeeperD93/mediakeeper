@@ -13,7 +13,7 @@ from services.portal.achievements import (
     check_all_achievements,
     seed_achievements,
 )
-from services.portal.trophy_rules import RULES, Others, Player
+from services.portal.trophy_rules import RULES, Others, Player, load_player
 from services.portal.trophy_rules._company import PILOT_FRESHNESS
 from services.portal.trophy_rules._others import OtherPlay
 from services.portal.trophy_rules._player import Title
@@ -240,6 +240,26 @@ async def test_pilot_blocked_when_date_created_null(db_session):
 
     await check_all_achievements(db_session, alice.id)
     assert not await ach_unlocked(db_session, alice.id, "secret_pilot")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("bob_first", "given"), [(True, 0), (False, 1)])
+async def test_the_pilot_asked_alone_still_knows_who_came_first(db_session, bob_first, given):
+    """Once Synchronized is earned, no other rule asks for the titles of the others."""
+    alice = await make_viewer(db_session, "alice")
+    now = datetime(2026, 4, 10, 18, tzinfo=timezone.utc)
+    index_row(db_session, item_id="movie-fresh", date_created=now - timedelta(days=5))
+    for name, item_id, started in (
+        ("bob", "movie-old", now - timedelta(days=9)), ("alice", "movie-fresh", now),
+        ("bob", "movie-fresh", now + timedelta(days=-2 if bob_first else 2)),
+    ):
+        make_session(
+            db_session, emby_user_id=f"emby-{name}", user_name=name, item_id=item_id,
+            started_at=started, ended_at=started + timedelta(hours=1),
+        )
+    await db_session.commit()
+    alone = await load_player(db_session, alice.id, {"secret_pilot"})
+    assert RULES["secret_pilot"].read(alone).value == given
 
 
 @pytest.mark.asyncio
