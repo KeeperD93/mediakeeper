@@ -128,9 +128,7 @@ async def _close_access(db: AsyncSession, account: Account) -> None:
     await db.execute(delete(PushSubscription).where(PushSubscription.user_id == account.user.id))
     account.profile.last_login_ip = account.profile.last_login_user_agent = None
     # Switched off or not: a sign-in that crossed the switch-off left a session dated after it.
-    # Never on an account never let in: the date would have the sign-in page confirm its password.
-    if not never_let_in(account.profile, account.user):
-        await revoke_sessions(db, account.user)
+    await revoke_sessions(db, account.user, only_sign_out=True)
 
 
 async def _unlink(

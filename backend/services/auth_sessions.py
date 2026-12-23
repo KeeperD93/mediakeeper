@@ -42,7 +42,7 @@ from core.security import (
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.account_state import is_expired
+from services.portal.account_state import is_expired, never_let_in
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.session_gate import is_address_blocked, is_portal_closed
 
@@ -196,18 +196,25 @@ def is_due_for_renewal(claims: dict) -> bool:
 
 
 async def revoke_sessions(
-    db: AsyncSession, user: User, scopes: Collection[str] = (ADMIN_SCOPE, PORTAL_SCOPE),
+    db: AsyncSession, user: User, scopes: Collection[str] = (ADMIN_SCOPE, PORTAL_SCOPE), *, only_sign_out: bool = False,
 ) -> datetime:
     """Close everything the account has open on these sides, at a date the caller commits.
-    Call it before changing the account or its profile (``lock_account``)."""
+    Call it before changing the account or its profile (``lock_account``).
+
+    ``only_sign_out``: nothing else changes. An account never let in then gets no date on the
+    portal, where nobody is signed in: the sign-in page goes on answering as to a wrong password."""
     await lock_account(db, user)
     revoked_at = datetime.now(UTC)
     if ADMIN_SCOPE in scopes:
         user.tokens_invalidated_at = revoked_at
     if PORTAL_SCOPE in scopes:
-        profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-        if profile is not None:
-            profile.tokens_invalidated_at = revoked_at
+        # Read again now that it is held: an administrator may have just let somebody in.
+        account = (await db.execute(
+            select(UserProfile, User).join(User, User.id == UserProfile.user_id)
+            .where(User.id == user.id).execution_options(populate_existing=True)
+        )).one_or_none()
+        if account and not (only_sign_out and never_let_in(*account)):
+            account[0].tokens_invalidated_at = revoked_at
     return revoked_at
 
 

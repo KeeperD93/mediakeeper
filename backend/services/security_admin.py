@@ -96,7 +96,7 @@ async def _sign_out(db: AsyncSession, name: str, scope: str, *, but: int | None)
         .order_by(UserProfile.user_id).with_for_update(key_share=True)
     )
     for user in await db.scalars(select(User).where(User.id.in_(owners)).order_by(User.id)):
-        await revoke_sessions(db, user, scopes)
+        await revoke_sessions(db, user, scopes, only_sign_out=True)
 
 
 async def release_block(db: AsyncSession, block_id: int) -> dict | None:

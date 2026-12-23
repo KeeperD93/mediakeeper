@@ -104,7 +104,7 @@ async def force_logout(
     if admin_user_id is not None and admin_user_id == user.id:
         return {"error": ERR_SELF_ACTION_FORBIDDEN}
     # Both pivots: an admin target loses the backoffice too, not only the portal.
-    invalidated_at = await revoke_sessions(db, user)
+    invalidated_at = await revoke_sessions(db, user, only_sign_out=True)
     db.add(profile)
     db.add(user)
     await record_audit(

@@ -6,12 +6,17 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import main
 from models.portal.account_sign_in import AccountSignIn
+from models.portal.profile import UserProfile
 from models.security import SecurityBlock
 from models.settings import Setting
+from models.user import User
 from services import session_gate
+from services.portal.admin_users_actions import set_account_active
+from services.portal.admin_users_security import force_logout
 from services.portal.maintenance import update_maintenance_settings
 from services.security import create_block, record_failure, release_block
 from tests._chat_ws_helpers import update_profile
@@ -122,6 +127,56 @@ async def test_an_administrator_never_signs_themselves_out(db_session, admin_use
     admin = await device("admin", "admin")
     await _blocks(db_session, username="admin-there", admin_id=admin_user.id)
     assert await _codes(admin, ADMIN_ME) == [200]
+
+
+# An account never activated
+
+
+async def _force_logout(db, user_id: int) -> None:
+    profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+    assert (await force_logout(db, profile, await db.get(User, user_id), admin_user_id=None))["ok"]
+
+
+@pytest.mark.parametrize("act", ["name blocked then freed", "force logout"])
+async def test_signing_out_an_account_never_activated_leaves_it_so(client, db_session, act):
+    """The sign-in page goes on answering as to a wrong password."""
+    bob = await add_member(db_session, "bob", emby_id="emby-bob", account_active=False)
+
+    if act == "force logout":
+        await _force_logout(db_session, bob.id)
+    else:
+        await release_block(db_session, await _blocks(db_session, username="bob"))
+
+    with media_server(accepted("bob", "emby-bob")):
+        told = await sign_in(client, "bob", "any")
+    assert (told.status_code, told.json()["detail"]) == (401, "invalid_credentials")
+
+
+async def test_an_account_never_activated_still_leaves_the_backoffice(db_session, admin_user, device, monkeypatch):
+    """Who administers may never have opened the portal."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,bob")
+    await add_member(db_session, "bob", account_active=False)
+    bob = await device("bob", "admin")
+    assert await _codes(bob, ADMIN_ME) == [200]
+
+    await _blocks(db_session, username="bob", admin_id=admin_user.id)
+
+    assert await _codes(bob, ADMIN_ME) == [401]
+
+
+async def test_an_account_activated_meanwhile_is_signed_out(db_session, device):
+    """What this request read of it first is not what it finds once it holds it."""
+    bob = await add_member(db_session, "bob", active=False, account_active=False)
+    seen = await db_session.scalar(select(UserProfile).where(UserProfile.user_id == bob.id))
+    async with AsyncSession(db_session.bind, expire_on_commit=False) as other:
+        theirs = await other.scalar(select(UserProfile).where(UserProfile.user_id == bob.id))
+        await set_account_active(other, theirs, await other.get(User, bob.id), active=True, admin_user_id=None)
+    phone = await device("bob")
+    assert (await _codes(phone, PORTAL_ME), seen.account_active) == ([200], False)
+
+    await _force_logout(db_session, bob.id)
+
+    assert await _codes(phone, PORTAL_ME) == [401]
 
 
 # An address
