@@ -13,7 +13,7 @@ Avant toute chose, merci de lire le [Code de conduite](CODE_OF_CONDUCT-fr.md) et
 ## Prérequis
 
 - **Node.js** ≥ 22.22.2 ou ≥ 24.15 et **npm** ≥ 10 (frontend)
-- **Python** ≥ 3.11 (backend — uniquement si vous l'exécutez localement, sinon Docker suffit)
+- **Python** 3.14 (backend — uniquement si vous l'exécutez localement, sinon Docker suffit)
 - **Docker** + **docker compose** (recommandé pour un backend en mode production-like)
 - **Git**
 
@@ -188,6 +188,18 @@ cd .. && pytest --cov           # + couverture, depuis la racine du dépôt
 
 **Tout nouvel endpoint API doit avoir au moins un test.**
 
+**L'image Docker.** Une PR qui touche le serveur, les dépendances ou l'image elle-même la construit aussi, pour les deux architectures (`image.yml`). Elle est installée sur un volume vide, puis remplace la dernière version publiée, remplie de données fictives : une fois normalement, une fois coupée au milieu des migrations. Pages, connexion, réglages et chaque ligne doivent s'y retrouver. Pour lancer les mêmes contrôles, avec Docker et à côté de votre propre installation, à laquelle ils ne touchent pas :
+
+```sh
+docker build --tag mediakeeper:test .
+python3 .github/scripts/check-image.py install mediakeeper:test
+
+git show v1.2.3:docker-compose.prod.yml > published.yml   # la dernière version publiée
+python3 .github/scripts/check-image.py update mediakeeper:test ghcr.io/keeperd93/mediakeeper:v1.2.3 published.yml
+```
+
+Les données fictives sont dans `backend/tests/_filled_database.py` : une nouvelle table y demande une ligne, sinon un test échoue. Les migrations seules s'y essaient en quelques secondes, sur une base PostgreSQL vide désignée par `DATABASE_URL` : `python backend/scripts/check_migration_drift.py 068`, avec le numéro de la dernière migration publiée. Chaque valeur de ces lignes doit s'y retrouver : une migration qui en change une exprès le dit dans `ON_PURPOSE`, sous les données ; une qui renomme ou retire une colonne ou une table le dit dans `MOVED`.
+
 ### 5. Commit
 
 Format [Conventional Commits](https://www.conventionalcommits.org/) :
@@ -239,7 +251,7 @@ Dans la description de la PR :
 - **Captures d'écran** si changements UI
 - **Breaking changes** s'il y en a
 
-La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
+La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`, `image.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
 
 ---
 
@@ -267,7 +279,17 @@ npm install --save <pkg>        # dépendance runtime
 npm install --save-dev <pkg>    # dépendance dev
 ```
 
-**Backend :** éditez `backend/requirements.txt` manuellement (pin de la version), puis rebuild le container ou `pip install -r requirements.txt`.
+**Backend :** fixez sa version dans `backend/requirements.in`, ou dans `requirements-dev.in` pour un outil ou une bibliothèque de test. Réécrivez ensuite les fichiers verrouillés avec [uv](https://docs.astral.sh/uv/) ; ils contiennent chaque dépendance indirecte avec son empreinte et ne se modifient jamais à la main :
+
+```sh
+cd backend
+uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements.txt requirements.in
+uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
+```
+
+Ces commandes gardent les versions déjà verrouillées. Pour faire monter une dépendance indirecte, par exemple une qui a une faille connue, ajoutez `--upgrade-package <nom>` aux deux.
+
+Reconstruisez le conteneur, ou lancez `pip install -r requirements-dev.txt`.
 
 Avant d'ajouter une dépendance :
 
@@ -301,8 +323,9 @@ Les releases sont taggées depuis `main` en CLI ; seul le mainteneur les déclen
    - `APP_VERSION` dans [`backend/api/changelog.py`](backend/api/changelog.py)
    - `PORTAL_VERSION` dans [`backend/api/portal_changelog.py`](backend/api/portal_changelog.py)
    - `version` dans [`frontend/package.json`](frontend/package.json)
-2. Une fois cette PR mergée, le mainteneur crée un tag `v*` signé en local et pousse uniquement ce tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
-3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) build une image multi-arch (`linux/amd64` + `linux/arm64`), la pousse sur GHCR, et crée la GitHub Release correspondante avec un body extrait des changelogs EN.
+2. L'analyse de l'image bloque cette PR, puis `main` jusqu'au tag : un tag ne bouge plus, une version refusée après lui perdrait son numéro. Une fois la PR mergée et les contrôles de `main` verts, le mainteneur crée un tag `v*` signé en local et pousse uniquement ce tag (`git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
+3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) construit une image pour `linux/amd64` et une pour `linux/arm64`, leur fait passer les contrôles de `image.yml` et les analyse. Il publie ensuite ces images-là sur GHCR, sans les reconstruire, et crée la GitHub Release correspondante avec un body extrait des changelogs EN. Rien n'est mis en ligne si un contrôle échoue, si une faille critique ou haute a un correctif, ou si l'analyse n'a pas pu se faire. Après une correction du workflow, il peut être lancé à la main depuis `main`, avec le numéro de la version : il construit le tag, et refuse une version déjà publiée.
+4. Une image déjà en ligne peut être analysée de nouveau à tout moment, à la main (`image-scan.yml`). Une faille qui a désormais un correctif ouvre une alerte dans **Security → Code scanning** : reconstruire avec des images de base à jour, et publier.
 
 ### Canaux et tags GHCR
 

@@ -101,6 +101,16 @@ Every published release produces:
 
 The full release notes for the version you are pulling are visible at <https://github.com/KeeperD93/mediakeeper/releases>.
 
+### What is checked before an image goes online
+
+On each architecture, the image itself, not a copy built later:
+
+- is installed on an empty volume, with `docker-compose.prod.yml`, up to the first sign-in;
+- replaces the previous release on a volume filled with made-up accounts, requests, lists, messages and settings, all of which must still be there; once more with the container killed halfway through the update;
+- is refused when it holds a critical or high vulnerability that has a fix, or when it could not be scanned. An image already online can be scanned again at any time, by hand (`image-scan.yml`).
+
+These checks run without a media server, on made-up data: keep taking a backup before you update.
+
 ## Updating a source-built deployment
 
 If you cloned the repository and run `docker compose up -d` (with `build: .` from `docker-compose.yml`), update with:

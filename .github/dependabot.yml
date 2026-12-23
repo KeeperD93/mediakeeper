@@ -49,8 +49,9 @@ updates:
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
 
-  # Backend — pip
-  - package-ecosystem: "pip"
+  # Backend — requirements*.in, and the locked requirements*.txt written from them.
+  # "uv" and not "pip": it runs the command named at the top of the locked files again.
+  - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "weekly"
@@ -75,7 +76,7 @@ updates:
       - dependency-name: "chardet"
         update-types: ["version-update:semver-major"]
 
-  # Docker base images (multi-stage: node:24-alpine + python:3.14-slim)
+  # Docker base images (multi-stage: node:24-alpine + python:3.14-slim), pinned by digest.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
@@ -92,6 +93,14 @@ updates:
         update-types: ["patch"]
       docker-minor:
         update-types: ["minor"]
+    ignore:
+      # A new Python or Node line is prepared by hand: the locked dependencies and the CI
+      # change with it. Offered here, it would also take the place of the new digests of the
+      # line in use, which bring the security fixes.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions themselves
   - package-ecosystem: "github-actions"

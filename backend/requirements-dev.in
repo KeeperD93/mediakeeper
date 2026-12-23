@@ -1,0 +1,17 @@
+# Dev / CI-only dependencies — installed in CI (tests, coverage, lint), NEVER
+# shipped in the production image. The Dockerfile installs requirements.txt
+# alone; CI installs requirements-dev.txt, which holds the same runtime set and
+# is written from this file in the same way.
+-r requirements.in
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+pytest-randomly==5.1.0
+pytest-xdist==3.9.0
+aiosqlite==0.22.1
+ruff==0.17.6
+bandit==1.9.4
+basedpyright==1.40.2
+PyYAML==6.0.5
+# Time zone data for the tests on Windows; the image has the system package.
+tzdata==2026.6
