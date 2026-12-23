@@ -46,6 +46,7 @@ def session_metadata(session: dict) -> dict:
         "item_name": now_playing.get("Name", ""),
         "item_type": now_playing.get("Type", ""),
         "series_name": now_playing.get("SeriesName"),
+        "series_id": str(now_playing.get("SeriesId") or "") or None,
         "season_number": now_playing.get("ParentIndexNumber"),
         "episode_number": now_playing.get("IndexNumber"),
         "client_name": session.get("Client", ""),

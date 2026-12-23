@@ -1,0 +1,37 @@
+"""The rule of every trophy, as a calculation: a :class:`Player` in, a :class:`Progress` out.
+
+``load_player`` reads what the asked rules need, ``RULES[key].read(player)`` answers, and nothing
+here writes: ``achievements.check_all_achievements`` alone unlocks, pays and announces.
+
+  - ``_progress``   the answer: a value and the date of each step
+  - ``_player``     the question: everything known of one player, and ``Rule``
+  - ``_load``, ``_counters``, ``_lists``   the database side of it, read only
+  - ``_doubts``     what was lost since, that no date can be worked out without
+  - ``_registry``   ``RULES``, and the order they are asked in
+  - ``_viewing``    films, series and episodes started; ``_series`` whole seasons and series
+  - ``_titles``     year, language, genres, library and picture of a title
+  - ``_calendar``   hours, festive days, weekends and runs of days
+  - ``_endurance``  time watched; ``_company`` the other players
+  - ``_account``    everything beside watching; ``_held`` trophies earned by holding others
+"""
+from ._account import COMPETITOR_POSITIONS
+from ._load import load_others, load_player, load_plays, on_clock
+from ._player import Need, Others, Play, Player, Rule
+from ._progress import Progress
+from ._registry import RULES, rule_key
+
+__all__ = [
+    "COMPETITOR_POSITIONS",
+    "RULES",
+    "Need",
+    "Others",
+    "Play",
+    "Player",
+    "Progress",
+    "Rule",
+    "load_others",
+    "load_player",
+    "load_plays",
+    "on_clock",
+    "rule_key",
+]

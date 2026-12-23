@@ -121,6 +121,9 @@ ROWS: dict[str, list[dict]] = {
         {"emby_item_id": f"item-{tmdb_id}", "tmdb_id": tmdb_id, "media_type": "movie", "title": title, "updated_at": ago(1)}
         for tmdb_id, title in TITLES.items()
     ],
+    "removed_titles": [
+        {"emby_item_id": "item-0", "tmdb_id": 10, "media_type": "movie", "title": "Test Gone", "production_year": 1999, "removed_at": ago(30)},
+    ],
     "tmdb_runtime_cache": [{"tmdb_id": 11, "media_type": "movie", "runtime": 100, "fetched_at": ago(1)}],
     "playback_sessions": [
         _play(101, 101, 11, 40),

@@ -23,6 +23,7 @@ from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.portal.push_window import PushWindow
+from models.portal.removed_title import RemovedTitle
 from models.portal.request import MediaRequest, RequestBlacklist, RequestQuota
 from models.portal.social import (
     ReleaseReminder,
@@ -40,7 +41,7 @@ from models.portal.xp_ledger import XpLedger
 
 __all__ = [
     "UserProfile", "FeedbackReport", "AdultMark", "AdultMarkReport", "AdminAuditLog",
-    "UserLoginHistory", "EmbyTmdbIndex", "AccountSignIn",
+    "UserLoginHistory", "EmbyTmdbIndex", "RemovedTitle", "AccountSignIn",
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",
     "News", "NewsRead",

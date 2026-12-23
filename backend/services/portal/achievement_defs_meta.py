@@ -3,7 +3,7 @@ achievement of that category is itself unlocked (primary OR secondary
 category match). Secrets marked EXCLUSIVE_FROM_META are ignored so unique-
 to-one-person or circular accomplishments don't block the meta.
 
-Category matching is resolved at check time by achievements_checks_meta,
+Category matching is resolved at check time by the rules of trophy_rules,
 not baked into a static list — any new trophy added to a category is
 picked up automatically.
 

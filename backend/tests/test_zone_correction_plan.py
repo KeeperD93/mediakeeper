@@ -269,6 +269,23 @@ async def test_competitor_reads_the_last_hours_of_a_month_west_of_utc(db_session
 
 
 @pytest.mark.asyncio
+async def test_the_king_loses_a_month_the_zone_gives_to_another(db_session):
+    """Bob's last play of May is one of June in Paris, and June is then his."""
+    await seed_achievements(db_session)
+    await save_zone(db_session)
+    alice = await player(db_session, "alice")
+    for month in range(1, 13):
+        play(db_session, "alice", at(2025, month, 10, 12), seconds=(6 if month == 5 else 4) * 3600)
+        play(db_session, "bob", at(2025, month, 12, 12), seconds=3 * 3600)
+    await hold(db_session, alice, "secret_king")
+    assert _removed(await simulate_zone_correction(db_session)) == {}
+
+    play(db_session, "bob", at(2025, 5, 31, 22, 30), seconds=2 * 3600)
+    await db_session.commit()
+    assert _removed(await simulate_zone_correction(db_session)) == {"secret_king": (1, 0)}
+
+
+@pytest.mark.asyncio
 async def test_the_simulation_writes_nothing(db_session):
     alice = await _alice_with_dawn(db_session)
     first = await simulate_zone_correction(db_session)

@@ -12,11 +12,13 @@ from models.portal.achievement import Achievement, UserAchievement
 from services.instance_time import to_local
 from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal._leaderboard_periods import period_bounds
-from services.portal.achievements_checks_progression import (
-    COMPETITOR_MIN_PLAYERS,
-    COMPETITOR_POSITIONS,
+from services.portal.monthly_ranking import (
+    MonthlyEntry,
+    contested_ranks,
+    rank_months,
+    ranking_rows,
 )
-from services.portal.monthly_ranking import MonthlyEntry, rank_months, ranking_rows
+from services.portal.trophy_rules import COMPETITOR_POSITIONS
 
 from ._context import Context
 from ._plan import Plan
@@ -37,16 +39,6 @@ def _leaders(rankings: dict[Month, list[MonthlyEntry]]) -> dict[Month, frozenset
     return {month: frozenset(e.user_id for e in entries if e.rank == 1) for month, entries in rankings.items()}
 
 
-def _ranks(rankings: dict[Month, list[MonthlyEntry]]) -> dict[int, list[int]]:
-    """Each player's rank in every month Competitor counts."""
-    ranks: dict[int, list[int]] = {}
-    for entries in rankings.values():
-        if len(entries) >= COMPETITOR_MIN_PLAYERS:
-            for entry in entries:
-                ranks.setdefault(entry.user_id, []).append(entry.rank)
-    return ranks
-
-
 async def month_changes(db: AsyncSession, ctx: Context, plan: Plan) -> MonthChanges:
     before = period_bounds(LeaderboardPeriod.MONTH, to_local(ctx.as_of, ctx.zone)).start
     excluded = await excluded_from_leaderboard(db)
@@ -64,22 +56,22 @@ async def month_changes(db: AsyncSession, ctx: Context, plan: Plan) -> MonthChan
     leaders_now, leaders_after = _leaders(current), _leaders(recalculated)
     changed = sorted(m for m in leaders_now.keys() | leaders_after.keys() if leaders_now.get(m) != leaders_after.get(m))
 
-    positions = dict(COMPETITOR_POSITIONS)
     tiers = (await db.execute(
         select(Achievement.id, Achievement.condition_type, Achievement.threshold)
-        .where(Achievement.condition_type.in_(list(positions)))
+        .where(Achievement.condition_type.in_(list(COMPETITOR_POSITIONS)))
     )).all()
     held = set((await db.execute(
         select(UserAchievement.user_id, UserAchievement.achievement_id).where(
             UserAchievement.achievement_id.in_([tier.id for tier in tiers]), UserAchievement.unlocked.is_(True),
         )
     )).all())
-    ranks = _ranks(recalculated)
+    ranks = contested_ranks(recalculated)
     new, unjustified = Counter(), Counter()
     for tier in tiers:
         holders = {user_id for user_id, tier_id in held if tier_id == tier.id}
         for user_id in holders | ranks.keys():
-            justified = sum(rank <= positions[tier.condition_type] for rank in ranks.get(user_id, [])) >= tier.threshold
+            limit = COMPETITOR_POSITIONS[tier.condition_type]
+            justified = sum(rank <= limit for _, rank in ranks.get(user_id, [])) >= tier.threshold
             if justified and user_id not in holders:
                 new[tier.id] += 1
             elif not justified and user_id in holders:

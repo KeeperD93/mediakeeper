@@ -18,6 +18,9 @@ from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal._leaderboard_periods import period_bounds
 from services.portal.xp import ACTIVITY_XP_ACTIONS
 
+# A month played alone is no competition, even though its ranking still exists.
+COMPETITOR_MIN_PLAYERS = 2
+
 
 @dataclass(frozen=True)
 class MonthlyEntry:
@@ -34,6 +37,18 @@ def _ranked(xp_by_user: dict[int, int]) -> list[MonthlyEntry]:
         rank = entries[-1].rank if entries and entries[-1].xp == xp else position
         entries.append(MonthlyEntry(user_id, xp, rank))
     return entries
+
+
+def contested_ranks(
+    rankings: dict[tuple[int, int], list[MonthlyEntry]],
+) -> dict[int, list[tuple[tuple[int, int], int]]]:
+    """``{user_id: [(month, rank)]}`` over the months that make a competition, oldest first."""
+    ranks: dict[int, list[tuple[tuple[int, int], int]]] = defaultdict(list)
+    for month in sorted(rankings):
+        if len(rankings[month]) >= COMPETITOR_MIN_PLAYERS:
+            for entry in rankings[month]:
+                ranks[entry.user_id].append((month, entry.rank))
+    return ranks
 
 
 async def finished_month_rankings(

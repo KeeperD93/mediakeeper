@@ -1,7 +1,8 @@
 """Which rows of the playback tables belong to a player, and which belong to somebody else."""
+from collections.abc import Collection
 from enum import Enum
 
-from sqlalchemy import Select, and_, false, func, or_, select
+from sqlalchemy import Select, and_, false, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -27,12 +28,12 @@ class Holding(Enum):
     SEVERAL = "several"
 
 
-def _shared_ids() -> Select:
-    """The Emby ids more than one live profile holds."""
+def _shared_ids(live: bool = True) -> Select:
+    """The Emby ids more than one live profile holds, or one profile of any kind when not ``live``."""
     return (
         select(UserProfile.emby_user_id)
         .join(User, User.id == UserProfile.user_id)
-        .where(UserProfile.emby_user_id.is_not(None), ACTIVE_ACCOUNT)
+        .where(UserProfile.emby_user_id.is_not(None), ACTIVE_ACCOUNT if live else true())
         .group_by(UserProfile.emby_user_id)
         .having(func.count() > 1)
     )
@@ -43,10 +44,10 @@ def _linked_ids() -> Select:
     return select(UserProfile.emby_user_id).where(UserProfile.emby_user_id.is_not(None))
 
 
-async def _id_sets(db: AsyncSession) -> tuple[set[str], set[str]]:
-    """Every Emby id a profile holds, then those two live profiles share."""
+async def _id_sets(db: AsyncSession, live: bool = True) -> tuple[set[str], set[str]]:
+    """Every Emby id a profile holds, then those :func:`_shared_ids` calls shared."""
     linked = set((await db.execute(_linked_ids())).scalars().all())
-    return linked, set((await db.execute(_shared_ids())).scalars().all())
+    return linked, set((await db.execute(_shared_ids(live))).scalars().all())
 
 
 async def holding_of(db: AsyncSession, emby_user_id: str) -> Holding:
@@ -61,7 +62,7 @@ async def holding_of(db: AsyncSession, emby_user_id: str) -> Holding:
     return Holding.SEVERAL if emby_user_id in shared else Holding.ONE
 
 
-async def single_holder_ids(db: AsyncSession) -> set[str]:
+async def single_holder_ids(db: AsyncSession, live: bool = True) -> set[str]:
     """The Emby ids whose every row goes to one player, so the name on it settles nothing.
 
     The mirror of :func:`played_by`, which lets a name split the rows of an id in exactly
@@ -69,13 +70,13 @@ async def single_holder_ids(db: AsyncSession) -> set[str]:
     each login claims the rows bearing its own name, as after the media server was
     reinstalled. Anywhere else a single holder takes every row of the id, and two names on
     it are one player renamed. Read from the same two subqueries the clause itself uses, so
-    the two can never draw the line in different places.
+    the two can never draw the line in different places. ``live`` is the clause's own.
     """
-    linked, shared = await _id_sets(db)
+    linked, shared = await _id_sets(db, live)
     return linked - shared
 
 
-def player_key(user_id: str, lowered_name: str, single_holder: set[str]) -> PlayerKey:
+def player_key(user_id: str, lowered_name: str, single_holder: Collection[str]) -> PlayerKey:
     """The player a row belongs to, as far as the stored columns can tell them apart.
 
     ``single_holder`` comes from :func:`single_holder_ids`. ``lowered_name`` must come from
@@ -88,6 +89,7 @@ def player_key(user_id: str, lowered_name: str, single_holder: set[str]) -> Play
 
 def played_by(
     model, emby_user_id: str | InstrumentedAttribute | None, login: str | InstrumentedAttribute | None,
+    live: bool = True,
 ):
     """WHERE clause for a player's rows of ``model`` (sessions, pause events), ``None`` for nobody.
 
@@ -103,12 +105,15 @@ def played_by(
     media server still authenticates. The login, compared without case (A to Z only,
     under the C locale of production), also claims the rows of an Emby account linked to
     no profile, as after Emby is reinstalled.
+
+    ``live`` says whether the account read is live itself. One that is not never takes the
+    rows of whoever holds its id today: any other profile on it leaves it its own name.
     """
     named = func.lower(model.user_name) == func.lower(login) if login else false()
     clauses = []
     if emby_user_id:
         clauses.append(
-            and_(model.user_id == emby_user_id, or_(model.user_id.not_in(_shared_ids()), named))
+            and_(model.user_id == emby_user_id, or_(model.user_id.not_in(_shared_ids(live)), named))
         )
     if login:
         # Any profile holding the id, live or not: a namesake never claims a linked id.

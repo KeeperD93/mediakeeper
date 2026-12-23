@@ -18,8 +18,9 @@ Shared by the manual ``/api/stats/migrate/recreated-items`` endpoint and the
 periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
+from collections import defaultdict
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -29,13 +30,14 @@ from models.playback_stats import (
     PlaybackSession,
 )
 from services.settings import get_active_media_source
-from services.stats_aggregator.recreated._journal import journal_relink
+from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
-from services.stats_aggregator.recreated._pairing import pair_orphans
+from services.stats_aggregator.recreated._pairing import Pairing, pair_orphans
 from services.stats_aggregator.recreated._stores import (
     forget_watchlist_caches,
     rewrite_stores,
 )
+from services.title_evidence import plain
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -49,12 +51,59 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.item_type,
             PlaybackSession.item_name,
             PlaybackSession.series_name,
+            PlaybackSession.series_id,
             PlaybackSession.season_number,
             PlaybackSession.episode_number,
             PlaybackSession.file_name,
             PlaybackSession.duration_ticks.label("runtime_ticks"),
         ).distinct()
     )).all()
+
+
+async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
+    """The plays taking the new id of a recreated series, by the id they had: those about to be
+    relinked, and every other that bears the same once most of its episodes are, under the name of
+    the series or one it is proved to have had. One episode proves little of the others, since two
+    series of one name can share a title. The name proves nothing: a namesake keeps its own id, and
+    a play without one stays without."""
+    pairs = pairing.pairs
+    spellings: dict[str, list[str]] = defaultdict(list)
+    for name, new_id in pairing.series.items():
+        spellings[new_id].append(name)
+    moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+    for new_id, names in spellings.items():
+        so_named = PlaybackSession.series_name.in_(names)
+        plays = (await db.execute(
+            select(
+                PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id,
+                so_named.label("so_named"),
+            )
+            .where(or_(so_named, PlaybackSession.series_id.in_(select(PlaybackSession.series_id).where(so_named))))
+            .order_by(PlaybackSession.id)
+        )).all()
+        known_as = pairing.known_as.get(new_id, ())
+        plays = [play for play in plays if play.so_named or (play.series_id, plain(play.series_name)) in known_as]
+        episodes: dict[str, set[str]] = defaultdict(set)
+        for play in plays:
+            if play.series_id:
+                episodes[play.series_id].add(play.item_id)
+        back = {play.item_id for play in plays if play.so_named and play.item_id in pairs}
+        replaced = {old for old, items in episodes.items() if 2 * len(items & back) > len(items)}
+        for play in plays:
+            # Paired under another name, it goes with the series found under that name.
+            if play.series_id != new_id and (play.so_named if play.item_id in pairs else play.series_id in replaced):
+                moves[play.series_id, new_id].append(play.id)
+    return [{"from": old, "to": new, "plays": plays} for (old, new), plays in moves.items()]
+
+
+async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
+    for move in moves:
+        for start in range(0, len(move["plays"]), CHUNK):
+            plays = move["plays"][start:start + CHUNK]
+            for model, play_id in (
+                (PlaybackSession, PlaybackSession.id), (PlaybackCompletion, PlaybackCompletion.session_id),
+            ):
+                await db.execute(update(model).where(play_id.in_(plays)).values(series_id=move["to"]))
 
 
 async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
@@ -159,7 +208,9 @@ async def repair_recreated_items(
         result["details"] = pairing.details
 
     if apply and pairs:
-        await journal_relink(db, pairs, names, admin_user_id=admin_user_id)
+        moves = await _series_moves(db, pairing)
+        await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
+        await _move_series(db, moves)
         rewritten = await _rewrite(db, pairs, names)
         stores, problem = await rewrite_stores(db, pairs, pairing.series)
         if problem:

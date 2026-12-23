@@ -36,13 +36,12 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
     """Stand-in media server.
 
     ``alive`` are the ids it still knows, ``series``/``movies`` what a search by
-    name returns, ``episodes`` the episode list of a series, ``names`` the title
-    it reports for a series id. What it lists lasts ``RUNTIME`` by default, and an
-    episode bears the title of its number.
+    name returns, ``episodes`` the episode list of a series, or of each by its id,
+    ``names`` the title it reports for a series id. What it lists lasts ``RUNTIME``
+    by default, and an episode bears the title of its number.
     """
     names = names or {}
     movies = [{"RunTimeTicks": RUNTIME, **item} for item in movies]
-    episodes = [{"RunTimeTicks": RUNTIME, "Name": _title(item["IndexNumber"]), **item} for item in episodes]
 
     async def get(endpoint, params=None, headers=None):
         params = params or {}
@@ -63,7 +62,9 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
             return _answer({"Items": hits})
         if "/Episodes" in endpoint:
             limit = params.get("Limit")
-            return _answer({"Items": episodes[:int(limit) if limit else None]})
+            listed = episodes[endpoint.split("/")[-2]] if isinstance(episodes, dict) else episodes
+            listed = [{"RunTimeTicks": RUNTIME, "Name": _title(item["IndexNumber"]), **item} for item in listed]
+            return _answer({"Items": listed[:int(limit) if limit else None]})
         return _answer({}, status=404)
 
     return SimpleNamespace(get=AsyncMock(side_effect=get))

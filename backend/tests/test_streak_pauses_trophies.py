@@ -8,10 +8,9 @@ from sqlalchemy import select
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from services.instance_time import INSTANCE_TIMEZONE_KEY
-from services.portal import achievements_checks_local_time
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.achievements_local_time import GOURMET
 from services.portal.streak_pauses import STREAK_PAUSES_KEY
+from services.portal.trophy_rules import _load
 from services.portal.zone_correction import _judge, simulate_zone_correction
 from services.portal.zone_correction._context import build_context
 from services.portal.zone_correction._plan import plan_player
@@ -32,7 +31,7 @@ async def _pause(db, start: str, end: str) -> None:
     await set_setting(db, STREAK_PAUSES_KEY, json.dumps([{"start": start, "end": end, "origin": "auto"}]))
 
 
-def _now(monkeypatch, moment: datetime, module=achievements_checks_local_time) -> None:
+def _now(monkeypatch, moment: datetime, module=_load) -> None:
     """The clock ``module`` reads today from: the live pass, or the judge of the correction."""
     class _Frozen(datetime):
         @classmethod
@@ -103,11 +102,11 @@ async def test_a_pause_keeps_the_gourmet_week_going(db_session):
     await db_session.commit()
 
     await check_all_achievements(db_session, alice)
-    assert GOURMET not in await unlocked(db_session, alice)
+    assert "secret_gourmet" not in await unlocked(db_session, alice)
 
     await _pause(db_session, "2026-01-13", "2026-01-13")
     await check_all_achievements(db_session, alice)
-    assert GOURMET in await unlocked(db_session, alice)
+    assert "secret_gourmet" in await unlocked(db_session, alice)
 
 
 async def _removed(db) -> list[str]:
@@ -147,9 +146,9 @@ async def test_the_correction_keeps_a_gourmet_a_pause_holds_in_the_zone(db_sessi
     for day in range(10, 17):
         play(db_session, "alice", at(2026, 1, day, 12, 10), seconds=600)
     _noons_around_the_13th(db_session)
-    await hold(db_session, alice, GOURMET)
+    await hold(db_session, alice, "secret_gourmet")
 
-    assert await _removed(db_session) == [GOURMET]
+    assert await _removed(db_session) == ["secret_gourmet"]
     await _pause(db_session, "2026-01-13", "2026-01-13")
     assert await _removed(db_session) == []
 
@@ -175,11 +174,11 @@ async def test_a_pause_never_makes_the_correction_take_a_gourmet_back(db_session
     # Noon in UTC around the 13th, never noon in Paris.
     for day in (10, 11, 12, 14, 15, 16, 17):
         play(db_session, "alice", at(2026, 1, day, 12, 10), seconds=600)
-    await hold(db_session, alice, GOURMET)
+    await hold(db_session, alice, "secret_gourmet")
     await _pause(db_session, "2026-01-13", "2026-01-13")
 
     assert await _removed(db_session) == []
-    assert await _kept_nowhere(db_session) == [GOURMET]
+    assert await _kept_nowhere(db_session) == ["secret_gourmet"]
 
 
 @pytest.mark.asyncio
