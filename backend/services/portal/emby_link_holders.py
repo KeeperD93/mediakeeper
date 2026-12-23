@@ -139,7 +139,7 @@ async def _unlink(
 
     ``former``: that user, unknown once gone from the media server. ``follows``: who comes next."""
     profile = account.profile
-    if profile.avatar_url == emby_avatar_url(profile.emby_user_id):
+    if is_emby_avatar(profile.avatar_url):
         profile.avatar_url = None
     if former and profile.email == email_from_emby_user(former):
         profile.email = None

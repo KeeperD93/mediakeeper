@@ -135,6 +135,16 @@ async def test_an_administrator_signed_in_by_their_own_password_keeps_the_trace_
     assert (profile.last_login_ip, profile.last_login_user_agent) == ("198.51.100.1", COMPUTER)
 
 
+async def test_an_account_without_a_link_shows_no_emby_picture(db_session):
+    """An earlier sync had changed its link and left the picture of the one before."""
+    bob = await add_member(db_session, "bob", emby_id="emby-id-a", avatar_url="/api/emby/user-image/emby-gone")
+    alice = await add_member(db_session, "alice")
+
+    await _link(db_session, alice, "emby-id-a", taken_from=[bob])
+
+    assert (await profile_of(db_session, bob)).avatar_url is None
+
+
 async def test_linking_again_an_account_that_kept_the_picture_of_a_former_link_gives_it_theirs(db_session):
     bob = await add_member(db_session, "bob", avatar_url=ALICE_PICTURE)
 
