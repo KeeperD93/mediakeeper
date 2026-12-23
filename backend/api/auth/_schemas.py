@@ -6,6 +6,7 @@ from typing import LiteralString
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from pydantic_core import PydanticCustomError
 
+from core.account_names import fold_account_name
 from core.security import MAX_BCRYPT_PASSWORD_BYTES, password_byte_length
 
 
@@ -28,7 +29,7 @@ class LoginRequest(BaseModel):
         # ("İ" becomes two characters) past the 100 characters sign-in records keep.
         if not value.strip() or any(unicodedata.category(char) == "Cc" for char in value):
             raise ValueError("username_invalid")
-        if len(value.strip().lower()) > 100:
+        if len(fold_account_name(value)) > 100:
             raise ValueError("username_too_long")
         return value
 

@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.account_names import fold_account_name
 from models.portal.account_sign_in import AccountSignIn
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.adult_mark import AdultMark, AdultMarkReport
@@ -253,13 +254,13 @@ async def collect_full_user_data(
         for h in history
     ]
 
-    # The log holds the name typed, not an account id: lower-cased in Python, which the
+    # The log holds the name typed, not an account id: folded in Python, which the
     # database may not match on accented capitals, or as typed in older rows. Older than
     # the account, a row is a past holder's. A failure may carry a stranger's address.
     sign_ins = (await db.execute(
         select(SecurityAttempt).where(
             or_(
-                SecurityAttempt.username == user.username.lower(),
+                SecurityAttempt.username == fold_account_name(user.username),
                 func.lower(SecurityAttempt.username) == func.lower(user.username),
             ),
             SecurityAttempt.success == 1,

@@ -88,7 +88,7 @@ async def _known_from_the_log(
     """The same for an account nothing was kept of yet, from what is left of the
     sign-in log and the browser its profile remembers. A line older than the
     account is that of whoever had its name before."""
-    names = {user.username.lower(), attempt.username}
+    names = {fold_account_name(user.username), attempt.username}
     lines = await db.execute(
         select(SecurityAttempt.username, SecurityAttempt.user_agent)
         .where(
@@ -102,7 +102,7 @@ async def _known_from_the_log(
     )
     known = {(name, _device(agent)) for name, agent in lines}
     if last_agent:
-        known.add((user.username.lower(), _device(last_agent)))
+        known.add((fold_account_name(user.username), _device(last_agent)))
     return known
 
 
@@ -143,7 +143,7 @@ async def forget_devices(db: AsyncSession, user: User) -> None:
     nothing at all it would pass for the account's first, or be looked up in the log.
     """
     await db.execute(delete(AccountSignIn).where(AccountSignIn.user_id == user.id))
-    db.add(AccountSignIn(user_id=user.id, name=user.username.lower(), device=None))
+    db.add(AccountSignIn(user_id=user.id, name=fold_account_name(user.username), device=None))
 
 
 async def _owners_of(db: AsyncSession, name: str) -> list[int]:

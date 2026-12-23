@@ -9,6 +9,7 @@ from constants.security import (
     ACCOUNT_NOT_LINKED,
     INVALID_CREDENTIALS,
 )
+from core.account_names import fold_account_name
 from models.user import User
 from services.portal.emby_auth import (
     AccountInactive,
@@ -35,7 +36,7 @@ async def open_media_server_session(
     media-server password must not reset it. Accepted by the media server, it counts all the
     same, or a namesake there could try any number of them by changing theirs; but on the
     name alone: at that address, nobody guessed wrong."""
-    tracking_name = name.lower()
+    tracking_name = fold_account_name(name)
 
     async def count(scope: str, *, on_address: bool = True) -> None:
         await _count_refused_try(db, client_ip, tracking_name, scope, user_agent, on_address=on_address)

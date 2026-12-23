@@ -24,7 +24,7 @@ class AccountSignIn(Base):
     user_id = Column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True,
     )
-    # As typed, lower-cased: the media server may know the account by another name.
+    # As typed, folded: the media server may know the account by another name.
     name = Column(String(100), nullable=False, index=True)
     # Empty for a browser nothing names. None on the one row that stands for every
     # device forgotten when the administration reset the password.

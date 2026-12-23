@@ -12,6 +12,7 @@ from constants.security import (
     LOGIN_RATE_LIMITED,
     UNKNOWN_CLIENT_IP,
 )
+from core.account_names import fold_account_name
 from core.database import get_db
 from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
@@ -66,10 +67,10 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
     """Authenticate and place the admin JWT in an httpOnly cookie."""
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
-    # Normalize input for brute-force tracking so casing variants resolve to a
-    # single rate-limit bucket. Raw req.username is kept for failure logs to
+    # Normalize input for brute-force tracking so every spelling of a name resolves
+    # to a single rate-limit bucket. Raw req.username is kept for failure logs to
     # preserve the enumeration signal an operator can grep.
-    tracking_username = req.username.strip().lower()
+    tracking_username = fold_account_name(req.username)
     await ensure_not_blocked(db, client_ip, tracking_username, "admin")
 
     user = await account_named(db, req.username.strip())
@@ -167,10 +168,10 @@ async def portal_login(
     """
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
-    # Same normalization as /login: lower() for brute-force tracking; the
-    # trimmed name keeps its letter case for logs and for downstream Emby
-    # auth, which has its own casing semantics.
-    tracking_username = req.username.strip().lower()
+    # Same normalization as /login for brute-force tracking; the trimmed name
+    # keeps its letter case for logs and for downstream Emby auth, which has its
+    # own casing semantics.
+    tracking_username = fold_account_name(req.username)
     # Only gate on the admin scope here. The portal scope is gated later,
     # in the cascade branch, so a brute-force attempt on the portal doesn't
     # collaterally lock the admin login from the same IP.
@@ -184,7 +185,7 @@ async def portal_login(
     # the lookup: a listed name then costs the same bcrypt time either way.
     admin_listed = (
         is_backoffice_admin(user.username) if user
-        else tracking_username in {name.lower() for name in get_backoffice_admin_usernames()}
+        else tracking_username in {fold_account_name(name) for name in get_backoffice_admin_usernames()}
     )
     if admin_listed:
         if _local_password_ok(req.password, user):
@@ -218,7 +219,7 @@ async def portal_login(
     portal_user = portal_session["user"]
     # The media server may know this account by another name: its blocks still apply.
     for scope in ("admin", "portal"):
-        await ensure_not_blocked(db, client_ip, portal_user.username.lower(), scope)
+        await ensure_not_blocked(db, client_ip, fold_account_name(portal_user.username), scope)
     # Maintenance mode locks the portal to admins: a member with valid
     # credentials is refused at the door (already-connected members hit the
     # holding page via the router guard). Admins still get in to manage.
