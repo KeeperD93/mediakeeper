@@ -30,8 +30,8 @@ def _different(dated: Iterable[tuple[Hashable | None, datetime]]) -> Progress:
     return Progress(first_times((thing, moment) for thing, moment in dated if thing is not None))
 
 
-def _titles(plays: Iterable[FinishedPlay]) -> Progress:
-    return _different((play.title_key, play.completed_at) for play in plays)
+def _titles(player: Player, plays: Iterable[FinishedPlay]) -> Progress:
+    return _different((player.apart(play), play.completed_at) for play in plays)
 
 
 def audio_languages(player: Player) -> Progress:
@@ -70,7 +70,7 @@ def genre_master(player: Player) -> Progress:
     titles: dict[tuple[str, Hashable], datetime] = {}
     for play in player.finished:
         for genre in genres_of(play):
-            titles.setdefault((genre, play.title_key), play.completed_at)
+            titles.setdefault((genre, player.apart(play)), play.completed_at)
     return Progress(nth_times(((genre, moment) for (genre, _), moment in titles.items()), _MASTERED_TITLES))
 
 
@@ -105,7 +105,7 @@ def explorer(player: Player) -> Progress:
 
 
 def uhd(player: Player) -> Progress:
-    return _titles(play for play in player.finished if play.resolution == "4K")
+    return _titles(player, (play for play in player.finished if play.resolution == "4K"))
 
 
 def classic(player: Player) -> Progress:
@@ -126,11 +126,11 @@ def decades(player: Player) -> Progress:
 
 def purist(player: Player) -> Progress:
     """Titles heard in their original language."""
-    return _titles(
+    return _titles(player, (
         play for play in player.finished
         if (title := player.title_of(play))
         and audio_matches_original(play.audio_language, title.original_language)
-    )
+    ))
 
 
 def late(player: Player) -> Progress:

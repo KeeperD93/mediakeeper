@@ -5,6 +5,7 @@ import pytest
 
 from models.playback_stats import PlaybackSession
 from services.portal.trophy_rules import RULES, Play, load_player
+from services.portal.trophy_rules._player import Title
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_history_helpers import TICKS
 from tests._trophy_rule_helpers import a_play, dropped, player_of, value_of
@@ -21,8 +22,8 @@ def _titles(count: int, gap: timedelta = HOUR / 2, **fields) -> list[Play]:
     return [a_play(NOON - 6 * HOUR + gap * n, **{"item_id": f"item-{n}", **fields}) for n in range(count)]
 
 
-def _episodes(count: int, **fields) -> list[Play]:
-    return _titles(count, item_type="Episode", series_name="Test Show", **fields)
+def _episodes(count: int, gap: timedelta = HOUR / 2, **fields) -> list[Play]:
+    return _titles(count, gap, item_type="Episode", series_name="Test Show", **fields)
 
 
 @pytest.mark.parametrize(("key", "plays"), [
@@ -124,6 +125,49 @@ def test_episodes_imported_under_the_id_of_their_series_are_different_titles():
     again = [plays[0]._replace(started_at=NOON + DAY * n, completed_at=NOON + DAY * n) for n in range(5)]
     assert value_of("rewatch_count", again) == 1
     assert value_of("binge_session", again) == 0
+
+
+def _here_and_imported(count: int, **fields) -> list[Play]:
+    """Episodes watched once each, then found again in the history of another tool, a few seconds off."""
+    here = [
+        play._replace(season_number=1, episode_number=n + 1)
+        for n, play in enumerate(_episodes(count, MINUTE, genres="Drama", resolution="4K", audio_language="fre", **fields))
+    ]
+    return here + [
+        play._replace(
+            session_key=f"js_{n}", item_id="show-1", started_at=play.started_at + timedelta(seconds=5), runtime_ticks=3600 * TICKS,
+        ) for n, play in enumerate(here)
+    ]
+
+
+@pytest.mark.parametrize(("key", "count", "fields"), [
+    ("binge_session", 5, {}), ("secret_zapper", 3, {}), ("genre_master", 50, {}),
+    ("secret_indecisive", 5, {"completed_at": None, "ended_at": NOON}),
+])
+def test_an_episode_watched_here_and_imported_as_well_is_one(key, count, fields):
+    assert value_of(key, _here_and_imported(count, **fields)) == 0
+    assert value_of(key, _here_and_imported(2 * count, **fields)) == 1
+
+
+@pytest.mark.parametrize("key", ["secret_4k", "secret_purist"])
+def test_an_episode_under_two_ids_is_counted_once(key):
+    titles = {"show-1": Title(2000, "fr", None, None, removed=False, is_series=True)}
+    plays = _here_and_imported(3, series_id="show-1")
+    assert value_of(key, plays, titles=titles) == 3
+    # Not numbered by one of the tools: under its own id, it is still the same.
+    unnumbered = plays[0]._replace(season_number=None, episode_number=None)
+    assert value_of(key, [*plays, unnumbered], titles=titles) == 3
+
+
+def test_two_series_of_one_name_are_never_the_same_title_again():
+    """The remake bears the name of the first one, and its episodes the same numbers."""
+    first, remake = (
+        [play._replace(item_id=f"{show}-1", season_number=1, episode_number=1) for play in _episodes(count, DAY)]
+        for show, count in (("first", 1), ("remake", 4))
+    )
+    assert value_of("rewatch_count", first + remake) == 0
+    half_a_year = [first[0], remake[0]._replace(started_at=NOON + 200 * DAY, completed_at=NOON + 200 * DAY)]
+    assert value_of("secret_nostalgia", half_a_year) == 0
 
 
 @pytest.mark.asyncio

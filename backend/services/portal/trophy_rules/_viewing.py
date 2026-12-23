@@ -94,7 +94,7 @@ def binge_session(player: Player) -> Progress:
         for _, episodes in groupby(sorted(
             (play for play in plays if play.item_type == EPISODE and play.series_name), key=by_series,
         ), by_series)
-        for moment in nth_different(((play.title_key, play.completed_at) for play in episodes), _BINGE_EPISODES)
+        for moment in nth_different(((player.apart(play), play.completed_at) for play in episodes), _BINGE_EPISODES)
     ))
 
 
@@ -131,9 +131,9 @@ def zapper(player: Player) -> Progress:
         if play.item_type not in WATCH_ITEM_TYPES:
             continue
         window.append(play)
-        items[play.title_key] += 1
+        items[player.apart(play)] += 1
         while play.started_at - window[0].started_at > _ZAPPER_WINDOW:
-            gone = window.popleft().title_key
+            gone = player.apart(window.popleft())
             items[gone] -= 1
             if not items[gone]:
                 del items[gone]
@@ -153,7 +153,7 @@ def indecisive(player: Player) -> Progress:
         ), default=None)
         given_up = sorted((play for play in titles if play.ended_at and not play.completed_at), key=attrgetter("ended_at"))
         tenth += [
-            moment for moment in nth_different(((play.title_key, play.ended_at) for play in given_up), _INDECISIVE_ITEMS)
+            moment for moment in nth_different(((player.apart(play), play.ended_at) for play in given_up), _INDECISIVE_ITEMS)
             if moment and (finished is None or moment < finished)
         ]
     return once(in_order(tenth))

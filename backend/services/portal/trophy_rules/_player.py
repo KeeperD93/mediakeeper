@@ -102,10 +102,18 @@ class Play(NamedTuple, Generic[Start, Finish]):
 
     @property
     def title_key(self) -> Hashable:
-        """Tells one title from another: some imported episodes only bear the id of their series."""
+        """The same for two plays of one title for certain: some imported episodes only bear the id of
+        their series. ``Player.apart`` tells two titles from each other."""
         if self.bears_its_series:
             return self.item_id, self.season_number, self.episode_number, self.item_name
         return self.item_id
+
+    @property
+    def place(self) -> Hashable | None:
+        """An episode by its place in its series, ``None`` when nobody numbered it."""
+        if self.series_name is None or self.season_number is None or self.episode_number is None:
+            return None
+        return self.series_name, self.season_number, self.episode_number
 
     @property
     def bears_its_series(self) -> bool:
@@ -205,6 +213,20 @@ class Player:
         if title.removed and _plain(title.name) != _plain(play.series_name if title.is_series else play.item_name):
             return None
         return title
+
+    def apart(self, play: Play) -> Hashable:
+        """What only differs between two titles for certain, to count different ones: watched here and
+        imported as well, an episode bears two ids, and its place in the series says it is one."""
+        return self._numbered.get(play.place, play.title_key)
+
+    @cached_property
+    def _numbered(self) -> dict[Hashable, Hashable]:
+        """The title at each place, under its own id rather than one an import made up."""
+        titles: dict[Hashable, Hashable] = {}
+        for play in sorted(self.plays, key=attrgetter("bears_its_series")):
+            if play.place:
+                titles.setdefault(play.place, play.title_key)
+        return titles
 
     def unknown_title_at(self, field: str, films_only: bool) -> datetime | None:
         """When a title was first watched whose ``field`` is not known for certain: what the rules on

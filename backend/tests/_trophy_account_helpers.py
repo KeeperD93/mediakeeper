@@ -153,13 +153,13 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
     for n in range(240):
         at = FIRST_DAY + timedelta(days=5 + 7 * (n // 60), hours=10, minutes=n % 60)
         plays.append({**plays[9], "session_key": f"champion-zap-{n}", "started_at": at, "ended_at": at,
-                      "item_id": f"champion-zap-{n % 15}", "exclusive_seconds": 0, "watched_seconds": 0,
-                      "completed_at": None})
+                      "item_id": f"champion-zap-{n % 15}", "episode_number": 101 + n % 15,
+                      "exclusive_seconds": 0, "watched_seconds": 0, "completed_at": None})
     for n in range(17 * 10):
         at = FIRST_DAY + timedelta(days=30 + n // 10, hours=16, minutes=n % 10)
         plays.append({**plays[9], "session_key": f"champion-binge-{n}", "started_at": at, "ended_at": at,
                       "item_id": f"champion-binge-{n}", "series_name": "Champion Long Show",
-                      "series_id": "champion-long-show"})
+                      "series_id": "champion-long-show", "episode_number": 11 + n})
     for n in range(10):  # a last day of titles started and dropped
         at = FIRST_DAY + timedelta(days=402, hours=10, minutes=5 * n)
         plays.append({**plays[0], "session_key": f"champion-drop-{n}", "started_at": at, "ended_at": at,
