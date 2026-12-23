@@ -13,7 +13,9 @@ from ._cookies import renew_session_cookies
 
 async def _admin_of(request: Request, db: AsyncSession) -> tuple[User, dict]:
     session = read_session(request.cookies.get(COOKIE_NAME), ADMIN_SCOPE)
-    return await load_admin_session(db, session, get_client_ip(request)), session
+    user = await load_admin_session(db, session, get_client_ip(request))
+    request.state.signed_in_as = user.username  # Read by the rate limit.
+    return user, session
 
 
 async def get_current_user(

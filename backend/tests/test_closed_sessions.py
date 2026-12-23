@@ -323,14 +323,40 @@ async def test_a_refused_sign_in_closes_nothing(client, admin_user, db_session, 
 # A closed cookie and the calls of its owner
 
 
-async def test_a_closed_cookie_never_uses_up_the_calls_of_its_owner(client, db_session):
-    """Whoever keeps it is held back like any stranger, and nobody signed in there is."""
+@pytest.mark.parametrize(("sent", "code"), [
+    ({"json": {"up_to": 1}}, 401),
+    ({"json": {"up_to": 1}, "headers": {"X-CSRF-Token": "of another browser"}}, 403),
+    ({"content": "{", "headers": {"Content-Type": "application/json"}}, 422),
+], ids=["closed", "no CSRF token", "unreadable"])
+async def test_a_closed_cookie_never_uses_up_the_calls_of_its_owner(client, db_session, sent, code):
+    """Refused for its session or before anybody reads it, whoever keeps it is held back like any
+    stranger, and nobody signed in there is."""
     await add_member(db_session, "alice")
     closed, good = session_token("alice", "portal"), session_token("alice", "portal")
     await close_sessions(db_session, closed)
     await db_session.commit()
 
-    answers = [(await _ask(client, closed)).status_code for _ in range(130)]
+    async def mark_read(token: str, **call) -> int:
+        client.cookies.set("rq_token", token)
+        client.cookies.set("mk_csrf", client.headers["X-CSRF-Token"])
+        return (await client.post("/api/portal/chat/mark-read", **call)).status_code
 
-    assert answers == [401] * 120 + [429] * 10
-    assert (await _ask(client, good)).status_code == 200
+    assert [await mark_read(closed, **sent) for _ in range(130)] == [code] * 120 + [429] * 10
+    assert await mark_read(good, json={"up_to": 1}) == 200
+
+
+async def test_a_member_uses_up_their_own_calls_once_known(client, db_session):
+    """Wherever they call from: another address would give them as many again."""
+    for name in ("alice", "bob"):
+        await add_member(db_session, name)
+
+    async def mark_read(name: str, up_to, address: str) -> int:
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=main.app, client=(address, 1)), base_url="http://test", headers=client.headers,
+            cookies={"rq_token": session_token(name, "portal"), "mk_csrf": client.headers["X-CSRF-Token"]},
+        ) as http:
+            return (await http.post("/api/portal/chat/mark-read", json={"up_to": up_to})).status_code
+
+    assert {await mark_read("alice", "not a number", "192.0.2.10") for _ in range(120)} == {422}
+    assert await mark_read("alice", 1, "192.0.2.20") == 429
+    assert await mark_read("bob", 1, "192.0.2.10") == 200

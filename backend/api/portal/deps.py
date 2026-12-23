@@ -29,6 +29,7 @@ async def _profile_of(
     current_user, profile = await load_portal_session(
         db, session, get_client_ip(request), even_closed=even_closed,
     )
+    request.state.signed_in_as = current_user.username  # Read by the rate limit.
     renew_session_cookies(request, response, session)
     # As in the backoffice, once the session is known valid: a temporary password
     # opens nothing until it is changed.
