@@ -42,10 +42,17 @@ MEMBERS = {
     110: "member110",
     111: "Chloé",
     112: "CHLOÉ",
+    114: "NOÉ",  # Before the one in office, and removed.
+    115: "Noé",
 }
-ROLES = {101: "admin", 103: "moderator", 110: "admin", 111: "admin", 112: "admin"}
-LEFT = 109  # An account removed by an administrator: its rows stay.
+ROLES = {101: "admin", 103: "moderator", 110: "admin", 111: "admin", 112: "admin", 114: "admin", 115: "admin"}
+LEFT = {109, 114}  # Accounts removed by an administrator: their rows stay.
+CHOSEN = {103: 200, 104: 250, 115: 100}  # Days since they picked their name: 104 did before 103.
 TITLES = {11: "Test Movie", 12: "Un film d’essai : l'été", 13: "テスト映画"}
+
+
+def _hour(days: float) -> str:
+    return ago(days).strftime("%Y-%m-%dT%H")
 
 
 def _play(row: int, member: int, tmdb_id: int, days: float, **more) -> dict:
@@ -55,7 +62,8 @@ def _play(row: int, member: int, tmdb_id: int, days: float, **more) -> dict:
         "client_name": "Test Client", "device_name": "Test Device", "play_method": "DirectPlay",
         "duration_ticks": 60_000_000_000, "position_ticks": 57_000_000_000, "started_at": ago(days),
         "last_seen_at": ago(days - 0.07), "ended_at": ago(days - 0.07), "is_active": False,
-        "watched_seconds": 5700, "exclusive_seconds": 5700, "watched_by_hour": {"20": 3600, "21": 2100},
+        "watched_seconds": 5700, "exclusive_seconds": 5700, "watched_by_hour": {_hour(days): 3600, _hour(days - 1 / 24): 2100},
+        "last_tick_at": ago(days - 0.07), "last_tick_position_ticks": 57_000_000_000,
         "genres": "Drama,Comedy", "measured": True, "completed_at": ago(days - 0.07), **more,
     }
 
@@ -64,7 +72,7 @@ ROWS: dict[str, list[dict]] = {
     "users": [
         {
             "id": member, "username": f"member{member}", "hashed_password": "__no_local_password__",
-            "is_active": member != LEFT, "must_change_password": False, "created_at": ago(300), "updated_at": ago(10),
+            "is_active": member not in LEFT, "must_change_password": False, "created_at": ago(300), "updated_at": ago(10),
         }
         for member in MEMBERS
     ] + [{"id": 113, "username": "no-profile", "hashed_password": "x", "is_active": True, "must_change_password": True}],
@@ -74,7 +82,8 @@ ROWS: dict[str, list[dict]] = {
             "favorite_genres": [18, 35], "level": member - 101, "xp": (member - 101) * 250, "selected_badges": ["requester_1"],
             "role": ROLES.get(member, "viewer"), "language": "fr" if member % 2 else "en",
             "source": "emby", "emby_user_id": f"emby-{member}", "tags": ["été", "vip"],
-            "account_active": member != LEFT, "deleted_at": ago(6) if member == LEFT else None, "display_name_must_set": False,
+            "account_active": member not in LEFT, "deleted_at": ago(6) if member in LEFT else None, "display_name_must_set": False,
+            "display_name_changed_at": ago(CHOSEN[member]) if member in CHOSEN else None,
             "created_at": ago(300), "updated_at": ago(10), "last_seen_at": ago(1), "last_login_at": ago(1),
         }
         for member, name in MEMBERS.items()
@@ -87,7 +96,7 @@ ROWS: dict[str, list[dict]] = {
     "security_attempts": [{"ip": "192.0.2.11", "username": "nobody", "scope": "portal", "success": 0, "created_at": ago(2)}],
     "security_blocks": [{"ip": "192.0.2.12", "scope": "portal", "permanent": 1, "reason": "Test", "created_at": ago(5)}],
     "admin_audit_log": [
-        {"admin_user_id": 101, "target_user_id": LEFT, "action": "user.disable", "payload": {"why": "essai"}, "created_at": ago(8)},
+        {"admin_user_id": 101, "target_user_id": 109, "action": "user.disable", "payload": {"why": "essai"}, "created_at": ago(8)},
     ],
     "account_sign_ins": [{"user_id": 101, "name": "member101", "device": "Test Browser", "first_seen_at": ago(20)}],
     "settings": [{"key": "portal.app_name", "value": "Ciné d’Alice", "updated_at": ago(200)}],
@@ -105,18 +114,20 @@ ROWS: dict[str, list[dict]] = {
         _play(102, 101, 12, 39.99),  # Overlaps the one above, on another screen.
         _play(103, 105, 13, 3, item_type="Episode", series_name="テスト", season_number=1, episode_number=2),
         _play(104, 107, 11, 2, completed_at=None, watched_seconds=600, exclusive_seconds=600, watched_by_hour=None),
+        # Statistics merged while the collector counted the title: its count, below, stayed behind.
+        _play(106, 111, 12, 7),
         # As an old version wrote them, or an import: next to nothing is known.
         {"id": 105, "session_key": "session-105", "user_id": "gone", "user_name": "", "item_id": "item-0", "item_name": "", "item_type": ""},
     ],
     "playback_completions": [
         {
-            "id": 101 + index, "session_id": 101 + index, "user_id": f"emby-{member}", "user_name": MEMBERS[member],
+            "id": session, "session_id": session, "user_id": f"emby-{member}", "user_name": MEMBERS[member],
             "item_id": f"item-{tmdb_id}", "item_type": "Movie", "item_name": TITLES[tmdb_id], "library_name": "Films",
             "runtime_seconds": 6000, "watched_seconds": 5700, "completed_at": ago(days - 0.07), "source": source,
         }
-        for index, (member, tmdb_id, days, source) in enumerate(
-            [(101, 11, 40, "live"), (101, 12, 39, "live"), (105, 13, 3, "history")],
-        )
+        for session, member, tmdb_id, days, source in [
+            (101, 101, 11, 40, "live"), (102, 101, 12, 39.99, "live"), (103, 105, 13, 3, "history"), (106, 107, 12, 7, "live"),
+        ]
     ],
     "playback_pause_events": [
         {
@@ -125,17 +136,19 @@ ROWS: dict[str, list[dict]] = {
         },
     ],
     "xp_ledger": [
-        {"user_id": member, "action": action, "reference": f"{action}-{member}", "xp": 50, "created_at": ago(5)}
-        for member in MEMBERS for action in ("watch_movie", "daily_login")
+        {"user_id": member, "action": action, "reference": reference, "xp": 50, "created_at": ago(5)}
+        for member in MEMBERS
+        for action, reference in (("watch_movie", f"item-11:{ago(5):%Y-%m-%d}"), ("daily_login", f"{ago(5):%Y-%m-%d}"))
     ],
     "xp_boost_events": [{"name": "Week-end d’essai", "multiplier": 2.0, "starts_at": ago(30), "ends_at": ago(28), "enabled": True}],
     "media_requests": [
+        # None is in the index of the library: the server would soon mark it as available.
         {
-            "id": 101 + index, "user_id": member, "tmdb_id": 11 + index, "media_type": "tv" if status == "available" else "movie",
-            "title": TITLES[11 + index], "status": status, "requested_seasons": [1, 2] if status == "available" else None,
+            "id": 101 + index, "user_id": member, "tmdb_id": tmdb_id, "media_type": "tv" if status == "available" else "movie",
+            "title": f"Test Request {tmdb_id}", "status": status, "requested_seasons": [1, 2] if status == "available" else None,
             "created_at": ago(20), "updated_at": ago(15),
         }
-        for index, (member, status) in enumerate([(101, "pending"), (105, "approved"), (107, "available")])
+        for index, (member, status, tmdb_id) in enumerate([(101, "pending", 21), (105, "approved", 22), (107, "available", 23)])
     ],
     "achievements": [
         {
@@ -145,7 +158,7 @@ ROWS: dict[str, list[dict]] = {
     ],
     "user_achievements": [
         {"user_id": 101, "achievement_id": "requester_1", "progress": 1, "unlocked": True, "unlocked_at": ago(20)},
-        {"user_id": 105, "achievement_id": "requester_1"},
+        {"user_id": 104, "achievement_id": "requester_1"},  # Who asked for nothing yet.
     ],
     "scheduler_tasks": [{"key": "essai", "label": "Essai", "interval_sec": 3600}],
     "request_quotas": [{"user_id": 101, "month": NOW.strftime("%Y-%m"), "used": 1, "max_allowed": 5, "updated_at": ago(1)}],
@@ -157,15 +170,15 @@ ROWS: dict[str, list[dict]] = {
     "user_rating_likes": [{"rating_id": 101, "user_id": 105}],
     "user_lists": [
         {"id": 101, "user_id": 101, "name": "À voir", "description": "Été", "genres": [18], "created_at": ago(60)},
-        {"id": 102, "user_id": 107, "name": "見たい", "privacy": "public", "created_at": ago(60)},
+        {"id": 102, "user_id": 107, "name": "見たい", "privacy": "collaborative", "created_at": ago(60)},
     ],
     "user_list_items": [
         {"list_id": 101, "tmdb_id": tmdb_id, "media_type": "movie", "title": title, "added_by_user_id": 101, "added_at": ago(50)}
         for tmdb_id, title in TITLES.items()
     ],
     "user_list_contributors": [{"list_id": 102, "user_id": 105, "added_at": ago(40)}],
-    "user_list_history": [{"list_id": 101, "user_id": 101, "action": "add_item", "tmdb_id": 11, "extra": {"n": 1}, "created_at": ago(50)}],
-    "chat_rooms": [{"id": 101, "type": "general", "name": "Salon d’essai", "created_at": ago(100)}],
+    "user_list_history": [{"list_id": 101, "user_id": 101, "action": "updated", "tmdb_id": 11, "extra": {"n": 1}, "created_at": ago(50)}],
+    "chat_rooms": [{"id": 101, "type": "lounge", "name": "lounge", "created_at": ago(100)}],
     "chat_messages": [
         {"id": member, "room_id": 101, "user_id": member, "content": f"{name} : bonjour 👋 <b>&amp;</b>", "created_at": ago(2)}
         for member, name in MEMBERS.items()
