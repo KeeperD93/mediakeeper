@@ -8,7 +8,8 @@ from constants.libraries import SETTLED_READINGS
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from services.stats_aggregator.libraries import _listing
+from services.stats_aggregator.libraries import _inventory, _listing
+from services.title_evidence import plain
 from tests._library_inventory_helpers import (
     HOUR,
     SECOND,
@@ -26,8 +27,9 @@ WEEK = SETTLED_READINGS
 
 
 @pytest.fixture(autouse=True)
-def two_titles_a_page(monkeypatch):
+def two_titles_at_a_time(monkeypatch):
     monkeypatch.setattr(_listing, "_PAGE_SIZE", 2)
+    monkeypatch.setattr(_inventory, "_AT_ONCE", 2)
 
 
 async def _missed(db) -> dict[str, int]:
@@ -222,6 +224,24 @@ async def test_a_library_renamed_changes_nothing_else(db_session):
     assert [title.id for title in await titles(db_session)] == before
     row = await library(db_session, "films")
     assert (row.name, row.complete_readings) == ("Another name", 2)
+
+
+async def test_names_that_did_not_change_are_not_picked_apart(db_session, monkeypatch):
+    """Tens of thousands of them every hour, while everybody else waits."""
+    server = MediaServer(films=[film(n) for n in range(5)])
+    for number in range(5):
+        db_session.add(EmbyTmdbIndex(emby_item_id=f"f{number}", tmdb_id=70 + number, media_type="movie", title=f"Test Movie {number}"))
+    await db_session.commit()
+    at = await read(db_session, server)
+    asked = []
+    monkeypatch.setattr(_inventory, "plain", lambda name: asked.append(name) or plain(name))
+
+    await read(db_session, server, at)
+    assert asked == []
+
+    server.titles["films"][0]["Name"] = "Test Movie n° 0"
+    await read(db_session, server, at + HOUR)
+    assert set(asked) == {"Test Movie 0", "Test Movie n° 0"}
 
 
 async def test_nothing_is_written_when_nothing_changed(db_session):

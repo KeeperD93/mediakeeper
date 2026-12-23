@@ -23,8 +23,12 @@ _COUNTED = {
 _PAGE_SIZE = 2000
 # The columns hold no more.
 _NAME_LENGTH = 500
-# Asked again for each episode of a series.
-_plain = lru_cache(maxsize=4096)(plain)
+
+
+@lru_cache(maxsize=4096)  # Asked again for each episode of a series.
+def series_key(name: str | None) -> str | None:
+    """The name of a series as ``LibraryTitle.series_key`` holds it."""
+    return plain(name)[:_NAME_LENGTH] or None
 
 
 @dataclass(frozen=True)
@@ -82,7 +86,7 @@ class Listed(NamedTuple):
         if item.get("Type") != EPISODE:
             return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None, added)
         return cls(
-            EPISODE, name, item.get("SeriesId"), _plain(item.get("SeriesName"))[:_NAME_LENGTH] or None,
+            EPISODE, name, item.get("SeriesId"), series_key(item.get("SeriesName")),
             item.get("ParentIndexNumber"), item.get("IndexNumber"), item.get("IndexNumberEnd"), runtime,
             parse_emby_date(item.get("PremiereDate")) or added, added,
         )

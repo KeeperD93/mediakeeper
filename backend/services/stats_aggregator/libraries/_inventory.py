@@ -5,7 +5,7 @@ wants the whole library. Taking one away is not: a disk that comes unplugged emp
 the media server goes on answering for it. A title leaves once enough complete readings missed it.
 """
 from collections import defaultdict
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from itertools import batched
@@ -22,7 +22,7 @@ from models.playback_stats import LibraryCache
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.title_evidence import Clues, plain, same_episode, same_runtime
 
-from ._listing import EPISODE, Listed, Listing
+from ._listing import EPISODE, Listed, Listing, series_key
 
 _TITLES = cast(Table, LibraryTitle.__table__)
 _KEY = ("library_id", "item_id")
@@ -43,15 +43,18 @@ class Reading:
     now: datetime
     # The last time any library was read completely, before this one.
     last: datetime | None
-    # What the title index says of a film or of a series, by its id: its TMDB id and its name.
+    # What the title index says of a film or of a series, by its id: its TMDB id and its name. As it
+    # is: comparing tens of thousands of names in one go would hold everybody else back.
     index: Mapping[str, tuple[int, str]]
 
     def tmdb_id(self, item_id: str, title: Listed) -> int | None:
         """Under the same name only: once its id is given to another title, the index goes on
         answering for the first until its next pass."""
-        of_series = title.item_type == EPISODE
-        tmdb_id, name = self.index.get((title.series_id or "") if of_series else item_id, (None, None))
-        return tmdb_id if name == (title.series_key if of_series else plain(title.name)) else None
+        if title.item_type == EPISODE:
+            tmdb_id, name = self.index.get(title.series_id or "", (None, None))
+            return tmdb_id if series_key(name) == title.series_key else None
+        tmdb_id, name = self.index.get(item_id, (None, None))
+        return tmdb_id if _same_name(name, title.name) else None
 
     def counts_after(self, last: datetime | None) -> bool:
         """Whether a title it does not show is missed once more. Either way round: a clock can go back."""
@@ -68,7 +71,7 @@ class Reading:
 async def start_reading(db: AsyncSession, now: datetime) -> Reading:
     last = assume_utc(await db.scalar(select(func.max(LibraryCache.listed_at))))
     known = await db.execute(select(EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.tmdb_id, EmbyTmdbIndex.title))
-    return Reading(now, last, {item_id: (tmdb_id, plain(name)) for item_id, tmdb_id, name in known})
+    return Reading(now, last, {item_id: (tmdb_id, name) for item_id, tmdb_id, name in known})
 
 
 async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing, reading: Reading) -> None:
@@ -100,13 +103,11 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     await _on_rows(db, unread, delete(_TITLES))
     # Installed again, it deals its ids anew: the titles before are asked for as any that is gone.
     await _on_rows(db, renumbered, update(_TITLES).values(item_id=None))
-    changed += await _first_seen(db, library, new, reading)
-
-    upsert = insert_into(db, _TITLES)
-    for rows in batched(changed, _AT_ONCE, strict=False):
-        await db.execute(upsert.on_conflict_do_update(
-            index_elements=_KEY, set_={column: upsert.excluded[column] for column in rows[0]},
-        ), [{"library_id": library.lib_id, **row} for row in rows])
+    # Little by little too: all of a library made again is new.
+    for some in batched(new.items(), _AT_ONCE, strict=False):
+        await _write(db, library, await _first_seen(db, library, dict(some), reading))
+    for some in batched(changed, _AT_ONCE, strict=False):
+        await _write(db, library, some)
 
     if listing.complete and reading.counts_after(library.listed_at):
         await _on_rows(db, missed, _MISS)
@@ -136,6 +137,13 @@ def _values(
     }
 
 
+async def _write(db: AsyncSession, library: LibraryCache, rows: Sequence[dict]) -> None:
+    upsert = insert_into(db, _TITLES)
+    await db.execute(upsert.on_conflict_do_update(
+        index_elements=_KEY, set_={column: upsert.excluded[column] for column in rows[0]},
+    ), [{"library_id": library.lib_id, **row} for row in rows])
+
+
 async def _on_rows(db: AsyncSession, row_ids: list[int], statement: Update | Delete) -> None:
     for ids in batched(row_ids, _AT_ONCE, strict=False):
         await db.execute(statement.where(_TITLES.c.id.in_(ids)))
@@ -160,13 +168,17 @@ def _is_still(row: Row, title: Listed) -> bool:
     if row.item_type != title.item_type:
         return False
     if title.item_type != EPISODE:
-        return plain(row.name) == plain(title.name)
+        return _same_name(row.name, title.name)
     # Its own title proves nothing, « Episode 5 » is that of many. A series can be renamed: its
     # episodes then last what they did.
     return _place(row)[1:] == _place(title)[1:] and (
         row.series_key == title.series_key
         or same_runtime(Clues.of(runtimes=[row.runtime_ticks]), Clues.of(runtimes=[title.runtime_ticks]))
     )
+
+
+def _same_name(one: str | None, other: str) -> bool:
+    return one == other or plain(one) == plain(other)
 
 
 def _place(title: Row | Listed) -> tuple:
