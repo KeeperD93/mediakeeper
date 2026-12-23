@@ -33,6 +33,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Two runs for one version: the second waits, then finds it published.
+  group: release-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
 

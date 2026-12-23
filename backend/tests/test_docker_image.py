@@ -58,6 +58,32 @@ def test_a_release_run_by_hand_builds_its_tag():
     ]
 
 
+def _concurrency(file: str, **values: str) -> tuple[str, str]:
+    """The group of a run, and whether a newer run of that group stops it, once the expressions are given a value."""
+    concurrency = yaml.safe_load((WORKFLOWS / file).read_text(encoding="utf-8"))["concurrency"]
+    group = concurrency["group"]
+    for expression, value in values.items():
+        group = group.replace("${{ " + expression + " }}", value)
+    assert "${{" not in group, group
+    return group, str(concurrency["cancel-in-progress"])
+
+
+def test_a_merge_and_a_release_never_stop_each_other():
+    def image(workflow: str, tag_or_ref: str) -> str:
+        return _concurrency("image.yml", **{"github.workflow": workflow, "inputs.tag || github.ref": tag_or_ref})[0]
+
+    release = "inputs.version && format('v{0}', inputs.version) || github.ref_name"
+    groups = [
+        image("Docker image", "refs/heads/main"),  # A merge.
+        image("Release", "v1.2.3"),
+        image("Release", "v1.2.4"),
+        _concurrency("release.yml", **{release: "v1.2.3"})[0],  # The run that called the second one.
+    ]
+    assert len(set(groups)) == len(groups)
+    assert _concurrency("image.yml", **{"github.workflow": "", "inputs.tag || github.ref": ""})[1] == "${{ !inputs.tag }}"
+    assert _concurrency("release.yml", **{release: ""})[1] == "False"
+
+
 @pytest.mark.parametrize("job", ["prepare", "release"])
 def test_a_version_is_checked_before_anything_is_named_or_published(job):
     commands = [step["run"] for step in _steps("release.yml", job) if "run" in step]

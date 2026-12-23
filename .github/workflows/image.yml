@@ -16,8 +16,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: image-${{ github.ref }}
-  cancel-in-progress: true
+  # Newer checks replace the older ones of their branch. A release calls this workflow under
+  # its own name, for one version: no merge stops it, nor the other way round.
+  group: image-${{ github.workflow }}-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ !inputs.tag }}
 
 jobs:
   # Skips the jobs a pull request does not need: see backend.yml.
