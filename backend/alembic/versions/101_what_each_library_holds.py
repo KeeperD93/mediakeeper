@@ -12,15 +12,15 @@ the last ones that brought no title: a library that still fills up cannot be jud
 
 No backfill: only the media server knows the titles, and a migration cannot depend on it.
 
-Revision ID: 100_what_each_library_holds
-Revises: 099_a_sign_in_can_be_closed_for_good
+Revision ID: 101_what_each_library_holds
+Revises: 100_a_language_heard_for_certain
 Create Date: 2026-12-23
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "100_what_each_library_holds"
-down_revision = "099_a_sign_in_can_be_closed_for_good"
+revision = "101_what_each_library_holds"
+down_revision = "100_a_language_heard_for_certain"
 branch_labels = None
 depends_on = None
 

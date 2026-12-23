@@ -50,6 +50,7 @@ PLAY_COLUMNS = (
     PlaybackSession.measured,
     PlaybackSession.runtime_ticks,
     PlaybackSession.file_name,
+    PlaybackSession.language_certain,
 )
 
 
@@ -95,6 +96,7 @@ def play_of(row, zone: tzinfo) -> Play:
         measured=row.measured,
         runtime_ticks=row.runtime_ticks,
         file_name=row.file_name,
+        language_certain=row.language_certain,
         local_start=to_local(started, zone),
     )
 

@@ -1,4 +1,4 @@
-"""Migration 100: what each library holds.
+"""Migration 101: what each library holds.
 
 The database is built from the current models, which already hold everything: the round trip
 downgrade → upgrade is what proves the migration adds it back. On SQLite, then on PostgreSQL.
@@ -15,8 +15,8 @@ from models.playback_stats import LibraryCache
 from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
-REVISION = "100_what_each_library_holds"
-PREVIOUS = "099_a_sign_in_can_be_closed_for_good"
+REVISION = "101_what_each_library_holds"
+PREVIOUS = "100_a_language_heard_for_certain"
 ADDED = {"listed_at", "complete_readings", "quiet_readings"}
 
 

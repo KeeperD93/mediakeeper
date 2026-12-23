@@ -128,7 +128,7 @@ def test_offline_sql_renders_the_sign_ins_that_can_be_closed():
 
 
 def test_offline_sql_renders_what_each_library_holds():
-    sql = _render("099_a_sign_in_can_be_closed_for_good:100_what_each_library_holds")
+    sql = _render("100_a_language_heard_for_certain:101_what_each_library_holds")
     assert "ALTER TABLE library_cache ADD COLUMN complete_readings INTEGER;" in sql
     assert "ALTER TABLE library_cache ADD COLUMN quiet_readings INTEGER DEFAULT '0' NOT NULL;" in sql
     assert "CREATE TABLE library_titles" in sql

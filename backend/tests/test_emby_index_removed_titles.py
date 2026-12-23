@@ -43,7 +43,7 @@ def _play(item_id: str, series_id: str | None = None, **fields) -> PlaybackSessi
         "session_key": f"play-{item_id}", "user_id": "emby-alice", "user_name": "alice", "item_id": item_id,
         "item_name": "Test Movie", "item_type": "Episode" if series_id else "Movie", "series_id": series_id,
         "started_at": started, "ended_at": started + timedelta(hours=2), "completed_at": started + timedelta(hours=2),
-        "audio_language": "fre", **fields,
+        "audio_language": "fre", "file_name": "Test Movie.mkv", **fields,
     })
 
 

@@ -11,6 +11,7 @@ from .activity import (
     get_activity_minimap,
     get_activity_users,
 )
+from .certain_languages import settle_certain_languages
 from .charts import get_daily_chart_data, get_weekly_heatmap
 from .episode_genres import repair_episode_genres
 from .exclusions import add_exclusion, get_exclusions, remove_exclusion
@@ -52,5 +53,6 @@ __all__ = [
     "remove_exclusion",
     "repair_episode_genres",
     "repair_play_titles",
+    "settle_certain_languages",
     "unhide_user",
 ]

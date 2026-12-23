@@ -36,11 +36,14 @@ def _titles(player: Player, plays: Iterable[FinishedPlay]) -> Progress:
 
 
 def audio_languages(player: Player) -> Progress:
-    return _different((language_of(play.audio_language), play.completed_at) for play in player.finished)
+    return _different((language_of(play.heard), play.completed_at) for play in player.finished)
 
 
 def subtitle_languages(player: Player) -> Progress:
-    return _different((language_of(play.subtitle_language), play.completed_at) for play in player.finished)
+    """Those of a play recorded before its file was kept are the first ones of the file, on screen or not."""
+    return _different(
+        (language_of(play.subtitle_language), play.completed_at) for play in player.finished if play.file_name
+    )
 
 
 def original_languages(player: Player) -> Progress:
@@ -131,7 +134,7 @@ def purist(player: Player) -> Progress:
     return _titles(player, (
         play for play in player.finished
         if (title := player.title_of(play))
-        and audio_matches_original(play.audio_language, title.original_language)
+        and audio_matches_original(play.heard, title.original_language)
     ))
 
 
