@@ -29,7 +29,8 @@ _KEY = ("library_id", "item_id")
 _AT_ONCE = 2000
 _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
-_ONE_READING = timedelta(minutes=30)
+# The hourly pass never comes that soon.
+_ONE_READING = timedelta(minutes=50)
 _ALWAYS = datetime.min.replace(tzinfo=UTC)
 # How long the media server can take to open a file it has just found.
 _TO_OPEN = timedelta(days=1)
@@ -107,10 +108,9 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
             index_elements=_KEY, set_={column: upsert.excluded[column] for column in rows[0]},
         ), [{"library_id": library.lib_id, **row} for row in rows])
 
-    if listing.complete:
-        if reading.counts_after(library.listed_at):
-            await _on_rows(db, missed, _MISS)
-            library.complete_readings += 1
+    if listing.complete and reading.counts_after(library.listed_at):
+        await _on_rows(db, missed, _MISS)
+        library.complete_readings += 1
         library.listed_at = reading.now
 
 
@@ -142,9 +142,9 @@ async def _on_rows(db: AsyncSession, row_ids: list[int], statement: Update | Del
 
 
 async def forget_titles(db: AsyncSession, library_ids: Collection[str], reading: Reading) -> None:
-    """Miss the titles of the libraries that are no more, then let go of all those missed for long
-    enough. The caller commits."""
-    if reading.counts_after(reading.last):
+    """Miss the titles of the libraries that are no more, when the pass counted for another, then
+    let go of all those missed for long enough. The caller commits."""
+    if assume_utc(await db.scalar(select(func.max(LibraryCache.listed_at)))) == reading.now:
         await db.execute(_MISS.where(_TITLES.c.library_id.not_in(library_ids)))
     await db.execute(delete(_TITLES).where(_TITLES.c.missed_readings >= SETTLED_READINGS))
 

@@ -17,6 +17,7 @@ from tests._library_inventory_helpers import (
     episode,
     film,
     library,
+    pages,
     read,
     titles,
 )
@@ -153,6 +154,35 @@ async def test_a_server_that_keeps_restarting_makes_no_week_of_an_evening(db_ses
 
     # Only the first counted, for the library that is no more as well.
     assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 1, "Test Movie 3": 1}
+
+
+async def test_a_server_that_restarts_every_twenty_minutes_counts_one_reading_an_hour(db_session):
+    """Neither more, nor none: a reading that does not count puts off no other."""
+    server = MediaServer(films=[film(1), film(2)])
+    at = await read(db_session, server)
+    server.titles["films"].pop()
+
+    for restart in range(7):
+        await read(db_session, server, at + timedelta(minutes=20 * restart))
+
+    assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 3}
+    assert (await library(db_session, "films")).complete_readings == 4
+
+
+async def test_a_library_removed_misses_nothing_while_no_other_can_be_read(db_session):
+    """The media server refuses the pages of the rest, and the container restarts every minute."""
+    server = MediaServer(films=[film(1)], old=[film(2)])
+    at = await read(db_session, server)
+    del server.titles["old"]
+    server.refuses = pages
+
+    for restart in range(5):
+        await read(db_session, server, at + timedelta(minutes=restart))
+    assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 0}
+
+    server.refuses = lambda params: False
+    await read(db_session, server, at + HOUR)
+    assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 1}
 
 
 async def test_neither_a_wrong_clock_nor_a_week_switched_off_makes_seven_days(db_session):
