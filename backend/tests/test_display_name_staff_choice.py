@@ -56,7 +56,9 @@ async def test_a_kept_sign_in_name_is_shown_and_held(client, db_session, by_wiza
     assert (await _verdict(client, "OLIVIA"))["reason"] == "taken"
 
 
-@pytest.mark.parametrize(("stored", "told"), [("olivia", True), ("Olivia", True), ("Chief", False)])
+@pytest.mark.parametrize(("stored", "told"), [
+    ("olivia", True), ("Olivia", True), ("0livia", True), ("Chief", False),
+])
 async def test_the_owner_is_told_when_the_name_to_keep_is_their_sign_in_name(client, db_session, stored, told):
     olivia, _ = await make_portal_user(
         db_session, username="olivia", display_name=stored, role="admin", must_set=True,
@@ -80,6 +82,16 @@ async def test_a_name_another_administrator_holds_cannot_be_kept(client, db_sess
     assert profile.display_name_must_set is True
 
 
+async def test_a_sign_in_name_too_short_for_a_pseudo_cannot_be_kept(client, db_session):
+    admin, profile = await make_portal_user(db_session, username="jo", role="admin", must_set=True)
+    _sign_in(client, admin)
+    assert (await _verdict(client, "jo"))["reason"] == "too_short"
+    refused = await client.put(ME_URL, json={"display_name": "jo"})
+    assert refused.json()["detail"] == "display_name_too_short"
+    await db_session.refresh(profile)
+    assert profile.display_name_must_set is True
+
+
 async def test_neither_a_provisional_pseudo_nor_a_reset_name_can_be_kept(client, db_session):
     fresh, _ = await make_portal_user(db_session, username="fresh", role="admin", must_set=True)
     _sign_in(client, fresh)
@@ -99,10 +111,11 @@ async def test_a_member_still_cannot_make_their_sign_in_name_public_by_keeping_i
     assert (await client.put(ME_URL, json={"display_name": "alice_signin"})).status_code == 409
 
 
-async def test_a_name_given_at_the_creation_cannot_be_kept_once_reset(client, db_session, admin_user):
+@pytest.mark.parametrize("role", ["admin", "viewer"])
+async def test_a_name_given_at_the_creation_cannot_be_kept_once_reset(client, db_session, admin_user, role):
     """« Create an administrator » with a pseudo stores no date: the reset must not read as
     a name its owner never confirmed, which the portal offers to keep in one click."""
-    olivia, profile = await make_portal_user(db_session, username="olivia", display_name="Chief", role="admin")
+    olivia, profile = await make_portal_user(db_session, username="olivia", display_name="Chief", role=role)
     await reset_display_name(db_session, profile, admin_user_id=admin_user.id)
 
     _sign_in(client, olivia)
