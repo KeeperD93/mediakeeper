@@ -125,7 +125,12 @@ async def test_a_lowercase_accented_name_signs_in_typed_with_a_capital(
 
 
 @pytest.mark.asyncio
-async def test_refuses_a_name_already_taken_in_another_case(client, admin_user, db_session, monkeypatch):
+@pytest.mark.parametrize("older_twins", [[], ["ADMIN"]], ids=["by one account", "by two accounts"])
+async def test_refuses_a_name_already_taken_in_another_case(
+    client, admin_user, db_session, monkeypatch, older_twins,
+):
+    db_session.add_all(User(username=name, hashed_password="x", is_active=True) for name in older_twins)
+    await db_session.commit()
     monkeypatch.setenv("MK_ADMIN_USERS", "admin,Admin")
     assert await _create(client, admin_user, "Admin") == {"error": "username_taken"}
     assert await _accounts_named(db_session, "Admin") == 0
