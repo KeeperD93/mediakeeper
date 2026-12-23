@@ -139,26 +139,32 @@ const whoHas = ({ current, holders, releases }) => [
 
 const reason = code => resolveScopedError('requestsAdmin.users.errors', code, 'common.error')
 
+let latest = 0
+
 async function load() {
+  // An older answer, another member's perhaps, must not win.
+  const request = ++latest
   accounts.value = []
   loadError.value = ''
   loading.value = true
   try {
     const res = await api.fetchEmbyAccounts(props.user.id)
+    if (request !== latest) return
     if (res.error) loadError.value = reason(res.error)
     else accounts.value = res.items
   } catch (e) {
     console.error('[RuEmbyLinkModal.load]', e)
-    loadError.value = reason(e.message)
+    if (request === latest) loadError.value = reason(e.message)
   } finally {
-    loading.value = false
+    if (request === latest) loading.value = false
   }
 }
 
+// The drawer may move on to the next member under the open window.
 watch(
-  () => props.open,
-  opened => {
-    if (!opened) return
+  () => props.open && props.user.id,
+  shown => {
+    if (!shown) return
     chosenId.value = ''
     load()
   },
@@ -180,6 +186,7 @@ function consequences(account) {
 
 async function submit() {
   const account = chosen.value
+  const { id: profileId } = props.user
   const touched = [props.user, ...account.holders, ...account.releases]
   const ok = await confirm({
     title: t('requestsAdmin.users.embyLink.title'),
@@ -195,7 +202,7 @@ async function submit() {
   busy.value = true
   try {
     const res = await api.linkEmbyAccounts(
-      [{ profile_id: props.user.id, emby_user_id: account.emby_user_id }],
+      [{ profile_id: profileId, emby_user_id: account.emby_user_id }],
       account.holders.map(holder => holder.profile_id),
     )
     const error = res.error || res.refused[0]?.error

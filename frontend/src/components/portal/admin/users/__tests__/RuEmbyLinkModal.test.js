@@ -148,6 +148,72 @@ describe('what can be picked', () => {
     console.error.mockRestore()
   })
 
+  describe('is what was asked last, for the member shown', () => {
+    const MINE = account('jane', { current: true })
+    const waiting = () => {
+      let answer
+      const promise = new Promise(resolve => (answer = resolve))
+      return { promise, answer: items => answer({ items }) }
+    }
+    const shown = () => wrapper.findAll('.ru-import-name').map(name => name.text())
+
+    const next = { id: 43, display_name: 'Bob' }
+    const reopened = async () => {
+      await wrapper.setProps({ open: false })
+      await wrapper.setProps({ open: true, user: next })
+    }
+    const switched = () => wrapper.setProps({ user: next })
+
+    it.each([
+      ['reopened for somebody else', reopened],
+      ['open while the member changes', switched],
+    ])('when it is %s', async (_case, moveOn) => {
+      for (const lateFirst of [true, false]) {
+        const [first, second] = [waiting(), waiting()]
+        fetchEmbyAccounts.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+        await openFor()
+        await moveOn()
+        if (lateFirst) {
+          first.answer([MINE])
+          await flushPromises()
+          expect(shown()).toEqual([])
+          expect(wrapper.text()).toContain('common.loading')
+        }
+        second.answer([BOB])
+        await flushPromises()
+        first.answer([MINE])
+        await flushPromises()
+
+        expect(shown()).toEqual(['bob'])
+        expect(fetchEmbyAccounts.mock.calls.splice(0)).toEqual([[42], [43]])
+        wrapper.unmount()
+      }
+    })
+
+    it('even if the first call failed since', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      let fail
+      fetchEmbyAccounts.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      await openFor()
+      fetchEmbyAccounts.mockResolvedValue({ items: [BOB] })
+      await switched()
+      fail(new Error('http_502'))
+      await flushPromises()
+
+      expect(shown()).toEqual(['bob'])
+      console.error.mockRestore()
+    })
+
+    it('and stays when the same member is only read again', async () => {
+      await openFor()
+      await radio(ALICE).setValue()
+      await wrapper.setProps({ user: { id: 42, display_name: 'Janet' } })
+
+      expect(fetchEmbyAccounts).toHaveBeenCalledOnce()
+      expect(radio(ALICE).element.checked).toBe(true)
+    })
+  })
+
   it('forgets what was picked when it opens again', async () => {
     await openFor()
     await radio(ALICE).setValue()
@@ -259,6 +325,20 @@ describe('linking', () => {
 
     expect(linkEmbyAccounts).not.toHaveBeenCalled()
     expect(wrapper.emitted('linked')).toBeUndefined()
+  })
+
+  it('is for the member named in the question, whoever is shown since', async () => {
+    let agree
+    confirm.mockReturnValue(new Promise(resolve => (agree = resolve)))
+    await openFor()
+    await pick(ALICE)
+    await wrapper.setProps({ user: { id: 43, display_name: 'Bob' } })
+    agree(true)
+    await flushPromises()
+
+    expect(linkEmbyAccounts.mock.calls[0][0]).toEqual([
+      { profile_id: 42, emby_user_id: 'emby-alice' },
+    ])
   })
 
   it('takes it from the members named, and from nobody else', async () => {

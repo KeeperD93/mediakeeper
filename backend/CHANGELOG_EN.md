@@ -116,6 +116,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — trailers, pictures and downloads read slowly no longer block the app.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
+- Users — resetting a display name no longer erases text being typed in the panel.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.

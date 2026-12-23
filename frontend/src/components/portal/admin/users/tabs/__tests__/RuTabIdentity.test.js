@@ -76,6 +76,33 @@ describe('RuTabIdentity', () => {
     expect(firstNameInput.element.value).toBe('JanetUpdated')
   })
 
+  it('keeps what is being typed when the same member is read again', async () => {
+    const w = mount(RuTabIdentity, { props: { user: mkUser() } })
+    const [firstName, lastName] = w.findAll('input[maxlength="100"]')
+    const email = inputByMaxlength(w, 255)
+    await firstName.setValue('Janet')
+    await lastName.setValue('')
+
+    // Linked meanwhile: the email comes from the Emby account.
+    await w.setProps({ user: mkUser({ email: 'jane@emby.test' }) })
+    await w.setProps({ user: mkUser({ email: 'jane@emby.test' }) })
+
+    expect([firstName, lastName, email].map(input => input.element.value)).toEqual([
+      'Janet',
+      '',
+      'jane@emby.test',
+    ])
+  })
+
+  it('never carries what was typed over to another member', async () => {
+    const w = mount(RuTabIdentity, { props: { user: mkUser() } })
+    await inputByMaxlength(w, 255).setValue('janet@example.com')
+
+    await w.setProps({ user: mkUser({ id: 43, email: '' }) })
+
+    expect(inputByMaxlength(w, 255).element.value).toBe('')
+  })
+
   it('hydrates the form from the PATCH response so the displayed value is the persisted one', async () => {
     patchIdentity.mockResolvedValue({
       ok: true,
@@ -96,6 +123,18 @@ describe('RuTabIdentity', () => {
     )
     expect(displayInput.element.value).toBe('Janet')
     expect(w.emitted('changed')).toBeTruthy()
+  })
+
+  it('leaves the form of the next member alone when a slow save answers', async () => {
+    let answer
+    patchIdentity.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const w = mount(RuTabIdentity, { props: { user: mkUser() } })
+    await w.find('form').trigger('submit.prevent')
+    await w.setProps({ user: mkUser({ id: 43, email: 'bob@example.com' }) })
+    answer({ ok: true, changed: {}, user: mkUser() })
+    await flushPromises()
+
+    expect(inputByMaxlength(w, 255).element.value).toBe('bob@example.com')
   })
 
   it('arms the display-name reset and emits changed when the admin confirms', async () => {

@@ -133,15 +133,16 @@ const saving = ref(false)
 const resetting = ref(false)
 const linkOpen = ref(false)
 
-function hydrate(source) {
-  if (!source) return
-  form.display_name = source.display_name || ''
-  form.first_name = source.first_name || ''
-  form.last_name = source.last_name || ''
-  form.email = source.email || ''
-}
+// As last given by the server: a field that differs from it is being typed.
+const given = {}
 
-hydrate(props.user)
+function hydrate(source, before) {
+  for (const field of Object.keys(form)) {
+    const typing = before?.id === source.id && form[field] !== given[field]
+    given[field] = source[field] || ''
+    if (!typing) form[field] = given[field]
+  }
+}
 
 watch(() => props.user, hydrate, { immediate: true })
 
@@ -200,7 +201,7 @@ async function save() {
       showToast(t(`requestsAdmin.users.errors.${res.error}`, t('common.error')), TOAST_TYPE.ERR)
       return
     }
-    if (res?.user) hydrate(res.user)
+    if (res?.user?.id === props.user.id) hydrate(res.user)
     showToast(t('requestsAdmin.users.toasts.saved'), TOAST_TYPE.OK)
     emit('changed')
   } catch (e) {
