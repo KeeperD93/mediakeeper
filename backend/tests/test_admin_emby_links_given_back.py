@@ -9,6 +9,7 @@ from constants.notifications import NOTIF_NEW_DEVICE, NOTIF_SIGN_IN_REFUSED
 from models.portal.account_sign_in import AccountSignIn
 from services.portal import daily_digest_cache
 from services.portal.account_notifications import tell_of_refused_tries
+from services.portal.admin_users_expiration import expire_due_users
 from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.portal.gdpr import _collect_full_user_data
 from tests._admin_emby_links_helpers import emby_users, profile_of  # noqa: F401 -- fixture
@@ -143,6 +144,31 @@ async def test_an_account_without_a_link_shows_no_emby_picture(db_session):
     await _link(db_session, alice, "emby-id-a", taken_from=[bob])
 
     assert (await profile_of(db_session, bob)).avatar_url is None
+
+
+async def test_the_state_of_an_emby_user_leaves_with_the_link(db_session):
+    """Alice is blocked on Emby. Once her link is taken back, Bob is not, wherever he is shown."""
+    alice, bob = [await add_member(db_session, name) for name in ("alice", "bob")]
+    await _link(db_session, bob, "emby-id-a")
+    assert (await profile_of(db_session, bob)).emby_is_disabled is True
+
+    await _link(db_session, alice, "emby-id-a", taken_from=[bob])
+
+    assert (await profile_of(db_session, bob)).emby_is_disabled is None
+    assert (await profile_of(db_session, alice)).emby_is_disabled is True
+
+
+async def test_an_expired_account_that_loses_its_link_is_left_alone(db_session):
+    """Closed, and blocked on Emby, before the link went to another member."""
+    alice = await add_member(db_session, "alice")
+    bob = await add_member(
+        db_session, "bob", emby_id="emby-id-a", active=False, account_active=False, switched_off=True,
+        emby_is_disabled=True, access_end_date=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    await _link(db_session, alice, "emby-id-a")
+
+    assert (await expire_due_users(db_session))["processed"] == 0
+    assert (await profile_of(db_session, bob)).emby_user_id is None
 
 
 async def test_linking_again_an_account_that_kept_the_picture_of_a_former_link_gives_it_theirs(db_session):

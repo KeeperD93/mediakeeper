@@ -136,8 +136,8 @@ async def _unlink(
     db: AsyncSession, account: Account, former: dict[str, Any] | None, follows: dict[str, Any] | None = None,
 ) -> None:
     """The link leaves the account with what it had brought of its media-server user: their
-    picture, their email, the names and devices they signed in with. Under those names, the
-    account would go on hearing of the tries refused to them.
+    picture, their email, whether they are blocked there, the names and devices they signed in
+    with. Under those names, the account would go on hearing of the tries refused to them.
 
     ``former``: that user, unknown once gone from the media server. ``follows``: who comes next."""
     profile = account.profile
@@ -151,7 +151,7 @@ async def _unlink(
     )
     theirs = [row_id for row_id, name in signed_in if fold_account_name(name) not in answers_to]
     await db.execute(delete(AccountSignIn).where(AccountSignIn.id.in_(theirs)))
-    profile.emby_user_id = None
+    profile.emby_user_id = profile.emby_is_disabled = None
 
 
 async def free_emby_user(

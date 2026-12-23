@@ -117,6 +117,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
 - Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
+- Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur ».
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.
