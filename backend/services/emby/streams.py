@@ -1,9 +1,13 @@
-"""Which tracks of a file an Emby session is playing, among all those the file holds."""
+"""The tracks of a file, and which of them an Emby session is playing."""
+
+
+def tracks_of(described: dict, kind: str) -> list[dict]:
+    """Those of this kind, in the order of the file: a title, or one of its versions."""
+    return [track for track in described.get("MediaStreams") or [] if track.get("Type") == kind]
 
 
 def _tracks(session: dict, kind: str) -> list[dict]:
-    streams = (session.get("NowPlayingItem") or {}).get("MediaStreams") or []
-    return [stream for stream in streams if stream.get("Type") == kind]
+    return tracks_of(session.get("NowPlayingItem") or {}, kind)
 
 
 def _in_use(session: dict, kind: str) -> dict | None:
@@ -33,6 +37,21 @@ def language_heard(session: dict) -> str | None:
 def playing_subtitle(session: dict) -> dict:
     """The subtitles on screen, empty when the player names none: a file holds many nobody shows."""
     return _in_use(session, "Subtitle") or {}
+
+
+def codec_of(track: dict) -> str | None:
+    return (track.get("Codec") or "").upper() or None
+
+
+def resolution_of(track: dict) -> str | None:
+    height = track.get("Height") or 0
+    if height >= 2100:
+        return "4K"
+    if height >= 1000:
+        return "1080p"
+    if height >= 700:
+        return "720p"
+    return "SD" if height > 0 else None
 
 
 def language_of_track(track: dict) -> str | None:

@@ -184,7 +184,7 @@ def _finished(n: int, **fields) -> PlaybackSession:
     return PlaybackSession(**{
         "session_key": f"play-{n}", "user_id": "emby-alice", "user_name": "alice", "item_id": f"item-{n}",
         "item_name": "Test Movie", "item_type": "Movie", "started_at": at, "last_seen_at": at + HOUR,
-        "ended_at": at + HOUR, "completed_at": at + HOUR, "is_active": False, **fields,
+        "ended_at": at + HOUR, "completed_at": at + HOUR, "is_active": False, "file_name": "Test Movie.mkv", **fields,
     })
 
 

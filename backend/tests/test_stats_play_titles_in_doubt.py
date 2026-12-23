@@ -6,7 +6,7 @@ from sqlalchemy import delete
 
 from models.playback_stats import PlaybackSession
 from models.portal.removed_title import RemovedTitle
-from services.stats_aggregator import play_titles
+from services.stats_aggregator import _media_server, play_titles
 from tests._play_titles_helpers import (
     EPISODE,
     HOUR,
@@ -107,7 +107,7 @@ async def test_an_episode_gone_from_the_server_is_given_to_no_namesake(db_sessio
 @pytest.mark.parametrize("trouble", [{"status": 503}, {"fail_from": 1}, {"empty": True}, {"fail_from": 2}])
 async def test_a_server_in_trouble_makes_nobody_guess(db_session, monkeypatch, trouble):
     """Two series share a name, one play already knows its own: the others wait for their answer."""
-    monkeypatch.setattr(play_titles, "_BATCH_SIZE", 2)
+    monkeypatch.setattr(_media_server, "BATCH_SIZE", 2)
     both = {"old": "SERIES-1", "new": "SERIES-2"}
     db_session.add_all([an_episode(f"{which}-{n}", f"{which}-{n}") for which in both for n in range(2)])
     db_session.add(an_episode("known", "old-9", series_id="SERIES-1"))
