@@ -1,0 +1,101 @@
+name: Probe
+
+# Temporary: proves on this pull request what only runs on GitHub's side, then goes away.
+on:
+  pull_request:
+    paths: ['.github/workflows/probe.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  dependabot:
+    name: Probe of Dependabot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fetch the updater
+        run: |
+          gh release download v1.99.0 --repo dependabot/cli --pattern '*linux-amd64.tar.gz' --output cli.tgz
+          mkdir "$RUNNER_TEMP/cli" && tar -xzf cli.tgz -C "$RUNNER_TEMP/cli"
+          rm cli.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Update two libraries, one of them indirect
+        if: always()
+        run: |
+          cp -r . "$RUNNER_TEMP/uv" && cd "$RUNNER_TEMP/uv"
+          for name in cachetools starlette; do
+            "$RUNNER_TEMP/cli/dependabot" update uv "$GITHUB_REPOSITORY" --directory /backend \
+              --dep "$name" --local "$RUNNER_TEMP/uv" --output "$RUNNER_TEMP/uv-$name.yml" > "$RUNNER_TEMP/uv-$name.log" 2>&1 || true
+            tail -25 "$RUNNER_TEMP/uv-$name.log" | cut -c1-300
+          done
+        env:
+          LOCAL_GITHUB_ACCESS_TOKEN: ${{ github.token }}
+      - name: Update a base image whose tag did not move
+        if: always()
+        run: |
+          cp -r . "$RUNNER_TEMP/docker" && cd "$RUNNER_TEMP/docker"
+          sed -i 's|python:3.14-slim@sha256:[0-9a-f]*|python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170|' Dockerfile
+          grep '^FROM' Dockerfile
+          "$RUNNER_TEMP/cli/dependabot" update docker "$GITHUB_REPOSITORY" --directory / \
+            --dep python --local "$RUNNER_TEMP/docker" --output "$RUNNER_TEMP/docker-python.yml" > "$RUNNER_TEMP/docker.log" 2>&1 || true
+          tail -25 "$RUNNER_TEMP/docker.log" | cut -c1-300
+        env:
+          LOCAL_GITHUB_ACCESS_TOKEN: ${{ github.token }}
+      - name: What it proposes
+        if: always()
+        run: |
+          pip install --quiet PyYAML
+          python - <<'PY'
+          import difflib, glob, os, pathlib, yaml
+          for path in sorted(glob.glob(os.environ["RUNNER_TEMP"] + "/*.yml")):
+              print("=====", os.path.basename(path))
+              for expected in yaml.safe_load(open(path))["output"]:
+                  data = expected["expect"]["data"]
+                  print("--", expected["type"], [(d["name"], d.get("previous-version"), d.get("version")) for d in data.get("dependencies", []) if isinstance(d, dict)][:4])
+                  for file in data.get("updated-dependency-files", []):
+                      name = pathlib.Path(file["directory"].strip("/"), file["name"])
+                      old = name.read_text().splitlines()
+                      lines = [l for l in difflib.unified_diff(old, file["content"].splitlines(), lineterm="", n=0) if not l.startswith(("@@", "---", "+++"))]
+                      print(name, len(lines), "lines changed")
+                      print("\n".join(l for l in lines if "--hash" not in l))
+          PY
+
+  scan:
+    name: Probe of the weekly scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Find the last published version
+        id: published
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$(sh .github/scripts/last-published.sh)"
+          echo "image=$image" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          scan-type: 'image'
+          scanners: 'vuln'
+          image-ref: ${{ steps.published.outputs.image }}
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+          limit-severities-for-sarif: true
+          format: 'sarif'
+          output: 'image.sarif'
+      - run: jq '.runs[].results | length, (.[0:3][] | {ruleId, level, locations})' image.sarif
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: image.sarif
+          category: published-image-${{ matrix.arch }}
