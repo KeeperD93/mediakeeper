@@ -107,6 +107,26 @@ async def test_a_request_refused_once_accepted_leaves_no_date_after_it(db_sessio
     assert await dates_of(db_session, alice, "requests_approved") == [NOON + DAY, None]
 
 
+@pytest.mark.parametrize("trouble", ["not in the library", "without a start"])
+def test_a_title_left_out_of_the_statistics_takes_no_date_from_the_rules_that_skip_it(trouble):
+    """An import files an intro under the films: the library has nothing to say of it."""
+    films = [a_play(NOON + DAY * n, audio_language="fre") for n in range(2)]
+    intro = a_play(NOON - DAY if trouble == "not in the library" else None, item_id="intro")
+    bob = Others([OtherPlay("emby-bob", "bob", "item-9", NOON, NOON + HOUR)])
+
+    def read(key: str, added: datetime) -> list:
+        titles = {"item-1": Title(1960, "fr", added, None, removed=False)}
+        player = player_of(films, every_play=[*films, intro], others=bob, titles=titles)
+        return list(RULES[key].read(player).steps)
+
+    long_ago = NOON - DAY * 400
+    for key in ("secret_classic", "decades_watched", "secret_late", "secret_first_play"):
+        assert read(key, long_ago) == [NOON], key
+    assert read("secret_purist", long_ago) == [NOON, NOON + DAY]
+    # This one counts it: the intro may have been the new title she was the first to see.
+    assert read("secret_pilot", NOON) == [None]
+
+
 @pytest.mark.parametrize("key", ["secret_sync", "secret_pilot", "secret_lonely"])
 def test_a_play_of_somebody_else_without_a_start_leaves_no_date(key):
     """He may have been there first, or at the same time."""

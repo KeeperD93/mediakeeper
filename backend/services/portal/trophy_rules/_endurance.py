@@ -116,6 +116,6 @@ RULES = {
     "total_watch_hours": Rule(total_hours),
     "secret_bgNoise": Rule(background_noise),
     "secret_ultramarathon": Rule(ultramarathon),
-    "secret_allnight": Rule(all_nighter),
-    "secret_no_life": Rule(no_life),
+    "secret_allnight": Rule(all_nighter, every_play=True),
+    "secret_no_life": Rule(no_life, every_play=True),
 }

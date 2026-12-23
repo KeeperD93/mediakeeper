@@ -117,6 +117,26 @@ def test_a_rule_on_the_titles_says_what_it_reads_of_them():
         assert (rule.title_field in Title._fields) == (Need.TITLES in rule.needs), key
 
 
+class _Unread(list):
+    """Plays a rule has no business with."""
+
+    def __iter__(self):
+        raise AssertionError("read all the same")
+
+    __len__ = __getitem__ = __bool__ = __iter__
+
+
+@pytest.mark.asyncio
+async def test_a_rule_says_whether_it_counts_the_titles_left_out(db_session, history):
+    """A doubt on one of them only touches the rules that count them."""
+    player = await load_player(db_session, history["alice"], RULES)
+    for rule in RULES.values():
+        rule.read(replace(player, **{"plays" if rule.every_play else "every_play": _Unread()}))
+    assert {key for key, rule in RULES.items() if rule.every_play} == {
+        "secret_allnight", "secret_no_life", "secret_sync", "secret_king", "secret_pilot",
+    }
+
+
 @pytest.mark.asyncio
 async def test_dates_change_no_value(db_session, history):
     for user_id in history.values():

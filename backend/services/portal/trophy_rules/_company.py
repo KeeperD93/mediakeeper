@@ -21,7 +21,6 @@ from ._player import (
     Player,
     Rule,
     month_end,
-    with_start,
 )
 from ._progress import Progress, once
 
@@ -76,7 +75,7 @@ def synchronized(player: Player) -> Progress:
         if play.item_id:
             theirs.setdefault(play.item_id, []).append(play)
     together = []
-    for play in with_start(player.every_play):
+    for play in player.every_dated:
         if play.item_id not in theirs:
             continue
         start, end = _span(play)
@@ -99,7 +98,7 @@ def pilot(player: Player) -> Progress:
     for play in player.others.dated:
         theirs[play.item_id] = min(play.started_at, theirs.get(play.item_id, play.started_at))
     return once(
-        play.started_at for play in with_start(player.every_play)
+        play.started_at for play in player.every_dated
         if (title := player.title_of(play)) and title.date_created is not None
         and timedelta(0) <= play.started_at - title.date_created <= PILOT_FRESHNESS
         and not (play.item_id in theirs and theirs[play.item_id] < play.started_at)
@@ -139,7 +138,7 @@ _WITH_OTHERS = frozenset({Need.PLAYS, Need.OTHERS})
 RULES = {
     "secret_ghost": Rule(ghost),
     "secret_lonely": Rule(lonely, _WITH_OTHERS),
-    "secret_sync": Rule(synchronized, _WITH_OTHERS),
-    "secret_king": Rule(king, _WITH_OTHERS),
-    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created"),
+    "secret_sync": Rule(synchronized, _WITH_OTHERS, every_play=True),
+    "secret_king": Rule(king, _WITH_OTHERS, every_play=True),
+    "secret_pilot": Rule(pilot, _WITH_OTHERS | {Need.TITLES}, title_field="date_created", every_play=True),
 }

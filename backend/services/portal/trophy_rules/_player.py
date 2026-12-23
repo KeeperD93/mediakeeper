@@ -184,19 +184,14 @@ class Player:
         title = self.titles.get(play.item_id)
         return None if title is None or title.removed else title
 
-    @cached_property
-    def has_undated_plays(self) -> bool:
-        return any(play.started_at is None for play in self.every_play)
-
-    def unknown_title_at(self, field: str | None) -> datetime | None:
+    def unknown_title_at(self, field: str | None, plays: Iterable[DatedPlay]) -> datetime | None:
         """When a film was first played whose ``field`` is not known for certain: what the rules on
         the titles now find in a later play, they may have found in that one."""
         return next((
-            play.started_at for play in self.every_play
-            if play.item_type == MOVIE and play.started_at and not self._knows(play, field)
+            play.started_at for play in plays if play.item_type == MOVIE and not self._knows(play, field)
         ), None)
 
-    def _knows(self, play: Play, field: str | None) -> bool:
+    def _knows(self, play: DatedPlay, field: str | None) -> bool:
         """Whether the library holds the title and says its ``field``."""
         title = self.title_of(play)
         if title is None or field is None:
@@ -208,6 +203,10 @@ class Player:
     @cached_property
     def dated(self) -> list[DatedPlay]:
         return with_start(self.plays)
+
+    @cached_property
+    def every_dated(self) -> list[DatedPlay]:
+        return with_start(self.every_play)
 
     @cached_property
     def days(self) -> dict[date, list[DatedPlay]]:
@@ -245,6 +244,8 @@ class Rule:
     at_its_turn: bool = False
     # The field of ``Title`` it looks at: a film whose own is not known leaves a doubt.
     title_field: str | None = None
+    # Counts the titles the admin left out as well: it reads ``Player.every_play``, not ``plays``.
+    every_play: bool = False
 
     def read(self, player: Player) -> Progress:
         """The progress, without the dates that something lost, or never known, could move."""
@@ -255,9 +256,10 @@ class Rule:
     def _doubts(self, player: Player) -> Iterator[datetime]:
         yield from (moment for need, moment in player.doubts.items() if need in self.needs)
         # A play without a start may have come first, or last.
-        if Need.PLAYS in self.needs and player.has_undated_plays:
+        plays, dated = (player.every_play, player.every_dated) if self.every_play else (player.plays, player.dated)
+        if Need.PLAYS in self.needs and len(dated) < len(plays):
             yield ALWAYS
         if Need.OTHERS in self.needs and player.others.has_undated_plays:
             yield ALWAYS
-        if Need.TITLES in self.needs and (moment := player.unknown_title_at(self.title_field)):
+        if Need.TITLES in self.needs and (moment := player.unknown_title_at(self.title_field, dated)):
             yield moment
