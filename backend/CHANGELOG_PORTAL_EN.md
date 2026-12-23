@@ -150,7 +150,7 @@ This section intentionally has no date so it is not shown to users.
 - Requests — the window also opens for a portal administrator without dashboard access.
 - Installed app — offline, it keeps the version last opened.
 - Sign-in — also works when the browser's storage is full.
-- Sign-in — refusing an Emby account that isn't linked to MediaKeeper says why and what to try.
+- Sign-in — refusing an Emby account that isn't linked to MediaKeeper says why and whom to contact.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.

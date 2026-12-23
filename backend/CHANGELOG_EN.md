@@ -118,11 +118,11 @@ This section intentionally has no date so it is not shown to users.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
-- Users — import: a name already taken is skipped, no more duplicate account.
+- Users — import or play: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.
 - Users — import: much faster, and nobody waits to sign in meanwhile.
 - Users — a member created by hand becomes an Emby account when they sign in: XP and trophies count.
-- Users — "Sync Emby IDs" shows the links to change or shared and waits for your go-ahead.
+- Users — "Sync Emby IDs" corrects the pictures, shows the links to change or shared and waits for your go-ahead.
 - Users — windows on a phone: larger close button, a tapped row no longer stays lit.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
@@ -134,7 +134,8 @@ This section intentionally has no date so it is not shown to users.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
-- Sign-in — an Emby account of the same name no longer opens a member's or administrator's account.
+- Sign-in — an account opens with the Emby account linked to it.
+- Sign-in — a name with an accented capital can also be typed in small letters.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
