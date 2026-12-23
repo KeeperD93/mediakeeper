@@ -246,7 +246,7 @@ async def public_profile_by_user(
         .where(UserAchievement.user_id == user_id)
         .where(UserAchievement.unlocked.is_(True))
     )).scalars().all()
-    # The ratio the player's own page shows: some trophies are earned without counting.
+    # Every tier the percentage asks for. The player's own page counts a family as one trophy.
     required = await load_required_trophies(db)
 
     # Mirror /portal/me: rank position is the monthly XP ladder, not
