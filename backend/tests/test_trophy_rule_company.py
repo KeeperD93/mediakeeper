@@ -5,7 +5,7 @@ import pytest
 
 from models.playback_stats import PlaybackSession
 from services.portal.trophy_rules import RULES, Others, Play, load_player
-from services.portal.trophy_rules._others import OtherPlay
+from services.portal.trophy_rules._others import OtherPlay, Timeline
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_rule_helpers import a_play, player_of, value_of
 
@@ -67,6 +67,11 @@ def test_her_own_pauses_are_no_time_together():
     assert value_of("secret_sync", [_hers(0, 2, measured=False)], others=others) == 0
     # Neither has to reach the end.
     assert RULES["secret_sync"].read(player_of([_hers(0, 1, completed_at=None)], others=others)).steps == (NIGHT + HOUR,)
+
+
+def test_the_timeline_gives_those_running_and_no_other():
+    plays = [_his(-9, 9), _his(-8, -7), _his(1, 1.5), _his(3, 4)]
+    assert set(Timeline(plays).between(NIGHT, NIGHT + 2 * HOUR)) == {plays[0], plays[2]}
 
 
 @pytest.mark.asyncio

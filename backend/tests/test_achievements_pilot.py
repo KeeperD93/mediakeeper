@@ -1,6 +1,7 @@
 """The first viewer of a title freshly added, through the real check."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -116,6 +117,13 @@ def test_the_first_to_finish_is_the_pilot_whoever_started():
     # Another episode of the series is another title; one imported under the id of the series may be this one.
     assert pilot.read(_bob_first(item_id="episode-2")).value == 1
     assert pilot.read(_bob_first(item_id="show-1")).value == 0
+
+
+def test_an_import_that_only_names_the_series_proves_no_pilot():
+    """Nobody can tell which of the others saw that very episode before."""
+    player = _bob_first(completed_at=None)
+    imported = [play._replace(session_key="js_1", item_id="show-1") for play in player.plays]
+    assert RULES["secret_pilot"].read(replace(player, plays=imported)).value == 0
 
 
 @pytest.mark.asyncio

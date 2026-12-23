@@ -233,6 +233,17 @@ async def test_the_check_reads_the_series_and_what_left_the_library(db_session):
     ])
     await db_session.commit()
 
+    # Hers, his, and what TMDB has not been asked about yet: its language may be that of another title.
+    db_session.add_all([_finished(5, audio_language="fre"), EmbyTmdbIndex(
+        emby_item_id="item-5", tmdb_id=5, media_type="movie", title="Test Movie", original_language="fr",
+    )])
+    await db_session.commit()
+    player = await load_player(db_session, alice.id, ["original_languages"])
+    assert {item_id: (title.is_series, title.removed, title.asked) for item_id, title in player.titles.items()} == {
+        **dict.fromkeys(("item-0", "item-1", "item-2"), (False, False, True)),
+        "show-3": (True, False, True), "show-4": (True, True, True), "item-5": (False, False, False),
+    }
+
     unlocked = {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, alice.id)}
 
     assert {"world_palette_1", "time_traveler_2"} <= unlocked
