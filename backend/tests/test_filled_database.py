@@ -13,7 +13,14 @@ from sqlalchemy import text
 from models.base import Base
 from models.portal.social import VALID_PRIVACY
 from services.portal.achievements import check_all_achievements, seed_achievements
-from tests._filled_database import ON_PURPOSE, ROWS, fill, fill_what_rests, losses, snapshot
+from tests._filled_database import (
+    ON_PURPOSE,
+    ROWS,
+    fill,
+    fill_what_rests,
+    losses,
+    snapshot,
+)
 
 
 def test_the_replay_asks_nobody_for_a_signing_key():
