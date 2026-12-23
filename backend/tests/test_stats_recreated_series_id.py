@@ -31,11 +31,11 @@ async def _store(db, plays: list[PlaybackSession]) -> None:
     await db.commit()
 
 
-def _recreated(numbers: Iterable[int]):
-    """« Test Series » as the server holds it now, under a new id."""
+def _recreated(numbers: Iterable[int], alive: Iterable[str] = ()):
+    """« Test Series » as the server holds it now, under a new id, next to the ids ``alive``."""
     episodes = [{"Id": f"new-{n}", "ParentIndexNumber": 1, "IndexNumber": n} for n in numbers]
     return _client(
-        alive=("series-new", *(episode["Id"] for episode in episodes)),
+        alive=("series-new", *(episode["Id"] for episode in episodes), *alive),
         series=({"Id": "series-new", "Name": "Test Series"},), episodes=episodes, names={"series-new": "Test Series"},
     )
 
@@ -156,3 +156,26 @@ async def test_a_series_that_took_the_former_name_keeps_to_its_own(db_session, f
     assert await _series(db_session) == {
         **{f"play-{n}": "series-new" for n in range(1, 6)}, **{f"other-{n}": "series-took" for n in range(1, 4)},
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("others", "story"), [(1, "Another story"), (9, "Another story"), (1, "Episode")])
+@pytest.mark.parametrize("still_there", [True, False])
+async def test_another_series_that_had_the_same_id_keeps_its_plays(db_session, others, story, still_there):
+    """A server installed again counts its ids from one: « 500 » was a series, then another."""
+    await _store(db_session, [
+        *(_play(f"play-{n}", f"old-{n}", 1, n, "500") for n in range(1, 11)),
+        *(
+            _play(f"other-{n}", f"other-{n}", 1, n, "500", series_name="Another Series", title=f"{story} {n}")
+            for n in range(1, others + 1)
+        ),
+    ])
+    held = ("500", *(f"other-{n}" for n in range(1, others + 1))) if still_there else ()
+
+    out = await _run(db_session, _recreated(range(1, 7), alive=held), apply=True)
+
+    assert out["paired"] == 6
+    # Nor does it hold back those the first series left behind.
+    expected = {f"play-{n}": "series-new" for n in range(1, 11)} | {f"other-{n}": "500" for n in range(1, others + 1)}
+    assert await _series(db_session) == expected
+    assert await _series(db_session, PlaybackCompletion, PlaybackCompletion.item_name) == expected

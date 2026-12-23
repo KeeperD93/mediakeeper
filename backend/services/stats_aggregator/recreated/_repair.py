@@ -32,7 +32,7 @@ from models.playback_stats import (
 from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
-from services.stats_aggregator.recreated._pairing import pair_orphans
+from services.stats_aggregator.recreated._pairing import Pairing, pair_orphans
 from services.stats_aggregator.recreated._stores import (
     forget_watchlist_caches,
     rewrite_stores,
@@ -50,6 +50,7 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.item_type,
             PlaybackSession.item_name,
             PlaybackSession.series_name,
+            PlaybackSession.series_id,
             PlaybackSession.season_number,
             PlaybackSession.episode_number,
             PlaybackSession.file_name,
@@ -58,22 +59,29 @@ async def _history_rows(db: AsyncSession) -> list:
     )).all()
 
 
-async def _series_moves(db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str]) -> list[dict]:
+async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
     """The plays taking the new id of a recreated series, by the id they had: those about to be
-    relinked, and every other that bears the same, under any name, once most of its episodes are.
-    One episode proves little of the others, since two series of one name can share a title. The
-    name proves nothing: a namesake keeps its own id, and a play without one stays without."""
+    relinked, and every other that bears the same once most of its episodes are, under the name of
+    the series or one it is proved to have had. One episode proves little of the others, since two
+    series of one name can share a title. The name proves nothing: a namesake keeps its own id, and
+    a play without one stays without."""
+    pairs = pairing.pairs
     spellings: dict[str, list[str]] = defaultdict(list)
-    for name, new_id in series_ids.items():
+    for name, new_id in pairing.series.items():
         spellings[new_id].append(name)
     moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
     for new_id, names in spellings.items():
         so_named = PlaybackSession.series_name.in_(names)
         plays = (await db.execute(
-            select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_id, so_named.label("so_named"))
+            select(
+                PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id,
+                so_named.label("so_named"),
+            )
             .where(or_(so_named, PlaybackSession.series_id.in_(select(PlaybackSession.series_id).where(so_named))))
             .order_by(PlaybackSession.id)
         )).all()
+        renamed = pairing.renamed.get(new_id, ())
+        plays = [play for play in plays if play.so_named or (play.item_id, play.series_name) in renamed]
         episodes: dict[str, set[str]] = defaultdict(set)
         for play in plays:
             if play.series_id:
@@ -199,7 +207,7 @@ async def repair_recreated_items(
         result["details"] = pairing.details
 
     if apply and pairs:
-        moves = await _series_moves(db, pairs, pairing.series)
+        moves = await _series_moves(db, pairing)
         await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
         await _move_series(db, moves)
         rewritten = await _rewrite(db, pairs, names)

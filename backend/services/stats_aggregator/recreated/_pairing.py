@@ -24,7 +24,13 @@ from services.stats_aggregator.recreated._lookup import (
     _episode_ids,
     _search,
 )
-from services.title_evidence import Clues, compare_series, plain, same_film
+from services.title_evidence import (
+    Clues,
+    SeriesProof,
+    compare_series,
+    plain,
+    same_film,
+)
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -36,6 +42,8 @@ class Pairing:
     details: list[dict] = field(default_factory=list)
     # ``{old series name: id}`` of the series proved to be the same.
     series: dict[str, str] = field(default_factory=dict)
+    # ``{id: {(item id, series name)}}``: what is proved to be of one of them under another name.
+    renamed: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -124,6 +132,13 @@ async def _judge_film(server: _Server, past: _Past) -> tuple[str | None, str]:
     return (same[0].id, "") if same else (None, TITLE_UNCERTAIN)
 
 
+def _by_item(rows: list) -> list[_Past]:
+    rows_of = defaultdict(list)
+    for row in rows:
+        rows_of[row.item_id].append(row)
+    return [_Past(item_id, rows) for item_id, rows in rows_of.items()]
+
+
 def _listed(episodes: Episodes, past: _Past) -> list[Found]:
     """The episodes listed under the file played, else under its number: several when the id
     had several numbers."""
@@ -131,6 +146,14 @@ def _listed(episodes: Episodes, past: _Past) -> list[Found]:
     numbers = {(row.season_number, row.episode_number) for row in past.rows}
     by_number = {episodes.by_number[number] for number in numbers if number in episodes.by_number}
     return list(by_file or by_number)
+
+
+def _compare(episodes: Episodes, pasts: list[_Past]) -> tuple[dict[str, list[Found]], SeriesProof]:
+    """What is listed for each episode played, and whether the two series are one."""
+    listed = {past.item_id: _listed(episodes, past) for past in pasts}
+    return listed, compare_series([
+        (_clues(past.rows), listed[past.item_id][0].clues) for past in pasts if len(listed[past.item_id]) == 1
+    ])
 
 
 async def _judge_series(server: _Server, pasts: list[_Past]) -> tuple[str | None, dict[str, tuple[str | None, str]]]:
@@ -148,29 +171,45 @@ async def _judge_series(server: _Server, pasts: list[_Past]) -> tuple[str | None
     if episodes is None:
         return all_left(LOOKUP_FAILED)
 
-    listed = {past.item_id: _listed(episodes, past) for past in pasts}
-    clues = {past.item_id: _clues(past.rows) for past in pasts}
-    proof = compare_series([
-        (clues[item_id], found[0].clues) for item_id, found in listed.items() if len(found) == 1
-    ])
+    listed, proof = _compare(episodes, pasts)
     verdicts = {}
-    for item_id, found in listed.items():
+    for past in pasts:
+        found = listed[past.item_id]
         if not found:
-            verdicts[item_id] = None, EPISODE_NOT_FOUND
-        elif len(found) == 1 and proof.covers(clues[item_id], found[0].clues):
-            verdicts[item_id] = found[0].id, ""
+            verdicts[past.item_id] = None, EPISODE_NOT_FOUND
+        elif len(found) == 1 and proof.covers(_clues(past.rows), found[0].clues):
+            verdicts[past.item_id] = found[0].id, ""
         else:
-            verdicts[item_id] = None, TITLE_UNCERTAIN
+            verdicts[past.item_id] = None, TITLE_UNCERTAIN
     return series[0].id if proof.same else None, verdicts
+
+
+async def _renamed(server: _Server, orphans: list, series: dict[str, str]) -> dict[str, set[tuple[str, str]]]:
+    """What was played of the series found again under another name, before the server corrected it.
+
+    The id they had is only where to look: a server installed again counts from one, and gives it
+    to another series. The episodes have to be those of the series found.
+    """
+    found_under: dict[str, set[str]] = defaultdict(set)
+    names: dict[tuple[str, str], list] = defaultdict(list)
+    for row in orphans:
+        if row.series_id:
+            names[row.series_id, plain(row.series_name)].append(row)
+            if row.series_name in series:
+                found_under[row.series_id].add(series[row.series_name])
+    renamed: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for (old_id, _), rows in names.items():
+        for new_id in found_under[old_id] - {series.get(rows[0].series_name)}:
+            episodes = await server.episodes(new_id)
+            if episodes and _compare(episodes, _by_item(rows))[1].same:
+                renamed[new_id] |= {(row.item_id, row.series_name) for row in rows}
+    return renamed
 
 
 async def pair_orphans(client, url: str, api_key: str, orphans: list) -> Pairing:
     """Pair what is certain among the rows whose id the server no longer knows."""
     server = _Server(client, url, api_key)
-    rows_of = defaultdict(list)
-    for row in orphans:
-        rows_of[row.item_id].append(row)
-    pasts = [_Past(item_id, rows) for item_id, rows in rows_of.items()]
+    pasts = _by_item(orphans)
 
     result = Pairing()
     verdicts: dict[str, tuple[str | None, str]] = {}
@@ -187,6 +226,7 @@ async def pair_orphans(client, url: str, api_key: str, orphans: list) -> Pairing
         verdicts.update(judged)
         if series_id:
             result.series.update({name: series_id for past in group for name in past.values("series_name")})
+    result.renamed = await _renamed(server, orphans, result.series)
 
     for past in pasts:
         new_id, reason = verdicts[past.item_id]
