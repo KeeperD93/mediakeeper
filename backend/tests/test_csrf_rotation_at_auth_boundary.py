@@ -163,7 +163,7 @@ async def test_a_renewed_session_preserves_csrf_cookie(raw_client, admin_user):
     raw_client.cookies.set("mk_token", session_token("admin", "admin", lasts=60))
     raw_client.cookies.set("mk_csrf", _VALID_PRE_FIXED)
 
-    r = await raw_client.get("/api/auth/preferences")
+    r = await raw_client.get("/api/watchlist/scan/status")
 
     assert r.status_code == 200, r.text
     assert r.cookies["mk_token"]

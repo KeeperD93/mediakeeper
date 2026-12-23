@@ -17,6 +17,16 @@ from ._csrf import ensure_csrf_cookie
 
 _COOKIE_OF = {ADMIN_SCOPE: COOKIE_NAME, PORTAL_SCOPE: PORTAL_COOKIE_NAME}
 
+# What moves the end of a session: calls that every open page makes again by itself, and that
+# this server answers alone, at once. An answer that waits for another server may arrive once
+# somebody else has signed in on this browser, and its cookies would take the place of theirs.
+RENEWED_BY = frozenset({
+    "/api/auth/me", "/api/portal/auth/me",  # a page that opens, or is seen again after a while
+    "/api/portal/notifications/count",  # the bell, every 30 s but while its list is open
+    "/api/portal/events/rooms",  # the banner of the coming evenings, every 2 min
+    "/api/watchlist/scan/status",  # the menu of the backoffice, every 45 s
+})
+
 
 def set_session_cookie(request: Request, response: Response, session: dict, scope: str) -> None:
     """Give the browser this session on one side. The cookie ends with its token."""
@@ -35,9 +45,8 @@ def set_session_cookie(request: Request, response: Response, session: dict, scop
 
 def renew_session_cookies(request: Request, response: Response, session: dict) -> None:
     """Move the end of the session this visit goes by, when it is time to, on both sides when
-    the browser holds both: one of them alone may be in use for months. The cookies go out
-    with an answer in JSON, which every open page asks for within seconds."""
-    if not is_due_for_renewal(session):
+    the browser holds both: one of them alone may be in use for months."""
+    if request.method != "GET" or request.url.path not in RENEWED_BY or not is_due_for_renewal(session):
         return
     for scope, name in _COOKIE_OF.items():
         held = decode_access_token(request.cookies.get(name, ""))

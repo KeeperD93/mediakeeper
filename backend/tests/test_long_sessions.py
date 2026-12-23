@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from sqlalchemy import select
 
+from api.auth._cookies import RENEWED_BY
 from core.security import decode_access_token
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
@@ -18,10 +19,11 @@ from tests._signin_media_server_helpers import (
     add_member,
     media_server,
 )
+from tests.conftest import BACKEND_ROOT
 
 HOUR, DAY = 3600, 86400
 LONG, SHORT = 90 * DAY, HOUR
-ADMIN_ME, PORTAL_ME, PAGE = "/api/auth/me", "/api/portal/auth/me", "/api/portal/notifications"
+ADMIN_ME, PORTAL_ME, BELL = "/api/auth/me", "/api/portal/auth/me", "/api/portal/notifications/count"
 pytestmark = pytest.mark.asyncio
 
 
@@ -87,13 +89,52 @@ async def test_a_new_password_keeps_the_choice_made_at_the_sign_in(client, admin
 # Visiting
 
 
+# Where an open page asks for each of them again by itself.
+ASKED_AGAIN_IN = {
+    ADMIN_ME: "composables/useAuth.js",
+    PORTAL_ME: "composables/portal/usePortalAuth.js",
+    BELL: "composables/portal/useNotifications.js",
+    "/api/portal/events/rooms": "composables/portal/useRooms.js",
+    "/api/watchlist/scan/status": "composables/useSidebarCounters.js",
+}
+
+
+def test_the_open_pages_ask_for_what_renews_a_session():
+    """Renamed on one side alone, a page left open would be signed out after an hour."""
+    pages = BACKEND_ROOT.parent / "frontend" / "src"
+    assert ASKED_AGAIN_IN.keys() == RENEWED_BY
+    assert [url for url, file in ASKED_AGAIN_IN.items() if f"'{url}'" not in (pages / file).read_text(encoding="utf-8")] == []
+
+
+@pytest.mark.parametrize("url", sorted(ASKED_AGAIN_IN))
+async def test_what_an_open_page_asks_for_renews_its_session(client, admin_user, alice, url):
+    name, scope, cookie = ("alice", "portal", "rq_token") if url.startswith("/api/portal/") else ("admin", "admin", "mk_token")
+    client.cookies.set(cookie, _given_ago(name, scope, 30 * DAY, remember=True))
+    answer = await client.get(url)
+    assert answer.status_code == 200
+    assert _about(_cookies(answer)[cookie][1], LONG)
+
+
+@pytest.mark.parametrize(("method", "url", "body"), [
+    ("GET", "/api/portal/notifications", None),
+    ("GET", "/api/portal/profiles/me", None),
+    ("POST", "/api/portal/chat/mark-read", {"up_to": 1}),
+])
+async def test_an_answer_that_may_take_its_time_gives_no_cookie(client, alice, method, url, body):
+    """Somebody else may have signed in on this browser before it arrives."""
+    client.cookies.set("rq_token", _given_ago("alice", "portal", 30 * DAY, remember=True))
+    client.cookies.set("mk_csrf", client.headers["X-CSRF-Token"])
+    answer = await client.request(method, url, json=body)
+    assert (answer.status_code, _cookies(answer)) == (200, {})
+
+
 @pytest.mark.parametrize(("remember", "ago"), [(True, 89 * DAY), (True, DAY + 60), (False, 59 * 60), (False, 301)])
 async def test_a_visit_moves_the_end_of_the_session_and_nothing_else(client, alice, remember, ago):
     """On the 89th day, for 90 more."""
     before = _given_ago("alice", "portal", ago, remember=remember)
     client.cookies.set("rq_token", before)
 
-    answer = await client.get(PAGE)
+    answer = await client.get(BELL)
 
     assert answer.status_code == 200
     given = _cookies(answer)
@@ -106,13 +147,13 @@ async def test_a_visit_moves_the_end_of_the_session_and_nothing_else(client, ali
     assert given["mk_csrf"][1] == LONG
     client.cookies.clear()
     client.cookies.set("rq_token", token)
-    assert (await client.get(PAGE)).status_code == 200
+    assert (await client.get(BELL)).status_code == 200
 
 
 @pytest.mark.parametrize(("remember", "ago"), [(True, DAY - 60), (True, 0), (False, 240)])
 async def test_a_visit_soon_after_the_last_one_leaves_the_cookies_alone(client, alice, remember, ago):
     client.cookies.set("rq_token", _given_ago("alice", "portal", ago, remember=remember))
-    answer = await client.get(PAGE)
+    answer = await client.get(BELL)
     assert (answer.status_code, _cookies(answer)) == (200, {})
 
 
@@ -147,7 +188,7 @@ async def test_a_visit_renews_no_session_but_its_own(client, admin_user, alice):
         client.cookies.clear()
         client.cookies.set("mk_token", other)
         client.cookies.set("rq_token", _given_ago("alice", "portal", 30 * DAY, remember=True, sid="one"))
-        assert _cookies(await client.get(PAGE)).keys() == {"rq_token", "mk_csrf"}
+        assert _cookies(await client.get(BELL)).keys() == {"rq_token", "mk_csrf"}
 
 
 async def test_a_session_that_opens_nothing_is_not_renewed(client, alice, db_session):
@@ -155,7 +196,7 @@ async def test_a_session_that_opens_nothing_is_not_renewed(client, alice, db_ses
     await close_sessions(db_session, token)
     await db_session.commit()
     client.cookies.set("rq_token", token)
-    answer = await client.get(PAGE)
+    answer = await client.get(BELL)
     assert (answer.status_code, _cookies(answer)) == (401, {})
 
 
@@ -164,14 +205,14 @@ async def test_a_picture_or_a_refusal_waits_for_the_next_page(client, alice):
     client.cookies.set("rq_token", _given_ago("alice", "portal", 30 * DAY, remember=True))
     with patch("api.core_routes.proxy_image", new=AsyncMock(return_value=(b"img", "image/jpeg"))):
         assert _cookies(await client.get("/api/emby/image/1")) == {}
-    assert "rq_token" in _cookies(await client.get(PAGE))
+    assert "rq_token" in _cookies(await client.get(BELL))
 
 
 async def test_a_sign_out_closes_what_a_visit_renewed(client, alice, db_session):
     """The row is kept past the end of the last cookie it closes, 90 days away."""
     copy = _given_ago("alice", "portal", 30 * DAY, remember=True)
     client.cookies.set("rq_token", copy)
-    renewed = _cookies(await client.get(PAGE))["rq_token"][0]
+    renewed = _cookies(await client.get(BELL))["rq_token"][0]
     client.cookies.clear()
     client.cookies.set("rq_token", copy)
     client.cookies.set("mk_csrf", client.headers["X-CSRF-Token"])
