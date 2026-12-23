@@ -230,13 +230,16 @@ async def test_an_episode_that_is_either_of_two_has_been_here_since_the_first(db
 
 
 async def test_an_episode_read_with_a_clock_years_behind_did_not_come_then(db_session):
+    """Nor when the machine takes hours to find what time it is."""
     server = MediaServer(series=[episode(1)])
     await read(db_session, server)
 
-    server.titles["series"].append(episode(2))
-    await read(db_session, server, datetime(2000, 1, 1, tzinfo=UTC))
+    at = datetime(2000, 1, 1, tzinfo=UTC)
+    for number in (2, 3):
+        server.titles["series"].append(episode(number))
+        at = await read(db_session, server, at)
 
-    assert to_utc((await titles(db_session, episode_number=2))[0].arrived_at) == START
+    assert [to_utc(title.arrived_at) for title in await titles(db_session)] == [START] * 3
 
 
 async def test_the_number_of_a_title_outlives_the_index_that_gave_it(db_session):

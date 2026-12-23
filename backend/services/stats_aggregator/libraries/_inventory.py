@@ -7,7 +7,7 @@ the media server goes on answering for it. A title leaves once enough complete r
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import batched
 from typing import cast
 
@@ -31,6 +31,8 @@ _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
 # The hourly pass never comes that soon.
 _ONE_READING = timedelta(minutes=50)
+# A clock that says earlier is wrong for certain: a machine can start in 2000, and stay there for hours.
+_CLOCK_IS_SET = datetime(2026, 1, 1, tzinfo=UTC)
 # How long the media server can take to open a file it has just found.
 _TO_OPEN = timedelta(days=1)
 
@@ -56,9 +58,10 @@ class Reading:
         return tmdb_id if _same_name(name, title.name) else None
 
     def counts_after(self, last: datetime | None) -> bool:
-        """Whether a title it does not show is missed once more. Either way round: a clock can go back."""
+        """Whether a title it does not show is missed once more. Either way round: a clock can go back.
+        Not that far: the next reading would take the day it says for that of the last one."""
         last = assume_utc(last)
-        return last is None or abs(self.now - last) >= _ONE_READING
+        return self.now >= _CLOCK_IS_SET and (last is None or abs(self.now - last) >= _ONE_READING)
 
     @property
     def arrival(self) -> datetime:

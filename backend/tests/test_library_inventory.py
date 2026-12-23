@@ -196,10 +196,23 @@ async def test_neither_a_wrong_clock_nor_a_week_switched_off_makes_seven_days(db
     await read(db_session, server)
     server.titles["films"].pop()
 
-    for moment in (datetime(2000, 1, 1, tzinfo=UTC), START + HOUR, START + timedelta(days=30)):
+    # Three days ahead, set right, then a month later.
+    for moment in (START + timedelta(days=3), START + HOUR, START + timedelta(days=30)):
         await read(db_session, server, moment)
 
     assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 3}
+
+
+async def test_readings_made_with_a_clock_years_behind_count_for_nothing(db_session):
+    server = MediaServer(films=[film(1), film(2)])
+    await read(db_session, server)
+    server.titles["films"].pop()
+
+    await read(db_session, server, datetime(2000, 1, 1, tzinfo=UTC), times=3)
+
+    assert await _missed(db_session) == {"Test Movie 1": 0, "Test Movie 2": 0}
+    known = await library(db_session, "films")
+    assert (to_utc(known.listed_at), known.complete_readings, known.quiet_readings) == (START, 1, 0)
 
 
 async def test_the_titles_of_a_library_removed_stay_as_long(db_session):
