@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
+from sqlalchemy import event
 
 from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password, is_backoffice_admin
 from models.portal.profile import UserProfile
@@ -146,6 +147,27 @@ async def test_two_accounts_an_accented_capital_apart_are_never_a_guess(db_sessi
     assert {typed: user and user.username for typed, user in found.items()} == {
         "\u00c9lodie": "\u00c9lodie", "\u00e9lodie": "\u00e9lodie", "\u00c9LODIE": None, "elodie": None,
     }
+
+
+@pytest.mark.asyncio
+async def test_a_name_nobody_bears_is_looked_up_like_any_other(db_session):
+    """One query fewer would tell, by the time it takes, which names have an account."""
+    db_session.add(User(username="alice", hashed_password="x", is_active=True))
+    await db_session.commit()
+    asked, engine = [], db_session.bind.sync_engine
+
+    def note(_conn, _cursor, statement, *_):
+        asked.append(statement.partition("WHERE")[0])
+
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        assert await account_named(db_session, "Alice") is not None
+        known, asked[:] = list(asked), []
+        assert await account_named(db_session, "nobody") is None
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+
+    assert asked == known
 
 
 @pytest.mark.asyncio

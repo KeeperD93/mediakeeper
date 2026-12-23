@@ -83,7 +83,7 @@ async def test_each_spelling_of_an_accent_has_no_tries_of_its_own(client, db_ses
     await db_session.execute(delete(SecurityBlock).where(SecurityBlock.username.is_(None)))
     await db_session.commit()
 
-    assert await answers("\u00e9lodie", "TestPassword123!") == 429
+    assert [await answers(name, "TestPassword123!") for name in ("\u00e9lodie", "e\u0301lodie")] == [429, 429]
 
 
 @pytest.mark.asyncio

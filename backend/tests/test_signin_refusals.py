@@ -91,13 +91,13 @@ async def test_a_disabled_admin_account_is_told_so_only_after_its_password(clien
     assert any("[PORTAL_LOGIN] Account disabled for user='old-admin'" in r.getMessage() for r in caplog.records)
 
 
-@pytest.mark.parametrize("name", ["bad\x00name", "bad\nname", "   ", "İ" * 51])
+@pytest.mark.parametrize("name", ["bad\x00name", "bad\nname", "   ", "İ" * 51, "\u0958" * 51])
 @pytest.mark.parametrize("path", ["/api/auth/login", "/api/auth/portal-login"])
 @pytest.mark.asyncio
 async def test_odd_names_are_refused_before_any_check(client, db_session, path, name):
     """A blank name escapes the per-name counter, control characters forge log
-    lines or break the database query, and some capitals grow when lower-cased
-    past the 100 characters a name is stored in."""
+    lines or break the database query, and some letters grow when lower-cased or
+    composed, past the 100 characters a name is stored in."""
     resp = await client.post(path, json={"username": name, "password": "whatever"})
 
     assert resp.status_code == 422

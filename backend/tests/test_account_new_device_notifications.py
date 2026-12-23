@@ -144,6 +144,14 @@ async def test_an_account_from_before_is_compared_with_what_the_log_still_says(d
 
 
 @pytest.mark.asyncio
+async def test_the_log_is_read_whatever_the_accents_of_the_account_are_made_of(db_session, make_user):
+    elodie = await make_user("e\u0301lodie")
+    await record_success(db_session, HOME, "\u00e9lodie", "portal", CHROME)
+
+    assert await _signs_in(db_session, elodie, FIREFOX, name="name-on-emby") is True
+
+
+@pytest.mark.asyncio
 async def test_a_dormant_account_whose_log_was_emptied_still_hears_of_an_intruder(
     client, db_session, monkeypatch
 ):

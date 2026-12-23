@@ -73,18 +73,22 @@ async def test_change_password_records_success_on_valid_swap(client, admin_user,
 
 
 @pytest.mark.asyncio
-async def test_change_password_tracks_the_lower_cased_name(client, db_session, monkeypatch):
-    """An account created with capitals is tracked under its lower-cased name, like
-    the sign-in routes, so its blocks and attempts carry one form of the name."""
-    monkeypatch.setenv("MK_ADMIN_USERS", "AdminUser")
+@pytest.mark.parametrize(("name", "tracked"), [
+    ("AdminUser", "adminuser"), ("e\u0301lodie", "\u00e9lodie"),
+], ids=["capitals", "decomposed"])
+async def test_change_password_tracks_the_folded_name(client, db_session, monkeypatch, name, tracked):
+    """An account created with capitals, or an accent in two characters, is tracked under
+    its folded name, like the sign-in routes, so its blocks and attempts carry one form of
+    the name."""
+    monkeypatch.setenv("MK_ADMIN_USERS", name)
     db_session.add(User(
-        username="AdminUser",
+        username=name,
         hashed_password=hash_password("TestPassword123!"),
         is_active=True,
         must_change_password=False,
     ))
     await db_session.commit()
-    r = await client.post("/api/auth/login", json={"username": "adminuser", "password": "TestPassword123!"})
+    r = await client.post("/api/auth/login", json={"username": tracked, "password": "TestPassword123!"})
     assert r.status_code == 200, r.text
 
     statuses = []
@@ -102,7 +106,7 @@ async def test_change_password_tracks_the_lower_cased_name(client, db_session, m
         .where(SecurityAttempt.scope == "admin_password")
         .order_by(SecurityAttempt.id)
     )).all()
-    assert [tuple(row) for row in rows] == [("adminuser", 0), ("adminuser", 1)]
+    assert [tuple(row) for row in rows] == [(tracked, 0), (tracked, 1)]
 
 
 @pytest.mark.asyncio

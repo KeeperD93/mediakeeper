@@ -104,12 +104,15 @@ async def test_two_profiles_on_one_id_any_other_name_opens_neither(db_session):
         assert await authenticate_emby_user(db_session, "member-c", "any") is None
 
 
-@pytest.mark.parametrize("scope", ["all", "portal", "admin"])
+@pytest.mark.parametrize(("name", "blocked", "scope"), [
+    ("member-a", "member-a", "all"), ("member-a", "member-a", "portal"), ("member-a", "member-a", "admin"),
+    ("e\u0301lodie", "\u00e9lodie", "all"),
+], ids=["all", "portal", "admin", "decomposed"])
 @pytest.mark.asyncio
-async def test_a_name_block_follows_the_account(client, db_session, scope):
-    """Blocked as "member-a", the account stays refused under its new server name."""
-    await add_member(db_session, "member-a", emby_id="emby-id-a")
-    await create_block(db_session, admin_id=None, ip=None, username="member-a", scope=scope, permanent=True)
+async def test_a_name_block_follows_the_account(client, db_session, name, blocked, scope):
+    """Blocked under its own name, the account stays refused under its new server name."""
+    await add_member(db_session, name, emby_id="emby-id-a")
+    await create_block(db_session, admin_id=None, ip=None, username=blocked, scope=scope, permanent=True)
 
     with media_server(accepted("new-name")):
         resp = await sign_in(client, "new-name", "any")
