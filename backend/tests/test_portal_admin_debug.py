@@ -37,8 +37,8 @@ async def test_debug_achievements_reports_computed_meta_threshold(client, db_ses
     from services.portal.achievement_defs import (
         ACHIEVEMENT_DEFS,
         META_TARGET_CATEGORY,
-        achievements_for_category,
     )
+    from services.portal.achievements_required import master_thresholds, required_trophies
     await _admin_client(client, db_session)
     meta = next(
         (
@@ -52,7 +52,8 @@ async def test_debug_achievements_reports_computed_meta_threshold(client, db_ses
     resp = await client.get("/api/portal/admin/debug/achievements")
     assert resp.status_code == 200, resp.text
     items = {it["id"]: it for it in resp.json()["items"]}
-    expected = max(1, len(achievements_for_category(META_TARGET_CATEGORY[meta["id"]])))
+    expected = master_thresholds(required_trophies(alone=True))[meta["id"]]
+    assert expected != meta["threshold"]
     assert items[meta["id"]]["threshold"] == expected
 
 

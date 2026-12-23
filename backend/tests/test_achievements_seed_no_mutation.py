@@ -9,8 +9,8 @@ from models.portal.achievement import Achievement
 from services.portal.achievement_defs import (
     ACHIEVEMENT_DEFS,
     META_TARGET_CATEGORY,
-    achievements_for_category,
 )
+from services.portal.achievements_required import master_thresholds, required_trophies
 from services.portal.achievements_seed import seed_achievements
 
 
@@ -35,7 +35,8 @@ async def test_seed_applies_computed_meta_threshold_to_db(db_session):
 
     await seed_achievements(db_session)
 
-    expected = max(1, len(achievements_for_category(META_TARGET_CATEGORY[meta["id"]])))
+    expected = master_thresholds(required_trophies(alone=True))[meta["id"]]
+    assert expected != meta["threshold"]
     row = await db_session.get(Achievement, meta["id"])
     assert row is not None
     assert row.threshold == expected

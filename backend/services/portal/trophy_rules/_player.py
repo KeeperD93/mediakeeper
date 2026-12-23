@@ -229,9 +229,9 @@ class Player:
     xp: int = 0
     # ``(moment, xp)`` of every gain, oldest first. They date a level when they add up to ``xp``.
     xp_gains: Sequence[tuple[datetime, int]] = ()
-    # Trophies held, with the date of each, and every trophy that can be earned.
+    # Trophies held, with the date of each, and those the last ones ask for (``achievements_required``).
     held: Mapping[str, datetime | None] = field(default_factory=dict)
-    catalogue: Collection[str] = frozenset()
+    required: Collection[str] = frozenset()
     # From ``_doubts``: the moment each thing read stops being all that counted in its time.
     doubts: "Mapping[Need, datetime]" = field(default_factory=dict)
 

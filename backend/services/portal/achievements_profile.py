@@ -19,6 +19,11 @@ from services.portal.achievement_defs import (
     TITLE_REWARDS,
 )
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.achievements_required import (
+    load_required_trophies,
+    master_thresholds,
+    threshold_of,
+)
 from services.portal.achievements_seasonal import _compute_seasonal_years
 from services.portal.achievements_utils import _load_user_achievement_map
 from services.portal.xp import EARNING_ACCOUNT
@@ -31,7 +36,7 @@ async def get_achievements_for_profile(
     Returns everything needed by the profile page trophy section:
     - All achievements with user progress + rarity; an unearned secret carries
       its name and icon but no description, progress or target
-    - Unlocked count / total
+    - Unlocked count / total, of those the percentage asks for (``required``)
     - Next closest achievement (urgency bar), never an unearned secret
     """
     all_achs_raw = (await db.execute(
@@ -53,6 +58,9 @@ async def get_achievements_for_profile(
         a for a in all_achs_raw
         if a.id not in PLACEHOLDER_IDS or a.id in unlocked_placeholder_ids
     ]
+    # What the percentage is made of; the rest is shown without counting.
+    required = await load_required_trophies(db)
+    thresholds = master_thresholds(required)
 
     # Rarity: share of the accounts that may earn which unlocked each
     # achievement. Both sides follow the same rule, so the share never tops
@@ -97,11 +105,12 @@ async def get_achievements_for_profile(
         is_unlocked = ua.unlocked if ua else False
         progress = ua.progress if ua else 0
 
-        if is_unlocked:
+        if is_unlocked and ach.id in required:
             unlocked_count += 1
 
         pct = round(100 * (rarity_map.get(ach.id, 0) / total_users))
         rarity = _rarity_label(ach.tier)
+        threshold = threshold_of(ach, thresholds)
         status = _status(is_unlocked, ach.secret, progress)
 
         item = {
@@ -113,7 +122,8 @@ async def get_achievements_for_profile(
             "tier_name": TIER_NAMES.get(ach.tier, "bronze"),
             "category": ach.category,
             "xp_reward": ach.xp_reward,
-            "threshold": ach.threshold,
+            "threshold": threshold,
+            "required": ach.id in required,
             "progress": progress,
             "status": status,
             "unlocked_at": ua.unlocked_at.isoformat() if ua and ua.unlocked_at else None,
@@ -140,8 +150,8 @@ async def get_achievements_for_profile(
             )
         items.append(item)
 
-        if not is_unlocked and not ach.secret and progress > 0 and ach.threshold > 0:
-            fill_pct = progress / ach.threshold
+        if not is_unlocked and not ach.secret and progress > 0 and threshold > 0:
+            fill_pct = progress / threshold
             if best_next is None or fill_pct > best_next["_fill"]:
                 best_next = {**item, "_fill": fill_pct}
 
@@ -151,7 +161,7 @@ async def get_achievements_for_profile(
     return {
         "items": items,
         "unlocked_count": unlocked_count,
-        "total_count": len(all_achs),
+        "total_count": sum(a.id in required for a in all_achs),
         "next_achievement": best_next,
     }
 

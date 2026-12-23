@@ -123,7 +123,7 @@ async def plan_player(db: AsyncSession, ctx: Context, profile: UserProfile) -> P
         if reference in references
     }
     outcome = cascade(
-        Holdings(frozenset(held), plan.xp, ledger, ctx.achievements), set(plan.direct), gifts,
+        Holdings(frozenset(held), plan.xp, ledger, ctx.achievements, ctx.required), set(plan.direct), gifts,
     )
     plan.cascade = outcome.removed
     plan.kept_nowhere += outcome.kept_nowhere

@@ -79,8 +79,8 @@ async def load_player(
     """What the rules ``keys`` need of this player, ``None`` when no play can be theirs.
 
     ``dated`` also reads the moments a check has no use for: when each request was made, each
-    list shared, each level reached, and what tells that some are lost. Trophies held and the
-    catalogue are the caller's to add.
+    list shared, each level reached, and what tells that some are lost. Trophies held and those
+    required are the caller's to add.
     """
     identity = await _player_identity(db, user_id)
     played = played_by(PlaybackSession, *identity)

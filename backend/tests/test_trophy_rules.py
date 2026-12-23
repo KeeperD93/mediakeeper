@@ -326,18 +326,21 @@ def test_the_titles_watched_to_the_end_come_in_the_order_they_ended():
 def test_the_trophies_earned_by_holding_others():
     later = NOON + timedelta(days=1)
     held = {"secret_4k": later, "movie_buff_1": NOON, "photogenic_1": later}
-    player = player_of([], held=held, catalogue={"movie_buff_1", "secret_4k", "secret_ultimate_collector"})
+    player = player_of([], held=held, required={"movie_buff_1", "secret_4k", "secret_ultimate_collector"})
     assert RULES["achievements_unlocked"].read(player).steps == [NOON, later, later]
     assert RULES["meta_master_watching"].read(player).steps == [NOON, later]
     ultimate = RULES["secret_ultimate_collector"].read(player)
     assert (ultimate.value, ultimate.reached(1)) == (1, later)
-    # One unlocked nobody knows when could be the first of all, or the last.
+    # One unlocked nobody knows when could be the first of all, or the last, for those that count it.
     unknown = replace(player, held={**held, "photogenic_1": None})
     assert RULES["achievements_unlocked"].read(unknown).steps == [None] * 3
-    assert RULES["secret_ultimate_collector"].read(unknown).steps == (None,)
+    assert RULES["secret_ultimate_collector"].read(unknown).steps == (later,)
     assert RULES["meta_master_watching"].read(unknown).steps == [NOON, later]
-    missing_two = replace(player, catalogue={"a", "b", "c", "d", "secret_ultimate_collector"})
-    assert RULES["secret_ultimate_collector"].read(missing_two).value == 0
+    asked_and_unknown = replace(player, held={**held, "secret_4k": None})
+    assert RULES["secret_ultimate_collector"].read(asked_and_unknown).steps == (None,)
+    # Three held, two of them asked for, and a third one missing.
+    one_missing = replace(player, required={*player.required, "movie_buff_2"})
+    assert RULES["secret_ultimate_collector"].read(one_missing).value == 0
 
 
 @pytest.mark.asyncio

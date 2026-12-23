@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import pytest
 
+from models.portal.achievement import UserAchievement
 from models.portal.xp_ledger import XpLedger
+from services.portal.achievements import seed_achievements
+from services.portal.achievements_required import required_trophies
 from tests._portal_profile_helpers import (
     PORTAL_COOKIE, make_portal_user, portal_token,
 )
@@ -28,6 +31,12 @@ async def test_public_profile_includes_achievements_ratio(client, db_session):
     db_session.add(profile)
     await db_session.commit()
     await _grant_month_xp(db_session, user.id, 4200, "month-alice")
+    await seed_achievements(db_session)
+    db_session.add_all([
+        UserAchievement(user_id=user.id, achievement_id=held, progress=1, unlocked=True)
+        for held in ("movie_buff_1", "longtime_member_4")
+    ])
+    await db_session.commit()
 
     client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
     resp = await client.get(f"/api/portal/profiles/by-user-id/{user.id}/public")
@@ -36,9 +45,10 @@ async def test_public_profile_includes_achievements_ratio(client, db_session):
     assert body["display_name"] == "Alice"
     assert body["bio"] == "Cinéphile averti"
     assert body["is_self"] is True
-    assert "achievements" in body
-    assert "unlocked" in body["achievements"]
-    assert "total" in body["achievements"]
+    # The ratio of the hundred percent: the ten years held here count for neither side.
+    assert body["achievements"] == {
+        "unlocked": 1, "total": len(required_trophies(alone=True)), "unlocked_ids": ["movie_buff_1", "longtime_member_4"],
+    }
     assert "ranking" in body
     assert body["ranking"]["position"] >= 1
 

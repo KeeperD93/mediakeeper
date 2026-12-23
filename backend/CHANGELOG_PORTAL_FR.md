@@ -137,8 +137,8 @@ utilisateurs.
 - Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
-- Trophées — « La Totale », que rien ne pouvait gagner, est mise de côté : le 100 % redevient atteignable.
-- Trophées « Le Collectionneur Ultime » et « Maître du Profil » — ne demandent plus un trophée que personne ne peut gagner.
+- Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
+- Trophées — seul sur l'instance, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
 - Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.

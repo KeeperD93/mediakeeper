@@ -9,6 +9,7 @@ nowhere else, a trophy is unlocked, paid and announced.
   - achievements_seed.py         — seed definitions into DB on startup
   - achievements_profile.py      — build profile trophy payload
   - achievements_seasonal.py     — compute unlock years for seasonal secrets
+  - achievements_required.py     — what the Masters, the last one and the percentage ask for
   - achievements_badges.py       — pin/unpin + leaderboard
 
 Consumers import from this file, not the split files, to keep the public API stable.
@@ -28,6 +29,11 @@ from models.portal.profile import UserProfile
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_badges import get_leaderboard, pin_badge, unpin_badge
 from services.portal.achievements_profile import get_achievements_for_profile
+from services.portal.achievements_required import (
+    load_required_trophies,
+    master_thresholds,
+    threshold_of,
+)
 from services.portal.achievements_seed import seed_achievements
 from services.portal.achievements_utils import (
     MAX_PINNED_BADGES,
@@ -82,6 +88,14 @@ def _still_to_earn(
     return {key: by_rule[key] for key in RULES if key in by_rule}
 
 
+def _size_the_masters(trophies: Collection[Achievement], required: frozenset[str]) -> None:
+    """Asked again of who plays here now: a second player may have come since the seed did it."""
+    thresholds = master_thresholds(required)
+    for trophy in trophies:
+        if trophy.threshold != (asked := threshold_of(trophy, thresholds)):
+            trophy.threshold = asked
+
+
 def _answer(key: str, player: Player) -> Progress | None:
     """What a rule answers, ``None`` when it breaks: the others are still asked."""
     try:
@@ -118,9 +132,9 @@ async def check_all_achievements(
     player = await load_player(db, user_id, to_earn)
     if player is None:
         return unlocks
-    player = replace(
-        player, held=held, catalogue=frozenset(trophy.id for trophy in trophies) - PLACEHOLDER_IDS,
-    )
+    required = await load_required_trophies(db)
+    _size_the_masters(trophies, required)
+    player = replace(player, held=held, required=required)
 
     for key, tiers in to_earn.items():
         if RULES[key].at_its_turn:

@@ -135,8 +135,8 @@ This section intentionally has no date so it is not shown to users.
 - "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
-- Trophies — "The Whole Thing", which nothing could earn, is set aside: 100 % is reachable again.
-- "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
+- Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
+- Trophies — alone on the instance, those that take another player no longer count towards 100 %.
 - Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
 - Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.
