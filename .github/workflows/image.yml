@@ -36,15 +36,14 @@ jobs:
 
       - name: Compare with the target branch
         id: compare
-        # What the image is made of and how it starts. Changes in the rest of the application
-        # are tried once merged, on every push to main.
+        # All that the Dockerfile copies, but the tests, the changelogs and the pages, which
+        # frontend.yml builds the same way: a list of what matters would forget the next file.
         run: >-
           sh .github/scripts/skip-unless-changed.sh
           .github/workflows/image.yml .github/workflows/release.yml
-          Dockerfile .dockerignore entrypoint.sh 'docker-compose*.yml' 'backend/requirements*'
-          frontend/package.json frontend/package-lock.json backend/alembic backend/alembic.ini
-          backend/core/app_startup.py backend/core/startup_db.py backend/run_worker.py
-          backend/tests/_filled_database.py
+          Dockerfile .dockerignore entrypoint.sh 'docker-compose*.yml' backend frontend
+          ':(exclude)backend/tests/test_*' ':(exclude)backend/CHANGELOG*'
+          ':(exclude)frontend/src' ':(exclude)frontend/e2e'
 
   build:
     name: Image for ${{ matrix.arch }}

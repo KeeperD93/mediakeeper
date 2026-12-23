@@ -4,6 +4,8 @@ One that never starts blocks the pull request for good, and one skipped by mista
 as passed: both are ruled out here, by reading the workflows and by running the script
 that lets them skip what a pull request does not touch."""
 import os
+import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -88,6 +90,22 @@ def test_a_workflow_runs_when_it_changes_itself():
             assert {".github", f".github/workflows/{file}"} & set(command), file
 
 
+def _compared(file: str) -> list[str]:
+    """What the first job of a workflow compares, as its shell hands it to the script."""
+    return shlex.split(WORKFLOWS[file]["jobs"]["changes"]["steps"][-1]["run"])[2:]
+
+
+def test_all_that_the_image_is_made_of_starts_its_check():
+    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    copied = [
+        source for sources in re.findall(r"^COPY (?!--from)(.+) \S+$", dockerfile, re.MULTILINE)
+        for source in sources.split()
+    ]
+    assert {"backend/", "frontend/", "entrypoint.sh"} <= set(copied)
+    compared = [path for path in _compared("image.yml") if not path.startswith(":(exclude)")]
+    assert [source for source in copied if not any(Path(source).is_relative_to(path) for path in compared)] == []
+
+
 def _git(folder: Path, *args: str, **env: str) -> None:
     # Run from a git hook, the tests would inherit the repository it works on, and write there.
     clean = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
@@ -108,7 +126,7 @@ def skips(tmp_path):
     _git(source, "add", ".")
     _git(source, "commit", "--quiet", "--message=base")
 
-    def run(change, *, event: str = "pull_request", depth: int = 2, branch: str = "main") -> bool:
+    def run(change, *, event: str = "pull_request", depth: int = 2, branch: str = "main", paths=("backend", "pytest.ini")) -> bool:
         _git(source, "switch", "--quiet", "--create=topic")
         change(source)
         _git(source, "add", "--all")
@@ -124,7 +142,7 @@ def skips(tmp_path):
         output.touch()
         # Through an alias, git runs the script with its own shell: Windows has no other.
         _git(
-            tmp_path / "checkout", "-c", f"alias.check=!sh '{SCRIPT.as_posix()}'", "check", "backend", "pytest.ini",
+            tmp_path / "checkout", "-c", f"alias.check=!sh '{SCRIPT.as_posix()}'", "check", *paths,
             GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=output.as_posix(),
         )
         return output.read_text(encoding="utf-8") == "skip=true\n"
@@ -146,6 +164,21 @@ def test_a_pull_request_elsewhere_skips_the_jobs(skips):
 @pytest.mark.parametrize("path", ["backend/new/example.py", "pytest.ini", ".github/scripts/other.sh"])
 def test_a_pull_request_on_their_files_runs_the_jobs(skips, path):
     assert not skips(_write(path))
+
+
+@pytest.mark.parametrize(("path", "skipped"), [
+    ("Dockerfile", False),
+    ("backend/core/encryption.py", False),
+    ("backend/a_new_folder/example.py", False),
+    ("backend/tests/_filled_database.py", False),
+    ("frontend/vite.config.js", False),
+    ("backend/tests/test_example.py", True),
+    ("backend/CHANGELOG_EN.md", True),
+    ("frontend/src/views/Example.vue", True),
+    ("docs/example.md", True),
+])
+def test_the_image_is_tried_on_what_it_is_made_of(skips, path, skipped):
+    assert skips(_write(path), paths=_compared("image.yml")) is skipped
 
 
 def test_a_file_moved_out_of_the_folder_runs_the_jobs(skips):

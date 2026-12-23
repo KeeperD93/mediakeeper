@@ -188,7 +188,7 @@ cd .. && pytest --cov           # + couverture, depuis la racine du dépôt
 
 **Tout nouvel endpoint API doit avoir au moins un test.**
 
-**L'image Docker.** Une PR qui touche l'image, son démarrage, ses dépendances ou les migrations la construit aussi, pour les deux architectures (`image.yml`). Elle est installée sur un volume vide, puis remplace la dernière version publiée, remplie de données fictives : une fois normalement, une fois coupée au milieu des migrations. Pages, connexion, réglages et chaque ligne doivent s'y retrouver. Pour lancer les mêmes contrôles, avec Docker et à côté de votre propre installation, à laquelle ils ne touchent pas :
+**L'image Docker.** Une PR qui touche le serveur, les dépendances ou l'image elle-même la construit aussi, pour les deux architectures (`image.yml`). Elle est installée sur un volume vide, puis remplace la dernière version publiée, remplie de données fictives : une fois normalement, une fois coupée au milieu des migrations. Pages, connexion, réglages et chaque ligne doivent s'y retrouver. Pour lancer les mêmes contrôles, avec Docker et à côté de votre propre installation, à laquelle ils ne touchent pas :
 
 ```sh
 docker build --tag mediakeeper:test .

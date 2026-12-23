@@ -188,7 +188,7 @@ cd .. && pytest --cov           # + coverage, from the repository root
 
 **Every new API endpoint must have at least one test.**
 
-**The Docker image.** A pull request that touches the image, its start-up, its dependencies or the migrations also builds it, for both architectures (`image.yml`). It is installed on an empty volume, then replaces the last published version, filled with made-up data: once normally, once cut in the middle of the migrations. Pages, sign-in, settings and every row must come through. To run the same checks, with Docker and next to your own installation, which they leave alone:
+**The Docker image.** A pull request that touches the server, the dependencies or the image itself also builds it, for both architectures (`image.yml`). It is installed on an empty volume, then replaces the last published version, filled with made-up data: once normally, once cut in the middle of the migrations. Pages, sign-in, settings and every row must come through. To run the same checks, with Docker and next to your own installation, which they leave alone:
 
 ```sh
 docker build --tag mediakeeper:test .
