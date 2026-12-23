@@ -116,15 +116,15 @@ async def test_a_half_hour_zone_keeps_a_day_watched_across_its_midnight(db_sessi
 
 @pytest.mark.asyncio
 async def test_faithful_goes_when_only_the_utc_days_hold_it(db_session):
-    # The last of the thousand days ends past midnight in Paris, on a day that already has a title.
+    # One day in two: the last of the thousand ends past midnight in Paris, on a day that already has a title.
     alice = await _alice(db_session)
     for day in range(999):
-        play(db_session, "alice", at(2023, 1, 1, 12) + timedelta(days=day))
+        play(db_session, "alice", at(2020, 1, 1, 12) + timedelta(days=2 * day))
     await hold(db_session, alice, "secret_dedication")
     summary = await simulate_zone_correction(db_session)
     assert (summary["removals"], [kept["achievement_id"] for kept in summary["kept_nowhere"]]) == ([], ["secret_dedication"])
 
-    play(db_session, "alice", at(2022, 12, 31, 23, 30))
+    play(db_session, "alice", at(2019, 12, 31, 23, 30))
     await db_session.commit()
     summary = await simulate_zone_correction(db_session)
     assert [(r["achievement_id"], r["direct"]) for r in summary["removals"]] == [("secret_dedication", 1)]

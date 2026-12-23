@@ -17,12 +17,14 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 from ._account import COMPETITOR_POSITIONS
 from ._load import finished_at, load_others, load_player, on_clock
 from ._others import Others
-from ._player import Need, Play, Player, Rule
+from ._player import EPISODE, MOVIE, Need, Play, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
 
 __all__ = [
     "COMPETITOR_POSITIONS",
+    "EPISODE",
+    "MOVIE",
     "RULES",
     "Need",
     "Others",

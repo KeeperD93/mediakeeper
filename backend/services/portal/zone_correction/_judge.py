@@ -1,6 +1,7 @@
-"""The value a check would store for a trophy of the hour, on one clock, for one player.
+"""Whether a trophy of the hour is earned on one clock, for one player.
 
-Same rules as the check, read on the plays and the rankings it would read, with nothing written.
+Same rules as the check, read on the plays and the rankings it would read, with nothing written; and
+those the trophy may have been earned with before them (``_former``).
 """
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -18,6 +19,7 @@ from services.portal.trophy_rules import (
 from services.portal.watch_days import watch_days
 
 from ._context import AchievementInfo, Context, Side
+from ._former import ALL_NIGHT, THRESHOLDS, former_value
 
 _STREAK = "streak_days"
 
@@ -29,21 +31,26 @@ def hour_rule(ach: AchievementInfo) -> Rule | None:
 
 
 class Judge:
-    """``native`` drops the imported history: a removal it changes rests on that history."""
+    """``native`` drops the imported history: a removal it changes rests on that history.
 
-    def __init__(self, ctx: Context, user_id: int, player: Player) -> None:
+    ``every_title`` is the same player with the titles the admin left out, to judge a night."""
+
+    def __init__(self, ctx: Context, user_id: int, player: Player, every_title: Player | None = None) -> None:
         self._ctx = ctx
         self._user_id = user_id
         self._loaded = player
-        self._players: dict[tuple[int, bool], Player] = {}
+        self._every_title = every_title or player
+        self._players: dict[tuple[int, bool, bool], Player] = {}
         self._days: dict[tuple[int, bool, bool], set[date]] = {}
+        self._former: dict[tuple[int, bool, str], int] = {}
 
-    def _player(self, side: Side, native: bool) -> Player:
-        key = (id(side), native)
+    def _player(self, side: Side, native: bool, every_title: bool = False) -> Player:
+        key = (id(side), native, every_title)
         if key not in self._players:
-            kept = (play for play in self._loaded.plays if not (native and play.imported))
+            loaded = self._every_title if every_title else self._loaded
+            kept = (play for play in loaded.plays if not (native and play.imported))
             self._players[key] = replace(
-                self._loaded, now=datetime.now(UTC), zone=side.zone, plays=on_clock(kept, side.zone),
+                loaded, now=datetime.now(UTC), zone=side.zone, plays=on_clock(kept, side.zone),
                 paused_days=self._paused(side), podiums=podiums_of(self._user_id, side.rankings),
             )
         return self._players[key]
@@ -68,7 +75,20 @@ class Judge:
         longest = longest_streak((day for day in days if day <= today), paused)
         return longest if longest >= ach.threshold else current_streak(days, today, paused)
 
+    def holds(self, ach: AchievementInfo, side: Side, *, native: bool = False) -> bool:
+        """Whether the rule of today, or the one it replaced, gives this tier on that clock."""
+        if self.value(ach, side, native=native) >= ach.threshold:
+            return True
+        rule = rule_key(ach.id, ach.condition_type)
+        if rule is None or ach.condition_type == _STREAK:
+            return False  # both rules of Regular are in its value
+        key = (id(side), native, rule)
+        if key not in self._former:
+            self._former[key] = former_value(rule, self._player(side, native, every_title=rule == ALL_NIGHT))
+        return self._former[key] >= THRESHOLDS.get(ach.id, ach.threshold)
+
     def value(self, ach: AchievementInfo, side: Side, *, native: bool = False) -> int:
+        """What a check would store."""
         rule = hour_rule(ach)
         if rule is None:
             raise ValueError(f"not a trophy of the hour: {ach.id}")

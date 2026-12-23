@@ -1,8 +1,9 @@
 """What a correction takes back from one player, worked out without writing anything.
 
 A trophy of the hour goes when it was unlocked before the zone was saved, was not handed
-out by an admin, and its rule holds on the UTC clock but not on the saved one. The cascade
-follows. Simulating and applying both plan through here, so they cannot disagree.
+out by an admin, and its rule, today's or the former one, holds on the UTC clock but neither
+does on the saved one. The cascade follows. Simulating and applying both plan through here, so
+they cannot disagree.
 """
 import logging
 from collections.abc import Iterable
@@ -34,6 +35,7 @@ from services.portal.xp import (
 
 from ._cascade import Holdings, cascade
 from ._context import AchievementInfo, Context
+from ._former import ALL_NIGHT, UNTOLD
 from ._judge import Judge, hour_rule
 
 logger = logging.getLogger("mediakeeper.portal.zone_correction")
@@ -78,16 +80,20 @@ async def _player(db: AsyncSession, ctx: Context, user_id: int, trophies: Iterab
 async def _judge_hour_trophies(
     db: AsyncSession, ctx: Context, plan: PlayerPlan, candidates: list[AchievementInfo],
 ) -> None:
-    judge = Judge(ctx, plan.user_id, await _player(db, ctx, plan.user_id, candidates))
+    judge = Judge(
+        ctx, plan.user_id, await _player(db, ctx, plan.user_id, candidates),
+        await load_player(db, plan.user_id, {ALL_NIGHT}, every_title=True)
+        if any(ach.id == ALL_NIGHT for ach in candidates) else None,
+    )
     for ach in candidates:
-        met_utc = judge.value(ach, ctx.utc) >= ach.threshold
-        local = judge.value(ach, ctx.local)
-        if met_utc and local < ach.threshold:
-            plan.direct[ach.id] = local
-            if judge.value(ach, ctx.utc, native=True) < ach.threshold:
-                plan.imported.add(ach.id)
-        elif not met_utc and local < ach.threshold:
+        if judge.holds(ach, ctx.local):
+            continue
+        if ach.id == UNTOLD or not judge.holds(ach, ctx.utc):
             plan.kept_nowhere.append(ach.id)
+            continue
+        plan.direct[ach.id] = judge.value(ach, ctx.local)
+        if not judge.holds(ach, ctx.utc, native=True):
+            plan.imported.add(ach.id)
 
 
 async def plan_player(db: AsyncSession, ctx: Context, profile: UserProfile) -> PlayerPlan:
