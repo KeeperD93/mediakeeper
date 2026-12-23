@@ -21,7 +21,7 @@ from services.portal.admin import (
     get_event_capacity_bounds,
 )
 from services.portal.mk_events_utils import (
-    _user_label, _serialize_event, is_invitable,
+    LONGEST_EVENT, _user_label, _serialize_event, is_event_terminated, is_invitable,
 )
 from services.settings import get_portal_default_language
 
@@ -231,7 +231,7 @@ async def list_for_user(
     """
     Calendar view: every event the user is involved in (created or
     invited, unless the host removed them) PLUS every public scheduled
-    event in the future, even if not yet accepted.
+    event whose room is still to open or open, even if not yet accepted.
     """
     now = datetime.now(timezone.utc)
     invited_ids = (await db.execute(
@@ -244,11 +244,15 @@ async def list_for_user(
     q = select(MKEvent).where(
         or_(
             MKEvent.id.in_(list(invited_ids) or [-1]),
-            and_(MKEvent.kind == "public", MKEvent.scheduled_at >= now,
+            and_(MKEvent.kind == "public", MKEvent.scheduled_at >= now - LONGEST_EVENT,
                  MKEvent.status == EventStatus.SCHEDULED.value),
         )
     ).order_by(MKEvent.scheduled_at.asc())
-    rows = (await db.execute(q)).scalars().all()
+    mine = set(invited_ids)
+    rows = [
+        event for event in (await db.execute(q)).scalars()
+        if event.id in mine or not is_event_terminated(event, now)
+    ]
     # Resolved once here, not once per event.
     lang = lang or await get_portal_default_language(db)
     out: list[dict] = []
