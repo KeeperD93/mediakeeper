@@ -95,12 +95,7 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     await _on_rows(db, unread, delete(_TITLES))
     # Installed again, it deals its ids anew: the titles before are asked for as any that is gone.
     await _on_rows(db, renumbered, update(_TITLES).values(item_id=None))
-    # What a library holds when it is first read did not just come, as far as anybody knows.
-    came_at = reading.arrival if library.listed_at else None
-    known_since = await _known_since(db, new)
-    for item_id, title in new.items():
-        arrived_at = known_since.get(item_id, came_at) if title.item_type == EPISODE else None
-        changed.append(_values(item_id, title, reading, arrived_at=arrived_at))
+    changed += await _first_seen(db, library, new, reading)
 
     upsert = insert_into(db, _TITLES)
     for rows in batched(changed, _AT_ONCE, strict=False):
@@ -113,6 +108,21 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
             await _on_rows(db, missed, _MISS)
             library.complete_readings += 1
         library.listed_at = reading.now
+
+
+async def _first_seen(db: AsyncSession, library: LibraryCache, new: Mapping[str, Listed], reading: Reading) -> list[dict]:
+    known_since, rows = await _known_since(db, new), []
+    for item_id, title in new.items():
+        if title.item_type != EPISODE:
+            arrived_at = None
+        elif item_id in known_since:
+            arrived_at = known_since[item_id]
+        elif library.listed_at:
+            arrived_at = reading.arrival
+        else:  # The first reading: only the media server knows since when it is there.
+            arrived_at = title.arrived_at and min(title.arrived_at, reading.arrival)
+        rows.append(_values(item_id, title, reading, arrived_at=arrived_at))
+    return rows
 
 
 def _values(

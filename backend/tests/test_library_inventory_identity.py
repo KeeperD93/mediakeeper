@@ -111,10 +111,26 @@ async def test_an_episode_comes_when_it_is_first_seen_and_not_before(db_session)
     assert came == {"Story 1 1": None, "Story 1 2": START + timedelta(days=3), "Test Movie 1": None, "Test Movie 2": None}
 
 
+async def test_what_the_first_reading_finds_came_when_the_media_server_says(db_session):
+    """A season can be half there that day: it is not one that always was."""
+    server = MediaServer(series=[
+        episode(1, DateCreated="2026-05-31T20:00:00.0000000Z"), episode(2),
+        episode(3, DateCreated="2031-01-01T00:00:00.0000000Z"),  # Its clock was wrong.
+    ])
+    at = await read(db_session, server)
+
+    # Afterwards it is seen to come, whatever the age of its file.
+    server.titles["series"].append(episode(4, DateCreated="2015-01-01T00:00:00.0000000Z"))
+    await read(db_session, server, at)
+
+    came = [to_utc(title.arrived_at) for title in await titles(db_session)]
+    assert came == [datetime(2026, 5, 31, 20, tzinfo=UTC), None, START, at]
+
+
 async def test_a_first_reading_cut_short_dates_nothing(db_session, monkeypatch):
     """What the next one brings was there all along."""
     monkeypatch.setattr(_listing, "_PAGE_SIZE", 2)
-    server = MediaServer(series=[episode(1), episode(2), episode(3)])
+    server = MediaServer(series=[episode(1), episode(2), episode(3, DateCreated="2015-01-01T00:00:00.0000000Z")])
     server.refuses = lambda params: params.get("StartIndex") == 2
     at = await read(db_session, server)
     assert len(await titles(db_session)) == 2
@@ -122,7 +138,7 @@ async def test_a_first_reading_cut_short_dates_nothing(db_session, monkeypatch):
     server.refuses = lambda params: False
     await read(db_session, server, at)
 
-    assert [title.arrived_at for title in await titles(db_session)] == [None, None, None]
+    assert [to_utc(title.arrived_at) for title in await titles(db_session)] == [None, None, datetime(2015, 1, 1, tzinfo=UTC)]
 
 
 async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_session):
