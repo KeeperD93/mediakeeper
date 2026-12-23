@@ -40,7 +40,7 @@ _EPISODE = "Episode"
 _SERIES = "Series"
 _EMBY_TIMEOUT_SECONDS = 30.0
 # The place and the length of an episode prove it when its title does not.
-_PROOF = "ParentIndexNumber,IndexNumber,RunTimeTicks"
+_PROOF = "LocationType,ParentIndexNumber,IndexNumber,RunTimeTicks"
 # Ids asked for in one call: well under the length of a query a reverse proxy may refuse.
 _BATCH_SIZE = 100
 _MAX_EPISODES = 5000
@@ -145,6 +145,11 @@ def _is_the_episode(play: Row, episode: Mapping, *, same_series: bool) -> bool:
     return in_place and (titled is None if same_series else bool(titled))
 
 
+def _length(title: Mapping) -> int:
+    """Not that of an episode gone from the disk: the server lists the one its catalogue announces."""
+    return 0 if title.get("LocationType") == "Virtual" else title.get("RunTimeTicks") or 0
+
+
 async def _films_by_name_alone(db: AsyncSession) -> dict[str, str]:
     """The films of the library whose name is enough to tell them, by id: no other bears it, one
     gone from the library included."""
@@ -168,7 +173,7 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
             title.get("Type") == play.item_type and _same_name(play.item_name, title.get("Name"))
             and films.get(play.item_id) == plain(play.item_name)
         )
-        return "", (title.get("RunTimeTicks") or 0) if known else 0
+        return "", _length(title) if known else 0
     if title.get("Type") == _SERIES:
         # An import can name the series in place of its episode, which the series then has to hold.
         # A collected play, which has a length, never did: the ids have moved, and all has to agree.
@@ -180,12 +185,11 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
             and _is_the_episode(play, episode, same_series=not play.duration_ticks)
         ]
         # Two episodes that cannot be told apart are of the same series, and may not last the same.
-        length = episodes[0].get("RunTimeTicks") if len(episodes) == 1 else None
-        return play.item_id if episodes else "", length or 0
+        return play.item_id if episodes else "", _length(episodes[0]) if len(episodes) == 1 else 0
     known = title.get("Type") == _EPISODE and _is_the_episode(
         play, title, same_series=_same_name(play.series_name, title.get("SeriesName")),
     )
-    return (str(title.get("SeriesId") or ""), title.get("RunTimeTicks") or 0) if known else ("", 0)
+    return (str(title.get("SeriesId") or ""), _length(title)) if known else ("", 0)
 
 
 def _due(item_ids: Iterable[str]) -> list[str]:

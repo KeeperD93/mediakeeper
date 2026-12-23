@@ -56,6 +56,28 @@ async def test_an_import_that_names_the_series_finds_its_episode_in_it(db_sessio
 
 
 @pytest.mark.asyncio
+async def test_an_episode_erased_from_the_disk_keeps_its_length_to_itself(db_session):
+    """The server goes on listing it, with whatever length its catalogue announces: the file played had another."""
+    gone = {"LocationType": "Virtual", "RunTimeTicks": HOUR}
+    db_session.add_all([
+        an_import("by-series", "SERIES-1", item_type="Episode", series_name="Test Series", item_name="The first"),
+        an_import("by-episode", "EP-1", item_type="Episode", series_name="Test Series", item_name="An episode"),
+    ])
+    await db_session.commit()
+    server = a_server(
+        [{"Id": "SERIES-1", "Type": "Series", "Name": "Test Series"}, {"Id": "EP-1", **EPISODE, **gone}],
+        episodes={"SERIES-1": [{"Name": "The first", **gone}]},
+    )
+
+    await repair(db_session, server)
+
+    assert set((await by_key(db_session, PlaybackSession.series_id)).values()) == {"SERIES-1"}
+    assert set((await by_key(db_session, PlaybackSession.runtime_ticks)).values()) == {None}
+    for call in server.get.await_args_list:
+        assert "LocationType" in call.kwargs["params"]["Fields"].split(",")
+
+
+@pytest.mark.asyncio
 async def test_an_episode_gone_from_the_server_is_given_to_no_namesake(db_session):
     """The only series of that name there can be the remake of the one that was watched."""
     db_session.add_all([an_episode("here", "EP-1"), an_episode("gone", "EP-2", season_number=7)])
