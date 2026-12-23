@@ -1,9 +1,9 @@
 """Shared helpers for les achievements (package split, Rule 9 <= 300 lines)."""
 from ._playback import (
-    _build_pause_user_filter,
+    PlayerIdentity,
     _build_playback_user_filter,
-    _count_season_binges,
     _normalize_library_name,
+    _player_identity,
     _session_duration_seconds,
 )
 from ._progress import (
@@ -22,9 +22,9 @@ __all__ = [
     "_load_user_achievement_map",
     "_get_user_achievement_row",
     "_enforce_user_achievement_uniqueness",
+    "PlayerIdentity",
+    "_player_identity",
     "_build_playback_user_filter",
-    "_build_pause_user_filter",
     "_session_duration_seconds",
-    "_count_season_binges",
     "_normalize_library_name",
 ]

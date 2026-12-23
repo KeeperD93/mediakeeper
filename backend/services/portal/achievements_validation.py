@@ -22,55 +22,17 @@ from pathlib import Path
 
 from services.portal.achievement_defs import (
     ACHIEVEMENT_DEFS,
+    EXCLUSIVE_FROM_META,
     META_DEFS,
     META_TARGET_CATEGORY,
     SECRET_THEMES,
-    EXCLUSIVE_FROM_META,
     achievements_for_category,
 )
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievement_defs_secrets import SECRET_DEFS
+from services.portal.trophy_rules import RULES, rule_key
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
-
-# ─── Source-of-truth: the condition_types each check pass implements. ───
-#
-# Kept inline (rather than parsed from the check files) so the contract
-# is explicit and reviewable in one place. Adding a new condition_type
-# means: declare it here, implement it in a check pass, then add a def.
-KNOWN_CONDITION_TYPES: frozenset[str] = frozenset({
-    # check_standard
-    "watch_movies", "watch_series", "audio_languages",
-    "subtitle_languages", "rewatch_count", "genre_diversity",
-    "requests_created", "chat_messages", "season_binge", "library_explorer",
-    # check_local_time
-    "night_watch", "marathon_hours", "streak_days", "weekend_plays",
-    "speed_runner", "binge_session", "secret_early_bird", "secret_newyear",
-    "secret_friday13", "secret_indecisive", "secret_summer", "secret_ghost",
-    "secret_countdown", "secret_sunday", "secret_butterfly", "secret_triple",
-    "secret_gourmet", "secret_lonely", "secret_halloween", "secret_valentine",
-    "secret_easter", "secret_christmas",
-    # check_progression
-    "leaderboard_top10", "leaderboard_top5", "leaderboard_top3",
-    "leaderboard_first", "achievements_unlocked", "profile_level",
-    "avatar_changed", "member_years", "title_equipped", "tickets_created",
-    "total_watch_hours", "requests_approved", "genre_master",
-    "events_created", "surprise_used", "series_completed", "decades_watched",
-    "lists_public_created", "lists_max_items",
-    # check_secrets_a
-    "secret_first_play", "secret_classic", "secret_nostalgia",
-    "secret_double", "secret_4k",
-    # check_secrets_b
-    "secret_bilingual", "secret_bgNoise", "secret_ultramarathon",
-    "secret_zapper", "secret_ultimate_collector", "secret_purist",
-    "secret_allnight", "secret_no_life", "secret_king", "secret_pilot",
-    "secret_late", "secret_pipi", "secret_sync",
-    # declared, not implemented: "watched everything in a library" needs a
-    # per-library inventory, which nothing collects.
-    "secret_total",
-    # meta
-    "meta",
-})
 
 # Tier chains whose thresholds intentionally do not strictly grow because
 # the underlying signal is binary or stage-gated rather than additive.
@@ -97,17 +59,20 @@ def find_duplicate_ids() -> list[str]:
 
 
 def find_orphan_condition_types() -> list[str]:
-    """condition_types declared in defs but absent from the implementation set."""
-    declared = {d.get("condition_type") for d in ACHIEVEMENT_DEFS}
-    declared.discard(None)
-    return sorted(declared - KNOWN_CONDITION_TYPES)
+    """condition_types no rule answers for, held by at least one reachable trophy.
+
+    A type only placeholders declare is fine: nothing claims it can be earned.
+    Anything else is a trophy shown to players that no code can ever grant.
+    """
+    return sorted({
+        d["condition_type"] for d in ACHIEVEMENT_DEFS
+        if d["id"] not in PLACEHOLDER_IDS and rule_key(d["id"], d["condition_type"]) is None
+    })
 
 
 def find_unused_condition_types() -> list[str]:
-    """condition_types listed as implemented but never referenced by a def."""
-    declared = {d.get("condition_type") for d in ACHIEVEMENT_DEFS}
-    declared.discard(None)
-    return sorted(KNOWN_CONDITION_TYPES - declared)
+    """Rules no trophy of the catalogue follows."""
+    return sorted(RULES.keys() - {rule_key(d["id"], d["condition_type"]) for d in ACHIEVEMENT_DEFS})
 
 
 def find_broken_next_tier_ids() -> list[tuple[str, str]]:

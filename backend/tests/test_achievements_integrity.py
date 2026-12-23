@@ -14,10 +14,10 @@ import json
 from pathlib import Path
 
 from services.portal import achievement_defs as ad
-from services.portal import achievements_pass_coverage as apc
 from services.portal import achievements_validation as av
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.trophy_rules import RULES
 
 
 def test_no_duplicate_achievement_ids():
@@ -67,12 +67,6 @@ def test_catalogue_is_consistent():
     assert av.collect_violations() == []
 
 
-def test_known_condition_types_covers_curator_and_librarian():
-    """Regression check: the new families must remain on the implemented set."""
-    assert "lists_public_created" in av.KNOWN_CONDITION_TYPES
-    assert "lists_max_items" in av.KNOWN_CONDITION_TYPES
-
-
 def test_no_mastery_requires_a_hidden_trophy():
     """A mastery that asks for a placeholder is sealed, like the collector was.
 
@@ -89,42 +83,20 @@ def test_no_mastery_requires_a_hidden_trophy():
     assert {meta: hidden for meta, hidden in sealed.items() if hidden} == {}
 
 
-def test_every_declared_condition_type_is_read_by_a_pass():
-    """The guard that the hand-kept set could not be: read from the passes.
+def test_the_guard_catches_a_condition_type_no_rule_answers_for(monkeypatch):
+    """Five trophies once sat in the catalogue while nothing ever checked them."""
+    invented = {"id": "test_trophy", "condition_type": "test_condition_without_a_rule"}
+    monkeypatch.setattr(av, "ACHIEVEMENT_DEFS", [*ACHIEVEMENT_DEFS, invented])
+    assert av.find_orphan_condition_types() == ["test_condition_without_a_rule"]
 
-    Five trophies once sat on this very set, listed as implemented, while no
-    pass read their condition_type. Only a placeholder may go unread.
-    """
-    unchecked = apc.find_unchecked_condition_types()
-    assert unchecked == [], (
-        "declared but no check pass names them: " + ", ".join(unchecked)
-    )
-
-
-def test_the_guard_catches_a_condition_type_no_pass_reads(monkeypatch):
-    """Without this, the guard above could pass while checking nothing."""
-    invented = [
-        {"id": "test_trophy", "condition_type": "test_condition_no_pass_reads"},
-    ]
-    monkeypatch.setattr(apc, "ACHIEVEMENT_DEFS", invented)
-    assert apc.find_unchecked_condition_types() == ["test_condition_no_pass_reads"]
+    # A hidden trophy promises nothing, so a type of its own without a rule is fine.
+    monkeypatch.setattr(av, "PLACEHOLDER_IDS", PLACEHOLDER_IDS | {"test_trophy"})
+    assert av.find_orphan_condition_types() == []
 
 
-def test_a_condition_type_only_placeholders_declare_is_accepted(monkeypatch):
-    """A hidden trophy promises nothing, so an unread condition_type is fine."""
-    invented = [
-        {"id": "test_trophy", "condition_type": "test_condition_no_pass_reads"},
-    ]
-    monkeypatch.setattr(apc, "ACHIEVEMENT_DEFS", invented)
-    monkeypatch.setattr(apc, "PLACEHOLDER_IDS", frozenset({"test_trophy"}))
-    assert apc.find_unchecked_condition_types() == []
-
-
-def test_a_condition_type_named_only_in_prose_does_not_count(monkeypatch):
-    """A docstring that names a type is the claim the guard refuses to trust."""
-    source = '"""A module about test_condition_in_prose."""\nVALUE = "other"\n'
-    assert "test_condition_in_prose" not in apc._string_literals(source)
-    assert "other" in apc._string_literals(source)
+def test_the_guard_catches_a_rule_no_trophy_follows(monkeypatch):
+    monkeypatch.setitem(RULES, "test_rule_of_nothing", RULES["watch_movies"])
+    assert av.find_unused_condition_types() == ["test_rule_of_nothing"]
 
 
 def _first_portal_def_with_name_key() -> dict:

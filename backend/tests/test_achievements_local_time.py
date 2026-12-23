@@ -1,18 +1,15 @@
 """Trophy rules on the local clock: each rule on both sides of its limit, in UTC and in Paris."""
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from models.playback_stats import PlaybackSession
-from services.portal.achievements_local_time import (
-    LOCAL_TIME_RULES,
-    _easter_sunday,
-    gourmet,
-    local_plays,
-    new_year_rows,
-)
 from services.portal.play_streak import longest_streak
+from services.portal.trophy_rules import RULES, Others, Play
+from services.portal.trophy_rules._calendar import easter_sunday
+from services.portal.trophy_rules._player import OtherPlay
+from tests._trophy_rule_helpers import a_play, player_of, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -21,25 +18,14 @@ def _at(*parts: int) -> datetime:
     return datetime(*parts, tzinfo=UTC)
 
 
-def _row(moment: datetime | None, **fields) -> PlaybackSession:
-    defaults = {
-        "item_id": "item-1",
-        "item_type": "Movie",
-        "measured": True,
-        "exclusive_seconds": 60,
-    }
-    return PlaybackSession(started_at=moment, **{**defaults, **fields})
+def _rows(moments: list[datetime], **fields) -> list[Play]:
+    """One play per moment, each on a title of its own."""
+    return [a_play(moment, item_id=f"item-{n}", **fields) for n, moment in enumerate(moments)]
 
 
-def _rows(moments: list[datetime], **fields) -> list[PlaybackSession]:
-    """One row per moment, each on a title of its own."""
-    return [_row(moment, item_id=f"item-{n}", **fields) for n, moment in enumerate(moments)]
-
-
-def _values(condition: str, rows: list[PlaybackSession]) -> tuple[int, int]:
+def _values(condition: str, rows: list[Play]) -> tuple[int, int]:
     """The value of a rule in UTC, then in Paris."""
-    rule = LOCAL_TIME_RULES[condition]
-    return rule(local_plays(rows, UTC)), rule(local_plays(rows, PARIS))
+    return value_of(condition, rows, UTC), value_of(condition, rows, PARIS)
 
 
 @pytest.mark.parametrize(
@@ -75,7 +61,7 @@ def _values(condition: str, rows: list[PlaybackSession]) -> tuple[int, int]:
     ],
 )
 def test_rules_on_the_hour_of_a_play(condition, moment, in_utc, in_paris):
-    assert _values(condition, [_row(moment)]) == (in_utc, in_paris)
+    assert _values(condition, [a_play(moment)]) == (in_utc, in_paris)
 
 
 @pytest.mark.parametrize(
@@ -92,7 +78,7 @@ def test_rules_on_the_hour_of_a_play(condition, moment, in_utc, in_paris):
     ],
 )
 def test_friday_the_13th(moment, genres, in_utc, in_paris):
-    assert _values("secret_friday13", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+    assert _values("secret_friday13", [a_play(moment, genres=genres)]) == (in_utc, in_paris)
 
 
 @pytest.mark.parametrize(
@@ -107,7 +93,7 @@ def test_friday_the_13th(moment, genres, in_utc, in_paris):
     ],
 )
 def test_summer(moment, genres, in_utc, in_paris):
-    assert _values("secret_summer", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+    assert _values("secret_summer", [a_play(moment, genres=genres)]) == (in_utc, in_paris)
 
 
 @pytest.mark.parametrize(
@@ -122,7 +108,7 @@ def test_summer(moment, genres, in_utc, in_paris):
     ],
 )
 def test_halloween(moment, genres, in_utc, in_paris):
-    assert _values("secret_halloween", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+    assert _values("secret_halloween", [a_play(moment, genres=genres)]) == (in_utc, in_paris)
 
 
 @pytest.mark.parametrize(
@@ -137,7 +123,7 @@ def test_halloween(moment, genres, in_utc, in_paris):
     ],
 )
 def test_valentine(moment, genres, in_utc, in_paris):
-    assert _values("secret_valentine", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+    assert _values("secret_valentine", [a_play(moment, genres=genres)]) == (in_utc, in_paris)
 
 
 @pytest.mark.parametrize(
@@ -155,7 +141,7 @@ def test_valentine(moment, genres, in_utc, in_paris):
     ],
 )
 def test_easter(moment, genres, in_utc, in_paris):
-    assert _values("secret_easter", [_row(moment, genres=genres)]) == (in_utc, in_paris)
+    assert _values("secret_easter", [a_play(moment, genres=genres)]) == (in_utc, in_paris)
 
 
 @pytest.mark.parametrize(
@@ -176,8 +162,8 @@ def test_easter(moment, genres, in_utc, in_paris):
     ],
 )
 def test_easter_sunday_matches_the_calendar(year, expected):
-    assert _easter_sunday(year) == expected
-    assert _easter_sunday(year).weekday() == 6
+    assert easter_sunday(year) == expected
+    assert easter_sunday(year).weekday() == 6
 
 
 @pytest.mark.parametrize(
@@ -196,14 +182,14 @@ def test_easter_sunday_matches_the_calendar(year, expected):
 )
 def test_christmas_reads_the_title(moment, item_name, in_utc, in_paris):
     """No genre names a Christmas movie: the title does, in either language."""
-    assert _values("secret_christmas", [_row(moment, item_name=item_name)]) == (in_utc, in_paris)
+    assert _values("secret_christmas", [a_play(moment, item_name=item_name)]) == (in_utc, in_paris)
 
 
 def test_christmas_counts_movies_only():
     moment = _at(2026, 12, 15, 12, 0)
-    assert _values("secret_christmas", [_row(moment, item_name="A Test Christmas")]) == (1, 1)
+    assert _values("secret_christmas", [a_play(moment, item_name="A Test Christmas")]) == (1, 1)
     for item_type in ("Episode", "Video"):
-        row = _row(moment, item_name="A Test Christmas", item_type=item_type)
+        row = a_play(moment, item_name="A Test Christmas", item_type=item_type)
         assert _values("secret_christmas", [row]) == (0, 0)
 
 
@@ -220,30 +206,29 @@ def test_christmas_counts_movies_only():
 @pytest.mark.parametrize("item_type", ["Episode", "Video"])
 def test_genre_trophies_count_movies_only(condition, moment, genres, item_type):
     """Their descriptions name a movie: an episode or a home video of the genre counts for nothing."""
-    assert _values(condition, [_row(moment, genres=genres)]) == (1, 1)
-    assert _values(condition, [_row(moment, genres=genres, item_type=item_type)]) == (0, 0)
+    assert _values(condition, [a_play(moment, genres=genres)]) == (1, 1)
+    assert _values(condition, [a_play(moment, genres=genres, item_type=item_type)]) == (0, 0)
 
 
 def test_half_hour_zones_keep_their_minutes():
     kolkata = ZoneInfo("Asia/Kolkata")
-    rule = LOCAL_TIME_RULES["secret_countdown"]
-    assert rule(local_plays([_row(_at(2026, 1, 15, 18, 29))], kolkata)) == 1  # 23:59
-    assert rule(local_plays([_row(_at(2026, 1, 15, 18, 28))], kolkata)) == 0  # 23:58
+    assert value_of("secret_countdown", [a_play(_at(2026, 1, 15, 18, 29))], kolkata) == 1  # 23:59
+    assert value_of("secret_countdown", [a_play(_at(2026, 1, 15, 18, 28))], kolkata) == 0  # 23:58
 
 
-def test_new_year_rows_are_the_31st_and_the_1st_of_the_local_calendar():
-    december_30 = _row(_at(2026, 12, 30, 23, 30))  # the 31st in Paris
-    january_1 = _row(_at(2026, 1, 1, 23, 30))  # the 2nd in Paris
-    assert new_year_rows(local_plays([december_30], UTC)) == []
-    assert new_year_rows(local_plays([december_30], PARIS)) == [december_30]
-    assert new_year_rows(local_plays([january_1], UTC)) == [january_1]
-    assert new_year_rows(local_plays([january_1], PARIS)) == []
+def test_the_lonely_new_year_is_the_31st_and_the_1st_of_the_local_calendar():
+    somebody_else = Others([OtherPlay("emby-bob", "bob", "item-9", _at(2025, 6, 1, 12), _at(2025, 6, 1, 13))])
+    december_30 = [a_play(_at(2026, 12, 30, 23, 30))]  # the 31st in Paris
+    january_1 = [a_play(_at(2026, 1, 1, 23, 30))]  # the 2nd in Paris
+    assert value_of("secret_lonely", december_30, UTC, others=somebody_else) == 0
+    assert value_of("secret_lonely", december_30, PARIS, others=somebody_else) == 1
+    assert value_of("secret_lonely", january_1, UTC, others=somebody_else) == 1
+    assert value_of("secret_lonely", january_1, PARIS, others=somebody_else) == 0
 
 
-def test_naive_starts_are_utc_and_rows_without_a_start_are_left_out():
-    naive = _row(datetime(2026, 1, 15, 23, 30))
-    assert _values("night_watch", [naive]) == (0, 1)
-    assert local_plays([_row(None)], PARIS) == []
+def test_plays_without_a_start_are_left_out():
+    assert player_of([a_play(None)], PARIS).dated == []
+    assert _values("night_watch", [a_play(None)]) == (0, 0)
 
 
 @pytest.mark.parametrize(
@@ -254,16 +239,14 @@ def test_naive_starts_are_utc_and_rows_without_a_start_are_left_out():
     ],
 )
 def test_a_date_at_the_edge_of_the_calendar_breaks_no_rule(zone, moment):
-    plays = local_plays([_row(moment)], ZoneInfo(zone))
-    assert plays[0].at == moment
-    for rule in (*LOCAL_TIME_RULES.values(), gourmet):
-        rule(plays)
+    player = player_of([a_play(moment, ended_at=moment)], ZoneInfo(zone))
+    assert player.plays[0].local_start == moment
+    for key, rule in RULES.items():
+        assert rule.read(replace(player, counters=dict.fromkeys(RULES, ()))).value >= 0, key
 
 
 def test_a_night_session_no_longer_breaks_a_streak():
     """22:22 UTC is 00:22 the next day in Paris: without it, a day looks empty."""
-    rows = [_row(_at(2026, 10, 14, 22, 22)), _row(_at(2026, 10, 16, 16, 49))]
-    utc_days = {play.at.date() for play in local_plays(rows, UTC)}
-    paris_days = {play.at.date() for play in local_plays(rows, PARIS)}
-    assert longest_streak(utc_days) == 1
-    assert longest_streak(paris_days) == 2
+    rows = [a_play(_at(2026, 10, 14, 22, 22)), a_play(_at(2026, 10, 16, 16, 49))]
+    assert longest_streak(player_of(rows, UTC).days) == 1
+    assert longest_streak(player_of(rows, PARIS).days) == 2

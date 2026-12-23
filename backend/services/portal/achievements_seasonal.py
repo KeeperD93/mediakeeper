@@ -7,20 +7,18 @@ for: a badge could claim a year the trophy was never earned on, and miss the
 year it was. One rule, one answer.
 """
 from collections import defaultdict
-from collections.abc import Callable
+from datetime import UTC, datetime, tzinfo
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
-from services.instance_time import get_instance_zone
-from services.portal.achievements_local_time import (
-    LOCAL_TIME_RULES,
-    LocalPlay,
-    local_plays,
-)
+from services.instance_time import get_instance_zone, to_local
 from services.portal.achievements_utils import _build_playback_user_filter
 from services.portal.exclusions import get_exclusion_filters
+from services.portal.trophy_rules import RULES, Player, Rule
 
 # The dated secrets a year badge is shown under. Each one's id is also its
 # condition_type, which is the key the rules are held by.
@@ -46,18 +44,30 @@ SEASONAL_COLUMNS = (
 )
 
 
-def _years_matching(
-    rule: Callable[[list[LocalPlay]], int], plays: list[LocalPlay],
-) -> list[int]:
+class SeasonalPlay(NamedTuple):
+    """A play cut down to these columns: a rule asking for anything else raises."""
+
+    started_at: datetime
+    item_type: str
+    genres: str | None
+    item_name: str
+    local_start: datetime
+
+
+def _years_matching(rule: Rule, plays: list[SeasonalPlay], zone: tzinfo) -> list[int]:
     """The local years whose own plays satisfy ``rule``.
 
     Asked one year at a time, so the answer is the trophy's own rule and not a
     second reading of it. Years are local, like the day the rule reads.
     """
-    by_year: dict[int, list[LocalPlay]] = defaultdict(list)
+    by_year: dict[int, list[SeasonalPlay]] = defaultdict(list)
     for play in plays:
-        by_year[play.at.year].append(play)
-    return sorted(year for year, year_plays in by_year.items() if rule(year_plays))
+        by_year[play.local_start.year].append(play)
+    now = datetime.now(UTC)
+    return sorted(
+        year for year, year_plays in by_year.items()
+        if rule.read(Player(now=now, zone=zone, plays=year_plays)).value
+    )
 
 
 async def _compute_seasonal_years(
@@ -72,9 +82,14 @@ async def _compute_seasonal_years(
     rows = (await db.execute(
         select(*SEASONAL_COLUMNS).where(base_filter, *excl)
     )).all()
-    plays = local_plays(rows, await get_instance_zone(db))
+    zone = await get_instance_zone(db)
+    plays = [
+        SeasonalPlay(started, row.item_type, row.genres, row.item_name, local_start)
+        for row in rows
+        if (started := to_utc(row.started_at)) and (local_start := to_local(started, zone))
+    ]
 
     return {
-        achievement_id: _years_matching(LOCAL_TIME_RULES[achievement_id], plays)
+        achievement_id: _years_matching(RULES[achievement_id], plays, zone)
         for achievement_id in SEASONAL_IDS
     }

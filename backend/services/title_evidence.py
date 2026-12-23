@@ -57,7 +57,7 @@ def _own_titles(clues: Clues) -> set[str]:
     return {title for title in titles if re.sub(r"\d+", "", title) not in _PLACEHOLDERS}
 
 
-def _same_title(past: Clues, now: Clues) -> bool | None:
+def same_title(past: Clues, now: Clues) -> bool | None:
     """``None`` when either side has no title of its own: « Episode 1 » is anybody's."""
     known, listed = _own_titles(past), _own_titles(now)
     return not known.isdisjoint(listed) if known and listed else None
@@ -97,7 +97,7 @@ class SeriesProof:
         special, above all, can be given to another."""
         if not self.same:
             return False
-        titled = _same_title(past, now)
+        titled = same_title(past, now)
         if titled or not past.files.isdisjoint(now.files):
             return True
         return (titled is None or self.by_files) and same_runtime(past, now)
@@ -110,7 +110,7 @@ def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:
     Half of those that can be compared is enough: episodes get replaced, renumbered and
     retitled, and one that differs must not lose the others.
     """
-    votes = [True if _same_file(past, now) else _same_title(past, now) for past, now in episodes]
+    votes = [True if _same_file(past, now) else same_title(past, now) for past, now in episodes]
     votes = [vote for vote in votes if vote is not None]
     by_files = _same_files(episodes)
     if by_files or (votes and sum(votes) * 2 >= len(votes)):

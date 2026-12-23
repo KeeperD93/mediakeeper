@@ -7,7 +7,7 @@ follows. Simulating and applying both plan through here, so they cannot disagree
 import logging
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -16,10 +16,10 @@ from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
-from services.portal.achievements_utils import _build_playback_user_filter
-from services.portal.playback_algorithms import session_spans
-from services.portal.playback_owner import player_key, single_holder_ids
+from services.portal.achievements_utils import _player_identity
+from services.portal.playback_owner import played_by, player_key
 from services.portal.profile_decorations import stale_decoration_updates
+from services.portal.trophy_rules import load_others, load_plays
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     MIN_LEVEL,
@@ -28,8 +28,8 @@ from services.portal.xp import (
 )
 
 from ._cascade import Holdings, cascade
-from ._context import AchievementInfo, Context, is_imported
-from ._judge import HOUR_CONDITIONS, Judge, PlayerPlays
+from ._context import AchievementInfo, Context
+from ._judge import Judge, PlayerPlays, hour_rule
 
 logger = logging.getLogger("mediakeeper.portal.zone_correction")
 
@@ -62,49 +62,35 @@ class PlayerPlan:
 
 
 async def _player_plays(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPlays:
-    """Everything a judgement reads of one player, their own rows only.
+    """Everything a judgement reads of one player, and what the others played.
 
     A profile with no account at all matches nothing: ``played`` is then ``None``,
     which no query may carry — an absent WHERE would read the whole table.
     """
-    played = await _build_playback_user_filter(db, user_id)
+    identity = await _player_identity(db, user_id)
+    played = played_by(PlaybackSession, *identity)
     if played is None:
-        return PlayerPlays(user_id=user_id, played=None, rows=[], spans=[], native_spans=[], keys=set())
-    rows = (await db.execute(
-        select(PlaybackSession).where(played, *ctx.excl_filters)
-    )).scalars().all()
-    single_holder = await single_holder_ids(db)
-    sessions = (await db.execute(
-        select(
-            PlaybackSession.started_at,
-            PlaybackSession.ended_at,
-            PlaybackSession.session_key,
-            PlaybackSession.user_id,
-            func.lower(PlaybackSession.user_name),
-        ).where(played)
-    )).all()
+        return PlayerPlays()
+    plays, every_play = await load_plays(db, played, ctx.excluded, ctx.zone)
+    others = await load_others(db, played, identity.live)
     return PlayerPlays(
-        user_id=user_id,
-        played=played,
-        rows=list(rows),
-        spans=session_spans((start, end) for start, end, _, _, _ in sessions),
-        native_spans=session_spans(
-            (start, end) for start, end, key, _, _ in sessions if not is_imported(key)
-        ),
-        keys={player_key(uid, name, single_holder) for *_, uid, name in sessions},
+        plays=plays,
+        every_play=every_play,
+        others=others,
+        keys=frozenset(player_key(play.user_id, play.player_name, others.single_holder) for play in every_play),
     )
 
 
 async def _judge_hour_trophies(
     db: AsyncSession, ctx: Context, plan: PlayerPlan, candidates: list[AchievementInfo],
 ) -> None:
-    judge = Judge(db, ctx, await _player_plays(db, ctx, plan.user_id))
+    judge = Judge(ctx, plan.user_id, await _player_plays(db, ctx, plan.user_id))
     for ach in candidates:
-        met_utc = await judge.value(ach, ctx.utc) >= ach.threshold
-        local = await judge.value(ach, ctx.local)
+        met_utc = judge.value(ach, ctx.utc) >= ach.threshold
+        local = judge.value(ach, ctx.local)
         if met_utc and local < ach.threshold:
             plan.direct[ach.id] = local
-            if await judge.value(ach, ctx.utc, native=True) < ach.threshold:
+            if judge.value(ach, ctx.utc, native=True) < ach.threshold:
                 plan.imported.add(ach.id)
         elif not met_utc and local < ach.threshold:
             plan.kept_nowhere.append(ach.id)
@@ -123,7 +109,7 @@ async def plan_player(db: AsyncSession, ctx: Context, profile: UserProfile) -> P
     # Unlocked once the zone was saved, a trophy was judged on its clock: never taken back here.
     hour_trophies = [
         ctx.achievements[a] for a, unlocked_at in sorted(held.items())
-        if ctx.achievements[a].condition_type in HOUR_CONDITIONS
+        if hour_rule(ctx.achievements[a])
         and a not in PLACEHOLDER_IDS
         and (unlocked_at is None or unlocked_at < ctx.zone_saved_at)
     ]
