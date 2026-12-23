@@ -99,6 +99,24 @@ async def test_an_account_nobody_enters_by_it_gives_its_emby_user_up_and_says_wh
     assert (await profile_of(db_session, alice)).emby_user_id == "emby-id-a"
 
 
+@pytest.mark.parametrize(("account", "signed_out"), [
+    ({}, True),
+    ({"access_end_date": datetime(2026, 1, 1, tzinfo=UTC)}, True),
+    ({"source": "local", "role": "admin"}, False),
+    ({"account_active": False}, False),
+], ids=["member", "expired-not-closed-yet", "own-password", "never-let-in"])
+async def test_who_will_be_signed_out_is_known_before_they_are(admin_client, db_session, account, signed_out):
+    alice = await profile_of(db_session, await add_member(db_session, "alice", emby_id="emby-id-a"))
+    left = await add_member(db_session, "left", emby_id="emby-id-a", **account)
+
+    [item, *_] = (await admin_client.get(ACCOUNTS, params={"profile_id": alice.id})).json()["items"]
+    await post_links(admin_client, (alice.id, "emby-id-a"))
+
+    assert [other["enters_by_link"] for other in item["releases"]] == [signed_out]
+    former = await profile_of(db_session, left)
+    assert (former.emby_user_id, former.tokens_invalidated_at is not None) == (None, signed_out)
+
+
 async def test_someone_erased_at_their_request_is_not_listed(admin_client, db_session):
     await _erase(db_session, "emby-id-b", "bob")
 

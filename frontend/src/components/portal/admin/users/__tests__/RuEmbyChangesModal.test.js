@@ -22,6 +22,7 @@ const other = (id, name, state = 'active') => ({
   username: name,
   state,
   administrator: false,
+  enters_by_link: state === 'active',
 })
 const change = (id, name, over = {}) => ({
   ...other(id, name),
@@ -37,7 +38,13 @@ const change = (id, name, over = {}) => ({
 })
 const GONE = change(1, 'alice', { gone: true })
 const RENAMED = change(2, 'bob', { linked_to: 'robert', state: 'expired' })
-const LEFT_ON = change(3, 'carol', { releases: [other(9, 'carol.m', 'never_activated')] })
+const LEFT_ON = change(3, 'carol', {
+  // The second comes in with a password of their own.
+  releases: [
+    other(9, 'carol.m', 'never_activated'),
+    { ...other(10, 'boss'), enters_by_link: false },
+  ],
+})
 const HELD = change(4, 'dave', { holders: [other(8, 'david')] })
 const sharedBy = (id, name, with_) =>
   change(id, name, {
@@ -112,6 +119,7 @@ it('says of each its link today, the one it would get, and who would lose it', (
       `${TEXTS}.none`,
       `${TEXTS}.target:{"emby":"carol"}`,
       `${LINK}.releases:{"name":"carol.m"} ${LABELS}.neverActivated`,
+      `${LINK}.releases:{"name":"boss"}`,
     ],
     [`${TEXTS}.none`, `${TEXTS}.held:{"emby":"dave","name":"david"}`],
     [`${TEXTS}.shared:{"emby":"erin","name":"frank"}`, `${LINK}.releasesActive:{"name":"frank"}`],

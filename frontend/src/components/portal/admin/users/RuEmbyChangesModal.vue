@@ -86,7 +86,6 @@ import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
-import { ACCOUNT_ACTIVE } from '@/constants/portalAdminUsers'
 import RuAccountBadges from './RuAccountBadges.vue'
 import '@/assets/styles/portal/admin-users-modals.css'
 
@@ -132,8 +131,8 @@ function describe({ gone, linked_to: linkedTo, emby_username: emby, shared, hold
   ]
 }
 
-function loses({ username, state }) {
-  const key = state === ACCOUNT_ACTIVE ? 'releasesActive' : 'releases'
+function loses({ username, enters_by_link: signedOut }) {
+  const key = signedOut ? 'releasesActive' : 'releases'
   return t(`requestsAdmin.users.embyLink.${key}`, { name: username })
 }
 

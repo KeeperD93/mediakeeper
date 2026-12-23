@@ -56,11 +56,13 @@ class Account:
         return in_service(self.profile, self.user) and opens_by_link(self.profile, self.user.username)
 
     def described(self) -> dict[str, Any]:
+        """What the screens say of it. ``enters_by_link``: losing it signs somebody out."""
         return {
             "profile_id": self.profile.id,
             "username": self.user.username,
             "state": self.state,
             "administrator": administers(self.profile, self.user.username),
+            "enters_by_link": self.keeps_its_link,
         }
 
 

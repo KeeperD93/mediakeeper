@@ -43,6 +43,7 @@ const other = (id, name, state = 'active') => ({
   username: name,
   state,
   administrator: false,
+  enters_by_link: state === 'active',
 })
 const ALICE = account('alice')
 const BOB = account('bob', { holders: [other(7, 'bob')] })
@@ -55,7 +56,10 @@ let wrapper
 
 async function openFor(user = {}) {
   wrapper = mount(RuEmbyLinkModal, {
-    props: { open: false, user: { id: 42, display_name: 'Jane', emby_user_id: null, ...user } },
+    props: {
+      open: false,
+      user: { id: 42, display_name: 'Jane', emby_user_id: null, account_active: true, ...user },
+    },
     attachTo: document.body,
   })
   await wrapper.setProps({ open: true })
@@ -174,6 +178,16 @@ describe('what is said before linking', () => {
     expect(consequences()).toEqual([`${TEXTS}.opens`, `${TEXTS}.signsOut`])
   })
 
+  it.each([
+    ['nobody can be signed in', { emby_user_id: 'emby-gone', account_active: false }],
+    ['the link stays the same', { emby_user_id: 'emby-alice' }],
+  ])('nothing of devices when %s', async (_case, user) => {
+    await openFor(user)
+    await pick(ALICE)
+
+    expect(consequences()).toEqual([`${TEXTS}.opens`])
+  })
+
   it('the rights that come with an administrator', async () => {
     await openFor({ administrator: true })
     await pick(ALICE)
@@ -189,10 +203,14 @@ describe('what is said before linking', () => {
     expect(consequences()).toEqual([`${TEXTS}.opens`, `${TEXTS}.releases:{"name":"old-carol"}`])
   })
 
-  it('every member in service it is taken from, by name, and that they are signed out', async () => {
+  it('everyone it is taken from, by name, and who of them is signed out', async () => {
     const shared = account('bob', {
-      holders: [other(7, 'bob'), other(9, 'robert', 'expired')],
-      releases: [other(8, 'old-bob', 'deactivated')],
+      holders: [other(7, 'bob'), { ...other(9, 'robert', 'expired'), enters_by_link: true }],
+      releases: [
+        other(8, 'old-bob', 'deactivated'),
+        // An administrator comes in with their own password.
+        { ...other(10, 'boss'), enters_by_link: false },
+      ],
     })
     fetchEmbyAccounts.mockResolvedValue({ items: [shared] })
     await openFor()
@@ -203,6 +221,7 @@ describe('what is said before linking', () => {
       `${TEXTS}.releasesActive:{"name":"bob"}`,
       `${TEXTS}.releasesActive:{"name":"robert"}`,
       `${TEXTS}.releases:{"name":"old-bob"}`,
+      `${TEXTS}.releases:{"name":"boss"}`,
     ])
     expect(confirm.mock.calls[0][0].variant).toBe('warn')
   })

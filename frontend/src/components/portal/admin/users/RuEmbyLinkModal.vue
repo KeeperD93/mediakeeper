@@ -98,7 +98,6 @@ import { resolveScopedError } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useToast } from '@/composables/useToast'
-import { ACCOUNT_ACTIVE } from '@/constants/portalAdminUsers'
 import { TOAST_TYPE } from '@/constants/toast'
 import { usePortalAdminUsers } from '@/composables/portal/usePortalAdminUsers'
 import MkAvatar from '@/components/common/MkAvatar.vue'
@@ -171,12 +170,10 @@ function consequences(account) {
   if (props.user.administrator) {
     lines.push(text('administrator', { name: props.user.display_name }))
   }
-  if (props.user.emby_user_id && !account.current) lines.push(text('signsOut'))
-  for (const { username } of account.holders) {
-    lines.push(text('releasesActive', { name: username }))
-  }
-  for (const { username, state } of account.releases) {
-    lines.push(text(state === ACCOUNT_ACTIVE ? 'releasesActive' : 'releases', { name: username }))
+  const { account_active: inService, emby_user_id: linkedTo } = props.user
+  if (inService && linkedTo && linkedTo !== account.emby_user_id) lines.push(text('signsOut'))
+  for (const { username, enters_by_link: signedOut } of [...account.holders, ...account.releases]) {
+    lines.push(text(signedOut ? 'releasesActive' : 'releases', { name: username }))
   }
   return lines
 }
