@@ -260,6 +260,21 @@ async def test_the_number_of_a_title_outlives_the_index_that_gave_it(db_session)
     assert [title.tmdb_id for title in await titles(db_session)] == [100, 101]
 
 
+async def test_a_series_renamed_keeps_its_number_until_the_index_follows(db_session):
+    """Without it, whoever has seen the series in two libraries would have seen two."""
+    server = MediaServer(series=[episode(1)], shows=[episode(1, Id="copy", series="s2", SeriesName="Test Series S1")])
+    await _index(db_session, s1="Test Series S1")
+    at = await read(db_session, server)
+
+    server.titles["series"] = [episode(1, SeriesName="A New Name")]
+    at = await read(db_session, server, at)
+    assert [(title.series_key, title.tmdb_id) for title in await titles(db_session, series_id="s1")] == [("anewname", 100)]
+
+    await _index(db_session, s2="Test Series S1", s1="A New Name")  # Identified as another one.
+    await read(db_session, server, at)
+    assert [(title.series_key, title.tmdb_id) for title in await titles(db_session, series_id="s1")] == [("anewname", 101)]
+
+
 async def test_the_index_is_not_believed_under_another_name(db_session):
     """An id given to a film nothing identifies: the index goes on naming the one before."""
     await _index(db_session, f1="Test Movie 1", s1="Another Series")

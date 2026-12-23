@@ -29,6 +29,8 @@ class LibraryTitle(Base):
 
     runtime_ticks       = Column(BigInteger, nullable=True)
     # Of the film, or of the series. Kept from the title index, which forgets a title within hours.
+    # A series keeps it under a new name as well: renamed, or taken for another until then, only
+    # the index can tell, hours later.
     tmdb_id             = Column(Integer, nullable=True, index=True)
 
     # When it came out, for an episode only.
