@@ -15,6 +15,7 @@ import pytest
 from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password, is_backoffice_admin
 from models.portal.profile import UserProfile
 from models.user import User
+from services.account_lookup import account_named
 from tests._signin_media_server_helpers import media_server
 
 
@@ -115,6 +116,36 @@ async def test_two_accounts_a_capital_apart_are_told_by_the_spelling_typed(
 
     assert (resp.status_code, resp.json().get("username")) == ((200, opens) if opens else (401, None))
     assert resp.json().get("detail") == (None if opens else "invalid_credentials")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route", ["login", "portal-login"])
+@pytest.mark.parametrize("typed", ["\u00c9lodie", "\u00e9lodie", "e\u0301LODIE"], ids=["as it is", "in small letters", "decomposed"])
+async def test_a_name_with_an_accented_capital_signs_in(client, db_session, monkeypatch, route, typed):
+    """The database of production leaves that capital as it is."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "\u00c9lodie")
+    db_session.add(User(
+        username="\u00c9lodie", hashed_password=hash_password("TestPassword123!"), is_active=True, must_change_password=False,
+    ))
+    await db_session.commit()
+
+    with media_server(httpx.Response(401)):
+        resp = await client.post(f"/api/auth/{route}", json={"username": typed, "password": "TestPassword123!"})
+
+    assert (resp.status_code, resp.json().get("username")) == (200, "\u00c9lodie")
+
+
+@pytest.mark.asyncio
+async def test_two_accounts_an_accented_capital_apart_are_never_a_guess(db_session):
+    names = ("\u00c9lodie", "\u00e9lodie")
+    db_session.add_all(User(username=name, hashed_password="x", is_active=True) for name in names)
+    await db_session.commit()
+
+    found = {typed: await account_named(db_session, typed) for typed in (*names, "\u00c9LODIE", "elodie")}
+
+    assert {typed: user and user.username for typed, user in found.items()} == {
+        "\u00c9lodie": "\u00c9lodie", "\u00e9lodie": "\u00e9lodie", "\u00c9LODIE": None, "elodie": None,
+    }
 
 
 @pytest.mark.asyncio

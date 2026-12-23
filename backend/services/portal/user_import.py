@@ -18,11 +18,12 @@ from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.account_names import fold_account_name
 from core.security import external_auth_password_hash
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
-from services.account_lookup import account_named
+from services.account_lookup import account_named, names_taken
 from services.emby.users import emby_avatar_url
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.admin_users_constants import ROLE_VIEWER, SOURCE_EMBY
@@ -88,6 +89,26 @@ async def find_account_for_emby_user(
     )).scalars().first()
 
 
+async def _stands_beside_another(db: AsyncSession, emby_username: str, emby_user_id: str | None) -> bool:
+    """Whether a new account would share its Emby id or its name with one already there, once
+    ``find_account_for_emby_user`` found none for the play.
+
+    By id, that lookup answered for every account ``playback_owner.played_by`` lets read such a
+    play, so a new one would earn from plays it can never see; and it would hand back an
+    identity erased under another Emby name, which ``gdpr_erased._remember_identity`` records
+    by id only while no live profile still holds it. Locked: an administrator may be linking
+    this very user to a member.
+
+    By name, that lookup leaves the capitals and the accents to the database, and the two would
+    be twins. The very same name can only have come meanwhile: the unique key settles it."""
+    if emby_user_id:
+        await lock_emby_links(db)
+        if await holding_of(db, emby_user_id) is not Holding.NOBODY:
+            return True
+    very_same = select(User.id).where(User.username == emby_username)
+    return fold_account_name(emby_username) in await names_taken(db) and not await db.scalar(very_same)
+
+
 async def ensure_user_for_emby_session(
     db: AsyncSession,
     *,
@@ -103,8 +124,8 @@ async def ensure_user_for_emby_session(
     to flip the switch to allow portal login) and ``must_set=True`` so
     the first-login modal asks them for a real display name. Returns the
     user row, or ``None`` when the input is malformed, when the person was
-    erased at their request, or when the Emby id already has a holder whose
-    plays this one is not — such a play is nobody's and pays nobody.
+    erased at their request, or when another account already has the Emby id or
+    a twin of the name — such a play is nobody's and pays nobody.
     """
     # The name arrives as the media server spells it. Its surrounding spaces never become
     # an account's own: such a name cannot be typed at sign-in, and it would read as free
@@ -142,22 +163,14 @@ async def ensure_user_for_emby_session(
 
     hashed_password = external_auth_password_hash()  # slow: before the lock every sign-in waits for
 
-    # An Emby id a profile already holds never gets a second account. The lookup above
-    # answered for every account ``playback_owner.played_by`` lets read such a play, so a
-    # new one would earn from plays it can never see; and it would hand back an identity
-    # erased under another Emby name, which ``gdpr_erased._remember_identity`` records by
-    # id only while no live profile still holds it. Locked: an administrator may be linking
-    # this very user to a member.
-    if emby_user_id:
-        await lock_emby_links(db)
-        if await holding_of(db, emby_user_id) is not Holding.NOBODY:
-            await db.commit()  # gives the lock back
-            logger.info(
-                "[USER_IMPORT] no account for a name no holder of the Emby id carries: "
-                "username=%s emby_id=%s",
-                emby_username, emby_user_id,
-            )
-            return None
+    if await _stands_beside_another(db, emby_username, emby_user_id):
+        await db.commit()  # gives the lock back
+        logger.info(
+            "[USER_IMPORT] no account beside the one that has this Emby id or a twin of this name: "
+            "username=%s emby_id=%s",
+            emby_username, emby_user_id,
+        )
+        return None
 
     # First sighting: create the account. The unique-username INSERT runs
     # inside a SAVEPOINT so a concurrent observation that won the race trips
@@ -178,12 +191,7 @@ async def ensure_user_for_emby_session(
             "[USER_IMPORT] concurrent lazy-provision blocked: username=%s",
             emby_username,
         )
-        existing = (await db.execute(
-            select(User)
-            .where(func.lower(User.username) == func.lower(emby_username))
-            .order_by(User.id.asc())
-            .limit(1)
-        )).scalars().first()
+        existing = await db.scalar(select(User).where(User.username == emby_username))
         await db.commit()  # gives the lock back
         return existing
 

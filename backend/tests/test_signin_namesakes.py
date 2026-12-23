@@ -154,9 +154,14 @@ async def test_a_play_never_links_a_twin_spelled_otherwise(db_session, theirs, l
     assert (await _link(db_session, older), await _link(db_session, twin)) == (linked, None)
 
 
-@pytest.mark.parametrize(("theirs", "opens"), [("member-a", "member-a"), ("Member-A", None)])
-async def test_two_accounts_a_capital_apart_on_one_emby_user_are_never_a_guess(db_session, theirs, opens):
-    for name in ("MEMBER-A", "member-a"):
+@pytest.mark.parametrize(("names", "theirs", "opens"), [
+    (("MEMBER-A", "member-a"), "member-a", "member-a"),
+    (("MEMBER-A", "member-a"), "Member-A", None),
+    # One account, its accent written as a letter then its mark.
+    (("\u00c9lodie", "bob"), "e\u0301lodie", "\u00c9lodie"),
+], ids=["as it is", "a guess", "decomposed"])
+async def test_accounts_on_one_emby_user_are_told_by_the_name_never_by_a_guess(db_session, names, theirs, opens):
+    for name in names:
         await add_member(db_session, name, emby_id=THEIR_ID)
 
     with media_server(accepted(theirs)):

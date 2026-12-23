@@ -104,7 +104,7 @@ async def test_name_must_be_spelled_as_declared(client, admin_user, db_session, 
     "Дмитрий",
     unicodedata.normalize("NFD", "élodie"),  # pasted decomposed: never equals the name typed
 ])
-async def test_refuses_a_name_that_could_never_sign_in(
+async def test_refuses_a_name_the_database_may_not_match(
     client, admin_user, db_session, monkeypatch, username,
 ):
     """SQLite here, PostgreSQL in the C locale in production."""
@@ -122,6 +122,16 @@ async def test_a_lowercase_accented_name_signs_in_typed_with_a_capital(
     resp = await client.post("/api/auth/login", json={"username": "Élodie", "password": PASSWORD})
     assert resp.status_code == 200, resp.text
     assert resp.json()["must_change_password"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held", ["Élodie", unicodedata.normalize("NFD", "élodie")], ids=["capital", "decomposed"])
+async def test_refuses_a_name_already_taken_but_for_its_accent(client, admin_user, db_session, monkeypatch, held):
+    db_session.add(User(username=held, hashed_password="x", is_active=True))
+    await db_session.commit()
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,élodie")
+    assert await _create(client, admin_user, "élodie") == {"error": "username_taken"}
+    assert await _accounts_named(db_session, "élodie") == 0
 
 
 @pytest.mark.asyncio

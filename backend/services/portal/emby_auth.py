@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.security import MEDIA_SERVER_NOT_CONFIGURED, MEDIA_SERVER_UNREACHABLE
+from core.account_names import fold_account_name
 from core.http_client import get_internal_client
 from core.security import create_access_token
 from models.user import User
@@ -64,8 +65,7 @@ async def _imported_account(
     db: AsyncSession, emby_user_id: str, emby_name: str
 ) -> tuple[User, UserProfile] | None:
     """The MediaKeeper account of this media-server user, by the server's own id
-    first: a name can change there, and not every database lower-cases an accented
-    capital the way Python does. An account never linked only has the name
+    first: a name can change there. An account never linked only has the name
     (``name_is_enough``). ``emby_name`` is the one the server gives them, never the one
     typed. Raises AccountNotLinked for the name of an account that is not theirs."""
     rows = await db.execute(
@@ -79,7 +79,8 @@ async def _imported_account(
     if by_id:
         # A rename followed by the id sync of older versions left two profiles on one
         # server account: only their name there can tell which, never a guess.
-        alike = {user: profile for user, profile in by_id if user.username.lower() == emby_name.lower()}
+        folded = fold_account_name(emby_name)
+        alike = {user: profile for user, profile in by_id if fold_account_name(user.username) == folded}
         if named := the_one_spelled(list(alike), emby_name):
             return named, alike[named]
         logger.warning("[EMBY_AUTH] Login refused: %r matches none of a shared id's profiles", emby_name)

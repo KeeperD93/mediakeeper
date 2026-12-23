@@ -29,6 +29,7 @@ from core.security import (
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
+from services.account_lookup import names_taken
 from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.account_state import opens_by_link
@@ -90,14 +91,6 @@ async def _insert_user_or_fetch(db: AsyncSession, username: str, hashed_password
     ).scalar_one_or_none()
 
 
-async def _names_already_held(db: AsyncSession) -> set[str]:
-    """Every account name, folded the way the import compares names."""
-    return {
-        fold_account_name(name)
-        for name in (await db.execute(select(User.username))).scalars().all()
-    }
-
-
 def _emby_ids_with_an_account(accounts: list[Account]) -> set[str]:
     """One an older version left on an administrator's local account does not count: it
     opens nothing there."""
@@ -147,7 +140,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
     if not emby_users:
         return {"items": [], "total_emby": 0}
 
-    existing_usernames = await _names_already_held(db)
+    existing_usernames = await names_taken(db)
     existing_emby_ids = _emby_ids_with_an_account(await load_accounts(db))
     erased = await load_erased_identities(db)
 
@@ -198,7 +191,7 @@ async def import_selected_emby_users(
     hashed_password = external_auth_password_hash()  # slow: before the lock every sign-in waits for
     await lock_links_of(db, UserProfile.emby_user_id.in_(wanted))
     erased = await load_erased_identities(db)
-    held = await _names_already_held(db)
+    held = await names_taken(db)
     accounts = await load_accounts(db)
     linked = _emby_ids_with_an_account(accounts)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
@@ -305,9 +298,9 @@ async def create_local_user(
     if not password or len(password) < 8:
         return {"error": "invalid_password"}
     lowered = cleaned_username.lower()
-    # Such names could never sign in: a name pasted in decomposed form never
-    # equals the same name typed, and sign-in matches names through the database
-    # lower(), which may leave a capital outside A-Z as it is.
+    # A name pasted in decomposed form never equals the same name typed, and plays
+    # are matched with names through the database lower(), which may leave a capital
+    # outside A-Z as it is.
     if unicodedata.normalize("NFC", cleaned_username) != cleaned_username:
         return {"error": "username_unmatchable"}
     db_lower = (await db.execute(select(func.lower(literal(cleaned_username))))).scalar_one()
@@ -316,9 +309,8 @@ async def create_local_user(
     if not is_backoffice_admin(cleaned_username):
         return {"error": "not_admin_name"}
 
-    # Case-insensitive uniqueness: prevent two rows like "Alice" and
-    # "alice" that would later cause silent lookup failures during login.
-    if await db.scalar(select(User.id).where(func.lower(User.username) == lowered).limit(1)):
+    # Of two accounts like "Alice" and "alice", each only opens to its exact spelling.
+    if fold_account_name(cleaned_username) in await names_taken(db):
         return {"error": "username_taken"}
     # An Emby password never opens this account: an Emby user of the same name
     # could then neither sign in nor be imported. Also compared through capitals
