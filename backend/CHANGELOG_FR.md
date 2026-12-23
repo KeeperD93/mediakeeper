@@ -50,6 +50,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 
 ### Fixed
+- Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
+- Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
