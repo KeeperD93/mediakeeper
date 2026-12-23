@@ -55,6 +55,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 - Sign-out — the server closes the session of this device; the others stay signed in.
 - Security — a blocked name or address also loses the pages already open, within about a minute.
+- Security — a name blocked on the portal shuts it to an administrator too, who keeps the dashboard.
 - Users — an end of access applies on time, without waiting for the scheduled task.
 - Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 

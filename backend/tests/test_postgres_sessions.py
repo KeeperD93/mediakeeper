@@ -17,9 +17,11 @@ from core.security import hash_password
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
 from models.user import User
+from services import security_admin
 from services.auth_sessions import close_sessions, issue_session, revoke_sessions
 from services.portal.admin_users_security import force_logout
 from services.portal.emby_auth import authenticate_emby_user
+from services.security import create_block
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
 from tests._session_tokens import session_token
@@ -181,6 +183,57 @@ async def test_a_burst_of_tries_on_one_name_stops_at_its_block(client, db_sessio
     assert len(judged) <= 17
     assert set(told) == {401, 429}
     assert told.count(429) >= 60 - len(judged)
+
+
+async def _administrator(db_session, monkeypatch, name: str) -> User:
+    """Who never opened the portal: no session of theirs there for a block to date."""
+    monkeypatch.setenv("MK_ADMIN_USERS", f"admin,{name}")
+    db_session.add(User(username=name, hashed_password=hash_password(ADMIN_PASSWORD), is_active=True, must_change_password=False))
+    await db_session.commit()
+    return await _account(db_session, name)
+
+
+async def _enters_the_portal(number: int, name: str) -> httpx.Response:
+    """From the dashboard."""
+    csrf = "pytest-csrf-token-padded-to-pass-allowlist"
+    cookies = {"mk_token": session_token(name, "admin"), "mk_csrf": csrf}
+    async with device_at(number, cookies=cookies, headers={"X-CSRF-Token": csrf}) as office:
+        return await office.post("/api/portal/admin/requests/enter")
+
+
+async def test_the_portal_waits_for_the_block_of_a_name_being_set(client, admin_user, db_session, monkeypatch):
+    """Not written yet, the block could not be seen, and it dates nothing on somebody who never
+    came: whoever entered meanwhile would stay."""
+    await _administrator(db_session, monkeypatch, "alice")
+    entering, real = [], security_admin._sign_out
+
+    async def signs_out_then_waits(db, *args, **kwargs):
+        await real(db, *args, **kwargs)
+        entering.append(asyncio.create_task(_enters_the_portal(1, "alice")))
+        await _somebody_waits(db)
+
+    monkeypatch.setattr(security_admin, "_sign_out", signs_out_then_waits)
+    async with asyncio.timeout(30), AsyncSession(db_session.bind, expire_on_commit=False) as owner:
+        await create_block(owner, admin_id=admin_user.id, ip=None, username="alice", scope="portal", permanent=True)
+        refused = await entering[0]
+    assert (refused.status_code, refused.json()["detail"], dict(refused.cookies)) == (401, "login_blocked", {})
+
+
+async def test_a_block_and_an_entrance_at_the_same_moment_leave_the_portal_shut(client, admin_user, db_session, monkeypatch):
+    """Whichever comes first: what was given before the block is closed by it."""
+    for number in range(1, 11):
+        name = f"office-{number}"
+        await _administrator(db_session, monkeypatch, name)
+
+        async def blocks(name=name):
+            async with AsyncSession(db_session.bind, expire_on_commit=False) as owner:
+                await create_block(owner, admin_id=admin_user.id, ip=None, username=name, scope="portal", permanent=True)
+
+        async with asyncio.timeout(30):
+            entered, _ = await asyncio.gather(_enters_the_portal(number, name), blocks())
+        assert entered.status_code in (200, 401)
+        async with device_at(number + 100, cookies=dict(entered.cookies)) as kept:
+            assert (await kept.get(ME)).status_code == 401
 
 
 async def test_a_sign_out_wins_over_a_renewal_at_the_same_moment(client, admin_user, db_session):

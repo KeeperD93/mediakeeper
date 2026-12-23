@@ -163,7 +163,8 @@ async def test_a_sign_in_holds_the_account_and_never_its_profile(client, admin_u
     with media_server(accepted()), locks_taken(db_session) as locked:
         assert (await sign_in(client, password="any")).status_code == 200
         assert (await sign_in(client, "admin", ADMIN_PASSWORD)).status_code == 200
-    assert [table for table in locked if table != "user_profiles"].count(ACCOUNT) == 2
+    # The administrator's twice: for the session, then for what may shut the portal to them.
+    assert [table for table in locked if table != "user_profiles"].count(ACCOUNT) == 3
     assert PROFILE not in locked
 
 

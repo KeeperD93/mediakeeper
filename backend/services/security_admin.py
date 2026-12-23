@@ -99,6 +99,29 @@ async def _sign_out(db: AsyncSession, name: str, scope: str, *, but: int | None)
         await revoke_sessions(db, user, scopes, only_sign_out=True)
 
 
+async def is_name_blocked(db: AsyncSession, user_id: int, scope: str) -> bool:
+    """Whether a name block shuts this side to the account: those that signed it out
+    (``_sign_out``), for as long as they last. Not the automatic ones, that anybody sets by
+    typing wrong passwords.
+
+    Holds the account until the commit: a block being set meanwhile either is seen here, or
+    comes next and closes what the caller opened."""
+    await db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+    names = await db.scalars(
+        select(SecurityBlock.username).where(
+            SecurityBlock.automatic == 0,
+            SecurityBlock.username.is_not(None),
+            SecurityBlock.scope.in_((scope, ALL_SCOPES)),
+            SecurityBlock.created_by.is_distinct_from(user_id),
+            or_(SecurityBlock.permanent == 1, SecurityBlock.blocked_until > datetime.now(timezone.utc)),
+        ).distinct()
+    )
+    for name in names:
+        if user_id in await owners_of(db, name):
+            return True
+    return False
+
+
 async def release_block(db: AsyncSession, block_id: int) -> dict | None:
     """Lift a block and say what went with it, or None when it no longer exists.
 
