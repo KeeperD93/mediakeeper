@@ -71,8 +71,8 @@ export function useRooms() {
     return apiPost(`/api/portal/events/rooms/${id}/leave`)
   }
 
-  async function advanceSelf(id) {
-    return apiPost(`/api/portal/events/rooms/${id}/advance-self`)
+  async function advanceSelf(id, fromStep) {
+    return apiPost(`/api/portal/events/rooms/${id}/advance-self`, { from_step: fromStep })
   }
 
   async function listMessages(id) {

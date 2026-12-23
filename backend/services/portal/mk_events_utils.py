@@ -32,11 +32,9 @@ MAX_INVITE_RETRIES = 3
 MAX_PARTICIPANTS = 20
 ROOM_OPEN_BEFORE_MIN = 15
 # Hard time-based cutoff so an event that nobody marked ``done`` can't
-# stay "live" forever — the cinema room closes that many hours past
-# ``scheduled_at``, even for marathons. Covers a single movie or a short
-# back-to-back screening; longer events can still be re-opened by an
-# admin via the explicit ``done`` status reset (out of scope here).
-ROOM_CLOSE_AFTER_HOURS = 6
+# stay "live" forever: the cinema room closes that many hours past
+# ``scheduled_at`` for each title on the bill, so a marathon runs to its end.
+ROOM_HOURS_PER_TITLE = 6
 # Live presence in the cinema room: a viewer is ``online`` when the
 # front-end has heart-beat them within this window; past it the seat
 # avatar disappears from peers' view though the seat stays reserved
@@ -50,22 +48,19 @@ ROOM_CLOSE_AFTER_HOURS = 6
 PRESENCE_WINDOW_SECONDS = 90
 
 
+def _since(moment: datetime, now: datetime | None) -> timedelta:
+    """How long ago it was, negative for a moment to come. Both sides take the same rule:
+    SQLite strips the offset where PostgreSQL keeps it, and callers may pass a naive ``now``."""
+    return assume_utc(now or datetime.now(timezone.utc)) - assume_utc(moment)
+
+
 def is_currently_in_room(
     last_seen_at: datetime | None, now: datetime | None = None,
 ) -> bool:
-    """True when the viewer has heart-beat within the presence window.
-
-    Mirrors ``is_event_terminated`` tzinfo handling so the same payload
-    works against PostgreSQL (tz-aware) and SQLite (the test engine
-    strips ``tzinfo``).
-    """
+    """True when the viewer has heart-beat within the presence window."""
     if last_seen_at is None:
         return False
-    # Both sides take the same rule, so a naive ``now`` (the atomicity tests
-    # patch it) still subtracts against a stamp read on the same clock.
-    reference = assume_utc(now or datetime.now(timezone.utc))
-    stamped = assume_utc(last_seen_at)
-    return (reference - stamped) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
+    return _since(last_seen_at, now) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
 
 
 def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
@@ -77,18 +72,15 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
     - ``status == "cancelled"`` — explicit creator cancellation.
     - ``status == "done"`` — explicit marker (unset in production today,
       but reserved for the future "everyone left" cleanup job).
-    - ``now > scheduled_at + ROOM_CLOSE_AFTER_HOURS`` — soft cutoff so
-      stale events drop out of the live UI without manual housekeeping.
+    - ``now > scheduled_at + ROOM_HOURS_PER_TITLE`` for each title — soft
+      cutoff so stale events drop out of the live UI without housekeeping.
     """
     if event.status in (EventStatus.CANCELLED.value, EventStatus.DONE.value):
         return True
     if not event.scheduled_at:
         return False
-    # Both sides take the same rule: SQLite strips the offset where
-    # PostgreSQL keeps it, and callers may pass a naive ``now``.
-    reference = assume_utc(now or datetime.now(timezone.utc))
-    scheduled = assume_utc(event.scheduled_at)
-    return reference > scheduled + timedelta(hours=ROOM_CLOSE_AFTER_HOURS)
+    titles = len(event.tmdb_ids or []) or 1
+    return _since(event.scheduled_at, now) > timedelta(hours=ROOM_HOURS_PER_TITLE * titles)
 
 
 def closed_reason(event: MKEvent, now: datetime | None = None) -> str | None:

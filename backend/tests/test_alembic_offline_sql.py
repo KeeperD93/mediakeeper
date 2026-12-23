@@ -121,7 +121,7 @@ def test_offline_sql_renders_the_failures_that_spare_their_address():
 
 
 def test_offline_sql_renders_the_sign_ins_that_can_be_closed():
-    sql = _render("097_a_right_password_spares_the_address:099_a_sign_in_can_be_closed_for_good")
+    sql = _render("098_a_name_reset_before_the_update_stays_refused:099_a_sign_in_can_be_closed_for_good")
     assert "CREATE TABLE closed_sessions" in sql
     assert "PRIMARY KEY (sid)" in sql
     assert "CREATE INDEX ix_closed_sessions_expires_at ON closed_sessions (expires_at)" in sql

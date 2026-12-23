@@ -6,14 +6,14 @@ numbers of those that are over: the other sign-ins of the account go on.
 A row names nobody. It goes once every cookie of that sign-in is past its end.
 
 Revision ID: 099_a_sign_in_can_be_closed_for_good
-Revises: 097_a_right_password_spares_the_address
+Revises: 098_a_name_reset_before_the_update_stays_refused
 Create Date: 2026-12-23
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "099_a_sign_in_can_be_closed_for_good"
-down_revision = "097_a_right_password_spares_the_address"
+down_revision = "098_a_name_reset_before_the_update_stays_refused"
 branch_labels = None
 depends_on = None
 

@@ -133,14 +133,12 @@ async function onDetailClose() {
   btnRef.value?.focus()
 }
 
-// Filter out past events + cancelled, sort ascending by scheduled_at.
-const sortedEvents = computed(() => {
-  const now = Date.now()
-  return [...events.value]
-    .filter(e => e.status === EVENT_STATUS.SCHEDULED)
-    .filter(e => new Date(e.scheduled_at).getTime() > now - 3600 * 1000)
-    .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))
-})
+// Every event whose room is still open or to come, the server telling which ones are over.
+const sortedEvents = computed(() =>
+  events.value
+    .filter(e => e.status === EVENT_STATUS.SCHEDULED && !e.is_terminated)
+    .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at)),
+)
 
 function myInvitation(ev) {
   if (!profile.value) return null

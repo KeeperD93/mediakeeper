@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 import services.discord.payloads as pl
+from core import i18n
+from services.settings import set_setting
 
 
 @pytest.mark.asyncio
@@ -96,3 +98,11 @@ async def test_payload_label_default_fr(monkeypatch):
     payload = await pl.build_discord_payload(item, {"lang": "fr"}, "", "", db=None)
     blob = payload["content"] + str(payload["embeds"])
     assert "Fiche TMDB" in blob
+
+
+async def test_what_the_server_announces_follows_the_language_of_the_instance(db_session, monkeypatch):
+    """The one its environment gives, until an administrator picks another."""
+    monkeypatch.setattr(i18n, "DEFAULT_LOCALE", "en")
+    assert await pl._resolve_system_lang(db_session) == "en"
+    await set_setting(db_session, "portal.default_language", "fr")
+    assert await pl._resolve_system_lang(db_session) == "fr"

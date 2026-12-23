@@ -11,7 +11,7 @@ from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
 REVISION = "099_a_sign_in_can_be_closed_for_good"
-PREVIOUS = "097_a_right_password_spares_the_address"
+PREVIOUS = "098_a_name_reset_before_the_update_stays_refused"
 TABLE = "closed_sessions"
 
 

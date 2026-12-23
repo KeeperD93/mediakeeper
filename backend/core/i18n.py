@@ -14,9 +14,6 @@ import os
 
 from fastapi import Header
 
-# No-header fallback only (server jobs, curl) — the frontend always sends one.
-DEFAULT_LOCALE = os.getenv("MK_DEFAULT_LOCALE", "fr")
-
 
 def normalize_locale(raw: str | None) -> str | None:
     """Return the language base of a locale tag (``"pt-BR"`` -> ``"pt"``), or
@@ -25,6 +22,11 @@ def normalize_locale(raw: str | None) -> str | None:
         return None
     base = raw.strip().lower().replace("_", "-").split("-", 1)[0]
     return base if base.isalpha() and 2 <= len(base) <= 3 else None
+
+
+# No-header fallback only (server jobs, curl) — the frontend always sends one.
+# Quotes and all: docker run --env-file hands them over with the value.
+DEFAULT_LOCALE = normalize_locale(os.getenv("MK_DEFAULT_LOCALE", "").strip(" \"'")) or "fr"
 
 
 def resolve_locale(x_mk_locale: str | None, accept_language: str | None) -> str:

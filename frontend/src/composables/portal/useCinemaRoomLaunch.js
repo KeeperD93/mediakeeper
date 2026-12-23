@@ -1,4 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { resolveScopedError } from '@/composables/useApi'
+import { SHOWN_OUT_ERRORS } from '@/constants/events'
 import { isTv as isTvMedia } from '@/constants/media'
 import { TOAST_TYPE } from '@/constants/toast'
 import { safeHref } from '@/utils/safeUrl'
@@ -7,6 +9,7 @@ import { safeHref } from '@/utils/safeUrl'
 // re-poll, so the launching viewer sees their own bar grow without
 // waiting for the next 3 s tick.
 const LAUNCH_POLL_KICK_MS = 2_000
+const ERRORS = 'portal.cinema.errors'
 
 /**
  * Cinema room — launch CTA. Owns the floating "Launch / next film"
@@ -20,8 +23,8 @@ const LAUNCH_POLL_KICK_MS = 2_000
  *
  * Inputs (reactive, owned by the view): event (mutated on advance-self),
  * profile, flow (resetAcademy), marathonProgress (bump), advanceSelf
- * (useRooms), checkAvailability/getAvailability (useAvailability),
- * t/showToast.
+ * (useRooms), onShownOut(code) (no place here any more, as the heartbeat says it),
+ * checkAvailability/getAvailability (useAvailability), t/showToast.
  */
 export function useCinemaRoomLaunch({
   event,
@@ -29,6 +32,7 @@ export function useCinemaRoomLaunch({
   flow,
   marathonProgress,
   advanceSelf,
+  onShownOut,
   checkAvailability,
   getAvailability,
   t,
@@ -103,7 +107,7 @@ export function useCinemaRoomLaunch({
     // at event creation), so an unresolved url means the availability index
     // is momentarily behind — ask the viewer to retry instead of routing
     // them away to the portal detail page.
-    showToast(t('portal.cinema.errors.launch_unavailable'), TOAST_TYPE.WARN)
+    showToast(t(`${ERRORS}.launch_unavailable`), TOAST_TYPE.WARN)
   }
 
   async function onAdvanceSelfClick() {
@@ -112,8 +116,17 @@ export function useCinemaRoomLaunch({
     // The seat row's "En retard" tag flips off for this viewer; peers
     // unaffected. Used for the next-film CTA that follows the launch.
     if (!event.value) return
-    const res = await advanceSelf(event.value.id).catch(() => null)
-    if (!res || res.error) return
+    let res
+    try {
+      res = await advanceSelf(event.value.id, myUserStep.value)
+    } catch (err) {
+      if (SHOWN_OUT_ERRORS.includes(err.message)) return onShownOut(err.message)
+      showToast(
+        resolveScopedError(ERRORS, err.message, `${ERRORS}.advance_failed`),
+        TOAST_TYPE.WARN,
+      )
+      return
+    }
     if (event.value?.invitations) {
       event.value.invitations = event.value.invitations.map(inv =>
         inv.user_id === myUserId.value ? { ...inv, user_step: res.user_step } : inv,

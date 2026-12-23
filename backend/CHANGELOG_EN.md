@@ -58,6 +58,7 @@ This section intentionally has no date so it is not shown to users.
 - Maintenance — members move at once to the waiting page, then come back to the portal by themselves.
 
 ### Fixed
+- Discord — announcements follow the default language of the instance until one is picked.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — an interrupted replacement or move no longer loses a file.
 - Media Manager — an item being moved can no longer be renamed, replaced or deleted.
