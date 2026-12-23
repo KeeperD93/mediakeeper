@@ -107,7 +107,7 @@ On each architecture, the image itself, not a copy built later:
 
 - is installed on an empty volume, with `docker-compose.prod.yml`, up to the first sign-in;
 - replaces the previous release on a volume filled with made-up accounts, requests, lists, messages and settings, all of which must still be there; once more with the container killed halfway through the update;
-- is refused when it holds a critical or high vulnerability that has a fix. The published image is scanned again every week.
+- is refused when it holds a critical or high vulnerability that has a fix. An image already online can be scanned again at any time, by hand (`image-scan.yml`).
 
 These checks run without a media server, on made-up data: keep taking a backup before you update.
 

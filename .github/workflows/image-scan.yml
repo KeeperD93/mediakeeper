@@ -4,8 +4,8 @@ name: Security — published image
 # What this finds opens an alert in the "Security" tab, under "Code scanning", and closes it
 # once an image without it is published. Nothing fails for it.
 on:
-  schedule:
-    - cron: '47 6 * * 1'
+  # Weekly, by "schedule: - cron: '47 6 * * 1'", from the first version whose image was scanned
+  # before it went online: the one before would open an alert for each old system package.
   workflow_dispatch:
   # A change to this file is tried, without touching the alerts.
   pull_request:
