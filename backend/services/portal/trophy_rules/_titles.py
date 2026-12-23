@@ -9,7 +9,8 @@ from datetime import datetime, timedelta
 from services.portal.achievements_utils import _normalize_library_name
 from services.portal.iso_lang_map import audio_matches_original, language_of
 
-from ._player import MOVIE, FinishedPlay, Need, Play, Player, Rule
+from ._play import MOVIE, FinishedPlay, Play
+from ._player import Need, Player, Rule
 from ._progress import Progress, first_times, in_order, nth_different, nth_times, once
 
 _CLASSIC_BEFORE = 1980

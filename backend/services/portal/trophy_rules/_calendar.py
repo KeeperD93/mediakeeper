@@ -11,7 +11,8 @@ from services.instance_time import zone_is_chosen
 from services.portal.play_streak import current_run, record_days
 from services.portal.watch_days import watch_days
 
-from ._player import MOVIE, Need, Player, Rule, with_start
+from ._play import MOVIE, with_start
+from ._player import Need, Player, Rule
 from ._progress import Progress, first_times, once
 from ._titles import genres_of
 

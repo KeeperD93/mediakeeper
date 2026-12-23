@@ -8,7 +8,8 @@ from datetime import UTC, datetime, time, timedelta
 from operator import attrgetter, itemgetter
 from typing import NamedTuple
 
-from ._player import Break, DatedPlay, Need, Play, Player, Rule
+from ._play import Break, DatedPlay, Play
+from ._player import Need, Player, Rule
 from ._progress import Progress, adds_up_to, in_order, once
 
 _HOUR = 3600

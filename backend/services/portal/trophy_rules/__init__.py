@@ -4,22 +4,25 @@
 here writes: ``achievements.check_all_achievements`` alone unlocks, pays and announces.
 
   - ``_progress``   the answer: a value and the date of each step
-  - ``_player``     the question: everything known of one player, and ``Rule``; ``_others`` the others
-  - ``_load``, ``_counters``, ``_lists``   the database side of it, read only
+  - ``_player``     the question: everything known of one player, and ``Rule``
+  - ``_play``       one play of theirs, and the title it was of; ``_others`` those of the others
+  - ``_load``, ``_rows``, ``_counters``, ``_lists``   the database side of it, read only
   - ``_doubts``     what was lost since, that no date can be worked out without
   - ``_registry``   ``RULES``, and the order they are asked in
-  - ``_viewing``    films, series and episodes started; ``_series`` whole seasons and series
+  - ``_viewing``    films, series and episodes watched to the end; ``_series`` whole seasons and series
   - ``_titles``     year, language, genres, library and picture of a title
   - ``_calendar``   hours, festive days, weekends and runs of days
   - ``_endurance``  time watched; ``_company`` alone, together or first
   - ``_account``    everything beside watching; ``_held`` trophies earned by holding others
 """
 from ._account import COMPETITOR_POSITIONS
-from ._load import finished_at, load_others, load_player, on_clock
+from ._load import load_player
 from ._others import Others
-from ._player import EPISODE, MOVIE, Need, Play, Player, Rule
+from ._play import EPISODE, MOVIE, Play
+from ._player import Need, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
+from ._rows import finished_at, load_others, on_clock
 
 __all__ = [
     "COMPETITOR_POSITIONS",

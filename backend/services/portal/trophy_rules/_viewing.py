@@ -11,16 +11,8 @@ from operator import attrgetter
 
 from constants.playback import WATCH_ITEM_TYPES
 
-from ._player import (
-    EPISODE,
-    MOVIE,
-    DatedPlay,
-    Need,
-    Player,
-    Rule,
-    length_unknown,
-    with_start,
-)
+from ._play import EPISODE, MOVIE, DatedPlay, length_unknown, with_start
+from ._player import Need, Player, Rule
 from ._progress import (
     Progress,
     first_times,

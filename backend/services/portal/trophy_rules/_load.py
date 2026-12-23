@@ -1,30 +1,22 @@
 """Reads one player for the rules asked: each table once, whatever the number of rules."""
-from collections.abc import Awaitable, Callable, Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import (
-    AUDIO_ITEM_TYPES,
-    IMPORTED_SESSION_KEY_PREFIXES,
-    TICKS_PER_SECOND,
-    WATCH_ITEM_TYPES,
-)
 from core.datetimes import to_utc
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
-from services.instance_time import get_instance_zone, to_local
-from services.portal._watch_threshold import WATCHED_THRESHOLD
+from services.instance_time import get_instance_zone
 from services.portal.achievements_utils import (
     PlayerIdentity,
     _normalize_library_name,
     _player_identity,
-    _session_duration_seconds,
 )
 from services.portal.exclusions import load_exclusion_entries, title_filters
 from services.portal.monthly_ranking import finished_month_rankings, podiums_of
@@ -35,48 +27,10 @@ from services.portal.xp_boost import WATCHABLE_COLLECTION_TYPES
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
-from ._others import OtherPlay, Others
-from ._player import (
-    ALWAYS,
-    Break,
-    Need,
-    Play,
-    Player,
-    Title,
-    length_unknown,
-)
+from ._play import Break, Title
+from ._player import Need, Player
 from ._registry import RULES
-
-_PLAY_COLUMNS = (
-    PlaybackSession.session_key,
-    PlaybackSession.user_id,
-    PlaybackSession.item_id,
-    PlaybackSession.item_type,
-    PlaybackSession.item_name,
-    PlaybackSession.series_name,
-    PlaybackSession.series_id,
-    PlaybackSession.season_number,
-    PlaybackSession.episode_number,
-    PlaybackSession.library_name,
-    PlaybackSession.library_id,
-    PlaybackSession.genres,
-    PlaybackSession.audio_language,
-    PlaybackSession.subtitle_language,
-    PlaybackSession.resolution,
-    PlaybackSession.started_at,
-    PlaybackSession.last_seen_at,
-    PlaybackSession.ended_at,
-    PlaybackSession.completed_at,
-    PlaybackSession.duration_ticks,
-    PlaybackSession.position_ticks,
-    PlaybackSession.watched_seconds,
-    PlaybackSession.exclusive_seconds,
-    PlaybackSession.watched_by_hour,
-    PlaybackSession.measured,
-    PlaybackSession.runtime_ticks,
-    PlaybackSession.file_name,
-)
-
+from ._rows import PLAY_COLUMNS, load_others, play_of
 
 # What a library of films and series both is filed under: the media server gives it no type.
 _MIXED_COLLECTION_TYPES = ("mixed", "unknown", "", None)
@@ -112,91 +66,6 @@ async def load_player(
     return Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
 
 
-def finished_at(row) -> datetime | None:
-    """When the title counted as watched. The collector says it of the plays it measured; an
-    imported one, known by its played time alone, needs that time to reach the end."""
-    if row.completed_at or not row.runtime_ticks or row.item_type not in WATCH_ITEM_TYPES:
-        return to_utc(row.completed_at)
-    imported = row.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
-    reached = row.watched_seconds * TICKS_PER_SECOND >= row.runtime_ticks * WATCHED_THRESHOLD
-    return to_utc(row.ended_at) if imported and reached else None
-
-
-def _may_have_finished_at(row) -> datetime | None:
-    """The same of somebody else's play, for whoever claims to come first: what nobody knows is no proof."""
-    return finished_at(row) or (to_utc(row.ended_at) if length_unknown(row) else None)
-
-
-def _play(row, zone: tzinfo) -> Play:
-    started = to_utc(row.started_at)
-    return Play(
-        session_key=row.session_key,
-        user_id=row.user_id,
-        item_id=row.item_id,
-        item_type=row.item_type,
-        item_name=row.item_name,
-        series_name=row.series_name,
-        series_id=row.series_id,
-        season_number=row.season_number,
-        episode_number=row.episode_number,
-        library_name=row.library_name,
-        library_id=row.library_id,
-        genres=row.genres,
-        audio_language=row.audio_language,
-        subtitle_language=row.subtitle_language,
-        resolution=row.resolution,
-        started_at=started,
-        ended_at=to_utc(row.ended_at),
-        completed_at=finished_at(row),
-        watched_seconds=row.watched_seconds,
-        watched_by_hour=row.watched_by_hour,
-        counted_seconds=_session_duration_seconds(row),
-        measured=row.measured,
-        runtime_ticks=row.runtime_ticks,
-        file_name=row.file_name,
-        local_start=to_local(started, zone),
-    )
-
-
-def on_clock(plays: Iterable[Play], zone: tzinfo) -> list[Play]:
-    """The same plays on the clock of another zone."""
-    return [play._replace(local_start=to_local(play.started_at, zone)) for play in plays]
-
-
-# As long as a play runs, the last moment it was seen. An imported one has always ended.
-_UNTIL = func.coalesce(
-    PlaybackSession.ended_at, PlaybackSession.last_seen_at, PlaybackSession.started_at,
-).label("ended_at")
-
-
-async def load_others(
-    db: AsyncSession, played: ColumnElement[bool], excluded: list[dict], *, titles: bool = True,
-) -> Others:
-    """What everybody but this player watched: the clause negated, so both sides agree on where
-    one player stops. A profile sharing their media server account is somebody else.
-
-    The plays of the whole instance, at each check: no more of them is read than what is asked for.
-    Without ``titles``, only when they were."""
-    columns = (PlaybackSession.started_at, _UNTIL)
-    if titles:
-        columns += (
-            PlaybackSession.item_id, PlaybackSession.completed_at, PlaybackSession.watched_seconds,
-            PlaybackSession.measured, PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.runtime_ticks,
-        )
-    rows = (await db.execute(select(*columns).where(
-        ~played, PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES),
-        *title_filters(PlaybackSession.item_name, excluded),
-    ))).all()
-    if not titles:
-        return Others([OtherPlay("", to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS) for row in rows])
-    return Others([
-        OtherPlay(
-            row.item_id, to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS,
-            to_utc(row.completed_at) or _may_have_finished_at(row), row.watched_seconds, row.measured,
-        ) for row in rows
-    ])
-
-
 @dataclass(frozen=True)
 class _Asked:
     """Who is read, and what every reader below needs to know of it."""
@@ -215,10 +84,10 @@ async def _plays(asked: _Asked) -> dict:
     """Oldest first and the undated ones last. The database says which titles the admin excluded: its
     own letter case decides, here as in the statistics."""
     rows = sorted((await asked.db.execute(
-        select(*_PLAY_COLUMNS).where(asked.played, *title_filters(PlaybackSession.item_name, asked.excluded))
+        select(*PLAY_COLUMNS).where(asked.played, *title_filters(PlaybackSession.item_name, asked.excluded))
         .order_by(PlaybackSession.started_at, PlaybackSession.id)
     )).all(), key=lambda row: row.started_at is None)
-    return {"plays": [_play(row, asked.zone) for row in rows]}
+    return {"plays": [play_of(row, asked.zone) for row in rows]}
 
 
 async def _titles(asked: _Asked) -> dict:
