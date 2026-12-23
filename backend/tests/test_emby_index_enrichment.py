@@ -10,6 +10,7 @@ from sqlalchemy import select
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.removed_title import RemovedTitle
 from services.portal.emby_index import (
     _enrich,
     _sync,
@@ -62,6 +63,9 @@ async def test_the_titles_somebody_watched_come_first(db_session, tmdb, monkeypa
         _title("film-1", 1), _title("film-2", 2), _title("film-3", 3, original_language="en"),
         _title("series-4", 4, "tv"), _title("film-5", 5),
         _play("film-3"), _play("episode-1", series_id="series-4"), _play("film-5"),
+        # Out of the library: the first one still watched, the second one renamed since.
+        RemovedTitle(emby_item_id="gone-6", tmdb_id=6, media_type="movie"), _play("gone-6"),
+        RemovedTitle(emby_item_id="renamed-7", tmdb_id=7, media_type="movie"),
     ])
     await db_session.commit()
 
@@ -69,12 +73,13 @@ async def test_the_titles_somebody_watched_come_first(db_session, tmdb, monkeypa
         counts = await _enrich.enrich_index(db_session, "key")
 
     assert tmdb.asked == ["tv/4", "movie/5"]  # their language is missing too
-    assert counts == {"enriched": 2, "left_to_enrich": 3, "left_watched": 1}
-    assert "2 done, 3 left, 1 of them watched" in caplog.text
+    assert counts == {"enriched": 2, "left_to_enrich": 5, "left_watched": 2}
+    assert "2 done, 5 left, 2 of them watched" in caplog.text
 
     await _enrich.enrich_index(db_session, "key")
+    await _enrich.enrich_index(db_session, "key")
     counts = await _enrich.enrich_index(db_session, "key")
-    assert tmdb.asked[2:] == ["movie/3", "movie/1", "movie/2"]
+    assert tmdb.asked[2:] == ["movie/3", "movie/6", "movie/1", "movie/2", "movie/7"]
     assert counts == {"enriched": 1, "left_to_enrich": 0, "left_watched": 0}
 
 

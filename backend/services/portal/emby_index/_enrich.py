@@ -93,9 +93,10 @@ async def enrich_index(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
 
     Commits what the caller wrote, then the answers batch by batch: no connection waits for TMDB.
     """
-    # A watched title can leave the library before its turn comes.
-    waiting = [(model, title) for model in (RemovedTitle, EmbyTmdbIndex) for title in await _waiting(db, model)]
-    waiting.sort(key=lambda asked: (asked[0], asked[1].id) in _unanswered)
+    # A watched title can leave the library before its turn comes. Once its folder is renamed the
+    # plays are of its new id, and nobody reads what is remembered of the old one: that comes last.
+    waiting = [(model, title) for model in (EmbyTmdbIndex, RemovedTitle) for title in await _waiting(db, model)]
+    waiting.sort(key=lambda asked: ((asked[0], asked[1].id) in _unanswered, not asked[1].watched))
     await release_connection(db)
 
     enriched, answers, silences = [], [], 0
