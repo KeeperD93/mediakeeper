@@ -33,10 +33,10 @@ async def follow_new_names(db: AsyncSession, names: Mapping[str, str]) -> None:
     before = dict((await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).tuples().all())
     borne = Counter([*before.values(), *names.values()])
     # Recorded before the id was kept, or in a library made again since, a play only has a name to go by.
-    only_named = or_(PlaybackSession.library_id.is_(None), PlaybackSession.library_id.not_in({*before, *names}))
+    only_named = or_(PlaybackSession.library_id.is_(None), PlaybackSession.library_id.not_in(names))
     for lib_id, name in sorted(names.items()):
         # Renamed just now or not: the collector goes on giving the old name to the titles it remembers.
-        its_own = and_(PlaybackSession.library_id == lib_id, PlaybackSession.library_name.is_distinct_from(name))
+        its_own = and_(PlaybackSession.library_id == lib_id, PlaybackSession.library_name != name)
         old = before.get(lib_id, name)
         # Unless another library can bear that name.
         if old != name and borne[old] == 1:
