@@ -34,7 +34,8 @@ def episode(number: int, season: int = 1, series: str = "s1", **more) -> dict:
 
 
 class MediaServer:
-    """``titles``: by library id. ``refuses``: whether it answers 503 to a request, given its parameters."""
+    """``titles``: by library id. ``refuses``: whether it answers 503 to a request, given its
+    parameters; it can raise, or give the answer, instead."""
 
     def __init__(self, **titles: list[dict]) -> None:
         self.titles = titles
@@ -49,8 +50,8 @@ class MediaServer:
                 {"ItemId": library, "Name": self.names.get(library, library), "CollectionType": self.types.get(library)}
                 for library in self.titles
             ])
-        if self.refuses(params):
-            return _answer({}, 503)
+        if refusal := self.refuses(params):
+            return _answer({}, 503) if refusal is True else refusal
         kinds = params["IncludeItemTypes"].split(",")
         items = [item for item in self.titles[params["ParentId"]] if item["Type"] in kinds]
         start = params.get("StartIndex", 0)

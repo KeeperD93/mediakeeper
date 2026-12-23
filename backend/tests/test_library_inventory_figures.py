@@ -1,5 +1,7 @@
 """The figures of a library when the media server refuses, and when its list can be trusted."""
+import json
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -64,23 +66,64 @@ async def test_a_refusal_leaves_the_figures_as_they_were(db_session):
     assert _figures(await library(db_session, "films"))[:4] == (7, 6, 0, 70)
 
 
-async def test_a_library_that_fails_costs_the_others_nothing(db_session, caplog):
+@pytest.mark.parametrize(("trouble", "said"), [
+    ("too slow", "Episode of library series from 0: ReadTimeout"),
+    ("refused by the database", "library series not refreshed"),
+])
+async def test_a_library_that_fails_costs_the_others_nothing(db_session, caplog, trouble, said):
     server = MediaServer(films=[film(1)], series=[episode(1)], shows=[episode(1, series="s2")])
     at = await read(db_session, server)
+    before = _figures(await library(db_session, "series"))
 
     def fails(params):
-        if params["ParentId"] == "series":
-            raise httpx.ReadTimeout("too slow")
+        if trouble == "too slow" and params["ParentId"] == "series":
+            raise httpx.ReadTimeout("")
         return False
     server.refuses = fails
-    for library_id in server.titles:
-        server.titles[library_id].append(film(9) if library_id == "films" else episode(2, series=library_id))
+    server.titles["films"].append(film(9))
+    server.titles["shows"].append(episode(2, series="s2"))
+    server.titles["series"].append(episode(2 if trouble == "too slow" else 2**70))  # No column holds that much.
     await read(db_session, server, at)
 
     listed = {library_id: len(await titles(db_session, library_id=library_id)) for library_id in server.titles}
     assert listed == {"films": 2, "series": 1, "shows": 2}
-    assert (await library(db_session, "series")).count_episodes == 1
-    assert "library series not refreshed" in caplog.text
+    assert _figures(await library(db_session, "series")) == before
+    assert said in caplog.text
+
+
+@pytest.mark.parametrize("trouble", ["refused", "too slow", "cut", "a page of the proxy"])
+async def test_titles_that_do_not_come_leave_the_counts(db_session, trouble, caplog):
+    server = MediaServer(films=[film(n) for n in range(5)])
+
+    def fails(params):
+        if not pages(params):
+            return False
+        if trouble == "too slow":
+            raise httpx.ReadTimeout("")
+        if trouble == "cut":
+            raise httpx.RemoteProtocolError("")
+        return trouble == "refused" or SimpleNamespace(status_code=200, json=lambda: json.loads("<html>"))
+    server.refuses = fails
+
+    at = await read(db_session, server)
+    assert _figures(await library(db_session, "films")) == (5, 5, 0, 0, 0)
+
+    server.titles["films"].append(film(5))
+    await read(db_session, server, at)
+    row = await library(db_session, "films")
+    assert _figures(row) == (6, 6, 0, 0, 0)
+    assert (row.listed_at, row.complete_readings) == (None, 0)
+    assert "films: 0 titles, incomplete: 0 ids came" in caplog.text
+
+
+async def test_an_incomplete_reading_says_what_did_not_agree(db_session, caplog):
+    """The only trace of it: whoever reads the log cannot ask the media server again."""
+    server = MediaServer(films=[film(n) for n in range(4)])
+    server.between_pages = lambda: len(server.titles["films"]) < 5 and server.titles["films"].append(film(4))
+
+    await read(db_session, server)
+
+    assert "films: 5 titles, incomplete: 5 ids came, announced {4, 5}" in caplog.text
 
 
 async def test_a_library_that_cannot_be_read_is_known_to_exist(db_session):
@@ -161,8 +204,9 @@ async def test_a_library_known_before_the_update_is_trusted_at_once_when_nothing
     assert row.count_movies == held
 
 
-async def test_the_count_of_before_waits_for_a_reading_to_compare(db_session):
-    """The pages are refused while a disk is missing: the lower count would then pass for the whole."""
+async def test_the_count_of_before_only_goes_up_until_a_reading_to_compare(db_session):
+    """The pages are refused while a disk is missing: the lower count would then pass for the whole.
+    A higher one hides nothing, and the page shows it: the titles can stay refused for ever."""
     await _known_before(db_session, count_movies=5)
     server = MediaServer(films=[film(n) for n in range(3)])
     server.refuses = pages
@@ -171,10 +215,16 @@ async def test_the_count_of_before_waits_for_a_reading_to_compare(db_session):
     row = await library(db_session, "films")
     assert (row.count_movies, row.complete_readings) == (5, None)
 
+    server.titles["films"] = [film(n) for n in range(8)]
+    at = await read(db_session, server, at)
+    row = await library(db_session, "films")
+    assert (row.count_movies, row.complete_readings) == (8, None)
+
     server.refuses = lambda params: False
+    server.titles["films"] = [film(n) for n in range(7)]
     await read(db_session, server, at)
     row = await library(db_session, "films")
-    assert (row.count_movies, row.complete_readings) == (3, 1)
+    assert (row.count_movies, row.complete_readings) == (7, 1)
 
 
 async def test_a_new_library_is_no_older_for_having_failed_at_first(db_session):

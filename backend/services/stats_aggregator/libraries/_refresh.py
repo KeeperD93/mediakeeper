@@ -94,10 +94,13 @@ async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, r
         _store_figures(row, counts, listing, reading)
         if row.collection_type in LISTED_COLLECTION_TYPES:
             await list_titles(db, row, listing, reading)
-            logger.log(
-                logging.INFO if listing.complete else logging.WARNING, "[LIBRARIES] %s: %s titles, %s",
-                row.name, len(listing.titles), "complete" if listing.complete else "incomplete",
-            )
+            if listing.complete:
+                logger.info("[LIBRARIES] %s: %s titles, complete", row.name, len(listing.titles))
+            else:
+                logger.warning(
+                    "[LIBRARIES] %s: %s titles, incomplete: %s ids came, announced %s",
+                    row.name, len(listing.titles), len(listing.ids), listing.totals or "none",
+                )
         await db.commit()
     except Exception:
         await db.rollback()
@@ -112,7 +115,7 @@ def _store_figures(row: LibraryCache, counts: dict[str, int], listing: Listing, 
         # no disk and is judged at once. With fewer, it is trusted no sooner than a new one.
         expected = (row.count_movies or 0) + (row.count_episodes or 0)
         row.complete_readings = SETTLED_READINGS if 0 < expected <= len(listing.ids) else 0
-    # Until then, the counts of before are all that tells a disk is missing.
-    if row.complete_readings is not None:
-        for column, count in counts.items():
+    for column, count in counts.items():
+        # Until then, the counts of before are all that tells a disk is missing: they only go up.
+        if row.complete_readings is not None or count > (getattr(row, column) or 0):
             setattr(row, column, count)

@@ -1,4 +1,5 @@
 """What the media server says of a library: how much it holds, then each of its titles."""
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -9,6 +10,8 @@ import httpx
 
 from services.stats_collector._measure import parse_emby_date
 from services.title_evidence import plain
+
+logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 EPISODE = "Episode"
 
@@ -31,12 +34,24 @@ class MediaServer:
     headers: Mapping[str, str]
 
     async def items(self, timeout: float, **params: str | int) -> dict | None:
-        """``None`` when it refuses, which says nothing of what the library holds."""
-        answer = await self.client.get(
-            f"{self.url}/Items", params={"Recursive": "true", "EnableTotalRecordCount": "true", **params},
-            headers=self.headers, timeout=timeout,
+        """``None`` when no answer comes, which says nothing of what the library holds: refused, too
+        slow, cut, or the error page of a proxy. What the other requests brought is kept."""
+        problem: int | str
+        try:
+            answer = await self.client.get(
+                f"{self.url}/Items", params={"Recursive": "true", "EnableTotalRecordCount": "true", **params},
+                headers=self.headers, timeout=timeout,
+            )
+            if answer.status_code == 200:
+                return answer.json()
+            problem = answer.status_code
+        except (httpx.RequestError, ValueError) as error:
+            problem = type(error).__name__
+        logger.warning(
+            "[LIBRARIES] %s of library %s from %s: %s",
+            params["IncludeItemTypes"], params["ParentId"], params.get("StartIndex", 0), problem,
         )
-        return answer.json() if answer.status_code == 200 else None
+        return None
 
 
 class Listed(NamedTuple):
@@ -74,6 +89,8 @@ class Listing:
     ids: set[str] = field(default_factory=set)
     size_bytes: int = 0
     runtime_ticks: int = 0
+    # How many it announced, page after page.
+    totals: set[int | None] = field(default_factory=set)
     # Every page came.
     answered: bool = False
     # They agree: nothing came or went between two pages, and no title was left out.
@@ -91,7 +108,7 @@ async def fetch_counts(server: MediaServer, library_id: str) -> dict[str, int]:
 
 
 async def fetch_listing(server: MediaServer, library_id: str) -> Listing:
-    listing, totals, start = Listing(), set(), 0
+    listing, start = Listing(), 0
     while True:
         page = await server.items(
             60.0, ParentId=library_id, IncludeItemTypes="Movie,Episode", Limit=_PAGE_SIZE, StartIndex=start,
@@ -107,8 +124,8 @@ async def fetch_listing(server: MediaServer, library_id: str) -> Listing:
             listing.ids.add(item_id)
             if item_id and item.get("LocationType") != "Virtual":
                 listing.titles[item_id] = Listed.of(item)
-        totals.add(page.get("TotalRecordCount"))
+        listing.totals.add(page.get("TotalRecordCount"))
         start += _PAGE_SIZE
         if not items or start >= (page.get("TotalRecordCount") or 0):
-            listing.answered, listing.complete = True, totals == {len(listing.ids)}
+            listing.answered, listing.complete = True, listing.totals == {len(listing.ids)}
             return listing
