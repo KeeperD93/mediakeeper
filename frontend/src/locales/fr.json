@@ -4989,6 +4989,7 @@
         "watchXpApplied": "XP de visionnage recalculée pour {players} joueur. Sauvegarde : {name} | XP de visionnage recalculée pour {players} joueurs. Sauvegarde : {name}",
         "watchXpErrors": {
           "plan_changed": "Les données ont changé depuis la simulation : relance-la.",
+          "simulation_stale": "Cette simulation a plus d'une heure : relance-la.",
           "already_running": "Un recalcul est déjà en cours.",
           "backup_incomplete": "Sauvegarde incomplète : rien n'a été modifié.",
           "apply_failed": "Le recalcul a échoué : rien n'a été modifié.",
