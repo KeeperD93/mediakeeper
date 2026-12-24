@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import update
 
+from constants.libraries import SETTLED_READINGS
+from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
@@ -172,11 +174,13 @@ def test_a_series_nobody_knows_only_troubles_the_dates_of_the_rules_that_count_e
     assert RULES["decades_watched"].read(player_of(plays, titles=titles)).steps == [None]
 
 
-async def _library(db, number: int, name: str, kind: str | None, *, movies: int = 0, episodes: int = 0) -> None:
+async def _library(db, number: int, name: str, kind: str | None, *, holds: str | None = None) -> None:
+    """One read for seven days. ``holds``: the type of the title it has."""
     db.add(LibraryCache(
-        lib_id=f"lib-{number}", name=name, collection_type=kind, total_items=movies + episodes,
-        count_movies=movies, count_episodes=episodes,
+        lib_id=f"lib-{number}", name=name, collection_type=kind, complete_readings=SETTLED_READINGS, listed_at=NOON, updated_at=NOON,
     ))
+    if holds:
+        db.add(LibraryTitle(library_id=f"lib-{number}", item_id="1", item_type=holds, name="Test title", arrived_at=NOON))
 
 
 def _finished(n: int, **fields) -> PlaybackSession:
@@ -200,14 +204,14 @@ async def test_explorer_asks_for_the_libraries_that_hold_films_or_series(db_sess
         return RULES["library_explorer"].read(await load_player(db_session, alice.id, ["library_explorer"])).value
 
     assert await explored() == 0  # no library known yet
-    await _library(db_session, 1, "Films", "movies", movies=3)
-    await _library(db_session, 2, "Test Shows", "tvshows", episodes=3)
+    await _library(db_session, 1, "Films", "movies", holds="Movie")
+    await _library(db_session, 2, "Test Shows", "tvshows", holds="Episode")
     await _library(db_session, 3, "Songs", "music")
-    await _library(db_session, 4, "Holidays", "homevideos", movies=2)
+    await _library(db_session, 4, "Holidays", "homevideos", holds="Movie")
     await _library(db_session, 5, "Coming soon", "movies")
     await _library(db_session, 6, "Test folder", "unknown")
     assert await explored() == 1
-    await _library(db_session, 7, "Everything", "unknown", movies=1)
+    await _library(db_session, 7, "Everything", "unknown", holds="Movie")
     assert await explored() == 0
     # Recorded before the id was kept, the name answers; an id still known does before any name.
     db_session.add(_finished(2, library_id="lib-1", library_name="Everything"))

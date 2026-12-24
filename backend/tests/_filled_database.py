@@ -118,6 +118,10 @@ ROWS: dict[str, list[dict]] = {
     "notification_logs": [{"event_type": "test", "channel": "discord", "title": "Essai", "status": "sent", "sent_at": ago(4)}],
     "seen_alerts": [{"user_id": 101, "alert_id": "alert-1", "seen_at": ago(3)}],
     "library_cache": [{"lib_id": "lib-1", "name": "Films", "collection_type": "movies", "total_items": 3, "updated_at": ago(1)}],
+    "library_titles": [
+        {"library_id": "lib-1", "item_id": f"item-{tmdb_id}", "item_type": "Movie", "name": title, "tmdb_id": tmdb_id, "arrived_at": ago(1), "missed_readings": 0}
+        for tmdb_id, title in TITLES.items()
+    ],
     "emby_tmdb_index": [
         {"emby_item_id": f"item-{tmdb_id}", "tmdb_id": tmdb_id, "media_type": "movie", "title": title, "updated_at": ago(1)}
         for tmdb_id, title in TITLES.items()

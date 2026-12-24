@@ -59,7 +59,7 @@ class Player:
     paused_days: Collection[date] = frozenset()
     breaks: Sequence[Break] = ()
     others: Others = Others()
-    # The libraries of films, of series or of both that hold something: id -> normalised name.
+    # The libraries of films, of series or of both that hold something, or may: id -> normalised name.
     libraries: Mapping[str, str] = field(default_factory=dict)
     # Rule key -> one moment per thing done outside of watching.
     counters: Mapping[str, Moments] = field(default_factory=dict)

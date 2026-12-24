@@ -11,6 +11,7 @@ from models.playback_stats import PlaybackSession
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.stats_aggregator import (
     _media_server,
+    _waits,
     certain_languages,
     settle_certain_languages,
 )
@@ -162,7 +163,7 @@ async def test_what_the_server_does_not_answer_for_waits_for_the_next_pass(db_se
 
     assert (result["calls"], result["certain"], result["in_doubt"]) == (calls, settled, 0)
     assert sorted((await _verdicts(db_session)).values(), key=bool) == [None] * (8 - settled) + [True] * settled
-    _media_server._refused.clear()  # a title refused alone waits a day
+    _waits._until.clear()  # a title refused alone waits a day
     assert (await _settle(db_session, a_server(held)))["certain"] == 8 - settled
 
 

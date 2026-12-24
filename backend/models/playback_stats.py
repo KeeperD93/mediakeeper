@@ -34,7 +34,16 @@ class LibraryCache(Base):
     count_episodes= Column(Integer, default=0)
     size_bytes    = Column(BigInteger, default=0)
     runtime_ticks = Column(BigInteger, default=0)
-    updated_at    = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    # When a figure last came. Empty until then: the zeros above say nothing.
+    updated_at    = Column(DateTime(timezone=True), nullable=True)
+    # When all its titles were last read, and how many times they were, two readings too close
+    # counting as one: it is judged from ``SETTLED_READINGS`` on. An empty count is a library already
+    # known when its titles began to be listed: its first reading says what to make of it.
+    listed_at     = Column(DateTime(timezone=True), nullable=True)
+    complete_readings = Column(Integer, nullable=True, default=0)
+    # How many of these readings in a row brought no title: 0 while the library grows. The day a
+    # title came does not say so, an episode known in another library keeps its own.
+    quiet_readings = Column(Integer, nullable=False, default=0, server_default="0")
 
 
 class PlaybackSession(Base):

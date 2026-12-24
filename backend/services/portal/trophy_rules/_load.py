@@ -3,10 +3,12 @@ from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
 from core.datetimes import to_utc
+from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
@@ -23,7 +25,6 @@ from services.portal.monthly_ranking import finished_month_rankings, podiums_of
 from services.portal.playback_owner import played_by
 from services.portal.played_ids import played_ids
 from services.portal.streak_pauses import load_paused_days
-from services.portal.xp_boost import WATCHABLE_COLLECTION_TYPES
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
@@ -32,8 +33,6 @@ from ._player import Need, Player
 from ._registry import RULES
 from ._rows import PLAY_COLUMNS, load_others, play_of
 
-# What a library of films and series both is filed under: the media server gives it no type.
-_MIXED_COLLECTION_TYPES = ("mixed", "unknown", "", None)
 _SERIES = "tv"
 
 
@@ -139,15 +138,19 @@ async def _breaks(asked: _Asked) -> dict:
 
 
 async def _libraries(asked: _Asked) -> dict:
-    """Neither the music nor a library that holds nothing: no title could be watched there."""
-    rows = (await asked.db.execute(select(
-        LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type, LibraryCache.total_items,
-        (func.coalesce(LibraryCache.count_movies, 0) + func.coalesce(LibraryCache.count_episodes, 0)).label("titles"),
-    ))).all()
+    """Neither the music nor a library that holds nothing: no title could be watched there. Found empty
+    is not enough: the media server says so of any until it has read it, and while its disk is not up. It
+    takes seven days of complete readings, and no figure come since without the titles."""
+    holds_titles = select(LibraryTitle.id).where(LibraryTitle.library_id == LibraryCache.lib_id).exists()
+    rows = await asked.db.execute(
+        select(LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type)
+        .where(or_(
+            holds_titles, LibraryCache.complete_readings.is_(None), LibraryCache.complete_readings < SETTLED_READINGS,
+            LibraryCache.updated_at != LibraryCache.listed_at,
+        ))
+    )
     return {"libraries": {
-        row.lib_id: _normalize_library_name(row.name) for row in rows
-        if (row.titles and row.collection_type in _MIXED_COLLECTION_TYPES)
-        or ((row.titles or row.total_items) and row.collection_type in WATCHABLE_COLLECTION_TYPES)
+        row.lib_id: _normalize_library_name(row.name) for row in rows if row.collection_type in LISTED_COLLECTION_TYPES
     }}
 
 

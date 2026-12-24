@@ -9,6 +9,7 @@ import pytest
 from models.playback_stats import PlaybackSession
 from services.stats_aggregator import (
     _media_server,
+    _waits,
     certain_languages,
     settle_certain_languages,
 )
@@ -125,7 +126,7 @@ async def test_a_title_the_server_cannot_tell_of_holds_back_no_other(db_session,
 @pytest.mark.asyncio
 async def test_a_title_refused_alone_is_asked_about_again_a_day_later(db_session, monkeypatch):
     now = 1_000_000.0
-    monkeypatch.setattr(_media_server.time, "monotonic", lambda: now)
+    monkeypatch.setattr(_waits, "time", SimpleNamespace(monotonic=lambda: now))
     db_session.add_all(_films(3))
     await db_session.commit()
     await _settle(db_session, _server({"MOVIE-001"}))
@@ -137,6 +138,20 @@ async def test_a_title_refused_alone_is_asked_about_again_a_day_later(db_session
     now += 3600
     assert (await _settle(db_session, healed))["certain"] == 1
     assert healed.asked == [["MOVIE-001"]]
+
+
+@pytest.mark.asyncio
+async def test_a_title_refused_to_one_pass_is_still_asked_about_by_the_other(db_session):
+    """The server can fail to describe its files, and know what series it is of."""
+    db_session.add(an_episode("k", "EP-1", audio_language="fre", is_active=False))
+    await db_session.commit()
+    refusing = _server({"EP-1"})
+    await _settle(db_session, refusing)
+    assert ["EP-1"] in refusing.asked
+
+    await repair(db_session, _server(sheet=EPISODE))
+
+    assert await by_key(db_session, PlaybackSession.series_id) == {"k": "SERIES-1"}
 
 
 @pytest.mark.asyncio

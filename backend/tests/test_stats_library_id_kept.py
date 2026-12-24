@@ -84,6 +84,25 @@ async def test_the_repair_stamps_the_id_of_the_library_it_resolves(db_session):
     assert (row.library_name, row.library_id) == ("Movies", "1")
 
 
+async def test_the_repair_keeps_the_library_a_play_was_made_in(db_session):
+    """Made again since, under another name: an XP bonus can have been limited to the former one."""
+    db_session.add(LibraryCache(lib_id="1", name="Movies", collection_type="movies"))
+    play = _session("k2", "i2", "Old movies")
+    play.library_id = "before"
+    db_session.add(play)
+    await db_session.commit()
+
+    with patch(SOURCE, AsyncMock(return_value=EMBY)), \
+            patch(ADMIN_ID, AsyncMock(return_value="admin-1")), \
+            patch(ANCESTORS, AsyncMock(return_value=[
+                {"Type": "CollectionFolder", "Name": "Movies", "Id": "1"},
+            ])):
+        await repair_library_names(db_session)
+
+    stored = (await db_session.execute(select(PlaybackSession.library_name, PlaybackSession.library_id))).one()
+    assert tuple(stored) == ("Movies", "before")
+
+
 async def test_the_repair_realigns_a_completion_on_its_play(db_session):
     """The title counted as watched kept a name a rename has moved since; it
     heals from its own play rather than from another call to the media server."""
