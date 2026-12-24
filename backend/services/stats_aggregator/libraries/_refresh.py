@@ -83,7 +83,9 @@ async def _let_go_of_former_libraries(db: AsyncSession, server: MediaServer, lib
             update(PlaybackSession).values(library_id=None)
             .where(PlaybackSession.library_id == lib_id, PlaybackSession.library_name.is_distinct_from(names[lib_id]))
         )
-    await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.in_(others)))
+        if lib_id in known:
+            # Under its former name only: another pass may have written the new one down since.
+            await db.execute(delete(LibraryCache).where(LibraryCache.lib_id == lib_id, LibraryCache.name == known[lib_id]))
     _item_lib_cache.clear()  # Where the collector remembers a title is no more right.
     logger.info("[LIBRARIES] new, or under the id another had: %s", ", ".join(names[lib_id] for lib_id in others))
 
