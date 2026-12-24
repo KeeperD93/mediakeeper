@@ -173,6 +173,11 @@ def _now(titles, **fields):
                           for n in (1, 2, 3)], False, id="ids given to another series"),
     pytest.param(SEASON, [held_episode(n, name=f"Other {n}", series_id="other", item_id=f"other-{n}", runtime_ticks=n * SECOND)
                           for n in (1, 2, 3)], False, id="another series of that name"),
+    pytest.param(SEASON, [held_episode(n, name=f"Other {n}", item_id=f"other-{n}", runtime_ticks=n * SECOND)
+                          for n in (1, 2, 3)], False, id="another series of that name, under the id it had"),
+    pytest.param(SEASON, _now(SEASON, name="Titled in French", item_id="new"), True, id="files replaced and titled again"),
+    pytest.param(SEASON, [*_now(SEASON[:2]), held_episode(3, name="Another", item_id="new", tmdb_id=7)], True,
+                 id="a file replaced and titled again"),
 ])
 def test_what_was_watched_is_told_by_two_clues(before_, now, seen_whole):
     assert _count("series_completed", now, _in_a_row(before_)) == seen_whole

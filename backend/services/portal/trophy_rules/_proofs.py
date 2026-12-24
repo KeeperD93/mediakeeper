@@ -96,17 +96,25 @@ class Proofs:
                 yield self.works.of(title)
         if not play.season_number or play.episode_number is None:
             return
-        # Its series is still there: its place in it then says enough, whatever became of the file.
-        if not found and play.series_id and (sibling := self._series.get((play.series_id, name))):
+        there = self._places.get((name, *place), []) if name else []
+        # Its series is still there: its place in it then says enough, whatever became of the file. Unless
+        # its id went to another of that name, whose episode there bears another title and another length.
+        if not found and play.series_id and (sibling := self._series.get((play.series_id, name))) and not any(
+            title.series_id == play.series_id and _is_another(played, clues_of(title)) for title in there
+        ):
             yield *self.works.series_of(sibling), *place
         # Made again, a series has another id: its episodes tell it from any other of that name.
-        for title in self._places.get((name, *place), ()) if name else ():
+        for title in there:
             if same_episode(played, clues_of(title)):
                 yield self.works.of(title)
 
 
 def _clues(play: FinishedPlay) -> Clues:
     return Clues.of([play.item_name], [play.length_ticks])
+
+
+def _is_another(past: Clues, now: Clues) -> bool:
+    return same_title(past, now) is False and not same_runtime(past, now)
 
 
 def _is_untouched(title: Row, play: FinishedPlay) -> bool:
