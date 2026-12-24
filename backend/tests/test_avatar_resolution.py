@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.portal.social import PRIVACY_COLLABORATIVE, UserList, UserListContributor
 from models.user import User
 from services.emby.sessions import get_sessions
 from services.portal.avatars import resolve_avatar_url
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 EMBY_URL = "https://emby.example/ignored.png"
 
@@ -40,7 +40,7 @@ def test_resolve_avatar_url_none_when_empty():
 
 def _admin_auth(client, admin_user):
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"})
+        "mk_token", session_token(admin_user.username, "admin")
     )
 
 

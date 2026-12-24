@@ -17,7 +17,7 @@
           {{ $t('stats.chooseFile') }}
           <input
             type="file"
-            accept=".json"
+            accept=".json,.jsonl"
             class="sr-only"
             :disabled="importing"
             @change="onFilePicked"

@@ -1,4 +1,4 @@
-"""Chat system: rooms, messages, mutes."""
+"""Chat system: rooms, messages, reports."""
 import logging
 from datetime import datetime, timezone
 
@@ -15,7 +15,6 @@ from services.portal import strip_tags_and_trim
 from services.portal._reader_names import readers_by_name
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 from services.portal.chat_mentions import mark_mentions_read, tell_the_named
-from services.portal.chat_mutes import is_muted
 from services.portal.chat_presenters import ChatAuthor, chat_authors, serialize_message
 
 logger = logging.getLogger("mediakeeper.portal.chat")
@@ -184,8 +183,6 @@ async def send_message(
     """Send a message to a room."""
     if not await user_can_access_room(db, room_id, user_id):
         return {"error": "forbidden"}
-    if await is_muted(db, user_id):
-        return {"error": "muted"}
 
     msg = ChatMessage(
         room_id=room_id,

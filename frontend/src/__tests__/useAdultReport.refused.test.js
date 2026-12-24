@@ -61,7 +61,10 @@ it('stays silent once the session is over: the page is leaving for the sign-in',
 
   expect(await report(FILM, MEMBER)).toBeNull()
 
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual([ENDPOINT, '/api/auth/refresh'])
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    ENDPOINT,
+    '/api/portal/admin/requests/enter',
+  ])
   expect(toasts.value).toEqual([])
   expect(sending.value).toBe(false)
   expect(fakeLocation.href).toBe(

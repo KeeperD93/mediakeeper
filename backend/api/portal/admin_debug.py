@@ -17,10 +17,10 @@ from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import admin_debug
-from services.portal.achievement_defs import (
-    ACHIEVEMENT_DEFS,
-    META_TARGET_CATEGORY,
-    achievements_for_category,
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
+from services.portal.achievements_required import (
+    load_required_trophies,
+    master_thresholds,
 )
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
@@ -92,6 +92,7 @@ async def debug_list_users(
 @router.get("/achievements")
 async def debug_list_achievements(
     _: tuple[User, UserProfile] = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
 ):
     """Flat catalogue of every achievement so the picker can list them
     grouped by category. Reads the in-memory defs (not the DB) so this
@@ -101,13 +102,7 @@ async def debug_list_achievements(
     same rule ``seed_achievements`` applies to the DB row) so the picker
     shows the real unlock count rather than the META_DEFS placeholder.
     """
-    def _threshold(d: dict) -> int:
-        if d.get("condition_type") == "meta":
-            target = META_TARGET_CATEGORY.get(d["id"])
-            if target:
-                return max(1, len(achievements_for_category(target)))
-        return d.get("threshold", 1)
-
+    thresholds = master_thresholds(await load_required_trophies(db))
     return {
         "items": [
             {
@@ -117,7 +112,7 @@ async def debug_list_achievements(
                 "category": d.get("category", "misc"),
                 "tier": d.get("tier", 1),
                 "secret": bool(d.get("secret")),
-                "threshold": _threshold(d),
+                "threshold": thresholds.get(d["id"], d.get("threshold", 1)),
                 "xp_reward": d.get("xp_reward", 0),
             }
             for d in ACHIEVEMENT_DEFS

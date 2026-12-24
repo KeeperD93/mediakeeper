@@ -112,11 +112,16 @@ ROWS: dict[str, list[dict]] = {
         {"admin_user_id": 101, "target_user_id": 109, "action": "user.disable", "payload": {"why": "essai"}, "created_at": ago(8)},
     ],
     "account_sign_ins": [{"user_id": 101, "name": "member101", "device": "Test Browser", "first_seen_at": ago(20)}],
+    "closed_sessions": [{"sid": "a-sign-in-that-is-over", "expires_at": NOW + timedelta(days=30)}],
     "settings": [{"key": "portal.app_name", "value": "Ciné d’Alice", "updated_at": ago(200)}],
     "notification_channels": [{"channel_key": "essai", "data": '{"enabled": false}', "updated_at": ago(50)}],
     "notification_logs": [{"event_type": "test", "channel": "discord", "title": "Essai", "status": "sent", "sent_at": ago(4)}],
     "seen_alerts": [{"user_id": 101, "alert_id": "alert-1", "seen_at": ago(3)}],
     "library_cache": [{"lib_id": "lib-1", "name": "Films", "collection_type": "movies", "total_items": 3, "updated_at": ago(1)}],
+    "library_titles": [
+        {"library_id": "lib-1", "item_id": f"item-{tmdb_id}", "item_type": "Movie", "name": title, "tmdb_id": tmdb_id, "arrived_at": ago(1), "missed_readings": 0}
+        for tmdb_id, title in TITLES.items()
+    ],
     "emby_tmdb_index": [
         {"emby_item_id": f"item-{tmdb_id}", "tmdb_id": tmdb_id, "media_type": "movie", "title": title, "updated_at": ago(1)}
         for tmdb_id, title in TITLES.items()
@@ -313,7 +318,7 @@ def fill(connection: Connection) -> None:
             # A trophy the server already put there is its own.
             if "id" not in row or not connection.scalar(select(table.c.id).where(table.c.id == row["id"])):
                 connection.execute(insert(table).values(known))
-        if connection.dialect.name == "postgresql" and isinstance(table.c.id.type, Integer):
+        if connection.dialect.name == "postgresql" and "id" in table.c and isinstance(table.c.id.type, Integer):
             # The next ids of the server start after the ones brought here.
             connection.execute(text(f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), (SELECT max(id) FROM {name}))"))
 

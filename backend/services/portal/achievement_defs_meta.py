@@ -1,7 +1,5 @@
-"""Meta-achievements: one per category, unlocked when every non-excluded
-achievement of that category is itself unlocked (primary OR secondary
-category match). Secrets marked EXCLUSIVE_FROM_META are ignored so unique-
-to-one-person or circular accomplishments don't block the meta.
+"""Meta-achievements: one per category, unlocked with every trophy of that
+category (primary OR secondary match) that ``achievements_required`` asks for.
 
 Category matching is resolved at check time by the rules of trophy_rules,
 not baked into a static list — any new trophy added to a category is
@@ -13,9 +11,9 @@ supreme-accomplishment feel.
 """
 
 # target_category = the category we are "mastering".
-# threshold is computed dynamically at seed time in achievements_seed so it
-# matches the actual number of counted achievements, but we still ship a
-# reasonable default here for out-of-band usage.
+# threshold is computed by achievements_required.master_thresholds, so it
+# matches the actual number of counted achievements; the one here is a default
+# for out-of-band usage.
 META_DEFS: list[dict] = [
     {
         "id": "meta_master_watching",

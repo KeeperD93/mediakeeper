@@ -244,7 +244,7 @@ async def test_a_member_who_signs_in_twice_at_once_the_first_time_enters_twice(d
 
 
 @pytest.mark.parametrize("emby_id", [None, THEIR_ID])
-async def test_a_session_is_dated_while_no_link_can_change(db_session, monkeypatch, emby_id):
+async def test_a_session_is_issued_while_no_link_can_change(db_session, monkeypatch, emby_id):
     """A change that comes next is then dated after it, and closes it."""
     await add_member(db_session, "member-a", emby_id=emby_id)
     order = []
@@ -256,12 +256,13 @@ async def test_a_session_is_dated_while_no_link_can_change(db_session, monkeypat
         return call
 
     monkeypatch.setattr(emby_links, "lock_until_commit", noted("lock", AsyncMock()))
-    monkeypatch.setattr(emby_auth, "create_access_token", noted("dated", emby_auth.create_access_token))
+    monkeypatch.setattr(emby_auth, "issue_session", noted("issued", emby_auth.issue_session))
     monkeypatch.setattr(db_session, "commit", noted("commit", db_session.commit))
     with media_server(ACCEPTED):
         await authenticate_emby_user(db_session, "member-a", "any")
 
-    assert order == ["lock", "dated", "commit"]
+    # The first gives the connection back while the media server is asked.
+    assert order == ["commit", "lock", "issued", "commit"]
 
 
 async def test_a_link_made_during_the_first_play_wins(db_session, monkeypatch):

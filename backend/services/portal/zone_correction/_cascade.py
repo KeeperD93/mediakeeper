@@ -10,12 +10,16 @@ to reach.
 """
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 
-from services.portal.achievement_defs import (
-    META_TARGET_CATEGORY,
-    achievements_for_category,
-)
+from services.portal.achievement_defs import META_TARGET_CATEGORY
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.achievements_required import (
+    ULTIMATE,
+    master_thresholds,
+    threshold_of,
+    trophies_of,
+)
 from services.portal.xp import level_from_xp
 
 from ._context import AchievementInfo
@@ -23,8 +27,7 @@ from ._context import AchievementInfo
 _COLLECTOR = "achievements_unlocked"
 _VETERAN = "profile_level"
 _META = "meta"
-_ULTIMATE = "secret_ultimate_collector"
-_CASCADE_CONDITIONS = frozenset({_COLLECTOR, _VETERAN, _META, _ULTIMATE})
+_CASCADE_CONDITIONS = frozenset({_COLLECTOR, _VETERAN, _META, ULTIMATE})
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,12 @@ class Holdings:
     xp: int
     ledger: Mapping[str, int]
     achievements: Mapping[str, AchievementInfo]
+    # From ``achievements_required``: what the Masters and the Ultimate Collector ask for.
+    required: frozenset[str]
+
+    @cached_property
+    def thresholds(self) -> dict[str, int]:
+        return master_thresholds(self.required)
 
 
 @dataclass(frozen=True)
@@ -52,13 +61,12 @@ def _value(tier: AchievementInfo, owned: set[str], holdings: Holdings) -> int:
         return level_from_xp(max(0, holdings.xp - lost))
     if tier.condition_type == _META:
         target = META_TARGET_CATEGORY.get(tier.id)
-        return sum(a in others for a in achievements_for_category(target)) if target else 0
-    total_others = len(holdings.achievements) - 1
-    return int(total_others > 0 and len(others) >= total_others)
+        return len(holdings.required.intersection(trophies_of(target), others)) if target else 0
+    return int(holdings.required - {ULTIMATE} <= others)
 
 
 def _met(tier: AchievementInfo, owned: set[str], holdings: Holdings) -> bool:
-    return _value(tier, owned, holdings) >= tier.threshold
+    return _value(tier, owned, holdings) >= threshold_of(tier, holdings.thresholds)
 
 
 def _granted(owned: set[str], tiers: Collection[str], holdings: Holdings) -> set[str]:

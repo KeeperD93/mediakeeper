@@ -18,7 +18,7 @@ regardless of what the advisory database says."""
 from __future__ import annotations
 
 import base64
-from datetime import datetime, timedelta, timezone
+import time
 
 import jwt
 import pytest
@@ -27,17 +27,14 @@ from core.security import (
     ALGORITHM,
     MAX_TOKEN_LENGTH,
     SECRET_KEY,
-    create_access_token,
+    TOKEN_AUDIENCE,
     decode_access_token,
 )
+from tests._session_tokens import session_claims, session_token
 
 
-def _payload_with_exp(minutes: int = 10) -> dict:
-    return {
-        "sub": "alice",
-        "iat": datetime.now(timezone.utc),
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
-    }
+def _payload_with_exp() -> dict:
+    return {**session_claims("alice", "portal"), "aud": TOKEN_AUDIENCE}
 
 
 def _b64url(raw: bytes) -> str:
@@ -46,7 +43,7 @@ def _b64url(raw: bytes) -> str:
 
 def test_decode_accepts_valid_token():
     """Sanity check: a token signed with the real key and algorithm decodes."""
-    token = create_access_token({"sub": "alice"})
+    token = session_token("alice", "portal")
     payload = decode_access_token(token)
     assert payload is not None
     assert payload["sub"] == "alice"
@@ -80,7 +77,7 @@ def test_decode_rejects_token_signed_with_other_hmac_algorithm():
 def test_decode_rejects_tampered_signature():
     """Flipping a single byte of the signature segment must invalidate the
     token."""
-    valid = create_access_token({"sub": "alice"})
+    valid = session_token("alice", "portal")
     header, payload, signature = valid.split(".")
     # Flip a middle character: the last one also carries 2 padding bits, so a
     # swap there can leave the decoded bytes unchanged and only trip the
@@ -96,11 +93,33 @@ def test_decode_rejects_tampered_signature():
 def test_decode_rejects_expired_token():
     """An expired ``exp`` claim must trigger an
     ``ExpiredSignatureError`` that the helper swallows into ``None``."""
-    token = create_access_token(
-        {"sub": "alice"},
-        expires_delta=timedelta(seconds=-1),
-    )
+    token = session_token("alice", "portal", lasts=-1)
     assert decode_access_token(token) is None
+
+
+def test_a_token_is_read_past_its_end_only_to_close_its_session():
+    """Expired, or dated after a clock that went back: a copy renewed elsewhere may live on.
+    Everything but the dates is still checked."""
+    expired = session_token("alice", "portal", sid="s1", lasts=-60)
+    ahead = session_token("alice", "portal", sid="s1", iat=time.time() + 3600)
+    for token in (expired, ahead):
+        assert decode_access_token(token) is None
+        assert decode_access_token(token, whatever_its_dates=True)["sid"] == "s1"
+    header, _, signature = expired.split(".")
+    other_claims = session_token("alice", "portal", sid="s2", lasts=-60).split(".")[1]
+    for forged in (f"{header}.{other_claims}.{signature}", session_token("alice", "portal", without="sid")):
+        assert decode_access_token(forged, whatever_its_dates=True) is None
+
+
+def test_the_versions_before_this_one_refuse_its_tokens():
+    """Read as they do, without an audience: gone back to, they ask everyone to sign in."""
+    token = session_token("alice", "portal")
+    with pytest.raises(jwt.InvalidAudienceError):
+        jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "iat", "sub"]})
+    # And what they gave opens nothing here.
+    now = int(time.time())
+    theirs = jwt.encode({"sub": "alice", "scope": "portal", "iat": now, "exp": now + 600}, SECRET_KEY, algorithm=ALGORITHM)
+    assert decode_access_token(theirs) is None
 
 
 def test_decode_rejects_deeply_nested_header():
@@ -114,10 +133,11 @@ def test_decode_rejects_deeply_nested_header():
     assert decode_access_token(forged) is None
 
 
-@pytest.mark.parametrize("missing", ["exp", "iat", "sub"])
-def test_decode_requires_exp_iat_and_sub(missing):
-    """Every token MediaKeeper mints carries the three claims: a signed token
-    lacking one is refused (a token without ``exp`` would never expire)."""
+@pytest.mark.parametrize("missing", ["exp", "iat", "sub", "scope", "uid", "sid", "aud"])
+def test_decode_requires_every_claim(missing):
+    """Every token MediaKeeper mints carries them all: a signed token lacking one
+    is refused (one without ``exp`` would never expire, one without ``sid`` could
+    not be closed)."""
     claims = {k: v for k, v in _payload_with_exp().items() if k != missing}
     token = jwt.encode(claims, SECRET_KEY, algorithm=ALGORITHM)
     assert decode_access_token(token) is None
@@ -132,7 +152,7 @@ def test_decode_refuses_oversized_token_before_parsing(monkeypatch):
 
 
 def test_decode_refuses_genuine_but_oversized_token():
-    padded = create_access_token({"sub": "alice", "pad": "x" * MAX_TOKEN_LENGTH})
+    padded = session_token("alice", "portal", pad="x" * MAX_TOKEN_LENGTH)
     assert decode_access_token(padded) is None
 
 
@@ -140,7 +160,7 @@ def test_longest_realistic_token_fits_under_the_cap():
     """``User.username`` holds 50 characters; emoji are the worst case
     (JSON-escaped to 12 bytes each before base64)."""
     username = "\U0001f600" * 50
-    token = create_access_token({"sub": username, "scope": "portal"})
+    token = session_token(username, "portal")
     assert len(token) < MAX_TOKEN_LENGTH
     assert decode_access_token(token)["sub"] == username
 

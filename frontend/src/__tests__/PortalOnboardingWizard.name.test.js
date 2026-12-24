@@ -16,6 +16,7 @@ import {
   openWizard,
   plain,
   resetBench,
+  scrollIntoView,
   serverAnswers,
   typeName,
   walkTo,
@@ -112,6 +113,47 @@ describe('PortalOnboardingWizard, a name reset before the tour', () => {
     expect(wrapper.get('.dd-sub').text()).toContain('Le portail des demandes, et bien plus encore')
     await next(wrapper)
     expect(input(wrapper).attributes('placeholder')).toBe('Votre pseudo')
+  })
+})
+
+describe('PortalOnboardingWizard, a member who picks their sign-in name', () => {
+  const WARNING =
+    'C’est aussi votre nom de connexion : avec ce pseudo, tous les membres le verront.'
+  const SIGN_IN = { reason: 'free', available: true, exposes_sign_in_name: true }
+  const NEVER_CHOSEN = { ...RESET, onboarding_pending: false }
+
+  it.each([
+    ['on the first sign-in', () => openOnName(member(RESET))],
+    ['in the name window', () => open(member(NEVER_CHOSEN), 'reset')],
+  ])('is warned under the field, and may still take it, %s', async (_where, reach) => {
+    serverAnswers({ verdicts: { alice: SIGN_IN } })
+    const wrapper = await reach()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    await typeName(wrapper, 'alice')
+    // Under the footer of a short screen otherwise.
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(wrapper.get('.wz-msg').element)
+    expect(message(wrapper)).toContain('Disponible')
+    expect(message(wrapper)).toContain(WARNING)
+    // Heard when it comes, and with the field whenever the focus is on it.
+    expect(wrapper.get('.wz-msg').attributes('aria-live')).toBe('polite')
+    expect(input(wrapper).attributes('aria-describedby').split(' ')).toContain(
+      wrapper.get('.wz-msg').attributes('id'),
+    )
+    expect(isOff(nextButton(wrapper))).toBe(false)
+
+    await typeName(wrapper, 'Bella')
+    expect(message(wrapper)).toBe('Disponible')
+  })
+
+  it('is told of the name they already have, unless it is locked', async () => {
+    const verdicts = { Alice: { ...SIGN_IN, reason: 'current' } }
+    serverAnswers({ verdicts })
+    expect(message(await openOnName(member()))).toContain(WARNING)
+
+    serverAnswers({ verdicts, lock: LOCK_END })
+    const locked = await openOnName(member({ display_name_changed_at: CHOSEN_AT }))
+    expect(message(locked)).toBe(LOCKED_TEXT)
   })
 })
 

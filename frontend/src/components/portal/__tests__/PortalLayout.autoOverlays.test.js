@@ -16,6 +16,7 @@ const ui = ref({})
 const route = reactive({ name: 'portal-home', query: {} })
 const checkPortalAuth = vi.fn().mockResolvedValue(true)
 const apiGet = vi.fn()
+const initGlobalChat = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => route,
@@ -36,7 +37,7 @@ vi.mock('@/composables/portal/usePortalLocale', () => ({
   usePortalLocale: () => ({ applyPortalLocale: vi.fn(), restoreGlobalLocale: vi.fn() }),
 }))
 vi.mock('@/composables/portal/usePortalChat', () => ({
-  usePortalChat: () => ({ initGlobalChat: vi.fn(), shutdownGlobalChat: vi.fn() }),
+  usePortalChat: () => ({ initGlobalChat, shutdownGlobalChat: vi.fn() }),
 }))
 
 function player(overrides = {}) {
@@ -214,6 +215,26 @@ describe('PortalLayout.vue, with the real daily digest', () => {
 
     // Fresh: the digest of the hour may still carry the name from before.
     expect(urls()).toEqual([DIGEST_MANUAL])
+  })
+})
+
+describe('PortalLayout.vue, the chat', () => {
+  beforeEach(() => initGlobalChat.mockReset())
+
+  it('starts with the page', async () => {
+    await visit(player())
+    expect(initGlobalChat).toHaveBeenCalledExactlyOnceWith(profile.value)
+  })
+
+  it('waits for the portal to open again after a maintenance', async () => {
+    route.name = 'portal-maintenance'
+    await visit(player())
+    expect(initGlobalChat).not.toHaveBeenCalled()
+
+    route.name = 'portal-home'
+    await nextTick()
+
+    expect(initGlobalChat).toHaveBeenCalledExactlyOnceWith(profile.value)
   })
 })
 

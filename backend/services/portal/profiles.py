@@ -17,9 +17,9 @@ from services.portal.avatars import resolve_avatar_url
 from services.portal.display_name_rules import (
     clean_display_name,
     is_display_name_taken,
+    is_own_sign_in_name,
     judge_display_name,
     lock_name_state,
-    same_name,
 )
 from services.portal.profile_serializers import (
     DISPLAY_NAME_LOCK_DAYS as DISPLAY_NAME_LOCK_DAYS,
@@ -46,8 +46,8 @@ async def serialize_profile_with_effective_lang(
     result = serialize_profile(profile, user=user)
     result["instance_language"] = await get_portal_default_language(db)
     result["effective_language"] = profile.language or result["instance_language"]
-    result["display_name_is_sign_in_name"] = user is not None and same_name(
-        profile.display_name or "", user.username,
+    result["display_name_is_sign_in_name"] = user is not None and await is_own_sign_in_name(
+        db, user, profile.display_name or "",
     )
     return result
 

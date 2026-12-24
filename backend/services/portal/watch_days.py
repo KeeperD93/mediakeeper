@@ -7,10 +7,11 @@ start, two of one account at once counting once. Pauses and a title stopped at o
 nothing; music and audiobooks never count.
 """
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta, tzinfo
+from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import AUDIO_ITEM_TYPES, WATCH_ITEM_TYPES
@@ -32,6 +33,21 @@ WATCH_DAY_COLUMNS = (
 )
 
 
+class WatchedPlay(Protocol):
+    """The same columns on a play that is no row: one that lacks any of them fails the type check."""
+
+    @property
+    def user_id(self) -> str: ...
+    @property
+    def item_type(self) -> str: ...
+    @property
+    def started_at(self) -> datetime | None: ...
+    @property
+    def watched_seconds(self) -> int: ...
+    @property
+    def watched_by_hour(self) -> Mapping[str, int] | None: ...
+
+
 def _merged(spans: list[tuple[datetime, datetime]]) -> Iterator[tuple[datetime, datetime]]:
     """``spans`` in order, each run of overlapping ones as a single span."""
     spans.sort()
@@ -45,7 +61,7 @@ def _merged(spans: list[tuple[datetime, datetime]]) -> Iterator[tuple[datetime, 
     yield start, end
 
 
-def _seconds_per_hour(plays: Iterable) -> Counter[str]:
+def _seconds_per_hour(plays: Iterable[WatchedPlay | Row]) -> Counter[str]:
     """Films and episodes keep their time per hour; other video only per title, laid from its
     start, where the plays of one account that overlap count once (never across accounts)."""
     per_hour: Counter[str] = Counter()
@@ -65,7 +81,7 @@ def _seconds_per_hour(plays: Iterable) -> Counter[str]:
     return per_hour
 
 
-def watch_days(plays: Iterable, zone: tzinfo, *, generous: bool = False) -> set[date]:
+def watch_days(plays: Iterable[WatchedPlay | Row], zone: tzinfo, *, generous: bool = False) -> set[date]:
     """The days of ``zone`` holding enough watching, summed over ``plays`` (``WATCH_DAY_COLUMNS``).
 
     An hour goes to the day it starts in: in a zone off by half an hour, the half

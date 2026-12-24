@@ -80,7 +80,9 @@ async def hold_link(
     account or this media-server user got another one meanwhile."""
     was_empty = not profile.emby_user_id
     await lock_emby_links(db)
-    await db.refresh(profile, attribute_names=["emby_user_id"])
+    now = select(UserProfile).where(UserProfile.id == profile.id).execution_options(populate_existing=True)
+    if await db.scalar(now) is None:  # erased meanwhile
+        return False
     if profile.emby_user_id or not was_empty:
         return profile.emby_user_id == emby_user_id
     others = await db.execute(

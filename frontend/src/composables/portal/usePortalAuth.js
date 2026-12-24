@@ -11,6 +11,8 @@ const ui = ref({ show_requests_tab: true })
 // (``enabled``) and the grace-period banner (``pending_deletion_at``).
 // Stays null until the first /auth/me call lands.
 const gdpr = ref(null)
+// When the server last said all of it.
+let readAt = 0
 
 const DEFAULT_GDPR = {
   enabled: false,
@@ -27,6 +29,7 @@ export function usePortalAuth() {
     unreadNewsCount.value = unreadCount
     ui.value = { show_requests_tab: true, ...(nextUi || {}) }
     gdpr.value = nextGdpr ? { ...DEFAULT_GDPR, ...nextGdpr } : null
+    readAt = Date.now()
   }
 
   async function portalAuthFetch(url, options = {}) {
@@ -91,6 +94,11 @@ export function usePortalAuth() {
     return false
   }
 
+  /** The same, once what is known of the account is older than `ms`. */
+  async function refreshAuthOlderThan(ms) {
+    if (Date.now() - readAt > ms) await refreshAuth()
+  }
+
   async function updateProfile(data) {
     const res = await apiPut('/api/portal/profiles/me', data)
     if (res) profile.value = res
@@ -118,6 +126,7 @@ export function usePortalAuth() {
     unreadNewsCount: readonly(unreadNewsCount),
     checkPortalAuth,
     refreshAuth,
+    refreshAuthOlderThan,
     updateProfile,
     replaceProfile,
     setPortalAuth,

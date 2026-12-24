@@ -1,4 +1,5 @@
-/** The Audit tab says which Emby account a member was linked to, in both languages. */
+/** The Audit tab says which Emby account a member was linked to, and why Emby closed their
+ *  access, in both languages. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import i18n from '@/i18n'
@@ -30,6 +31,25 @@ describe('RuTabAudit', () => {
     i18n.global.locale.value = locale
     fetchAudit.mockResolvedValue({
       items: [{ id: 1, action: 'user.emby_link_changed', payload, created_at: null }],
+    })
+    const w = mount(RuTabAudit, {
+      props: { user: { id: 42 } },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+
+    expect(w.get('.ru-audit-detail').text()).toBe(expected)
+  })
+
+  it.each([
+    ['fr', 'blocked', 'Compte bloqué dans Emby'],
+    ['en', 'blocked', 'Account blocked on Emby'],
+    ['fr', 'removed', "Compte supprimé d'Emby"],
+    ['en', 'removed', 'Account removed from Emby'],
+  ])('%s: words why Emby closed an access (%s)', async (locale, reason, expected) => {
+    i18n.global.locale.value = locale
+    fetchAudit.mockResolvedValue({
+      items: [{ id: 1, action: 'user.emby_access_closed', payload: { reason }, created_at: null }],
     })
     const w = mount(RuTabAudit, {
       props: { user: { id: 42 } },

@@ -126,7 +126,7 @@ async def get_tools(
     _:  User         = Depends(get_current_user),
 ):
     """Return every tool's full config as stored in the DB."""
-    return await get_tools_config(db, mask_secrets=True)
+    return await get_tools_config(db, mask_secrets=True, with_server_id=True)
 
 
 @router.post("/tools/{tool_key}")

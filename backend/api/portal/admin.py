@@ -1,6 +1,5 @@
 """Portal admin endpoints: user management, stats, index sync."""
 import re
-from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional
@@ -15,18 +14,12 @@ from api.auth import get_current_user
 from api.portal.deps import get_request_lang, require_admin
 from services.portal import admin as admin_svc
 from services.portal import admin_engagement as engagement_svc
-from services.portal import chat as chat_svc
 from services.portal import daily_digest as dd_svc
 from services.portal import mk_events as mk_events_svc
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 from services.portal.emby_index import sync_emby_tmdb_index
 
 router = APIRouter(prefix="/admin", tags=["portal-admin"])
-
-
-class MuteUser(BaseModel):
-    muted_until: datetime
-    reason: Optional[str] = Field(None, max_length=300)
 
 
 @router.get("/stats")
@@ -69,25 +62,6 @@ async def toggle_chat(
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
     return result
-
-
-@router.post("/users/{user_id}/mute")
-async def mute_user(
-    user_id: int,
-    data: MuteUser,
-    admin: tuple[User, UserProfile] = Depends(require_admin),
-    db: AsyncSession = Depends(get_db),
-):
-    return await chat_svc.mute_user(db, user_id, data.muted_until, data.reason)
-
-
-@router.post("/users/{user_id}/unmute")
-async def unmute_user(
-    user_id: int,
-    admin: tuple[User, UserProfile] = Depends(require_admin),
-    db: AsyncSession = Depends(get_db),
-):
-    return await chat_svc.unmute_user(db, user_id)
 
 
 @router.put("/users/{user_id}/force-public")

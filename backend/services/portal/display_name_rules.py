@@ -12,7 +12,9 @@ from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import display_name as dn
+from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
+from models.user import User
 from services.portal import strip_tags_and_trim
 from services.portal._pseudo_words import generate_pseudo, pseudo_word_pairs
 from services.portal.admin_users_constants import ROLE_ADMIN
@@ -111,6 +113,15 @@ def clean_display_name(raw: str | None) -> str:
 def same_name(a: str, b: str) -> bool:
     """The same name to the eye: equal once folded, or read as the same skeleton."""
     return display_name_key(a) == display_name_key(b) or bool(display_name_readings(a) & display_name_readings(b))
+
+
+async def is_own_sign_in_name(db: AsyncSession, user: User, name: str) -> bool:
+    """``name`` reads as one ``user`` signs in with: the name of the account, or the one the
+    media server knows them by since it renamed them. For the eyes of ``user`` alone."""
+    typed = await db.scalars(
+        select(AccountSignIn.name).where(AccountSignIn.user_id == user.id).distinct()
+    )
+    return any(same_name(name, known) for known in (user.username, *typed))
 
 
 async def lock_name_state(db: AsyncSession, profile: UserProfile) -> None:

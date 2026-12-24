@@ -1,5 +1,5 @@
 """Import / purge of a Jellystats backup."""
-import json
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -8,7 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
-from services.stats import import_jellystats_backup, purge_jellystats_import
+from services.stats import (
+    import_jellystats_backup,
+    purge_jellystats_import,
+    read_backup,
+)
 
 logger = logging.getLogger("mediakeeper.api.stats")
 router = APIRouter()
@@ -37,11 +41,11 @@ async def import_jellystats(
     _: User = Depends(get_current_user),
 ):
     """
-    Import a Jellystats backup (JSON).
+    Import a Jellystats backup (JSON, or one line of JSON per row).
     Imports jf_playback_activity -> playback_sessions
     and jf_libraries -> library_cache.
     """
-    if not (file.filename or "").lower().endswith(".json"):
+    if not (file.filename or "").lower().endswith((".json", ".jsonl")):
         raise HTTPException(status_code=400, detail="import_invalid_format")
 
     try:
@@ -54,8 +58,8 @@ async def import_jellystats(
         raise HTTPException(status_code=413, detail="import_file_too_large") from exc
 
     try:
-        data = json.loads(content)
-    except (json.JSONDecodeError, ValueError) as exc:
+        data = await asyncio.to_thread(read_backup, content)
+    except ValueError as exc:
         logger.warning("[stats] jellystats upload invalid JSON")
         raise HTTPException(status_code=400, detail="import_invalid_json") from exc
 

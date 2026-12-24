@@ -39,9 +39,6 @@
   "backend/api/portal/_events_seasonal.py": {
     "reportReturnType": 2
   },
-  "backend/api/portal/admin.py": {
-    "reportAttributeAccessIssue": 2
-  },
   "backend/api/portal/admin_debug_watch_xp.py": {
     "reportArgumentType": 1
   },

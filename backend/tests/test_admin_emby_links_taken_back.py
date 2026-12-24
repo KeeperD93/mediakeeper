@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from core.security import sign_token
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.emby_auth import AccountNotLinked, authenticate_emby_user
@@ -43,7 +44,7 @@ async def test_a_link_given_to_the_wrong_member_is_taken_back_once_they_are_name
     alice = await add_member(db_session, "alice")
     await add_phone(db_session, bob)
     with media_server(ACCEPTED):
-        session = (await authenticate_emby_user(db_session, "alice", "any"))["token"]
+        session = (await authenticate_emby_user(db_session, "alice", "any"))["session"]
     alice_id, bob_id = (await profile_of(db_session, alice)).id, (await profile_of(db_session, bob)).id
 
     assert await post_links(admin_client, (alice_id, "emby-id-a"), taken_from=[bob_id]) == {
@@ -52,7 +53,7 @@ async def test_a_link_given_to_the_wrong_member_is_taken_back_once_they_are_name
 
     assert (await profile_of(db_session, bob)).emby_user_id is None
     assert await phones_told(db_session) == []
-    admin_client.cookies.set("rq_token", session)
+    admin_client.cookies.set("rq_token", sign_token({**session, "scope": "portal"}))
     assert (await admin_client.get("/api/portal/auth/me")).status_code == 401
     assert await trail_of(db_session, bob) == [(LINK_CHANGED, None, admin_user.id)]
     with media_server(ACCEPTED):

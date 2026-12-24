@@ -9,12 +9,12 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.event import MKNotification
 from models.portal.request import MediaRequest
 from services.portal import requests_fulfill
 from services.portal.requests import update_request_status
+from tests._session_tokens import session_token
 
 TMDB_ID = 42
 
@@ -171,7 +171,7 @@ async def test_status_route_answers_409_until_forced(client, db_session, make_us
     uid = (await make_user("viewer", role="viewer")).id
     await make_user("boss", role="admin")
     rid = await _request(db_session, uid, "approved")
-    client.cookies.set("rq_token", create_access_token({"sub": "boss", "scope": "portal"}))
+    client.cookies.set("rq_token", session_token("boss", "portal"))
 
     refused = await client.put(f"/api/portal/requests/{rid}/status", json={"status": "available"})
     forced = await client.put(
@@ -186,7 +186,7 @@ async def test_status_route_answers_409_until_forced(client, db_session, make_us
 @pytest.mark.asyncio
 async def test_status_route_answers_404_for_an_unknown_request(client, db_session, make_user):
     await make_user("boss", role="admin")
-    client.cookies.set("rq_token", create_access_token({"sub": "boss", "scope": "portal"}))
+    client.cookies.set("rq_token", session_token("boss", "portal"))
 
     resp = await client.put("/api/portal/requests/999999/status", json={"status": "approved"})
 

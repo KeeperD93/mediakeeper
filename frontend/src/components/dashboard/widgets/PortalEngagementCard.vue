@@ -30,7 +30,7 @@
         :key="tile.key"
         :icon="tile.icon"
         :label="$t(tile.labelKey)"
-        :value="loading ? '—' : (data[tile.key] ?? 0)"
+        :value="data?.[tile.key] ?? '—'"
         :accent="tile.accent"
         :route="tile.route"
         :disabled="editing"
@@ -48,13 +48,7 @@ import StatTile from './StatTile.vue'
 defineProps({ editing: { type: Boolean, default: false } })
 
 const window = ref(1)
-const loading = ref(true)
-const data = ref({
-  new_lists: 0,
-  achievements_unlocked: 0,
-  chat_messages: 0,
-  reviews: 0,
-})
+const data = ref(null)
 
 const tiles = computed(() => [
   {
@@ -88,20 +82,16 @@ const tiles = computed(() => [
 ])
 
 async function load() {
-  loading.value = true
+  data.value = null
   try {
     const res = await fetchApiResponse(`/api/portal/admin/engagement?window=${window.value}`, {
       retryOn401: false,
       redirectOn401: false,
     })
-    if (res && res.ok) {
-      const d = await res.json().catch(() => null)
-      if (d) data.value = { ...data.value, ...d }
-    }
+    if (res.ok) data.value = await res.json()
   } catch {
-    /* silent: widget fetch, card stays blank */
+    /* silent: the card shows no number */
   }
-  loading.value = false
 }
 
 function setWindow(days) {

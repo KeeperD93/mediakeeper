@@ -1,4 +1,4 @@
-"""The day streaks in the correction: Regular on the days watched, Faithful on the start days."""
+"""The days in the correction: Regular on those watched, Faithful on those a title was finished on."""
 from datetime import timedelta
 
 import pytest
@@ -46,6 +46,18 @@ async def test_the_old_rule_gives_the_same_outcome_for_a_launch_alone(db_session
         _judge, "watch_days", lambda plays, _zone, **_: {play.local_start.date() for play in plays},
     )
     assert await simulate_zone_correction(db_session) == summary
+
+
+@pytest.mark.asyncio
+async def test_a_player_of_clips_is_judged_like_any_other(db_session):
+    # Neither start nor watching on the 11th in Paris, where the evening of the 11th in UTC is the 12th.
+    alice = await _alice(db_session)
+    play(db_session, "alice", at(2026, 1, 10, 12), seconds=600, item_type="MusicVideo", watched_seconds=600)
+    play(db_session, "alice", at(2026, 1, 11, 23, 30), seconds=600)
+    play(db_session, "alice", at(2026, 1, 12, 12), seconds=600)
+    await hold(db_session, alice, "regular_1")
+    summary = await simulate_zone_correction(db_session)
+    assert (summary["players_failed"], [r["achievement_id"] for r in summary["removals"]]) == (0, ["regular_1"])
 
 
 @pytest.mark.asyncio
@@ -103,14 +115,19 @@ async def test_a_half_hour_zone_keeps_a_day_watched_across_its_midnight(db_sessi
 
 
 @pytest.mark.asyncio
-async def test_faithful_is_judged_on_the_days_a_play_started_on(db_session):
-    # A minute at noon every day of 2025: a run on both clocks, though never five minutes a day.
+async def test_faithful_goes_when_only_the_utc_days_hold_it(db_session):
+    # One day in two: the last of the thousand ends past midnight in Paris, on a day that already has a title.
     alice = await _alice(db_session)
-    for day in range(365):
-        play(db_session, "alice", at(2025, 1, 1, 12) + timedelta(days=day))
+    for day in range(999):
+        play(db_session, "alice", at(2020, 1, 1, 12) + timedelta(days=2 * day))
     await hold(db_session, alice, "secret_dedication")
     summary = await simulate_zone_correction(db_session)
-    assert summary["removals"] == [] and summary["kept_nowhere"] == []
+    assert (summary["removals"], [kept["achievement_id"] for kept in summary["kept_nowhere"]]) == ([], ["secret_dedication"])
+
+    play(db_session, "alice", at(2019, 12, 31, 23, 30))
+    await db_session.commit()
+    summary = await simulate_zone_correction(db_session)
+    assert [(r["achievement_id"], r["direct"]) for r in summary["removals"]] == [("secret_dedication", 1)]
 
 
 @pytest.mark.asyncio

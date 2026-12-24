@@ -23,7 +23,8 @@
     >
       {{ $t('portal.mkEvents.detail.cancel') }}
     </button>
-    <template v-else>
+    <!-- A guest the host removed has no answer to give: any would be refused. -->
+    <template v-else-if="!removed">
       <button
         type="button"
         class="pt-evd-btn pt-evd-btn--ghost"
@@ -56,6 +57,7 @@ defineProps({
   event: { type: Object, required: true },
   canManage: { type: Boolean, default: false },
   accepted: { type: Boolean, default: false },
+  removed: { type: Boolean, default: false },
   roomOpen: { type: Boolean, default: false },
 })
 defineEmits(['close', 'enter', 'cancel', 'respond'])

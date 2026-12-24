@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select, update
 
-from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
@@ -15,6 +14,7 @@ from services.portal.admin_users_links import link_emby_accounts, sync_emby_link
 from services.portal.gdpr_erased import _identity_keys
 from services.portal.xp import account_earns
 from services.settings import set_setting
+from tests._session_tokens import session_token
 
 pytestmark = pytest.mark.asyncio
 
@@ -443,7 +443,7 @@ async def test_two_accounts_of_one_name_do_not_make_a_reinstall_by_themselves(db
 async def test_the_route_signs_the_trail_with_the_administrator(client, admin_user, db_session, emby):
     await _member(db_session, "alice")
     emby(ALICE)
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     resp = await client.post("/api/portal/admin/users/emby/sync-ids")
 

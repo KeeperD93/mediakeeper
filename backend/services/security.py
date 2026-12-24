@@ -26,12 +26,18 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.security import FAIL_WINDOW_SECONDS, LOGIN_BLOCKED, TEMP_BLOCK_SECONDS
+from constants.security import (
+    ALL_SCOPES,
+    FAIL_WINDOW_SECONDS,
+    LOGIN_BLOCKED,
+    TEMP_BLOCK_SECONDS,
+)
 from core.datetimes import assume_utc
 from models.security import SecurityAttempt, SecurityBlock
 from services.account_lookup import spellings_of
 from services.security_admin import (
     create_block as create_block,
+    is_name_blocked as is_name_blocked,
     list_active_blocks as list_active_blocks,
     list_recent_attempts as list_recent_attempts,
     release_block as release_block,
@@ -76,7 +82,7 @@ async def active_blocks(
 ) -> list[SecurityBlock]:
     """The block rows currently refusing the caller, whatever version stored their name."""
     in_force = (
-        SecurityBlock.scope.in_([scope, "all"]),
+        SecurityBlock.scope.in_([scope, ALL_SCOPES]),
         or_(SecurityBlock.permanent == 1, SecurityBlock.blocked_until > datetime.now(timezone.utc)),
     )
     names = await spellings_of(db, username, SecurityBlock.username, *in_force) if username else []

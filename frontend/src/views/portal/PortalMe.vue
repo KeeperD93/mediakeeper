@@ -50,7 +50,8 @@
             <div class="dp-reveal-item dp-reveal-item--d3">
               <TrophyGrid
                 :display-trophies="displayTrophies"
-                :unlocked-count="displayTrophiesUnlocked"
+                :unlocked-count="countedTrophiesUnlocked"
+                :total-count="countedTrophiesTotal"
                 :next-achievement="trophies.next_achievement"
                 :icon-map="ICON_MAP"
                 @select-trophy="openTrophyInOverlay"
@@ -176,8 +177,8 @@
       :categories-with-stats="categoriesWithStats"
       :filtered-trophies="filteredTrophies"
       :selected-category="selectedCategory"
-      :unlocked-count="displayTrophiesUnlocked"
-      :total-count="displayTrophies.length"
+      :unlocked-count="countedTrophiesUnlocked"
+      :total-count="countedTrophiesTotal"
       :global-progress-pct="globalProgressPct"
       :icon-map="ICON_MAP"
       :focus-trophy-id="focusTrophyId"
@@ -276,7 +277,8 @@ const {
   selectedCategory,
   unlockToast,
   displayTrophies,
-  displayTrophiesUnlocked,
+  countedTrophiesTotal,
+  countedTrophiesUnlocked,
   categoriesWithStats,
   filteredTrophies,
   globalProgressPct,

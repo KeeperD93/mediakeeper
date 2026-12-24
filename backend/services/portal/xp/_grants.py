@@ -2,7 +2,7 @@
 Direct XP grants: who may earn, the ledger and the daily caps.
 
 Direct grants:
-  - daily_login:           2 XP  (1x per calendar day)
+  - daily_login:           2 XP  (first visit of a calendar day)
   - request_created:       5 XP  (max 5/day)
   - achievement_unlocked: 20-100 (one-time per achievement, amount = ach.xp_reward)
 
@@ -25,6 +25,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.xp_actions import DAILY_VISIT_XP_ACTION
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
@@ -42,7 +43,7 @@ DAILY_REQUEST_XP_CAP = 25
 # `achievement_unlocked` is omitted on purpose — its amount is supplied by
 # the caller via ``xp_override`` (each achievement carries its own reward).
 XP_TABLE = {
-    "daily_login": 2,
+    DAILY_VISIT_XP_ACTION: 2,
     "request_created": 5,
 }
 
@@ -203,9 +204,15 @@ async def _credit_locked(
 async def grant_daily_login_xp(
     db: AsyncSession, user_id: int
 ) -> dict | None:
-    """Grant daily login XP (max 1 per calendar day)."""
+    """The XP of the first visit of a calendar day. Asked for at every one: the others stop
+    at one read. Of two first visits at once, the ledger keeps one."""
     today = datetime.now(UTC).strftime("%Y-%m-%d")
-    return await grant_xp(db, user_id, "daily_login", today)
+    already = select(XpLedger.id).where(
+        XpLedger.user_id == user_id, XpLedger.action == DAILY_VISIT_XP_ACTION, XpLedger.reference == today,
+    )
+    if await db.scalar(already) is not None:
+        return None
+    return await grant_xp(db, user_id, DAILY_VISIT_XP_ACTION, today)
 
 
 async def _daily_xp_sum(

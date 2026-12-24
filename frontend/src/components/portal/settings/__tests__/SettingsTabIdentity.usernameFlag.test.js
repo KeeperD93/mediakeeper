@@ -16,18 +16,19 @@ vi.mock('vue-i18n', async importOriginal => ({
   useI18n: () => ({ locale: ref('fr'), t: key => key }),
 }))
 
-const flagFor = usernameCheck =>
+const tabWith = (usernameCheck, usernameState = {}) =>
   mount(SettingsTabIdentity, {
     props: {
       form: { display_name: 'Alice', bio: '' },
       profileData: { avatar_url: null, avatar_is_custom: false },
-      usernameState: { lock_days: 180 },
+      usernameState: { lock_days: 180, ...usernameState },
       usernameCheck: { suggestions: [], ...usernameCheck },
       uploadAvatar: vi.fn(),
       deleteCustomAvatar: vi.fn(),
       checkUsername: vi.fn(),
     },
-  }).find('.pt-settings-uname-flag')
+  })
+const flagFor = usernameCheck => tabWith(usernameCheck).find('.pt-settings-uname-flag')
 
 describe('SettingsTabIdentity.vue, username flag', () => {
   it.each([
@@ -67,5 +68,43 @@ describe('SettingsTabIdentity.vue, username flag', () => {
   it('shows nothing for no verdict or a failed check', () => {
     expect(flagFor({ reason: null }).exists()).toBe(false)
     expect(flagFor({ reason: 'error' }).exists()).toBe(false)
+  })
+})
+
+describe('SettingsTabIdentity.vue, a username that is the sign-in name', () => {
+  const EXPOSED = { reason: 'free', exposesSignInName: true }
+  /** What a screen reader says with the field, and out loud as soon as it changes. */
+  const spoken = wrapper => {
+    const ids = wrapper.get('#pt-set-username').attributes('aria-describedby').split(' ')
+    const parts = ids.map(id => wrapper.get(`[id="${id}"]`))
+    return {
+      withField: parts.map(part => part.text()).join(' '),
+      atOnce: parts.filter(part => part.attributes('aria-live') === 'polite').map(p => p.text()),
+    }
+  }
+
+  it('warns under the field, in a place read out as soon as it fills', () => {
+    const key = 'portal.settings.identity.usernameSignInName'
+    expect(spoken(tabWith(EXPOSED)).atOnce).toEqual([key])
+    expect(spoken(tabWith(EXPOSED)).withField).toContain(key)
+    expect(spoken(tabWith({ reason: 'free', exposesSignInName: false })).atOnce).toEqual([''])
+  })
+
+  it('is brought to the screen while the name is typed, never when the page opens', async () => {
+    const scrollIntoView = (Element.prototype.scrollIntoView = vi.fn())
+    const wrapper = tabWith({ reason: null })
+    document.body.append(wrapper.element)
+    await wrapper.setProps({ usernameCheck: { suggestions: [], ...EXPOSED } })
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    wrapper.get('#pt-set-username').element.focus()
+    await wrapper.setProps({ usernameCheck: { suggestions: [], reason: null } })
+    await wrapper.setProps({ usernameCheck: { suggestions: [], ...EXPOSED } })
+    expect(scrollIntoView).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('says nothing on a name nobody can change yet', () => {
+    expect(spoken(tabWith(EXPOSED, { locked: true })).atOnce).toEqual([''])
   })
 })

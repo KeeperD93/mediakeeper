@@ -1,18 +1,13 @@
-"""Static description of a playback, read once from an Emby session."""
-
-
-def _stream(media_streams: list, kind: str) -> dict:
-    return next((ms for ms in media_streams if ms.get("Type") == kind), {})
-
-
-def _resolution(height: int) -> str | None:
-    if height >= 2100:
-        return "4K"
-    if height >= 1000:
-        return "1080p"
-    if height >= 700:
-        return "720p"
-    return "SD" if height > 0 else None
+"""Description of a playback, read from an Emby session: once, but for the tracks in use."""
+from services.emby.streams import (
+    codec_of,
+    language_heard,
+    language_of_track,
+    playing_audio,
+    playing_subtitle,
+    resolution_of,
+    tracks_of,
+)
 
 
 def play_method(session: dict) -> str:
@@ -31,16 +26,19 @@ def genres(now_playing: dict) -> str | None:
     return ",".join(g for g in names if g) or None
 
 
+def tracks_in_use(session: dict) -> dict:
+    """What is heard and read right now, which the player may change along the way."""
+    return {
+        "audio_codec": codec_of(playing_audio(session)),
+        "audio_language": language_heard(session),
+        "subtitle_language": language_of_track(playing_subtitle(session)),
+    }
+
+
 def session_metadata(session: dict) -> dict:
     """Columns of a new ``PlaybackSession`` that describe what is played and how."""
     now_playing = session.get("NowPlayingItem") or {}
-    media_streams = now_playing.get("MediaStreams", [])
-    video = _stream(media_streams, "Video")
-    audio = _stream(media_streams, "Audio")
-    subtitle = next(
-        (ms for ms in media_streams if ms.get("Type") == "Subtitle" and ms.get("IsExternal", False) is False),
-        None,
-    ) or next((ms for ms in media_streams if ms.get("Type") == "Subtitle"), None)
+    video = next(iter(tracks_of(now_playing, "Video")), {})
     return {
         "user_name": session.get("UserName", ""),
         "item_name": now_playing.get("Name", ""),
@@ -54,14 +52,10 @@ def session_metadata(session: dict) -> dict:
         "ip_address": session.get("RemoteEndPoint", ""),
         "play_method": play_method(session),
         "container": now_playing.get("Container", ""),
-        "video_codec": video.get("Codec", "").upper() or None,
-        "audio_codec": audio.get("Codec", "").upper() or None,
-        "resolution": _resolution(video.get("Height", 0)),
+        "video_codec": codec_of(video),
+        "resolution": resolution_of(video),
         "bitrate": now_playing.get("Bitrate") or video.get("BitRate"),
-        "audio_language": audio.get("Language") or audio.get("DisplayLanguage") or None,
-        "subtitle_language": (
-            subtitle.get("Language") or subtitle.get("DisplayLanguage") if subtitle else None
-        ),
         "genres": genres(now_playing),
         "duration_ticks": now_playing.get("RunTimeTicks", 0),
+        **tracks_in_use(session),
     }

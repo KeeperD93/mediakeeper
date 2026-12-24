@@ -3,9 +3,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.user import User
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
@@ -19,7 +20,7 @@ async def test_non_admin_token_cannot_access_backoffice(client, db_session):
     ))
     await db_session.commit()
 
-    token = create_access_token({"sub": "viewer", "scope": "admin"})
+    token = session_token("viewer", "admin")
     client.cookies.set("mk_token", token)
     resp = await client.get("/api/auth/me")
     assert resp.status_code == 403
@@ -49,7 +50,7 @@ async def test_protected_route_without_auth(client):
 async def test_emby_image_proxy_accepts_active_admin_cookie(client, admin_user):
     """The image proxy accepts a valid admin cookie backed by an active,
     non-revoked account."""
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", token)
 
     with patch("api.core_routes.proxy_image", new=AsyncMock(return_value=(b"img", "image/jpeg"))):
@@ -63,7 +64,7 @@ async def test_emby_image_proxy_accepts_active_admin_cookie(client, admin_user):
 @pytest.mark.asyncio
 async def test_emby_image_proxy_rejects_query_token_without_cookie(client):
     """JWTs passed in the query string must no longer authenticate image proxies."""
-    token = create_access_token({"sub": "viewer", "scope": "admin"})
+    token = session_token("viewer", "admin")
     resp = await client.get(f"/api/emby/image/14437?token={token}")
     assert resp.status_code == 401
 
@@ -71,7 +72,7 @@ async def test_emby_image_proxy_rejects_query_token_without_cookie(client):
 @pytest.mark.asyncio
 async def test_emby_user_image_missing_returns_204(client, admin_user):
     """Une absence d'avatar Emby ne doit pas polluer le frontend with une 404."""
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", token)
 
     with patch("api.core_routes.proxy_user_image", new=AsyncMock(return_value=None)):
@@ -85,7 +86,7 @@ async def test_emby_user_image_advertises_short_cache(client, admin_user):
     """The avatar response must opt into a short browser cache so a user
     updating their Emby photo sees the new portrait within minutes — not
     pinned by an aggressive ``max-age`` for a week."""
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", token)
 
     with patch(
@@ -102,7 +103,7 @@ async def test_emby_user_image_advertises_short_cache(client, admin_user):
 async def test_emby_image_proxy_rejects_deactivated_account(client, admin_user, db_session):
     """A deactivated admin's still-valid JWT stops loading images at once,
     instead of riding the token to its natural expiry."""
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", token)
     admin_user.is_active = False
     db_session.add(admin_user)
@@ -142,7 +143,7 @@ async def test_emby_image_proxy_rejects_pre_pivot_admin_token(client, admin_user
     proxy — the core revocation case, not only deactivation."""
     from datetime import datetime, timedelta, timezone
 
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", token)
     # Pivot in the (near) future so the just-issued token's iat predates it.
     admin_user.tokens_invalidated_at = datetime.now(timezone.utc) + timedelta(minutes=5)

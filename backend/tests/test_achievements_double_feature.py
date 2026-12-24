@@ -8,6 +8,7 @@ the promise: what must no longer unlock it, and what must still unlock it.
 """
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import select
 
 from core.security import hash_password
@@ -51,9 +52,10 @@ def _make_play(
     item_id: str,
     started_at: datetime,
     ended_at: datetime | None,
+    **fields,
 ) -> None:
-    """Insert one finished (or still running) movie play for that viewer."""
-    db.add(PlaybackSession(
+    """Insert one movie that viewer watched to the end."""
+    db.add(PlaybackSession(**{**dict(
         session_key=f"sess-{item_id}-{int(started_at.timestamp())}",
         user_id=f"emby-{user_name}",
         user_name=user_name,
@@ -64,8 +66,10 @@ def _make_play(
         started_at=started_at,
         last_seen_at=ended_at or started_at,
         ended_at=ended_at,
+        completed_at=ended_at,
         is_active=ended_at is None,
-    ))
+        measured=True,
+    ), **fields}))
 
 
 async def _unlocked(db, user_id: int) -> bool:
@@ -95,6 +99,23 @@ async def test_double_feature_unlocks_on_two_movies_in_a_row(db_session):
 
     await check_all_achievements(db_session, alice.id)
     assert await _unlocked(db_session, alice.id)
+
+
+@pytest.mark.parametrize("which", ["movie-alpha", "movie-beta"])
+@pytest.mark.parametrize("fields", [{"completed_at": None}, {"measured": False}])
+async def test_double_feature_needs_both_movies_watched_to_the_end(db_session, which, fields):
+    """Two minutes of each used to do. What was not measured does not say when it ended."""
+    alice = await _make_viewer(db_session, "alice")
+    await seed_achievements(db_session)
+    for item, start in (("movie-alpha", EVENING), ("movie-beta", EVENING + timedelta(hours=2, minutes=2))):
+        _make_play(
+            db_session, user_name="alice", item_id=item, started_at=start, ended_at=start + timedelta(hours=2),
+            **(fields if item == which else {}),
+        )
+    await db_session.commit()
+
+    await check_all_achievements(db_session, alice.id)
+    assert not await _unlocked(db_session, alice.id)
 
 
 async def test_double_feature_stays_locked_when_the_two_plays_overlap(db_session):

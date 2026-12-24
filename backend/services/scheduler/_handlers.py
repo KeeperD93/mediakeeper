@@ -164,6 +164,12 @@ async def _handler_expire_users(db: AsyncSession) -> None:
     await expire_due_users(db)
 
 
+async def _handler_emby_accounts_check(db: AsyncSession) -> dict:
+    """Sign out the members the media server no longer lets in, blocked or removed there."""
+    from services.portal.emby_access_check import check_emby_accounts
+    return await check_emby_accounts(db)
+
+
 async def _handler_gdpr_purge(db: AsyncSession) -> None:
     """Hard-delete users whose GDPR grace period has lapsed.
 

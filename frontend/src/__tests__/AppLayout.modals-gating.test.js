@@ -29,7 +29,6 @@ const mustChangePassword = ref(false)
 vi.mock('@/composables/useAuth', () => ({
   useAuth: () => ({
     mustChangePassword,
-    startTokenRefresh: vi.fn(),
   }),
 }))
 

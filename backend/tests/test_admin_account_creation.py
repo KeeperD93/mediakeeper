@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import func, select
 
 from constants.security import ACCOUNT_DISABLED
-from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_token
 
 NEW_ADMIN = "second-admin"
 PASSWORD = "Test-Pass-12345"
@@ -34,7 +34,7 @@ def emby_users(monkeypatch):
 
 async def _create(client, admin_user, username: str, **fields) -> dict:
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     resp = await client.post(URL, json={"username": username, "password": PASSWORD, **fields})
     assert resp.status_code == 200, resp.text
@@ -213,7 +213,7 @@ async def test_role_is_not_accepted(client, admin_user, db_session, monkeypatch)
     """The screen only creates administrators: a role sent along is refused."""
     monkeypatch.setenv("MK_ADMIN_USERS", f"admin,{NEW_ADMIN}")
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     resp = await client.post(
         URL, json={"username": NEW_ADMIN, "password": PASSWORD, "role": "viewer"},

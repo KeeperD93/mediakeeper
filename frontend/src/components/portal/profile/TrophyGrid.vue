@@ -4,7 +4,7 @@
       <h4 class="gc-box-title">{{ $t('portal.profile.trophies') }}</h4>
       <span class="gc-trophy-count">
         {{ unlockedCount }}
-        <span>/ {{ displayTrophies.length }}</span>
+        <span>/ {{ totalCount }}</span>
       </span>
     </div>
 
@@ -172,6 +172,7 @@ const { t } = useI18n()
 const props = defineProps({
   displayTrophies: { type: Array, required: true },
   unlockedCount: { type: Number, default: 0 },
+  totalCount: { type: Number, default: 0 },
   nextAchievement: { type: Object, default: null },
   iconMap: { type: Object, required: true },
   targetRows: { type: Number, default: 4 },

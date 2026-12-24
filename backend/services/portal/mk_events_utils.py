@@ -1,6 +1,8 @@
 """Shared helpers for the MediaKeeper Events layer: constants, user label
 resolver, event serializer, scheduling-conflict check."""
 import logging
+from collections import defaultdict
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -32,11 +34,11 @@ MAX_INVITE_RETRIES = 3
 MAX_PARTICIPANTS = 20
 ROOM_OPEN_BEFORE_MIN = 15
 # Hard time-based cutoff so an event that nobody marked ``done`` can't
-# stay "live" forever — the cinema room closes that many hours past
-# ``scheduled_at``, even for marathons. Covers a single movie or a short
-# back-to-back screening; longer events can still be re-opened by an
-# admin via the explicit ``done`` status reset (out of scope here).
-ROOM_CLOSE_AFTER_HOURS = 6
+# stay "live" forever: the cinema room closes that many hours past
+# ``scheduled_at`` for each title on the bill, so a marathon runs to its end.
+ROOM_HOURS_PER_TITLE = 6
+MAX_TITLES = 20
+LONGEST_EVENT = timedelta(hours=ROOM_HOURS_PER_TITLE * MAX_TITLES)
 # Live presence in the cinema room: a viewer is ``online`` when the
 # front-end has heart-beat them within this window; past it the seat
 # avatar disappears from peers' view though the seat stays reserved
@@ -50,22 +52,19 @@ ROOM_CLOSE_AFTER_HOURS = 6
 PRESENCE_WINDOW_SECONDS = 90
 
 
+def _since(moment: datetime, now: datetime | None) -> timedelta:
+    """How long ago it was, negative for a moment to come. Both sides take the same rule:
+    SQLite strips the offset where PostgreSQL keeps it, and callers may pass a naive ``now``."""
+    return assume_utc(now or datetime.now(timezone.utc)) - assume_utc(moment)
+
+
 def is_currently_in_room(
     last_seen_at: datetime | None, now: datetime | None = None,
 ) -> bool:
-    """True when the viewer has heart-beat within the presence window.
-
-    Mirrors ``is_event_terminated`` tzinfo handling so the same payload
-    works against PostgreSQL (tz-aware) and SQLite (the test engine
-    strips ``tzinfo``).
-    """
+    """True when the viewer has heart-beat within the presence window."""
     if last_seen_at is None:
         return False
-    # Both sides take the same rule, so a naive ``now`` (the atomicity tests
-    # patch it) still subtracts against a stamp read on the same clock.
-    reference = assume_utc(now or datetime.now(timezone.utc))
-    stamped = assume_utc(last_seen_at)
-    return (reference - stamped) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
+    return _since(last_seen_at, now) <= timedelta(seconds=PRESENCE_WINDOW_SECONDS)
 
 
 def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
@@ -77,18 +76,15 @@ def is_event_terminated(event: MKEvent, now: datetime | None = None) -> bool:
     - ``status == "cancelled"`` — explicit creator cancellation.
     - ``status == "done"`` — explicit marker (unset in production today,
       but reserved for the future "everyone left" cleanup job).
-    - ``now > scheduled_at + ROOM_CLOSE_AFTER_HOURS`` — soft cutoff so
-      stale events drop out of the live UI without manual housekeeping.
+    - ``now > scheduled_at + ROOM_HOURS_PER_TITLE`` for each title — soft
+      cutoff so stale events drop out of the live UI without housekeeping.
     """
     if event.status in (EventStatus.CANCELLED.value, EventStatus.DONE.value):
         return True
     if not event.scheduled_at:
         return False
-    # Both sides take the same rule: SQLite strips the offset where
-    # PostgreSQL keeps it, and callers may pass a naive ``now``.
-    reference = assume_utc(now or datetime.now(timezone.utc))
-    scheduled = assume_utc(event.scheduled_at)
-    return reference > scheduled + timedelta(hours=ROOM_CLOSE_AFTER_HOURS)
+    titles = len(event.tmdb_ids or []) or 1
+    return _since(event.scheduled_at, now) > timedelta(hours=ROOM_HOURS_PER_TITLE * titles)
 
 
 def closed_reason(event: MKEvent, now: datetime | None = None) -> str | None:
@@ -118,17 +114,20 @@ async def _user_label(
     """
     if user_id is None:
         return None
-    row = (await db.execute(
-        select(
-            UserProfile.display_name,
-            UserProfile.display_name_must_set,
-            UserProfile.role,
-        ).where(UserProfile.user_id == user_id)
-    )).first()
-    display, must_set, _role = row if row else (None, True, None)
-    return public_display_name(
-        display, must_set, user_id, lang or await get_portal_default_language(db),
-    )
+    return (await _user_labels(db, {user_id}, lang or await get_portal_default_language(db)))[user_id]
+
+
+async def _user_labels(db: AsyncSession, user_ids: Collection[int], lang: str) -> dict[int, str]:
+    """The same for several, in one query."""
+    names = {row.user_id: row for row in await db.execute(
+        select(UserProfile.user_id, UserProfile.display_name, UserProfile.display_name_must_set)
+        .where(UserProfile.user_id.in_(user_ids))
+    )} if user_ids else {}
+    return {
+        user_id: public_display_name(row.display_name, row.display_name_must_set, user_id, lang)
+        if (row := names.get(user_id)) else public_display_name(None, True, user_id, lang)
+        for user_id in user_ids
+    }
 
 
 async def is_invitable(db: AsyncSession, user_id: int) -> bool:
@@ -169,8 +168,25 @@ async def _serialize_event(
     never their sign-in name; ``lang`` is the viewer's, the portal
     language when omitted.
     """
+    return (await serialize_events(db, [event], lang))[0]
+
+
+async def serialize_events(
+    db: AsyncSession, events: Sequence[MKEvent], lang: str | None = None,
+) -> list[dict]:
+    """The same for several, in as many queries as for one."""
+    if not events:
+        return []
     lang = lang or await get_portal_default_language(db)
-    inv_rows = (await db.execute(
+    creators = {event.creator_user_id for event in events if event.creator_user_id is not None}
+    labels = await _user_labels(db, creators, lang)
+    guests = await _guests_of(db, [event.id for event in events], lang)
+    return [_as_dict(event, labels.get(event.creator_user_id), guests[event.id]) for event in events]
+
+
+async def _guests_of(db: AsyncSession, event_ids: Sequence[int], lang: str) -> dict[int, list[dict]]:
+    """The invitations of each event, under the public names of the guests."""
+    inv_rows = await db.execute(
         select(
             MKEventInvitation,
             UserProfile.display_name,
@@ -181,9 +197,10 @@ async def _serialize_event(
             UserProfile.level,
         )
         .join(UserProfile, UserProfile.user_id == MKEventInvitation.user_id, isouter=True)
-        .where(MKEventInvitation.event_id == event.id)
-    )).all()
-    invitations = []
+        .where(MKEventInvitation.event_id.in_(event_ids))
+        .order_by(MKEventInvitation.id)
+    )
+    guests = defaultdict(list)
     now = datetime.now(timezone.utc)
     for inv, display, must_set, role, emby_avatar, custom_avatar_path, level in inv_rows:
         # Custom uploads take precedence over the Emby-proxied URL — same
@@ -191,7 +208,7 @@ async def _serialize_event(
         # the name initial when both are missing.
         avatar = avatar_public_url(custom_avatar_path) if custom_avatar_path else emby_avatar
         eff_level = level or 1
-        invitations.append({
+        guests[inv.event_id].append({
             "id": inv.id,
             "user_id": inv.user_id,
             "username": public_display_name(display, must_set, inv.user_id, lang),
@@ -213,9 +230,10 @@ async def _serialize_event(
             "is_currently_in_room": is_currently_in_room(inv.last_seen_at, now),
             "responded_at": inv.responded_at.isoformat() if inv.responded_at else None,
         })
+    return guests
 
-    creator_label = await _user_label(db, event.creator_user_id, lang)
 
+def _as_dict(event: MKEvent, creator_label: str | None, invitations: list[dict]) -> dict:
     accepted_count = sum(1 for i in invitations if i["status"] == InvitationStatus.ACCEPTED.value)
     max_p = int(event.max_participants or 0)
     return {

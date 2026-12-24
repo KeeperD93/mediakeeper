@@ -49,6 +49,7 @@ class UserProfile(Base):
     role            = Column(String(20), server_default="viewer", nullable=False)
     language        = Column(String(10), nullable=True)  # NULL = inherit instance default
     chat_enabled    = Column(Boolean, server_default="true", nullable=False)
+    # Never written: only the personal data export still reads it.
     chat_muted_until = Column(DateTime(timezone=True), nullable=True)
     chat_last_read_message_id = Column(Integer, nullable=True)
     hide_adult      = Column(Boolean, server_default="true", nullable=False)
