@@ -131,7 +131,8 @@ def test_both_rules_are_silent_while_the_list_itself_is_new(key):
 def test_an_episode_watched_before_the_library_is_read_again_says_that_others_may_have_come(key):
     season = a_season(1, 2, 3)
     came_since = held_episode(4)
-    for watched, counts in ((NOW - 40 * MINUTE, 0), (NOW - 3 * HOUR, 1)):  # Gone for long, it holds nothing back.
+    # The library was read an hour ago. One that is gone for long holds nothing back.
+    for watched, counts in ((NOW - 40 * MINUTE, 0), (NOW - 1.5 * HOUR, 0), (NOW - 3 * HOUR, 1)):
         assert _count(key, season, [*_in_a_row(season), seen(came_since, watched)]) == counts
     special = held_episode(4, season=0)
     assert _count(key, season, [*_in_a_row(season), seen(special, NOW - 40 * MINUTE)]) == 1

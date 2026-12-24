@@ -74,7 +74,7 @@ def _watched_before_listed(player: Player, listed: set[Work]) -> list[Work]:
     readings = [library.listed_at for library in player.inventory.libraries if library.may_hold_series and library.listed_at]
     return [
         work for work, plays in player.proofs.seen.items()
-        if work not in listed and readings and any(play.completed_at > min(readings) for play in plays)
+        if work not in listed and readings and any(play.completed_at >= min(readings) for play in plays)
     ]
 
 
