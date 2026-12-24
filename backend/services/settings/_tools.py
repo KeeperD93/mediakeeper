@@ -19,14 +19,18 @@ async def get_tools_config(
     db: AsyncSession,
     *,
     mask_secrets: bool = False,
+    with_server_id: bool = False,
 ) -> dict:
     """
     Return the full config of every tool:
     {
-      "emby": { "enabled": True, "url": "...", "api_key": "...", "server_id": "..." },
+      "emby": { "enabled": True, "url": "...", "api_key": "..." },
       "plex": { "enabled": False, ... },
       ...
     }
+
+    ``with_server_id`` adds Emby's ``server_id``, which Emby itself may be asked
+    for: whoever only needs its address must not wait for it here, the database held.
     """
     # Tool config needs plaintext: it surfaces editable secret values to the
     # admin UI and uses url/api_key to query Emby. get_all_settings is
@@ -60,7 +64,7 @@ async def get_tools_config(
         # on the portal. Uses the raw url/api_key in this scope so
         # the /System/Info call still works when ``mask_secrets`` is
         # True for the caller.
-        if tool_key == TOOL_EMBY and tool_config["enabled"]:
+        if with_server_id and tool_key == TOOL_EMBY and tool_config["enabled"]:
             tool_config["server_id"] = await get_emby_server_id({
                 "url":     all_settings.get(f"{tool_key}.url", ""),
                 "api_key": all_settings.get(f"{tool_key}.api_key", ""),

@@ -166,7 +166,7 @@ async def owners_of(db: AsyncSession, name: str) -> list[int]:
     uses = await db.execute(
         select(AccountSignIn.user_id, AccountSignIn.first_seen_at)
         .join(User, User.id == AccountSignIn.user_id)
-        .where(AccountSignIn.name == name, ACTIVE_ACCOUNT)
+        .where(AccountSignIn.name == folded, ACTIVE_ACCOUNT)
     )
     used_it = {
         user_id for user_id, seen_at in uses if not taken_at or assume_utc(seen_at) >= taken_at
