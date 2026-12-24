@@ -15,6 +15,8 @@ from tests._library_inventory_helpers import (
     START,
     MediaServer,
     answering,
+    asks_which_it_is,
+    dealt_anew,
     episode,
     film,
     library,
@@ -49,6 +51,47 @@ async def test_passes_at_the_same_time_count_as_one(db_session, caplog):
     assert {title.missed_readings for title in await titles(db_session, library_id="films")} == {0, 1}
     assert [(await library(db_session, one)).complete_readings for one in server.titles] == [2, 2]
     assert "not refreshed" not in caplog.text
+
+
+async def test_a_pass_takes_away_no_library_another_just_wrote_down(db_session, monkeypatch, caplog):
+    """The late one read what was known before the early one wrote; the early one then looks for its line."""
+    server = MediaServer(series=[episode(1)])
+    at = await read(db_session, server)
+    server.titles = {"series": dealt_anew(episode(2)), "new": [episode(1, series="s2")]}
+    server.names["series"] = "Shows"
+    has_read, has_written, takes_away = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    ask, keep = server.get, _refresh._keep_libraries
+
+    async def in_turn(url, params=None, **more):
+        late = asyncio.current_task().get_name() == "late"
+        if late and params and asks_which_it_is(params):
+            has_read.set()
+            await has_written.wait()
+        elif not late and params is None:
+            await has_read.wait()
+        elif not late and not asks_which_it_is(params):
+            has_written.set()
+            await takes_away.wait()
+        return await ask(url, params=params, **more)
+
+    async def slowly(db, libraries):
+        if asyncio.current_task().get_name() == "late":
+            takes_away.set()
+            await asyncio.sleep(0.5)  # The early one waits for its line, should it be on its way out.
+        await keep(db, libraries)
+    monkeypatch.setattr(server, "get", in_turn)
+    monkeypatch.setattr(_refresh, "_keep_libraries", slowly)
+
+    async def alone():
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as session:
+            await refresh_library_cache(session)
+    with answering(server) as clock:
+        clock.now.return_value = at
+        async with asyncio.timeout(60):
+            await asyncio.gather(*(asyncio.create_task(alone(), name=name) for name in ("early", "late")))
+
+    assert "not refreshed" not in caplog.text
+    assert [(await library(db_session, one)).complete_readings for one in server.titles] == [1, 1]
 
 
 async def test_libraries_named_in_another_order_block_nobody(db_session):
