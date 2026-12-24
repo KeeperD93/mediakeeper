@@ -81,13 +81,13 @@ def _iso(moment: datetime | None) -> str | None:
 
 async def _trophies_before(db: AsyncSession, user_id: int, trophies: list[str]) -> dict[str, dict]:
     """What the writing is about to erase from these trophies."""
-    stmt = select(UserAchievement.achievement_id, UserAchievement.unlocked_at, UserAchievement.progress).where(
-        UserAchievement.user_id == user_id, UserAchievement.achievement_id.in_(trophies),
-    )
+    stmt = select(
+        UserAchievement.achievement_id, UserAchievement.unlocked_at, UserAchievement.progress, UserAchievement.notified,
+    ).where(UserAchievement.user_id == user_id, UserAchievement.achievement_id.in_(trophies))
     if _is_postgres(db):
         stmt = stmt.with_for_update()
     return {
-        row.achievement_id: {"unlocked_at": _iso(row.unlocked_at), "progress": row.progress}
+        row.achievement_id: {"unlocked_at": _iso(row.unlocked_at), "progress": row.progress, "notified": row.notified}
         for row in await db.execute(stmt)
     }
 
@@ -127,7 +127,8 @@ async def _apply_player(
         await db.execute(
             update(UserAchievement)
             .where(UserAchievement.user_id == user_id, UserAchievement.achievement_id == achievement_id)
-            .values(unlocked=False, unlocked_at=None, progress=progress)
+            # Earned again later, it is announced like any other.
+            .values(unlocked=False, unlocked_at=None, notified=False, progress=progress)
             .execution_options(synchronize_session="fetch")
         )
     # What the deletion really took, not what was read before the lock.
@@ -171,6 +172,17 @@ async def _apply_player(
     await db.commit()
     invalidate_cache(user_id)
     return plan
+
+
+async def _journal_run(db: AsyncSession, payload: dict, audit: dict) -> None:
+    """The overall row, once every player is written with their own: should it fail, the admin is
+    told what was done all the same."""
+    try:
+        await record_audit(
+            db, target_user_id=None, action=ACTION_DEBUG_ZONE_CORRECTION, payload=payload, commit=True, **audit,
+        )
+    except Exception:
+        logger.exception("[ZONE_CORRECTION] the overall journal is missing, backup %s", payload["backup"])
 
 
 async def apply_zone_correction(
@@ -220,13 +232,9 @@ async def apply_zone_correction(
             "failed": errors,
             "changed": changed,
         }
-        await record_audit(
-            db, target_user_id=None, action=ACTION_DEBUG_ZONE_CORRECTION,
-            payload={
-                "timezone": ctx.zone_name, "zone_saved_at": summary["zone_saved_at"],
-                "plan": summary["plan"], "backup": backup.path.name, **applied,
-            },
-            commit=True, **audit,
-        )
+        await _journal_run(db, {
+            "timezone": ctx.zone_name, "zone_saved_at": summary["zone_saved_at"],
+            "plan": summary["plan"], "backup": backup.path.name, **applied,
+        }, audit)
         logger.info("[ZONE_CORRECTION] applied: %s, backup %s", applied, backup.path.name)
         return {**summary, "backup": backup.path.name, "applied": applied}

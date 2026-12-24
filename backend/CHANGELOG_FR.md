@@ -138,7 +138,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
 - Outils de debug — « Réinitialiser pour tous » ne reprend que l'XP donnée par le trophée.
 - Outils de debug — un trophée regagné après avoir été verrouillé est bien enregistré.
-- Outils de debug — trophées comptés en UTC : sauvegarde impossible signalée comme incomplète.
+- Outils de debug — trophées comptés en UTC : résultat toujours affiché, sauvegarde impossible signalée, trophée regagné annoncé.
 - Portail — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Portail — Événements : le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Portail — Événements : plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
