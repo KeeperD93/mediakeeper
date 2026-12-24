@@ -71,7 +71,6 @@ utilisateurs.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
 - Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
-- Trophée « La Totale » — caché : personne ne pouvait le gagner ; il reviendra avec sa vraie règle.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
@@ -146,7 +145,7 @@ utilisateurs.
 - Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
-- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime » et « Le Collectionneur Ultime ».
+- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime », « Le Collectionneur Ultime » et « La Totale ».
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.

@@ -104,7 +104,7 @@ on the domain:
 | Module           | Domain                                                          |
 |------------------|-----------------------------------------------------------------|
 | `_viewing.py`    | Films, series and episodes watched, by title, by day or in a row. |
-| `_series.py`     | Whole seasons and whole series, as the libraries hold them.     |
+| `_series.py`     | Whole seasons, series and libraries, as the media server lists them. |
 | `_titles.py`     | Year, language, genres, library and picture of a title.         |
 | `_calendar.py`   | Anything that reads an hour, a day or a weekday.                |
 | `_endurance.py`  | Time watched.                                                   |
@@ -367,8 +367,8 @@ consistent.
 
 ## 8. Placeholders
 
-Some trophies have no rule because the required data is not yet available.
-They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
+A trophy can be declared before the data its rule needs is available. None is
+today. They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
 
 Consequences:
 

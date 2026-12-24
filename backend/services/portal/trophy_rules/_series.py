@@ -1,9 +1,9 @@
-"""Trophies about whole seasons and whole series, as the libraries hold them.
+"""Trophies about whole seasons, whole series and whole libraries, title by title.
 
 A library that is filling up, a disk that is off, a series that goes on: what is held then passes for
 all there is, and a trophy given stays given. A rule that cannot tell answers ``None``.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
 
@@ -11,20 +11,24 @@ from sqlalchemy import Row
 
 from core.datetimes import to_utc
 
-from ._play import FinishedPlay
+from ._play import EPISODE, MOVIE, FinishedPlay
 from ._player import Need, Player, Rule
 from ._progress import Progress
 from ._works import SETTLING, Work
 
 _MIN_EPISODES = 3
 _BINGE_WINDOW = timedelta(hours=24)
+_MIN_FILMS, _MIN_LIBRARY_EPISODES = 100, 1000
 # How much of a work names its series, and its season.
 _SERIES, _SEASON = 2, 3
 
 
 def season_binges(player: Player) -> Progress | None:
     """Seasons held from the first episode on, none missing, and watched whole within a day."""
-    numbered = [title for title in player.inventory.titles if None not in (title.season_number, title.episode_number)]
+    numbered = [
+        title for title in player.inventory.titles
+        if title.item_type == EPISODE and None not in (title.season_number, title.episode_number)
+    ]
     return _count(player, (
         _is_unbroken(season) and _within_a_day([player.proofs.seen[work] for work in works])
         for works, season in _watched_whole(player, numbered, _SEASON)
@@ -55,7 +59,7 @@ def _watched_whole(player: Player, titles: Iterable[Row], part: int) -> Iterator
     works, seen = player.proofs.works, player.proofs.seen
     groups: dict[Work, list[tuple[Work, Row]]] = defaultdict(list)
     for title in titles:
-        if work := works.of(title):
+        if title.item_type == EPISODE and (work := works.of(title)):
             groups[(*works.series_of(title), title.season_number)[:part]].append((work, title))
     listed = {work for held in groups.values() for work, _ in held}
     news = {work[:part] for work in _watched_before_listed(player, listed)}
@@ -105,8 +109,26 @@ def _within_a_day(episodes: list[list[FinishedPlay]]) -> bool:
     )
 
 
+def whole_library(player: Player) -> Progress | None:
+    """A library, every title of it watched. Never nought: another could be, that cannot be judged today."""
+    return Progress((None,)) if any(_is_seen_whole(player, library_id) for library_id in player.inventory.whole) else None
+
+
+def _is_seen_whole(player: Player, library_id: str) -> bool:
+    held = [
+        (title, work) for title in player.inventory.titles
+        if title.library_id == library_id and (work := player.proofs.works.of(title))
+    ]
+    # One gone for less than seven days is asked for, its disk may be off, but makes no library larger.
+    here = Counter(kind for kind, _ in {(title.item_type, work) for title, work in held if not title.missed_readings})
+    return (here[MOVIE] >= _MIN_FILMS or here[EPISODE] >= _MIN_LIBRARY_EPISODES) and all(
+        work in player.proofs.seen for _, work in held
+    )
+
+
 _WITH_INVENTORY = frozenset({Need.PLAYS, Need.INVENTORY})
 RULES = {
     "season_binge": Rule(season_binges, _WITH_INVENTORY),
     "series_completed": Rule(completed_series, _WITH_INVENTORY),
+    "secret_total": Rule(whole_library, _WITH_INVENTORY | {Need.TITLES, Need.WHOLE_LIBRARIES}, title_field="tmdb_id"),
 }

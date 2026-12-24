@@ -49,6 +49,8 @@ END_RULES = {
 }
 # Taken while a play runs: in the morning, or once somebody else has stayed long enough.
 LATER_THAN_A_START = {"secret_allnight", "secret_sync"}
+# Met, or nothing: what it asks for may be out of sight.
+NEVER_NOUGHT = {"secret_total"}
 LIBRARIES = {"lib-1": "movies", "lib-2": "shows"}
 THRESHOLDS = {
     key: sorted({
@@ -109,7 +111,7 @@ def test_one_ordinary_film_gives_next_to_nothing():
         titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
         others=Others([OtherPlay("item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
     )
-    assert {key: value for key, rule in RULES.items() if (value := rule.read(player).value)} == {
+    assert {key: progress.value for key, rule in RULES.items() if (progress := rule.read(player)) and progress.value} == {
         "watch_movies": 1, "audio_languages": 1, "original_languages": 1, "total_watch_hours": 2, "decades_watched": 1, "secret_first_play": 1,
         "secret_dedication": 1,
     }
@@ -125,7 +127,9 @@ def test_every_rule_answers_whatever_was_played(kind):
         plays, libraries=LIBRARIES, inventory=Inventory(has_aged=True), counters=dict.fromkeys(COUNTERS, ()),
         others=Others([OtherPlay("item-1", NOON, end)]),
     )
-    assert all(isinstance(rule.read(player), Progress) for rule in RULES.values())
+    answers = {key: rule.read(player) for key, rule in RULES.items()}
+    assert {key for key, answer in answers.items() if not isinstance(answer, Progress)} == NEVER_NOUGHT
+    assert all(answers[key] is None for key in NEVER_NOUGHT)
 
 
 def _every(gap: timedelta, count: int, **fields) -> list[Play]:
@@ -172,6 +176,9 @@ async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, hi
         if not {Need.PLAYS} <= rule.needs:
             continue
         progress = rule.read(player)
+        if progress is None:
+            assert key in NEVER_NOUGHT
+            continue
         for threshold in THRESHOLDS[key]:
             at = progress.reached(threshold)
             if at is None:
@@ -235,7 +242,8 @@ async def test_dates_change_no_value(db_session, history):
         counted = await load_player(db_session, user_id, RULES)
         dated = await load_player(db_session, user_id, RULES, dated=True)
         for key, rule in RULES.items():
-            assert rule.read(counted).value == rule.read(dated).value, key
+            values = [progress and progress.value for progress in (rule.read(counted), rule.read(dated))]
+            assert values[0] == values[1], key
         for key in COUNTERS:
             moments = dated.counters[key]
             assert len(moments) == len(counted.counters[key]), key
@@ -368,7 +376,7 @@ async def test_the_check_stores_what_the_rules_answer(db_session, history):
         definition["id"] for definition in ACHIEVEMENT_DEFS
         if (key := rule_key(definition["id"], definition["condition_type"]))
         and not RULES[key].at_its_turn and RULES[key].needs
-        and RULES[key].read(player).met(definition["threshold"])
+        and (progress := RULES[key].read(player)) and progress.met(definition["threshold"])
     }
     unlocked = {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, history["bob"])}
     assert direct and direct == {trophy for trophy in unlocked if not trophy.startswith(("veteran", "meta", "collector"))}

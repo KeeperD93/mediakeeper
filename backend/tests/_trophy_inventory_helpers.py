@@ -29,6 +29,15 @@ def held_episode(number: int | None, season: int | None = 1, series: str = "Test
     })
 
 
+def held_film(number: int, **fields) -> LibraryTitle:
+    """One with a number of its own, in the library « films »."""
+    return held_episode(None, **{
+        "library_id": "films", "item_id": f"film-{number}", "item_type": "Movie", "name": f"Test Movie {number}",
+        "series_id": None, "series_key": None, "season_number": None, "runtime_ticks": (6000 + 7 * number) * SECOND,
+        "tmdb_id": 9000 + number, "released_at": None, **fields,
+    })
+
+
 def a_season(*numbers: int, **fields) -> list[LibraryTitle]:
     return [held_episode(number, **fields) for number in numbers]
 
@@ -46,7 +55,8 @@ def seen(title: LibraryTitle, start: datetime = NOW - 30 * DAY, *, lasts: timede
 def a_library(lib_id: str = "shows", kind: str | None = "tvshows", **fields) -> Library:
     """Read an hour ago, and every hour of the week before."""
     return Library(**{
-        "lib_id": lib_id, "collection_type": kind, "listed_at": NOW - HOUR, "complete_readings": SETTLED_READINGS, **fields,
+        "lib_id": lib_id, "collection_type": kind, "listed_at": NOW - HOUR, "complete_readings": SETTLED_READINGS,
+        "quiet_readings": SETTLED_READINGS, **fields,
     })
 
 

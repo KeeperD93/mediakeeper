@@ -15,6 +15,8 @@ from sqlalchemy import Row
 from constants.libraries import SETTLED_READINGS
 from services.title_evidence import Clues, compare_series
 
+from ._play import EPISODE
+
 type Work = tuple[Hashable, ...]
 type Series = tuple[str, Hashable]
 
@@ -24,6 +26,8 @@ SETTLING = timedelta(days=14)
 _BY_NUMBER, _BY_NAME = "number", "name"
 _STALE_AFTER = timedelta(hours=24)
 _FILMS_ONLY = "movies"
+# In a row, that brought no title.
+_QUIET_READINGS = 6
 
 
 class Library(NamedTuple):
@@ -33,6 +37,7 @@ class Library(NamedTuple):
     collection_type: str | None
     listed_at: datetime | None
     complete_readings: int | None
+    quiet_readings: int
 
     @property
     def may_hold_series(self) -> bool:
@@ -48,14 +53,20 @@ class Library(NamedTuple):
         then on would look fresh until that day."""
         return self.listed_at is not None and abs(now - self.listed_at) < _STALE_AFTER
 
+    def is_all_there(self, now: datetime) -> bool:
+        """And it is not filling up: some titles come an hour or two after the others."""
+        return self.is_settled and self.is_fresh(now) and self.quiet_readings >= _QUIET_READINGS
+
 
 @dataclass(frozen=True)
 class Inventory:
     """The part of the libraries one player can be judged on."""
 
     libraries: Sequence[Library] = ()
-    # Every episode of the series they watched: rows of ``LibraryTitle``.
+    # Every episode of the series they watched, and all that the libraries in ``whole`` hold: rows of
+    # ``LibraryTitle``.
     titles: Sequence[Row] = ()
+    whole: Collection[str] = frozenset()
     # Whether the oldest title was listed long enough ago: the first reading dates all it finds.
     has_aged: bool = False
     # What the title index says of the series, by id: its TMDB number and its name.
@@ -76,7 +87,8 @@ class Works:
         names: dict[int, set[str]] = defaultdict(set)
         numbered: dict[str, dict[tuple, Row]] = defaultdict(dict)
         alone: dict[tuple[str, str], list[Row]] = defaultdict(list)
-        for title in titles:
+        episodes = [title for title in titles if title.item_type == EPISODE]
+        for title in episodes:
             if title.tmdb_id:
                 names[title.tmdb_id].add(title.series_key)
             if title.series_key and title.tmdb_id:
@@ -88,7 +100,7 @@ class Works:
         # A number under two names: a series renamed, or one that was taken for another. Only the index
         # tells, once it has read that series again under the name it bears today.
         self._misnumbered = {
-            title.series_id for title in titles
+            title.series_id for title in episodes
             if title.tmdb_id and len(names[title.tmdb_id]) > 1 and not title.missed_readings
             and index.get(title.series_id) != (title.tmdb_id, title.series_key)
         }
@@ -129,6 +141,8 @@ class Works:
 
     def of(self, title: Row) -> Work | None:
         """``None`` for a special, that nothing asks for."""
+        if title.item_type != EPISODE:
+            return ("film", title.tmdb_id) if title.tmdb_id else ("title", title.id)
         if title.season_number == 0:
             return None
         if None in (title.season_number, title.episode_number):

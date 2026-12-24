@@ -1,5 +1,6 @@
-"""Reads what the libraries hold of the series one player watched."""
+"""Reads what the libraries hold of the series one player watched, and the libraries they may have seen whole."""
 from collections.abc import Collection, Sequence
+from dataclasses import replace
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, Row, exists, or_, select
@@ -24,25 +25,53 @@ _TITLE_COLUMNS = (
     LibraryTitle.last_episode_number, LibraryTitle.runtime_ticks, LibraryTitle.tmdb_id,
     LibraryTitle.released_at, LibraryTitle.arrived_at, LibraryTitle.missed_readings,
 )
+# One title in so many, wherever it stands in a library: one never watched tells that the library was
+# not seen whole, without reading the rest of it.
+_ONE_IN = 101
 
 
-async def load_inventory(db: AsyncSession, player: Player, excluded: list[dict]) -> Inventory:
+async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict], *, whole_libraries: bool) -> Player:
     """What the admin left out of the statistics is not asked for: its plays are not counted either."""
     libraries = [
-        Library(row.lib_id, row.collection_type, to_utc(row.listed_at), row.complete_readings)
+        Library(row.lib_id, row.collection_type, to_utc(row.listed_at), row.complete_readings, row.quiet_readings)
         for row in await db.execute(select(
-            LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.listed_at, LibraryCache.complete_readings,
+            LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.listed_at,
+            LibraryCache.complete_readings, LibraryCache.quiet_readings,
         ))
         if row.collection_type in LISTED_COLLECTION_TYPES
     ]
-    titles = await _series_watched(db, player, title_filters(LibraryTitle.name, excluded))
-    return Inventory(
+    kept = title_filters(LibraryTitle.name, excluded)
+    titles = await _series_watched(db, player, kept)
+    player = replace(player, inventory=Inventory(
         libraries=libraries,
         titles=titles,
         has_aged=bool(await db.scalar(select(exists().where(LibraryTitle.arrived_at <= player.now - SETTLING)))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
         awaited=await _awaited(db, {title.tmdb_id for title in titles}, player.now - SETTLING),
-    )
+    ))
+    judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
+    return await _with_libraries(db, player, judged, kept) if judged else player
+
+
+async def _with_libraries(
+    db: AsyncSession, player: Player, library_ids: set[str], kept: list[ColumnElement[bool]],
+) -> Player:
+    """With every title of those they may have seen whole."""
+    async def reading(ids: set[str], *some: ColumnElement[bool]) -> Player:
+        """The same player, these titles added."""
+        rows = (await db.execute(select(*_TITLE_COLUMNS).where(LibraryTitle.library_id.in_(ids), *some, *kept))).all()
+        titles = {title.id: title for title in (*player.inventory.titles, *rows)}
+        return replace(player, inventory=replace(player.inventory, titles=list(titles.values())))
+
+    sampled = await reading(library_ids, LibraryTitle.id % _ONE_IN == 0)
+    works, seen = sampled.proofs.works, sampled.proofs.seen
+    whole = library_ids - {
+        title.library_id for title in sampled.inventory.titles if (work := works.of(title)) and work not in seen
+    }
+    if not whole:
+        return player
+    player = await reading(whole)
+    return replace(player, inventory=replace(player.inventory, whole=whole))
 
 
 async def _series_watched(db: AsyncSession, player: Player, kept: list[ColumnElement[bool]]) -> Sequence[Row]:

@@ -69,7 +69,6 @@ This section intentionally has no date so it is not shown to users.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.
 - "Genre Master" trophy — a hundred different titles of one genre: watching the same one again no longer counts.
-- "The Whole Thing" trophy — hidden: nobody could earn it; it will be back with its real rule.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 - Sign-out — closes the session of this device; your other devices stay signed in.
 - Settings — Account: the page says that a password changed in Emby signs out no device.
@@ -144,7 +143,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — its animations stop while a window is open over it.
 - Trailers — several playing at the same time no longer block the portal.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
-- Secret trophies — a problem that affected earning them has been fixed: "Trick or Treat", "Christmas Spirit", "Valentine", "Easter", "Friday the 13th", "Happy New Year", "Summer Vibes", "Early Bird", "Night Owl", "Insomniac", "The Gourmet", "Sunday Funday", "Faithful", "The Nostalgic", "The Latecomer", "The Classic", "The Purist", "The Bilingual", "4K Addict", "Pilot", "The Butterfly", "The Zapper", "The Indecisive", "Double Feature", "Triple Feature", "The Ghost", "The Loner", "In Sync", "The King", "No Life", "Background Noise", "Ultimate All-Nighter", "Ultimate Marathoner" and "The Ultimate Collector".
+- Secret trophies — a problem that affected earning them has been fixed: "Trick or Treat", "Christmas Spirit", "Valentine", "Easter", "Friday the 13th", "Happy New Year", "Summer Vibes", "Early Bird", "Night Owl", "Insomniac", "The Gourmet", "Sunday Funday", "Faithful", "The Nostalgic", "The Latecomer", "The Classic", "The Purist", "The Bilingual", "4K Addict", "Pilot", "The Butterfly", "The Zapper", "The Indecisive", "Double Feature", "Triple Feature", "The Ghost", "The Loner", "In Sync", "The King", "No Life", "Background Noise", "Ultimate All-Nighter", "Ultimate Marathoner", "The Ultimate Collector" and "The Whole Thing".
 - "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.

@@ -4,30 +4,32 @@ A play keeps the id and the names its title had then. The title may have been re
 renamed since, and its id given to another: an id alone proves nothing, two clues that agree do.
 """
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from functools import cached_property
 
 from sqlalchemy import Row
 
 from services.title_evidence import (
     Clues,
+    plain,
     same_episode,
     same_runtime,
     same_title,
 )
 
-from ._play import EPISODE, FinishedPlay, plain_name
+from ._play import EPISODE, MOVIE, FinishedPlay, Title, plain_name
 from ._works import Inventory, Work, Works, clues_of
 
 
 class Proofs:
-    def __init__(self, inventory: Inventory, finished: Iterable[FinishedPlay]) -> None:
-        self._titles = inventory.titles
+    def __init__(self, inventory: Inventory, finished: Iterable[FinishedPlay], known: Mapping[str, Title]) -> None:
+        """``known``: what the title index says of the films played, or said before they left."""
+        self._titles, self._known = inventory.titles, known
         self.works = Works(inventory.titles, inventory.index)
         # The plays that prove each work. No title may stand for it any more, or yet.
         self.seen: dict[Work, list[FinishedPlay]] = defaultdict(list)
         for play in finished:
-            if play.item_type == EPISODE:
+            if play.item_type in (MOVIE, EPISODE):
                 for work in filter(None, set(self._works_of(play))):
                     self.seen[work].append(play)
 
@@ -39,25 +41,48 @@ class Proofs:
         return by_id
 
     @cached_property
+    def _films(self) -> dict[str, list[Row]]:
+        films = defaultdict(list)
+        for title in self._titles:
+            if title.item_type != EPISODE:
+                films[plain(title.name)].append(title)
+        return films
+
+    @cached_property
     def _series(self) -> dict[tuple[str | None, str | None], Row]:
         """An episode of each series, by the id and the name it bears."""
-        return {(title.series_id, title.series_key): title for title in self._titles}
+        return {(title.series_id, title.series_key): title for title in self._titles if title.item_type == EPISODE}
 
     @cached_property
     def _places(self) -> dict[tuple, list[Row]]:
         places = defaultdict(list)
         for title in self._titles:
-            if title.series_key:
+            if title.item_type == EPISODE and title.series_key:
                 places[title.series_key, title.season_number, title.episode_number].append(title)
         return places
 
     def _works_of(self, play: FinishedPlay) -> Iterator[Work | None]:
-        same_id = self._by_id.get(play.item_id, [])
+        same_id = [title for title in self._by_id.get(play.item_id, ()) if title.item_type == play.item_type]
         # Nearly always, nothing moved since: no name is then compared to another.
         if same_id and all(_is_untouched(title, play) for title in same_id):
             yield from map(self.works.of, same_id)
-        else:
+        elif play.item_type == EPISODE:
             yield from self._episode(play, same_id)
+        else:
+            yield from self._film(play, same_id)
+
+    def _film(self, play: FinishedPlay, same_id: list[Row]) -> Iterator[Work | None]:
+        """By two of these: its id, its name and its length to the second."""
+        name, played = plain_name(play.item_name), _clues(play)
+        for title in same_id:
+            if plain(title.name) == name or same_runtime(played, clues_of(title)):
+                yield self.works.of(title)
+        for title in self._films.get(name, ()):
+            if same_runtime(played, clues_of(title)):
+                yield self.works.of(title)
+        known = self._known.get(play.item_id)
+        if known and known.tmdb_id and not known.is_series and plain_name(known.name) == name:
+            yield "film", known.tmdb_id
 
     def _episode(self, play: FinishedPlay, same_id: list[Row]) -> Iterator[Work | None]:
         name, played = plain_name(play.series_name) or None, _clues(play)
@@ -85,6 +110,8 @@ def _clues(play: FinishedPlay) -> Clues:
 
 
 def _is_untouched(title: Row, play: FinishedPlay) -> bool:
+    if title.item_type != EPISODE:  # Without a number, another copy may stand for another work.
+        return title.name == play.item_name and title.tmdb_id is not None
     return (
         (title.name, title.series_id, title.season_number, title.episode_number)
         == (play.item_name, play.series_id, play.season_number, play.episode_number)

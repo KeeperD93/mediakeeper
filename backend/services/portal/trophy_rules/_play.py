@@ -133,6 +133,7 @@ class Title(NamedTuple):
     is_series: bool = False
     # Whether TMDB has answered.
     asked: bool = True
+    tmdb_id: int | None = None
 
 
 def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]:

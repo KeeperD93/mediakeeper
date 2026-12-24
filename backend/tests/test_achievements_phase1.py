@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.achievement import Achievement
-from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements import (
     check_all_achievements,
     get_achievements_for_profile,
@@ -65,25 +64,6 @@ async def test_ten_movie_plays_unlock_movie_buff_bronze(db_session):
     unlocks = await check_all_achievements(db_session, user.id)
 
     assert "movie_buff_1" in {u["achievement_id"] for u in unlocks}
-
-
-@pytest.mark.asyncio
-async def test_placeholder_ids_excluded_from_profile_payload(db_session):
-    user, _ = await make_user_and_profile(db_session)
-    await seed_achievements(db_session)
-
-    payload = await get_achievements_for_profile(db_session, user.id)
-    exposed_ids = {item["id"] for item in payload["items"]}
-
-    # No placeholder leaks into the items list…
-    assert PLACEHOLDER_IDS.isdisjoint(exposed_ids)
-    # …nor into the headline counter.
-    assert payload["total_count"] <= len(payload["items"])
-
-    # The placeholders still live in the catalogue (so legacy unlocks
-    # are preserved) — the runner just ignores them.
-    rows = (await db_session.execute(select(Achievement.id))).scalars().all()
-    assert PLACEHOLDER_IDS.issubset(set(rows))
 
 
 # ── 12. Admin unlock service is idempotent and reversible ──────────────

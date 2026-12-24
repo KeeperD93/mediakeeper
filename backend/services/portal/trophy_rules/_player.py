@@ -150,7 +150,7 @@ class Player:
     @cached_property
     def proofs(self) -> Proofs:
         """Which works of the inventory were watched to the end."""
-        return Proofs(self.inventory, self.finished)
+        return Proofs(self.inventory, self.finished, self.titles)
 
     @cached_property
     def dated(self) -> list[DatedPlay]:
@@ -206,8 +206,10 @@ class Need(Enum):
     PAUSED_DAYS = auto()
     BREAKS = auto()
     LIBRARIES = auto()
-    # The series they watched as the libraries hold them.
+    # The series they watched as the libraries hold them; and each library they may have seen whole,
+    # on top of that.
     INVENTORY = auto()
+    WHOLE_LIBRARIES = auto()
     COUNTERS = auto()
     PODIUMS = auto()
     PROFILE = auto()

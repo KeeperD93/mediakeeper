@@ -1,15 +1,22 @@
 """A hidden trophy must not seal the one that asks for all the others.
 
-``secret_total`` is declared but unimplemented, so it is hidden through
-``PLACEHOLDER_IDS``. Hiding it from the profile was not enough on its own: the
-Ultimate Collector counted every row of the catalogue, placeholders included, so
-it stayed out of reach for everyone while a single trophy could never be earned.
-What is asked for lives in ``achievements_required`` now, and has tests of its own.
+A trophy declared before anything can give it goes in ``PLACEHOLDER_IDS``. Hiding it from the
+profile was not enough on its own: the Ultimate Collector counted every row of the catalogue,
+placeholders included, so it stayed out of reach for everyone while a single trophy could never
+be earned. What is asked for lives in ``achievements_required`` now, and has tests of its own.
 """
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import select
 
+from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
+from services.portal import (
+    achievements,
+    achievements_profile,
+    achievements_required,
+)
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements import (
     check_all_achievements,
@@ -20,17 +27,21 @@ from services.portal.achievements_required import master_thresholds, required_tr
 from tests._portal_profile_helpers import make_portal_user
 
 COLLECTOR = "secret_ultimate_collector"
-# Named, not read from PLACEHOLDER_IDS: a test that takes its expectation from
-# the value under test passes whatever that value is, and proves nothing. The
-# day this trophy leaves the hidden set, these tests must go red and be rewritten.
-HIDDEN = "secret_total"
+# None is hidden today: this one stands for the next that will be, earned by a single play.
+HIDDEN = "secret_4k"
 # An earnable trophy no pass can grant an account with no history, so leaving it
 # locked is the test's doing and not a side effect. Picking whichever row came
 # first would have made the result depend on the order the catalogue was seeded.
 MISSING = "secret_no_life"  # a day of watching within two
 # The mastery whose category holds the hidden trophy, and whose threshold the
 # seed therefore sizes one lower than before.
-MASTERY = "meta_master_profile"
+MASTERY = "meta_master_watching"
+
+
+@pytest.fixture(autouse=True)
+def _hide_one(monkeypatch):
+    for module in (achievements, achievements_profile, achievements_required):
+        monkeypatch.setattr(module, "PLACEHOLDER_IDS", frozenset({HIDDEN}))
 
 
 async def _unlock_everything_but(db, user_id: int, spared: set[str]) -> int:
@@ -65,7 +76,6 @@ async def test_the_collector_unlocks_without_the_hidden_trophy(db_session):
         db_session, alice.id, spared={COLLECTOR, HIDDEN},
     )
     assert granted  # the catalogue is seeded, so the setup proves something
-    assert HIDDEN in PLACEHOLDER_IDS  # the premise this test rests on
 
     await check_all_achievements(db_session, alice.id)
 
@@ -122,24 +132,30 @@ async def test_the_hidden_trophy_is_absent_from_the_profile(db_session):
 
     shown = {item["id"] for item in payload["items"]}
     assert HIDDEN not in shown
-    assert shown.isdisjoint(PLACEHOLDER_IDS)
     assert payload["total_count"] == sum(item["required"] for item in payload["items"]) < len(shown)
+    # Still in the catalogue, for whoever was given it.
+    assert await db_session.get(Achievement, HIDDEN)
+    db_session.add(UserAchievement(user_id=alice.id, achievement_id=HIDDEN, progress=1, unlocked=True))
+    await db_session.commit()
+    assert HIDDEN in {item["id"] for item in (await get_achievements_for_profile(db_session, alice.id))["items"]}
 
 
-def test_placeholder_set_no_longer_seals_python_algo_family():
-    for ach_id in ("secret_allnight", "secret_no_life", "secret_king"):
-        assert ach_id not in PLACEHOLDER_IDS
+@pytest.mark.asyncio
+async def test_no_check_gives_the_hidden_trophy(db_session):
+    alice, _ = await make_portal_user(db_session, username="Alice")
+    await seed_achievements(db_session)
+    now = datetime.now(UTC)
+    db_session.add(PlaybackSession(
+        session_key="play-1", user_id="emby-alice", user_name="Alice", item_id="item-1", item_name="Test Movie",
+        item_type="Movie", resolution="4K", started_at=now, last_seen_at=now, ended_at=now, completed_at=now, is_active=False,
+    ))
+    await db_session.commit()
+
+    unlocked = {unlock["achievement_id"] for unlock in await check_all_achievements(db_session, alice.id)}
+
+    assert "secret_first_play" in unlocked and HIDDEN not in unlocked
 
 
-def test_placeholder_set_no_longer_seals_overlap_family():
-    for ach_id in ("secret_lonely", "secret_sync"):
-        assert ach_id not in PLACEHOLDER_IDS
-
-
-def test_placeholder_set_no_longer_seals_emby_meta_family():
-    for ach_id in ("secret_pilot", "secret_late"):
-        assert ach_id not in PLACEHOLDER_IDS
-
-
-def test_secret_pipi_no_longer_in_placeholder_ids():
-    assert "secret_pipi" not in PLACEHOLDER_IDS
+def test_every_trophy_can_be_earned_today():
+    """One with no rule left out of ``PLACEHOLDER_IDS`` stops the start: here, none is in it."""
+    assert not PLACEHOLDER_IDS
