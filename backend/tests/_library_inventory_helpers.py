@@ -33,6 +33,11 @@ def episode(number: int, season: int = 1, series: str = "s1", **more) -> dict:
     }
 
 
+def dealt_anew(*items: dict) -> list[dict]:
+    """The same titles on a media server installed again: each under another id."""
+    return [{**item, "Id": f"new-{item['Id']}"} for item in items]
+
+
 class MediaServer:
     """``titles``: by library id. ``refuses``: whether it answers 503 to a request, given its
     parameters; it can raise, or give the answer, instead."""
@@ -53,7 +58,10 @@ class MediaServer:
         if refusal := self.refuses(params):
             return _answer({}, 503) if refusal is True else refusal
         kinds = params["IncludeItemTypes"].split(",")
-        items = [item for item in self.titles[params["ParentId"]] if item["Type"] in kinds]
+        held = self.titles[params["ParentId"]] if "ParentId" in params else [
+            item for items in self.titles.values() for item in items if item["Id"] in params["Ids"].split(",")
+        ]
+        items = [item for item in held if item["Type"] in kinds]
         start = params.get("StartIndex", 0)
         answer = _answer({"Items": items[start:start + params["Limit"]], "TotalRecordCount": len(items)})
         if params["Limit"]:

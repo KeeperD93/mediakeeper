@@ -15,18 +15,20 @@ from sqlalchemy import Delete, Row, Table, Update, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
-from core.database import insert_into
+from core.database import insert_into, release_connection
 from core.datetimes import assume_utc, to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.title_evidence import Clues, plain, same_episode, same_runtime
 
-from ._listing import EPISODE, Listed, Listing, series_key
+from ._listing import EPISODE, Listed, Listing, MediaServer, series_key
 
 _TITLES = cast(Table, LibraryTitle.__table__)
 _KEY = ("library_id", "item_id")
 _AT_ONCE = 2000
+# Titles that tell a library: their ids stay well under the length of a query a proxy may refuse.
+_TELL_IT = 100
 _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
 # The hourly pass never comes that soon.
@@ -75,6 +77,26 @@ async def start_reading(db: AsyncSession, now: datetime) -> Reading:
     last = assume_utc(await db.scalar(select(func.max(LibraryCache.listed_at))))
     known = await db.execute(select(EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.tmdb_id, EmbyTmdbIndex.title))
     return Reading(now, last, {item_id: (tmdb_id, name) for item_id, tmdb_id, name in known})
+
+
+async def is_still_the_same(db: AsyncSession, server: MediaServer, lib_id: str) -> bool:
+    """Whether a library whose name changed is the one known by that id: installed again, the media server
+    deals its ids anew. Most of the titles known of it are then others, or no more. Without any, nothing
+    says it is the same."""
+    known = (await db.execute(
+        select(_TITLES).where(_TITLES.c.library_id == lib_id, _TITLES.c.missed_readings == 0, _TITLES.c.item_id.is_not(None))
+        .order_by(_TITLES.c.id).limit(_TELL_IT)
+    )).all()
+    await release_connection(db)
+    if not known:
+        return False
+    answer = await server.items(
+        15.0, Ids=",".join(row.item_id for row in known), IncludeItemTypes="Movie,Episode", Fields="RunTimeTicks", Limit=_TELL_IT,
+    )
+    if answer is None:
+        raise RuntimeError("the media server does not say which library bears a new name")
+    held = {str(item.get("Id")): Listed.of(item) for item in answer.get("Items") or []}
+    return 2 * sum(row.item_id in held and _is_still(row, held[row.item_id]) for row in known) > len(known)
 
 
 async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing, reading: Reading) -> None:

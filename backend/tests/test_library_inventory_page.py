@@ -5,15 +5,17 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.playback_stats import PlaybackSession
+from models.playback_stats import LibraryCache, PlaybackSession
 from services.stats_aggregator.libraries import (
     get_libraries_stats,
     refresh_library_cache,
 )
+from services.stats_collector._cache import _item_lib_cache
 from tests._library_inventory_helpers import (
     START,
     MediaServer,
     answering,
+    dealt_anew,
     episode,
     film,
     library,
@@ -112,7 +114,8 @@ async def test_a_library_renamed_keeps_its_plays_on_the_page_while_its_titles_ar
     server.get = watched
     await read(db_session, server)
 
-    assert shown == [("Test Cinema", 3)]
+    # Its former name until the media server says it is the same library, never one without its plays.
+    assert shown == [("films", 3), ("Test Cinema", 3)]
 
 
 async def test_a_play_that_only_has_a_name_two_libraries_bear_follows_neither(db_session):
@@ -162,6 +165,70 @@ async def test_a_play_recorded_under_the_former_name_of_its_library_bears_the_on
     await read(db_session, server, at)
 
     assert await _kept_in(db_session) == {"f1": ("Films HD", "films"), "f2": ("Films", "other")}
+
+
+def _installed_again(server: MediaServer) -> None:
+    """Its libraries were created in the other order: each has the id the other had."""
+    server.titles = {"films": dealt_anew(*server.titles["series"]), "series": dealt_anew(*server.titles["films"])}
+    server.types = {"films": "tvshows", "series": "movies"}
+    server.names = {"films": "Shows", "series": "Cinema"}
+
+
+@pytest.mark.parametrize("id_kept", [True, False])
+async def test_a_library_given_the_id_of_another_takes_none_of_its_plays(db_session, monkeypatch, id_kept):
+    """An id says nothing any more once the media server is installed again; the name a play has is right."""
+    monkeypatch.setitem(_item_lib_cache, "f1", ("films", "films"))
+    server = MediaServer(films=[film(1), film(2)], series=[episode(1)])
+    at = await read(db_session, server)
+    await _played(db_session, *((item_id, name, name if id_kept else None) for item_id, name in (("f1", "films"), ("s1-1-1", "series"))))
+
+    _installed_again(server)
+    await read(db_session, server, at, times=2)
+
+    assert await _kept_in(db_session) == {"f1": ("films", None), "s1-1-1": ("series", None)}
+    assert (await library(db_session, "films")).complete_readings == 2  # Judged as the new one it is.
+    assert not _item_lib_cache  # The collector asks again where a title is.
+
+
+async def test_a_library_whose_titles_were_never_listed_is_not_known_by_its_id(db_session):
+    """The media server is installed again on the day of the update."""
+    db_session.add(LibraryCache(lib_id="films", name="Films", collection_type="movies"))
+    await _played(db_session, ("f1", "Films", "films"), ("old", "Films", None))
+    server = MediaServer(films=[film(1)], series=[episode(1)])
+
+    _installed_again(server)
+    await read(db_session, server)
+
+    assert await _kept_in(db_session) == {"f1": ("Films", None), "old": ("Films", None)}
+
+
+async def test_a_library_renamed_is_known_by_most_of_its_titles(db_session):
+    server = MediaServer(films=[film(1), film(2), film(3)])
+    at = await read(db_session, server)
+    await _played(db_session, ("f1", "films", "films"))
+
+    server.titles["films"] = [film(2), film(3), film(4)]
+    server.names["films"] = "Cinema"
+    await read(db_session, server, at)
+
+    assert await _kept_in(db_session) == {"f1": ("Cinema", "films")}
+
+
+async def test_a_new_name_waits_until_the_media_server_says_which_library_bears_it(db_session):
+    server = MediaServer(films=[film(1)], series=[episode(1)])
+    at = await read(db_session, server)
+    await _played(db_session, ("f1", "films", "films"))
+
+    _installed_again(server)
+    server.refuses = lambda params: "Ids" in params
+    at = await read(db_session, server, at)
+    assert (await library(db_session, "films")).name == "films"
+    assert await _kept_in(db_session) == {"f1": ("films", "films")}
+
+    server.refuses = lambda params: False
+    await read(db_session, server, at)
+    assert (await library(db_session, "films")).name == "Shows"
+    assert await _kept_in(db_session) == {"f1": ("films", None)}
 
 
 async def test_the_libraries_are_read_before_any_play_is_asked_about(db_session, caplog):

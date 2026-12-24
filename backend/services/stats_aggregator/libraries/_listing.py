@@ -54,7 +54,7 @@ class MediaServer:
             problem = type(error).__name__
         logger.warning(
             "[LIBRARIES] %s of library %s from %s: %s",
-            params["IncludeItemTypes"], params["ParentId"], params.get("StartIndex", 0), problem,
+            params["IncludeItemTypes"], params.get("ParentId", "unknown"), params.get("StartIndex", 0), problem,
         )
         return None
 

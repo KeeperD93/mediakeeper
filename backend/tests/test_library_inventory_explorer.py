@@ -13,6 +13,7 @@ from tests._library_inventory_helpers import (
     START,
     MediaServer,
     answering,
+    dealt_anew,
     episode,
     film,
     library,
@@ -32,10 +33,10 @@ async def alice(db_session) -> int:
     return user.id
 
 
-async def _watches(db, item_id: str, library_id: str) -> None:
+async def _watches(db, item_id: str, library_id: str | None, library_name: str = "films") -> None:
     db.add(PlaybackSession(
         session_key=item_id, user_id="emby-alice", user_name="alice", item_id=item_id, item_name="Test title", item_type="Movie",
-        library_id=library_id, library_name=library_id, started_at=START - 2 * HOUR, last_seen_at=START, ended_at=START, completed_at=START,
+        library_id=library_id, library_name=library_name, started_at=START - 2 * HOUR, last_seen_at=START, ended_at=START, completed_at=START,
     ))
     await db.commit()
 
@@ -129,6 +130,22 @@ async def test_a_library_long_empty_is_asked_for_once_its_figures_come_without_i
     await read(db_session, server, START if clock_was_ahead else at)
 
     assert not await _has_been_everywhere(db_session, alice)
+
+
+@pytest.mark.parametrize("id_kept", [True, False])
+async def test_a_film_seen_before_the_media_server_was_installed_again_is_no_episode(db_session, id_kept):
+    """The library of series has the id that of films had. She has seen no episode, there or here."""
+    user, _ = await make_portal_user(db_session, username="alice")
+    server = MediaServer(films=[film(1)], series=[episode(1)])
+    at = await read(db_session, server)
+    await _watches(db_session, "f1", "films" if id_kept else None, "films")
+
+    server.titles = {"films": dealt_anew(episode(1)), "series": dealt_anew(film(1))}
+    server.types, server.names = {"films": "tvshows", "series": "movies"}, {"films": "Shows", "series": "Cinema"}
+    await read(db_session, server, at, times=2)
+    await _watches(db_session, "new-f1", "series", "Cinema")
+
+    assert not await _has_been_everywhere(db_session, user.id)
 
 
 async def test_a_library_that_is_no_more_is_not_asked_for(db_session, alice):

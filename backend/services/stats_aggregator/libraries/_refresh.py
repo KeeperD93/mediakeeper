@@ -2,16 +2,23 @@
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
 from core.database import insert_into, release_connection
 from core.http_client import get_internal_client
-from models.playback_stats import LibraryCache
+from models.playback_stats import LibraryCache, PlaybackSession
 from services.settings import get_active_media_source
+from services.stats_collector._cache import _item_lib_cache
 
-from ._inventory import Reading, forget_titles, list_titles, start_reading
+from ._inventory import (
+    Reading,
+    forget_titles,
+    is_still_the_same,
+    list_titles,
+    start_reading,
+)
 from ._listing import Listing, MediaServer, fetch_counts, fetch_listing
 from ._repair import follow_new_names, repair_library_names
 
@@ -44,6 +51,7 @@ async def refresh_library_cache(db: AsyncSession):
         libraries = {library["ItemId"]: library for library in res.json() if library.get("ItemId")}
         reading = await start_reading(db, datetime.now(UTC))
         if libraries:
+            await _let_go_of_former_libraries(db, server, libraries)
             await _keep_libraries(db, libraries)
         for lib_id in libraries:
             await _refresh_library(db, server, lib_id, reading)
@@ -56,6 +64,20 @@ async def refresh_library_cache(db: AsyncSession):
         # The passes that follow use the same session.
         await db.rollback()
         logger.error("Error refresh_library_cache: %s", e)
+
+
+async def _let_go_of_former_libraries(db: AsyncSession, server: MediaServer, libraries: dict[str, dict]) -> None:
+    """Those whose id is another library's by now. Their plays keep the name they have, and lose an id
+    that would place them in the other."""
+    known = (await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).all()
+    renamed = [row.lib_id for row in known if row.lib_id in libraries and (libraries[row.lib_id].get("Name") or "") != row.name]
+    former = [lib_id for lib_id in renamed if not await is_still_the_same(db, server, lib_id)]
+    if not former:
+        return
+    await db.execute(update(PlaybackSession).where(PlaybackSession.library_id.in_(former)).values(library_id=None))
+    await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.in_(former)))
+    _item_lib_cache.clear()  # Where the collector remembers a title is no more right.
+    logger.info("[LIBRARIES] %s of the renamed libraries are others: their plays keep the name they had", len(former))
 
 
 async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
