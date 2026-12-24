@@ -1,16 +1,13 @@
-"""Trophies through the real check: an empty catalogue, the first tier, the placeholders, the admin tools."""
+"""Trophies through the real check: an empty catalogue, the first tier, the admin tools."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import select
 
 from models.playback_stats import LibraryCache, PlaybackSession
-from models.portal.achievement import Achievement
 from services.portal.achievements import (
     check_all_achievements,
-    get_achievements_for_profile,
     safe_check_all_achievements,
     seed_achievements,
 )

@@ -47,7 +47,7 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
         titles=titles,
         has_aged=bool(await db.scalar(select(exists().where(LibraryTitle.arrived_at <= player.now - SETTLING)))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
-        awaited=await _awaited(db, {title.tmdb_id for title in titles}, player.now - SETTLING),
+        awaited=await _awaited(db, {title.tmdb_id for title in titles if title.tmdb_id}, player.now - SETTLING),
     ))
     judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
     return await _with_libraries(db, player, judged, kept) if judged else player
@@ -101,7 +101,7 @@ async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, 
     return {item_id: (tmdb_id, plain(name) or None) for item_id, tmdb_id, name in rows}
 
 
-async def _awaited(db: AsyncSession, numbers: Collection[int | None], since: datetime) -> set[tuple[int, int]]:
+async def _awaited(db: AsyncSession, numbers: Collection[int], since: datetime) -> set[tuple[int, int]]:
     """From the daily scan of the series: the seasons with an episode the library lacks, to come or out
     after ``since``."""
     day, scan = since.date().isoformat(), await get_scan_results(db)

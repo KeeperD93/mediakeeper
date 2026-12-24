@@ -116,6 +116,14 @@ async def test_a_season_with_an_episode_to_come_does_not_count(db_session, alice
     assert await _count(db_session, alice, at, key) == 1
 
 
+async def test_a_series_the_scan_could_not_number_holds_back_no_other(db_session, alice):
+    at = await read(db_session, MediaServer(series=_show("a")))
+    await as_known_for_long(db_session)
+    await _watches(db_session, _show("a"))
+    scan.set_cache({"series": [{"tmdb_id": None, "seasons": [{"season": 1, "episodes": [{"episode": 5, "air_date": "2040-01-01", "status": "upcoming"}]}]}]})
+    assert await _count(db_session, alice, at) == 1
+
+
 @pytest.mark.parametrize("ahead", [timedelta(), 60 * DAY], ids=["on time", "ahead for one reading"])
 async def test_a_library_the_server_refuses_is_not_judged_whatever_the_clock_said(db_session, alice, ahead):
     """Its second season comes meanwhile: nothing can say so."""

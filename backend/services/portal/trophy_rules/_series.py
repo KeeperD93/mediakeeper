@@ -85,7 +85,8 @@ def _watched_before_listed(player: Player, listed: set[Work]) -> list[Work]:
 def _is_moving(player: Player, title: Row) -> bool:
     """Whether its season has an episode to come, or one that came out or arrived less than two weeks ago."""
     days = (to_utc(title.released_at), to_utc(title.arrived_at))
-    return (title.tmdb_id, title.season_number) in player.inventory.awaited or any(
+    _, number = player.proofs.works.series_of(title)  # A copy may have no number of its own.
+    return (number, title.season_number) in player.inventory.awaited or any(
         day and player.now - day < SETTLING for day in days
     )
 

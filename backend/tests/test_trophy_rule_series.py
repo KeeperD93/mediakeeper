@@ -104,6 +104,16 @@ def test_a_series_still_moving_does_not_count_yet(key):
     assert _count(key, season, plays, awaited={(7, 2), (8, 1)}) == 1
 
 
+def test_an_episode_to_come_holds_back_the_copy_without_a_number():
+    """Its second season is only there: the number that is announced is that of the first."""
+    numbered = a_season(1, 2, 3, tmdb_id=7)
+    copy = [held_episode(n, season, item_id=f"4k-{season}-{n}", series_id="4k", library_id="4k") for season in (1, 2) for n in (1, 2, 3)]
+    plays = [*_in_a_row(numbered), *(seen(title, NOW - 60 * DAY + n * HOUR) for n, title in enumerate(copy[3:]))]
+    assert _count("season_binge", [*numbered, *copy], plays) == 2
+    assert _count("season_binge", [*numbered, *copy], plays, awaited={(7, 2)}) == 1
+    assert _count("series_completed", [*numbered, *copy], plays, awaited={(7, 2)}) == 0
+
+
 @pytest.mark.parametrize("key", ["season_binge", "series_completed"])
 @pytest.mark.parametrize(("libraries", "tells"), [
     ([a_library(complete_readings=167)], False),
