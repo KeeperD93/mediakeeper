@@ -113,7 +113,9 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
             name = said.get("library_name")
             if name:
                 found[name, lib_id].append(item_id)
-            space_out(_TASK, item_id, settled=name in valid_names)
+            # A media server that did not answer said nothing of that title: it is asked again as before.
+            if said["status"] != "error":
+                space_out(_TASK, item_id, settled=name in valid_names)
             counts[said["status"]] += len(plays[item_id])
             if collect_details:
                 details += [{"item_id": item_id, "item_name": item_name, **said} for item_name in plays[item_id]]
@@ -146,13 +148,15 @@ async def _ask_about(
     from services.stats_collector import _fetch_ancestors, _match_library_name
 
     try:
-        ancestors = await _fetch_ancestors(item_id, url, api_key, view_user_id) or []
-        name, lib_id, resolved = _match_library_name(ancestors, library_aliases)
+        ancestors = await _fetch_ancestors(item_id, url, api_key, view_user_id)
+        name, lib_id, resolved = _match_library_name(ancestors or [], library_aliases)
     except Exception:
         logger.warning("Library-name repair failed for item %s", item_id, exc_info=True)
         return {"status": "error"}, None
     if resolved and name:
         return {"status": "migrated", "library_name": name}, lib_id
+    if ancestors is None:
+        return {"status": "error"}, None
     return {
         "status": "unresolved", "fallback": name,
         "ancestors": [{"type": a.get("Type"), "name": a.get("Name")} for a in ancestors],

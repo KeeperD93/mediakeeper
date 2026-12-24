@@ -8,12 +8,15 @@ from ._cache import _cache_lib, _item_lib_cache, _normalize_library_name
 
 logger = logging.getLogger("mediakeeper.stats.collector")
 
+# It restarts, or the proxy in front of it waits for it: that says nothing of the title asked about.
+_AWAY = frozenset({502, 503, 504})
+
 
 async def _fetch_ancestors(
     item_id: str, url: str, api_key: str, user_id: str | None = None
 ) -> list | None:
-    """Raw Emby /Items/{id}/Ancestors list; None on missing args, error, non-200,
-    or a non-list payload.
+    """Raw Emby /Items/{id}/Ancestors list, empty for a title it cannot place; None on
+    missing args, when it does not answer, or on a non-list payload.
 
     ``user_id`` queries the ancestry *as that user*, which exposes the virtual
     CollectionFolder (the real library name) instead of the physical folder slug
@@ -35,6 +38,8 @@ async def _fetch_ancestors(
         if res.status_code == 200:
             data = res.json()
             return data if isinstance(data, list) else None
+        # Not found, or an error of its own on a title it no longer holds.
+        return None if res.status_code in _AWAY else []
     except Exception as e:
         logger.warning("Error _fetch_ancestors(%s): %s", item_id, e)
     return None

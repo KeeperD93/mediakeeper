@@ -157,7 +157,7 @@ async def test_a_title_is_asked_about_once_whatever_its_plays(db_session):
 
     async def ancestors(item_id):
         assert not db_session.in_transaction()  # It can take minutes: nobody else waits for its connection.
-        return IN_MOVIES if item_id == "seen often" else None
+        return IN_MOVIES if item_id == "seen often" else []
     with _asking(ancestors) as asked:
         result = await repair_library_names(db_session, collect_details=True)
 
@@ -174,9 +174,9 @@ async def test_a_title_the_media_server_no_longer_has_is_asked_about_less_and_le
     await db_session.commit()
     hours = []
 
-    async def nothing(_):
-        return None
-    with _asking(nothing) as asked:
+    async def nowhere(_):
+        return []
+    with _asking(nowhere) as asked:
         for hour in range(100):
             monkeypatch.setattr(_waits, "time", SimpleNamespace(monotonic=lambda hour=hour: hour * 3600))
             asked.clear()
@@ -186,6 +186,25 @@ async def test_a_title_the_media_server_no_longer_has_is_asked_about_less_and_le
 
         await repair_library_names(db_session, collect_details=True)
         assert asked == ["gone"]  # Somebody asks for it by hand.
+
+
+@pytest.mark.asyncio
+async def test_a_silent_media_server_makes_no_title_wait(db_session, monkeypatch):
+    """It says nothing of them: they are placed as soon as it is back."""
+    db_session.add(LibraryCache(lib_id="1", name="Movies", collection_type="movies"))
+    db_session.add(_session("k1", "i1", "Sub-folder"))
+    await db_session.commit()
+    back_at = 16
+
+    async def silent(_):
+        return IN_MOVIES if hour == back_at else None
+    with _asking(silent):
+        for hour in range(back_at + 1):
+            monkeypatch.setattr(_waits, "time", SimpleNamespace(monotonic=lambda hour=hour: hour * 3600))
+            result = await repair_library_names(db_session)
+            assert (result["errors"], result["migrated"]) == ((0, 1) if hour == back_at else (1, 0))
+
+    assert await _where(db_session) == {"k1": "Movies"}
 
 
 @pytest.mark.asyncio
