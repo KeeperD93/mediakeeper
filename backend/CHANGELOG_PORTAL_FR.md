@@ -64,6 +64,9 @@ utilisateurs.
 - Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
 - Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
+- Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
+- Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.

@@ -1,0 +1,92 @@
+"""Which works of the libraries a player has watched to the end, and by which plays.
+
+A play keeps the id and the names its title had then. The title may have been replaced, moved or
+renamed since, and its id given to another: an id alone proves nothing, two clues that agree do.
+"""
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from functools import cached_property
+
+from sqlalchemy import Row
+
+from services.title_evidence import (
+    Clues,
+    same_episode,
+    same_runtime,
+    same_title,
+)
+
+from ._play import EPISODE, FinishedPlay, plain_name
+from ._works import Inventory, Work, Works, clues_of
+
+
+class Proofs:
+    def __init__(self, inventory: Inventory, finished: Iterable[FinishedPlay]) -> None:
+        self._titles = inventory.titles
+        self.works = Works(inventory.titles, inventory.index)
+        # The plays that prove each work. No title may stand for it any more, or yet.
+        self.seen: dict[Work, list[FinishedPlay]] = defaultdict(list)
+        for play in finished:
+            if play.item_type == EPISODE:
+                for work in filter(None, set(self._works_of(play))):
+                    self.seen[work].append(play)
+
+    @cached_property
+    def _by_id(self) -> dict[str, list[Row]]:
+        by_id = defaultdict(list)
+        for title in self._titles:
+            by_id[title.item_id].append(title)
+        return by_id
+
+    @cached_property
+    def _series(self) -> dict[tuple[str | None, str | None], Row]:
+        """An episode of each series, by the id and the name it bears."""
+        return {(title.series_id, title.series_key): title for title in self._titles}
+
+    @cached_property
+    def _places(self) -> dict[tuple, list[Row]]:
+        places = defaultdict(list)
+        for title in self._titles:
+            if title.series_key:
+                places[title.series_key, title.season_number, title.episode_number].append(title)
+        return places
+
+    def _works_of(self, play: FinishedPlay) -> Iterator[Work | None]:
+        same_id = self._by_id.get(play.item_id, [])
+        # Nearly always, nothing moved since: no name is then compared to another.
+        if same_id and all(_is_untouched(title, play) for title in same_id):
+            yield from map(self.works.of, same_id)
+        else:
+            yield from self._episode(play, same_id)
+
+    def _episode(self, play: FinishedPlay, same_id: list[Row]) -> Iterator[Work | None]:
+        name, played = plain_name(play.series_name) or None, _clues(play)
+        place = play.season_number, play.episode_number
+        found = False
+        for title in same_id:
+            in_place = (title.season_number, title.episode_number) == place and same_runtime(played, clues_of(title))
+            in_series = (title.series_id, title.series_key) == (play.series_id, name)
+            if in_place or in_series and same_title(played, clues_of(title)):
+                found = True
+                yield self.works.of(title)
+        if not play.season_number or play.episode_number is None:
+            return
+        # Its series is still there: its place in it then says enough, whatever became of the file.
+        if not found and play.series_id and (sibling := self._series.get((play.series_id, name))):
+            yield *self.works.series_of(sibling), *place
+        # Made again, a series has another id: its episodes tell it from any other of that name.
+        for title in self._places.get((name, *place), ()) if name else ():
+            if same_episode(played, clues_of(title)):
+                yield self.works.of(title)
+
+
+def _clues(play: FinishedPlay) -> Clues:
+    return Clues.of([play.item_name], [play.length_ticks])
+
+
+def _is_untouched(title: Row, play: FinishedPlay) -> bool:
+    return (
+        (title.name, title.series_id, title.season_number, title.episode_number)
+        == (play.item_name, play.series_id, play.season_number, play.episode_number)
+        and title.series_key == (plain_name(play.series_name) or None)
+    )

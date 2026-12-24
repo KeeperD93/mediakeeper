@@ -1,0 +1,136 @@
+"""What the libraries hold, title by title, and which of these titles are one work.
+
+A work has several of them: a copy in each library, a file replaced, the same series on a media
+server installed again. When nothing says whether two are one, they stay two: whoever has seen the
+first is still asked for the second.
+"""
+from collections import defaultdict
+from collections.abc import Collection, Hashable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import NamedTuple
+
+from sqlalchemy import Row
+
+from constants.libraries import SETTLED_READINGS
+from services.title_evidence import Clues, compare_series
+
+type Work = tuple[Hashable, ...]
+type Series = tuple[str, Hashable]
+
+# How long a series has to stay as it is before a season, or the whole of it, is judged: an episode
+# that has just come out, or just arrived, says that others may follow.
+SETTLING = timedelta(days=14)
+_BY_NUMBER, _BY_NAME = "number", "name"
+_STALE_AFTER = timedelta(hours=24)
+_FILMS_ONLY = "movies"
+
+
+class Library(NamedTuple):
+    """A library of films, of series or of both, and how well it is known (``LibraryCache``)."""
+
+    lib_id: str
+    collection_type: str | None
+    listed_at: datetime | None
+    complete_readings: int | None
+
+    @property
+    def may_hold_series(self) -> bool:
+        return self.collection_type != _FILMS_ONLY
+
+    @property
+    def is_settled(self) -> bool:
+        """Read in full often enough for nothing to be missing from it, a disk or a folder."""
+        return (self.complete_readings or 0) >= SETTLED_READINGS
+
+    def is_fresh(self, now: datetime) -> bool:
+        """Either way round: read once under a clock ahead, a library the media server refuses from
+        then on would look fresh until that day."""
+        return self.listed_at is not None and abs(now - self.listed_at) < _STALE_AFTER
+
+
+@dataclass(frozen=True)
+class Inventory:
+    """The part of the libraries one player can be judged on."""
+
+    libraries: Sequence[Library] = ()
+    # Every episode of the series they watched: rows of ``LibraryTitle``.
+    titles: Sequence[Row] = ()
+    # Whether the oldest title was listed long enough ago: the first reading dates all it finds.
+    has_aged: bool = False
+    # What the title index says of the series, by id: its TMDB number and its name.
+    index: Mapping[str, tuple[int, str | None]] = field(default_factory=dict)
+    # ``(TMDB number, season)`` of those an episode is announced for, or just came out of.
+    awaited: Collection[tuple[int, int]] = frozenset()
+
+
+def clues_of(title: Row) -> Clues:
+    return Clues.of([title.name], [title.runtime_ticks])
+
+
+class Works:
+    """Tells which work a title is. Nowhere else is it decided that two of them are one."""
+
+    def __init__(self, titles: Sequence[Row], index: Mapping[str, tuple[int, str | None]]) -> None:
+        self._numbers: dict[str, set[int]] = defaultdict(set)
+        names: dict[int, set[str]] = defaultdict(set)
+        numbered: dict[str, dict[tuple, Row]] = defaultdict(dict)
+        alone: dict[tuple[str, str], list[Row]] = defaultdict(list)
+        for title in titles:
+            if title.tmdb_id:
+                names[title.tmdb_id].add(title.series_key)
+            if title.series_key and title.tmdb_id:
+                self._numbers[title.series_key].add(title.tmdb_id)
+                numbered[title.series_key][title.season_number, title.episode_number] = title
+            elif title.series_key:
+                alone[title.series_key, title.series_id].append(title)
+
+        # A number under two names: a series renamed, or one that was taken for another. Only the index
+        # tells, once it has read that series again under the name it bears today.
+        self._misnumbered = {
+            title.series_id for title in titles
+            if title.tmdb_id and len(names[title.tmdb_id]) > 1 and not title.missed_readings
+            and index.get(title.series_id) != (title.tmdb_id, title.series_key)
+        }
+        # Without a number, next to a series of the same name that has one: its episodes say if it is that one.
+        same = {
+            (name, series_id): self._is_numbered(series_id, own, numbered[name])
+            for (name, series_id), own in alone.items() if len(self._numbers.get(name, ())) == 1
+        }
+        self._numbered = {series for series, answer in same.items() if answer}
+        self._untold = {name for (name, _), answer in same.items() if answer is None}
+        self._told_apart = {name for (name, _), answer in same.items() if answer is False} - self._untold
+        self._untold_numbers = {number for name in self._untold for number in self._numbers[name]}
+
+    @staticmethod
+    def _is_numbered(series_id: str, own: Sequence[Row], numbered: Mapping[tuple, Row]) -> bool | None:
+        if any(title.series_id == series_id for title in numbered.values()):
+            return True
+        return compare_series([
+            (clues_of(there), clues_of(title)) for title in own
+            if (there := numbered.get((title.season_number, title.episode_number)))
+        ]).same
+
+    def series_of(self, title: Row) -> Series:
+        name, series_id = title.series_key, title.series_id
+        if series_id not in self._misnumbered:
+            if title.tmdb_id:
+                return _BY_NUMBER, title.tmdb_id
+            if (name, series_id) in self._numbered:
+                return _BY_NUMBER, next(iter(self._numbers[name]))
+        return (_BY_NAME, name) if name else ("id", series_id or title.id)
+
+    def is_certain(self, series: Series) -> bool:
+        """Whether nothing listed apart from it could be some more of it."""
+        kind, which = series
+        if kind == _BY_NUMBER:
+            return which not in self._untold_numbers
+        return kind != _BY_NAME or which not in self._numbers or which in self._told_apart
+
+    def of(self, title: Row) -> Work | None:
+        """``None`` for a special, that nothing asks for."""
+        if title.season_number == 0:
+            return None
+        if None in (title.season_number, title.episode_number):
+            return "title", title.id
+        return *self.series_of(title), title.season_number, title.episode_number

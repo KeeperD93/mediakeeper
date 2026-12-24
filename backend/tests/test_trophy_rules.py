@@ -13,6 +13,7 @@ from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.trophy_rules import (
     RULES,
+    Inventory,
     Need,
     Others,
     Play,
@@ -26,7 +27,8 @@ from services.portal.trophy_rules._others import OtherPlay
 from services.portal.trophy_rules._player import Title
 from services.settings import set_setting
 from tests._trophy_account_helpers import make_accounts
-from tests._trophy_history_helpers import EXCLUDED, make_history
+from tests._trophy_history_helpers import EXCLUDED, insert_rows, make_history
+from tests._trophy_inventory_helpers import HOUR, a_season, shelve
 from tests._trophy_rule_helpers import a_play, dropped, player_of
 
 NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
@@ -103,7 +105,7 @@ def test_one_ordinary_film_gives_next_to_nothing():
     end = NOON + timedelta(hours=2)
     film = a_play(NOON, ended_at=end, completed_at=end, counted_seconds=7200, audio_language="fre")
     player = player_of(
-        [film], libraries=LIBRARIES, counters=dict.fromkeys(COUNTERS, ()),
+        [film], libraries=LIBRARIES, inventory=Inventory(has_aged=True), counters=dict.fromkeys(COUNTERS, ()),
         titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
         others=Others([OtherPlay("item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
     )
@@ -119,20 +121,16 @@ def test_every_rule_answers_whatever_was_played(kind):
     end = NOON + timedelta(minutes=30)
     started = a_play(NOON, item_type=kind, completed_at=None)
     plays = [started, started._replace(started_at=None), started._replace(ended_at=end), started._replace(ended_at=end, completed_at=end)]
-    player = player_of(plays, libraries=LIBRARIES, counters=dict.fromkeys(COUNTERS, ()), others=Others([OtherPlay("item-1", NOON, end)]))
+    player = player_of(
+        plays, libraries=LIBRARIES, inventory=Inventory(has_aged=True), counters=dict.fromkeys(COUNTERS, ()),
+        others=Others([OtherPlay("item-1", NOON, end)]),
+    )
     assert all(isinstance(rule.read(player), Progress) for rule in RULES.values())
 
 
 def _every(gap: timedelta, count: int, **fields) -> list[Play]:
     """As many films, each started ``gap`` after the one before."""
     return [a_play(NOON + gap * n, **{"item_id": f"item-{n}", **fields}) for n in range(count)]
-
-
-def _season(*episodes: int, gap: timedelta = timedelta(hours=12)) -> list[Play]:
-    return [
-        play._replace(item_type="Episode", series_name="Test Series", season_number=1, episode_number=number)
-        for number, play in zip(episodes, _every(gap, len(episodes)), strict=True)
-    ]
 
 
 def _dropped(count: int) -> list[Play]:
@@ -152,10 +150,6 @@ def _heard(*items: str) -> list[Play]:
     ("rewatch_count", _every(timedelta(days=1), 5, item_id="item-1"), _every(timedelta(days=1), 4, item_id="item-1")),
     ("secret_indecisive", _dropped(10), _dropped(9)),
     ("genre_master", _every(timedelta(hours=1), 100, genres="Drama"), _every(timedelta(hours=1), 99, genres="Drama")),
-    ("season_binge", _season(1, 2, 3), _season(1, 2, 3, gap=timedelta(hours=12.1))),
-    ("season_binge", _season(1, 2, 3), _season(2, 3, 4)),  # from the first episode on
-    ("season_binge", _season(1, 2, 3), _season(0, 2, 3)),  # which a special is not
-    ("season_binge", _season(1, 2, 3), _season(1, 2, 4)),  # and none left out
 ])
 def test_a_trophy_asks_for_just_that_much(key, enough, one_short):
     assert [
@@ -191,7 +185,7 @@ async def test_the_date_of_a_threshold_is_when_the_plays_reach_it(db_session, hi
             assert rule.read(_played_until(player, limit, included=True)).met(threshold), (key, threshold, at)
             if key not in DAY_RULES | LATER_THAN_A_START:
                 assert not rule.read(_played_until(player, at, included=False)).met(threshold), (key, threshold, at)
-    assert dates > 30
+    assert dates > 25
 
 
 def test_a_rule_on_the_titles_says_what_it_reads_of_them():
@@ -384,6 +378,16 @@ async def test_the_check_stores_what_the_rules_answer(db_session, history):
 async def test_trophies_given_together_are_announced_in_the_same_order_as_ever(db_session, history):
     """The bell and the level reached follow it, and it owes nothing to the file a rule lives in."""
     condition = {definition["id"]: definition["condition_type"] for definition in ACHIEVEMENT_DEFS}
+    # An evening for a whole season, which her history lacks.
+    season = a_season(1, 2, 3)
+    await shelve(db_session, *season)
+    await insert_rows(db_session, PlaybackSession, [
+        {"session_key": f"season-{n}", "user_id": "emby-alice", "user_name": "alice", "item_id": title.item_id, "item_name": title.name,
+         "item_type": "Episode", "series_id": title.series_id, "series_name": title.series_key, "season_number": 1, "episode_number": n + 1,
+         "started_at": NOON + n * HOUR, "ended_at": NOON + (n + 1) * HOUR, "completed_at": NOON + (n + 1) * HOUR, "is_active": False}
+        for n, title in enumerate(season)
+    ])
+    await db_session.commit()
     unlocks = await check_all_achievements(db_session, history["alice"])
     assert list(dict.fromkeys(condition[unlock["achievement_id"]] for unlock in unlocks)) == [
         "watch_movies", "watch_series", "audio_languages", "original_languages", "subtitle_languages",

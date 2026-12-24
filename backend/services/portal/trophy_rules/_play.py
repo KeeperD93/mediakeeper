@@ -62,6 +62,8 @@ class Play(NamedTuple, Generic[Start, Finish]):
     measured: bool
     # How long an imported title lasts, once the media server has said so.
     runtime_ticks: int | None
+    # How long any title lasts, imported or not.
+    length_ticks: int | None
     # ``None`` on the plays recorded before it was kept: their languages are those of the first tracks
     # of the file, heard or not.
     file_name: str | None

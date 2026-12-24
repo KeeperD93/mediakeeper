@@ -34,6 +34,8 @@ from ._play import (
     with_start,
 )
 from ._progress import Moments, Progress
+from ._proofs import Proofs
+from ._works import Inventory
 
 type Month = tuple[int, int]
 # A doubt that spares no date.
@@ -61,6 +63,8 @@ class Player:
     others: Others = Others()
     # The libraries of films, of series or of both that hold something, or may: id -> normalised name.
     libraries: Mapping[str, str] = field(default_factory=dict)
+    # What these hold, title by title, as far as the rules can judge this player on it.
+    inventory: Inventory = Inventory()
     # Rule key -> one moment per thing done outside of watching.
     counters: Mapping[str, Moments] = field(default_factory=dict)
     # The rank in each finished month at least two players took part in, oldest first; ``None`` in
@@ -144,6 +148,11 @@ class Player:
         return value is not None and (field != "date_created" or play.started_at is None or value <= play.started_at)
 
     @cached_property
+    def proofs(self) -> Proofs:
+        """Which works of the inventory were watched to the end."""
+        return Proofs(self.inventory, self.finished)
+
+    @cached_property
     def dated(self) -> list[DatedPlay]:
         return with_start(self.plays)
 
@@ -197,6 +206,8 @@ class Need(Enum):
     PAUSED_DAYS = auto()
     BREAKS = auto()
     LIBRARIES = auto()
+    # The series they watched as the libraries hold them.
+    INVENTORY = auto()
     COUNTERS = auto()
     PODIUMS = auto()
     PROFILE = auto()
@@ -204,7 +215,8 @@ class Need(Enum):
 
 @dataclass(frozen=True)
 class Rule:
-    judge: Callable[[Player], Progress]
+    # ``None`` when nothing says: whoever asks then leaves the trophy, and the progress shown, as they are.
+    judge: Callable[[Player], Progress | None]
     needs: frozenset[Need] = frozenset({Need.PLAYS})
     # Reads what the player holds at its turn, with what the same check has just given.
     at_its_turn: bool = False
@@ -215,11 +227,11 @@ class Rule:
     # Reads the clock of the instance: ``zone_correction`` judges it again once a zone is chosen.
     by_the_clock: bool = False
 
-    def read(self, player: Player) -> Progress:
+    def read(self, player: Player) -> Progress | None:
         """The progress, without the dates that something lost, or never known, could move."""
         progress = self.judge(player)
         doubt = min(self._doubts(player), default=None)
-        return progress if doubt is None else progress.known_until(doubt)
+        return progress if progress is None or doubt is None else progress.known_until(doubt)
 
     def _doubts(self, player: Player) -> Iterator[datetime]:
         yield from (moment for need, moment in player.doubts.items() if need in self.needs)

@@ -62,6 +62,9 @@ This section intentionally has no date so it is not shown to users.
 - "Globe-Trotter" trophy — an earlier play counts when the title, still there, is a single file in a single language.
 - "Explorer" trophy — only movie and series libraries, renamed or not.
 - "Marathoner" trophy — an evening past midnight counts on both days.
+- "Completionist" trophy — every season of a series, watched to the end, two weeks after its last episode.
+- "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
+- "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.

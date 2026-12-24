@@ -1,6 +1,6 @@
 """Reads one player for the rules asked: each table once, whatever the number of rules."""
 from collections.abc import Awaitable, Callable, Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, tzinfo
 
 from sqlalchemy import ColumnElement, or_, select
@@ -28,6 +28,7 @@ from services.portal.streak_pauses import load_paused_days
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
+from ._inventory import load_inventory
 from ._play import Break, Title
 from ._player import Need, Player
 from ._registry import RULES
@@ -62,7 +63,11 @@ async def load_player(
             fields |= await read(asked)
     if dated:
         fields["doubts"] = await find_doubts(db, user_id, identity, needs)
-    return Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
+    player = Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
+    if Need.INVENTORY in needs:
+        # What to read of the libraries depends on what was played.
+        player = replace(player, inventory=await load_inventory(db, player, asked.excluded))
+    return player
 
 
 @dataclass(frozen=True)

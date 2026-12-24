@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from services.portal.play_streak import longest_streak
-from services.portal.trophy_rules import RULES, Others, Play
+from services.portal.trophy_rules import RULES, Inventory, Others, Play
 from services.portal.trophy_rules._calendar import easter_sunday
 from services.portal.trophy_rules._others import OtherPlay
 from tests._trophy_rule_helpers import a_play, player_of, value_of
@@ -268,7 +268,8 @@ def test_a_date_at_the_edge_of_the_calendar_breaks_no_rule(zone, moment):
     player = player_of([a_play(moment, ended_at=moment)], ZoneInfo(zone))
     assert player.plays[0].local_start == moment
     for key, rule in RULES.items():
-        assert rule.read(replace(player, counters=dict.fromkeys(RULES, ()))).value >= 0, key
+        progress = rule.read(replace(player, counters=dict.fromkeys(RULES, ()), inventory=Inventory(has_aged=True)))
+        assert progress is None or progress.value >= 0, key
 
 
 def test_a_night_session_no_longer_breaks_a_streak():
