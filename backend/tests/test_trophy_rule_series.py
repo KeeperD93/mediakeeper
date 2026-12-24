@@ -215,6 +215,13 @@ def test_a_number_under_two_names_is_believed_when_the_index_gives_it_to_both(in
     assert _count("series_completed", [*x, *y], _in_a_row(x), index=index) == series
 
 
+def test_a_series_renamed_as_the_server_is_installed_again_is_still_that_one():
+    """The index forgets the ids of before at once, the shelves a week later."""
+    gone = a_season(1, 2, 3, series="Test Series", tmdb_id=1, missed_readings=9)
+    now = [held_episode(n, series="Renamed", tmdb_id=1, item_id=f"new-{n}") for n in (1, 2, 3)]
+    assert _count("series_completed", [*gone, *now], _in_a_row(gone), index={"renamed": (1, "renamed")}) == 1
+
+
 def test_no_date_is_ever_given():
     """Nothing says what the libraries held on a day gone by."""
     season = a_season(1, 2, 3)

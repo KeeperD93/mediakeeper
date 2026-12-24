@@ -15,6 +15,7 @@ from services.portal.achievements import (
 )
 from services.portal.trophy_rules import RULES, load_player
 from services.portal.trophy_rules._player import Title
+from services.settings import set_setting
 from tests._library_inventory_helpers import HOUR, START, MediaServer, film, read
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_inventory_helpers import (
@@ -97,6 +98,13 @@ def test_a_film_is_told_by_two_clues(played, now, same):
     assert _given([*FILMS[1:], now], [*FILMS[1:], played]) is (True if same else None)
 
 
+def test_an_id_dealt_to_another_film_proves_nothing_of_it():
+    """A library read since the server was installed again, beside one it still refuses."""
+    other = held_film(0, name="Another", runtime_ticks=SECOND, tmdb_id=1)
+    before_ = held_film(0, library_id="4k")
+    assert _given([*FILMS[1:], other, before_], [*FILMS[1:], before_]) is None
+
+
 def test_the_index_knows_the_number_of_a_film_that_left():
     """Watched from another library, under an id no title bears any more."""
     copy = held_film(0, item_id="4k", runtime_ticks=SECOND)
@@ -170,6 +178,33 @@ async def test_one_title_never_watched_is_enough_wherever_it_stands(db_session, 
     await as_known_for_long(db_session)
     await _watches(db_session, [item for item in films if item["Id"] != f"f{unseen}"])
     assert not await _seen_whole(db_session, alice, at)
+
+
+async def test_a_title_left_out_of_the_statistics_is_not_asked_for(db_session, alice):
+    films = [film(n) for n in range(120)]
+    at = await read(db_session, MediaServer(films=films))
+    await as_known_for_long(db_session)
+    await _watches(db_session, films[:-1])
+    assert not await _seen_whole(db_session, alice, at)
+    await set_setting(db_session, "stats.exclusions", '[{"mode": "exact", "value": "Test Movie 119"}]')
+    assert await _seen_whole(db_session, alice, at)
+
+
+async def test_a_library_is_only_read_whole_when_a_few_of_its_titles_were_all_seen(db_session, alice):
+    """Most members never see one whole: a check costs them a title in a hundred."""
+    films = [film(n) for n in range(300)]
+    at = await read(db_session, MediaServer(films=films))
+    await as_known_for_long(db_session)
+    sampled = set(await db_session.scalars(select(LibraryTitle.item_id).where(LibraryTitle.id % 101 == 0)))
+    assert 2 <= len(sampled) <= 3
+
+    async def loaded() -> int:
+        return len((await load_player(db_session, alice, [TROPHY], now=at - HOUR / 2)).inventory.titles)
+
+    await _watches(db_session, [item for item in films if item["Id"] not in sampled])
+    assert await loaded() == 0
+    await _watches(db_session, [item for item in films if item["Id"] in sampled])
+    assert await loaded() == 300
 
 
 async def test_a_library_that_fills_up_is_not_judged(db_session, alice):
