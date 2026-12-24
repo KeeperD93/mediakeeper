@@ -24,6 +24,7 @@ from tests._trophy_inventory_helpers import (
     a_season,
     as_known_for_long,
     before,
+    held_episode,
     held_film,
     seen,
 )
@@ -55,6 +56,17 @@ def test_films_and_episodes_of_a_mixed_library_are_both_asked_for():
     assert _given(mixed, mixed) is True
     assert _given(mixed, FILMS) is None
     assert _given([*FILMS, *a_season(1, season=0, library_id="films")], FILMS) is True  # But no special.
+
+
+def test_a_series_never_opened_is_asked_for_beside_one_of_its_name():
+    """Neither has a number: « Ghosts » is British, and American."""
+    british = a_season(1, 2, 3, series="Ghosts")
+    american = [
+        held_episode(n, series="Ghosts", series_id="us", item_id=f"us-{n}", name=f"American story {n}", runtime_ticks=n * SECOND)
+        for n in (1, 2, 3)
+    ]
+    assert _given([*SHOWS, *british, *american], [*SHOWS, *british], whole=("shows",)) is None
+    assert _given([*SHOWS, *british, *american], [*SHOWS, *british, *american], whole=("shows",)) is True
 
 
 def test_a_title_just_gone_is_asked_for_and_makes_no_library_larger():

@@ -188,6 +188,22 @@ def test_a_series_without_a_number_is_not_the_one_of_its_name():
     assert _count("series_completed", [*british, *american(name="Episode", runtime_ticks=None)], plays) == 0
 
 
+def test_two_series_of_one_name_and_no_number_are_told_apart():
+    """The media server may know the number of neither."""
+    british = a_season(1, 2, 3, series="Ghosts")
+    american = [held_episode(n, series="Ghosts", series_id="us", item_id=f"us-{n}", name=f"American story {n}", runtime_ticks=n * SECOND)
+                for n in (1, 2, 3)]
+    copy = [held_episode(n, series="Ghosts", series_id="4k", item_id=f"4k-{n}", library_id="4k") for n in (1, 2, 3)]
+    shelf = [*british, *american, *copy]
+    assert _count("series_completed", shelf, _in_a_row(british)) == 1
+    assert _count("series_completed", shelf, _in_a_row(american)) == 1
+    assert _count("series_completed", shelf, _in_a_row([*british, *american])) == 2
+    # One season here, the next one there: nothing says that they are two.
+    second = [held_episode(n, 2, series="Ghosts", series_id="4k", item_id=f"4k-2-{n}", library_id="4k") for n in (1, 2, 3)]
+    assert _count("series_completed", [*british, *second], _in_a_row(british)) == 0
+    assert _count("series_completed", [*british, *second], _in_a_row([*british, *second])) == 1
+
+
 @pytest.mark.parametrize(("index", "series"), [
     ({"x": (1, "x"), "y": (1, "x")}, 1),  # Not read again yet, or never: « Y » was taken for « X ».
     ({"x": (1, "x")}, 1),
