@@ -9,7 +9,7 @@ from models.portal.achievement import UserAchievement
 from models.portal.xp_ledger import XpLedger
 from services.portal._watch_threshold import session_meets_threshold
 from services.portal.achievements_utils import _session_duration_seconds
-from services.stats_aggregator import play_titles, repair_play_titles
+from services.stats_aggregator import _media_server, play_titles, repair_play_titles
 from services.stats_import import import_jellystats_backup
 from tests._play_titles_helpers import (
     EPISODE,
@@ -27,7 +27,7 @@ from tests._watch_measurement_helpers import T0, completions, emby_session, poll
 
 @pytest.mark.asyncio
 async def test_every_episode_learns_its_series_and_its_completion_follows(db_session):
-    plays = [an_episode(f"k{n}", f"EP-{n}") for n in range(play_titles._BATCH_SIZE + 1)]
+    plays = [an_episode(f"k{n}", f"EP-{n}") for n in range(_media_server.BATCH_SIZE + 1)]
     db_session.add_all([
         *plays, an_episode("again", "EP-0"), an_episode("film", "MOVIE-1", item_type="Movie", series_name=None),
     ])
@@ -164,10 +164,10 @@ async def test_without_a_media_server_nothing_is_asked(db_session):
     ({"status": 401}, 5, 0),  # its key was revoked
     ({"status": 503}, 5, 0),
     ({"fail_from": 3}, 3, 2),  # each call would wait for the timeout
-    ({"status": 500, "refused": {1, 2, 3, 4, 6, 7, 8, 9}}, 12, 4),  # some titles it cannot tell of
+    ({"status": 500, "refused": {1, 2, 3, 4, 6, 7, 8, 9}}, 16, 8),  # four refusals, then an answer, twice
 ])
 async def test_a_server_that_answers_no_more_is_left_alone(db_session, monkeypatch, caplog, trouble, calls, found):
-    monkeypatch.setattr(play_titles, "_BATCH_SIZE", 1)
+    monkeypatch.setattr(_media_server, "BATCH_SIZE", 1)
     plays = [an_episode(f"k{n}", f"EP-{n}") for n in range(12)]
     db_session.add_all(plays)
     await db_session.commit()

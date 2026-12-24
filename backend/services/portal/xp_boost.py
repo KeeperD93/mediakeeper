@@ -6,14 +6,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.libraries import WATCHABLE_COLLECTION_TYPES
 from constants.xp_actions import BOOSTABLE_XP_ACTIONS
 from core.datetimes import assume_utc
 from models.playback_stats import LibraryCache
 from models.portal.xp_boost import XpBoostEvent
 from services.instance_time import to_local
-
-# What Emby calls a library of movies or of series: both hold titles watch XP pays.
-WATCHABLE_COLLECTION_TYPES = ("movies", "tvshows")
 
 
 async def _running_events(db: AsyncSession, now: datetime) -> list[XpBoostEvent]:

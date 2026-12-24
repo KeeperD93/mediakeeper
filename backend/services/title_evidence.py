@@ -67,6 +67,13 @@ def same_runtime(past: Clues, now: Clues) -> bool:
     return any(abs(known - listed) <= TICKS_PER_SECOND for known in past.runtimes for listed in now.runtimes)
 
 
+def same_episode(past: Clues, now: Clues) -> bool:
+    """Whether two episodes at one place, in series of one name, are one: by their own titles, or by
+    their length when one has none."""
+    titled = same_title(past, now)
+    return same_runtime(past, now) if titled is None else titled
+
+
 def _same_file(past: Clues, now: Clues) -> bool:
     """The name alone can be anybody's too: « S01E01.mkv »."""
     return not past.files.isdisjoint(now.files) and same_runtime(past, now)
@@ -97,10 +104,9 @@ class SeriesProof:
         special, above all, can be given to another."""
         if not self.same:
             return False
-        titled = same_title(past, now)
-        if titled or not past.files.isdisjoint(now.files):
+        if same_episode(past, now) or not past.files.isdisjoint(now.files):
             return True
-        return (titled is None or self.by_files) and same_runtime(past, now)
+        return self.by_files and same_runtime(past, now)
 
 
 def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:

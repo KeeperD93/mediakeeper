@@ -1,5 +1,4 @@
 """Which rows of the playback tables belong to a player, and which belong to somebody else."""
-from collections.abc import Collection
 from enum import Enum
 
 from sqlalchemy import Select, and_, false, func, or_, select, true
@@ -9,10 +8,6 @@ from sqlalchemy.orm import InstrumentedAttribute
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT
-
-# What tells two players apart on a row: the Emby id, plus the name wherever the id
-# alone cannot answer, the same two steps ``played_by`` takes.
-PlayerKey = tuple[str, str]
 
 
 class Holding(Enum):
@@ -44,10 +39,10 @@ def _linked_ids() -> Select:
     return select(UserProfile.emby_user_id).where(UserProfile.emby_user_id.is_not(None))
 
 
-async def _id_sets(db: AsyncSession, live: bool = True) -> tuple[set[str], set[str]]:
+async def _id_sets(db: AsyncSession) -> tuple[set[str], set[str]]:
     """Every Emby id a profile holds, then those :func:`_shared_ids` calls shared."""
     linked = set((await db.execute(_linked_ids())).scalars().all())
-    return linked, set((await db.execute(_shared_ids(live))).scalars().all())
+    return linked, set((await db.execute(_shared_ids())).scalars().all())
 
 
 async def holding_of(db: AsyncSession, emby_user_id: str) -> Holding:
@@ -60,31 +55,6 @@ async def holding_of(db: AsyncSession, emby_user_id: str) -> Holding:
     if emby_user_id not in linked:
         return Holding.NOBODY
     return Holding.SEVERAL if emby_user_id in shared else Holding.ONE
-
-
-async def single_holder_ids(db: AsyncSession, live: bool = True) -> set[str]:
-    """The Emby ids whose every row goes to one player, so the name on it settles nothing.
-
-    The mirror of :func:`played_by`, which lets a name split the rows of an id in exactly
-    two cases: an id two live profiles share, and an id no profile holds at all — where
-    each login claims the rows bearing its own name, as after the media server was
-    reinstalled. Anywhere else a single holder takes every row of the id, and two names on
-    it are one player renamed. Read from the same two subqueries the clause itself uses, so
-    the two can never draw the line in different places. ``live`` is the clause's own.
-    """
-    linked, shared = await _id_sets(db, live)
-    return linked - shared
-
-
-def player_key(user_id: str, lowered_name: str, single_holder: Collection[str]) -> PlayerKey:
-    """The player a row belongs to, as far as the stored columns can tell them apart.
-
-    ``single_holder`` comes from :func:`single_holder_ids`. ``lowered_name`` must come from
-    ``func.lower(model.user_name)``: the database's own comparison, so this agrees with
-    :func:`played_by` on the accented letters ``lower()`` leaves alone under the C locale
-    of production.
-    """
-    return (user_id, "") if user_id in single_holder else (user_id, lowered_name)
 
 
 def played_by(

@@ -100,6 +100,18 @@ async def test_a_private_event_leaves_the_calendar_of_a_removed_guest(
     assert one.status_code == (200 if listed else 403)
 
 
+@pytest.mark.parametrize(("starts_in", "state"), [
+    (OVER, EventStatus.SCHEDULED.value), (EARLY, EventStatus.CANCELLED.value),
+], ids=["over", "cancelled"])
+async def test_an_event_nobody_can_join_leaves_the_calendar_of_its_guests(client, db_session, starts_in, state):
+    event, _ = await _guest_at_the_door(client, db_session, starts_in=starts_in, status=ACCEPTED)
+    event.status = state
+    await db_session.commit()
+
+    assert (await client.get("/api/portal/events/rooms")).json()["items"] == []
+    assert (await client.get(f"/api/portal/events/rooms/{event.id}")).status_code == 200
+
+
 async def test_nobody_is_present_before_they_are_seated(client, db_session):
     event, invitation = await _guest_at_the_door(
         client, db_session, starts_in=EARLY, status=ACCEPTED,

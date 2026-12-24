@@ -210,12 +210,14 @@ export function useParamsSecurity() {
 
   async function blockAttemptIp(attempt) {
     const scope = attempt.scope || SECURITY_SCOPE.ALL
+    // Where a password is changed, no page is held back: only a sign-in side does that.
+    const message =
+      scope === SECURITY_SCOPE.ADMIN_PASSWORD
+        ? 'settings.security.blockIpConfirmMessagePassword'
+        : 'settings.security.blockIpConfirmMessage'
     const ok = await mkConfirm({
       title: t('settings.security.blockIpConfirmTitle'),
-      message: t('settings.security.blockIpConfirmMessage', {
-        ip: attempt.ip,
-        scope: scopeLabel(scope),
-      }),
+      message: t(message, { ip: attempt.ip, scope: scopeLabel(scope) }),
       variant: 'danger',
       confirmLabel: t('settings.security.blockIp'),
       cancelLabel: t('common.cancel'),

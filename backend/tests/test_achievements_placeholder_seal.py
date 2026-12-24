@@ -4,21 +4,19 @@
 ``PLACEHOLDER_IDS``. Hiding it from the profile was not enough on its own: the
 Ultimate Collector counted every row of the catalogue, placeholders included, so
 it stayed out of reach for everyone while a single trophy could never be earned.
+What is asked for lives in ``achievements_required`` now, and has tests of its own.
 """
 import pytest
 from sqlalchemy import select
 
 from models.portal.achievement import Achievement, UserAchievement
-from services.portal.achievement_defs import (
-    META_TARGET_CATEGORY,
-    achievements_for_category,
-)
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements import (
     check_all_achievements,
     get_achievements_for_profile,
     seed_achievements,
 )
+from services.portal.achievements_required import master_thresholds, required_trophies
 from tests._portal_profile_helpers import make_portal_user
 
 COLLECTOR = "secret_ultimate_collector"
@@ -29,7 +27,7 @@ HIDDEN = "secret_total"
 # An earnable trophy no pass can grant an account with no history, so leaving it
 # locked is the test's doing and not a side effect. Picking whichever row came
 # first would have made the result depend on the order the catalogue was seeded.
-MISSING = "secret_king"  # twelve months running as the strict number one
+MISSING = "secret_no_life"  # a day of watching within two
 # The mastery whose category holds the hidden trophy, and whose threshold the
 # seed therefore sizes one lower than before.
 MASTERY = "meta_master_profile"
@@ -110,7 +108,7 @@ async def test_a_restart_lowers_a_mastery_threshold_left_too_high(db_session):
     await seed_achievements(db_session)
     await db_session.refresh(mastery)
 
-    assert expected == len(achievements_for_category(META_TARGET_CATEGORY[MASTERY]))
+    assert expected == master_thresholds(required_trophies(alone=True))[MASTERY]
     assert mastery.threshold == expected
 
 
@@ -125,7 +123,7 @@ async def test_the_hidden_trophy_is_absent_from_the_profile(db_session):
     shown = {item["id"] for item in payload["items"]}
     assert HIDDEN not in shown
     assert shown.isdisjoint(PLACEHOLDER_IDS)
-    assert payload["total_count"] == len(shown)
+    assert payload["total_count"] == sum(item["required"] for item in payload["items"]) < len(shown)
 
 
 def test_placeholder_set_no_longer_seals_python_algo_family():

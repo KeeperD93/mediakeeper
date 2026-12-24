@@ -79,6 +79,7 @@ ACTION_USER_DEACTIVATED = "user.deactivated"
 ACTION_USER_EMBY_ENABLED = "user.emby_enabled"
 ACTION_USER_EMBY_DISABLED = "user.emby_disabled"
 ACTION_USER_EMBY_LINK_CHANGED = "user.emby_link_changed"
+ACTION_USER_EMBY_ACCESS_CLOSED = "user.emby_access_closed"
 ACTION_USER_PASSWORD_RESET = "user.password_reset"  # noqa: S105 -- audit log action identifier, not a credential value
 ACTION_USER_NOTES_UPDATED = "user.notes_updated"
 
@@ -123,6 +124,10 @@ BULK_ACTIONS = (
 
 # Refusal code for an action an admin may not run on their own account.
 ERR_SELF_ACTION_FORBIDDEN = "self_action_forbidden"
+
+# Why the media server no longer lets a member in (``emby_access_check``).
+EMBY_USER_BLOCKED = "blocked"
+EMBY_USER_REMOVED = "removed"
 
 # Why an account may not be linked to a media-server user (``emby_links``,
 # ``admin_users_links``).

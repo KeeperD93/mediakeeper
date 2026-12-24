@@ -20,7 +20,8 @@ def _play(db, name: str, started: datetime, hours: float) -> None:
     db.add(PlaybackSession(
         session_key=f"emby-{name}-{started.timestamp()}", user_id=f"emby-{name}",
         user_name=name, item_id="movie-1", item_name="Test Movie", item_type="Movie",
-        started_at=started, last_seen_at=ended, ended_at=ended, is_active=False,
+        started_at=started, last_seen_at=ended, ended_at=ended, is_active=False, measured=True,
+        watched_seconds=int(hours * 3600),
     ))
 
 

@@ -20,7 +20,7 @@ periodic library-cache refresh, like ``repair_library_names`` next door.
 import logging
 from collections import defaultdict
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
@@ -109,15 +109,17 @@ async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
 async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
     """Move the history rows onto the new ids, then onto the new titles."""
     counts: dict[str, int] = {}
-    for model, label in (
-        (PlaybackSession, "playback_sessions"),
-        (PlaybackCompletion, "playback_completions"),
-        (PlaybackPauseEvent, "playback_pause_events"),
+    # What the server did not know of the old id, it is asked again under the new one.
+    asked_again = {"language_certain": case((PlaybackSession.language_certain.is_(True), True))}
+    for model, label, also in (
+        (PlaybackSession, "playback_sessions", asked_again),
+        (PlaybackCompletion, "playback_completions", {}),
+        (PlaybackPauseEvent, "playback_pause_events", {}),
     ):
         touched = 0
         for old_id, new_id in pairs.items():
             res = await db.execute(
-                update(model).where(model.item_id == old_id).values(item_id=new_id)
+                update(model).where(model.item_id == old_id).values(item_id=new_id, **also)
             )
             touched += res.rowcount or 0
         counts[label] = touched

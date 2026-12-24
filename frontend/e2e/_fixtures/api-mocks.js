@@ -42,11 +42,10 @@ const DEFAULT_HANDLERS = [
       }),
   },
   {
-    // The shared apiClient automatically retries any 401 from a non-refresh
-    // route by POSTing /api/auth/refresh. Stub it as 401 so the auto-retry
-    // path resolves cleanly without ever leaving the SPA.
-    name: 'auth-refresh-anonymous',
-    match: url => url.pathname === '/api/auth/refresh',
+    // The shared apiClient answers a 401 of the portal by asking for the portal
+    // session of a signed-in admin. Stub it as 401: nobody is.
+    name: 'portal-enter-anonymous',
+    match: url => url.pathname === '/api/portal/admin/requests/enter',
     handler: route =>
       route.fulfill({
         status: 401,

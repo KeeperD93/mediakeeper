@@ -39,26 +39,48 @@ utilisateurs.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
+- Connexion — « Se souvenir de moi », cochée d'avance, te garde connecté 90 jours après ta dernière visite.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
+- XP du jour — donnée à ta première visite de la journée, sans avoir à te reconnecter.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
+- Pseudos — prévenu si le pseudo tapé est ton nom de connexion : tous les membres le verront.
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
+- Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
+- Trophées — les épisodes comptent aussi pour les décennies.
+- Trophées — un titre retiré de la bibliothèque compte toujours.
+- Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
+- Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
+- Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
+- Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
+- Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
+- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
+- Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
+- Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
+- Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
+- Trophée « La Totale » — caché : personne ne pouvait le gagner ; il reviendra avec sa vraie règle.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
+- Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
+- Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
+- Maintenance — la page d'attente s'ouvre d'elle-même, puis le portail revient tout seul.
 
 ### Fixed
+- Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
+- Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
@@ -67,6 +89,7 @@ utilisateurs.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
+- Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
 - Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
@@ -81,6 +104,7 @@ utilisateurs.
 - Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
+- Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
@@ -90,7 +114,9 @@ utilisateurs.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
+- Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
 - Jours d'affilée — un appareil éteint au début d'un titre non vu ne compte plus.
+- Jours d'affilée — un film fini après minuit compte aussi pour le nouveau jour.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
 - Crédits — le point suit directement le lien.
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
@@ -104,6 +130,7 @@ utilisateurs.
 - Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).
 - Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
 - Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
+- Pseudos — un pseudo réservé dit pourquoi il est refusé.
 - Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
@@ -115,16 +142,14 @@ utilisateurs.
 - Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
 - Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
-- Trophée « Doublé » — récompense deux films différents à la suite, pas deux lectures en même temps.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
-- Trophées de fête — Trick or Treat, Esprit de Noël, Valentine et Pâques se gagnent enfin, séances passées comprises.
-- Trophées — « La Totale », que rien ne pouvait gagner, est mise de côté : le 100 % redevient atteignable.
-- Trophées « Le Collectionneur Ultime » et « Maître du Profil » — ne demandent plus un trophée que personne ne peut gagner.
-- Trophées de fête — les années affichées dessous suivent enfin la règle du trophée, à l'heure de ton instance.
+- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime » et « Le Collectionneur Ultime ».
+- Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
+- Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
+- Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
 - Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
-- Trophées — le membre qui partage ton compte Emby compte comme quelqu'un d'autre.
 - Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
@@ -150,6 +175,7 @@ utilisateurs.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
@@ -166,7 +192,6 @@ utilisateurs.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».
-- Genres — les séries comptent pour les genres du profil et les trophées de genre.
 
 ## [1.0.0-rc.10] - 2026-11-11
 
@@ -186,7 +211,8 @@ utilisateurs.
 - Classement — podium : cadre de métal avec un éclat qui tourne.
 - Mon profil — classement aligné sur la page Classement.
 - Trophées, classement, Mon profil, Quoi de neuf aujourd'hui — au fuseau de l'instance.
-- Trophées Régulier et Fidèle — débloqués sur la plus longue série, pas seulement l'actuelle.
+- Trophée Régulier — débloqué sur la plus longue série, pas seulement l'actuelle.
+- Trophée « Fidèle » — un problème qui touchait son obtention a été résolu.
 - XP et trophées — gagnés dès la première lecture Emby, même avant toute connexion.
 - Profil privé — page dédiée « Ce profil est privé », sans pseudo ni avatar.
 

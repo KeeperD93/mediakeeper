@@ -40,6 +40,22 @@ describe('useAuth — failures', () => {
     expect(rateLimitCode).toHaveBeenCalledWith(res, { detail: 'login_blocked' })
   })
 
+  it('tells the server whether to stay signed in', async () => {
+    fetchApiResponse.mockResolvedValue(answer(401, { detail: 'invalid_credentials' }))
+
+    await useAuth()
+      .login('someone', 'not-a-real-password', true)
+      .catch(() => {})
+
+    const [url, { body }] = fetchApiResponse.mock.calls[0]
+    expect(url).toBe('/api/auth/portal-login')
+    expect(JSON.parse(body)).toEqual({
+      username: 'someone',
+      password: 'not-a-real-password',
+      remember: true,
+    })
+  })
+
   it('a refused sign-in carries the wait the server gave', async () => {
     fetchApiResponse.mockResolvedValue(
       answer(429, { detail: 'login_rate_limited' }, { 'Retry-After': '42' }),

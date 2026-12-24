@@ -7,7 +7,7 @@
       <StatTile
         :icon="Clock"
         :label="$t('dashboard.portalAction.pending')"
-        :value="loading ? '—' : stats.pending_requests"
+        :value="stats?.pending_requests ?? '—'"
         accent="var(--color-warning)"
         route="/portal/requests"
         :disabled="editing"
@@ -15,7 +15,7 @@
       <StatTile
         :icon="LifeBuoy"
         :label="$t('dashboard.portalAction.tickets')"
-        :value="loading ? '—' : stats.open_tickets"
+        :value="stats?.open_tickets ?? '—'"
         accent="var(--color-info)"
         route="/portal/tickets"
         :disabled="editing"
@@ -23,7 +23,7 @@
       <StatTile
         :icon="CircleCheck"
         :label="$t('dashboard.portalAction.approvedWeek')"
-        :value="loading ? '—' : stats.approved_this_week"
+        :value="stats?.approved_this_week ?? '—'"
         accent="var(--color-success)"
         route="/portal/requests"
         :disabled="editing"
@@ -31,7 +31,7 @@
       <StatTile
         :icon="CircleX"
         :label="$t('dashboard.portalAction.rejectedWeek')"
-        :value="loading ? '—' : stats.rejected_this_week"
+        :value="stats?.rejected_this_week ?? '—'"
         accent="var(--color-error)"
         route="/portal/requests"
         :disabled="editing"
@@ -48,13 +48,7 @@ import StatTile from './StatTile.vue'
 
 defineProps({ editing: { type: Boolean, default: false } })
 
-const loading = ref(true)
-const stats = ref({
-  pending_requests: 0,
-  open_tickets: 0,
-  approved_this_week: 0,
-  rejected_this_week: 0,
-})
+const stats = ref(null)
 
 onMounted(async () => {
   try {
@@ -62,14 +56,10 @@ onMounted(async () => {
       retryOn401: false,
       redirectOn401: false,
     })
-    if (res && res.ok) {
-      const d = await res.json().catch(() => null)
-      if (d) stats.value = { ...stats.value, ...d }
-    }
+    if (res.ok) stats.value = await res.json()
   } catch {
-    /* silent: widget stats fetch, card stays blank */
+    /* silent: the card shows no number */
   }
-  loading.value = false
 })
 </script>
 

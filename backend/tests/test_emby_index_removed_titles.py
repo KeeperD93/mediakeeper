@@ -42,7 +42,8 @@ def _play(item_id: str, series_id: str | None = None, **fields) -> PlaybackSessi
     return PlaybackSession(**{
         "session_key": f"play-{item_id}", "user_id": "emby-alice", "user_name": "alice", "item_id": item_id,
         "item_name": "Test Movie", "item_type": "Episode" if series_id else "Movie", "series_id": series_id,
-        "started_at": started, "ended_at": started + timedelta(hours=2), "audio_language": "fre", **fields,
+        "started_at": started, "ended_at": started + timedelta(hours=2), "completed_at": started + timedelta(hours=2),
+        "audio_language": "fre", "file_name": "Test Movie.mkv", **fields,
     })
 
 
@@ -231,8 +232,7 @@ async def test_a_title_removed_before_its_turn_is_still_asked_about(db_session, 
 
 
 @pytest.mark.asyncio
-async def test_no_trophy_counts_a_removed_title_nor_the_series_of_an_episode_yet(db_session):
-    """Both reach the rules, that go on reading the index of the library alone."""
+async def test_trophies_count_a_removed_title_and_the_series_of_an_episode(db_session):
     alice, _ = await make_portal_user(db_session, username="alice")
     await seed_achievements(db_session)
     db_session.add_all([
@@ -250,11 +250,11 @@ async def test_no_trophy_counts_a_removed_title_nor_the_series_of_an_episode_yet
         "seen": True, "show": False, "back": False,
     }
     assert {play.item_id: player.title_of(play) is not None for play in player.plays} == {
-        "seen": False, "episode-1": False, "back": True,
+        "seen": True, "episode-1": True, "back": True,
     }
     await check_all_achievements(db_session, alice.id)
     progress = dict((await db_session.execute(
         select(UserAchievement.achievement_id, UserAchievement.progress)
         .where(UserAchievement.achievement_id.in_(("secret_classic", "secret_purist", "time_traveler_1")))
     )).all())
-    assert progress == {"secret_classic": 0, "secret_purist": 0, "time_traveler_1": 1}
+    assert progress == {"secret_classic": 1, "secret_purist": 2, "time_traveler_1": 2}

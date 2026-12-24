@@ -27,6 +27,7 @@ from core.security import hash_password
 from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.login_history import UserLoginHistory
+from services.auth_sessions import revoke_sessions
 from services.portal import daily_digest as dd_svc
 from services.portal import notifications as notifs
 from services.portal.account_notifications import forget_devices
@@ -67,11 +68,12 @@ async def reset_local_password(
     if (profile.source or "") != SOURCE_LOCAL:
         return {"error": "not_local"}
     new_password = _generate_password()
-    user.hashed_password = hash_password(new_password)
-    user.must_change_password = True
+    new_hash = hash_password(new_password)
     # Force every active session out at the same time, admin and portal, so
     # the old password can never be re-used from a stale tab.
-    profile.tokens_invalidated_at = user.tokens_invalidated_at = now_utc()
+    await revoke_sessions(db, user)
+    user.hashed_password = new_hash
+    user.must_change_password = True
     db.add(user)
     db.add(profile)
     await record_audit(
@@ -102,7 +104,7 @@ async def force_logout(
     if admin_user_id is not None and admin_user_id == user.id:
         return {"error": ERR_SELF_ACTION_FORBIDDEN}
     # Both pivots: an admin target loses the backoffice too, not only the portal.
-    profile.tokens_invalidated_at = user.tokens_invalidated_at = now_utc()
+    invalidated_at = await revoke_sessions(db, user, only_sign_out=True)
     db.add(profile)
     db.add(user)
     await record_audit(
@@ -115,7 +117,7 @@ async def force_logout(
         commit=False,
     )
     await db.commit()
-    return {"ok": True, "invalidated_at": profile.tokens_invalidated_at.isoformat()}
+    return {"ok": True, "invalidated_at": invalidated_at.isoformat()}
 
 
 async def reset_display_name(

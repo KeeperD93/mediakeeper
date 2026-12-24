@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from core.security import create_access_token
 from services.settings import set_setting
+from tests._session_tokens import session_token
 
 
 def _sign_in(client, user):
-    client.cookies.set("mk_token", create_access_token({"sub": user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(user.username, "admin"))
 
 
 def _remove(client, mode, value):

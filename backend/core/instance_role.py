@@ -6,6 +6,7 @@ and write to the members' phones. Only the environment tells them apart: a role 
 in the database would be overwritten by the next copy.
 """
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -36,6 +37,16 @@ def instance_role() -> str:
 
 def is_production_instance() -> bool:
     return instance_role() == PRODUCTION
+
+
+def cookie_suffix() -> str:
+    """What sets the session cookies of a test instance apart, nothing for the main one: a
+    browser sends those of an address to all its ports, and signing in to one instance would
+    sign out of the other."""
+    if is_production_instance():
+        return ""
+    # Only what the name of a cookie may hold.
+    return "_" + ("".join(re.findall("[a-z0-9-]", instance_role())) or "test")
 
 
 @contextmanager

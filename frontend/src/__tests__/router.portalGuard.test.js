@@ -71,6 +71,15 @@ describe('router guard — portal entry', () => {
     expect(enterCalls()).toHaveLength(1)
   })
 
+  it('keeps an admin the portal is closed to in the admin shell', async () => {
+    fetchApiResponse.mockResolvedValue({ ok: false, status: 401 })
+
+    await router.push('/portal')
+
+    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(enterCalls()).toHaveLength(1)
+  })
+
   it('keeps an admin with a temporary password in the admin shell during maintenance', async () => {
     maintenance.enabled = true
     auth.mustChangePassword.value = true

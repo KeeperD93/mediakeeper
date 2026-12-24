@@ -86,7 +86,10 @@ async def test_a_statistics_import_leaves_out_an_erased_id(db_session):
 
     report = await import_jellystats_backup(db_session, {
         "jf_playback_activity": [_played(1, GUID), _played(2, "EMBY-BOB")],
-        "jf_playback_reporting_plugin_data": [_played(3, GUID), _played(4, "EMBY-BOB")],
+        # Another day: the same play in both lists comes once.
+        "jf_playback_reporting_plugin_data": [
+            _played(3, GUID), {**_played(4, "EMBY-BOB"), "DateCreated": (T0 - timedelta(days=1)).isoformat()},
+        ],
     })
 
     assert sorted(row.session_key for row in await _rows(db_session)) == ["js_JS-2", "jsplugin_4"]

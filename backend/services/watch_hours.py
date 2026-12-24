@@ -25,5 +25,6 @@ def spread_over_hours(start: datetime, seconds: int) -> dict[str, int]:
 
 
 def hour_start(key: str) -> datetime:
-    """The UTC moment a ``watched_by_hour`` key starts at."""
-    return datetime.strptime(key, WATCH_HOUR_KEY_FORMAT).replace(tzinfo=UTC)
+    """The UTC moment a ``watched_by_hour`` key starts at. ``WATCH_HOUR_KEY_FORMAT`` is an ISO one: read
+    as such, it takes twenty times less than ``strptime``, and a check reads every hour ever watched."""
+    return datetime.fromisoformat(key).replace(tzinfo=UTC)

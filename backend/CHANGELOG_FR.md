@@ -13,6 +13,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Action
 - Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
+- Connexion — tout le monde se reconnecte une fois après cette mise à jour.
+- Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
@@ -28,27 +30,41 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
 - Planificateur — tâche « Résumé du jour des notifications », envoyé à l'heure choisie par chaque membre.
+- Planificateur — tâche « Vérifier les comptes Emby » : déconnecte du portail un membre bloqué ou supprimé dans Emby.
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
 - Modération — traiter un signalement d'un membre (remontée, message du chat, titre adulte) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
 - Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
-- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres.
+- Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres, et garde sa propre connexion.
 - Utilisateurs — « Relier à un compte Emby » depuis la fiche d'un membre, même repris à un autre, noté au journal.
 - Portail — fiche d'un titre : voir qui l'a regardé, jusqu'où et combien de fois (administrateurs).
+- Connexion — « Se souvenir de moi », cochée d'avance : 90 jours après la dernière visite ; décochée, 1 heure.
 
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Tableau de bord — widget du classement aligné sur la page Classement.
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
+- Portail — Globe-Trotter : une lecture d'avant compte si son titre est un seul fichier en une seule langue.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
+- XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
+- Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
+- Déconnexion — le serveur ferme la connexion de cet appareil ; les autres restent connectés.
+- Sécurité — un nom ou une adresse bloqués perdent aussi les pages déjà ouvertes, en une minute environ.
+- Sécurité — un nom bloqué sur le portail le ferme aussi à un administrateur, qui garde son tableau de bord.
+- Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
+- Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 
 ### Fixed
+- Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
+- Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
+- Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
+- Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
@@ -74,6 +90,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
+- Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Bonus d'XP — seules les actions qui rapportent sont proposées.
 - Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.
@@ -96,17 +113,22 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur et alertes — erreurs résumées par leur type, le détail reste dans les journaux.
 - Statistiques — Outils : supprimer une exclusion retire bien celle affichée.
 - Statistiques — un chargement raté est signalé, les cartes de lecture proposent de réessayer.
+- Tableau de bord — les cartes du portail n'affichent plus 0 quand leur chargement échoue.
 - Outils de debug — « Lancer la vérification » compte aussi les trophées accordés avant une erreur.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
+- Quota de demandes automatique — compte les jours de visite, même sans se reconnecter.
 - Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
 - Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
+- Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
 - Statistiques — temps de visionnage : lecture coupée en début de titre plus comptée jusqu'au bout.
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
+- Statistiques — médiathèques : taille et nombre de titres gardés quand Emby ne répond pas.
+- Statistiques — une médiathèque renommée garde ses lectures, même celles de titres disparus.
 - Cloche des notifications — message de chat signalé traduit, pastille comprise.
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.
@@ -115,6 +137,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — historique XP : rangé par date, retraits en « -20 XP », l'XP vraiment retirée, aucune ligne si l'XP ne bouge pas.
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
 - Outils de debug — « Réinitialiser pour tous » ne reprend que l'XP donnée par le trophée.
+- Outils de debug — un trophée regagné après avoir été verrouillé est bien enregistré.
 - Outils de debug — trophées comptés en UTC : sauvegarde impossible signalée comme incomplète.
 - Portail — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Portail — Événements : le pseudo remplace le nom de connexion (invités, créateur, notifications).
@@ -125,6 +148,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
+- Administrateurs — un pseudo réinitialisé avant cette mise à jour est à rechoisir.
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.
 - Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.
@@ -136,6 +160,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
+- Redémarrage du serveur — les pages ouvertes se rechargent, sans déconnecter personne.
+- Portail — s'ouvre même quand l'heure de la visite ne peut pas être enregistrée.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
@@ -604,7 +630,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Modification utilisateur — vider un champ (prénom, nom, email) persiste comme suppression
 - Modification utilisateur — formulaire reste à jour après sauvegarde
 - Trophées — historique XP affiche le nom du trophée débloqué
-- Trophées — Marathonien Ultime relevé à 24 h en une session (au lieu de 12 h)
+- Trophées — Marathonien Ultime : un problème qui touchait son obtention a été résolu
 - Notifications — détection contextuelle « série / saison complète / épisodes », template et synopsis appliqués
 - Notifications — titres affichés en liens cliquables (au lieu de texte brut)
 - Notifications admin — messages longs s'affichent sur plusieurs lignes
@@ -791,7 +817,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Added
 - Système de trophées : 150+ succès répartis en ~20 familles + 29 trophées secrets à débloquer
 - Système de niveaux (max 50) basé sur l'XP
-- Badges d'années sur les trophées saisonniers (Noël, Halloween, Nouvel An…)
+- Badges d'années sur les trophées saisonniers
 - Titres de récompense affichés dans la sidebar et le classement
 - Overlay plein écran dédié aux trophées, avec catégories et détails par succès
 - Statistiques profil enrichies : date d'inscription, rang, genres, jour favori, films et séries les plus revus

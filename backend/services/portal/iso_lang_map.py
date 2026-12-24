@@ -5,10 +5,9 @@ Emby's ``PlaybackSession.audio_language`` carries 3-letter codes such as
 TMDB returns 2-letter codes (``"fr"``, ``"ja"``).
 
 The mapping below covers the languages we expect to actually meet in a
-self-hosted media library. Anything outside the mapping returns ``None``
-from :func:`to_iso639_2`, and :func:`audio_matches_original` simply
-returns ``False`` — better to undercount the Purist trophy than to
-falsely unlock it on an ambiguous code.
+self-hosted media library. A language outside of it keeps the code it came
+with: :func:`audio_matches_original` then finds no match, better than to
+falsely unlock the Purist trophy on an ambiguous code.
 """
 from __future__ import annotations
 
@@ -44,35 +43,83 @@ _ISO_639_2_TO_1.update({
     "zho": "zh",
     "nld": "nl",
 })
+# More of them, to tell a language from another. ``to_display_code`` leaves them out: an episode
+# only shows its first few languages, and these would push out the ones people look for.
+_MORE_LANGUAGES: dict[str, str] = {
+    "da": "dan",
+    "no": "nor",
+    "fi": "fin",
+    "is": "ice",
+    "cs": "cze",
+    "sk": "slo",
+    "hu": "hun",
+    "ro": "rum",
+    "bg": "bul",
+    "el": "gre",
+    "uk": "ukr",
+    "sr": "srp",
+    "hr": "hrv",
+    "sl": "slv",
+    "et": "est",
+    "lv": "lav",
+    "lt": "lit",
+    "ca": "cat",
+    "eu": "baq",
+    "he": "heb",
+    "fa": "per",
+    "ur": "urd",
+    "bn": "ben",
+    "ta": "tam",
+    "te": "tel",
+    "ml": "mal",
+    "th": "tha",
+    "vi": "vie",
+    "id": "ind",
+    "ms": "may",
+    "tl": "tgl",
+    "ka": "geo",
+    "hy": "arm",
+    # What TMDB calls Cantonese.
+    "cn": "yue",
+}
+_LANGUAGE_NAMES: dict[str, str] = _ISO_639_2_TO_1 | {v: k for k, v in _MORE_LANGUAGES.items()} | {
+    "isl": "is",
+    "ces": "cs",
+    "slk": "sk",
+    "ron": "ro",
+    "ell": "el",
+    "eus": "eu",
+    "fas": "fa",
+    "msa": "ms",
+    "kat": "ka",
+    "hye": "hy",
+    # The two written forms of Norwegian, for a file and for TMDB, then the official name of Tagalog.
+    "nob": "no",
+    "nno": "no",
+    "nb": "no",
+    "nn": "no",
+    "fil": "tl",
+}
+# Undetermined, several, none, or kept for private use; "xx" is what TMDB says of a film without words.
+_NO_LANGUAGE = frozenset({"", "und", "unk", "mul", "mis", "zxx", "qaa", "xx"})
 
 
-def to_iso639_2(code_1: str | None) -> str | None:
-    """Map a 2-letter language code to its 3-letter equivalent.
+def language_of(code: str | None) -> str | None:
+    """One name per language, however a file or TMDB spells it: ``fre``, ``fra``, ``fr-FR``.
 
-    Returns ``None`` for falsy input or unknown codes — never raises.
-    Comparison is case-insensitive.
+    ``None`` when the code names no language at all.
     """
-    if not code_1:
-        return None
-    return ISO_639_1_TO_2.get(code_1.strip().lower())
+    code = (code or "").strip().lower().replace("_", "-").split("-", 1)[0]
+    return None if code in _NO_LANGUAGE else _LANGUAGE_NAMES.get(code, code)
 
 
 def audio_matches_original(
     audio_lang: str | None,
     original_lang: str | None,
 ) -> bool:
-    """True iff the Emby audio code matches the TMDB original-language code.
-
-    Tolerant of the region suffix Emby occasionally appends (e.g. ``"fre-FR"``).
-    Both arguments must be non-empty; either ``None`` is treated as a miss.
-    """
-    if not audio_lang or not original_lang:
-        return False
-    expected = to_iso639_2(original_lang)
-    if not expected:
-        return False
-    audio_prefix = audio_lang.strip().lower().split("-", 1)[0]
-    return audio_prefix == expected
+    """True iff the Emby audio code names the TMDB original language."""
+    language = language_of(audio_lang)
+    return language is not None and language == language_of(original_lang)
 
 
 def to_display_code(audio_lang: str | None) -> str | None:

@@ -1,11 +1,14 @@
 """Trophy rules on a local day: each rule on both sides of midnight, in UTC and in Paris."""
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from services.portal.trophy_rules import Play
-from tests._trophy_rule_helpers import a_play, value_of
+from services.portal.trophy_rules._player import Title
+from services.watch_hours import spread_over_hours
+from tests._trophy_rule_helpers import a_play, dropped, value_of
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -14,9 +17,9 @@ def _at(*parts: int) -> datetime:
     return datetime(*parts, tzinfo=UTC)
 
 
-def _rows(moments: list[datetime], **fields) -> list[Play]:
+def _rows(moments: list[datetime], make: Callable[..., Play] = a_play, **fields) -> list[Play]:
     """One play per moment, each on a title of its own."""
-    return [a_play(moment, item_id=f"item-{n}", **fields) for n, moment in enumerate(moments)]
+    return [make(moment, item_id=f"item-{n}", **fields) for n, moment in enumerate(moments)]
 
 
 def _values(condition: str, rows: list[Play]) -> tuple[int, int]:
@@ -37,8 +40,7 @@ def _split(moments: list[datetime], before: int, after: int) -> list[datetime]:
 @pytest.mark.parametrize(
     ("condition", "count", "fields"),
     [
-        ("secret_indecisive", 10, {}),
-        ("secret_triple", 3, {}),
+        ("secret_indecisive", 10, {"make": dropped}),
         ("speed_runner", 5, {}),
         ("binge_session", 10, {"item_type": "Episode", "series_name": "Test Show"}),
     ],
@@ -57,14 +59,14 @@ def test_rules_counting_titles_in_a_day(condition, count, fields):
 @pytest.mark.parametrize(
     ("condition", "fields"),
     [
-        ("secret_triple", {}),
         ("speed_runner", {}),
         ("secret_indecisive", {}),
         ("binge_session", {"item_type": "Episode", "series_name": "Test Show"}),
     ],
 )
 def test_the_same_title_again_counts_once(condition, fields):
-    rows = [a_play(_at(2026, 1, 15, 12, minute), **fields) for minute in range(12)]
+    make = dropped if condition == "secret_indecisive" else a_play
+    rows = [make(_at(2026, 1, 15, 12, minute), **fields) for minute in range(12)]
     assert _values(condition, rows) == (0, 0)
 
 
@@ -76,10 +78,9 @@ def test_rules_with_tiers_count_every_play_and_every_day():
     assert _values("binge_session", episodes) == (2, 2)
 
 
-@pytest.mark.parametrize("condition", ["secret_triple", "speed_runner"])
-def test_episodes_are_not_movies(condition):
+def test_episodes_are_not_movies():
     rows = _rows([_at(2026, 1, 15, 12, minute) for minute in range(5)], item_type="Episode")
-    assert _values(condition, rows) == (0, 0)
+    assert _values("speed_runner", rows) == (0, 0)
 
 
 def test_binge_needs_one_named_series():
@@ -91,14 +92,6 @@ def test_binge_needs_one_named_series():
         for n, moment in enumerate(moments)
     ]
     assert _values("binge_session", split) == (0, 0)
-
-
-def test_indecisive_refuses_a_long_session():
-    rows = _rows([_at(2026, 1, 15, 12, minute) for minute in range(10)])
-    rows[0] = rows[0]._replace(counted_seconds=30 * 60)
-    assert _values("secret_indecisive", rows) == (0, 0)
-    rows[0] = rows[0]._replace(counted_seconds=30 * 60 - 1)
-    assert _values("secret_indecisive", rows) == (1, 1)
 
 
 def test_butterfly_counts_the_genres_of_a_day():
@@ -118,34 +111,50 @@ def test_butterfly_counts_the_genres_of_a_day():
     assert _values("secret_butterfly", [a_play(_at(2026, 1, 15, 12), genres=" , ,Action")]) == (0, 0)
 
 
+def _watched(moment: datetime, seconds: int) -> Play:
+    """That long without a pause."""
+    return a_play(moment, counted_seconds=seconds, watched_by_hour=spread_over_hours(moment, seconds))
+
+
 def test_sunday_adds_up_the_seconds_of_a_local_sunday():
     six_hours = 6 * 3600
-    # Saturday 23:30 UTC is Sunday 00:30 in Paris, Sunday 23:30 UTC is Monday.
-    assert _values("secret_sunday", [a_play(_at(2026, 1, 17, 23, 30), counted_seconds=six_hours)]) == (0, 1)
-    assert _values("secret_sunday", [a_play(_at(2026, 1, 18, 23, 30), counted_seconds=six_hours)]) == (1, 0)
-    assert _values("secret_sunday", [a_play(_at(2026, 7, 18, 22, 0), counted_seconds=six_hours)]) == (0, 1)
-    too_short = [a_play(_at(2026, 1, 18, 12), counted_seconds=six_hours - 1)]
+    # Saturday 23:30 UTC is Sunday 00:30 in Paris, where Sunday 18:00 UTC is an hour closer to Monday.
+    assert _values("secret_sunday", [_watched(_at(2026, 1, 17, 23, 30), six_hours)]) == (0, 1)
+    assert _values("secret_sunday", [_watched(_at(2026, 1, 18, 18), six_hours)]) == (1, 0)
+    assert _values("secret_sunday", [_watched(_at(2026, 7, 18, 22, 0), six_hours)]) == (0, 1)
+    too_short = [_watched(_at(2026, 1, 18, 12), six_hours - 1)]
     assert _values("secret_sunday", too_short) == (0, 0)
     two_parts = [
-        a_play(_at(2026, 1, 18, 12), counted_seconds=six_hours - 1),
-        a_play(_at(2026, 1, 18, 20), counted_seconds=1),
+        _watched(_at(2026, 1, 18, 12), six_hours - 1),
+        _watched(_at(2026, 1, 18, 20), 1),
     ]
     assert _values("secret_sunday", two_parts) == (1, 1)
     two_sundays = [
-        a_play(_at(2026, 1, 18, 12), counted_seconds=six_hours - 1),
-        a_play(_at(2026, 1, 25, 12), counted_seconds=six_hours - 1),
+        _watched(_at(2026, 1, 18, 12), six_hours - 1),
+        _watched(_at(2026, 1, 25, 12), six_hours - 1),
     ]
     assert _values("secret_sunday", two_sundays) == (0, 0)
 
 
 def test_marathon_counts_the_days_of_eight_hours():
-    four_hours = 4 * 3600
-    together = [a_play(moment, counted_seconds=four_hours) for moment in _ACROSS_UTC_MIDNIGHT]
-    assert _values("marathon_hours", together) == (0, 1)
-    apart = [a_play(moment, counted_seconds=four_hours) for moment in _ACROSS_PARIS_MIDNIGHT]
-    assert _values("marathon_hours", apart) == (1, 0)
-    next_week = [a_play(moment + timedelta(days=7), counted_seconds=four_hours) for moment in _ACROSS_UTC_MIDNIGHT]
-    assert _values("marathon_hours", together + next_week) == (0, 2)
+    eight_hours = 8 * 3600
+    # From midnight to eight in Paris, then from midnight to eight in UTC.
+    in_paris, in_utc = _at(2026, 1, 15, 23), _at(2026, 1, 16)
+    assert _values("marathon_hours", [_watched(in_paris, eight_hours)]) == (0, 1)
+    assert _values("marathon_hours", [_watched(in_utc, eight_hours)]) == (1, 1)
+    assert _values("marathon_hours", [_watched(in_utc + timedelta(hours=16), eight_hours)]) == (1, 0)
+    halves = [_watched(in_paris, eight_hours // 2), _watched(_at(2026, 1, 16, 12), eight_hours // 2)]
+    assert _values("marathon_hours", halves) == (0, 1)
+    next_week = [_watched(in_paris + timedelta(days=7), eight_hours)]
+    assert _values("marathon_hours", halves + next_week) == (0, 2)
+
+
+def test_a_day_holds_the_hours_watched_in_it_not_those_of_the_day_before():
+    """Ten hours begun at eight in the evening: four of them on that day, six on the next."""
+    evening = _watched(_at(2026, 1, 17, 20), 10 * 3600)
+    assert value_of("marathon_hours", [evening], UTC) == 0
+    assert value_of("secret_sunday", [evening], UTC) == 1
+    assert value_of("marathon_hours", [evening, _watched(_at(2026, 1, 17, 8), 4 * 3600)], UTC) == 1
 
 
 def test_weekend_counts_saturday_and_sunday_on_the_local_clock():
@@ -177,17 +186,22 @@ def test_gourmet_needs_seven_noons_in_a_row():
 
 
 def test_the_days_the_clocks_change_are_one_day_on_the_calendar():
+    saga = {f"item-{n}": Title(2001, "fr", None, 7, removed=False) for n in range(3)}
+
+    def trilogy(moments: list[datetime]) -> tuple[int, int]:
+        return tuple(value_of("secret_triple", _rows(moments), zone, titles=saga) for zone in (UTC, PARIS))
+
     # March 29 has 23 hours in Paris, October 25 has 25.
     short_day = [_at(2026, 3, 28, 23), _at(2026, 3, 29, 12), _at(2026, 3, 29, 21, 59)]
-    assert _values("secret_triple", _rows(short_day)) == (0, 1)
+    assert trilogy(short_day) == (0, 1)
     next_day = [_at(2026, 3, 28, 23), _at(2026, 3, 29, 12), _at(2026, 3, 29, 22)]
-    assert _values("secret_triple", _rows(next_day)) == (0, 0)
+    assert trilogy(next_day) == (0, 0)
     long_day = [_at(2026, 10, 24, 22), _at(2026, 10, 25, 12), _at(2026, 10, 25, 22, 59)]
-    assert _values("secret_triple", _rows(long_day)) == (0, 1)
+    assert trilogy(long_day) == (0, 1)
     next_day = [_at(2026, 10, 24, 22), _at(2026, 10, 25, 12), _at(2026, 10, 25, 23)]
-    assert _values("secret_triple", _rows(next_day)) == (0, 0)
-    # 02:30 happens twice in October, and not at all in March.
-    assert _values("secret_ghost", [a_play(_at(2026, 10, 25, 0, 30))]) == (0, 1)
-    assert _values("secret_ghost", [a_play(_at(2026, 10, 25, 1, 30))]) == (1, 1)
-    assert _values("secret_ghost", [a_play(_at(2026, 3, 29, 0, 59))]) == (0, 1)
-    assert _values("secret_ghost", [a_play(_at(2026, 3, 29, 1, 0))]) == (1, 1)
+    assert trilogy(next_day) == (0, 0)
+    # 04:30 comes an hour later in October, and an hour sooner in March.
+    assert _values("night_watch", [a_play(_at(2026, 10, 25, 3, 30))]) == (1, 1)
+    assert _values("night_watch", [a_play(_at(2026, 10, 25, 4, 0))]) == (1, 0)
+    assert _values("night_watch", [a_play(_at(2026, 3, 29, 2, 59))]) == (1, 1)
+    assert _values("night_watch", [a_play(_at(2026, 3, 29, 3, 0))]) == (1, 0)

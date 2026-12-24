@@ -47,13 +47,12 @@ export function useStatsTools() {
       fd.append('file', file)
       const res = await apiFetch('/api/stats/import/jellystats', { method: 'POST', body: fd })
       const d = await res.json()
-      importStatus.value = {
-        type: TOAST_TYPE.OK,
-        text: t('stats.importResult', {
-          imported: t('stats.playsImported', d.playback_imported),
-          skipped: t('stats.duplicatesIgnored', d.playback_skipped),
-        }),
-      }
+      // A backup holds two lists of plays.
+      const both = what => (d[`playback_${what}`] ?? 0) + (d[`plugin_${what}`] ?? 0)
+      const counts = [t('stats.playsImported', both('imported'))]
+      if (both('skipped')) counts.push(t('stats.duplicatesIgnored', both('skipped')))
+      if (both('errors')) counts.push(t('stats.playsUnreadable', both('errors')))
+      importStatus.value = { type: TOAST_TYPE.OK, text: counts.join(', ') }
       loadTotals()
     } catch (e) {
       importStatus.value = errStatus(

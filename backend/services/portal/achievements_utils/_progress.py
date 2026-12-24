@@ -21,12 +21,14 @@ async def update_progress(
     achievement_id: str,
     new_value: int | None = None,
     increment: int = 1,
+    threshold: int | None = None,
     ua_map: dict[str, UserAchievement] | None = None,
 ) -> dict | None:
     """
     Set or increment progress on an achievement.
     If new_value is given, sets progress to that value (for absolute counters).
     Otherwise increments by `increment`.
+    `threshold` is what it asks of this player, when that is not the same for everybody.
     Returns unlock info if newly unlocked.
     """
     achievement = await db.get(Achievement, achievement_id)
@@ -49,7 +51,7 @@ async def update_progress(
     values: dict = {}
     if progress != ua.progress:
         values["progress"] = progress
-    if progress >= achievement.threshold:
+    if progress >= (achievement.threshold if threshold is None else threshold):
         values |= {"unlocked": True, "unlocked_at": datetime.now(timezone.utc)}
 
     if values and await _write_if_still_locked(db, ua, values) and ua.unlocked:

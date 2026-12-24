@@ -13,10 +13,10 @@ import main
 from api.portal import trailers
 from core import app_startup, http_client
 from core.database import get_db
-from core.security import create_access_token
 from models.user import User
 from tests._empty_schema import empty_schema
 from tests._portal_profile_helpers import make_portal_user, portal_token
+from tests._session_tokens import session_token
 
 TRAILER = "/api/portal/trailers/emby/trailer123"
 # Every module that answers with a file or a stream, and a route of it to read.
@@ -35,7 +35,7 @@ class _SlowReader:
     accepts one part whatever happens, and waits for room before the next."""
 
     def __init__(self, path: str, member: str = "alice") -> None:
-        admin = create_access_token({"sub": "admin", "scope": "admin"})
+        admin = session_token("admin", "admin")
         cookies = f"rq_token={portal_token(member)}; mk_token={admin}"
         self.scope = {
             "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},

@@ -4,7 +4,7 @@ import re
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.playback_stats import LibraryCache
+from models.playback_stats import LibraryCache, PlaybackSession
 
 
 async def _get_library_name_map(db: AsyncSession) -> dict[str, str]:
@@ -46,6 +46,13 @@ def _normalize_library_name(name: str, lib_map: dict[str, str]) -> str:
     if norm in lib_map:
         return lib_map[norm]
     return name
+
+
+async def _names_shown_as(db: AsyncSession, library_name: str) -> list[str]:
+    """What the plays the page shows in this library call it: its name, or that of its folder."""
+    lib_map = await _get_library_name_map(db)
+    said = await db.scalars(select(PlaybackSession.library_name).where(PlaybackSession.library_name.is_not(None)).distinct())
+    return [name for name in said if _normalize_library_name(name, lib_map) == library_name]
 
 
 def _merge_by_name(items: list[dict], name_key: str = "name", val_key: str = "plays") -> list[dict]:

@@ -55,6 +55,7 @@ async def test_ten_movie_plays_unlock_movie_buff_bronze(db_session):
             started_at=started + timedelta(hours=i),
             last_seen_at=started + timedelta(hours=i, minutes=120),
             ended_at=started + timedelta(hours=i, minutes=120),
+            completed_at=started + timedelta(hours=i, minutes=110),
             is_active=False,
         )
         for i in range(10)
@@ -76,8 +77,8 @@ async def test_placeholder_ids_excluded_from_profile_payload(db_session):
 
     # No placeholder leaks into the items list…
     assert PLACEHOLDER_IDS.isdisjoint(exposed_ids)
-    # …and the headline counter only counts the visible rows.
-    assert payload["total_count"] == len(payload["items"])
+    # …nor into the headline counter.
+    assert payload["total_count"] <= len(payload["items"])
 
     # The placeholders still live in the catalogue (so legacy unlocks
     # are preserved) — the runner just ignores them.

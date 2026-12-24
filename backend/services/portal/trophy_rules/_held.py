@@ -2,10 +2,8 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from services.portal.achievement_defs import (
-    META_TARGET_CATEGORY,
-    achievements_for_category,
-)
+from services.portal.achievement_defs import META_TARGET_CATEGORY
+from services.portal.achievements_required import ULTIMATE, trophies_of
 from services.portal.xp import MIN_LEVEL, level_from_xp
 
 from ._player import Need, Player, Rule
@@ -13,7 +11,6 @@ from ._progress import Progress, in_order, once
 
 COLLECTOR = "achievements_unlocked"
 VETERAN = "profile_level"
-ULTIMATE = "secret_ultimate_collector"
 
 
 def collector(player: Player) -> Progress:
@@ -35,19 +32,16 @@ def veteran(player: Player) -> Progress:
 
 
 def ultimate(player: Player) -> Progress:
-    """As many other trophies held as there are to earn.
-
-    What nothing can unlock is out of the catalogue, or it would seal this one for good.
-    """
-    others = [moment for trophy, moment in player.held.items() if trophy != ULTIMATE]
-    wanted = len(set(player.catalogue) - {ULTIMATE})
-    return once(in_order(others)[-1:] if 0 < wanted <= len(others) else [])
+    """Every other trophy asked for: one held beside them makes up for none that is missing."""
+    asked = set(player.required) - {ULTIMATE}
+    return once(in_order(player.held[trophy] for trophy in asked)[-1:] if asked and asked <= player.held.keys() else [])
 
 
 def _mastery(category: str) -> Callable[[Player], Progress]:
-    """Trophies held among those the mastery of ``category`` asks for: its threshold is their number."""
+    """Trophies held among those the mastery of ``category`` asks for: its threshold is their number
+    (``achievements_required.master_thresholds``)."""
     return lambda player: Progress(in_order(
-        player.held[trophy] for trophy in achievements_for_category(category) if trophy in player.held
+        player.held[trophy] for trophy in trophies_of(category) if trophy in player.required and trophy in player.held
     ))
 
 

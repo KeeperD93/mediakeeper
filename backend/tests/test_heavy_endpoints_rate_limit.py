@@ -1,7 +1,7 @@
 """Slowapi cap on hot Portal endpoints.
 
 * ``POST /api/portal/chat/rooms/{room_id}/messages`` — chat send,
-  30/min/user_id. Mute-by-admin handles abusive content; the slowapi
+  30/min/user_id. An admin closes the chat to an abusive member; the slowapi
   cap guards against script-driven flooding before a human moderator
   can react.
 

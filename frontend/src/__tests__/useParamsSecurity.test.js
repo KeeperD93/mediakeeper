@@ -241,6 +241,19 @@ describe('useParamsSecurity', () => {
     })
   })
 
+  it.each([
+    ['portal', 'blockIpConfirmMessage'],
+    ['admin', 'blockIpConfirmMessage'],
+    // Its block closes no page: the confirmation does not say so.
+    ['admin_password', 'blockIpConfirmMessagePassword'],
+  ])('says what blocking an address does on the %s scope', async (scope, key) => {
+    mocks.confirm.mockResolvedValue(false)
+    await useParamsSecurity().blockAttemptIp({ ip: '203.0.113.5', scope })
+
+    const [{ message }] = mocks.confirm.mock.calls[0]
+    expect(message.split(/[^\w.]/)[0]).toBe(`settings.security.${key}`)
+  })
+
   it('sends nothing when the confirmation is refused', async () => {
     mocks.confirm.mockResolvedValue(false)
     const s = useParamsSecurity()

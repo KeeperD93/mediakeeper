@@ -45,7 +45,8 @@ async def get_global_totals(db: AsyncSession):
     transcode_pct = round((transcode_count / total_plays * 100), 1) if total_plays > 0 else 0
 
     storage_res = await db.execute(
-        select(func.sum(LibraryCache.size_bytes))
+        # One taken off the page keeps its size until it is read again.
+        select(func.sum(LibraryCache.size_bytes)).where(LibraryCache.updated_at.is_not(None))
     )
     total_storage_bytes = storage_res.scalar() or 0
 

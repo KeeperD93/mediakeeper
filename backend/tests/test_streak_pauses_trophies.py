@@ -1,4 +1,4 @@
-"""Pause days in the trophies: Regular, Faithful and the gourmet, live and in the zone correction."""
+"""Pause days in the trophies: Regular and the gourmet, live and in the zone correction."""
 import json
 from datetime import datetime
 
@@ -62,7 +62,8 @@ def _noons_around_the_13th(db) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_pause_keeps_the_regular_and_faithful_runs_going(db_session, monkeypatch):
+async def test_a_pause_keeps_the_regular_run_going(db_session, monkeypatch):
+    """Faithful counts its days without asking for a run: a pause changes nothing there."""
     alice = await _alice_in_paris(db_session)
     for day in (10, 11, 14):
         play(db_session, "alice", at(2026, 10, day, 12), seconds=600)
@@ -71,7 +72,7 @@ async def test_a_pause_keeps_the_regular_and_faithful_runs_going(db_session, mon
 
     await check_all_achievements(db_session, alice)
     assert "regular_1" not in await unlocked(db_session, alice)
-    assert await _progress(db_session, alice, "secret_dedication") == 1
+    assert await _progress(db_session, alice, "secret_dedication") == 3
 
     await _pause(db_session, "2026-10-12", "2026-10-13")
     await check_all_achievements(db_session, alice)

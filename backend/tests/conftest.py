@@ -141,6 +141,14 @@ def _reset_rate_limiter():
 
 
 @pytest.fixture(autouse=True)
+def _reset_session_gate():
+    """Forget the blocked addresses and the maintenance: those of one test would hold
+    back the sessions of the next."""
+    from services.session_gate import forget_gate
+    forget_gate()
+
+
+@pytest.fixture(autouse=True)
 def _isolate_tmdb_key(monkeypatch):
     """No TMDB key unless a test sets one: a key in the environment, or one
     cached by an earlier test, would switch on the TMDB calls (and the adult
@@ -153,6 +161,13 @@ def _isolate_tmdb_key(monkeypatch):
 def _isolate_avatar_dir(monkeypatch):
     """A purge deletes every photo of a user id: never in a real folder."""
     monkeypatch.setattr("services.portal.avatars.AVATAR_DIR", BACKEND_ROOT / ".pytest-temp" / "no-avatars")
+
+
+@pytest.fixture(autouse=True)
+def _reset_sign_in_turns(monkeypatch):
+    """A semaphore stays bound to the first event loop that waited on it."""
+    from api.auth import _media_server
+    monkeypatch.setattr(_media_server, "_turns", asyncio.Semaphore(_media_server.SIGN_INS_AT_ONCE))
 
 
 @pytest.fixture(autouse=True)
@@ -171,8 +186,8 @@ def _reset_media_categories_cache():
 def _reset_title_waits(monkeypatch):
     """Which titles the media server or TMDB did not answer for: the ids of one test are those of the next."""
     from services.portal.emby_index import _enrich
-    from services.stats_aggregator import play_titles
-    monkeypatch.setattr(play_titles, "_waits", {})
+    from services.stats_aggregator import _waits
+    monkeypatch.setattr(_waits, "_until", {})
     monkeypatch.setattr(_enrich, "_unanswered", set())
 
 

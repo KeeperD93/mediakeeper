@@ -37,26 +37,48 @@ This section intentionally has no date so it is not shown to users.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
+- Sign-in — "Remember me", ticked by default, keeps you signed in for 90 days after your last visit.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Watch XP — 20 XP per hour of a title watched to the end.
+- XP of the day — given at your first visit of the day, without signing in again.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
 - Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Usernames — a warning if the username typed is your sign-in name: every member will see it.
 - Organizer trophy — only counts evenings that happened with someone attending.
+- Trophies — watching means watching to the end: starting a title is no longer enough.
+- Trophies — episodes also count for decades.
+- Trophies — a title removed from the library still counts.
+- "Time Traveler" trophy — real decades, no longer neighbouring years.
+- "World Palette" trophy — counts the original languages of the works.
+- "Polyglot" trophy — only subtitles shown since this update; your tiers stay.
+- "Globe-Trotter" trophy — an earlier play counts when the title, still there, is a single file in a single language.
+- "Explorer" trophy — only movie and series libraries, renamed or not.
+- "Marathoner" trophy — an evening past midnight counts on both days.
+- "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
+- "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
+- "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.
+- "Genre Master" trophy — a hundred different titles of one genre: watching the same one again no longer counts.
+- "The Whole Thing" trophy — hidden: nobody could earn it; it will be back with its real rule.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
+- Sign-out — closes the session of this device; your other devices stay signed in.
+- Settings — Account: the page says that a password changed in Emby signs out no device.
+- Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
 ### Fixed
+- Language trophies — they count the language you listen to and the subtitles you turn on.
 - Home — the banner stays on its title for the whole trailer.
 - My lists — the "Public" tab shows the lists made public.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
+- Requesting a title — an automatic quota counts the days you visit, even without signing in again.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
@@ -65,6 +87,7 @@ This section intentionally has no date so it is not shown to users.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
+- Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
 - Bell — from an open issue, it does lead to another one.
 - Issues — ticket dates: colons placed right in English and French.
@@ -79,6 +102,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
+- Genres — series count towards the profile's genres and the genre trophies.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
@@ -88,7 +112,9 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
+- Sign-in — signing in while Emby is slow no longer keeps members already signed in waiting.
 - Days in a row — a device switched off at the start of an unwatched title no longer counts.
+- Days in a row — a movie finished after midnight counts for the new day too.
 - Report form — description counter shows its real limit (1,500), sending stops before any cut.
 - Credits — the full stop follows the link directly.
 - Bonus events — XP rounded to the nearest, halves up.
@@ -102,6 +128,7 @@ This section intentionally has no date so it is not shown to users.
 - Settings — Identity: a refused photo says why (too large, format, empty file).
 - Settings — Identity: the message by the username always matches the last text typed.
 - Usernames — an emptied username is refused with a message, no longer ignored.
+- Usernames — a reserved username says why it is refused.
 - Usernames — "MediaKeeper", "Modérateur", "Modératrice", "Moderator", "Support" and "Staff" can no longer be picked.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
@@ -113,16 +140,14 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — coming back shows the rows you saw at once, then refreshes them.
 - Portal home — its animations stop while a window is open over it.
 - Trailers — several playing at the same time no longer block the portal.
-- "Double Feature" trophy — rewards two different movies in a row, not two plays at once.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
-- Festive trophies — Trick or Treat, Christmas Spirit, Valentine and Easter now unlock, past plays included.
-- Trophies — "The Whole Thing", which nothing could earn, is set aside: 100 % is reachable again.
-- "The Ultimate Collector" and "Master of Profile" trophies — no longer wait on a trophy nobody can earn.
-- Festive trophies — the years shown under them now follow the trophy's own rule, on your instance's clock.
+- Secret trophies — a problem that affected earning them has been fixed: "Trick or Treat", "Christmas Spirit", "Valentine", "Easter", "Friday the 13th", "Happy New Year", "Summer Vibes", "Early Bird", "Night Owl", "Insomniac", "The Gourmet", "Sunday Funday", "Faithful", "The Nostalgic", "The Latecomer", "The Classic", "The Purist", "The Bilingual", "4K Addict", "Pilot", "The Butterfly", "The Zapper", "The Indecisive", "Double Feature", "Triple Feature", "The Ghost", "The Loner", "In Sync", "The King", "No Life", "Background Noise", "Ultimate All-Nighter", "Ultimate Marathoner" and "The Ultimate Collector".
+- "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
+- Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
+- Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
 - Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.
-- Trophies — the member sharing your Emby account counts as somebody else.
 - Watch XP — on a shared Emby account, credited to the member named on the play, and to nobody otherwise.
 - Privacy — an account erased on request is no longer re-created.
 - Help Center — rewriting an article shipped with the app now drops its original English text.
@@ -148,6 +173,7 @@ This section intentionally has no date so it is not shown to users.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
+- Server restart — an open page reloads, and you stay signed in.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Browser's Back — an account's page no longer returns once it is signed out.
@@ -164,7 +190,6 @@ This section intentionally has no date so it is not shown to users.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
-- Genres — series count towards the profile's genres and the genre trophies.
 
 ## [1.0.0-rc.10] - 2026-11-11
 
@@ -184,7 +209,8 @@ This section intentionally has no date so it is not shown to users.
 - Leaderboard — podium: metal frame with a turning shine.
 - My profile — ranking matches the Leaderboard page.
 - Trophies, leaderboard, My profile, Today's digest — in the instance time zone.
-- Regular and Faithful trophies — unlocked on the longest streak, not only the current one.
+- Regular trophy — unlocked on the longest streak, not only the current one.
+- "Faithful" trophy — a problem that affected earning it has been fixed.
 - XP and trophies — earned from the first Emby play, even before signing in.
 - Private profile — dedicated "This profile is private" page, without name or avatar.
 

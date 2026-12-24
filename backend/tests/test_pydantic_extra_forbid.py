@@ -8,13 +8,13 @@ from unittest.mock import patch
 
 import pytest
 
-from core.security import create_access_token
+from tests._session_tokens import session_token
 
 
 def _auth_admin(client, admin_user):
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 

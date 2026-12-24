@@ -1,17 +1,35 @@
 """Tests for the automatic request-quota engine (services.portal.quota_auto)."""
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
+from constants.xp_actions import DAILY_VISIT_XP_ACTION
+from core.datetimes import assume_utc
+from models.portal.profile import UserProfile
+from models.portal.request import RequestQuota
+from models.portal.xp_ledger import XpLedger
 from services.portal import quota_auto as qa
+from tests._portal_profile_helpers import make_portal_user
+from tests._session_tokens import session_token
 
 
 def test_compute_score_weights_and_caps():
     # Every signal is capped; plays weigh the most.
-    counts = {"play": 100, "login": 100, "request": 100, "list": 100, "ticket": 100}
+    counts = {"play": 100, "visit": 100, "request": 100, "list": 100, "ticket": 100}
     assert qa.compute_score(counts) == pytest.approx(20 * 1.0 + 15 * 0.5 + 10 * 0.4 + 5 * 0.6 + 5 * 0.3)
     assert qa.compute_score({}) == 0
+
+
+def test_the_admin_reads_the_signals_the_score_counts():
+    """The table that explains the automatic quota keeps a copy of them."""
+    page = Path(__file__).resolve().parents[2] / "frontend/src/components/portal/admin/AutoQuotaHelp.vue"
+    shown = re.findall(r"\{ key: '(\w+)', weight: ([\d.]+), cap: (\d+) \}", page.read_text(encoding="utf-8"))
+    assert [(key, float(weight), int(cap)) for key, weight, cap in shown] == [
+        (key, weight, qa._CAPS[key]) for key, weight in qa._WEIGHTS.items()
+    ]
 
 
 def test_compute_target_maps_to_band():
@@ -34,8 +52,6 @@ def test_next_cap_grant_decay_grace_clamp():
 
 
 def _seed_auto_quota(db_session, admin_user, **over):
-    from models.portal.profile import UserProfile
-    from models.portal.request import RequestQuota
     db_session.add(UserProfile(
         user_id=admin_user.id, display_name="Active", role="viewer",
         source="local", account_active=True,
@@ -46,18 +62,66 @@ def _seed_auto_quota(db_session, admin_user, **over):
     ))
 
 
+def _came_every_day(db_session, user, now, days=16):
+    db_session.add_all(
+        XpLedger(user_id=user.id, action=DAILY_VISIT_XP_ACTION, reference=f"day-{i}", xp=2,
+                 created_at=now - timedelta(days=i))
+        for i in range(days)
+    )
+
+
+async def test_a_member_who_stays_signed_in_counts_by_their_visits(client, db_session):
+    """Through the route every page asks, not rows put there by hand: a signal nothing feeds
+    would read as nobody ever coming."""
+    alice, profile = await make_portal_user(db_session, username="alice", emby_user_id="emby-alice")
+    client.cookies.set("rq_token", session_token("alice", "portal"))
+    for _ in range(3):  # Three visits of one day are one day.
+        assert (await client.get("/api/portal/auth/me")).status_code == 200
+    await db_session.refresh(profile)
+
+    now = datetime.now(timezone.utc)
+    counts, last_active = await qa._gather(db_session, alice, profile, now - timedelta(days=30))
+
+    assert counts == {"visit": 1, "request": 0, "list": 0, "ticket": 0, "play": 0}
+    assert last_active == assume_utc(profile.last_seen_at)
+
+
+async def test_only_their_own_days_of_the_window_count(admin_user, make_user, db_session):
+    _seed_auto_quota(db_session, admin_user)
+    now = datetime.now(timezone.utc)
+    _came_every_day(db_session, admin_user, now, days=12)
+    _came_every_day(db_session, await make_user("bob"), now)
+    # What the ledger keeps besides says nothing of a visit.
+    db_session.add(XpLedger(user_id=admin_user.id, action="watch_movie", reference="tt-1", xp=40, created_at=now))
+    await db_session.commit()
+    profile = await db_session.scalar(select(UserProfile))
+
+    counts, _ = await qa._gather(db_session, admin_user, profile, now - timedelta(days=5, hours=1))
+
+    assert counts["visit"] == 6
+
+
+@pytest.mark.parametrize("days", [0, 3, 16])
+async def test_the_update_takes_nothing_from_a_member_who_comes(admin_user, db_session, days):
+    """Above what their activity is worth, a quota only waits: it goes down once they are gone."""
+    _seed_auto_quota(db_session, admin_user, max_allowed=12)
+    now = datetime.now(timezone.utc)
+    _came_every_day(db_session, admin_user, now, days=days)
+    await db_session.commit()
+    (await db_session.scalar(select(UserProfile))).last_seen_at = now - timedelta(days=3)
+    await db_session.commit()
+
+    await qa.recompute_auto_quotas(db_session, now=now)
+
+    assert await db_session.scalar(select(RequestQuota.max_allowed)) == 12
+
+
 @pytest.mark.asyncio
 async def test_recompute_grants_active_user(admin_user, db_session):
-    from models.portal.login_history import UserLoginHistory
-    from models.portal.request import RequestQuota
 
     _seed_auto_quota(db_session, admin_user)
     now = datetime.now(timezone.utc)
-    for i in range(16):  # capped at 15 -> login score 7.5 -> target 5 > 2
-        db_session.add(UserLoginHistory(
-            user_id=admin_user.id, username="active", source="portal",
-            success=True, created_at=now - timedelta(days=i % 25),
-        ))
+    _came_every_day(db_session, admin_user, now)  # visit score 7.5 -> target 5 > 2
     await db_session.commit()
 
     res = await qa.recompute_auto_quotas(db_session, now=now)
@@ -76,16 +140,11 @@ async def test_recompute_records_system_audit_on_grant(admin_user, db_session):
     the from/to and the grant/reduction direction — the auto branch's audit
     content differs from the admin path and must be pinned."""
     from models.portal.audit import AdminAuditLog
-    from models.portal.login_history import UserLoginHistory
     from services.portal.admin_users_constants import ACTION_USER_QUOTA_CHANGED
 
     _seed_auto_quota(db_session, admin_user)
     now = datetime.now(timezone.utc)
-    for i in range(16):
-        db_session.add(UserLoginHistory(
-            user_id=admin_user.id, username="active", source="portal",
-            success=True, created_at=now - timedelta(days=i % 25),
-        ))
+    _came_every_day(db_session, admin_user, now)
     await db_session.commit()
 
     await qa.recompute_auto_quotas(db_session, now=now)
@@ -100,22 +159,16 @@ async def test_recompute_records_system_audit_on_grant(admin_user, db_session):
     assert audit.payload["source"] == "auto"
     assert audit.payload["direction"] == "grant"
     assert audit.payload["changed"]["max_allowed"] == {"from": 2, "to": 3}
-    assert audit.payload["score"] == 7.5  # 16 logins capped at 15 * weight 0.5
+    assert audit.payload["score"] == 7.5  # 16 days capped at 15 * weight 0.5
     assert audit.payload["target"] == 5   # score 7.5 mapped onto band [2, 15]
 
 
 @pytest.mark.asyncio
 async def test_recompute_is_idempotent_within_guard(admin_user, db_session):
-    from models.portal.login_history import UserLoginHistory
-    from models.portal.request import RequestQuota
 
     _seed_auto_quota(db_session, admin_user)
     now = datetime.now(timezone.utc)
-    for i in range(16):
-        db_session.add(UserLoginHistory(
-            user_id=admin_user.id, username="active", source="portal",
-            success=True, created_at=now - timedelta(days=i % 25),
-        ))
+    _came_every_day(db_session, admin_user, now)
     await db_session.commit()
 
     await qa.recompute_auto_quotas(db_session, now=now)
@@ -143,7 +196,6 @@ async def test_recompute_disabled_is_noop(admin_user, db_session):
 
 @pytest.mark.asyncio
 async def test_recompute_decays_idle_user_past_grace(admin_user, db_session):
-    from models.portal.request import RequestQuota
 
     # Cap above the floor, zero recent activity -> idle past grace -> decay.
     _seed_auto_quota(db_session, admin_user, max_allowed=10)
@@ -160,8 +212,6 @@ async def test_recompute_decays_idle_user_past_grace(admin_user, db_session):
 
 @pytest.mark.asyncio
 async def test_recompute_skips_unlimited_auto_row(admin_user, db_session):
-    from models.portal.profile import UserProfile
-    from models.portal.request import RequestQuota
 
     db_session.add(UserProfile(
         user_id=admin_user.id, display_name="Unl", role="viewer",
@@ -251,11 +301,9 @@ async def test_instance_band_reorder_equalizes_min_over_max(db_session):
 
 @pytest.mark.asyncio
 async def test_recompute_treats_last_seen_as_presence(admin_user, db_session):
-    """A portal-active member (recent last_seen_at) with no streams or logins is
+    """A portal-active member (recent last_seen_at) with no streams is
     held, not decayed: last_seen_at counts as presence. Without it the member
     would read as fully idle and lose a step the first night."""
-    from models.portal.profile import UserProfile
-    from models.portal.request import RequestQuota
 
     _seed_auto_quota(db_session, admin_user, max_allowed=10)
     now = datetime.now(timezone.utc)
@@ -278,7 +326,6 @@ async def test_flip_to_auto_seeds_grace_stamp(admin_user, db_session):
     """Flipping a user to auto stamps last_recomputed_at so the first nightly
     pass skips the freshly-seeded START_CAP for one grace cycle."""
     from services.portal.admin import update_user_quota
-    from models.portal.request import RequestQuota
 
     db_session.add(RequestQuota(
         user_id=admin_user.id, month="2026-06", max_allowed=20,

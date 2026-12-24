@@ -68,7 +68,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useKonamiCode } from '@/composables/useKonamiCode'
 import { useTheme } from '@/composables/useTheme'
 
-const { mustChangePassword, startTokenRefresh } = useAuth()
+const { mustChangePassword } = useAuth()
 const onboardingRef = ref(null)
 function onOnboardingDone() {
   /* dashboard already accessible */
@@ -100,7 +100,6 @@ function onGlobalKeydown(e) {
 }
 
 onMounted(() => {
-  startTokenRefresh()
   syncFromServer() // Load theme/accent from the user DB
   document.addEventListener('keydown', onGlobalKeydown)
 })

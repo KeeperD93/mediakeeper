@@ -13,6 +13,8 @@ This section intentionally has no date so it is not shown to users.
 ### Action
 - Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
 - Portal — an administrator enters with their MediaKeeper password.
+- Sign-in — everyone signs in once more after this update.
+- Sign-in — `JWT_EXPIRE_MINUTES` now only sets the unticked box: put 60 back if you had raised it.
 
 ### Added
 - News — pin a news item, flagged in the list.
@@ -28,27 +30,41 @@ This section intentionally has no date so it is not shown to users.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
 - Scheduler — "Daily notification summary" task, sent at the hour each member picked.
+- Scheduler — "Check Emby accounts" task: signs a member blocked or removed on Emby out of the portal.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
 - Moderation — handling a member's report (feedback, chat message, adult title) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
 - Issues — a member's reply on their ticket lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
-- Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members.
+- Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members, and keeps its own sign-in.
 - Users — "Link to an Emby account" from a member's panel, even taken back from another, noted in the audit trail.
 - Portal — title page: see who watched it, how far and how often (administrators).
+- Sign-in — "Remember me", ticked by default: 90 days after the last visit; unticked, 1 hour.
 
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
+- Portal — Globe-Trotter: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
+- XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
+- Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
+- Sign-out — the server closes the session of this device; the others stay signed in.
+- Security — a blocked name or address also loses the pages already open, within about a minute.
+- Security — a name blocked on the portal shuts it to an administrator too, who keeps the dashboard.
+- Users — an end of access applies on time, without waiting for the scheduled task.
+- Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 
 ### Fixed
+- Statistics — importing a history only adds the days MediaKeeper did not record.
+- Statistics — the import also takes backups in the .jsonl format.
+- Statistics — the language noted is the one heard, and the subtitles those on screen.
+- Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
@@ -74,6 +90,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a film no longer lists the subtitle files of another title.
 - Subtitles — a download out of step shows its warning and correction again.
 - Scheduler — a failed task retries after a few minutes, its row says so.
+- Scheduler — a task can no longer stop halfway without saying so.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered.
 - XP bonus — a bonus that pays nothing is no longer announced to members.
@@ -96,17 +113,22 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler and alerts — errors summed up by their type, details stay in the logs.
 - Statistics — Tools: removing an exclusion removes the one shown.
 - Statistics — a failed load is reported, the playback cards offer to try again.
+- Dashboard — the portal cards no longer show 0 when they fail to load.
 - Debug tools — "Run recheck" also counts trophies granted before an error.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
+- Automatic request quota — counts the days visited, even without signing in again.
 - Security — a visitor can no longer repeat the same request to the server endlessly.
 - Security — chat: the limit of 30 messages a minute can no longer be bypassed.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
+- Sign-in — signing in while Emby is slow no longer keeps members already signed in waiting.
 - Statistics — watch time: playback cut off early in a title no longer counted to the end.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
+- Statistics — libraries: size and number of titles kept when Emby does not answer.
+- Statistics — a renamed library keeps its plays, even those of titles gone since.
 - Notification bell — reported chat messages translated, tag included.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
@@ -115,6 +137,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — XP history: in date order, removals shown as "-20 XP", the XP actually taken, no line when XP stays the same.
 - Bonus events — XP rounded to the nearest, halves up.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
+- Debug tools — a trophy earned again after being locked is properly recorded.
 - Debug tools — trophies counted in UTC: a failed backup is reported as incomplete.
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
@@ -125,6 +148,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — resetting a display name no longer erases text being typed in the panel.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
+- Administrators — a username reset before this update has to be picked again.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.
@@ -136,6 +160,8 @@ This section intentionally has no date so it is not shown to users.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
+- Server restart — the open pages reload, and nobody is signed out.
+- Portal — opens even when the time of the visit cannot be saved.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Password — a refused change says which rule is not met.
@@ -604,7 +630,7 @@ This section intentionally has no date so it is not shown to users.
 - Edit user — clearing a field (first/last name, email) now persists as a removal
 - Edit user — form stays in sync after save
 - Trophies — XP history shows the unlocked trophy name
-- Trophies — Ultimate Marathoner threshold raised to 24 h in one session (was 12 h)
+- Trophies — Ultimate Marathoner: a problem that affected earning it has been fixed
 - Notifications — context-aware "series / full season / episodes" detection, template and synopsis applied
 - Notifications — titles rendered as clickable links (instead of raw text)
 - Admin notifications — long messages wrap onto multiple lines
@@ -791,7 +817,7 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - Achievement system: 150+ trophies across ~20 families + 29 secret trophies to unlock
 - Level system (max 50) based on XP
-- Year badges on seasonal trophies (Christmas, Halloween, New Year…)
+- Year badges on seasonal trophies
 - Reward titles displayed in the sidebar and leaderboard
 - Full-screen overlay dedicated to trophies, with categories and per-achievement details
 - Enriched profile statistics: member-since date, rank, genres, favorite day, most rewatched movies and series

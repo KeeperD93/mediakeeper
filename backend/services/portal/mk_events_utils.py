@@ -1,6 +1,8 @@
 """Shared helpers for the MediaKeeper Events layer: constants, user label
 resolver, event serializer, scheduling-conflict check."""
 import logging
+from collections import defaultdict
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -112,17 +114,20 @@ async def _user_label(
     """
     if user_id is None:
         return None
-    row = (await db.execute(
-        select(
-            UserProfile.display_name,
-            UserProfile.display_name_must_set,
-            UserProfile.role,
-        ).where(UserProfile.user_id == user_id)
-    )).first()
-    display, must_set, _role = row if row else (None, True, None)
-    return public_display_name(
-        display, must_set, user_id, lang or await get_portal_default_language(db),
-    )
+    return (await _user_labels(db, {user_id}, lang or await get_portal_default_language(db)))[user_id]
+
+
+async def _user_labels(db: AsyncSession, user_ids: Collection[int], lang: str) -> dict[int, str]:
+    """The same for several, in one query."""
+    names = {row.user_id: row for row in await db.execute(
+        select(UserProfile.user_id, UserProfile.display_name, UserProfile.display_name_must_set)
+        .where(UserProfile.user_id.in_(user_ids))
+    )} if user_ids else {}
+    return {
+        user_id: public_display_name(row.display_name, row.display_name_must_set, user_id, lang)
+        if (row := names.get(user_id)) else public_display_name(None, True, user_id, lang)
+        for user_id in user_ids
+    }
 
 
 async def is_invitable(db: AsyncSession, user_id: int) -> bool:
@@ -163,8 +168,25 @@ async def _serialize_event(
     never their sign-in name; ``lang`` is the viewer's, the portal
     language when omitted.
     """
+    return (await serialize_events(db, [event], lang))[0]
+
+
+async def serialize_events(
+    db: AsyncSession, events: Sequence[MKEvent], lang: str | None = None,
+) -> list[dict]:
+    """The same for several, in as many queries as for one."""
+    if not events:
+        return []
     lang = lang or await get_portal_default_language(db)
-    inv_rows = (await db.execute(
+    creators = {event.creator_user_id for event in events if event.creator_user_id is not None}
+    labels = await _user_labels(db, creators, lang)
+    guests = await _guests_of(db, [event.id for event in events], lang)
+    return [_as_dict(event, labels.get(event.creator_user_id), guests[event.id]) for event in events]
+
+
+async def _guests_of(db: AsyncSession, event_ids: Sequence[int], lang: str) -> dict[int, list[dict]]:
+    """The invitations of each event, under the public names of the guests."""
+    inv_rows = await db.execute(
         select(
             MKEventInvitation,
             UserProfile.display_name,
@@ -175,9 +197,10 @@ async def _serialize_event(
             UserProfile.level,
         )
         .join(UserProfile, UserProfile.user_id == MKEventInvitation.user_id, isouter=True)
-        .where(MKEventInvitation.event_id == event.id)
-    )).all()
-    invitations = []
+        .where(MKEventInvitation.event_id.in_(event_ids))
+        .order_by(MKEventInvitation.id)
+    )
+    guests = defaultdict(list)
     now = datetime.now(timezone.utc)
     for inv, display, must_set, role, emby_avatar, custom_avatar_path, level in inv_rows:
         # Custom uploads take precedence over the Emby-proxied URL — same
@@ -185,7 +208,7 @@ async def _serialize_event(
         # the name initial when both are missing.
         avatar = avatar_public_url(custom_avatar_path) if custom_avatar_path else emby_avatar
         eff_level = level or 1
-        invitations.append({
+        guests[inv.event_id].append({
             "id": inv.id,
             "user_id": inv.user_id,
             "username": public_display_name(display, must_set, inv.user_id, lang),
@@ -207,9 +230,10 @@ async def _serialize_event(
             "is_currently_in_room": is_currently_in_room(inv.last_seen_at, now),
             "responded_at": inv.responded_at.isoformat() if inv.responded_at else None,
         })
+    return guests
 
-    creator_label = await _user_label(db, event.creator_user_id, lang)
 
+def _as_dict(event: MKEvent, creator_label: str | None, invitations: list[dict]) -> dict:
     accepted_count = sum(1 for i in invitations if i["status"] == InvitationStatus.ACCEPTED.value)
     max_p = int(event.max_participants or 0)
     return {

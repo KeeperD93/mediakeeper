@@ -80,3 +80,30 @@ describe('PortalSettings.vue, refused username', () => {
     expect(identity().props('usernameCheck')).toMatchObject({ pending: false, reason: 'invalid' })
   })
 })
+
+describe('PortalSettings.vue, username being checked', () => {
+  it('waits for the verdict before it can be saved: a saved one is locked for months', async () => {
+    vi.useFakeTimers()
+    try {
+      const { wrapper, identity } = await open()
+      const save = () => wrapper.find('.pt-settings-btn--primary').element.disabled
+      h.apiGet.mockResolvedValue({ available: true, reason: 'free', exposes_sign_in_name: true })
+
+      identity().vm.$emit('update-field', 'display_name', 'alice')
+      await flushPromises()
+      expect(save()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(identity().props('usernameCheck')).toMatchObject({ exposesSignInName: true })
+      expect(save()).toBe(false)
+
+      // Without an answer, the server judges when it saves.
+      h.apiGet.mockRejectedValue(new Error('offline'))
+      identity().vm.$emit('update-field', 'display_name', 'Bruno')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(save()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

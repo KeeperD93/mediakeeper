@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import event
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from services.portal.admin_users_actions import set_account_active
 from services.portal.admin_users_emby import (
@@ -29,6 +28,7 @@ from tests._admin_emby_links_helpers import (  # noqa: F401 -- fixtures
     profile_of,
     trail_of,
 )
+from tests._session_tokens import session_token
 from tests._signin_media_server_helpers import ACCEPTED, accepted, add_member, media_server
 
 pytestmark = pytest.mark.asyncio
@@ -179,7 +179,7 @@ async def test_a_session_opened_as_the_account_was_switched_off_ends_with_the_li
     """Dated after the switch-off, it waited for the account to be switched on again."""
     left = await add_member(db_session, "bob", emby_id="emby-id-b", active=False, switched_off=True)
     await add_phone(db_session, left)
-    admin_client.cookies.set("rq_token", create_access_token({"sub": "bob", "scope": "portal"}))
+    admin_client.cookies.set("rq_token", session_token("bob", "portal"))
     other = await add_member(db_session, "member-b")
     chosen = (other, "emby-id-b") if given_away else (left, "emby-id-a")
 
@@ -355,7 +355,7 @@ async def test_a_malformed_request_is_refused(admin_client, body):
 
 async def test_only_an_administrator_reaches_them(client, db_session):
     member = await profile_of(db_session, await add_member(db_session))
-    client.cookies.set("rq_token", create_access_token({"sub": "member-a", "scope": "portal"}))
+    client.cookies.set("rq_token", session_token("member-a", "portal"))
 
     assert (await client.get(ACCOUNTS)).status_code == 401
     refused = await client.post(LINKS, json={"links": [{"profile_id": member.id, "emby_user_id": "emby-id-a"}]})

@@ -47,7 +47,7 @@ export const SCHEDULER_CATEGORIES: Readonly<Record<SchedulerCategoryKey, Schedul
     users: Object.freeze({
       key: 'users' as const,
       labelKey: 'scheduler.categories.users',
-      tasks: Object.freeze(['expire_users', 'gdpr_purge']),
+      tasks: Object.freeze(['expire_users', 'emby_accounts_check', 'gdpr_purge']),
     }),
     system: Object.freeze({
       key: 'system' as const,
