@@ -58,10 +58,7 @@ class MediaServer:
         if refusal := self.refuses(params):
             return _answer({}, 503) if refusal is True else refusal
         kinds = params["IncludeItemTypes"].split(",")
-        held = self.titles[params["ParentId"]] if "ParentId" in params else [
-            item for items in self.titles.values() for item in items if item["Id"] in params["Ids"].split(",")
-        ]
-        items = [item for item in held if item["Type"] in kinds]
+        items = [item for item in self.titles[params["ParentId"]] if item["Type"] in kinds]
         start = params.get("StartIndex", 0)
         answer = _answer({"Items": items[start:start + params["Limit"]], "TotalRecordCount": len(items)})
         if params["Limit"]:
@@ -75,6 +72,11 @@ def _answer(payload, status: int = 200) -> SimpleNamespace:
 
 def pages(params: dict) -> bool:
     return params["Limit"] > 0
+
+
+def asks_which_it_is(params: dict) -> bool:
+    """Of a library whose name changed, before its pages are read."""
+    return pages(params) and "StartIndex" not in params
 
 
 @contextmanager

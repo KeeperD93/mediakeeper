@@ -27,7 +27,7 @@ from ._listing import EPISODE, Listed, Listing, MediaServer, series_key
 _TITLES = cast(Table, LibraryTitle.__table__)
 _KEY = ("library_id", "item_id")
 _AT_ONCE = 2000
-# Titles that tell a library: their ids stay well under the length of a query a proxy may refuse.
+# Titles enough to tell a library.
 _TELL_IT = 100
 _MISS = update(_TITLES).values(missed_readings=_TITLES.c.missed_readings + 1)
 # Closer than this, two readings count as one: a server that keeps restarting reads every minute.
@@ -81,22 +81,16 @@ async def start_reading(db: AsyncSession, now: datetime) -> Reading:
 
 async def is_still_the_same(db: AsyncSession, server: MediaServer, lib_id: str) -> bool:
     """Whether a library whose name changed is the one known by that id: installed again, the media server
-    deals its ids anew. Most of the titles known of it are then others, or no more. Without any, nothing
-    says it is the same."""
-    known = (await db.execute(
-        select(_TITLES).where(_TITLES.c.library_id == lib_id, _TITLES.c.missed_readings == 0, _TITLES.c.item_id.is_not(None))
-        .order_by(_TITLES.c.id).limit(_TELL_IT)
-    )).all()
+    deals its ids anew. The same holds mostly titles known of it. Without any, nothing says it is."""
     await release_connection(db)
-    if not known:
-        return False
     answer = await server.items(
-        15.0, Ids=",".join(row.item_id for row in known), IncludeItemTypes="Movie,Episode", Fields="RunTimeTicks", Limit=_TELL_IT,
+        15.0, ParentId=lib_id, IncludeItemTypes="Movie,Episode", Fields="RunTimeTicks,LocationType", Limit=_TELL_IT,
     )
     if answer is None:
         raise RuntimeError("the media server does not say which library bears a new name")
-    held = {str(item.get("Id")): Listed.of(item) for item in answer.get("Items") or []}
-    return 2 * sum(row.item_id in held and _is_still(row, held[row.item_id]) for row in known) > len(known)
+    held = {str(item.get("Id")): Listed.of(item) for item in answer.get("Items") or [] if item.get("LocationType") != "Virtual"}
+    known = await db.execute(select(_TITLES).where(_TITLES.c.library_id == lib_id, _TITLES.c.item_id.in_(list(held))))
+    return 2 * sum(_is_still(row, held[row.item_id]) for row in known) > len(held)
 
 
 async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing, reading: Reading) -> None:

@@ -15,6 +15,7 @@ from tests._library_inventory_helpers import (
     START,
     MediaServer,
     answering,
+    asks_which_it_is,
     dealt_anew,
     episode,
     film,
@@ -167,27 +168,51 @@ async def test_a_play_recorded_under_the_former_name_of_its_library_bears_the_on
     assert await _kept_in(db_session) == {"f1": ("Films HD", "films"), "f2": ("Films", "other")}
 
 
-def _installed_again(server: MediaServer) -> None:
+def _under_the_ids_of_others(*items: dict) -> list[dict]:
+    return [{**item, "Id": {"f1": "s1-1-1", "s1-1-1": "f1"}.get(item["Id"], item["Id"])} for item in items]
+
+
+def _under_the_same_ids(*items: dict) -> list[dict]:
+    return list(items)
+
+
+def _installed_again(server: MediaServer, dealt=dealt_anew) -> None:
     """Its libraries were created in the other order: each has the id the other had."""
-    server.titles = {"films": dealt_anew(*server.titles["series"]), "series": dealt_anew(*server.titles["films"])}
+    server.titles = {"films": dealt(*server.titles["series"]), "series": dealt(*server.titles["films"])}
     server.types = {"films": "tvshows", "series": "movies"}
     server.names = {"films": "Shows", "series": "Cinema"}
 
 
+@pytest.mark.parametrize("dealt", [dealt_anew, _under_the_ids_of_others, _under_the_same_ids])
 @pytest.mark.parametrize("id_kept", [True, False])
-async def test_a_library_given_the_id_of_another_takes_none_of_its_plays(db_session, monkeypatch, id_kept):
+async def test_a_library_given_the_id_of_another_takes_none_of_its_plays(db_session, monkeypatch, id_kept, dealt):
     """An id says nothing any more once the media server is installed again; the name a play has is right."""
     monkeypatch.setitem(_item_lib_cache, "f1", ("films", "films"))
     server = MediaServer(films=[film(1), film(2)], series=[episode(1)])
     at = await read(db_session, server)
     await _played(db_session, *((item_id, name, name if id_kept else None) for item_id, name in (("f1", "films"), ("s1-1-1", "series"))))
 
-    _installed_again(server)
+    _installed_again(server, dealt)
     await read(db_session, server, at, times=2)
 
     assert await _kept_in(db_session) == {"f1": ("films", None), "s1-1-1": ("series", None)}
     assert (await library(db_session, "films")).complete_readings == 2  # Judged as the new one it is.
     assert not _item_lib_cache  # The collector asks again where a title is.
+
+
+async def test_a_library_given_the_id_of_one_deleted_before_takes_none_of_its_plays(db_session):
+    server = MediaServer(films=[film(1)], old=[episode(1)])
+    at = await read(db_session, server)
+    plays = {"f1": ("films", "films"), "s1-1-1": ("old", "old"), "unplaced": (None, "old")}
+    await _played(db_session, *((item_id, *where) for item_id, where in plays.items()))
+    del server.titles["old"]
+    at = await read(db_session, server, at)
+    assert await _kept_in(db_session) == plays
+
+    server.titles["old"], server.names["old"] = [episode(1, series="s2")], "Kids"
+    await read(db_session, server, at)
+
+    assert await _kept_in(db_session) == {"f1": ("films", "films"), "s1-1-1": ("old", None), "unplaced": (None, None)}
 
 
 async def test_a_library_whose_titles_were_never_listed_is_not_known_by_its_id(db_session):
@@ -220,7 +245,7 @@ async def test_a_new_name_waits_until_the_media_server_says_which_library_bears_
     await _played(db_session, ("f1", "films", "films"))
 
     _installed_again(server)
-    server.refuses = lambda params: "Ids" in params
+    server.refuses = asks_which_it_is
     at = await read(db_session, server, at)
     assert (await library(db_session, "films")).name == "films"
     assert await _kept_in(db_session) == {"f1": ("films", "films")}

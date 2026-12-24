@@ -69,15 +69,23 @@ async def refresh_library_cache(db: AsyncSession):
 async def _let_go_of_former_libraries(db: AsyncSession, server: MediaServer, libraries: dict[str, dict]) -> None:
     """Those whose id is another library's by now. Their plays keep the name they have, and lose an id
     that would place them in the other."""
-    known = (await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).all()
-    renamed = [row.lib_id for row in known if row.lib_id in libraries and (libraries[row.lib_id].get("Name") or "") != row.name]
-    former = [lib_id for lib_id in renamed if not await is_still_the_same(db, server, lib_id)]
-    if not former:
+    known = {row.lib_id: row.name for row in await db.execute(select(LibraryCache.lib_id, LibraryCache.name))}
+    names = {lib_id: library.get("Name") or "" for lib_id, library in libraries.items()}
+    # One that is not known has no play yet: those of its id were made in another, deleted before.
+    others = [
+        lib_id for lib_id, name in names.items()
+        if known.get(lib_id) != name and (lib_id not in known or not await is_still_the_same(db, server, lib_id))
+    ]
+    if not others:
         return
-    await db.execute(update(PlaybackSession).where(PlaybackSession.library_id.in_(former)).values(library_id=None))
-    await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.in_(former)))
+    for lib_id in others:
+        await db.execute(
+            update(PlaybackSession).values(library_id=None)
+            .where(PlaybackSession.library_id == lib_id, PlaybackSession.library_name.is_distinct_from(names[lib_id]))
+        )
+    await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.in_(others)))
     _item_lib_cache.clear()  # Where the collector remembers a title is no more right.
-    logger.info("[LIBRARIES] %s of the renamed libraries are others: their plays keep the name they had", len(former))
+    logger.info("[LIBRARIES] new, or under the id another had: %s", ", ".join(names[lib_id] for lib_id in others))
 
 
 async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
