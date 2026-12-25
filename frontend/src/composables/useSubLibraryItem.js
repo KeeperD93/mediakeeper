@@ -1,9 +1,9 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { useSubtitles } from '@/composables/useSubtitles'
+import { DOWNLOAD_FAILED_TEXT, useSubtitles } from '@/composables/useSubtitles'
 import { useStreamRemoval } from '@/composables/useStreamRemoval'
 import { useSubtitleFiles } from '@/composables/useSubtitleFiles'
 
@@ -70,8 +70,8 @@ export function useSubLibraryItem(state) {
       const d = await apiPost('/api/subtitles/search', body)
       if (d && d.results) itemResults.value = d.results
       if (!itemResults.value.length) showToast(t('common.noResults'), TOAST_TYPE.INFO)
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
+    } catch (e) {
+      showToast(resolveApiError(e.message, 'common.error'), TOAST_TYPE.ERR)
     }
     itemSearching.value = false
   }
@@ -115,7 +115,7 @@ export function useSubLibraryItem(state) {
         loadQuota()
         await loadTracks(item)
       } else if (d && d.error) {
-        showToast(translateError(d.error), TOAST_TYPE.ERR)
+        showToast(translateError(d.error, DOWNLOAD_FAILED_TEXT), TOAST_TYPE.ERR)
       }
     } catch {
       showToast(t('common.error'), TOAST_TYPE.ERR)

@@ -37,6 +37,7 @@ from .paths import (
     _normalize_path_validation_error,
     _resolve_local_path,
     delete_external_subtitle,
+    subtitle_beside,
     suggest_subtitle_path,
 )
 from .remove import remove_streams
@@ -72,5 +73,6 @@ __all__ = [
     "search_streams_in_library",
     "search_subtitles",
     "short_lang",
+    "subtitle_beside",
     "suggest_subtitle_path",
 ]

@@ -1,8 +1,11 @@
 """The file behind an Emby item: where it sits, and the name a rename leaves alone.
 
-Shared by the collector, which keeps the file name of each play, and by the
-relink of recreated titles, which pairs the history back onto it.
+Shared by the collector, which keeps the file name of each play, by the
+relink of recreated titles, which pairs the history back onto it, and by
+what looks for that file in the folders this container sees.
 """
+import re
+from pathlib import PurePosixPath, PureWindowsPath
 
 
 def item_path(item: dict) -> str:
@@ -28,3 +31,12 @@ def item_file_name(item: dict) -> str:
     if not path:
         return ""
     return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+
+
+def path_names(path: str) -> tuple[str, ...]:
+    """What a path starts from, then its folders and its file, on Windows or not.
+
+    A share is a folder like the others: two of them may hold the same ones."""
+    if PureWindowsPath(path).drive:
+        return tuple(name for name in re.split(r"[\\/]+", path) if name)
+    return PurePosixPath(path).parts
