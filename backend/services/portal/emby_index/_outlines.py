@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Subquery, and_, func, or_, select, union_all
+from sqlalchemy import and_, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import MOST_EPISODES_IN_A_FILE
@@ -38,6 +38,15 @@ _ASK_AGAIN_AFTER = timedelta(days=30)
 _GONE_AFTER = 24
 # Stands for what a series that goes on has yet to bring, that nobody can have finished: nothing reads the specials.
 _TO_COME = 0
+
+# Every series there is or was, by each id it had. Without a year, the media server had not recognised it: it was found by
+# its name alone, and can be another one, unless the titles of its episodes prove it (``named_series``).
+_NUMBERED = union_all(*(
+    select(model.tmdb_id, model.emby_item_id).where(
+        model.media_type == "tv", or_(model.production_year.is_not(None), is_named(model.emby_item_id)),
+    )
+    for model in (EmbyTmdbIndex, RemovedTitle)
+)).subquery()
 
 type _Seasons = dict[int, list[int] | None]
 # The season and the number of an episode, and whether it was found to be of the series by its title (``named_series``).
@@ -88,22 +97,9 @@ async def outline_gone_series(db: AsyncSession, calls: float) -> int:
     return left
 
 
-def _numbered() -> Subquery:
-    """Every series there is or was, by each id it had.
-
-    Without a year, the media server had not recognised it: it was found by its name alone, and can be another one,
-    unless the titles of its episodes prove it (``named_series``)."""
-    return union_all(*(
-        select(model.tmdb_id, model.emby_item_id).where(
-            model.media_type == "tv", or_(model.production_year.is_not(None), is_named(model.emby_item_id)),
-        )
-        for model in (EmbyTmdbIndex, RemovedTitle)
-    )).subquery()
-
-
 async def _waiting(db: AsyncSession, now: datetime) -> list[int]:
     """Those to ask about. In no order: one TMDB never answers about would otherwise stop each scan at the same place."""
-    numbered, played = _numbered(), played_ids()
+    numbered, played = _NUMBERED, played_ids()
     held = select(LibraryTitle.tmdb_id).where(LibraryTitle.item_type == "Episode", LibraryTitle.tmdb_id.is_not(None))
     rows = await db.execute(
         select(numbered.c.tmdb_id, SeriesOutline.seasons, SeriesOutline.held)
@@ -124,8 +120,7 @@ async def _waiting(db: AsyncSession, now: datetime) -> list[int]:
 async def _episodes_played(db: AsyncSession, tmdb_id: int) -> set[_Played]:
     """By anybody and to the end or not: nobody has finished more. Under every id the series has by now: ``named_series``
     links plays to it while a scan goes on."""
-    numbered = _numbered()
-    item_ids = (await db.scalars(select(numbered.c.emby_item_id).where(numbered.c.tmdb_id == tmdb_id))).all()
+    item_ids = (await db.scalars(select(_NUMBERED.c.emby_item_id).where(_NUMBERED.c.tmdb_id == tmdb_id))).all()
     played = await db.execute(
         select(PlaybackSession.season_number, PlaybackSession.episode_number, PlaybackSession.series_id).where(
             # Some imported plays only bear the id of their series.
