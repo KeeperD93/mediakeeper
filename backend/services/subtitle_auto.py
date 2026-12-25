@@ -27,7 +27,7 @@ from services.opensubtitles import (
     subtitle_beside,
 )
 from services.subtitle_arrivals import Look, load_progress, next_looks, save_progress
-from services.subtitle_history import record_download
+from services.subtitle_history import record_download, was_downloaded
 from services.subtitle_profiles import get_default_profile
 
 logger = logging.getLogger("mediakeeper.subtitle_auto")
@@ -117,9 +117,14 @@ async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profil
         source = (item.get("MediaSources") or [{}])[0]
         streams = source.get("MediaStreams") or []
         # Not opened yet by the media server, which does not know what it holds: tomorrow.
-        if look.is_first and not streams:
+        if look.at == look.arrived_at and not streams:
             return {}
-        language = _missing_language(streams, profile)
+        language = None
+        for missing in _missing_languages(streams, profile):
+            # One that was downloaded and is not there any more was thrown away.
+            if not await was_downloaded(db, look.item_id, short_lang(missing), look.arrived_at):
+                language = missing  # One a day, for the quota.
+                break
         if not language:
             return {}
         video = await _resolve_local_path(db, source.get("Path") or "", roots=roots)
@@ -144,15 +149,14 @@ async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profil
         return {"error": "failed"}
 
 
-def _missing_language(streams: list[dict], profile: dict) -> str | None:
-    """The first one that misses: one a day, for the quota."""
+def _missing_languages(streams: list[dict], profile: dict) -> list[str]:
     held = {
         _normalize_lang(stream["Language"]) for stream in streams
         if stream.get("Type") == "Subtitle" and stream.get("Language")
         and (stream.get("Codec") or "").lower() not in _IMAGE_CODECS
     }
     wanted = [_normalize_lang(language) for language in profile.get("languages") or ["fre", "eng"]]
-    return next((language for language in wanted if language not in held), None)
+    return [language for language in wanted if language not in held]
 
 
 async def _search(db: AsyncSession, item: dict, video: str, language: str) -> dict:

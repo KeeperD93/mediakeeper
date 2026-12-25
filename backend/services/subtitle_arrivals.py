@@ -34,7 +34,7 @@ class Look(NamedTuple):
     title_id: int
     item_id: str
     library: str
-    is_first: bool
+    arrived_at: datetime
 
 
 class _Stop(NamedTuple):
@@ -115,5 +115,5 @@ async def _looks_of(db: AsyncSession, lib_id: str, key: str, stop: _Stop, until:
         days = min((until - arrived).days, LOOKED_AT_AGAIN_DAYS)
         at = arrived + timedelta(days=days)
         if days >= 0 and (at, title_id) > (stop.at, stop.title_id):
-            looks.append(Look(at, title_id, item_id, key, days == 0))
+            looks.append(Look(at, title_id, item_id, key, arrived))
     return looks

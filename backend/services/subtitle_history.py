@@ -2,6 +2,8 @@
 Service de management de l'history des teleloadings de sous-titres.
 """
 import logging
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, desc
 
@@ -107,10 +109,19 @@ async def get_latest_for_item(
     return _download_to_dict(row) if row else None
 
 
+async def was_downloaded(db: AsyncSession, emby_item_id: str, language: str, since: datetime) -> bool:
+    """``since`` when the title is there: before, that id may have been another title's."""
+    return await db.scalar(
+        select(SubtitleDownload.id).where(
+            SubtitleDownload.emby_item_id == emby_item_id, SubtitleDownload.language == language,
+            SubtitleDownload.downloaded_at >= since,
+        ).limit(1)
+    ) is not None
+
+
 async def get_statistics(db: AsyncSession) -> dict:
     """Statistiques des teleloadings de sous-titres."""
     from sqlalchemy import cast, Date
-    from datetime import datetime, timedelta, timezone
 
     now = datetime.now(timezone.utc)
     thirty_days_ago = now - timedelta(days=30)

@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 
+from models.subtitle_history import SubtitleDownload
 from services import subtitle_arrivals
 from services.settings import get_setting, set_setting
 from tests._library_inventory_helpers import MediaServer, dealt_anew, episode, film
@@ -291,6 +292,32 @@ async def test_nothing_is_kept_or_asked_without_the_automatic_download(automatic
 
     assert await automatic.passes() == []
     assert await get_setting(db_session, "subtitle_auto.last_check") == ""
+
+
+async def test_a_subtitle_somebody_deleted_does_not_come_back(automatic, server):
+    """It was downloaded, then thrown away: only the other language is still wanted."""
+    automatic.finds.return_value = FOUND
+    await automatic.settled("fre", "eng")
+    server.titles["films"].append(film(3))
+
+    for _ in range(4):
+        await _a_day_later(automatic)
+
+    assert automatic.languages == ["fr", "en"]
+
+
+async def test_an_id_that_was_another_title_s_says_nothing_of_this_one(automatic, server, db_session):
+    """The media server was installed again: what was downloaded under that id was for another film."""
+    await automatic.settled()
+    db_session.add(SubtitleDownload(
+        emby_item_id="f3", media_name="Another Movie", os_file_id=1, language="fr", destination="/media/a.srt",
+        downloaded_at=automatic.at - DAY,
+    ))
+    await db_session.commit()
+    server.titles["films"].append(film(3))
+    await automatic.reads()
+
+    assert await automatic.passes() == ["Test Movie 3"]
 
 
 async def test_one_language_a_day(automatic, server):
