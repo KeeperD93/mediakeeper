@@ -42,8 +42,11 @@ class OwnAnswerBody(BaseModel):
     key: DeviceKey
 
 
+# Each open page asks again every half minute: counted by member, or a household behind one address
+# would run out.
 @router.get("")
-async def list_polls(up: Member, db: Db):
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def list_polls(request: Request, up: Member, db: Db):
     user, profile = up
     return {"items": await polls.list_polls(db, user.id, profile.role)}
 

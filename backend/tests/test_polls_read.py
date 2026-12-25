@@ -207,6 +207,16 @@ async def test_the_order_of_the_texts_says_nothing_of_the_names_kept_from_the_re
     assert [item["name"] for item in await _unfolded(client, "ada", poll_id, 0)] == ["Alice", "Bob", "Momo"]
 
 
+async def test_a_household_behind_one_address_reads_the_polls_as_often_as_anybody(client, db_session, people):
+    await add_poll(db_session)
+    names = ("alice", "bob", "carol")
+    for _ in range(50):
+        assert [(await signed_in(client, name).get(POLLS)).status_code for name in names] == [200] * 3
+    said = [(await signed_in(client, "alice").get(POLLS)).status_code for _ in range(11)]
+    assert (said[:10], said[10]) == ([200] * 10, 429)
+    assert (await signed_in(client, "bob").get(POLLS)).status_code == 200
+
+
 @pytest.mark.parametrize("query", [{"pick": -1}, {"pick": 11}, {"pick": 0, "page": 0}, {}])
 async def test_a_question_that_makes_no_sense_is_refused(client, db_session, people, query):
     poll_id = await add_poll(db_session)
