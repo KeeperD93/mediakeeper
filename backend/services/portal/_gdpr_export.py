@@ -54,6 +54,7 @@ Not in this archive yet (ask the operator of this instance if you need them):
   - playback history
   - events with their invitations and messages, watch parties you hosted
   - list contributions and history, rating likes, news read, alerts seen
+  - your answers to the polls
   - chat mutes, admin actions on your account, blocks on your name
 
 user_notification_settings.json holds what you turned on or off, by situation, and

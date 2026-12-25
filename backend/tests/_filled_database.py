@@ -237,6 +237,23 @@ ROWS: dict[str, list[dict]] = {
         {"article_id": 101, "lang": "fr", "title": "Essai", "body_html": "<p>Écrit ici</p>", "updated_at": ago(80)},
     ],
     "news_reads": [{"news_id": 101, "user_id": 101, "read_at": ago(11)}],
+    "polls": [
+        {
+            "id": 101, "author_id": 101, "question": "Quel film ?", "options": ["Comédie", "Drame"], "free_text": True,
+            "multiple": True, "anonymous": False, "results_visible": True, "names_visible": True, "audience": "everyone",
+            "revision": 2, "ballots": [], "result_days": 7, "ends_at": ago(3), "created_at": ago(10),
+        },
+        {
+            "id": 102, "author_id": None, "question": "Votre film préféré ?", "options": [], "free_text": True,
+            "multiple": False, "anonymous": True, "results_visible": True, "names_visible": False, "audience": "staff",
+            "revision": 1, "ballots": [{"tag": "0" * 32, "picks": [0], "text": "Un western 🎬"}], "result_days": None,
+            "ends_at": NOW + timedelta(days=20), "created_at": ago(10),
+        },
+    ],
+    "poll_answers": [
+        {"id": 101, "poll_id": 101, "user_id": 105, "value": {"picks": [0, 2], "text": "Un muet"}},
+        {"id": 102, "poll_id": 102, "user_id": 103, "proof": "0" * 64},
+    ],
     "featured_heroes": [{"tmdb_id": 11, "media_type": "movie", "title": "Test Movie", "added_by": 101, "created_at": ago(12)}],
     "mk_events": [
         {
@@ -306,6 +323,7 @@ KEPT = {
     "user_list_items": ["list_id", "tmdb_id", "title"],
     "user_ratings": ["user_id", "rating", "review"],
     "chat_messages": ["user_id", "content"],
+    "poll_answers": ["user_id", "value"],
     "tickets": ["user_id", "description"],
     "ticket_replies": ["user_id", "content"],
 }

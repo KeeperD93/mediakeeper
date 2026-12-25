@@ -172,3 +172,13 @@ def test_offline_sql_renders_the_finished_series_and_their_outlines():
     assert "ALTER TABLE library_titles ADD COLUMN is_4k BOOLEAN" in sql
     assert "CONSTRAINT uq_finished_series_member UNIQUE (user_id, series_key, season_number)" in sql
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+
+
+def test_offline_sql_renders_the_polls_and_their_answers():
+    sql = _render("106_a_finished_series_stays_finished:108_members_answer_polls")
+    assert "CREATE TABLE polls" in sql
+    assert "CONSTRAINT ck_poll_anonymous_hides_names CHECK (NOT (anonymous AND names_visible))" in sql
+    assert "CREATE INDEX ix_polls_ends_at ON polls (ends_at)" in sql
+    assert "CONSTRAINT uq_poll_answer_member UNIQUE (poll_id, user_id)" in sql
+    assert "FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL" in sql

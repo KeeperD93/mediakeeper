@@ -42,7 +42,7 @@ TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",
     "request_quotas", "mk_notifications", "mk_events", "mk_event_invitations", "mk_event_messages",
     "watch_parties", "user_list_contributors", "user_list_history", "user_rating_likes", "news_reads",
-    "seen_alerts", "chat_mutes",
+    "seen_alerts", "chat_mutes", "poll_answers",
     # Held back on purpose: the row is a device's address and the keys that
     # encrypt what we send it. The person reads their devices in their own
     # settings, which is more use than those keys in a downloadable file.
@@ -52,7 +52,7 @@ TABLES_NOT_EXPORTED_YET = {
 }
 # Only ever point at the admin who acted, never at the person the row is about.
 TABLES_NAMING_THE_ADMIN = {
-    "security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist", "adult_marks",
+    "security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist", "adult_marks", "polls",
 }
 
 
