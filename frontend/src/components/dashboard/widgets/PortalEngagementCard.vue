@@ -10,7 +10,7 @@
           :aria-pressed="window === 1"
           @click="setWindow(1)"
         >
-          24h
+          {{ $t('dashboard.portalEngagement.day') }}
         </button>
         <button
           type="button"
@@ -19,7 +19,7 @@
           :aria-pressed="window === 7"
           @click="setWindow(7)"
         >
-          7j
+          {{ $t('dashboard.portalEngagement.week') }}
         </button>
       </div>
     </div>
@@ -82,13 +82,16 @@ const tiles = computed(() => [
 ])
 
 async function load() {
+  const asked = window.value
   data.value = null
   try {
-    const res = await fetchApiResponse(`/api/portal/admin/engagement?window=${window.value}`, {
+    const res = await fetchApiResponse(`/api/portal/admin/engagement?window=${asked}`, {
       retryOn401: false,
       redirectOn401: false,
     })
-    if (res.ok) data.value = await res.json()
+    const numbers = res.ok ? await res.json() : null
+    // The other button was pressed meanwhile: these are not its numbers.
+    if (asked === window.value) data.value = numbers
   } catch {
     /* silent: the card shows no number */
   }

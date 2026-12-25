@@ -100,10 +100,11 @@ async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] |
     if res is None or res.status_code != 200:
         return None
     try:
-        return res.json()
+        user = res.json()
     except ValueError as e:
         logger.error("get_emby_user error: %s", e)
         return None
+    return user if isinstance(user, dict) else None  # a proxy's page, or Emby still starting
 
 
 async def is_emby_user_gone(db: AsyncSession, emby_user_id: str) -> bool:
@@ -118,7 +119,8 @@ async def set_emby_user_enabled(
 ) -> dict[str, Any]:
     """Toggle ``Policy.IsDisabled`` on the Emby account.
 
-    Returns ``{"ok": True}`` on success, ``{"error": "..."}`` otherwise.
+    Returns ``{"ok": True}`` on success, with ``already`` when nothing had to change, and
+    ``{"error": "..."}`` otherwise.
     When ``enabled=False`` we also try to log out every active session
     so the change is enforced instantly on the user's clients.
 
@@ -145,15 +147,16 @@ async def set_emby_user_enabled(
         )
         return {"error": "user_not_found"}
 
-    policy = dict(user.get("Policy") or {})
-    if not policy:
+    policy = user.get("Policy")
+    if not policy or not isinstance(policy, dict):
         logger.warning(
             "set_emby_user_enabled: Emby returned a user without Policy "
             "(api key may lack admin rights) — id=%s",
             emby_user_id,
         )
         return {"error": "no_policy"}
-    policy["IsDisabled"] = not enabled
+    already = policy.get("IsDisabled") is (not enabled)
+    policy = {**policy, "IsDisabled": not enabled}
 
     try:
         client = get_internal_client()
@@ -185,7 +188,7 @@ async def set_emby_user_enabled(
     if not enabled:
         await _kill_sessions_for_user(url, api_key, emby_user_id)
 
-    return {"ok": True}
+    return {"ok": True, "already": True} if already else {"ok": True}
 
 
 async def _kill_sessions_for_user(url: str, api_key: str, emby_user_id: str) -> None:
@@ -202,12 +205,15 @@ async def _kill_sessions_for_user(url: str, api_key: str, emby_user_id: str) -> 
         res = await client.get(f"{url}/Sessions", headers=headers)
         if res.status_code != 200:
             return
-        sessions = res.json() or []
+        sessions = res.json()
     except Exception:
+        return
+    if not isinstance(sessions, list):
+        logger.warning("[EMBY] No list of sessions to sign out of: %s", type(sessions).__name__)
         return
 
     for session in sessions:
-        if session.get("UserId") != emby_user_id:
+        if not isinstance(session, dict) or session.get("UserId") != emby_user_id:
             continue
         session_id = session.get("Id")
         if not session_id:

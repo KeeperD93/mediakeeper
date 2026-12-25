@@ -14,7 +14,7 @@ from __future__ import annotations
 import unicodedata
 from typing import Any, Iterable
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -298,13 +298,8 @@ async def create_local_user(
     if not password or len(password) < 8:
         return {"error": "invalid_password"}
     lowered = cleaned_username.lower()
-    # A name pasted in decomposed form never equals the same name typed, and plays
-    # are matched with names through the database lower(), which may leave a capital
-    # outside A-Z as it is.
+    # A name pasted in decomposed form never equals the same name typed.
     if unicodedata.normalize("NFC", cleaned_username) != cleaned_username:
-        return {"error": "username_unmatchable"}
-    db_lower = (await db.execute(select(func.lower(literal(cleaned_username))))).scalar_one()
-    if db_lower != lowered:
         return {"error": "username_unmatchable"}
     if not is_backoffice_admin(cleaned_username):
         return {"error": "not_admin_name"}
