@@ -22,6 +22,7 @@ from services.portal.achievements_required import (
     load_required_trophies,
     master_thresholds,
 )
+from services.portal.trophy_how_to import FINISHED_MEANS, how_to
 from services.portal.xp import EARNING_ACCOUNT, MIN_LEVEL
 
 _IDS = frozenset(d["id"] for d in ACHIEVEMENT_DEFS)
@@ -38,6 +39,7 @@ async def list_trophies(db: AsyncSession) -> dict:
     rarity = await load_rarity(db)
     return {
         "players": rarity.players,
+        "finished_means": FINISHED_MEANS,
         "items": [
             {
                 "id": d["id"],
@@ -53,6 +55,7 @@ async def list_trophies(db: AsyncSession) -> dict:
                 "title_reward": TITLE_REWARDS.get(d["id"]),
                 "holders": rarity.holders.get(d["id"], 0),
                 "rarity_pct": rarity.percent(d["id"]),
+                "how_to": how_to(d),
             }
             for d in ACHIEVEMENT_DEFS
         ],

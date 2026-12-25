@@ -83,6 +83,7 @@ async def test_the_catalogue_tells_everything_of_every_trophy(client, db_session
     body = (await client.get(CATALOGUE)).json()
 
     assert body["players"] == 4
+    assert body["finished_means"] == {"reached": 85, "watched": 75, "days": 30}
     items = {item["id"]: item for item in body["items"]}
     assert len(items) == len(ACHIEVEMENT_DEFS) == len(body["items"])
     assert items[FILM_FAN] == {
@@ -90,10 +91,12 @@ async def test_the_catalogue_tells_everything_of_every_trophy(client, db_session
         "description_key": "portal.achievements.movieBuff_desc", "icon": "Film", "category": "watching",
         "secondary_category": None, "tier": 2, "secret": False, "threshold": 30, "xp_reward": 50,
         "title_reward": None, "holders": 1, "rarity_pct": 25,
+        "how_to": {"rule": "watch_movies", "values": {}},
     }
     assert items["movie_buff_5"]["title_reward"] == "portal.titles.projectionist"
     assert items[SECRET]["secret"] is True
     assert items[SECRET]["secondary_category"] == "special"
+    assert items[SECRET]["how_to"] == {"rule": SECRET, "values": {"day": "10-31"}}
 
 
 async def test_the_holders_come_with_their_names_and_dates(client, db_session):
