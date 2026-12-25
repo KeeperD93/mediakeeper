@@ -7,7 +7,7 @@ from sqlalchemy import insert, update
 from constants.libraries import SETTLED_READINGS
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
-from services.portal.trophy_rules import Inventory, Library, Play, Player
+from services.portal.trophy_rules import RULES, Inventory, Library, Play, Player
 from services.title_evidence import plain
 from tests._trophy_rule_helpers import a_play, player_of
 
@@ -64,6 +64,17 @@ def before(titles: list[LibraryTitle], plays: list[Play], *libraries: Library, *
     """Alice with these plays, on ``NOW``, in front of these titles."""
     inventory = {"titles": titles, "libraries": libraries or [a_library()], "has_aged": True, **fields}
     return player_of(plays, now=NOW, inventory=Inventory(**inventory))
+
+
+def count_of(key: str, titles: list[LibraryTitle], plays: list[Play], *libraries: Library, **fields) -> int | None:
+    """What the rule answers, ``None`` when it cannot tell."""
+    progress = RULES[key].read(before(titles, plays, *libraries, **fields))
+    return progress and progress.value
+
+
+def in_a_row(titles: list[LibraryTitle], gap: timedelta = HOUR, **fields) -> list[Play]:
+    """One play of each, started ``gap`` apart."""
+    return [seen(title, NOW - 30 * DAY + n * gap, **fields) for n, title in enumerate(titles)]
 
 
 async def shelve(db, *titles: LibraryTitle) -> None:

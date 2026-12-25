@@ -18,7 +18,7 @@ from services.title_evidence import (
 )
 
 from ._play import EPISODE, MOVIE, FinishedPlay, Title, plain_name
-from ._works import Inventory, Work, Works, clues_of
+from ._works import Inventory, Work, Works, clues_of, is_another
 
 
 class Proofs:
@@ -61,6 +61,15 @@ class Proofs:
                 places[title.series_key, title.season_number, title.episode_number].append(title)
         return places
 
+    @cached_property
+    def _titled(self) -> dict[tuple[str, str], set[Work | None]]:
+        """The episodes by the title they bear in their series: all that an import may have kept."""
+        titled = defaultdict(set)
+        for title in self._titles:
+            if title.item_type == EPISODE and title.series_key:
+                titled[title.series_key, plain(title.name)].add(self.works.of(title))
+        return titled
+
     def _works_of(self, play: FinishedPlay) -> Iterator[Work | None]:
         same_id = [title for title in self._by_id.get(play.item_id, ()) if title.item_type == play.item_type]
         # Nearly always, nothing moved since: no name is then compared to another.
@@ -86,7 +95,7 @@ class Proofs:
 
     def _episode(self, play: FinishedPlay, same_id: list[Row]) -> Iterator[Work | None]:
         name, played = plain_name(play.series_name) or None, _clues(play)
-        place = play.season_number, play.episode_number
+        season, number = place = play.season_number, play.episode_number
         found = False
         for title in same_id:
             in_place = (title.season_number, title.episode_number) == place and same_runtime(played, clues_of(title))
@@ -94,27 +103,29 @@ class Proofs:
             if in_place or in_series and same_title(played, clues_of(title)):
                 found = True
                 yield self.works.of(title)
-        if not play.season_number or play.episode_number is None:
+        if season is None or number is None:
+            # Imported without its place. « Episode 1 » is anybody's, and a title borne twice says neither.
+            if name and same_title(played, played) and len(alike := self._titled.get((name, plain_name(play.item_name)), ())) == 1:
+                yield from alike
             return
-        there = self._places.get((name, *place), []) if name else []
-        # Its series is still there: its place in it then says enough, whatever became of the file. Unless
-        # its id went to another of that name, whose episode there bears another title and another length.
-        if not found and play.series_id and (sibling := self._series.get((play.series_id, name))) and not any(
-            title.series_id == play.series_id and _is_another(played, clues_of(title)) for title in there
-        ):
-            yield *self.works.series_of(sibling), *place
+        if not season:
+            return
+        there = self._places.get((name, season, number), []) if name else []
         # Made again, a series has another id: its episodes tell it from any other of that name.
         for title in there:
             if same_episode(played, clues_of(title)):
+                found = True
                 yield self.works.of(title)
+        # Its series is still there: its place in it then says enough, whatever became of the file. Unless
+        # its id went to another of that name, whose episode there bears another title and another length.
+        if not found and play.series_id and (sibling := self._series.get((play.series_id, name))) and not any(
+            title.series_id == play.series_id and is_another(played, clues_of(title)) for title in there
+        ):
+            yield self.works.at(sibling, (season, number), play.item_name)
 
 
 def _clues(play: FinishedPlay) -> Clues:
     return Clues.of([play.item_name], [play.length_ticks])
-
-
-def _is_another(past: Clues, now: Clues) -> bool:
-    return same_title(past, now) is False and not same_runtime(past, now)
 
 
 def _is_untouched(title: Row, play: FinishedPlay) -> bool:

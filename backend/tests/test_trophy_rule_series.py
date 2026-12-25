@@ -16,19 +16,10 @@ from tests._trophy_inventory_helpers import (
     held_episode,
     seen,
 )
+from tests._trophy_inventory_helpers import count_of as _count
+from tests._trophy_inventory_helpers import in_a_row as _in_a_row
 
 MINUTE = HOUR / 60
-
-
-def _count(key: str, *args, **fields) -> int | None:
-    """What the rule answers, ``None`` when it cannot tell."""
-    progress = RULES[key].read(before(*args, **fields))
-    return progress and progress.value
-
-
-def _in_a_row(titles, gap=HOUR, **fields):
-    """One play of each, started ``gap`` apart."""
-    return [seen(title, NOW - 30 * DAY + n * gap, **fields) for n, title in enumerate(titles)]
 
 
 # The season, watched in one go: whether it counts.

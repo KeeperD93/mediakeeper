@@ -19,8 +19,8 @@ from ._works import SETTLING, Work
 _MIN_EPISODES = 3
 _BINGE_WINDOW = timedelta(hours=24)
 _MIN_FILMS, _MIN_LIBRARY_EPISODES = 100, 1000
-# How much of a work names its series, and its season.
-_SERIES, _SEASON = 2, 3
+# How much of a work names its series, its season, and its place there.
+_SERIES, _SEASON, _PLACE = 2, 3, 4
 
 
 def season_binges(player: Player) -> Progress | None:
@@ -68,7 +68,7 @@ def _watched_whole(player: Player, titles: Iterable[Row], part: int) -> Iterator
     for group, held in groups.items():
         episodes, on_shelf = {work for work, _ in held}, [title for _, title in held]
         if (
-            len(episodes) >= _MIN_EPISODES and episodes <= seen.keys() and works.is_certain(works.series_of(on_shelf[0]))
+            len({work[:_PLACE] for work in episodes}) >= _MIN_EPISODES and episodes <= seen.keys() and works.is_certain(works.series_of(on_shelf[0]))
             and group not in news and not any(_is_moving(player, title) for title in on_shelf)
         ):
             yield episodes, on_shelf

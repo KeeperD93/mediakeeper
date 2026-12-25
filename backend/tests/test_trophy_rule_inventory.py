@@ -196,6 +196,17 @@ async def test_a_series_renamed_in_one_library_stays_one(db_session, alice):
     assert await _count(db_session, alice, at) == 2
 
 
+async def test_a_series_without_a_number_is_found_under_the_name_it_took(db_session, alice):
+    """Her plays keep the former one."""
+    server = MediaServer(series=_show("a"))
+    at = await read(db_session, server)
+    await _watches(db_session, _show("a"))
+    server.titles["series"] = [{**item, "SeriesName": "Le Test"} for item in _show("a")]
+    at = await read(db_session, server, at)
+    await as_known_for_long(db_session)
+    assert await _count(db_session, alice, at) == 1
+
+
 @pytest.mark.parametrize("index", ["still says so", "forgot it"])
 async def test_a_series_that_was_taken_for_another_is_not_that_one(db_session, alice, index):
     """« Y » bore the number of « X » until the admin put it right: she has watched X, and nothing of Y."""
