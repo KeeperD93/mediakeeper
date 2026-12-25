@@ -1,5 +1,5 @@
 """What happens to players who earned their trophies in good faith, from the first play to the plan."""
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select, update
@@ -20,7 +20,14 @@ from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.admin_debug import admin_lock_achievement, admin_unlock_achievement
 from services.portal.admin_users_constants import ACTION_DEBUG_WATCH_XP_RECALC_PLAYER
-from services.portal.full_recalc import Given, Kept, PlayerPlan, Redated, Taken, plan_all
+from services.portal.full_recalc import (
+    Given,
+    Kept,
+    PlayerPlan,
+    Redated,
+    Taken,
+    plan_all,
+)
 from services.portal.gdpr_erased import _identity_keys
 from services.portal.xp import achievement_xp_reference, level_floor_xp
 from services.settings import set_setting
@@ -385,6 +392,23 @@ async def test_a_progress_shown_higher_than_what_is_found_is_told(db_session, pl
     ])
     await db_session.commit()
     assert (await plan_of(db_session, players["alice"])).lower == {"movie_buff_1": (8, 2)}
+
+
+async def test_a_tier_that_asks_for_more_than_it_did_goes_and_says_so(db_session, players):
+    """How far the player was when it was won tells what was enough then."""
+    last = max((d for d in ACHIEVEMENT_DEFS if d["condition_type"] == "marathon_hours"), key=lambda d: d["threshold"])
+    enough, alice = last["threshold"] // 2, players["alice"]
+    for n in range(enough):
+        at = WON - (n + 1) * DAY
+        db_session.add(PlaybackSession(
+            session_key=f"p{n}", user_id="emby-alice", user_name="alice", item_id="film-1", item_name="Test Movie", item_type="Movie", started_at=at,
+            last_seen_at=at + 9 * HOUR, ended_at=at + 9 * HOUR, is_active=False, measured=True, duration_ticks=36_000_000_000, watched_seconds=9 * 3600,
+            exclusive_seconds=9 * 3600, watched_by_hour={(at + h * HOUR).strftime("%Y-%m-%dT%H"): 3600 for h in range(9)},
+        ))
+    await hold(db_session, alice, last["id"], WON)
+    await db_session.execute(update(UserAchievement).values(progress=enough))
+    await db_session.commit()
+    assert _of(await plan_of(db_session, alice), last["id"]) == Taken(last["id"], enough, last["threshold"], TakenBecause.MORE_IS_ASKED, last["xp_reward"])
 
 
 async def test_messages_that_got_old_take_no_tier_back(db_session, players):

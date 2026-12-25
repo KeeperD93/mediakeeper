@@ -20,7 +20,6 @@ from services.portal.full_recalc._judge import (
 )
 from services.portal.full_recalc._outcome import Given, Kept, Redated, Taken
 from services.portal.full_recalc._policy import (
-    ENDURANCE,
     NEVER_TAKEN,
     STANDING,
     TAKEN_BECAUSE,

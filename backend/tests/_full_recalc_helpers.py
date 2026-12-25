@@ -9,7 +9,11 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.full_recalc import Plan, PlayerPlan
-from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference, level_from_xp
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    achievement_xp_reference,
+    level_from_xp,
+)
 from services.settings import set_setting
 
 DAY, HOUR = timedelta(days=1), timedelta(hours=1)

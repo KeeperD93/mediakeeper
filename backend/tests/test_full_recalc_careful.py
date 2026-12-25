@@ -13,7 +13,16 @@ from services.portal.full_recalc._careful import (
     readings,
 )
 from services.portal.full_recalc._policy import ENDURANCE, TAKEN_BECAUSE
-from services.portal.trophy_rules import RULES, Need, Others, Title, _calendar, _endurance, _titles, _viewing
+from services.portal.trophy_rules import (
+    RULES,
+    Need,
+    Others,
+    Title,
+    _calendar,
+    _endurance,
+    _titles,
+    _viewing,
+)
 from services.portal.trophy_rules._others import OtherPlay
 from tests._trophy_rule_helpers import a_play, player_of
 

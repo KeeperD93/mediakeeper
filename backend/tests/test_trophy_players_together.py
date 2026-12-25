@@ -15,7 +15,14 @@ from models.user import User
 from services.portal.achievements_utils import _player_identity
 from services.portal.gdpr_erased import _key
 from services.portal.playback_owner import load_bearers, played_by
-from services.portal.trophy_rules import RULES, Need, Others, Player, Shared, load_player
+from services.portal.trophy_rules import (
+    RULES,
+    Need,
+    Others,
+    Player,
+    Shared,
+    load_player,
+)
 from services.portal.trophy_rules._player import ALWAYS
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user

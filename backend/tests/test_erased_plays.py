@@ -2,7 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
@@ -85,7 +85,10 @@ async def test_nothing_is_noted_when_nothing_was_erased(db_session, members, mon
     await _play(db_session, "alice", 1, key="js")
     await db_session.commit()
 
+    left = []
+
     async def broken() -> None:
+        left.append(await db_session.scalar(select(func.count()).select_from(PlaybackSession)))
         raise ConnectionError
 
     monkeypatch.setattr(db_session, "commit", broken)
@@ -93,5 +96,6 @@ async def test_nothing_is_noted_when_nothing_was_erased(db_session, members, mon
         await purge_jellystats_import(db_session)
     monkeypatch.undo()
     await db_session.rollback()
+    assert left == [0]  # both were ready by the only commit there is
     assert await _noted(db_session) == {}
     assert (await db_session.scalars(select(PlaybackSession.id))).all()

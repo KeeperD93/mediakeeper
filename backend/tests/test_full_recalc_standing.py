@@ -4,7 +4,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from constants.full_recalc import KeptBecause, TakenBecause
-from services.portal.achievements_required import master_thresholds, required_of, trophies_of
+from services.portal.achievements_required import (
+    master_thresholds,
+    required_of,
+    trophies_of,
+)
 from services.portal.full_recalc._judge import Holder, Past
 from services.portal.full_recalc._outcome import Given, Kept, Redated, Taken
 from services.portal.full_recalc._policy import STANDING
