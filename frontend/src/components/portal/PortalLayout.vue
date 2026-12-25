@@ -56,7 +56,12 @@
       :auto="!wizardShownThisVisit"
       :chained="digestChained"
       @close="onDigestClose"
+      @settled="digestSettled = true"
     />
+
+    <!-- « Trophy unlocked! »: the only window of its kind, after all those that open by
+         themselves, and never over another one. -->
+    <TrophyUnlockWindow v-if="!isMaintenancePage" :ready="digestSettled" />
 
     <!-- Help center overlay — opened from the avatar menu. Lazy-rendered:
          the heavy article body / sanitised HTML is only fetched when the
@@ -94,6 +99,7 @@ import DeletionPendingBanner from './DeletionPendingBanner.vue'
 import PortalDailyDigestOverlay from './PortalDailyDigestOverlay.vue'
 import PortalHelpOverlay from './PortalHelpOverlay.vue'
 import PortalOnboardingWizard from './wizard/PortalOnboardingWizard.vue'
+import TrophyUnlockWindow from './TrophyUnlockWindow.vue'
 import { USER_ROLE } from '@/constants/auth'
 import { PORTAL_OVERLAY, PORTAL_TAB } from '@/constants/portal'
 import { WIZARD_MODE } from '@/constants/portalOnboarding'
@@ -144,6 +150,7 @@ const surpriseOpen = ref(false)
 const dailyDigestOpen = ref(false)
 // The digest opens in the wizard's frame: no fade of the backdrop, the window rises.
 const digestChained = ref(false)
+const digestSettled = ref(false)
 const helpOpen = ref(false)
 
 function onOpenDailyDigest() {

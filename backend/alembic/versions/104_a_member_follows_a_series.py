@@ -11,14 +11,14 @@ TMDB was last asked for the date, which can move.
 Additions only: a reminder made before this keeps what it holds.
 
 Revision ID: 104_a_member_follows_a_series
-Revises: 102_help_a_visit_is_what_counts
+Revises: 103_a_trophy_waits_for_its_window
 Create Date: 2026-12-25
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "104_a_member_follows_a_series"
-down_revision = "102_help_a_visit_is_what_counts"
+down_revision = "103_a_trophy_waits_for_its_window"
 branch_labels = None
 depends_on = None
 

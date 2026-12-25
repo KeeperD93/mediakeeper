@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import i18n from '@/i18n'
 import CalendarButton from '@/components/portal/CalendarButton.vue'
+import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 
 vi.mock('@/composables/portal/usePortalAuth', async () => {
   const { ref } = await import('vue')
@@ -101,6 +102,35 @@ describe('CalendarButton', () => {
       i18n.global.t('portal.mkCalendar.status.removed'),
       i18n.global.t('portal.mkCalendar.status.pending'),
     ])
+    wrapper.unmount()
+  })
+
+  it('holds the keyboard while its list is open, and gives it back with Escape', async () => {
+    mockEvents.value = [evening(1, 'Tomorrow', -24)]
+    const wrapper = mount(CalendarButton, {
+      attachTo: document.body,
+      global: { plugins: [i18n], stubs: { EventDetailModal: true, EventCreateModal: true } },
+    })
+    const trigger = wrapper.get('.pt-cal-trigger')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    trigger.element.focus()
+    await trigger.trigger('click')
+    await flushPromises()
+
+    const list = document.querySelector('.pt-cal-popup[role="dialog"][aria-modal="true"]')
+    expect(document.activeElement).toBe(list)
+    expect(document.getElementById(list.getAttribute('aria-labelledby')).textContent).toBe(
+      'portal.mkCalendar.upcoming',
+    )
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(isKeyboardTrapped()).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+
+    expect(document.querySelector('.pt-cal-popup')).toBeNull()
+    expect(document.activeElement).toBe(trigger.element)
+    expect(isKeyboardTrapped()).toBe(false)
     wrapper.unmount()
   })
 })

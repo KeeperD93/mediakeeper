@@ -1,7 +1,7 @@
 /* PortalUserProfile — gaming dashboard shell, continue-watching row, sections.
  *
- * Styles globally available so extracted sub-components (TrophyOverlay, TrophyDetailModal,
- * TrophyUnlockToast) can reference shared classes like .gc-icon-glow--*, .gc-trophy-*.
+ * Styles globally available so extracted sub-components (TrophyOverlay, TrophyDetailModal)
+ * can reference shared classes like .gc-icon-glow--*, .gc-trophy-*.
  * The .gc-*, .ta-*, .dp-* prefixes are specific enough to avoid collisions.
  */
 @import url('@/assets/styles/portal/trophy-secret-fx-base.css');

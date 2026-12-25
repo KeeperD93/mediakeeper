@@ -13,7 +13,7 @@ from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
 REVISION = "104_a_member_follows_a_series"
-PREVIOUS = "102_help_a_visit_is_what_counts"
+PREVIOUS = "103_a_trophy_waits_for_its_window"
 TABLES = ("series_follows", "followed_series")
 ADDED = {"title", "poster_url", "is_adult", "checked_on"}
 

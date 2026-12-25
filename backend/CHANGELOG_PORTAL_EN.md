@@ -16,6 +16,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Added
 - Notifications — trophies, levels, XP boosts, the month's ranking and a run of days at stake announced in the bell.
+- Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.
 - Notifications — library arrivals: a requested season, your lists, your genres, followed series, awaited movies.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
 - Notifications — your account: new device, refused sign-ins, password, username, end of access.
@@ -179,6 +180,7 @@ This section intentionally has no date so it is not shown to users.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
+- Trophies and calendar — their window works from the keyboard, and Escape closes it.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
 - Server restart — an open page reloads, and you stay signed in.

@@ -4537,6 +4537,11 @@
       "metaMasterProfile": "Maître du Profil",
       "metaMasterProfile_desc": "Débloquer tous les trophées de la catégorie Profil, sauf La Totale et Le Collectionneur Ultime"
     },
+    "trophyWindow": {
+      "title": "Trophée débloqué !",
+      "others": "et {n} autre trophée | et {n} autres trophées",
+      "seeAll": "Voir mes trophées"
+    },
     "titles": {
       "projectionist": "Le Projectionniste",
       "bingeMaster": "Binge Master",
@@ -4667,7 +4672,6 @@
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
       "pinnedBadges": "Trophées épinglés",
-      "trophyUnlocked": "Trophée débloqué !",
       "places": "places",
       "defaultUserName": "Utilisateur",
       "viewedCount": "vus",
