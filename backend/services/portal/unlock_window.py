@@ -62,13 +62,13 @@ async def list_due(db: AsyncSession, user_id: int) -> list[dict]:
         .where(*_due(user_id))
         .order_by(Achievement.tier.desc(), UserAchievement.unlocked_at, Achievement.id)
     )).all()
-    since = {achievement_xp_reference(trophy.id): to_utc(at) - _SAME_WIN for trophy, at in won if at}
+    since = {achievement_xp_reference(trophy.id): moment - _SAME_WIN for trophy, at in won if (moment := to_utc(at))}
     paid = await db.execute(select(XpLedger.reference, XpLedger.xp, XpLedger.created_at).where(
         XpLedger.user_id == user_id,
         XpLedger.action == ACHIEVEMENT_XP_ACTION,
         XpLedger.reference.in_(list(since)),
     ))
-    xp_of = {reference: xp for reference, xp, at in paid if to_utc(at) >= since[reference]}
+    xp_of = {reference: xp for reference, xp, at in paid if (moment := to_utc(at)) and moment >= since[reference]}
     return [
         {
             "id": trophy.id,

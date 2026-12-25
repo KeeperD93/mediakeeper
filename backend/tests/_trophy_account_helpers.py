@@ -30,7 +30,12 @@ from models.portal.ticket import Ticket
 from models.portal.xp_ledger import XpLedger
 from services.portal.xp import level_from_xp
 from services.watch_hours import spread_over_hours
-from tests._trophy_history_helpers import FIRST_DAY, TICKS, insert_rows
+from tests._trophy_history_helpers import (
+    FIRST_DAY,
+    TICKS,
+    insert_rows,
+    put_on_shelf,
+)
 
 _STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_AVAILABLE, REQUEST_REJECTED)
 _PRIVACIES = (PRIVACY_PRIVATE, PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE)
@@ -169,6 +174,12 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
     plays.append({**plays[0], "session_key": "champion-rival", "user_id": "emby-bob", "user_name": "bob"})
     await insert_rows(db, PlaybackSession, plays)
     await insert_rows(db, EmbyTmdbIndex, titles)
+    # Its fifty series of three seasons, and one more episode of each of the later ones.
+    shows = [play for play in plays if (play["series_name"] or "").startswith("Champion Show") and play["completed_at"]]
+    await put_on_shelf(db, shows + [
+        {**play, "item_id": f"{play['series_id']}-more", "season_number": 4}
+        for play in shows if int(play["series_name"].rsplit(" ", 1)[1]) >= 50
+    ], "lib-1")
     await insert_rows(db, PlaybackPauseEvent, [
         {"session_key": f"champion-{n}", "user_id": f"emby-{name}", "user_name": name, "item_id": "champion-0",
          "item_name": "Test Movie", "item_type": "Movie", "pause_started_at": FIRST_DAY + timedelta(hours=n),

@@ -11,8 +11,11 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import insert
 
+from constants.libraries import SETTLED_READINGS
+from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from services.title_evidence import plain
 from services.watch_hours import spread_over_hours
 from tests._portal_profile_helpers import make_portal_user
 
@@ -150,6 +153,17 @@ async def insert_rows(db, model, rows: list[dict]) -> None:
         await db.execute(insert(model), rows, execution_options={"render_nulls": True})
 
 
+async def put_on_shelf(db, titles: list[dict], library_id: str) -> None:
+    """The titles of these plays, in a library since the first day."""
+    await insert_rows(db, LibraryTitle, [
+        {"library_id": library_id, "item_id": title["item_id"], "item_type": title["item_type"], "name": title["item_name"],
+         "series_id": title["series_id"], "series_key": plain(title["series_name"]) or None,
+         "season_number": title["season_number"], "episode_number": title["episode_number"],
+         "released_at": FIRST_DAY, "arrived_at": FIRST_DAY, "missed_readings": 0}
+        for title in {title["item_id"]: title for title in titles}.values()
+    ])
+
+
 async def make_history(db, seed: int, *, plays: int = 300, days: int = 420) -> dict[str, int]:
     """Four members and what they played. Returns their user ids by name."""
     rng = random.Random(seed)  # noqa: S311 -- a repeatable draw, nothing secret
@@ -167,10 +181,18 @@ async def make_history(db, seed: int, *, plays: int = 300, days: int = 420) -> d
     rng.shuffle(rows)  # the table is in no order at all
     await insert_rows(db, PlaybackSession, rows)
     await insert_rows(db, EmbyTmdbIndex, titles.index)
+    read_at = datetime.now(UTC)
     await insert_rows(db, LibraryCache, [
-        {"lib_id": f"lib-{n}", "name": name, "collection_type": kind, "total_items": 9, "count_movies": 9}
+        {"lib_id": f"lib-{n}", "name": name, "collection_type": kind, "total_items": 9, "count_movies": 9,
+         "listed_at": read_at, "updated_at": read_at, "complete_readings": SETTLED_READINGS, "quiet_readings": SETTLED_READINGS}
         for n, (name, kind) in enumerate((("Films", "movies"), ("Test Shows", "tvshows"), ("Archives", "unknown")))
     ])
+    await put_on_shelf(db, titles.movies[:40], "lib-0")
+    await put_on_shelf(db, titles.movies[40:], "lib-2")
+    # Of the shows, what Alice has finished: she alone has seen whole all those of three episodes or more.
+    await put_on_shelf(db, [
+        row for row in rows if row["user_name"] == "alice" and row["completed_at"] and row["season_number"]
+    ], "lib-1")
     await insert_rows(db, PlaybackPauseEvent, _pauses(rng, rows))
     await db.commit()
     return ids

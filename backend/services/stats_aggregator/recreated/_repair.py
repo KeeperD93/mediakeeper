@@ -34,7 +34,7 @@ from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
 from services.stats_aggregator.recreated._pairing import Pairing, pair_orphans
 from services.stats_aggregator.recreated._stores import (
-    forget_watchlist_caches,
+    forget_calendar,
     rewrite_stores,
 )
 from services.title_evidence import plain
@@ -224,7 +224,7 @@ async def repair_recreated_items(
         rewritten.update(stores)
         result["rewritten"] = rewritten
         await db.commit()
-        forget_watchlist_caches()
+        forget_calendar()
         result["applied"] = True
         logger.info(
             "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",

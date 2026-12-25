@@ -4,10 +4,11 @@ import json
 import logging
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watchlist import SCAN_RESULTS_KEY
-from services.settings import get_watchlist_data
+from models.watchlist_scans import WatchlistScan
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -16,6 +17,7 @@ engine_ref: list = [None]
 
 # In-memory cache (DB mirror, loaded at startup)
 _cache: dict | None = None   # {"series": [...], "total_missing": N, "total_upcoming": N}
+_written_at: datetime | None = None  # when the row it was read from was written
 _calendar_cache: dict = {}   # {"YYYY-MM": [...items...]}
 _scan_guard = asyncio.Lock()
 _scan_meta = {
@@ -28,8 +30,8 @@ _scan_meta = {
 
 
 def set_cache(data: dict | None) -> None:
-    global _cache
-    _cache = data
+    global _cache, _written_at
+    _cache, _written_at = data, None
 
 
 def get_cache() -> dict | None:
@@ -37,17 +39,20 @@ def get_cache() -> dict | None:
 
 
 async def _load_from_db(db: AsyncSession) -> dict | None:
-    global _cache
-    if _cache:
+    """The copy in memory, unless another process has written the row since: the worker scans, the web
+    server shows."""
+    global _cache, _written_at
+    scan = WatchlistScan.scan_key == SCAN_RESULTS_KEY
+    if _cache and await db.scalar(select(WatchlistScan.updated_at).where(scan)) == _written_at:
         return _cache
-    raw = await get_watchlist_data(db, SCAN_RESULTS_KEY)
-    if raw:
+    row = (await db.execute(select(WatchlistScan.data, WatchlistScan.updated_at).where(scan))).first()
+    _cache, _written_at = None, row.updated_at if row else None
+    if row and row.data:
         try:
-            _cache = json.loads(raw)
-            return _cache
+            _cache = json.loads(row.data)
         except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
             pass
-    return None
+    return _cache
 
 
 async def ensure_cache_loaded(db: AsyncSession) -> None:

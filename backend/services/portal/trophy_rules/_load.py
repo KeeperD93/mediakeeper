@@ -28,6 +28,7 @@ from services.portal.streak_pauses import load_paused_days
 
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
+from ._inventory import with_inventory
 from ._play import Break, Title
 from ._player import Need, Player
 from ._registry import RULES
@@ -62,7 +63,11 @@ async def load_player(
             fields |= await read(asked)
     if dated:
         fields["doubts"] = await find_doubts(db, user_id, identity, needs)
-    return Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
+    player = Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
+    if Need.INVENTORY in needs:
+        # What to read of the libraries depends on what was played.
+        player = await with_inventory(db, player, asked.excluded, whole_libraries=Need.WHOLE_LIBRARIES in needs)
+    return player
 
 
 @dataclass(frozen=True)
@@ -95,14 +100,14 @@ async def _titles(asked: _Asked) -> dict:
     for model in (RemovedTitle, EmbyTmdbIndex):
         rows = (await asked.db.execute(select(
             model.emby_item_id, model.production_year, model.original_language, model.date_created,
-            model.collection_id, model.title, model.media_type, model.enriched_at,
+            model.collection_id, model.title, model.media_type, model.enriched_at, model.tmdb_id,
         ).where(model.emby_item_id.in_(select(played_ids(asked.played).c.item_id))))).all()
         titles |= {
             item_id: Title(
                 year, language if enriched_at else None, to_utc(created), collection, removed=model is RemovedTitle, name=name,
-                is_series=media_type == _SERIES, asked=enriched_at is not None,
+                is_series=media_type == _SERIES, asked=enriched_at is not None, tmdb_id=tmdb_id,
             )
-            for item_id, year, language, created, collection, name, media_type, enriched_at in rows
+            for item_id, year, language, created, collection, name, media_type, enriched_at, tmdb_id in rows
         }
     return {"titles": titles}
 

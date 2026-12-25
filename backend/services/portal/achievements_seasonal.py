@@ -82,7 +82,7 @@ def _years_matching(achievement_id: str, plays: list[SeasonalPlay], zone: tzinfo
     now = datetime.now(UTC)
     return sorted(
         year for year, year_plays in by_year.items()
-        if rule.read(Player(now=now, zone=zone, plays=year_plays)).value
+        if (progress := rule.read(Player(now=now, zone=zone, plays=year_plays))) and progress.value
     )
 
 

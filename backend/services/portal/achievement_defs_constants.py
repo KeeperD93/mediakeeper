@@ -151,9 +151,5 @@ NEEDS_SOMEBODY_ELSE: frozenset[str] = frozenset({
 # not wired yet. They stay declared so the catalogue remains stable across
 # releases, but the runner skips their condition_type and the profile payload
 # excludes them from `total_count` / `items`, so the progression percentage the
-# UI shows reflects what is actually attainable.
-#
-# secret_total ("watch everything in a library") needs to know what a library
-# holds, title by title. Only its counters are collected, which cannot tell a
-# complete library from one that gained a title since.
-PLACEHOLDER_IDS: frozenset[str] = frozenset({"secret_total"})
+# UI shows reflects what is actually attainable. None today.
+PLACEHOLDER_IDS: frozenset[str] = frozenset()

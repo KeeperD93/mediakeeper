@@ -52,6 +52,7 @@ This section intentionally has no date so it is not shown to users.
 - XP of the day — 10 XP instead of 2, at the first visit to the portal ("First visit of the day" in the XP history).
 - Help — XP, leaderboard and quota articles, if nobody edited them: "visit" replaces "sign-in".
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
+- Scheduler — "Watchlist scan": without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
@@ -98,8 +99,11 @@ This section intentionally has no date so it is not shown to users.
 - XP bonus, Featured, Configuration — a failed save is announced, the screen goes back as it was.
 - News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.
-- Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
+- Watchlist — a scan run during an Emby or a TMDB outage no longer empties the list.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
+- Watchlist — an episode Emby announces without its file no longer counts as present.
+- Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
+- Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.

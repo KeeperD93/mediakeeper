@@ -99,4 +99,5 @@ class Judge:
                 self._streak(ach, side, native, started=False),
                 self._streak(ach, side, native, started=True),
             )
-        return rule.read(self._player(side, native)).toward(ach.threshold)
+        progress = rule.read(self._player(side, native))
+        return progress.toward(ach.threshold) if progress else 0

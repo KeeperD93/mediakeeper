@@ -1,0 +1,142 @@
+"""Reads what the libraries hold of the series one player watched, and the libraries they may have seen whole."""
+from collections.abc import Collection, Sequence
+from dataclasses import replace
+from datetime import datetime, timedelta
+
+from sqlalchemy import ColumnElement, Row, exists, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants.libraries import LISTED_COLLECTION_TYPES
+from constants.tmdb_status import TMDB_TERMINAL_STATUSES
+from core.datetimes import to_utc
+from models.library_title import LibraryTitle
+from models.playback_stats import LibraryCache
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from services.portal.exclusions import title_filters
+from services.title_evidence import plain
+from services.watchlist_scanner import get_scan_results
+
+from ._play import EPISODE, plain_name
+from ._player import Player
+from ._works import SETTLING, Inventory, Library
+
+_TITLE_COLUMNS = (
+    LibraryTitle.id, LibraryTitle.library_id, LibraryTitle.item_id, LibraryTitle.item_type, LibraryTitle.name,
+    LibraryTitle.series_id, LibraryTitle.series_key, LibraryTitle.season_number, LibraryTitle.episode_number,
+    LibraryTitle.last_episode_number, LibraryTitle.runtime_ticks, LibraryTitle.tmdb_id,
+    LibraryTitle.released_at, LibraryTitle.arrived_at, LibraryTitle.missed_readings,
+)
+# One title in so many, wherever it stands in a library: one never watched tells that the library was
+# not seen whole, without reading the rest of it.
+_ONE_IN = 101
+# The scan of the series is daily: past that, it did not run, or TMDB did not answer it.
+_SCAN_STANDS_FOR = timedelta(days=2)
+
+
+async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict], *, whole_libraries: bool) -> Player:
+    """What the admin left out of the statistics is not asked for: its plays are not counted either."""
+    libraries = [
+        Library(row.lib_id, row.collection_type, to_utc(row.listed_at), row.complete_readings, row.quiet_readings)
+        for row in await db.execute(select(
+            LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.listed_at,
+            LibraryCache.complete_readings, LibraryCache.quiet_readings,
+        ))
+        if row.collection_type in LISTED_COLLECTION_TYPES
+    ]
+    kept = title_filters(LibraryTitle.name, excluded)
+    titles = await _series_watched(db, player, kept)
+    player = replace(player, inventory=Inventory(
+        libraries=libraries,
+        titles=titles,
+        has_aged=bool(await db.scalar(select(exists().where(
+            LibraryTitle.item_type == EPISODE, LibraryTitle.arrived_at <= player.now - SETTLING,
+        )))),
+        index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
+        awaited=await _awaited(db, [title for title in titles if title.tmdb_id], player.now),
+    ))
+    judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
+    return await _with_libraries(db, player, judged, kept) if judged else player
+
+
+async def _with_libraries(
+    db: AsyncSession, player: Player, library_ids: set[str], kept: list[ColumnElement[bool]],
+) -> Player:
+    """With every title of those they may have seen whole."""
+    async def reading(ids: set[str], *some: ColumnElement[bool]) -> Player:
+        """The same player, these titles added."""
+        rows = (await db.execute(select(*_TITLE_COLUMNS).where(LibraryTitle.library_id.in_(ids), *some, *kept))).all()
+        titles = {title.id: title for title in (*player.inventory.titles, *rows)}
+        return replace(player, inventory=replace(player.inventory, titles=list(titles.values())))
+
+    sampled = await reading(library_ids, LibraryTitle.id % _ONE_IN == 0)
+    works, seen = sampled.proofs.works, sampled.proofs.seen
+    whole = library_ids - {
+        title.library_id for title in sampled.inventory.titles if (work := works.of(title)) and work not in seen
+    }
+    if not whole:
+        return player
+    player = await reading(whole)
+    return replace(player, inventory=replace(player.inventory, whole=whole))
+
+
+async def _series_watched(db: AsyncSession, player: Player, kept: list[ColumnElement[bool]]) -> Sequence[Row]:
+    """Every episode of the series they finished one of, whatever name or id a library gives it: the TMDB
+    number links them, and can bring a name nobody had."""
+    watched = [play for play in player.finished if play.item_type == EPISODE]
+    names = {plain_name(play.series_name) for play in watched} - {""}
+    ids = {play.series_id for play in watched} - {None}
+    numbers: set[int] = set()
+    while True:
+        theirs = (LibraryTitle.item_type == EPISODE, or_(
+            LibraryTitle.series_key.in_(names), LibraryTitle.series_id.in_(ids), LibraryTitle.tmdb_id.in_(numbers),
+        ))
+        found = (await db.execute(select(LibraryTitle.tmdb_id, LibraryTitle.series_key).where(*theirs).distinct())).all()
+        known = len(names) + len(numbers)
+        numbers |= {row.tmdb_id for row in found if row.tmdb_id}
+        names |= {row.series_key for row in found if row.series_key}
+        if len(names) + len(numbers) == known:
+            return (await db.execute(select(*_TITLE_COLUMNS).where(*theirs, *kept))).all()
+
+
+async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, tuple[int, str | None]]:
+    rows = await db.execute(
+        select(EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.tmdb_id, EmbyTmdbIndex.title)
+        .where(EmbyTmdbIndex.emby_item_id.in_(series_ids), EmbyTmdbIndex.media_type == "tv")
+    )
+    return {item_id: (tmdb_id, plain(name) or None) for item_id, tmdb_id, name in rows}
+
+
+async def _awaited(db: AsyncSession, titles: Collection[Row], now: datetime) -> set[tuple[int, int]] | None:
+    """From the daily scan of the series: the seasons with an episode the library lacks, to come or out for
+    less than two weeks. The media server may have stopped listing one, its disk off, that is still asked for.
+    And all those of a series TMDB never told about.
+
+    ``None`` without a scan of these days, which is not that nothing is to come. Either way round: made under a
+    clock ahead, it would stand until that day.
+    """
+    if not titles:
+        return set()
+    numbers, scan = {title.tmdb_id for title in titles}, await get_scan_results(db)
+    if abs(now.timestamp() - (scan.get("told_at") or 0)) > _SCAN_STANDS_FOR.total_seconds():
+        return None
+    day, untold = (now - SETTLING).date().isoformat(), numbers.difference(scan.get("told", ()))
+    return {(title.tmdb_id, title.season_number) for title in titles if title.tmdb_id in untold} | {
+        (series["tmdb_id"], season)
+        for series in (*scan.get("series", ()), *scan.get("away", ())) if series.get("tmdb_id") in numbers
+        for season in _seasons_to_come(series, day)
+    }
+
+
+def _seasons_to_come(series: dict, day: str) -> set[int]:
+    """Those with an episode to come, or that came out after ``day``. One without a date may be, until its series
+    ends or goes on without it."""
+    episodes = [
+        ((season.get("season") or 0, episode.get("episode") or 0), episode)
+        for season in series.get("seasons", ()) for episode in season.get("episodes", ())
+    ]
+    out = max((place for place, episode in episodes if (episode.get("air_date") or "~") <= day), default=(0, 0))
+    ended = (series.get("status") or "").lower() in TMDB_TERMINAL_STATUSES
+    return {
+        place[0] for place, episode in episodes if episode.get("status") != "present"
+        and (episode["air_date"] > day if episode.get("air_date") else not ended and place > out)
+    }
