@@ -32,10 +32,10 @@ logger = logging.getLogger("mediakeeper.portal.expiration")
 
 
 async def _select_due_profiles(
-    db: AsyncSession, ref: datetime
+    db: AsyncSession, ref: datetime, user_id: int | None = None,
 ) -> list[tuple[UserProfile, User]]:
-    """Profiles past their ``access_end_date`` that still need processing: the
-    account is open here, or its Emby user is not disabled there yet."""
+    """Profiles past their ``access_end_date``, or this one alone, that still need processing:
+    the account is open here, or its Emby user is not disabled there yet."""
     stmt = (
         select(UserProfile, User)
         .join(User, User.id == UserProfile.user_id)
@@ -53,7 +53,9 @@ async def _select_due_profiles(
             ),
         )
     )
-    rows = (await db.execute(stmt)).all()
+    if user_id is not None:
+        stmt = stmt.where(UserProfile.user_id == user_id)
+    rows = (await db.execute(stmt.execution_options(populate_existing=True))).all()
     return [(profile, user) for profile, user in rows]
 
 
@@ -73,10 +75,6 @@ async def _deactivate_one(
     The caller is expected to commit so a batch run gets a single
     transaction per profile (we already commit inside the helper to
     keep partial progress on error)."""
-    # Read again: a pass closes several accounts, and Emby may take long over each.
-    await db.refresh(profile, attribute_names=["access_end_date", "emby_is_disabled"])
-    if not _is_over(profile):
-        return None
     emby_result: dict[str, Any] | None = None
     if profile.emby_user_id and profile.emby_is_disabled is not True and may_reach_outside():
         emby_result = await set_emby_user_enabled(
@@ -93,7 +91,7 @@ async def _deactivate_one(
     just_disabled = emby_disabled and profile.emby_is_disabled is not True
     if not _is_over(profile):
         # Only what this call closed: an administrator, or another pass, may have closed it too.
-        await _open_again(db, profile, on_emby=just_disabled and not emby_result.get("already"))
+        await _open_again(db, profile, on_emby=just_disabled and not (emby_result or {}).get("already"))
         return None
     await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
@@ -143,8 +141,8 @@ def _is_over(profile: UserProfile) -> bool:
 
 
 async def _open_again(db: AsyncSession, profile: UserProfile, *, on_emby: bool) -> None:
-    """The administrator extended the access while the media server was asked to close it: ``on_emby``,
-    it did. The caller holds the profile."""
+    """The administrator extended the access while the media server was asked to close it. ``on_emby``:
+    this closing closed them there. The caller holds the profile."""
     logger.info("[EXPIRE] user_id=%s extended meanwhile, left open", profile.user_id)
     if on_emby:
         # Until it is open again: cut short here, the screen says it is closed there, and offers to open it.
@@ -170,9 +168,14 @@ async def expire_due_users(db: AsyncSession) -> dict[str, Any]:
     emby_disabled = 0
     errors: list[dict[str, Any]] = []
 
-    # Ids read now: the rollback after a failure expires every loaded row.
-    for profile, user, user_id in [(p, u, u.id) for p, u in due]:
+    for user_id in [user.id for _, user in due]:
         try:
+            # Read again: the rollback after a failure expires every loaded row, and Emby may
+            # have taken long over the one before.
+            again = await _select_due_profiles(db, now_utc(), user_id)
+            if not again:
+                continue
+            profile, user = again[0]
             res = await _deactivate_one(db, profile, user, reason="scheduler")
             if res is None:
                 continue

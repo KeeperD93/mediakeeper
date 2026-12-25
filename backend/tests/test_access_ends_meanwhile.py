@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby import users as emby_users
+from services.portal import admin_users_expiration
 from services.portal.admin_users_actions import (
     extend_access,
     set_access_window,
@@ -209,6 +210,25 @@ async def test_an_access_extended_before_its_turn_is_left_alone(sessions, emby):
 
     assert await _state(sessions, bob) == (True, False)
     assert server.signed_out == []
+
+
+async def test_a_closing_that_fails_stops_no_other(sessions, emby, monkeypatch):
+    """The first of three. All those after it failed too, and at each pass."""
+    members = [await _member(sessions, name) for name in ("alice", "bob", "carol")]
+    emby(alice=False, bob=False, carol=False)
+    close = admin_users_expiration.set_emby_user_enabled
+
+    async def not_alice(db, name, *, enabled):
+        if name == "alice":
+            raise RuntimeError("not her")
+        return await close(db, name, enabled=enabled)
+
+    monkeypatch.setattr(admin_users_expiration, "set_emby_user_enabled", not_alice)
+
+    done = await _hourly_task(sessions)
+
+    assert (done["processed"], [error["user_id"] for error in done["errors"]]) == (2, members[:1])
+    assert [await _state(sessions, member) for member in members] == [(True, False), (False, True), (False, True)]
 
 
 @pytest.mark.parametrize("devices", [
