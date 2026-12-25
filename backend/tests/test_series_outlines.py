@@ -72,7 +72,7 @@ async def _gone(db, tmdb_id: int, *numbers: int, season: int = 1, who: str = "al
     """A series removed since, and these episodes of it watched, an hour apart."""
     series_id = f"series-{tmdb_id}"
     if not await db.scalar(select(RemovedTitle.id).where(RemovedTitle.emby_item_id == series_id)):
-        db.add(RemovedTitle(emby_item_id=series_id, tmdb_id=tmdb_id, media_type="tv", title=name))
+        db.add(RemovedTitle(emby_item_id=series_id, tmdb_id=tmdb_id, media_type="tv", title=name, production_year=1999))
     for number in numbers:
         at = NOW - timedelta(days=60 - season, hours=-number)
         db.add(PlaybackSession(
@@ -101,6 +101,16 @@ async def test_a_series_that_ended_is_listed_season_by_season(db_session, tmdb):
 
     await _outlines.outline_gone_series(db_session, 10)
     assert len(tmdb.asked) == 3  # Once.
+
+
+async def test_a_series_found_by_its_name_alone_is_not_listed(db_session, tmdb):
+    """Without a year, the media server had not recognised it: another one of that name may have fewer episodes."""
+    await _gone(db_session, 7, 1, 2, 3)
+    await db_session.execute(update(RemovedTitle).values(production_year=None))
+    await db_session.commit()
+    tmdb.answers |= {"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2, 3)}
+    assert await _outlines.outline_gone_series(db_session, 10) == 0
+    assert await _listed(db_session) == {}
 
 
 @pytest.mark.parametrize(("answers", "calls"), [
@@ -314,7 +324,7 @@ async def test_a_series_the_media_server_lists_without_a_file_is_gone_too(db_ses
     await _gone(db_session, 7, 1, 2, 3)
     await db_session.execute(delete(RemovedTitle))
     db_session.add_all([
-        EmbyTmdbIndex(emby_item_id="series-7", tmdb_id=7, media_type="tv", title="Test Series"),
+        EmbyTmdbIndex(emby_item_id="series-7", tmdb_id=7, media_type="tv", title="Test Series", production_year=1999),
         # A film of the same number is another title.
         LibraryTitle(library_id="films", item_id="film", item_type="Movie", name="Test Movie", tmdb_id=7, arrived_at=NOW, missed_readings=0),
     ])

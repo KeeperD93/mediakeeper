@@ -164,7 +164,7 @@ def classic(player: Player) -> Progress:
   is erased or left out. Locking or resetting its trophy forgets it.
 - A series that ended and left the library before any check counted it is
   told from the episodes TMDB lists (`emby_index/_outlines.py`), when its TMDB
-  id is known: all of them watched, and none beyond them played by anybody or
+  id is known, and not guessed from its name alone: all of them watched, and none beyond them played by anybody or
   last held by a library, which would then number them otherwise. Of one that
   goes on, only its seasons that ended two weeks ago are told so, never the
   whole of it. The full scan of the media server asks TMDB, with the questions

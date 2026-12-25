@@ -87,9 +87,12 @@ async def outline_gone_series(db: AsyncSession, calls: float) -> int:
 
 async def _waiting(db: AsyncSession, now: datetime) -> dict[int, set[str]]:
     """Those to ask about, with every id the media server gave them. In no order: one TMDB never answers about
-    would otherwise stop each scan at the same place."""
+    would otherwise stop each scan at the same place.
+
+    Without a year, the media server had not recognised it: it was found by its name alone, and can be another one."""
     numbered = union_all(*(
-        select(model.tmdb_id, model.emby_item_id).where(model.media_type == "tv") for model in (EmbyTmdbIndex, RemovedTitle)
+        select(model.tmdb_id, model.emby_item_id).where(model.media_type == "tv", model.production_year.is_not(None))
+        for model in (EmbyTmdbIndex, RemovedTitle)
     )).subquery()
     played = played_ids()
     held = select(LibraryTitle.tmdb_id).where(LibraryTitle.item_type == "Episode", LibraryTitle.tmdb_id.is_not(None))
