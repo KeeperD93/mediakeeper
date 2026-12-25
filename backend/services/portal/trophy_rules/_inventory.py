@@ -48,7 +48,9 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
     player = replace(player, inventory=Inventory(
         libraries=libraries,
         titles=titles,
-        has_aged=bool(await db.scalar(select(exists().where(LibraryTitle.arrived_at <= player.now - SETTLING)))),
+        has_aged=bool(await db.scalar(select(exists().where(
+            LibraryTitle.item_type == EPISODE, LibraryTitle.arrived_at <= player.now - SETTLING,
+        )))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
         awaited=await _awaited(db, {title.tmdb_id for title in titles if title.tmdb_id}, player.now),
     ))

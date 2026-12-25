@@ -77,7 +77,7 @@ class Inventory:
     # ``LibraryTitle``.
     titles: Sequence[Row] = ()
     whole: Collection[str] = frozenset()
-    # Whether the oldest title was listed long enough ago: the first reading dates all it finds.
+    # Whether the oldest episode was listed long enough ago: the first reading dates all it finds.
     has_aged: bool = False
     # What the title index says of the series, by id: its TMDB number and its name.
     index: Mapping[str, tuple[int, str | None]] = field(default_factory=dict)

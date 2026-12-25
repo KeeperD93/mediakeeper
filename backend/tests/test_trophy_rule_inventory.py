@@ -13,7 +13,7 @@ from services.portal.achievements import check_all_achievements, seed_achievemen
 from services.portal.trophy_rules import RULES, load_player
 from services.settings import set_setting
 from services.watchlist_scanner import _state as scan
-from tests._library_inventory_helpers import HOUR, START, MediaServer, episode, read
+from tests._library_inventory_helpers import HOUR, START, MediaServer, episode, film, read
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_inventory_helpers import as_known_for_long
 
@@ -245,6 +245,23 @@ async def test_a_server_installed_again_gives_nobody_what_another_series_was(db_
     assert await _count(db_session, alice, at) == 1
     await _watches(db_session, [item for item in server.titles["series"] if item["SeriesName"] == "Test Series b"][:3], START - 90 * DAY)
     assert await _count(db_session, alice, at) == 1
+
+
+async def test_the_wait_runs_from_the_first_reading_of_a_series(db_session, alice):
+    """Its library was refused the day of the update, when the films were listed."""
+    server = MediaServer(films=[film(1)], series=_show("a"))
+    server.refuses = lambda params: params["ParentId"] == "series"
+    await read(db_session, server)
+    server.refuses = lambda params: False
+    first = START + 3 * DAY
+    await read(db_session, server, first)
+    await _watches(db_session, _show("a"))
+
+    for since, counts in ((13 * DAY, None), (15 * DAY, 1)):
+        at = await read(db_session, server, first + since)
+        await db_session.execute(update(LibraryCache).values(complete_readings=168))
+        await db_session.commit()
+        assert await _count(db_session, alice, at) == counts
 
 
 async def test_the_progress_shown_stays_while_the_rule_cannot_tell(db_session, alice):
