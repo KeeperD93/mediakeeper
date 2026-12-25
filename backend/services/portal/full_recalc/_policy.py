@@ -6,8 +6,8 @@ from constants.full_recalc import KeptBecause, TakenBecause
 from services.portal.achievements_required import COLLECTOR, ULTIMATE
 from services.portal.trophy_rules._held import MASTERIES, VETERAN
 
-# Judged on measured plays alone, and those from before the measure were estimates: they go with neither
-# doubt nor missing XP row to hold them back, and come back to whoever has earned them since.
+# Judged on measured plays alone. Won before the measure, on estimates, they go with neither doubt nor missing
+# XP row to hold them back, and come back to whoever has earned them since; won after it, as any other.
 ENDURANCE = frozenset({
     "secret_no_life", "secret_allnight", "secret_ultramarathon", "secret_bgNoise",
     "secret_sync", "secret_lonely", "secret_ghost", "secret_double",

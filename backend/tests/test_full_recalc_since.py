@@ -1,14 +1,17 @@
 """What happened between the day a trophy was won and the recalculation takes nothing back by itself."""
+from datetime import timedelta
 from unittest.mock import AsyncMock
 
+import pytest
 from sqlalchemy import select, update
 
-from constants.full_recalc import KeptBecause
+from constants.full_recalc import KeptBecause, TakenBecause
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.admin_users_links import link_emby_accounts
-from tests._full_recalc_helpers import hold
+from services.stats import delete_user_stats
+from tests._full_recalc_helpers import DAY, HOUR, hold
 from tests._trophy_loss_helpers import watch
 from tests.test_full_recalc_stories import (  # noqa: F401 -- a fixture
     WON,
@@ -33,3 +36,37 @@ async def test_a_member_linked_to_another_account_keeps_what_the_former_one_gave
     assert (await link_emby_accounts(db_session, [(profile_id, "emby-new")], admin_user_id=None))["linked"] == 1
 
     assert _of(await plan_of(db_session, alice), "movie_buff_1").reason is KeptBecause.PLAYS_ERASED
+
+
+async def _together(db, **bob) -> None:
+    """Alice and Bob watch the same film for an hour, the day before the trophy."""
+    for name, fields in (("alice", {}), ("bob", bob)):
+        db.add(PlaybackSession(**{
+            "session_key": f"{name}-1", "user_id": f"emby-{name}", "user_name": name, "item_id": "film-1", "item_name": "Test Movie", "item_type": "Movie",
+            "started_at": WON - DAY, "last_seen_at": WON - DAY + HOUR, "ended_at": WON - DAY + HOUR, "watched_seconds": 3600, "measured": True,
+            "is_active": False, "duration_ticks": 72_000_000_000, **fields,
+        }))
+    await db.commit()
+
+
+@pytest.mark.parametrize("whose", ["emby-alice", "emby-bob"])
+async def test_what_was_watched_together_stays_when_either_loses_their_plays(db_session, players, whose):
+    """Neither finished the film: no XP tells that anything was lost."""
+    await _together(db_session)
+    await hold(db_session, players["alice"], "secret_sync", WON)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync") is None
+
+    await delete_user_stats(db_session, whose)
+
+    # What is left was measured all the same.
+    await watch(db_session, await db_session.scalar(select(User).where(User.username == "bob")), -50)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.PLAYS_ERASED
+
+
+async def test_an_exploit_won_before_anything_was_measured_goes_all_the_same(db_session, players):
+    """And comes back to whoever has earned it since: the day it was, whatever was erased in between."""
+    await _together(db_session)
+    await hold(db_session, players["alice"], "secret_sync", WON - 30 * DAY)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").at == WON - DAY + HOUR
+    await delete_user_stats(db_session, "emby-bob")
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is TakenBecause.BEFORE_THE_MEASURE

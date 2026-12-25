@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
-from models.playback_stats import PlaybackPauseEvent
+from models.playback_stats import PlaybackPauseEvent, PlaybackSession
 from models.portal.achievement import Achievement
 from services.portal import watch_xp_recalc
 from services.portal._leaderboard_helpers import excluded_from_leaderboard
@@ -67,11 +67,12 @@ async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tupl
     watch_xp = await watch_xp_recalc.plan_all(db, watched_by)
     former_months, months = await watch_xp_recalc.months_twice(db, watched_by, watch_xp)
     direct, standing = await _trophies(db)
+    erased = await load_erasures(db)
     return Context(
-        as_of=as_of, shared=Shared(db), past=await _load_past(db), direct=direct, standing=standing,
+        as_of=as_of, shared=Shared(db), past=await _load_past(db, max(erased.values(), default=None)), direct=direct, standing=standing,
         watch_xp=watch_xp, watched_by=watched_by, former_months=former_months, months=months,
         unranked=frozenset(await excluded_from_leaderboard(db)), ranked=await _ranked_after(db, watch_xp),
-        lacking=await load_lacking(db), gifts=await load_admin_gifts(db) | frozenset(keep), erased=await load_erasures(db),
+        lacking=await load_lacking(db), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
     )
 
 
@@ -88,13 +89,15 @@ async def _trophies(db: AsyncSession) -> tuple[tuple[Trophy, ...], tuple[Trophy,
     )
 
 
-async def _load_past(db: AsyncSession) -> Past:
+async def _load_past(db: AsyncSession, erased_at: datetime | None) -> Past:
     awaited_since = await get_setting(db, RECALC_AWAITED_KEY)
     return Past(
         updated_at=datetime.fromisoformat(awaited_since) if awaited_since else None,
         zone_saved_at=await load_zone_saved_at(db),
         first_pause=to_utc(await db.scalar(select(func.min(PlaybackPauseEvent.pause_started_at)))),
+        first_measure=to_utc(await db.scalar(select(func.min(PlaybackSession.started_at)).where(PlaybackSession.measured.is_(True)))),
         first_reading=to_utc(await db.scalar(select(func.min(LibraryTitle.arrived_at)))),
+        erased_at=erased_at,
     )
 
 

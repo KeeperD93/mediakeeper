@@ -290,9 +290,29 @@ class TestEndurance:
             assert reason_of("secret_ghost", films(1), **fields) is TakenBecause.BEFORE_THE_MEASURE
         assert reason_of("secret_ghost", films(1), gifts={"secret_ghost"}) is KeptBecause.GIFT
 
+    @pytest.mark.parametrize(("fields", "erased", "reason"), [
+        ({}, None, TakenBecause.CONDITION_NOT_MET),
+        ({"won_at": MEASURED}, None, TakenBecause.CONDITION_NOT_MET),
+        ({"won_at": MEASURED - MINUTE}, None, TakenBecause.BEFORE_THE_MEASURE),
+        ({"paid": False}, None, KeptBecause.NO_XP_ROW),
+        ({"doubts": {Need.PLAYS: WON - DAY}}, None, KeptBecause.PLAYS_LOST),
+        ({"doubts": {Need.OTHERS: WON - DAY}}, None, KeptBecause.PLAYS_LOST),
+        # Of anybody: these rules look at what the others watched as well.
+        ({}, WON + DAY, KeptBecause.PLAYS_ERASED),
+        ({}, WON - DAY, TakenBecause.CONDITION_NOT_MET),
+    ])
+    def test_one_won_since_the_measure_is_judged_as_any_other(self, fields, erased, reason):
+        """Its time was right: it takes a proof to take it back, and the screen says nothing of the measure."""
+        assert reason_of("secret_ghost", films(1), past=replace(PAST, first_measure=self.MEASURED, erased_at=erased), **fields) is reason
+
+    def test_the_plays_of_the_others_say_nothing_of_a_rule_on_ones_own(self):
+        past = replace(PAST, first_measure=self.MEASURED, erased_at=WON + DAY)
+        assert reason_of("secret_no_life", films(1), past=past) is TakenBecause.CONDITION_NOT_MET
+        assert reason_of("secret_no_life", films(1), past=past, erased_at=WON + DAY) is KeptBecause.PLAYS_ERASED
+
     def test_one_won_since_the_measure_does_not_move(self):
-        assert outcome_of("secret_ghost", holder(trophy := self._alone_at_night()["plays"], "secret_ghost", won_at=self.MEASURED + 2 * HOUR,
-                                                 others=self._alone_at_night()["others"])) is None and trophy
+        night, past = self._alone_at_night(), replace(PAST, first_measure=self.MEASURED)
+        assert outcome_of("secret_ghost", holder(night["plays"], "secret_ghost", won_at=self.MEASURED + 2 * HOUR, others=night["others"]), past) is None
 
     def test_one_won_before_it_comes_back_on_its_true_day(self):
         night = self._alone_at_night()

@@ -16,8 +16,7 @@ from ._outcome import Given, Kept, Redated, Taken
 from ._policy import ENDURANCE, NEVER_TAKEN, TAKEN_BECAUSE
 
 type Outcome = Given | Redated | Taken | Kept
-_THEIR_PLAYS = frozenset({Need.PLAYS, Need.BREAKS})
-_ON_PLAYS = _THEIR_PLAYS | {Need.OTHERS}
+_ON_PLAYS = frozenset({Need.PLAYS, Need.BREAKS, Need.OTHERS})
 _PAUSES = "secret_pipi"
 
 
@@ -40,7 +39,11 @@ class Past:
     # When it was first told its time zone: the hour was that of Greenwich before.
     zone_saved_at: datetime | None = None
     first_pause: datetime | None = None
+    # When the time watched began to be measured: that of the plays before is an estimate.
+    first_measure: datetime | None = None
     first_reading: datetime | None = None
+    # The last time plays of anybody were erased.
+    erased_at: datetime | None = None
 
     def before_the_rules(self, trophy: Trophy, won_at: datetime) -> bool:
         """Whether it was won by other rules, or by these on another clock."""
@@ -49,6 +52,10 @@ class Past:
         return won_at < self.updated_at or bool(
             RULES[trophy.rule].by_the_clock and self.zone_saved_at and won_at < self.zone_saved_at
         )
+
+    def was_an_estimate(self, trophy: Trophy, won_at: datetime) -> bool:
+        """Whether it was won on time nothing had measured yet: it proves nothing, then."""
+        return trophy.rule in ENDURANCE and (self.first_measure is None or won_at < self.first_measure)
 
 
 @dataclass(frozen=True)
@@ -101,7 +108,7 @@ def left_alone(trophy: Trophy, holder: Holder, past: Past) -> KeptBecause | None
         return KeptBecause.UNDATED
     if not past.before_the_rules(trophy, won_at):
         return KeptBecause.WON_WITH_THESE_RULES
-    if trophy.id not in holder.paid and trophy.rule not in ENDURANCE:
+    if trophy.id not in holder.paid and not past.was_an_estimate(trophy, won_at):
         return KeptBecause.NO_XP_ROW
     return None
 
@@ -117,11 +124,7 @@ def redated(trophy: Trophy, holder: Holder, past: Past, at: datetime | None) -> 
     won_at = holder.held[trophy.id]
     if won_at is None or trophy.id in holder.gifts or past.updated_at is None:
         return None
-    if trophy.rule in ENDURANCE and won_at < past.updated_at:
-        measured = min((play.started_at for play in holder.player.dated if play.measured), default=None)
-        if measured and won_at >= measured:
-            return None
-    elif at is None or at >= past.updated_at or won_at < past.updated_at:
+    if not past.was_an_estimate(trophy, won_at) and (at is None or at >= past.updated_at or won_at < past.updated_at):
         return None
     return Redated(trophy.id, won_at, at, trophy.xp - holder.paid.get(trophy.id, trophy.xp))
 
@@ -143,7 +146,7 @@ def judge(trophy: Trophy, holder: Holder, past: Past) -> Outcome | InQuestion | 
     won_at, reason = holder.held[trophy.id], left_alone(trophy, holder, past)
     if won_at is None or reason:
         return Kept(trophy.id, reason or KeptBecause.UNDATED)
-    if trophy.rule in ENDURANCE:
+    if past.was_an_estimate(trophy, won_at):
         return taken(trophy, holder, progress)
     if reason := _shaken(trophy, holder, past, won_at):
         return Kept(trophy.id, reason)
@@ -165,18 +168,19 @@ def _shaken(trophy: Trophy, holder: Holder, past: Past, won_at: datetime) -> Kep
         return KeptBecause.PLAYS_LOST
     if Need.PLAYS in rule.needs and len(holder.player.dated) < len(holder.player.plays):
         return KeptBecause.PLAYS_LOST
-    if holder.erased_at and won_at < holder.erased_at and not rule.needs.isdisjoint(_THEIR_PLAYS):
+    erased_at = past.erased_at if Need.OTHERS in rule.needs else holder.erased_at
+    if erased_at and won_at < erased_at and not rule.needs.isdisjoint(_ON_PLAYS):
         return KeptBecause.PLAYS_ERASED
     return None
 
 
 def taken(trophy: Trophy, holder: Holder, progress: Progress) -> Taken:
-    return _goes(trophy, holder, progress.toward(trophy.threshold))
+    return _goes(trophy, holder, progress.toward(trophy.threshold), TAKEN_BECAUSE[trophy.rule])
 
 
-def _goes(trophy: Trophy, holder: Holder, found: int) -> Taken:
+def _goes(trophy: Trophy, holder: Holder, found: int, because: TakenBecause) -> Taken:
     was_enough = 0 < holder.won_with.get(trophy.id, 0) <= found
-    reason = TakenBecause.MORE_IS_ASKED if was_enough else TAKEN_BECAUSE[trophy.rule]
+    reason = TakenBecause.MORE_IS_ASKED if was_enough else because
     return Taken(trophy.id, found, trophy.threshold, reason, holder.paid.get(trophy.id, 0))
 
 
@@ -185,4 +189,6 @@ def settle(question: InQuestion, holder: Holder, careful: Careful) -> Outcome:
     trophy = question.trophy
     if careful.may_give(trophy.rule, trophy.threshold, question.won_at):
         return Kept(trophy.id, KeptBecause.MAY_HAVE_COUNTED)
-    return _goes(trophy, holder, question.found)
+    # An exploit that comes to the question was won on time that was measured.
+    because = TakenBecause.CONDITION_NOT_MET if trophy.rule in ENDURANCE else TAKEN_BECAUSE[trophy.rule]
+    return _goes(trophy, holder, question.found, because)
