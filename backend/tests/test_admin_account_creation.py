@@ -157,6 +157,7 @@ async def test_refuses_a_name_already_taken_in_another_case(
     (NEW_ADMIN, "  SECOND-ADMIN  "),
     (NEW_ADMIN, "\u017fecond-admin"),  # "ſ" meets "s" through capitals only
     ("kris", "\u212ari\u017f"),  # Kelvin sign through small letters, "ſ" through capitals
+    ("\u00e9lodie", "E\u0301lodie"),  # the accent typed apart from its letter
 ])
 async def test_refuses_an_emby_namesake(
     client, admin_user, db_session, monkeypatch, emby_users, username, emby_name,

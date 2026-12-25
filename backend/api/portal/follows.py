@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
-from constants.adult_marks import MAX_DB_INT
+from constants.db_limits import MAX_DB_INT
 from constants.follows import (
     ERR_ADULT_HIDDEN,
     ERR_ALREADY_IN_LIBRARY,

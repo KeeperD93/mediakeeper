@@ -26,6 +26,10 @@ from services.portal.achievements_required import (
 from services.portal.achievements_seasonal import _compute_seasonal_years
 from services.portal.achievements_utils import _load_user_achievement_map
 
+# Until whoever reads has unlocked it, a secret hides how it is earned (description, theme, seasonal
+# years) and how close they are.
+_UNTOLD = {"description_key": None, "progress": None, "threshold": None, "secret_theme": None, "seasonal_years": []}
+
 
 async def get_achievements_for_profile(
     db: AsyncSession, user_id: int
@@ -116,12 +120,7 @@ async def get_achievements_for_profile(
             "seasonal_years": seasonal_years.get(ach.id, []),
         }
         if ach.secret and not is_unlocked:
-            # Until unlocked, a secret hides how it is earned (description,
-            # theme, seasonal years) and how close the user is.
-            item.update(
-                description_key=None, progress=None, threshold=None,
-                secret_theme=None, seasonal_years=[],
-            )
+            item.update(_UNTOLD)
         items.append(item)
 
         if not ach.secret and 0 < progress < threshold:
@@ -138,6 +137,18 @@ async def get_achievements_for_profile(
         "total_count": sum(a.id in required for a in all_achs),
         "next_achievement": best_next,
     }
+
+
+async def get_achievements_of_another(db: AsyncSession, user_id: int, *, reader_id: int) -> dict:
+    """The trophies ``user_id`` has unlocked, as ``reader_id`` may read them: what earned them a secret stays
+    one for whoever has not."""
+    data = await get_achievements_for_profile(db, user_id)
+    known = {ach_id for ach_id, held in (await _load_user_achievement_map(db, reader_id)).items() if held.unlocked}
+    data["items"] = [
+        item | _UNTOLD if item["secret"] and item["id"] not in known else item
+        for item in data["items"] if item["status"] == TROPHY_STATUS_UNLOCKED
+    ]
+    return data
 
 
 def _status(is_unlocked: bool, secret: bool, progress: int) -> str:

@@ -9,6 +9,7 @@ Privacy model:
 - ``public_readonly``  — anyone can view and copy, only the owner edits.
 - ``collaborative``    — opt-in contributors can add/remove in addition to
                          the owner. Item history is per contributor.
+Once the account of the owner is closed, only the contributors still see it.
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from models.portal.social import (
     PRIVACY_PRIVATE, PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE,
 )
 from services.portal import strip_tags_and_trim
+from services.portal.account_state import is_open
 
 logger = logging.getLogger("mediakeeper.portal.lists")
 
@@ -78,9 +80,9 @@ async def can_view(db: AsyncSession, lst: UserList, user_id: int) -> bool:
         return False
     if lst.user_id == user_id:
         return True
-    if lst.privacy in (PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE):
-        return True
-    return False
+    if lst.privacy not in (PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE):
+        return False
+    return bool(await db.scalar(select(is_open(lst.user_id)))) or await _contributor_row(db, lst.id, user_id) is not None
 
 
 async def can_edit_items(

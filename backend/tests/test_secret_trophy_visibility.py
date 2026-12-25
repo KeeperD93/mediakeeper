@@ -118,6 +118,36 @@ async def test_other_player_trophies_never_reveal_an_unearned_secret(client, db_
 
 
 @pytest.mark.asyncio
+async def test_a_secret_another_player_earned_tells_nothing_to_whoever_has_not(client, db_session):
+    """What the reader earned decides, not what the player they look at did."""
+    alice, _ = await _alice(client, db_session)
+    bob, _ = await make_portal_user(db_session, username="bob")
+    for ach_id in (SECRET_ID, UNLOCKED_TITLED_SECRET_ID):
+        await _set_progress(db_session, bob.id, ach_id, DEFS[ach_id]["threshold"], unlocked=True)
+    await _set_progress(db_session, alice.id, UNLOCKED_TITLED_SECRET_ID, 1, unlocked=True)
+    await _set_progress(db_session, alice.id, SECRET_ID, 30)
+
+    r = await client.get(f"/api/portal/achievements/user/{bob.id}")
+
+    by_id = {item["id"]: item for item in r.json()["items"]}
+    hidden = by_id[SECRET_ID]
+    assert {key: hidden[key] for key in HIDDEN} == HIDDEN
+    # That they have it is no secret, nor are its name and icon.
+    assert (hidden["status"], hidden["name_key"], hidden["icon"]) == ("unlocked", DEFS[SECRET_ID]["name_key"], DEFS[SECRET_ID]["icon"])
+    assert by_id[UNLOCKED_TITLED_SECRET_ID]["description_key"] == DEFS[UNLOCKED_TITLED_SECRET_ID]["description_key"]
+
+
+@pytest.mark.asyncio
+async def test_ones_own_secrets_read_by_number_tell_everything(client, db_session):
+    alice, _ = await _alice(client, db_session)
+    await _set_progress(db_session, alice.id, SECRET_ID, 50, unlocked=True)
+
+    r = await client.get(f"/api/portal/achievements/user/{alice.id}")
+
+    assert r.json()["items"][0]["description_key"] == DEFS[SECRET_ID]["description_key"]
+
+
+@pytest.mark.asyncio
 async def test_title_catalogue_hides_how_to_earn_an_unearned_secret(client, db_session):
     user, _ = await _alice(client, db_session)
     await _set_progress(db_session, user.id, UNLOCKED_TITLED_SECRET_ID, 1, unlocked=True)
