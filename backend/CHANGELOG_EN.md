@@ -113,7 +113,8 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — automatic download: everything that arrives is looked at for a week, the latest first.
 - Subtitles — no download lost when the folder cannot be written in; each failure says why.
 - Subtitles — the history filters by every language it holds.
-- Subtitles — the grid of a series of more than 500 episodes shows them all.
+- Subtitles — the grid of a series also shows the episodes beyond 500, and counts once an episode in two files.
+- Subtitles — the library no longer takes subtitles made of pictures for text, as the grid and the search.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - Scheduler — the progress bar of a long task shows.
 - Scheduler — a task can no longer stop halfway without saying so.

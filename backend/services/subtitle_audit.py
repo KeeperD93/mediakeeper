@@ -8,14 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.background_jobs import AUDIT_FAILED
 from core.http_client import get_internal_client
-from services.opensubtitles import _normalize_lang
+from services.opensubtitles import (
+    _normalize_lang,
+    is_image_subtitle,
+    readable_languages,
+)
 from services.path_config import get_existing_media_path_roots, validate_path_in_roots
 
 _SUBTITLE_SUFFIXES = {".srt", ".ass", ".ssa", ".vtt"}
 
 logger = logging.getLogger("mediakeeper.subtitle_audit")
-
-_IMAGE_CODECS = {"pgssub", "pgs", "vobsub", "dvdsub", "dvbsub", "hdmv_pgs_subtitle", "xsub"}
 
 # Etat de l'audit en cours
 _audit_state = {
@@ -121,7 +123,7 @@ async def run_audit(
                 file_path = sources[0].get("Path", "")
 
                 # Analyser les streams
-                text_sub_langs = set()
+                text_sub_langs = readable_languages(streams)
                 image_sub_langs = set()
                 audio_langs = set()
                 has_any_text_sub = False
@@ -134,17 +136,11 @@ async def run_audit(
                             audio_langs.add(_normalize_lang(lang))
 
                     elif s.get("Type") == "Subtitle":
-                        codec = (s.get("Codec") or "").lower()
-                        lang = (s.get("Language") or "").strip()
-                        norm_lang = _normalize_lang(lang) if lang else ""
-
-                        if codec in _IMAGE_CODECS:
-                            if norm_lang:
-                                image_sub_langs.add(norm_lang)
+                        if is_image_subtitle(s):
+                            if lang := (s.get("Language") or "").strip():
+                                image_sub_langs.add(_normalize_lang(lang))
                         else:
                             has_any_text_sub = True
-                            if norm_lang:
-                                text_sub_langs.add(norm_lang)
 
                         # Collecter les files SRT externes for check encodage
                         if s.get("IsExternal") and s.get("Path"):

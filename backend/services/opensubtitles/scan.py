@@ -4,8 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import release_connection
 from core.http_client import get_internal_client
 
-from ._constants import _IMAGE_CODECS, logger
+from ._constants import logger
 from ._lang import _normalize_lang
+from ._readable import readable_languages
 
 
 async def search_streams_in_library(
@@ -230,17 +231,7 @@ async def scan_missing_subtitles(
                 if not sources:
                     continue
 
-                streams = sources[0].get("MediaStreams") or []
-                sub_langs = set()
-                for s in streams:
-                    if s.get("Type") == "Subtitle":
-                        codec = (s.get("Codec") or "").lower()
-                        if codec in _IMAGE_CODECS:
-                            continue
-                        raw = (s.get("Language") or "").strip()
-                        if raw:
-                            sub_langs.add(_normalize_lang(raw))
-
+                sub_langs = readable_languages(sources[0].get("MediaStreams") or [])
                 missing_langs = [lang for lang in languages if lang not in sub_langs]
                 if missing_langs:
                     lib_name = ""

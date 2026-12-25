@@ -6,6 +6,7 @@ from core.http_client import get_internal_client
 
 from ._constants import logger
 from ._lang import _normalize_lang
+from ._readable import readable_languages
 
 
 async def get_emby_libraries(db: AsyncSession) -> list[dict]:
@@ -67,14 +68,7 @@ async def browse_library(
             sources = raw.get("MediaSources") or []
             file_path = sources[0].get("Path", "") if sources else ""
 
-            sub_langs = set()
-            if sources:
-                for s in sources[0].get("MediaStreams", []):
-                    if s.get("Type") == "Subtitle":
-                        lang = (s.get("Language") or "").strip()
-                        if lang:
-                            sub_langs.add(_normalize_lang(lang))
-
+            sub_langs = readable_languages(sources[0].get("MediaStreams") or []) if sources else set()
             sub_status = {lang: (lang in sub_langs) for lang in languages}
             providers = raw.get("ProviderIds") or {}
             imdb_id = providers.get("Imdb", "")
