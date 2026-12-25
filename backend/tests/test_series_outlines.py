@@ -145,32 +145,92 @@ async def test_a_season_finished_since_is_asked_about_a_month_later(db_session, 
     assert len(tmdb.asked) == calls  # All of it is known.
 
 
-@pytest.mark.parametrize("told_by", ["somebody played it", "a library held it"])
-async def test_an_episode_beyond_the_list_leaves_nobody_told(db_session, tmdb, told_by):
+async def test_an_episode_played_beyond_the_list_leaves_nobody_told(db_session, tmdb):
     """The library numbered them otherwise, or took the series for another: Alice only stopped where the list ends."""
     await _gone(db_session, 7, 1, 2, 3)
-    if told_by == "somebody played it":
-        await _gone(db_session, 7, 4, who="bob")
-    else:
-        await shelve(db_session, held_episode(4, tmdb_id=7, missed_readings=_outlines._GONE_AFTER))
-        await db_session.commit()
+    await _gone(db_session, 7, 4, who="bob")
     tmdb.answers |= {"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2, 3)}
     await _outlines.outline_gone_series(db_session, 10)
     assert await _listed(db_session) == {7: None}
 
 
-async def test_a_series_away_for_less_than_a_day_is_not_asked_about(db_session, tmdb):
-    """Its disk may be off. Past that, it is, while the library still says how it numbered it."""
+async def test_a_series_is_asked_about_once_its_titles_have_left(db_session, tmdb):
+    """Away for less, its disk may be off. What the libraries held of it is written down meanwhile."""
     await _gone(db_session, 7, 1, 2, 3)
-    title = held_episode(1, tmdb_id=7, missed_readings=_outlines._GONE_AFTER - 1)
-    await shelve(db_session, title)
+    await shelve(db_session, held_episode(1, tmdb_id=7, missed_readings=_outlines._GONE_AFTER - 1), held_episode(2, tmdb_id=None))
     await db_session.commit()
     await _outlines.outline_gone_series(db_session, 10)
-    assert tmdb.asked == []
+    assert await _listed(db_session) == {}
+
     await db_session.execute(update(LibraryTitle).where(LibraryTitle.tmdb_id == 7).values(missed_readings=_outlines._GONE_AFTER))
     await db_session.commit()
     await _outlines.outline_gone_series(db_session, 10)
+    assert await _listed(db_session) == {7: None}
+    assert tmdb.asked == []
+
+    await db_session.execute(delete(LibraryTitle).where(LibraryTitle.tmdb_id == 7))
+    await db_session.commit()
+    await _outlines.outline_gone_series(db_session, 10)
     assert tmdb.asked == ["/tv/7"]
+
+
+@pytest.mark.parametrize(("held", "counts"), [
+    ([{"number": n} for n in (1, 2, 3)], 1),
+    ([{"number": n} for n in (1, 2, 3, 4)], 0),
+    ([{"number": 1}, {"number": 2}, {"number": 3, "last_episode_number": 4}], 0),
+    ([{"number": 1}, {"number": 2}, {"number": 3, "last_episode_number": 2011}], 1),
+    ([*({"number": n} for n in (1, 2, 3)), {"number": 1, "season": 0}], 1),
+], ids=["as TMDB does", "one more", "two in one file", "a year in the name of a file", "a special"])
+@pytest.mark.parametrize("story", ["ended", "ended since", "listed when its disk was off"])
+async def test_a_list_the_library_contradicted_is_never_believed(db_session, tmdb, monkeypatch, story, held, counts):
+    """The library forgets the series a week after it left. TMDB may only say it has ended, or be asked again, long after."""
+    monkeypatch.setattr(scan, "_cache", {"series": [], "told": [7], "told_at": NOW.timestamp()})
+    monkeypatch.setattr(scan, "_written_at", None)
+    alice = (await make_portal_user(db_session, username="alice"))[0].id
+    await _gone(db_session, 7, 1, 2, 3)
+    if story == "listed when its disk was off":
+        db_session.add(SeriesOutline(tmdb_id=7, seasons={"1": [1, 2, 3]}, asked_at=NOW - timedelta(days=400)))
+    await shelve(db_session, *(held_episode(one.pop("number"), one.pop("season", 1), **{
+        "tmdb_id": 7, "missed_readings": _outlines._GONE_AFTER, **one,
+    }) for one in map(dict, held)))
+    await db_session.commit()
+    tmdb.answers |= {"/tv/7": _series(3, status="Returning Series" if story == "ended since" else "Ended"), "/tv/7/season/1": _season(1, 2, 3)}
+    await _outlines.outline_gone_series(db_session, 10)
+    await db_session.execute(delete(LibraryTitle).where(LibraryTitle.tmdb_id == 7))
+    await db_session.commit()
+    await _outlines.outline_gone_series(db_session, 10)
+
+    tmdb.answers["/tv/7"] = _series(3)
+    for _ in range(2):  # A month later, then another.
+        await db_session.execute(update(SeriesOutline).values(asked_at=NOW - timedelta(days=31)))
+        await db_session.commit()
+        await _outlines.outline_gone_series(db_session, 10)
+        player = await load_player(db_session, alice, ["series_completed"])
+        assert RULES["series_completed"].read(player).value == counts
+
+
+async def test_what_was_held_before_is_remembered_with_what_was_held_since(db_session, tmdb):
+    """One can leave season by season. Titles whose number is not known yet are nobody's."""
+    await db_session.execute(delete(LibraryTitle))
+    for season, numbers in ((1, (1, 2)), (2, (1,))):
+        await shelve(db_session, *(held_episode(n, season, tmdb_id=7, missed_readings=_outlines._GONE_AFTER) for n in numbers))
+        await shelve(db_session, held_episode(1, season, series="Unknown", missed_readings=_outlines._GONE_AFTER))
+        await db_session.commit()
+        await _outlines.outline_gone_series(db_session, 0)
+        await db_session.execute(delete(LibraryTitle))
+        await db_session.commit()
+    kept = await db_session.execute(select(SeriesOutline.tmdb_id, SeriesOutline.held))
+    assert [tuple(row) for row in kept] == [(7, {"1": [1, 2], "2": [1]})]
+
+
+async def test_a_list_the_library_outgrew_is_asked_for_again(db_session, tmdb):
+    """Listed when its disk was off, the series came back and went on."""
+    await _gone(db_session, 7, 1, 2, 3, 4)
+    db_session.add(SeriesOutline(tmdb_id=7, seasons={"1": [1, 2, 3]}, held={"1": [1, 2, 3, 4]}, asked_at=NOW - timedelta(days=31)))
+    await db_session.commit()
+    tmdb.answers |= {"/tv/7": _series(4), "/tv/7/season/1": _season(1, 2, 3, 4)}
+    await _outlines.outline_gone_series(db_session, 10)
+    assert await _listed(db_session) == {7: {"1": [1, 2, 3, 4]}}
 
 
 async def test_a_silent_tmdb_leaves_nothing_behind(db_session, tmdb):

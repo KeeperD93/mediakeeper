@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import Row
 
+from constants.libraries import MOST_EPISODES_IN_A_FILE
 from core.datetimes import to_utc
 from services.title_evidence import plain
 
@@ -145,6 +146,7 @@ def _is_moving(player: Player, title: Row) -> bool:
 
 
 def _is_unbroken(season: Iterable[Row]) -> bool:
+    """A year in the name of a file, read as its last episode, fills no gap."""
     numbered = sorted({
         (title.episode_number, title.last_episode_number or 0) for title in season if title.episode_number is not None
     })
@@ -152,7 +154,7 @@ def _is_unbroken(season: Iterable[Row]) -> bool:
     for first, last in numbered:
         if first > reached + 1:
             return False
-        reached = max(reached, first, last)
+        reached = max(reached, last if first < last < first + MOST_EPISODES_IN_A_FILE else first)
     return len({first for first, _ in numbered}) >= _MIN_EPISODES
 
 

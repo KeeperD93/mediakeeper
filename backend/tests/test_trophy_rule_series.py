@@ -247,3 +247,11 @@ def test_no_date_is_ever_given():
     for key in ("season_binge", "series_completed"):
         assert list(RULES[key].read(before(season, _in_a_row(season))).steps) == [None]
     assert season[0].arrived_at == LONG_AGO
+
+
+@pytest.mark.parametrize(("last", "seasons"), [(None, 0), (3, 1), (2011, 0)])
+def test_a_year_read_as_a_last_episode_fills_no_gap(last, seasons):
+    """The third episode is missing, unless the file of the second one holds both."""
+    titles = [held_episode(number, last_episode_number=last if number == 2 else None) for number in (1, 2, 4, 5)]
+
+    assert _count("season_binge", titles, _in_a_row(titles)) == seasons

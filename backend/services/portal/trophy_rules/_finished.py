@@ -3,8 +3,10 @@
 Each is told by its episodes, whatever it is renamed, identified as or made again. One kept
 (``models.portal.finished_series``) counts as long as every play that proved it does.
 """
+import re
 from collections import Counter, defaultdict
 from collections.abc import Hashable, Iterable, Sequence
+from itertools import chain
 from typing import NamedTuple
 
 from services.title_evidence import own_title
@@ -57,18 +59,22 @@ class Finished(NamedTuple):
         return frozenset(play.session_key for play in self.watched)
 
     @property
-    def episodes(self) -> set[Hashable]:
-        """A season is told from its whole series, not from the number it bears: the library can number it anew."""
-        return {(bool(self.season_number), *_tell(play)) for play in self.watched}
+    def told_by(self) -> tuple[set[Hashable], ...]:
+        """Its episodes by their plays, that a season numbered anew keeps, then by their files, that a series made again
+        does: own title and length, at their place, or at any other unless these titles are one but for a number, « Episode 1 »
+        in a language no list knows: every season has them. A season is told from its whole series."""
+        whole = not self.season_number
+        filed = [(play, title) for play in self.watched if play.length_ticks and (title := own_title(play.item_name))]
+        words = Counter(_unnumbered(title) for _, title in filed)
+        return (
+            {(whole, play.session_key) for play in self.watched},
+            {(whole, title, play.length_ticks, play.season_number, play.episode_number) for play, title in filed},
+            {(whole, title, play.length_ticks) for play, title in filed if words[_unnumbered(title)] == 1},
+        )
 
 
-def _tell(play: FinishedPlay) -> tuple[Hashable, ...]:
-    """An episode by its file, that a series made again or numbered anew keeps: its own title and its length. By the
-    very play when one is missing: « Episode 1 » is anybody's, and no list says so in every language."""
-    title = own_title(play.item_name)
-    if title and play.length_ticks:
-        return title, play.length_ticks
-    return (play.session_key,)
+def _unnumbered(title: str) -> str:
+    return re.sub(r"\d+", "", title)
 
 
 def still_finished(kept: Iterable[Kept], finished: Iterable[FinishedPlay]) -> list[Finished]:
@@ -110,14 +116,14 @@ class Known:
     def holds_the_episodes_of(self, one: Finished) -> bool:
         """Half of the shorter of the two: some files get replaced, and a season can have come or gone since."""
         for other in self._to_index:  # Rarely asked: comparing titles is what takes time here.
-            episodes = other.episodes
-            for episode in episodes:
+            for episode in chain(*other.told_by):
                 self._owners[episode].append(len(self._sizes))
-            self._sizes.append(len(episodes))
+            self._sizes.append(len(other.watched))
         self._to_index = []
-        episodes = one.episodes
-        shared = Counter(owner for episode in episodes for owner in self._owners.get(episode, ()))
-        return any(2 * count >= min(self._sizes[owner], len(episodes)) for owner, count in shared.items())
+        return any(
+            2 * count >= min(self._sizes[owner], len(one.watched)) for episodes in one.told_by
+            for owner, count in Counter(owner for episode in episodes for owner in self._owners.get(episode, ())).items()
+        )
 
 
 def with_others(found: Iterable[Finished], others: Iterable[Finished]) -> list[Finished]:

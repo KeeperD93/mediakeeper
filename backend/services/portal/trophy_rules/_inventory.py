@@ -88,10 +88,20 @@ async def _outlines(
     held = {title.tmdb_id for title in titles}
     unnumbered = {clue for title in titles if not title.tmdb_id for clue in (title.series_id, title.series_key)}
     gone = [number for number, clues in watched.items() if number not in held and clues.isdisjoint(unnumbered)]
-    rows = await db.execute(select(SeriesOutline.tmdb_id, SeriesOutline.seasons).where(
+    rows = await db.execute(select(SeriesOutline.tmdb_id, SeriesOutline.seasons, SeriesOutline.held).where(
         SeriesOutline.tmdb_id.in_(gone), SeriesOutline.seasons.is_not(None),
     ))
-    return {number: {int(season): episodes for season, episodes in seasons.items()} for number, seasons in rows}
+    return {
+        number: {int(season): episodes for season, episodes in seasons.items()} for number, seasons, held in rows
+        if not goes_beyond(held, seasons)
+    }
+
+
+def goes_beyond(held: Mapping[str, list[int]] | None, listed: Mapping[str, list[int] | None]) -> bool:
+    """Whether a library held an episode TMDB does not list: it numbered them otherwise, or took the series for another."""
+    return any(
+        season not in listed or not set(episodes) <= set(listed[season] or episodes) for season, episodes in (held or {}).items()
+    )
 
 
 async def _kept(db: AsyncSession, user_id: int) -> list[Kept]:

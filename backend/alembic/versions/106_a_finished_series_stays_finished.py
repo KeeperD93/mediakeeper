@@ -5,7 +5,8 @@ removed once watched counted no more. ``finished_series`` keeps, for each member
 were counted, by the plays that prove them. They leave with the account.
 
 ``series_outlines`` holds the episodes TMDB lists of a series that was watched and that no library
-holds any more: it says whether one removed before it was counted was finished.
+holds any more, and those the libraries held of it: they say whether one removed before it was counted
+was finished.
 
 ``library_titles`` learns which titles are in 4K: the hundred percent does not ask for what the
 libraries hold nothing of.
@@ -55,7 +56,8 @@ def upgrade() -> None:
             _OUTLINES,
             sa.Column("tmdb_id", sa.Integer(), primary_key=True, autoincrement=False),
             sa.Column("seasons", sa.JSON(), nullable=True),
-            sa.Column("asked_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("held", sa.JSON(), nullable=True),
+            sa.Column("asked_at", sa.DateTime(timezone=True), nullable=True),
         )
     if not _has_4k():
         op.add_column("library_titles", sa.Column("is_4k", sa.Boolean(), nullable=True))

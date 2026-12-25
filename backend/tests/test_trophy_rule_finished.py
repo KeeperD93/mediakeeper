@@ -9,6 +9,7 @@ from tests._trophy_inventory_helpers import (
     DAY,
     HOUR,
     NOW,
+    SECOND,
     a_library,
     a_season,
     before,
@@ -82,6 +83,39 @@ def test_a_series_that_changes_name_or_number_counts_once(key, changed):
     assert count_of(key, now, plays, kept=kept) == 1
     # Both kept: the one found under each name.
     assert count_of(key, [], plays, kept=[*kept, *_kept(key, now, plays)]) == 1
+
+
+@pytest.mark.parametrize("title", ["Episode {}", "\u0421\u0435\u0440\u0438\u044f {}", "Week {}"])
+def test_two_seasons_of_the_same_titles_still_count_for_two(title):
+    """« Episode 1 » in a language no list knows: every season has it, and a cartoon always lasts as long."""
+    first, second = (
+        [held_episode(n, season, name=title.format(n), runtime_ticks=1420 * SECOND, tmdb_id=7) for n in (1, 2, 3)] for season in (1, 2)
+    )
+    plays = [*in_a_row(first), *(seen(one, NOW - 9 * DAY + n * HOUR) for n, one in enumerate(second))]
+    kept = _kept(SEASONS, [*first, *second], plays)
+    assert count_of(SEASONS, [], plays, kept=kept) == 2
+
+
+@BOTH
+def test_a_series_whose_titles_say_nothing_is_known_by_its_plays(key):
+    """Taken for another until then, and none of its episodes has a title of its own."""
+    titles = [held_episode(n, name=f"Episode {n}", tmdb_id=7) for n in (1, 2, 3)]
+    plays = in_a_row(titles)
+    kept = _kept(key, titles, plays)
+    assert count_of(key, _copy(titles, tmdb_id=8, series_key="renamed"), plays, kept=kept) == 1
+
+
+@BOTH
+@pytest.mark.parametrize("watched_again", [False, True])
+def test_a_series_made_again_under_other_numbers_counts_once(key, watched_again):
+    """New ids and another season: its titles, that say something, and its lengths tell it."""
+    first = [held_episode(n, name=name) for n, name in enumerate(("The Well", "The Bridge", "The Lighthouse"), 1)]
+    plays = in_a_row(first)
+    kept = _kept(key, first, plays)
+    now = [held_episode(one.episode_number, 2, series="Renamed", item_id=f"new-{one.item_id}", name=one.name, runtime_ticks=one.runtime_ticks) for one in first]
+    if watched_again:
+        plays += [seen(one, NOW - 20 * DAY + n * HOUR) for n, one in enumerate(now)]
+    assert count_of(key, now, plays, kept=kept) == 1
 
 
 @BOTH
