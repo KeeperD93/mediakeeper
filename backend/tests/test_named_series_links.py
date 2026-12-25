@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.removed_title import RemovedTitle
@@ -15,7 +16,7 @@ from tests._named_series_helpers import NOW, SEA, WOOD, as_sessions, watch
 from tests._play_titles_helpers import EMBY, a_server, repair
 from tests._postgres_database import needs_postgres
 from tests._stats_recreated_helpers import _client, _run
-from tests.conftest import _TestSession
+
 
 LINKED = "tmdb:7:testseries"
 
@@ -149,7 +150,7 @@ async def test_two_passes_that_find_the_same_one_wait_for_each_other(db_session)
     plays = await _watched(db_session, *watch("alice", SEA))
 
     async def one_pass():
-        async with _TestSession() as db:
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
             await link_plays(db, _found(), plays)
             await asyncio.sleep(0.05)
             await db.commit()
