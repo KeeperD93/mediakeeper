@@ -5,9 +5,7 @@ import csv
 import io
 import json
 import logging
-import os
 import re
-from urllib.parse import quote
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -195,17 +193,6 @@ def _safe_filename(name: str | None, max_len: int = 80) -> str:
     cleaned = _FILENAME_UNSAFE.sub(" ", name).strip()
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned[:max_len].strip(" .")
-
-
-def content_disposition(filename: str, *, fallback_stem: str = "download") -> str:
-    """Build an RFC 5987-compliant `Content-Disposition` header so non-ASCII
-    filenames (accents) survive legacy browsers and are decoded by modern ones."""
-    stem, ext = os.path.splitext(filename)
-    ascii_stem = stem.encode("ascii", "ignore").decode("ascii").strip() or fallback_stem
-    return (
-        f'attachment; filename="{ascii_stem}{ext}"; '
-        f"filename*=UTF-8''{quote(filename)}"
-    )
 
 
 async def export_list(

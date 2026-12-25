@@ -65,6 +65,7 @@ This section intentionally has no date so it is not shown to users.
 - Security — a name blocked on the portal shuts it to an administrator too, who keeps the dashboard.
 - Users — an end of access applies on time, without waiting for the scheduled task.
 - Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
+- Duplicates — the search takes far less memory on a large library.
 
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.

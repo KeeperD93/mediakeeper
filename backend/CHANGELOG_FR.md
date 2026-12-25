@@ -65,6 +65,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sécurité — un nom bloqué sur le portail le ferme aussi à un administrateur, qui garde son tableau de bord.
 - Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
 - Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
+- Doublons — la recherche prend beaucoup moins de mémoire sur une grande bibliothèque.
 
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
