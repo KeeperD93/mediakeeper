@@ -5,6 +5,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 from services.opensubtitles import get_series_matrix, matrix
+from tests._answering_services import (  # noqa: F401 -- fixture
+    each_failure,
+    services,
+    shelf,
+)
 from tests._subtitle_fakes import _FakeResponse
 
 SEASONS, A_SEASON = 13, 50
@@ -53,3 +58,55 @@ async def test_a_page_that_does_not_come_shows_no_partial_grid(series):
     series.refused = 500
     grid = await get_series_matrix(AsyncMock(), "12345", ["fre"])
     assert (grid["series_name"], grid["seasons"], grid["total_episodes"]) == ("Test Show", {}, 0)
+
+
+def _episode(season: int | None, number: int | None, *subtitles: tuple[str, str]) -> dict:
+    return {
+        "Id": f"e{season}-{number}", "Type": "Episode", "Name": f"Story {number}", "ParentId": "s1",
+        "ParentIndexNumber": season, "IndexNumber": number,
+        "MediaSources": [{"MediaStreams": [
+            {"Type": "Audio", "Codec": "aac", "Language": "fre"},
+            *({"Type": "Subtitle", "Codec": codec, "Language": language} for codec, language in subtitles),
+        ]}],
+    }
+
+
+async def _grid(client, languages: str = "") -> dict:
+    answer = await client.get("/api/subtitles/series-matrix/s1", params={"languages": languages})
+    assert answer.status_code == 200
+    return answer.json()
+
+
+async def test_each_episode_tells_the_languages_it_has(services, authed_client):
+    """In the languages of the page, or French and English. Pictures cannot be read as a text, and what is no
+    numbered episode has no place in the grid."""
+    services.gives |= {"/Items/s1": {"Name": "Test Show"}, "/Items": shelf([
+        _episode(1, 1, ("subrip", "fr"), ("ass", "eng")), _episode(1, 2, ("PGSSUB", "fre"), ("subrip", "")),
+        _episode(2, 1, ("subrip", "fra")), _episode(0, 1), _episode(1, None), _episode(None, 3),
+        _episode(2, 2) | {"MediaSources": []},
+    ])}
+    grid = await _grid(authed_client)
+
+    assert (grid["series_name"], grid["languages"], grid["total_episodes"]) == ("Test Show", ["fre", "eng"], 4)
+    assert {
+        (season, number): (episode["item_id"], episode["status"])
+        for season, held in grid["seasons"].items() for number, episode in held["episodes"].items()
+    } == {
+        ("1", "1"): ("e1-1", {"fre": True, "eng": True}), ("1", "2"): ("e1-2", {"fre": False, "eng": False}),
+        ("2", "1"): ("e2-1", {"fre": True, "eng": False}), ("2", "2"): ("e2-2", {"fre": False, "eng": False}),
+    }
+    assert grid["coverage"] == {"fre": 50.0, "eng": 25.0}
+    assert (await _grid(authed_client, "spa"))["coverage"] == {"spa": 0}
+
+
+@each_failure
+async def test_a_media_server_that_fails_shows_no_episode(services, authed_client, failure):
+    services.gives |= {"/Items/s1": failure, "/Items": failure}
+    grid = await _grid(authed_client, "fre")
+    assert (grid["seasons"], grid["total_episodes"], grid["languages"]) == ({}, 0, ["fre"])
+
+
+async def test_a_series_whose_name_does_not_come_still_shows_its_episodes(services, authed_client):
+    services.gives |= {"/Items/s1": 503, "/Items": shelf([_episode(1, 1, ("subrip", "fre"))])}
+    grid = await _grid(authed_client, "fre")
+    assert (grid["series_name"], grid["coverage"]) == ("", {"fre": 100.0})
