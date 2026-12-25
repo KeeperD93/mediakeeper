@@ -49,7 +49,7 @@ async def test_the_titles_of_a_year_are_told_by_decade_and_by_language(db_sessio
     _know(db_session, "film-4", 104, "Test Movie 4", None, "xx")  # nobody knows its year, and nobody talks in it
     _know(db_session, "film-5", 105, "Another Movie", 1900, "de")  # the id went to another title
     _know(db_session, "film-6", 106, "Test Movie 6", 1910, "it")  # given up
-    _know(db_session, "show-1", 201, "Test Show 1", 2008, "en-US")
+    _know(db_session, "show-1", 201, "Test Show 1", 2008, "en")
 
     roots = (await review_of(db_session, alice, 2025))["roots"]
 
