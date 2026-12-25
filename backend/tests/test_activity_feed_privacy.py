@@ -2,12 +2,14 @@
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy import update
 
 from models.portal.achievement import UserAchievement
 from models.portal.request import MediaRequest
 from models.portal.social import UserRating
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import seed_achievements
+from services.settings import set_setting
 from tests._portal_profile_helpers import (
     PORTAL_COOKIE,
     make_portal_user,
@@ -27,7 +29,11 @@ async def _leave_traces(db, user_id: int) -> None:
 
 
 async def _seen_by_alice(client) -> set[tuple[int, str]]:
-    client.cookies.set(PORTAL_COOKIE, portal_token("alice"))
+    return await _seen_by(client, "alice")
+
+
+async def _seen_by(client, username: str) -> set[tuple[int, str]]:
+    client.cookies.set(PORTAL_COOKIE, portal_token(username))
     response = await client.get("/api/portal/activity")
     assert response.status_code == 200
     return {(line["user_id"], line["type"]) for line in response.json()["items"]}
@@ -65,3 +71,35 @@ async def test_the_private_ones_take_no_place_in_the_feed(client, db_session, al
         await _leave_traces(db_session, member.id)
 
     assert await _seen_by_alice(client) == {(carol.id, kind) for kind in ("request", "achievement", "rating")}
+
+
+@pytest.mark.asyncio
+async def test_who_asked_is_said_to_nobody_but_an_admin_once_requests_are_anonymous(client, db_session, alice):
+    bob, _ = await make_portal_user(db_session, username="bob")
+    await make_portal_user(db_session, username="ada", role="admin")
+    await _leave_traces(db_session, bob.id)
+    await set_setting(db_session, "portal.anonymize_requests", "true")
+
+    assert await _seen_by_alice(client) == {(bob.id, "achievement"), (bob.id, "rating")}
+    assert (bob.id, "request") in await _seen_by(client, "ada")
+
+
+@pytest.mark.asyncio
+async def test_requests_are_not_in_the_feed_of_who_has_no_access_to_them(client, db_session, alice):
+    bob, _ = await make_portal_user(db_session, username="bob")
+    await _leave_traces(db_session, bob.id)
+    _, carol = await make_portal_user(db_session, username="carol")
+    carol.can_portal = False
+    await db_session.commit()
+
+    assert await _seen_by(client, "carol") == {(bob.id, "achievement"), (bob.id, "rating")}
+
+
+@pytest.mark.asyncio
+async def test_an_archived_request_left_the_feed(client, db_session, alice):
+    bob, _ = await make_portal_user(db_session, username="bob")
+    await _leave_traces(db_session, bob.id)
+    await db_session.execute(update(MediaRequest).values(archived_at=datetime.now(UTC)))
+    await db_session.commit()
+
+    assert await _seen_by_alice(client) == {(bob.id, "achievement"), (bob.id, "rating")}

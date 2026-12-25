@@ -225,7 +225,6 @@ utilisateurs.
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 - Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
 - Chat — le message que tu as signalé est supprimé par un administrateur : la cloche te le dit toujours.
-- Profil privé — tes demandes, trophées et notes ne sortent plus dans le fil d'activité.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

@@ -16,7 +16,7 @@ logger = logging.getLogger("mediakeeper.portal.activity")
 
 
 async def get_activity_feed(
-    db: AsyncSession, limit: int = 30, *, lang: str = "fr",
+    db: AsyncSession, limit: int = 30, *, lang: str = "fr", with_requests: bool = True,
 ) -> list[dict]:
     """Build a mixed activity feed from recent events. Never raises.
 
@@ -25,27 +25,28 @@ async def get_activity_feed(
     shown = select(UserProfile.user_id).where(not_(LEFT_OUT_OF_RANKING))
     feed = []
 
-    try:
-        req_result = await db.execute(
-            select(MediaRequest)
-            .where(MediaRequest.created_at >= cutoff, MediaRequest.user_id.in_(shown))
-            .order_by(MediaRequest.id.desc())
-            .limit(10)
-        )
-        for r in req_result.scalars().all():
-            profile = await _get_display_name(db, r.user_id, lang)
-            feed.append({
-                "type": "request",
-                "subtype": r.status,
-                "user_id": r.user_id,
-                "display_name": profile,
-                "title": r.title,
-                "media_type": r.media_type,
-                "tmdb_id": r.tmdb_id,
-                "created_at": r.created_at.isoformat() if r.created_at else "",
-            })
-    except Exception as e:
-        logger.warning("[ACTIVITY] requests query failed: %s", e)
+    if with_requests:
+        try:
+            req_result = await db.execute(
+                select(MediaRequest)
+                .where(MediaRequest.created_at >= cutoff, MediaRequest.archived_at.is_(None), MediaRequest.user_id.in_(shown))
+                .order_by(MediaRequest.id.desc())
+                .limit(10)
+            )
+            for r in req_result.scalars().all():
+                profile = await _get_display_name(db, r.user_id, lang)
+                feed.append({
+                    "type": "request",
+                    "subtype": r.status,
+                    "user_id": r.user_id,
+                    "display_name": profile,
+                    "title": r.title,
+                    "media_type": r.media_type,
+                    "tmdb_id": r.tmdb_id,
+                    "created_at": r.created_at.isoformat() if r.created_at else "",
+                })
+        except Exception as e:
+            logger.warning("[ACTIVITY] requests query failed: %s", e)
 
     try:
         ach_result = await db.execute(
