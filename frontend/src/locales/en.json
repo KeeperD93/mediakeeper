@@ -3061,6 +3061,7 @@
       },
       "tooltipRequestedBy": "Requested by {user} on {date}",
       "tooltipRequestedByYou": "Requested by you on {date}",
+      "tooltipRequestedOn": "Requested on {date}",
       "tooltipApprovedOn": "Approved on {date}",
       "tooltipRejectedOn": "Rejected on {date}",
       "tooltipWatchedOn": "Watched on {date}",
@@ -3606,7 +3607,7 @@
         "publicHint": "Other members can open your profile, and you appear on the leaderboard.",
         "recommended": "Default",
         "private": "Private",
-        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event.",
+        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event. Only administrators see your username on the titles you request.",
         "privateXp": "Your experience points keep counting: if you go public again, you get your place on the leaderboard back.",
         "privateChat": "Your username stays visible where you write, in the chat for instance."
       },
@@ -4834,7 +4835,7 @@
         "public": "Public",
         "publicHint": "Visible in the leaderboard and viewable by other users.",
         "private": "Private",
-        "privateHint": "Hidden from the leaderboard, profile not viewable, and not invitable to private events.",
+        "privateHint": "Hidden from the leaderboard, profile not viewable, not invitable to private events. Only administrators see your username on the titles you request.",
         "publicLocked": "Visibility forced by an administrator."
       },
       "account": {

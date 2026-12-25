@@ -227,6 +227,8 @@ utilisateurs.
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 - Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
 - Chat — le message que tu as signalé est supprimé par un administrateur : la cloche te le dit toujours.
+- Profil privé — ton pseudo ne s'affiche plus sur les titres que tu demandes, sauf pour un administrateur.
+- Titres demandés — demandes anonymes : « Demandé le… », plus de vide à la place du nom.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

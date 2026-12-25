@@ -225,6 +225,8 @@ This section intentionally has no date so it is not shown to users.
 - Title page — always the right title, even when going back while another one loads.
 - Personal data — the export also works with a name written in Russian, Japanese or else.
 - Chat — an administrator deletes the message you reported: the bell always tells you.
+- Private profile — your username no longer shows on the titles you request, except to an administrator.
+- Requested titles — anonymous requests: "Requested on…", no more gap where the name was.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.
