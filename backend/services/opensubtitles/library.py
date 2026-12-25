@@ -1,6 +1,7 @@
 """Browse Emby : libraries et contenus with statut sous-titres par langue."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from ._constants import logger
@@ -11,6 +12,7 @@ async def get_emby_libraries(db: AsyncSession) -> list[dict]:
     """Return la liste des libraries Emby."""
     from services.emby import _get_emby_config
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return []
     url, api_key = cfg
@@ -48,6 +50,7 @@ async def browse_library(
     languages = [_normalize_lang(lang) for lang in languages if lang.strip()]
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return {"items": [], "total": 0}
 

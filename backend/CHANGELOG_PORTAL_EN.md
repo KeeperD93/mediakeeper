@@ -135,6 +135,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
 - Sign-in — signing in while Emby is slow no longer keeps members already signed in waiting.
+- Slow Emby or TMDB — the home, the profile and the posters no longer hold up the other pages.
 - Days in a row — a device switched off at the start of an unwatched title no longer counts.
 - Days in a row — a movie finished after midnight counts for the new day too.
 - Report form — description counter shows its real limit (1,500), sending stops before any cut.
@@ -188,6 +189,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — opening the room before accepting shows the event, with its "Accept" button.
 - Movie nights — when you arrive early, you are seated as the room opens, if its page is in front of you.
 - Movie nights — a marathon stays open six hours per film, in the calendar as in the room.
+- Movie nights — portal in another language than Emby: every trailer plays in turn, not just one.
 - Movie nights — "Next film" moves on one film at a time, and tells you when it fails.
 - Movie nights — an event can be planned up to two years ahead.
 - Movie nights — a public event under way stays in the calendar: you can still join it.

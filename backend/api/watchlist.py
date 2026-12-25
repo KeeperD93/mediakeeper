@@ -17,7 +17,7 @@ from core.i18n import get_request_locale
 from api.auth import get_current_user, require_csrf
 from models.user import User
 from models.watchlist_scans import WatchlistScan
-from services.tmdb import get_media_detail, tmdb_language
+from services.tmdb import get_media_detail, release_before_tmdb, tmdb_language
 from services.watchlist import (
     get_series_libraries, get_scan_results, get_scan_status,
     full_scan, incremental_scan,
@@ -254,6 +254,7 @@ async def tmdb_detail(media_type: str, tmdb_id: int, locale: str = Depends(get_r
     """Full details of a movie or series from TMDB."""
     if media_type not in _MEDIA_TYPES:
         return {"error": "invalid_media_type"}
+    await release_before_tmdb(db)
     return await get_media_detail(media_type, tmdb_id, db, locale=locale)
 
 
@@ -300,6 +301,7 @@ async def upcoming_episodes(
     # 2) Resolve name / poster / episode title in the viewer's language.
     #    Memoized per request; the per-(id, lang) TMDB cache means the
     #    default locale hits the scanner's cache and others fetch once / 6h.
+    await release_before_tmdb(db)
     series_memo: dict[int, tuple[str, str]] = {}
     season_memo: dict[tuple[int, int], dict[int, str]] = {}
     out = []

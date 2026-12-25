@@ -7,6 +7,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
 
@@ -58,6 +59,7 @@ async def compute_most_rewatched(
     except Exception as e:
         logger.debug("[PROFILE] most rewatched fetch error: %s", e)
         return None, None, None
+    await release_connection(db)
 
     movie_rows = [r for r in rows if r.item_type == "Movie" and r.item_id]
     ep_rows = [r for r in rows if r.item_type == "Episode" and r.item_id and r.series_name]

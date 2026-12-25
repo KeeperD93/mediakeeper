@@ -57,8 +57,12 @@ def email_from_emby_user(emby_user: dict[str, Any]) -> str | None:
 
 
 async def list_emby_users(db: AsyncSession) -> list[dict[str, Any]]:
-    """Return the raw Emby ``/Users`` payload, or ``[]`` if not configured."""
+    """Return the raw Emby ``/Users`` payload, or ``[]`` if not configured.
+
+    Commits what the caller has pending and lets go of its locks (``release_connection``):
+    to be called before taking any."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return []
     url, api_key = cfg

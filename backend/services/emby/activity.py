@@ -6,6 +6,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.portal.profile import UserProfile
 
@@ -47,12 +48,13 @@ async def _get_raw_entries(db: AsyncSession) -> list:
     if _raw_entries_cache is not None and (now - _raw_entries_cache_ts) < _RAW_TTL:
         return _raw_entries_cache
 
+    cfg = await _get_emby_config(db)
+    await release_connection(db)  # before the turn too: whoever waits for it holds nothing either
     async with _raw_entries_lock:
         now = time.monotonic()
         if _raw_entries_cache is not None and (now - _raw_entries_cache_ts) < _RAW_TTL:
             return _raw_entries_cache
 
-        cfg = await _get_emby_config(db)
         if not cfg:
             return _raw_entries_cache or []
 
@@ -142,6 +144,7 @@ async def _fetch_activity_entries(
         if len(selected) >= limit:
             break
 
+    await release_connection(db)  # the names are looked for one caller at a time
     names = await _resolve_user_names(
         db, {item.get("UserId", "") for item in selected if item.get("UserId")}
     )

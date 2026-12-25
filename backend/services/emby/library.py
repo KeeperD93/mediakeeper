@@ -22,6 +22,7 @@ _SHOWN = (
 async def refresh_library(db: AsyncSession) -> dict:
     """Start a full scan of the Emby/Jellyfin library."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return {"error": "no_active_media_source"}
 
@@ -265,6 +266,7 @@ async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
 async def search_series_id(db: AsyncSession, series_name: str) -> str | None:
     """Find the Emby ID of a series by its exact name."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg or not series_name:
         return None
 

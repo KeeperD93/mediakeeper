@@ -9,6 +9,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
@@ -56,6 +57,7 @@ async def search_movies_and_series(
         return []
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return []
 
@@ -100,6 +102,7 @@ async def list_series_seasons(
         return []
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return []
 

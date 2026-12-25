@@ -22,7 +22,7 @@ class _FakeAsyncSessionContext:
         # Same mock backs the Setting probe (result ignored) and the admin
         # lookup of the full-health auth gate.
         result = SimpleNamespace(one_or_none=lambda: admin_user and (admin_user, False))
-        self._session = SimpleNamespace(execute=AsyncMock(return_value=result))
+        self._session = SimpleNamespace(execute=AsyncMock(return_value=result), commit=AsyncMock())
 
     async def __aenter__(self):
         return self._session

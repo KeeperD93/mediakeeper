@@ -132,7 +132,8 @@ async def _backfill_images(
     missing = [r for r in rows if not r.poster_url or not r.backdrop_url]
     if not missing:
         return
-    from services.tmdb import get_media_detail
+    from services.tmdb import get_media_detail, release_before_tmdb
+    await release_before_tmdb(db)
     filled: list[tuple[MediaRequest, dict[str, str]]] = []
     for r in missing:
         try:

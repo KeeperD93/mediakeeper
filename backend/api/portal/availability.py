@@ -12,18 +12,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.portal.deps import get_current_profile
 from constants.portal_availability import AVAILABILITY_FULL, AVAILABILITY_PARTIAL
 from constants.tmdb_status import TMDB_TERMINAL_STATUSES
-from core.database import AsyncSessionLocal, get_db
+from core.database import AsyncSessionLocal, get_db, release_connection
 from core.http_client import get_internal_client
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.user import User
+from services.emby import _get_emby_config
 from services.settings import (
     build_emby_deep_link,
     get_active_media_source,
     get_emby_public_url,
     get_emby_server_id,
 )
+from services.tmdb import release_before_tmdb
 # Reuse the watchlist ("suivi") module's Emby + TMDB helpers so our
 # notion of "complete series" matches what the Watchlist scanner
 # already shows the user. Both helpers are cached (6h TTL for TMDB).
@@ -122,8 +124,9 @@ async def check_availability(
     # on its own.
     source = await get_active_media_source(db)
     emby_url = get_emby_public_url(source) if source else ""
-    server_id = await get_emby_server_id(source) if source else ""
     ignored_set = set(await get_ignored(db))
+    await release_before_tmdb(db)
+    server_id = await get_emby_server_id(source) if source else ""
 
     # TV completeness checks are independent — run them in parallel (capped at
     # _AVAILABILITY_CONCURRENCY) so a page with ~20 series doesn't serialise
@@ -205,6 +208,9 @@ async def _check_series_completeness(
 
     emby_set: set[tuple[int, int]] = set()
     if emby_series_ids:
+        # Read here, it is in memory for the calls below: they share this session, and hold no connection.
+        await _get_emby_config(db)
+        await release_connection(db)
         ep_maps = await asyncio.gather(
             *[_get_emby_episodes(db, sid) for sid in emby_series_ids],
             return_exceptions=True,
@@ -338,6 +344,7 @@ async def tv_available_episodes(
         }
         return {"in_emby": False, "seasons": seasons_out}
 
+    await release_connection(db)
     client = get_internal_client()
 
     async def _fetch_episodes(emby_id: str) -> list:
