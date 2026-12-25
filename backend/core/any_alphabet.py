@@ -5,6 +5,7 @@ The database is made with ``--locale=C``: its ``lower()`` only knows the letters
 existing database.
 """
 import re
+import unicodedata
 from collections.abc import Callable
 from typing import Any
 
@@ -50,6 +51,13 @@ def _alphabetical(element, compiler, **kw) -> str:
 def lowered(text: str) -> str:
     """``text`` as the database compares it."""
     return text.lower().replace("ς", "σ")
+
+
+def folded(text: str) -> str:
+    """``text`` without its accents nor its case, to find it as people type it or to sort it, where the
+    database is not asked."""
+    plain = unicodedata.normalize("NFKD", text).casefold()
+    return "".join(ch for ch in plain if not unicodedata.combining(ch))
 
 
 def _lower_for(text: str) -> Callable[..., ColumnElement[Any]]:
