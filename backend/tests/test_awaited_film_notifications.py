@@ -324,7 +324,7 @@ async def test_a_series_under_the_same_number_is_not_the_film(db_session, alice)
     assert await _reminders(db_session) == 1
 
 
-@pytest.mark.parametrize("status", ["pending", "approved", "available"])
+@pytest.mark.parametrize("status", ["pending", "approved"])
 async def test_whoever_asked_for_the_film_hears_it_from_the_request(db_session, make_user, alice, status):
     bob = (await make_user("bob", role="viewer")).id
     await _swept(db_session)

@@ -3009,6 +3009,7 @@
       "title": "Surprise me!",
       "roll": "Roll",
       "retry": "Try again",
+      "empty": "Nothing to draw here for now.",
       "soundOn": "Mute",
       "soundOff": "Unmute",
       "kinds": {

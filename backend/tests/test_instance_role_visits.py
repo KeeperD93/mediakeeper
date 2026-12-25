@@ -99,7 +99,7 @@ async def test_a_trophy_won_by_opening_a_page(client, db_session, monkeypatch, p
         "core.database.AsyncSessionLocal",
         sessionmaker(bind=db_session.bind, class_=AsyncSession, expire_on_commit=False),
     )
-    monkeypatch.setattr("api.portal.library.avail_svc.get_surprise_pool", AsyncMock(return_value=[]))
+    monkeypatch.setattr("api.portal.library.get_surprise_pool", AsyncMock(return_value=[]))
     first_surprise = next(a for a in STANDARD_DEFS if a["id"] == "lucky_1")
     db_session.add(Achievement(**first_surprise | {"next_tier_id": None}))
     await add_member(db_session, "alice", emby_id="emby-id-a")

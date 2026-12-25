@@ -5,6 +5,7 @@ from sqlalchemy import select, func, desc, or_, nulls_last
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import TICKS_PER_SECOND
+from core.any_alphabet import alphabetical, holds
 from core.pagination import build_cursor_response, decode_cursor, encode_cursor
 from models.playback_stats import PlaybackSession
 
@@ -23,15 +24,13 @@ async def _activity_base_query(db: AsyncSession, search: str, exclude_users: str
         query = query.where(PlaybackSession.user_id.notin_(excluded_ids))
 
     if search:
-        # autoescape: treat %/_ in the user's search literally (and emit an
-        # ESCAPE clause so SQLite honours it too, not just Postgres).
         query = query.where(
             or_(
-                PlaybackSession.user_name.icontains(search, autoescape=True),
-                PlaybackSession.item_name.icontains(search, autoescape=True),
-                PlaybackSession.series_name.icontains(search, autoescape=True),
-                PlaybackSession.client_name.icontains(search, autoescape=True),
-                PlaybackSession.device_name.icontains(search, autoescape=True),
+                holds(PlaybackSession.user_name, search),
+                holds(PlaybackSession.item_name, search),
+                holds(PlaybackSession.series_name, search),
+                holds(PlaybackSession.client_name, search),
+                holds(PlaybackSession.device_name, search),
             )
         )
     return query
@@ -41,9 +40,9 @@ async def _activity_base_query(db: AsyncSession, search: str, exclude_users: str
 # purpose: it is derived (last_seen - started, capped at the runtime), not a
 # stored column, so it can't be ordered portably across SQLite/Postgres.
 _SORT_COLUMNS = {
-    "user": PlaybackSession.user_name,
-    "title": func.coalesce(PlaybackSession.series_name, PlaybackSession.item_name),
-    "client": PlaybackSession.client_name,
+    "user": alphabetical(PlaybackSession.user_name),
+    "title": alphabetical(func.coalesce(PlaybackSession.series_name, PlaybackSession.item_name)),
+    "client": alphabetical(PlaybackSession.client_name),
     "play_method": PlaybackSession.play_method,
     "started_at": PlaybackSession.started_at,
 }
@@ -211,7 +210,7 @@ async def get_activity_users(db: AsyncSession) -> list[dict]:
         await db.execute(
             select(PlaybackSession.user_id, func.max(PlaybackSession.user_name).label("name"))
             .group_by(PlaybackSession.user_id)
-            .order_by(func.max(PlaybackSession.user_name))
+            .order_by(alphabetical(func.max(PlaybackSession.user_name)))
         )
     ).all()
     return [{"id": uid, "name": name} for uid, name in rows]

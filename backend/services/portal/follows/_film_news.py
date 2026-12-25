@@ -11,12 +11,10 @@ from sqlalchemy import Row, Select, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notification_timing import NOTICE_HOUR
-from constants.notifications import NOTIF_AWAITED_FILM, NOTIF_REQUEST_AVAILABLE
-from constants.requests import OPEN_REQUEST_STATUSES, REQUEST_AVAILABLE
+from constants.notifications import NOTIF_AWAITED_FILM
 from constants.tmdb_media import TMDB_MEDIA_MOVIE
 from core.database import release_connection
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from models.portal.request import MediaRequest
 from models.portal.social import ReleaseReminder
 from services.instance_country import get_instance_country
 from services.instance_time import get_instance_zone, to_local
@@ -25,6 +23,7 @@ from services.portal.adult_filter import MarkedTitles
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.notification_prefs import readers_of
 from services.portal.release_day import ask_for_dates, release_day
+from services.portal.requests_heard import told_by_their_request
 from services.tmdb import _get_tmdb_key
 
 from ._readers import TitleKey, readers_among
@@ -154,7 +153,8 @@ async def tell_arrived_films(
     heard: dict[int, set[TitleKey]] = defaultdict(set)
     if not ended:
         return 0, heard
-    asked = await _told_by_their_request(db, ended)
+    by_request = await told_by_their_request(db, {(reminder.tmdb_id, TMDB_MEDIA_MOVIE) for reminder in ended})
+    asked = {(user_id, tmdb_id) for user_id, films in by_request.items() for tmdb_id, _ in films}
     told = await _tell(
         db, [reminder for reminder in ended if (reminder.user_id, reminder.tmdb_id) not in asked], marked, in_library=True,
     )
@@ -162,17 +162,3 @@ async def tell_arrived_films(
         heard[user_id].add((tmdb_id, TMDB_MEDIA_MOVIE))
     return len(told), heard
 
-
-async def _told_by_their_request(db: AsyncSession, reminders: Sequence[Row]) -> set[tuple[int, int]]:
-    """Of these, by member and film, those the member asked for: their request says it is there,
-    or is about to."""
-    requests = (await db.execute(
-        select(MediaRequest.user_id, MediaRequest.tmdb_id).where(
-            MediaRequest.media_type == TMDB_MEDIA_MOVIE,
-            MediaRequest.tmdb_id.in_({reminder.tmdb_id for reminder in reminders}),
-            MediaRequest.user_id.in_({reminder.user_id for reminder in reminders}),
-            MediaRequest.status.in_((*OPEN_REQUEST_STATUSES, REQUEST_AVAILABLE)),
-        )
-    )).all()
-    readers = set(await readers_of(db, [request.user_id for request in requests], NOTIF_REQUEST_AVAILABLE))
-    return {(request.user_id, request.tmdb_id) for request in requests if request.user_id in readers}

@@ -32,6 +32,7 @@ from services.portal.follows import (
 )
 from services.portal.personal_genres import genre_ids_of
 from services.portal.personal_utils import _coerce_int
+from services.portal.requests_heard import told_by_their_request
 from services.settings import get_setting, set_setting
 
 logger = logging.getLogger("mediakeeper.portal.library_notifications")
@@ -54,8 +55,9 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
     neither the notifications nor the mark behind. TMDB is asked before any of
     it, for nobody to wait on a row held meanwhile.
 
-    One arrival is told once, by whatever is closest to the member: the film
-    they wait for or the series they follow, then a list, then a genre.
+    One arrival is told once, by whatever is closest to the member: their
+    request, the film they wait for or the series they follow, then a list,
+    then a genre.
     """
     mark = _coerce_int(await get_setting(db, LIBRARY_SEEN_INDEX_SETTING))
     if mark is None:
@@ -86,6 +88,9 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
     if rows:
         series = [row.tmdb_id for row in rows if row.media_type == TMDB_MEDIA_TV]
         for user_id, titles in (await followers_to_tell(db, series)).items():
+            heard.setdefault(user_id, set()).update(titles)
+        landed = {(row.tmdb_id, row.media_type) for row in rows}
+        for user_id, titles in (await told_by_their_request(db, landed)).items():
             heard.setdefault(user_id, set()).update(titles)
         told += await _tell_list_readers(db, rows, heard)
         told += await _tell_genre_fans(db, fans, genres, heard)

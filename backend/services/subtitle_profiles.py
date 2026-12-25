@@ -6,6 +6,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from core.any_alphabet import alphabetical
 from models.subtitle_profile import SubtitleProfile
 
 logger = logging.getLogger("mediakeeper.subtitle_profiles")
@@ -32,7 +33,7 @@ def _profile_to_dict(p: SubtitleProfile) -> dict:
 
 async def get_profiles(db: AsyncSession) -> list[dict]:
     result = await db.execute(
-        select(SubtitleProfile).order_by(SubtitleProfile.name)
+        select(SubtitleProfile).order_by(alphabetical(SubtitleProfile.name))
     )
     return [_profile_to_dict(p) for p in result.scalars().all()]
 
