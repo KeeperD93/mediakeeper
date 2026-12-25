@@ -1600,7 +1600,6 @@
       "create_folder_failed": "The folder could not be created: check the access rights and the disk space.",
       "create_folders_failed": "The folders could not be created: check the access rights and the disk space.",
       "name_and_path_required": "Enter a name and choose a folder.",
-      "invalid_name": "This name is refused: it needs at least one unaccented letter or one digit.",
       "category_already_exists": "A tab already has this name, or an almost identical one.",
       "category_not_found": "This tab no longer exists, reload the page.",
       "category_set_mismatch": "The list of tabs has changed in the meantime, reload the page.",

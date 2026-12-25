@@ -84,7 +84,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
     valid_names = {r.name for r in library_rows if r.name}
     library_aliases = {
         "by_id": {str(r.lib_id): r.name for r in library_rows if r.lib_id and r.name},
-        "by_name": {_normalize_library_name(r.name): r.name for r in library_rows if r.name},
+        "by_name": {key: r.name for r in library_rows if (key := _normalize_library_name(r.name))},
     }
 
     misplaced = PlaybackSession.library_name.is_(None)

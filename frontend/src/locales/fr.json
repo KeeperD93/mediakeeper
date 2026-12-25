@@ -1600,7 +1600,6 @@
       "create_folder_failed": "Le dossier n'a pas pu être créé : vérifiez les droits d'accès et l'espace disque.",
       "create_folders_failed": "Les dossiers n'ont pas pu être créés : vérifiez les droits d'accès et l'espace disque.",
       "name_and_path_required": "Indiquez un nom et choisissez un dossier.",
-      "invalid_name": "Ce nom est refusé : il faut au moins une lettre sans accent ou un chiffre.",
       "category_already_exists": "Un onglet porte déjà ce nom, ou un nom presque identique.",
       "category_not_found": "Cet onglet n'existe plus, rechargez la page.",
       "category_set_mismatch": "La liste des onglets a changé entre-temps, rechargez la page.",

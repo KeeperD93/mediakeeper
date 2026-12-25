@@ -196,7 +196,42 @@ async def test_metadata_route_reports_missing_file(authed_client, monkeypatch, t
     assert r.json() == {"error": "file_not_found"}
 
 
-# --- Categories reorder route (api/media/_categories.py) --------------------
+# --- Categories (api/media/_categories.py) ----------------------------------
+
+
+@pytest.fixture
+def tabs(monkeypatch):
+    """The tabs of the media manager, by the name each bears."""
+    held = [{"key": "films", "label": "Films", "path": "/media/films"}]
+
+    async def save(_db, categories):
+        held[:] = categories
+
+    monkeypatch.setattr("api.media._categories.get_categories", AsyncMock(side_effect=lambda _db: list(held)))
+    monkeypatch.setattr("api.media._categories.save_categories", save)
+    monkeypatch.setattr("api.media._categories._confine_browse_path", lambda path: path)
+    return held
+
+
+@pytest.mark.asyncio
+async def test_a_tab_is_named_in_any_alphabet(authed_client, tabs):
+    for label in ("映画", "Фильмы", "Films 4K"):
+        answer = await authed_client.post("/api/media/categories", json={"label": label, "path": "/media/tab"})
+        assert "error" not in answer.json(), label
+    assert [tab["label"] for tab in tabs] == ["Films", "映画", "Фильмы", "Films 4K"]
+    assert len({tab["key"] for tab in tabs}) == 4 and all(tab["key"].isascii() for tab in tabs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held, asked", [("Films", "films !"), ("Séries", "Series"), ("映画", "映画"), ("Фильмы", "фильмы")])
+async def test_two_tabs_do_not_share_a_name(authed_client, tabs, held, asked):
+    tabs[:] = [{"key": "media", "label": held, "path": "/media/tab"}]
+    answer = await authed_client.post("/api/media/categories", json={"label": asked, "path": "/media/other"})
+    assert answer.json() == {"error": f"category_already_exists: {asked}"}
+    assert len(tabs) == 1
+
+
+# --- Categories reorder route -----------------------------------------------
 
 
 @pytest.mark.asyncio

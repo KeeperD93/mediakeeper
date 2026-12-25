@@ -1,4 +1,5 @@
 """In-memory caches of the collector (library name, series genres, file name) + normalization."""
+from services.title_evidence import plain
 
 _MAX_CACHE = 10_000
 # Library of an item, by Emby item id: its name and its own id, the id being None
@@ -13,15 +14,8 @@ _item_file_cache: dict[str, str] = {}
 
 
 def _normalize_library_name(name: str) -> str:
-    return (
-        (name or "")
-        .lower()
-        .replace(" ", "")
-        .replace("&", "et")
-        .replace("é", "e")
-        .replace("è", "e")
-        .replace("ê", "e")
-    )
+    """What a library name and the name of its folder share, in any alphabet. Empty for a name of symbols."""
+    return plain((name or "").replace("&", "et"))
 
 
 def _remember(cache: dict, key: str, value) -> None:

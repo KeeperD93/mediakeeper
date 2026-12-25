@@ -79,6 +79,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — les noms proposés à des fichiers partent avec leur dossier, et ceux montrés sont ceux envoyés.
 - Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
+- Gestionnaire — un onglet peut porter un nom dans tous les alphabets.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
@@ -136,6 +137,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
 - Statistiques — médiathèques : taille et nombre de titres gardés quand Emby ne répond pas.
 - Statistiques — une médiathèque renommée garde ses lectures, même celles de titres disparus.
+- Statistiques — une médiathèque nommée en japonais, en russe ou en grec garde ses propres lectures.
 - Cloche des notifications — message de chat signalé traduit, pastille comprise.
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.

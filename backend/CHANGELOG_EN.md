@@ -79,6 +79,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — names proposed for files go away with their folder, and those shown are those sent.
 - Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
 - Media Manager — a full or unreadable folder is no longer called empty.
+- Media Manager — a tab can be named in any alphabet.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
@@ -136,6 +137,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
 - Statistics — libraries: size and number of titles kept when Emby does not answer.
 - Statistics — a renamed library keeps its plays, even those of titles gone since.
+- Statistics — a library named in Japanese, Russian or Greek keeps its own plays.
 - Notification bell — reported chat messages translated, tag included.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
