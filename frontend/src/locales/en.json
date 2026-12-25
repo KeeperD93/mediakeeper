@@ -5591,7 +5591,45 @@
       "otherYears": "See my other years",
       "loadFailed": "Your year in review could not be loaded.",
       "backToProfile": "Back to my profile",
-      "fromProfile": "Your year in figures"
+      "fromProfile": "Your year in figures",
+      "viewer": {
+        "night_owl": {
+          "name": "Night owl",
+          "why": "At least a third of your time between 11 pm and 6 am."
+        },
+        "early_bird": {
+          "name": "Early bird",
+          "why": "At least a third of your time between 6 am and noon."
+        },
+        "marathoner": {
+          "name": "Marathoner",
+          "why": "At least five days of eight hours or more."
+        },
+        "nostalgic": {
+          "name": "Nostalgic",
+          "why": "At least a third of your titles are older than the year 2000."
+        },
+        "globetrotter": {
+          "name": "Globetrotter",
+          "why": "Titles from six languages or more."
+        },
+        "movie_lover": {
+          "name": "Movie lover",
+          "why": "At least two thirds of your time went to movies."
+        },
+        "series_fan": {
+          "name": "Series fan",
+          "why": "At least four fifths of your time went to series."
+        },
+        "explorer": {
+          "name": "Explorer",
+          "why": "No genre took more than a fifth of your year."
+        },
+        "own_pace": {
+          "name": "At your own pace",
+          "why": "A bit of everything, whenever you feel like it."
+        }
+      }
     },
     "type": {
       "tv": "TV show",

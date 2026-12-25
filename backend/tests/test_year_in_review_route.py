@@ -47,6 +47,7 @@ async def test_a_member_reads_their_year(client, members):
         "trophies": {"count": 0, "hardest": []},
         "levels": {"gained": 0, "reached": 1},
         "best_rank": None,
+        "viewer": "own_pace",
         "top_movies": [film | {"minutes": 60, "seen": 1}],
         "top_series": [],
     }

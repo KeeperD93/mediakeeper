@@ -5591,7 +5591,45 @@
       "otherYears": "Voir mes autres années",
       "loadFailed": "Votre rétrospective n’a pas pu être chargée.",
       "backToProfile": "Retour à mon profil",
-      "fromProfile": "Votre année en chiffres"
+      "fromProfile": "Votre année en chiffres",
+      "viewer": {
+        "night_owl": {
+          "name": "Oiseau de nuit",
+          "why": "Au moins un tiers de votre temps entre 23 h et 6 h."
+        },
+        "early_bird": {
+          "name": "Matinal",
+          "why": "Au moins un tiers de votre temps entre 6 h et midi."
+        },
+        "marathoner": {
+          "name": "Marathonien",
+          "why": "Au moins cinq journées de huit heures ou plus."
+        },
+        "nostalgic": {
+          "name": "Nostalgique",
+          "why": "Au moins un tiers de vos titres datent d’avant l’an 2000."
+        },
+        "globetrotter": {
+          "name": "Globe-trotter",
+          "why": "Des titres venus de six langues ou plus."
+        },
+        "movie_lover": {
+          "name": "Cinéphile",
+          "why": "Au moins deux tiers de votre temps devant des films."
+        },
+        "series_fan": {
+          "name": "Fan de séries",
+          "why": "Au moins quatre cinquièmes de votre temps devant des séries."
+        },
+        "explorer": {
+          "name": "Explorateur",
+          "why": "Aucun genre n’a pris plus d’un cinquième de votre année."
+        },
+        "own_pace": {
+          "name": "À votre rythme",
+          "why": "Un peu de tout, quand l’envie est là."
+        }
+      }
     },
     "type": {
       "tv": "Série",

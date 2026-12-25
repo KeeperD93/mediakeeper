@@ -16,6 +16,7 @@ from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import (
     compute_calendar_stats,
     compute_genre_stats,
+    compute_media_type_ratio,
     compute_totals,
 )
 from services.portal.trophy_rules import EPISODE, RULES, Player, load_titles
@@ -27,9 +28,11 @@ from ._moments import months_of, seconds_per_day, seconds_per_hour
 from ._records import records_of
 from ._roots import roots_of
 from ._titles import TitleKey, Titles
+from ._viewer import Habits, viewer_kind
 from ._years import Asked, year_to_open, years_watched
 
 _FILMS_SEEN: Final[str] = "watch_movies"
+_LONG_DAYS: Final[str] = "marathon_hours"
 
 
 async def get_year_in_review(
@@ -55,26 +58,34 @@ async def get_year_in_review(
     player = await _player_of(db, asked)
     titles = Titles(player)
     days = seconds_per_day(player, year)
-    films_seen = RULES[_FILMS_SEEN].read(player)
+    hours = [_in_minutes(day) for day in seconds_per_hour(player)]
+    roots = roots_of(player)
+    # Without the account: when no title says its genres, the whole history would answer for the year.
+    genres = await compute_genre_stats(db, None, None, asked.plays, excluded)
+    ratio = await compute_media_type_ratio(db, asked.plays, excluded)
     review = {
         "years": years,
         "year": year,
         "in_progress": asked.in_progress,
         "minutes": minutes,
         "plays": plays,
-        "movies": films_seen.value if films_seen else 0,
+        "movies": _value(_FILMS_SEEN, player),
         "episodes": len({player.apart(play) for play in player.finished if play.item_type == EPISODE}),
         "busiest_month": calendar["record_month"],
         "days": _in_minutes(days),
-        "hours": [_in_minutes(day) for day in seconds_per_hour(player)],
+        "hours": hours,
         "months": months_of(player, days, year, titles),
-        # Without the account: when no title says its genres, the whole history would answer for the year.
-        "genres": await compute_genre_stats(db, None, None, asked.plays, excluded),
-        "roots": roots_of(player).told(titles),
+        "genres": genres,
+        "roots": roots.told(titles),
         "records": await records_of(db, asked, years, player, titles),
         "trophies": await trophies_won(db, user.id, asked.start, asked.end),
         "levels": await levels_gained(db, user.id, asked.start, asked.end),
         "best_rank": best_rank(user.id, await year_rankings(db, year, now, zone)),
+        "viewer": viewer_kind(Habits(
+            minutes=minutes, hours=hours, long_days=_value(_LONG_DAYS, player), roots=roots,
+            movie_minutes=ratio["movie_minutes"], series_minutes=ratio["series_minutes"],
+            genres=[genre["percentage"] for genre in genres],
+        )),
     }
     rankings = await title_rankings(db, [asked.plays, *excluded])
     films = {TitleKey(TMDB_MEDIA_MOVIE, one["name"], one["item_id"]): one["ticks"] for one in rankings["top_movies"]}
@@ -96,6 +107,11 @@ async def _player_of(db: AsyncSession, asked: Asked) -> Player:
         now=asked.now, zone=asked.zone, plays=[play_of(row, asked.zone) for row in rows],
         titles=await load_titles(db, and_(*played)),
     )
+
+
+def _value(rule: str, player: Player) -> int:
+    progress = RULES[rule].read(player)
+    return progress.value if progress else 0
 
 
 def _in_minutes(seconds: list[int]) -> list[int]:
