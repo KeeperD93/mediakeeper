@@ -1,10 +1,11 @@
 """Which plays are of a year, and which years a member has something to look back on."""
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, tzinfo
 from typing import Final
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackSession
@@ -33,6 +34,38 @@ def started_in(year: int, zone: tzinfo) -> tuple[ColumnElement[bool], ColumnElem
     month: one that runs past New Year's Eve is neither cut nor counted twice."""
     start, end = year_bounds(year, zone)
     return PlaybackSession.started_at >= start, PlaybackSession.started_at < end
+
+
+@dataclass(frozen=True)
+class Asked:
+    """One year of one member: whose plays, and without which."""
+
+    user_id: int
+    year: int
+    now: datetime
+    zone: tzinfo
+    theirs: ColumnElement[bool]
+    excluded: Sequence[ColumnElement[bool]]
+
+    def of(self, year: int) -> "Asked":
+        return replace(self, year=year)
+
+    @property
+    def in_progress(self) -> bool:
+        return self.year == self.now.year
+
+    @property
+    def start(self) -> datetime:
+        return year_bounds(self.year, self.zone)[0]
+
+    @property
+    def end(self) -> datetime:
+        return year_bounds(self.year, self.zone)[1]
+
+    @property
+    def plays(self) -> ColumnElement[bool]:
+        """Theirs of that year. The titles the admin left out are still among them."""
+        return and_(self.theirs, *started_in(self.year, self.zone))
 
 
 async def years_watched(

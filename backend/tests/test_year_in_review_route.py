@@ -24,19 +24,30 @@ async def members(client, db_session, monkeypatch) -> dict[str, int]:
 
 async def test_a_member_reads_their_year(client, members):
     answer = await client.get(URL)
+    film = {"title": "Test Movie 1", "media_type": "movie", "tmdb_id": None, "emby_item_id": None, "poster_url": None}
+    a_month = {"minutes": 0, "movies": 0, "episodes": 0, "title": None}
 
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
         "years": [2025], "year": 2025, "in_progress": False,
-        "minutes": 60, "movies": 1, "episodes": 0,
+        "minutes": 60, "plays": 1, "movies": 1, "episodes": 0,
         "busiest_month": {"month": "2025-03", "count": 1},
+        "days": [60 if day == 31 + 28 else 0 for day in range(365)],
+        "hours": [[60 if (day, hour) == (5, 0) else 0 for hour in range(24)] for day in range(7)],  # a Saturday
+        "months": [
+            {"month": month} | (a_month if month != 3 else {"minutes": 60, "movies": 1, "episodes": 0, "title": film})
+            for month in range(1, 13)
+        ],
         "genres": [],
+        "roots": {"decades": [], "languages": [], "oldest": None},
+        "records": {
+            "longest_session": 60, "streak": None, "series_finished": 0, "year_before": None, "rewatched": None,
+            "first_title": {"title": film, "day": "2025-03-01"}, "requests_served": 0, "evenings_held": 0,
+        },
         "trophies": {"count": 0, "hardest": []},
         "levels": {"gained": 0, "reached": 1},
-        "top_movies": [{
-            "title": "Test Movie 1", "media_type": "movie", "tmdb_id": None, "emby_item_id": None,
-            "poster_url": None, "minutes": 60,
-        }],
+        "best_rank": None,
+        "top_movies": [film | {"minutes": 60, "seen": 1}],
         "top_series": [],
     }
     assert (await client.get(URL, params={"year": 2025})).json() == answer.json()

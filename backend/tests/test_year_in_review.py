@@ -1,7 +1,6 @@
 """The year of a member says what the profile page would, had they watched nothing else."""
 from collections import Counter
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import delete, or_, select
@@ -17,6 +16,7 @@ from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import (
     compute_calendar_stats,
     compute_genre_stats,
+    compute_longest_session,
     compute_totals,
 )
 from services.portal.trophy_rules import RULES, load_player
@@ -26,6 +26,7 @@ from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_history_helpers import EXCLUDED, PLAYERS, make_history
 from tests._year_in_review_helpers import (
     HOUR,
+    PARIS,
     episode,
     imported,
     in_paris,
@@ -34,8 +35,6 @@ from tests._year_in_review_helpers import (
     set_clock,
     utc,
 )
-
-PARIS = ZoneInfo("Europe/Paris")
 
 
 @pytest.fixture(autouse=True)
@@ -65,8 +64,11 @@ async def _profile_page(db, user: User, profile: UserProfile) -> dict:
     theirs, excluded, zone = _playback_user_filter(user, profile), await get_exclusion_filters(db), await get_instance_zone(db)
     player = await load_player(db, user.id, ["watch_movies"])
     episodes = {player.apart(one) for one in player.finished if one.item_type == "Episode"}
+    plays, minutes = await compute_totals(db, theirs, excluded)
     return {
-        "minutes": (await compute_totals(db, theirs, excluded))[1],
+        "plays": plays,
+        "minutes": minutes,
+        "longest_session": await compute_longest_session(db, theirs, excluded),
         "busiest_month": (await compute_calendar_stats(db, theirs, excluded, zone))["record_month"],
         "genres": await compute_genre_stats(db, user, profile, theirs, excluded),
         "movies": RULES["watch_movies"].read(player).value,
@@ -97,6 +99,7 @@ async def test_a_year_reads_as_the_profile_page_would_with_that_year_alone(db_se
         page = await _profile_page(db_session, *member)
         assert page["minutes"] and page["movies"] and page["episodes"] and page["genres"], name
         assert _past_the_cut(reviews[name]["genres"]) == _past_the_cut(page.pop("genres")), name
+        assert reviews[name]["records"]["longest_session"] == page.pop("longest_session") > 0, name
         assert {figure: reviews[name][figure] for figure in page} == page, name
 
 
@@ -132,7 +135,9 @@ async def test_a_film_seen_again_counts_once_and_its_time_twice(db_session, alic
     review = await review_of(db_session, alice, 2025)
 
     assert (review["movies"], review["minutes"]) == (2, 300)
-    assert [(film["title"], film["minutes"]) for film in review["top_movies"]] == [("Test Movie 1", 180), ("Test Movie 2", 120)]
+    assert [(film["title"], film["minutes"], film["seen"]) for film in review["top_movies"]] == [
+        ("Test Movie 1", 180, 3), ("Test Movie 2", 120, 1),
+    ]
 
 
 async def test_an_imported_play_counts_its_time_and_a_film_once_its_length_is_known(db_session, alice):

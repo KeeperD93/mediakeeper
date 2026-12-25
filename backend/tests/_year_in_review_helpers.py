@@ -1,5 +1,6 @@
 """Members, their plays and a clock for the tests of the year in review."""
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -10,6 +11,7 @@ from services.watch_hours import spread_over_hours
 
 TICKS = 10_000_000
 HOUR = 3600
+PARIS = ZoneInfo("Europe/Paris")
 
 
 def utc(*moment: int) -> datetime:

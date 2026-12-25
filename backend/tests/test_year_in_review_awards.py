@@ -120,7 +120,9 @@ async def test_the_favourites_are_what_most_time_went_to(db_session, alice):
     review = await review_of(db_session, alice, 2025)
 
     assert [film["title"] for film in review["top_movies"]] == [f"Test Movie {number + 10}" for number in (7, 6, 5, 4, 3)]
-    assert [(series["title"], series["minutes"]) for series in review["top_series"]] == [("Test Show 1", 420), ("Test Show 2", 30)]
+    assert [(series["title"], series["minutes"], series["seen"]) for series in review["top_series"]] == [
+        ("Test Show 1", 420, 7), ("Test Show 2", 30, 1),
+    ]
 
 
 async def test_a_favourite_has_the_page_and_the_poster_of_the_title_played(db_session, alice):
