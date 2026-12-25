@@ -14,9 +14,9 @@ from constants.adult_marks import (
     ERR_MARK_ALREADY_REVIEWED,
     ERR_MARK_NOT_FOUND,
     MARK_PENDING,
-    MAX_DB_INT,
     STATUS_PATTERN,
 )
+from constants.db_limits import MAX_DB_INT
 from core.database import get_db
 from models.user import User
 from services.portal.adult_marks import decide_mark

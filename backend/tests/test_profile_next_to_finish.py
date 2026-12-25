@@ -137,3 +137,20 @@ async def test_the_requests_of_a_member_come_page_after_page(services, alice, db
 async def test_a_page_nobody_can_turn_to_is_refused(services, alice, asked):
     for address in (REQUESTS, "/api/portal/catalog/watch-history"):
         assert (await alice.get(address, params=asked)).status_code == 422
+
+
+async def test_a_series_without_a_number_leaves_its_place(services, alice, db_session):
+    """A click would open the page of another title, or none."""
+    shows = [series(1, ProviderIds={}), *(series(number) for number in range(2, 12))]
+    holds(services, *shows, episodes=[one for number in range(1, 12) for one in _begun(number, 1, 2)])
+    await remember(db_session, *(play(episode(number, 1), ago=number) for number in range(1, 12)))
+    shown = (await open_page(alice))["next_to_finish"]
+    assert {one["tmdb_id"] for one in shown} == set(range(2, 12))
+
+
+async def test_a_series_is_not_lost_behind_a_longer_name(services, alice, db_session):
+    """The media server gives first the finished one, whose name holds that of the other."""
+    stories = [*_begun(1, 1, 2), *_begun(5, 2, 2)]
+    holds(services, series(5, Name="Test Show 1 Again"), series(1), episodes=stories)
+    await remember(db_session, play(stories[0]))
+    assert [one["tmdb_id"] for one in (await open_page(alice))["next_to_finish"]] == [1]
