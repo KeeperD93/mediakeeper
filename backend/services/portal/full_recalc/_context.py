@@ -20,7 +20,11 @@ from services.portal.erased_plays import load_erasures
 from services.portal.trophy_rules import RULES, Shared, rule_key
 from services.portal.watch_xp_recalc import Rankings
 from services.portal.xp import ACTIVITY_XP_ACTIONS, WATCH_XP_ACTIONS
-from services.portal.zone_correction import load_admin_gifts, load_zone_saved_at
+from services.portal.zone_correction import (
+    load_admin_gifts,
+    load_zone_moved_at,
+    load_zone_saved_at,
+)
 from services.settings import get_setting
 
 from ._judge import Past, Trophy
@@ -94,6 +98,7 @@ async def _load_past(db: AsyncSession, erased_at: datetime | None) -> Past:
     return Past(
         updated_at=datetime.fromisoformat(awaited_since) if awaited_since else None,
         zone_saved_at=await load_zone_saved_at(db),
+        zone_moved_at=await load_zone_moved_at(db),
         first_pause=to_utc(await db.scalar(select(func.min(PlaybackPauseEvent.pause_started_at)))),
         first_measure=to_utc(await db.scalar(select(func.min(PlaybackSession.started_at)).where(PlaybackSession.measured.is_(True)))),
         first_reading=to_utc(await db.scalar(select(func.min(LibraryTitle.arrived_at)))),

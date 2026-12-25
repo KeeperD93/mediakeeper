@@ -80,17 +80,24 @@ class Context:
         return getattr(self.zone, "key", "UTC")
 
 
-async def load_zone_saved_at(db: AsyncSession) -> datetime | None:
-    """When the first zone was saved: the end of the UTC period."""
-    rows = (await db.execute(
+async def _zone_changes(db: AsyncSession) -> list[tuple[datetime | None, str | None]]:
+    """When the zone changed, and the one it left, oldest first."""
+    rows = await db.execute(
         select(AdminAuditLog.created_at, AdminAuditLog.payload)
         .where(AdminAuditLog.action == ACTION_SYSTEM_TIMEZONE_CHANGED)
         .order_by(AdminAuditLog.id)
-    )).all()
-    for created_at, payload in rows:
-        if (payload or {}).get("from") is None:
-            return to_utc(created_at)
-    return None
+    )
+    return [(to_utc(created_at), (payload or {}).get("from")) for created_at, payload in rows]
+
+
+async def load_zone_saved_at(db: AsyncSession) -> datetime | None:
+    """When the first zone was saved: the end of the UTC period."""
+    return next((moment for moment, left in await _zone_changes(db) if left is None), None)
+
+
+async def load_zone_moved_at(db: AsyncSession) -> datetime | None:
+    """When the zone last went from one to another: the first one saved leaves none."""
+    return next((moment for moment, left in reversed(await _zone_changes(db)) if left is not None), None)
 
 
 async def load_admin_gifts(db: AsyncSession, user_id: int | None = None) -> frozenset[tuple[int, str]]:

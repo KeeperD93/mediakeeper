@@ -361,6 +361,17 @@ def test_a_trophy_of_the_hour_won_before_the_first_time_zone_is_judged_again():
     assert reason_of("movie_buff_1", films(1), won_at=UPDATED + HOUR, past=past) is KeptBecause.WON_WITH_THESE_RULES
 
 
+@pytest.mark.parametrize(("won_at", "reason"), [
+    (WON - 9 * DAY, TakenBecause.NIGHTS), (WON - 8 * DAY, KeptBecause.WON_ON_ANOTHER_CLOCK), (WON - MINUTE, KeptBecause.WON_ON_ANOTHER_CLOCK),
+    (WON, TakenBecause.NIGHTS),
+])
+def test_a_trophy_of_the_hour_won_in_a_zone_left_since_stays(won_at, reason):
+    """But one of before the first zone, on the clock of nobody, and one that no clock tells."""
+    past = replace(PAST, zone_saved_at=WON - 8 * DAY, zone_moved_at=WON)
+    assert reason_of("all_nighter_1", films(1), won_at=won_at, past=past) is reason
+    assert reason_of("movie_buff_1", films(1), won_at=won_at, past=past) is TakenBecause.FILMS
+
+
 def test_the_days_given_are_those_of_the_player():
     """No date of the test itself leaks in."""
     assert date(2026, 6, 15) == Player(NOW, UTC).on_clock(NOW).date()

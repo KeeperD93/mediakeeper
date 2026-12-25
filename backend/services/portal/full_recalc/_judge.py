@@ -38,6 +38,8 @@ class Past:
     updated_at: datetime | None = None
     # When it was first told its time zone: the hour was that of Greenwich before.
     zone_saved_at: datetime | None = None
+    # When it last went from a zone to another: the hours and the days of before were not those of today.
+    zone_moved_at: datetime | None = None
     first_pause: datetime | None = None
     # When the time watched began to be measured: that of the plays before is an estimate.
     first_measure: datetime | None = None
@@ -49,8 +51,16 @@ class Past:
         """Whether it was won by other rules, or by these on another clock."""
         if self.updated_at is None:
             return False
-        return won_at < self.updated_at or bool(
-            RULES[trophy.rule].by_the_clock and self.zone_saved_at and won_at < self.zone_saved_at
+        return won_at < self.updated_at or self._was_on_greenwich(trophy, won_at)
+
+    def _was_on_greenwich(self, trophy: Trophy, won_at: datetime) -> bool:
+        return bool(RULES[trophy.rule].by_the_clock and self.zone_saved_at and won_at < self.zone_saved_at)
+
+    def was_on_another_clock(self, trophy: Trophy, won_at: datetime) -> bool:
+        """Whether it was won in a zone chosen then and left since: it was right there, and nothing keeps the days it had."""
+        return bool(
+            RULES[trophy.rule].by_the_clock and self.zone_moved_at and won_at < self.zone_moved_at
+            and not self._was_on_greenwich(trophy, won_at)
         )
 
     def was_an_estimate(self, trophy: Trophy, won_at: datetime) -> bool:
@@ -156,6 +166,8 @@ def judge(trophy: Trophy, holder: Holder, past: Past) -> Outcome | InQuestion | 
 def _shaken(trophy: Trophy, holder: Holder, past: Past, won_at: datetime) -> KeptBecause | None:
     """What was lost since this one was won, and may have proved it."""
     rule = RULES[trophy.rule]
+    if past.was_on_another_clock(trophy, won_at):
+        return KeptBecause.WON_ON_ANOTHER_CLOCK
     if Need.PODIUMS in rule.needs:
         gone_since = holder.player.doubts.get(Need.PODIUMS)
         if holder.is_unranked or gone_since and gone_since <= won_at:
