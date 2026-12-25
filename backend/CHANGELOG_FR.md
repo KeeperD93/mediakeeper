@@ -157,6 +157,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — Crédits : le point suit directement le lien.
 - Portail — âge conseillé, « où regarder » et plateformes du pays choisi, plus ceux de la France ou d'un autre.
 - Portail — clé TMDB manquante ou pays à choisir : signalés dans la cloche et sur son accueil.
+- Portail et Discord — titres traduits d'après la langue réelle de chaque bibliothèque d'Emby.
 - Assistant d'installation — TMDB : sans cette clé, le portail reste vide, et c'est dit.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
 - Utilisateurs — historique XP : rangé par date, retraits en « -20 XP », l'XP vraiment retirée, aucune ligne si l'XP ne bouge pas.

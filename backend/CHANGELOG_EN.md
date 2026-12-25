@@ -157,6 +157,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — Credits: the full stop follows the link directly.
 - Portal — age rating, "where to watch" and platforms of the country picked, no longer those of France or another.
 - Portal — missing TMDB key or country to choose: shown in the bell and on its home.
+- Portal and Discord — titles translated by the actual language of each Emby library.
 - Setup wizard — TMDB: without this key the portal stays empty, and it says so.
 - Report form — description counter shows its real limit (1,500), sending stops before any cut.
 - Users — XP history: in date order, removals shown as "-20 XP", the XP actually taken, no line when XP stays the same.

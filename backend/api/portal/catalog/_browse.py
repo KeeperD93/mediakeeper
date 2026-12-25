@@ -47,7 +47,7 @@ async def browse_category(
         result = await get_watch_history_paginated(db, user, profile, page=page)
         # Episodes are already collapsed to their series name (no "S01E02"
         # to clobber), so re-resolving title via TMDB is safe per viewer.
-        result["items"] = await localize_titles(db, result["items"], locale)
+        result["items"] = await localize_titles(db, result["items"], locale, item_key="emby_item_id")
         return result
 
     if category == "my-requests":
