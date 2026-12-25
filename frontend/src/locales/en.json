@@ -5105,7 +5105,7 @@
           "rewatch_count": "Finish the same movie or the same episode {times} times. | Finish {threshold} different movies or episodes {times} times each.",
           "genre_diversity": "Finish movies or episodes of {threshold} different genres. A title counts for all its genres, an episode for those of its series.",
           "requests_created": "Request a movie or a series, whatever the answer. | Request {threshold} movies or series, whatever the answer. A deleted request no longer counts.",
-          "chat_messages": "Send {threshold} messages in the chat. Messages too old, that the chat erases, no longer count.",
+          "chat_messages": "Send {threshold} messages in the chat. A deleted message does not count, nor the oldest ones, that the chat erases.",
           "season_binge": "Finish every episode of a season (at least {episodes}, with no gap in their numbers) within {hours} hours, in any order. The season counts {days} days after its last episode came out or was added, if no other one is announced. | Finish every episode of {threshold} seasons (at least {episodes} each, with no gap in their numbers), each season within {hours} hours. A season counts {days} days after its last episode came out or was added, if no other one is announced.",
           "library_explorer": "Finish a movie or an episode in every movie or series library. Music and collections do not count, nor does a library that stayed empty for {days} days.",
           "night_watch": "Finish a movie or an episode started between midnight and {to} a.m. | Finish {threshold} movies or episodes started between midnight and {to} a.m. A title watched again counts again.",
