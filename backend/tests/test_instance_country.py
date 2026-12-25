@@ -30,13 +30,22 @@ async def portal_admin(client, db_session):
     return client
 
 
-@pytest.mark.parametrize(("language", "country"), [(None, "FR"), ("fr", "FR"), ("en", "")])
-async def test_an_instance_nobody_asked_keeps_france_in_french_alone(db_session, language, country):
+@pytest.mark.parametrize(("language", "in_force", "on_the_screen"), [
+    # Nobody ever gave it a language either: French is a guess, and so is France.
+    (None, "FR", ""), ("fr", "FR", "FR"), ("en", "", ""),
+])
+async def test_an_instance_nobody_asked_keeps_france_in_french_alone(db_session, language, in_force, on_the_screen):
     if language:
         await set_setting(db_session, "portal.default_language", language)
 
-    assert await get_instance_country(db_session) == country
-    assert (await get_portal_settings(db_session))[COUNTRY_SETTING] == country
+    assert await get_instance_country(db_session) == in_force
+    assert (await get_portal_settings(db_session))[COUNTRY_SETTING] == on_the_screen
+
+
+async def test_a_language_picked_later_does_not_write_a_guess_down(db_session):
+    await update_portal_settings(db_session, {"portal.default_language": "en"})
+
+    assert await get_instance_country(db_session) == ""
 
 
 @pytest.mark.parametrize("country", ["DE", "US", "JP"])
@@ -57,7 +66,7 @@ async def test_a_new_language_moves_no_instance(db_session, before, after, count
 
 
 async def test_the_settings_of_the_portal_change_it_and_leave_a_trace(portal_admin, db_session):
-    assert (await portal_admin.get(_PORTAL)).json()["country"] == "FR"
+    assert (await portal_admin.get(_PORTAL)).json()["country"] == ""
 
     for country in ("DE", "DE", ""):
         answer = await portal_admin.patch(_PORTAL, json={"country": country})

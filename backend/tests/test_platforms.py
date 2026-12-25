@@ -104,8 +104,12 @@ async def test_tmdb_is_asked_once_a_day_for_a_country(member, db_session, tmdb):
     assert "tf1plus" not in await _shown(member)
 
 
-async def test_an_outage_shows_none_rather_than_those_of_nowhere(member, tmdb):
+async def test_an_outage_shows_those_of_france_and_none_elsewhere(member, db_session, tmdb):
+    """France always showed its own: an outage takes nothing from it. Of another country, nothing is known."""
     tmdb.status = 500
+    assert "netflix" in await _shown(member)
+
+    await set_setting(db_session, COUNTRY_SETTING, "DE")
     assert await _shown(member) == []
 
 

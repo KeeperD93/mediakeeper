@@ -19,6 +19,8 @@ from services.library_languages import named_in
 from services.tmdb import _get_tmdb_key, get_media_detail, tmdb_language
 
 _LOCALIZE_CONCURRENCY = 4
+# Past it, the titles TMDB has not given yet keep the name Emby gives them.
+_WAIT_SECONDS = 3.0
 # title/overview are effectively immutable for a released title; 6h mirrors the
 # watchlist TMDB cache TTL and a container restart invalidates it on top.
 _CACHE_TTL_SEC = 6 * 3600
@@ -62,13 +64,17 @@ async def localize_emby_items(
         return items
     await release_connection(db)
     sem = asyncio.Semaphore(_LOCALIZE_CONCURRENCY)
+    deadline = asyncio.get_running_loop().time() + _WAIT_SECONDS
 
     async def _one(it: dict) -> dict:
         tid, mt = it.get("tmdb_id"), it.get("media_type")
         if not tid or mt not in ("movie", "tv") or named.has(it.get("emby_item_id")):
             return it
-        async with sem:
-            meta = await _localized_meta(db, mt, tid, lang, locale)
+        try:
+            async with asyncio.timeout_at(deadline), sem:
+                meta = await _localized_meta(db, mt, tid, lang, locale)
+        except TimeoutError:
+            return it
         if not meta:
             return it
         return {

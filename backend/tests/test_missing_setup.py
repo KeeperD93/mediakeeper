@@ -45,6 +45,15 @@ async def test_the_portal_says_what_it_lacks(client, db_session, role, key, coun
     assert (await _serialize_portal_ui_flags(db_session, profile))["missing_setup"] == missing
 
 
+@pytest.mark.parametrize(("language", "missing"), [(None, ["country"]), ("fr", []), ("en", ["country"])])
+async def test_a_country_nobody_gave_is_asked_for_even_when_france_is_in_force(authed_client, db_session, language, missing):
+    await set_setting(db_session, "tmdb.api_key", "test-key")
+    if language:
+        await set_setting(db_session, "portal.default_language", language)
+
+    assert (await authed_client.get(_BELL)).json() == {"missing": missing}
+
+
 async def test_an_unreadable_setting_makes_nothing_missing():
     unreadable = MagicMock(execute=AsyncMock(side_effect=RuntimeError("down")))
     profile = MagicMock(role="admin", user_id=1)

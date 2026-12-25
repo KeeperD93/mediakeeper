@@ -21,7 +21,7 @@ from constants.push import PUSH_ENABLED_SETTING, VAPID_SUBJECT_SETTING
 from constants.quota import QUOTA_AUTO_DEFAULTS, QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from core.i18n import normalize_locale
 from models.settings import Setting
-from services.instance_country import get_instance_country
+from services.instance_country import get_instance_country, is_country_guessed
 from services.portal._html_sanitize import sanitize_html
 
 logger = logging.getLogger("mediakeeper.portal.admin")
@@ -202,7 +202,8 @@ async def get_portal_settings(db: AsyncSession) -> dict:
     for k, default in PORTAL_SETTING_STRINGS.items():
         result[k] = stored.get(k) or default
     if COUNTRY_SETTING not in stored:
-        result[COUNTRY_SETTING] = await get_instance_country(db)
+        # Still to choose on the screen while it is a guess: France can then be picked too.
+        result[COUNTRY_SETTING] = "" if await is_country_guessed(db) else await get_instance_country(db)
     for k, (default, _max_len) in PORTAL_SETTING_FREETEXT.items():
         result[k] = stored.get(k) or default
     for k in PORTAL_SETTING_HTML:
@@ -291,7 +292,7 @@ async def update_portal_settings(
     Unknown keys are silently ignored so a stale frontend can't poison
     the settings table. Returns the full refreshed settings dict.
     """
-    if DEFAULT_LANGUAGE_SETTING in updates and COUNTRY_SETTING not in updates:
+    if DEFAULT_LANGUAGE_SETTING in updates and COUNTRY_SETTING not in updates and not await is_country_guessed(db):
         # A country nobody picked goes by this language: changing it moves no instance.
         updates = {**updates, COUNTRY_SETTING: await get_instance_country(db)}
 

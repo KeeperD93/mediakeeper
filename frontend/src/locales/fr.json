@@ -3170,7 +3170,7 @@
       "catalogSoon": "Le catalogue n'est pas encore prêt : films et séries s'afficheront ici dès que l'administrateur aura terminé l'installation.",
       "tmdbKey": "Il manque la clé TMDB, gratuite : sans elle, la recherche, l'accueil et les fiches du portail restent vides.",
       "addTmdbKey": "Ajouter la clé",
-      "country": "Le pays du portail reste à choisir : sans lui, ni âge conseillé ni plateformes.",
+      "country": "Le pays du portail reste à choisir : il donne l'âge conseillé, les plateformes et les dates de sortie.",
       "pickCountry": "Choisir le pays"
     },
     "discover": {

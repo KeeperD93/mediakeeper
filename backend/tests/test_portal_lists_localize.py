@@ -7,6 +7,8 @@ locale is served as-is and the input dicts are never mutated.
 """
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from core.security import hash_password
@@ -219,3 +221,17 @@ async def test_export_csv_localizes_titles(db_session, monkeypatch):
     _patch(monkeypatch, _detail)
     out = await lists_admin.export_list(db_session, lst.id, user.id, fmt="csv", locale="en")
     assert "T900001 [en]" in out["content"]
+
+
+@pytest.mark.asyncio
+async def test_a_silent_tmdb_does_not_hold_the_page(db_session, monkeypatch):
+    """Every page has a wait, asked for or not: past it, the titles keep the name they have."""
+    async def _never(*_args, **_kwargs):
+        await asyncio.Event().wait()
+
+    _patch(monkeypatch, _never)
+    monkeypatch.setitem(ll.localize_titles.__kwdefaults__, "within", 0.05)
+    items = [{"tmdb_id": number, "media_type": "movie", "title": f"Test Movie {number}"} for number in range(1, 101)]
+
+    async with asyncio.timeout(5):
+        assert await ll.localize_titles(db_session, items, "en") == items

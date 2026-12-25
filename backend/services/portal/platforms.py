@@ -6,6 +6,7 @@ from typing import Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.countries import FRANCE
 from constants.platforms import FOREIGN_CATALOGS, PLATFORMS
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV
 from core.http_client import get_external_client
@@ -42,15 +43,16 @@ async def _providers_in(_db: AsyncSession, country: str) -> list[int]:
 
 
 async def shown_platforms(db: AsyncSession) -> list[str]:
-    """None while the country is to choose, or as long as TMDB says nothing of it."""
+    """None while the country is to choose, or as long as TMDB says nothing of it. France shows its
+    own meanwhile, as it always did."""
     country = await get_instance_country(db)
     here = set(await _providers_in(db, country)) if country else set()
-    if not here:
+    if not here and country != FRANCE:
         return []
     return [
         key for key, platform in PLATFORMS.items()
         if (country, key) in FOREIGN_CATALOGS
-        or (platform.only_in in (None, country) and not here.isdisjoint(platform.ids))
+        or (platform.only_in in (None, country) and (not here or not here.isdisjoint(platform.ids)))
     ]
 
 

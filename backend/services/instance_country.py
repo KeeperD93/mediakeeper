@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.countries import COUNTRY_SETTING, FRANCE
+from core.i18n import GIVEN_LOCALE
 from models.settings import Setting
-from services.settings import get_portal_default_language
+from services.settings import get_portal_default_language, get_setting
 
 
 async def get_saved_country(db: AsyncSession) -> str | None:
@@ -25,3 +26,12 @@ async def get_instance_country(db: AsyncSession) -> str:
     if saved is not None:
         return saved
     return FRANCE if await get_portal_default_language(db) == "fr" else ""
+
+
+async def is_country_guessed(db: AsyncSession) -> bool:
+    """France is in force, but nobody ever gave this instance a country or a language: French is
+    only what the server falls back on."""
+    return (
+        await get_saved_country(db) is None and not GIVEN_LOCALE
+        and not await get_setting(db, "portal.default_language")
+    )

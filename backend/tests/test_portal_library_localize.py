@@ -7,6 +7,8 @@ while the default locale is served as-is and the input dicts are never mutated.
 """
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from services.portal import available_localize as al
@@ -153,3 +155,16 @@ async def test_recent_endpoint_localizes(client, db_session, monkeypatch):
     item = r.json()["items"][0]
     assert item["title"] == "T900001 [en]"
     assert item["overview"] == "O900001 [en]"
+
+
+@pytest.mark.asyncio
+async def test_a_silent_tmdb_does_not_hold_the_home(monkeypatch):
+    async def _never(*_args, **_kwargs):
+        await asyncio.Event().wait()
+
+    _patch(monkeypatch, _never)
+    monkeypatch.setattr(al, "_WAIT_SECONDS", 0.05)
+    items = [{**_items()[0], "tmdb_id": number} for number in range(1, 51)]
+
+    async with asyncio.timeout(5):
+        assert await al.localize_emby_items(None, items, "en") == items

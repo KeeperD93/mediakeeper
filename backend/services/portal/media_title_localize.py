@@ -19,6 +19,8 @@ from services.settings import get_portal_default_language
 from services.tmdb import LANGUAGE, _get_tmdb_key, get_media_detail, tmdb_language
 
 _LOCALIZE_CONCURRENCY = 4
+#: What a page waits for TMDB to name its titles: past it, those not given yet keep the name they have.
+NAMES_WAIT_SECONDS = 3.0
 # Titles are effectively immutable for a released item; 6h mirrors the
 # watchlist TMDB cache TTL and a container restart invalidates it on top.
 _CACHE_TTL_SEC = 6 * 3600
@@ -58,7 +60,7 @@ async def _brought_in(db: AsyncSession, locale: str) -> bool:
 
 async def localize_titles(
     db: AsyncSession, items: list[dict], locale: str, *, title_key: str = "title", item_key: str | None = None,
-    within: float | None = None,
+    within: float = NAMES_WAIT_SECONDS,
 ) -> list[dict]:
     """Re-resolve each item dict's title to ``locale``. The titles already in it are
     served as-is: when that is all of them, same list, no TMDB call.
@@ -81,7 +83,7 @@ async def localize_titles(
         return items
     await release_connection(db)
     sem = asyncio.Semaphore(_LOCALIZE_CONCURRENCY)
-    deadline = None if within is None else asyncio.get_running_loop().time() + within
+    deadline = asyncio.get_running_loop().time() + within
 
     async def _one(it: dict, kept: bool) -> dict:
         tid = it.get("tmdb_id")
