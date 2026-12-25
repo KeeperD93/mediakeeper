@@ -12,6 +12,7 @@ import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { AVAILABILITY, POSTER_STATUS, WATCH_STATUS } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { formatDate } from '@/utils/format'
+import { requestedTooltip } from '@/utils/portal/requestedTooltip'
 
 const NEW_THRESHOLD_DAYS = 7
 
@@ -105,11 +106,7 @@ export function useMediaCardState(props) {
   const postitTooltip = computed(() => {
     const r = reqStatus.value
     if (!r) return ''
-    const date = r.requested_at ? formatDate(r.requested_at, locale.value) : ''
-    if (r.requested_by_self) return t('portal.card.tooltipRequestedByYou', { date })
-    const who = r.requester_username || r.requester || r.requested_by || ''
-    if (!who && !date) return ''
-    return t('portal.card.tooltipRequestedBy', { user: who, date })
+    return requestedTooltip(t, r, r.requested_at ? formatDate(r.requested_at, locale.value) : '')
   })
 
   // Watched / in_progress — surfaces the playback date.

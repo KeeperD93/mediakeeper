@@ -4,7 +4,10 @@ The "Requested by" tooltip of the portal media cards and media page reads
 ``requested_by``: it must show what the chat shows (chosen pseudo, generated
 pseudo, admin label), to members and admins alike.
 """
+from datetime import UTC, datetime
+
 import pytest
+from sqlalchemy import update
 
 from core.security import hash_password
 from models.portal.profile import UserProfile
@@ -54,7 +57,7 @@ async def _request(db, user: User, tmdb_id: int) -> None:
     await db.commit()
 
 
-async def _requested_by(client, viewer: User, tmdb_id: int, locale: str = "fr") -> str:
+async def _requested_by(client, viewer: User, tmdb_id: int, locale: str = "fr") -> str | None:
     client.cookies.set(
         "rq_token", session_token(viewer.username, "portal"),
     )
@@ -147,3 +150,21 @@ async def test_admin_viewer_gets_the_public_name_too(client, db_session):
     await _request(db_session, requester, 12349)
 
     assert await _requested_by(client, admin, 12349) == generate_pseudo(requester.id, "fr")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hidden", [
+    {"is_public": False}, {"account_active": False}, {"deleted_at": datetime(2026, 1, 1, tzinfo=UTC)},
+], ids=["private", "closed", "deleted"])
+async def test_who_keeps_to_themselves_or_left_is_named_to_the_admins_only(client, db_session, hidden):
+    requester = await _user(db_session, "alice_login", display="Alice", must_set=False)
+    viewer = await _user(db_session, "bob_login", display="Bob", must_set=False)
+    admin = await _user(db_session, "admin_login", display="Admin", must_set=False, role="admin")
+    await _request(db_session, requester, 12351)
+    assert await _requested_by(client, viewer, 12351) == "Alice"
+
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == requester.id).values(**hidden))
+    await db_session.commit()
+
+    assert await _requested_by(client, viewer, 12351) is None
+    assert await _requested_by(client, admin, 12351) == "Alice"
