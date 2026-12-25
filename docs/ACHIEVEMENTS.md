@@ -104,7 +104,7 @@ on the domain:
 | Module           | Domain                                                          |
 |------------------|-----------------------------------------------------------------|
 | `_viewing.py`    | Films, series and episodes watched, by title, by day or in a row. |
-| `_series.py`     | Whole seasons and whole series.                                 |
+| `_series.py`     | Whole seasons, series and libraries, as the media server lists them. |
 | `_titles.py`     | Year, language, genres, library and picture of a title.         |
 | `_calendar.py`   | Anything that reads an hour, a day or a weekday.                |
 | `_endurance.py`  | Time watched.                                                   |
@@ -149,6 +149,11 @@ def classic(player: Player) -> Progress:
   length may have reached the end, or not (`length_unknown`).
 - A step whose date is not known for certain is `None`, never a close date:
   a recalculation would write it for good.
+- A rule on what the libraries hold (`Need.INVENTORY`) answers `None` while
+  nothing says it for certain: a library being filled, a media server that is
+  off. The trophy is then neither given nor taken, and the progress shown
+  stays. Two titles are one work when `_works.py` says so, and a play proves
+  one when `_proofs.py` does: nowhere else.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.
@@ -362,8 +367,8 @@ consistent.
 
 ## 8. Placeholders
 
-Some trophies have no rule because the required data is not yet available.
-They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
+A trophy can be declared before the data its rule needs is available. None is
+today. They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
 
 Consequences:
 

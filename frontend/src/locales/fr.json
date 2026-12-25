@@ -1935,7 +1935,7 @@
       "portal_announcements": "Annonces du portail",
       "clear_image_cache": "Vider le cache d'images"
     },
-    "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist.",
+    "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist. Sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.",
     "log_rotation": "Rotation des logs et collecte des logs Emby.",
     "notifications": "Vérifie et envoie les notifications programmées (Discord…).",
     "duplicates": "Détecte les fichiers en double dans la médiathèque Emby.",
@@ -4397,7 +4397,7 @@
       "weekendWarrior": "Weekend Warrior",
       "weekendWarrior_desc": "Films et épisodes vus en entier en un seul week-end",
       "seasonBinge": "Une Saison d'un Trait",
-      "seasonBinge_desc": "Finir toute une saison en 24h",
+      "seasonBinge_desc": "Voir tous les épisodes d'une saison en 24 h (3 au moins). Compte deux semaines après la sortie ou l'ajout du dernier épisode",
       "explorer": "Explorateur",
       "explorer_desc": "Voir un film ou un épisode en entier dans chaque bibliothèque de films et de séries",
       "chatty": "Bavard",
@@ -4445,7 +4445,7 @@
       "ambassador": "Ambassadeur",
       "ambassador_desc": "Avoir ses demandes approuvées",
       "completionist": "Complétiste",
-      "completionist_desc": "Finir toutes les saisons d'une série",
+      "completionist_desc": "Voir en entier toutes les saisons d'une série (3 épisodes au moins, hors spéciaux). Compte deux semaines après la sortie ou l'ajout du dernier épisode",
       "speedRunner": "Speed Runner",
       "speedRunner_desc": "Voir 5 films différents en entier dans la même journée",
       "worldPalette": "Palette Mondiale",
@@ -4489,7 +4489,7 @@
       "secretEaster": "Pâques",
       "secretEaster_desc": "Voir un film familial en entier le jour de Pâques",
       "secretTotal": "La Totale",
-      "secretTotal_desc": "Tout regarder dans une bibliothèque",
+      "secretTotal_desc": "Voir en entier tous les titres d'une bibliothèque (100 films ou 1 000 épisodes au moins)",
       "secretLonely": "Le Solitaire",
       "secretLonely_desc": "Voir en entier un film ou un épisode lancé entre 20h et 2h, un soir de réveillon (24 ou 31 décembre), pendant que personne d'autre ne regarde",
       "secretTriple": "Triplé",
@@ -4532,6 +4532,11 @@
       "metaMasterRanking_desc": "Débloquer tous les trophées de la catégorie Classement",
       "metaMasterProfile": "Maître du Profil",
       "metaMasterProfile_desc": "Débloquer tous les trophées de la catégorie Profil, sauf La Totale et Le Collectionneur Ultime"
+    },
+    "trophyWindow": {
+      "title": "Trophée débloqué !",
+      "others": "et {n} autre trophée | et {n} autres trophées",
+      "seeAll": "Voir mes trophées"
     },
     "titles": {
       "projectionist": "Le Projectionniste",
@@ -4663,7 +4668,6 @@
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
       "pinnedBadges": "Trophées épinglés",
-      "trophyUnlocked": "Trophée débloqué !",
       "places": "places",
       "defaultUserName": "Utilisateur",
       "viewedCount": "vus",

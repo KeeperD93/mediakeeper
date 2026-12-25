@@ -3,12 +3,7 @@
     <!-- Card header -->
     <div class="wlsc-head" @click="((open = !open), !open && (expandedSeason = null))">
       <div class="wlsc-poster">
-        <img
-          v-if="posterUrl"
-          :src="posterUrl"
-          loading="lazy"
-          @error="e => (e.target.style.display = 'none')"
-        />
+        <img v-if="posterUrl" :src="posterUrl" loading="lazy" @error="unreachable++" />
         <div v-else class="wlsc-poster-ph">📺</div>
       </div>
       <div class="wlsc-info">
@@ -133,7 +128,11 @@ function toggleSeason(sn) {
   expandedSeason.value = expandedSeason.value === sn ? null : sn
 }
 
-const posterUrl = computed(() => props.series.emby_poster || props.series.poster || '')
+// A series made again on the media server keeps its former id until the next daily scan.
+const unreachable = ref(0)
+const posterUrl = computed(
+  () => [props.series.emby_poster, props.series.poster].filter(Boolean)[unreachable.value],
+)
 
 const progress = computed(() => {
   const total = (props.series.seasons || []).reduce((a, sn) => a + sn.episode_count_tmdb, 0)

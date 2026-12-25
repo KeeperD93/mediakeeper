@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 from services.portal.play_streak import longest_streak
-from services.portal.trophy_rules import EPISODE, MOVIE, RULES, Player
+from services.portal.trophy_rules import EPISODE, MOVIE, RULES, Player, Progress
 
 _HOUR = 3600
 _SUNDAY = 6
@@ -26,6 +26,10 @@ _SUMMER_MONTHS = (7, 8)
 ALL_NIGHT = "secret_allnight"
 # Judged on the hours of everybody, that nothing adds up any more: what gave it cannot be told.
 UNTOLD = "secret_king"
+
+
+def _value(progress: Progress | None) -> int:
+    return progress.value if progress else 0
 
 
 def _started(on: Callable[[datetime], bool]) -> Callable[[Player], int]:
@@ -77,7 +81,7 @@ def _all_night(player: Player) -> int:
         end = play.ended_at or play.started_at + _NEVER_CLOSED
         seconds = max(1, int((end - play.started_at).total_seconds()))
         plays.append(play._replace(ended_at=end, measured=True, watched_seconds=seconds, counted_seconds=seconds))
-    return RULES[ALL_NIGHT].judge(replace(player, plays=plays, breaks=())).value
+    return _value(RULES[ALL_NIGHT].judge(replace(player, plays=plays, breaks=())))
 
 
 def _longest_run(player: Player) -> int:
@@ -115,4 +119,4 @@ def former_value(key: str, player: Player) -> int:
             item_type=MOVIE if any_video else play.item_type,
         ) for play in plays
     ])
-    return RULES[key].judge(as_finished).value
+    return _value(RULES[key].judge(as_finished))

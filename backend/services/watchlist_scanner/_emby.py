@@ -1,11 +1,13 @@
 """Emby data access for the watchlist (libraries, series, episodes)."""
 import logging
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
 from core.errors import CodedError
 from core.http_client import get_internal_client
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.emby import _get_emby_config
 from services.portal.iso_lang_map import to_display_code
 
@@ -81,6 +83,19 @@ async def get_series_libraries(db: AsyncSession, *, strict: bool = False) -> lis
     return []
 
 
+async def _numbered(db: AsyncSession, series: list[dict]) -> list[dict]:
+    """With the TMDB id the title index found for those the media server only knows by another: the trophies
+    read that one."""
+    found = {item_id: tmdb_id for item_id, tmdb_id in await db.execute(
+        select(EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.tmdb_id).where(EmbyTmdbIndex.media_type == "tv")
+    )}
+    for item in series:
+        ids = item.get("ProviderIds") or {}
+        if not str(ids.get("Tmdb") or "").isdecimal() and (number := found.get(item.get("Id"))):
+            item["ProviderIds"] = {**ids, "Tmdb": str(number)}
+    return series
+
+
 async def _get_all_emby_series(
     db: AsyncSession, library_id: str = "", *, strict: bool = False,
 ) -> list[dict]:
@@ -103,7 +118,7 @@ async def _get_all_emby_series(
     try:
         r = await get_internal_client().get(f"{url}/Items", params=params, headers={"X-Emby-Token": ak}, timeout=30.0)
         if r.status_code == 200:
-            return r.json().get("Items", [])
+            return await _numbered(db, r.json().get("Items", []))
         logger.error("_get_all_emby_series: Emby answered HTTP %s", r.status_code)
     except Exception as e:
         logger.error("_get_all_emby_series: %s", e)

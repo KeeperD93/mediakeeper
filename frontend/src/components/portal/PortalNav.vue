@@ -293,10 +293,12 @@ function installFromMenu() {
 }
 
 // Mobile avatar-menu shortcut — the visible calendar button is hidden
-// on phones, so this is how users reach the events popup.
+// on phones, so this is how users reach the events popup. The focus comes
+// back to the avatar, as above.
 async function openCalendarFromMenu() {
   menuOpen.value = false
+  avatarTriggerRef.value.focus()
   await nextTick()
-  calendarRef.value?.open?.()
+  calendarRef.value?.open?.(avatarTriggerRef.value)
 }
 </script>

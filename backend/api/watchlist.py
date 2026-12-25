@@ -26,7 +26,7 @@ from services.watchlist import (
     get_tracked, add_tracked, remove_tracked,
     search_tmdb_multi,
 )
-from services.watchlist_scanner import EmbyUnavailable
+from services.watchlist_scanner import EmbyUnavailable, ensure_cache_loaded
 from services.watchlist_scanner._localize import (
     localize_series_list, localize_calendar_items, localize_tracked_items,
 )
@@ -75,6 +75,11 @@ async def _invalidate_calendar_cache(db: AsyncSession):
     db.expire_all()
 
 
+def _shown(scan: dict) -> dict:
+    """Without what only the trophies read: the series the media server lists no more, those TMDB told about."""
+    return {key: value for key, value in scan.items() if key not in ("away", "told")}
+
+
 @router.get("/libraries")
 async def list_libraries(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
     with _emby_answers():
@@ -90,7 +95,7 @@ async def scan(
     """Latest scan results (from DB/cache), display fields localized to the
     viewer. Does not relaunch a scan."""
     results = await get_scan_results(db)
-    return {**results, "series": await localize_series_list(db, results.get("series", []), locale)}
+    return {**_shown(results), "series": await localize_series_list(db, results.get("series", []), locale)}
 
 
 @router.post("/scan/refresh")
@@ -104,7 +109,7 @@ async def scan_refresh(
         result = await incremental_scan(db)
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
-    return result
+    return _shown(result)
 
 
 @router.post("/scan/full")
@@ -118,12 +123,13 @@ async def scan_full(
         result = await full_scan(db)
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
-    return result
+    return _shown(result)
 
 
 @router.get("/scan/status")
-async def scan_status(_: User = Depends(get_current_user)):
-    """Cache summary (for the dashboard tile)."""
+async def scan_status(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    """Cache summary (for the dashboard tile and the badge of the menu)."""
+    await ensure_cache_loaded(db)
     return get_scan_status()
 
 
@@ -267,6 +273,7 @@ async def upcoming_episodes(
     episode title are re-resolved here in the viewer's language via the
     per-(id, lang) TMDB cache, so a viewer in English sees English.
     """
+    await ensure_cache_loaded(db)
     scan_cache = get_cache()
     if not get_scan_status().get("ready") or not scan_cache:
         return []

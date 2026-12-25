@@ -52,6 +52,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - XP du jour — 10 XP au lieu de 2, à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Aide — articles XP, classement et quotas, si personne ne les a modifiés : « visite » remplace « connexion ».
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
+- Planificateur — « Scan de la watchlist » : sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
@@ -108,10 +109,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
 - Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
-- Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
+- Suivi — une analyse lancée pendant une coupure d'Emby ou de TMDB ne vide plus la liste.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Suivi — les dates de sortie ne sont plus affichées un jour trop tôt en Amérique.
 - Suivi — la recherche d'un titre répond dans votre langue.
+- Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
+- Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
+- Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
