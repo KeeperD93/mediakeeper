@@ -45,6 +45,7 @@ from models.user import User  # noqa: E402
 
 # Collected from here: the cheap-hash fixtures of the suite.
 from tests._bcrypt_fixtures import _cheap_bcrypt, real_gensalt  # noqa: E402,F401
+from tests._closing import close_in_time  # noqa: E402
 from tests._empty_schema import ConnectionWithTables  # noqa: E402
 
 
@@ -124,9 +125,9 @@ async def setup_db():
     if POSTGRES:
         await POSTGRES.make_fresh(Base.metadata)
     yield
-    await _test_engine.dispose()
+    await close_in_time(_test_engine.dispose())
     if POSTGRES:
-        await _app_engine.dispose()
+        await close_in_time(_app_engine.dispose())
 
 
 @pytest.fixture(autouse=True)
@@ -324,8 +325,9 @@ def _reset_watch_measurement_memory():
 @pytest_asyncio.fixture
 async def db_session():
     """Test database session."""
-    async with _TestSession() as session:
-        yield session
+    session = _TestSession()
+    yield session
+    await close_in_time(session.close())
 
 
 @pytest_asyncio.fixture
