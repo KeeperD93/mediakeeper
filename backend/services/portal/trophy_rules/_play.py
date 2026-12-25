@@ -1,5 +1,5 @@
 """What the rules read of one play, and of the title it was of."""
-from collections.abc import Hashable, Iterable, Mapping
+from collections.abc import Collection, Hashable, Iterable, Mapping
 from datetime import datetime
 from functools import lru_cache
 from typing import Generic, NamedTuple, TypeVar
@@ -27,6 +27,17 @@ def length_unknown(play: "Play | Row") -> bool:
     """An imported play only says how long it went on: until the length of its title comes, it may have
     reached the end."""
     return not play.runtime_ticks and play.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
+
+
+def _bears_its_series(play: "Play | Row") -> bool:
+    return play.item_type == EPISODE and play.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
+
+
+def _index_id(play: "Play | Row") -> str | None:
+    """Where the library index files the title: under its own id, or that of its series."""
+    if play.item_type != EPISODE:
+        return play.item_id
+    return play.series_id or (play.item_id if _bears_its_series(play) else None)
 
 
 class Play(NamedTuple, Generic[Start, Finish]):
@@ -105,14 +116,11 @@ class Play(NamedTuple, Generic[Start, Finish]):
     @property
     def bears_its_series(self) -> bool:
         """An episode imported under the id of its series."""
-        return self.item_type == EPISODE and self.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
+        return _bears_its_series(self)
 
     @property
     def index_id(self) -> str | None:
-        """Where the library index files the title: under its own id, or that of its series."""
-        if self.item_type != EPISODE:
-            return self.item_id
-        return self.series_id or (self.item_id if self.bears_its_series else None)
+        return _index_id(self)
 
 
 type DatedPlay = Play[datetime]
@@ -134,6 +142,24 @@ class Title(NamedTuple):
     # Whether TMDB has answered.
     asked: bool = True
     tmdb_id: int | None = None
+    # The TMDB genres, by number; ``None`` until it has answered about them.
+    genre_ids: Collection[int] | None = None
+    # Whether TMDB files a film under Christmas, ``None`` until then as well.
+    christmas: bool | None = None
+
+
+def title_among(titles: Mapping[str, Title], play: Play | Row, *, by_name: bool = False) -> Title | None:
+    """What is known of the film played, or of the series of the episode, gone since or not.
+
+    A media server installed again gives its ids to other titles: one that is gone only
+    answers for the plays that bear its name, and ``by_name`` asks the same of one that is there."""
+    index_id = _index_id(play)
+    title = titles.get(index_id) if index_id else None
+    if title is None or title.is_series != (play.item_type == EPISODE):
+        return None
+    if (by_name or title.removed) and plain_name(title.name) != plain_name(play.series_name if title.is_series else play.item_name):
+        return None
+    return title
 
 
 def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]:

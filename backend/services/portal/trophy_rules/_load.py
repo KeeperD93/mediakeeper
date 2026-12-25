@@ -95,21 +95,28 @@ async def _plays(asked: _Asked) -> dict:
 
 
 async def _titles(asked: _Asked) -> dict:
+    return {"titles": await load_titles(asked.db, asked.played)}
+
+
+async def load_titles(db: AsyncSession, played: ColumnElement[bool]) -> dict[str, Title]:
+    """What is known of the films and the series that ``played`` keeps the plays of, by item id."""
     titles: dict[str, Title] = {}
     # The index last: a title back in the library is no longer a removed one.
     for model in (RemovedTitle, EmbyTmdbIndex):
-        rows = (await asked.db.execute(select(
+        rows = (await db.execute(select(
             model.emby_item_id, model.production_year, model.original_language, model.date_created,
-            model.collection_id, model.title, model.media_type, model.enriched_at, model.tmdb_id,
-        ).where(model.emby_item_id.in_(select(played_ids(asked.played).c.item_id))))).all()
+            model.collection_id, model.title, model.media_type, model.enriched_at, model.tmdb_id, model.genre_ids,
+            model.christmas,
+        ).where(model.emby_item_id.in_(select(played_ids(played).c.item_id))))).all()
         titles |= {
             item_id: Title(
                 year, language if enriched_at else None, to_utc(created), collection, removed=model is RemovedTitle, name=name,
-                is_series=media_type == _SERIES, asked=enriched_at is not None, tmdb_id=tmdb_id,
+                is_series=media_type == _SERIES, asked=enriched_at is not None, tmdb_id=tmdb_id, genre_ids=genre_ids,
+                christmas=christmas,
             )
-            for item_id, year, language, created, collection, name, media_type, enriched_at, tmdb_id in rows
+            for item_id, year, language, created, collection, name, media_type, enriched_at, tmdb_id, genre_ids, christmas in rows
         }
-    return {"titles": titles}
+    return titles
 
 
 async def _others(asked: _Asked) -> dict:

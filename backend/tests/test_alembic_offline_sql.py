@@ -140,3 +140,10 @@ def test_offline_sql_renders_102_without_reading_the_articles():
     sql = _render("101_what_each_library_holds:102_help_a_visit_is_what_counts")
     assert "SET version_num='102_help_a_visit_is_what_counts'" in sql
     assert "help_article_translations" not in sql
+
+
+def test_offline_sql_renders_what_a_title_knows_of_tmdb():
+    sql = _render("103_a_trophy_waits_for_its_window:104_a_title_knows_its_genres")
+    for table in ("emby_tmdb_index", "removed_titles"):
+        assert f"ALTER TABLE {table} ADD COLUMN genre_ids JSON;" in sql
+        assert f"ALTER TABLE {table} ADD COLUMN christmas BOOLEAN;" in sql

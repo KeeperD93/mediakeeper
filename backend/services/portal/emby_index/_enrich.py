@@ -1,17 +1,19 @@
-"""What TMDB adds to the index: the original language and, for a film, its collection.
+"""What TMDB adds to the index: the original language, the genres and, for a film, its collection
+and whether it is a Christmas one.
 
 Asked title by title, a few at each full scan, so a fresh install does not blast hundreds of
 requests at TMDB on the first crawl. The titles somebody watched come first: they are the ones
 the trophies read. ``enriched_at`` says that TMDB answered, whatever it had to say, so a film
-of no collection is not asked about again.
+of no collection is not asked about again, and ``genre_ids`` that it did since these are kept.
 """
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, desc, select, update
+from sqlalchemy import Row, desc, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
 from core.database import release_connection
 from core.http_client import get_external_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -42,6 +44,7 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
     try:
         res = await get_external_client().get(
             f"{TMDB_BASE}/{media_type}/{tmdb_id}",
+            params={"append_to_response": "keywords"} if media_type == TMDB_MEDIA_MOVIE else None,
             headers=_tmdb_headers_sync(tmdb_key), timeout=_TMDB_TIMEOUT_SECONDS,
         )
         if res.status_code == 200:
@@ -59,7 +62,7 @@ async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
     return (await db.execute(
         select(model.id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
         .outerjoin(played, played.c.item_id == model.emby_item_id)
-        .where(model.enriched_at.is_(None))
+        .where(or_(model.enriched_at.is_(None), model.genre_ids.is_(None)))
         # Then those whose language is missing: a trophy already reads it.
         .order_by(desc("watched"), model.original_language.is_not(None), model.id)
     )).all()
@@ -70,9 +73,15 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
     written = []
     for model, title, details in answers:
         values = {
-            "collection_id": (details.get("belongs_to_collection") or {}).get("id"),
+            "genre_ids": [genre["id"] for genre in details.get("genres") or [] if genre.get("id")],
             "enriched_at": datetime.now(UTC),
         }
+        if details:
+            # A title TMDB no longer knows keeps the one it had.
+            values["collection_id"] = (details.get("belongs_to_collection") or {}).get("id")
+        if title.media_type == TMDB_MEDIA_MOVIE:
+            keywords = (details.get("keywords") or {}).get("keywords") or []
+            values["christmas"] = any(keyword.get("id") == TMDB_KEYWORD_CHRISTMAS for keyword in keywords)
         if language := details.get("original_language"):
             # Over the one already there, which can be that of the title the id had before.
             values["original_language"] = language[:2].lower()

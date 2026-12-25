@@ -17,9 +17,9 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
   - ``_account``    everything beside watching; ``_held`` trophies earned by holding others
 """
 from ._account import COMPETITOR_POSITIONS
-from ._load import load_player
+from ._load import load_player, load_titles
 from ._others import Others
-from ._play import EPISODE, MOVIE, Play
+from ._play import EPISODE, MOVIE, Play, Title, title_among
 from ._player import Need, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
@@ -39,9 +39,12 @@ __all__ = [
     "Player",
     "Progress",
     "Rule",
+    "Title",
     "finished_at",
     "load_others",
     "load_player",
+    "load_titles",
     "on_clock",
     "rule_key",
+    "title_among",
 ]
