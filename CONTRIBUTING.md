@@ -163,12 +163,12 @@ bandit -r backend -ll -ii --exclude backend/tests   # security, nothing tolerate
 
 Issues that predate these checks are counted in `ruff-baseline.json` and `type-baseline.json`, and tolerated; CI, and the commit hook for ruff, fail as soon as a file's count for a rule goes up. After fixing old issues, or moving or splitting a file, run the script with `--update` and commit the updated baseline. Type errors depend on the versions of the libraries: install the pinned ones first. To sort the imports of a file: `python -m ruff check --fix --select I <file>`.
 
-The interface follows the same principle. `npm run stylelint` also applies the house rules of `frontend/scripts/stylelint-rules.mjs`: a `:hover` outside `@media (hover: hover)`, `transition: all`, a colour written outside the token sheets, a value copied behind a token (`var(--token, value)`), an invented breakpoint. What a file broke before a rule existed is counted, per file and per rule, in `frontend/stylelint-suppressions.json`. A file may have fewer problems than its count, never more: past it, stylelint lists them all, old and new, and `git diff` shows yours.
+The interface follows the same principle. `npm run stylelint` also applies the house rules of `frontend/scripts/stylelint-rules.mjs`: a `:hover` outside `@media (hover: hover)`, `transition: all`, a colour written outside the token sheets, a value copied behind a token (`var(--token, value)`), an invented breakpoint. What a file broke before a rule existed is counted, per file and per rule, in `frontend/stylelint-suppressions.json`. A file may have fewer problems than its count, never more: past it, stylelint lists them all, old and new, and `git diff` shows yours. `npm run lint` does the same for the templates, with `frontend/scripts/eslint-rules.mjs` and `frontend/eslint-suppressions.json`: a `role="dialog"` without `useFocusTrap()`, a `<select>` without the class `mk-select-chevron`.
 
-- **After fixing some**, run `npm run lint:baseline` from `frontend/` and commit the file: it only lowers the counts, so the problems cannot come back. The commit hook asks for it.
-- **After moving or splitting a file**, record the new paths with `npx stylelint <new files> --suppress`, then run `npm run lint:baseline`. The total must not go up.
-- **On a merge conflict** in that file, keep the larger count, then run `npm run lint:baseline`.
-- **A justified exception** is written where it stands: `/* stylelint-disable-next-line mediakeeper/<rule> -- reason */`.
+- **After fixing some**, run `npm run lint:baseline` from `frontend/` and commit both files: it only lowers the counts, so the problems cannot come back. The commit hook asks for it.
+- **After moving or splitting a file**, record the new paths with `npx stylelint <new files> --suppress` and `npx eslint <new files> --suppress-all`, then run `npm run lint:baseline`. The total must not go up.
+- **On a merge conflict** in one of these files, keep the larger count, then run `npm run lint:baseline`.
+- **A justified exception** is written where it stands: `/* stylelint-disable-next-line mediakeeper/<rule> -- reason */`, or `<!-- eslint-disable-next-line mediakeeper/<rule> -- reason -->` in a template.
 
 Once Husky hooks are active (see _Initial setup_), `git commit` triggers `lint-staged` automatically on staged files. Committing Python files needs the development dependencies above, in the environment that `python` points to.
 

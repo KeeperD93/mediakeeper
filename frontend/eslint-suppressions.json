@@ -1,0 +1,70 @@
+{
+  "src/components/SearchModal.vue": {
+    "mediakeeper/dialog-focus-trap": {
+      "count": 1
+    }
+  },
+  "src/components/WhatsNewModal.vue": {
+    "mediakeeper/dialog-focus-trap": {
+      "count": 1
+    }
+  },
+  "src/components/media-manager/MMTmdbPanel.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/components/portal/ChatPanel.vue": {
+    "mediakeeper/dialog-focus-trap": {
+      "count": 1
+    },
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/components/portal/RequestModal.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/components/portal/admin/users/RuBulkPermsModal.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 4
+    }
+  },
+  "src/components/portal/admin/users/RuUserDrawer.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/components/portal/help/HelpEditView.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 2
+    }
+  },
+  "src/components/portal/help/HelpEditor.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/components/settings/SchedulerTaskRow.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/components/settings/SchedulerTaskRowMenu.vue": {
+    "mediakeeper/dialog-focus-trap": {
+      "count": 1
+    }
+  },
+  "src/components/subtitles/SubHeader.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  },
+  "src/views/LogsView.vue": {
+    "mediakeeper/select-chevron": {
+      "count": 1
+    }
+  }
+}
