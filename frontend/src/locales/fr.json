@@ -75,6 +75,7 @@
       "invalid_type": "Type invalide",
       "invalid_title": "Titre invalide",
       "invalid_timezone": "Fuseau horaire inconnu",
+      "invalid_country": "Pays inconnu",
       "invalid_description": "Description invalide",
       "no_download_link": "Lien de téléchargement indisponible",
       "download_failed": "Le téléchargement a échoué, réessayez dans un instant.",
@@ -348,6 +349,7 @@
     "app": "MediaKeeper"
   },
   "topbar": {
+    "setupPill": "À régler",
     "logout": "Déconnexion",
     "theme": "Thème",
     "accent": "Couleur d'accent",
@@ -1672,6 +1674,11 @@
     "updateCheckDesc": "Signale dans la barre latérale la publication d'une nouvelle version.",
     "updateCheckLabel": "Vérifier les nouvelles versions",
     "updateCheckLocked": "Désactivé par la configuration du serveur (MK_DISABLE_UPDATE_CHECK).",
+    "countryTitle": "Pays",
+    "countryDesc": "Le portail affiche l'âge conseillé et les plateformes de ce pays, et prévient quand un film y sort.",
+    "countryToChoose": "À choisir",
+    "countryLoadFailed": "Impossible de lire le pays.",
+    "countrySaveFailed": "Impossible d'enregistrer le pays.",
     "timezoneTitle": "Fuseau horaire",
     "timezoneDesc": "Les journées, les heures et les mois des trophées, de l'XP, des demandes, du classement et des statistiques sont comptés dans ce fuseau.",
     "timezoneNotSet": "Aucun fuseau enregistré : tout est compté en heure universelle (UTC).",
@@ -1977,9 +1984,9 @@
   "onboarding": {
     "subtitle": "Configurer votre espace média personnel",
     "stepWelcome": "Bienvenue",
-    "stepLocale": "Langue et fuseau",
-    "localeTitle": "Langue et fuseau horaire",
-    "localeDesc": "Choisissez la langue de votre instance, portail des membres compris, et son fuseau. Vous pourrez ensuite changer la vôtre et le fuseau dans Paramètres, onglet Général, et celle du portail dans ses paramètres.",
+    "stepLocale": "Langue et région",
+    "localeTitle": "Langue, pays et fuseau horaire",
+    "localeDesc": "Choisissez la langue de votre instance, portail des membres compris, son pays et son fuseau. Vous pourrez ensuite changer votre langue et le fuseau dans Paramètres, onglet Général, la langue du portail et le pays dans les paramètres du portail.",
     "stepFolders": "Dossiers",
     "stepTour": "Tour",
     "stepDone": "Terminé",
@@ -1992,7 +1999,7 @@
     "embyKeyPlaceholder": "Tableau de bord → Avancé → Sécurité → Clé API",
     "embyKeyHelp": "Comment obtenir une clé API",
     "tmdbTitle": "TMDB API",
-    "tmdbDesc": "TMDB est utilisé pour récupérer les métadonnées (affiches, descriptions, saisons) lors du renommage de fichiers.",
+    "tmdbDesc": "Tout le portail s'appuie sur TMDB : recherche, affiches, fiches des titres, tendances et sorties à venir. Sans cette clé gratuite, il reste vide. Elle sert aussi à renommer les fichiers.",
     "tmdbKey": "Bearer Token",
     "tmdbKeyPlaceholder": "eyJhbGciOiJIUzI1NiJ9...",
     "tmdbKeyHelp": "Obtenir une clé sur themoviedb.org",
@@ -3159,6 +3166,13 @@
       "feuilleton": "Feuilleton",
       "talkShow": "Talk-show",
       "guerrePolitique": "Guerre & Politique"
+    },
+    "setup": {
+      "catalogSoon": "Le catalogue n'est pas encore prêt : films et séries s'afficheront ici dès que l'administrateur aura terminé l'installation.",
+      "tmdbKey": "Il manque la clé TMDB, gratuite : sans elle, la recherche, l'accueil et les fiches du portail restent vides.",
+      "addTmdbKey": "Ajouter la clé",
+      "country": "Le pays du portail reste à choisir : il donne l'âge conseillé, les plateformes et les dates de sortie.",
+      "pickCountry": "Choisir le pays"
     },
     "discover": {
       "empty": "Aucun résultat",
@@ -5146,8 +5160,8 @@
           "eventsDesc": "Capacité des salles créées par les membres.",
           "chat": "Chat",
           "chatDesc": "Conservation de l'historique du chat communautaire.",
-          "language": "Langue",
-          "languageDesc": "Langue par défaut des nouveaux membres.",
+          "language": "Langue et pays",
+          "languageDesc": "Langue par défaut des nouveaux membres et pays du portail.",
           "maintenance": "Maintenance",
           "maintenanceDesc": "Page d'attente publique et jours où le serveur était arrêté."
         },

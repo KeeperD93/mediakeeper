@@ -20,6 +20,7 @@ from services.feedback import get_feedback_config
 from services.portal.admin import get_donation_config, get_portal_flag, get_portal_int
 from services.portal.admin_settings import HERO_TREND_COUNT_SETTING, PORTAL_SETTING_INTS
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.missing_setup import missing_setup
 from services.portal.xp import grant_daily_login_xp
 
 logger = logging.getLogger("mediakeeper.portal.auth")
@@ -48,6 +49,7 @@ async def _serialize_ui_flags(db: AsyncSession, profile: UserProfile) -> dict:
         # any row has answered to reserve the banner's place and stop the
         # page jumping down when it lands.
         "hero_trend_count": await get_portal_int(db, HERO_TREND_COUNT_SETTING),
+        "missing_setup": await missing_setup(db, is_admin=is_admin),
     }
 
 
@@ -71,6 +73,7 @@ async def _safe_serialize_ui_flags(db: AsyncSession, profile: UserProfile) -> di
             # The banner is on by default: reserving its place is the right
             # guess when the setting cannot be read.
             "hero_trend_count": PORTAL_SETTING_INTS[HERO_TREND_COUNT_SETTING][0],
+            "missing_setup": [],
         }
 
 

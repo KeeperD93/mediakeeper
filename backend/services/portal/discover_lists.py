@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AsyncSessionLocal, release_connection
 from core.http_client import get_external_client
-from core.ttl_cache import SourceUnavailable
+from core.ttl_cache import SourceNotSet, SourceUnavailable
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
 from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
 from services.portal.discover_cache import as_seen_now, kept_tmdb_list
@@ -185,6 +185,7 @@ async def get_upcoming(
 async def get_by_provider(
     db: AsyncSession,
     provider_id: int,
+    country: str,
     media_type: str = "movie",
     page: int = 1,
     *,
@@ -192,11 +193,11 @@ async def get_by_provider(
     include_adult: bool = False,
     hide_genreless: bool = True,
 ) -> list[dict]:
-    """Discover by watch provider (Netflix=8, Prime=9, Disney+=337, HBO=384, Hulu=15, Apple=350)."""
+    """Discover by watch provider, as offered in ``country``."""
     return await _fetch_page(f"/discover/{media_type}", page, {
         "sort_by": "popularity.desc",
         "with_watch_providers": str(provider_id),
-        "watch_region": "FR",
+        "watch_region": country,
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
 
@@ -258,7 +259,10 @@ async def _tmdb_key() -> str:
     """Read on a session of its own, closed before TMDB is called: some lists fetch their
     two halves at once, and nothing should hold a connection meanwhile."""
     async with AsyncSessionLocal() as db:
-        return await _get_tmdb_key(db)
+        key = await _get_tmdb_key(db)
+    if not key:
+        raise SourceNotSet("tmdb_key")
+    return key
 
 
 async def _fetch_page(
@@ -327,6 +331,8 @@ async def _fetch_page(
             )
         await resolve_runtimes(out)
         return out
+    except SourceNotSet:
+        raise
     except Exception as e:
         logger.error("[DISCOVER] Error fetching %s: %s", endpoint, e)
         raise SourceUnavailable(endpoint) from e

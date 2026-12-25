@@ -53,7 +53,8 @@
     </template>
 
     <div v-else class="vmd2-loading">
-      <MkSpinner size="lg" />
+      <p v-if="catalogMissing">{{ $t('portal.setup.catalogSoon') }}</p>
+      <MkSpinner v-else size="lg" />
     </div>
 
     <RequestModal
@@ -82,6 +83,7 @@ import { useTrailer } from '@/composables/portal/useTrailer'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { usePortalSetup } from '@/composables/portal/usePortalSetup'
 import { useDetailExtras } from '@/composables/portal/useDetailExtras'
 import { usePortalRequestFeedback } from '@/composables/portal/usePortalRequestFeedback'
 
@@ -118,6 +120,7 @@ const { checkAvailability, getAvailability } = useAvailability()
 const { checkStatus: checkRequestStatus, getStatus, markRequested } = useRequestStatus()
 const { presentRequestResult } = usePortalRequestFeedback()
 const { profile, ui } = usePortalAuth()
+const { catalogMissing } = usePortalSetup()
 const { directorFilmo, actorFilmo, collection, load: loadExtras } = useDetailExtras()
 
 const media = ref(null)

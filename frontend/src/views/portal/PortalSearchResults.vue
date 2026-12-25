@@ -38,7 +38,11 @@
       </div>
 
       <div v-else-if="!loading && !items.length" class="pt-search-state">
-        {{ $t('portal.search.emptyResults', { query }) }}
+        {{
+          catalogMissing
+            ? $t('portal.setup.catalogSoon')
+            : $t('portal.search.emptyResults', { query })
+        }}
       </div>
 
       <div v-if="loading && items.length" class="pt-search-state pt-search-state--tail">
@@ -69,6 +73,7 @@ import { useApi } from '@/composables/useApi'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { usePortalSetup } from '@/composables/portal/usePortalSetup'
 import MediaCard from '@/components/portal/MediaCard.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { ChevronLeft } from 'lucide-vue-next'
@@ -83,6 +88,7 @@ const { apiGet } = useApi()
 const { checkAvailability } = useAvailability()
 const { checkStatus, markRequested } = useRequestStatus()
 const { profile } = usePortalAuth()
+const { catalogMissing } = usePortalSetup()
 
 const items = ref([])
 const loading = ref(false)
