@@ -155,6 +155,16 @@ describe('useTrophyWindow, what it shows', () => {
     expect(due.map(trophy => trophy.id)).toEqual(['test_2', 'test_3'])
   })
 
+  it('takes nothing once the page is left, even right before it was to ask', async () => {
+    await count(1)
+    await wait(PAUSE - 1)
+
+    wrapper.unmount()
+    await wait(60_000)
+
+    expect(server.apiGet).not.toHaveBeenCalled()
+  })
+
   it('leaves them to the device that has begun, and takes what is left at the next count', async () => {
     await count(40)
     // Read here just before the other one takes the first.
@@ -258,6 +268,32 @@ describe('useTrophyWindow, what keeps it waiting', () => {
     expect(card()).toBeNull()
   })
 
+  it('takes nothing when a window opened while the server was answering, and shows it after', async () => {
+    server.apiGet.mockImplementationOnce(async () => {
+      close = openWindow()
+      return { items: [...due] }
+    })
+    await count(1)
+    await wait(60_000)
+    close()
+    expect(server.apiPost).not.toHaveBeenCalled()
+
+    await wait(PAUSE)
+    expect(card()).toEqual({ trophy: { id: 'test_1' } })
+  })
+
+  it('takes nothing when the page was left while the server was answering', async () => {
+    server.apiGet.mockImplementationOnce(async () => {
+      wrapper.unmount()
+      return { items: [...due] }
+    })
+    await count(1)
+    await wait(60_000)
+
+    expect(server.apiGet).toHaveBeenCalledOnce()
+    expect(server.apiPost).not.toHaveBeenCalled()
+  })
+
   it('stays under the pointer or the keyboard', async () => {
     await count(1)
     await wait(PAUSE)
@@ -295,6 +331,16 @@ describe('useTrophyWindow, around it', () => {
       query: { open: 'trophy', trophy: 'test_1' },
     })
     expect(card()).toBeNull()
+  })
+
+  it('opens once for a second click on the card as it leaves', async () => {
+    await count(1)
+    await wait(PAUSE)
+
+    shown.open()
+
+    expect(() => shown.open()).not.toThrow()
+    expect(server.push).toHaveBeenCalledOnce()
   })
 
   it('opens the whole wall for the others', async () => {

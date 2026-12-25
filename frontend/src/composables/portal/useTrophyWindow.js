@@ -66,6 +66,9 @@ export function useTrophyWindow(ready) {
     asking = true
     try {
       const waiting = (await apiGet(UNLOCKS_URL))?.items || []
+      // Something opened, or the page was left, while the server answered: whatever is taken
+      // now could be shown to nobody.
+      if (!free.value) return
       const alone = leftAlone > 0
       const batch = alone ? waiting.slice(0, 1) : waiting
       const mine = batch.length ? await take(batch) : 0
@@ -89,6 +92,8 @@ export function useTrophyWindow(ready) {
 
   /** The trophy itself, or the whole wall for those the last window counts. */
   function open() {
+    // A second click lands on the card as it leaves.
+    if (!taken.value) return
     const { trophy } = taken.value
     close()
     const query = { open: PORTAL_OVERLAY.TROPHY }
@@ -118,6 +123,7 @@ export function useTrophyWindow(ready) {
     localStorage.removeItem(STORAGE_KEYS.OLD_SHOWN_TROPHIES)
   })
   onBeforeUnmount(() => {
+    pageSeen.value = false
     document.removeEventListener('visibilitychange', onVisibility)
     clearTimeout(timer)
   })

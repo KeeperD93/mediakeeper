@@ -136,5 +136,12 @@ describe('TrophyUnlockWindow.vue', () => {
     }
     const region = await show({ others: 2 })
     expect(region.element.style.getPropertyValue('--tw-top')).toBe('104px')
+
+    // The phone turned: the bar is lower, and the strip fits on one line.
+    document.querySelector('.pt-nav').getBoundingClientRect = () => ({ bottom: 56 })
+    document.querySelector('.pt-dpb').getBoundingClientRect = () => ({ bottom: 88 })
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+    expect(region.element.style.getPropertyValue('--tw-top')).toBe('88px')
   })
 })
