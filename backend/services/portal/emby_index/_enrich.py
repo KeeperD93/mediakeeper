@@ -12,7 +12,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, and_, desc, or_, select, update
+from sqlalchemy import Row, and_, desc, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
@@ -104,7 +104,7 @@ async def _store(db: AsyncSession, model: _Index, title: Row, details: dict) -> 
         "enriched_at": datetime.now(UTC),
     }
     if details:
-        # A title TMDB no longer knows keeps the one it had.
+        # A title TMDB no longer knows keeps the one it had, as its genres below.
         values["collection_id"] = (details.get("belongs_to_collection") or {}).get("id")
     if title.media_type == TMDB_MEDIA_MOVIE:
         keywords = (details.get("keywords") or {}).get("keywords") or []
@@ -113,6 +113,10 @@ async def _store(db: AsyncSession, model: _Index, title: Row, details: dict) -> 
     if language := details.get("original_language"):
         # Over the one already there, which can be that of the title the id had before.
         values["original_language"] = language[:2].lower()
+    if not details:
+        for field in {"genre_ids", "christmas"} & values.keys():
+            column = getattr(model, field)
+            values[field] = func.coalesce(column, literal(values[field], column.type))
     result = await db.execute(
         # Identified again meanwhile, it is another title: this answer is not about it.
         update(model).where(

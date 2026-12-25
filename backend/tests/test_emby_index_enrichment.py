@@ -154,6 +154,24 @@ async def test_a_title_tmdb_no_longer_knows_keeps_what_was_known(db_session, tmd
 
 
 @pytest.mark.asyncio
+async def test_a_film_asked_again_for_its_length_keeps_its_genres_when_tmdb_no_longer_knows_it(db_session, tmdb):
+    """The trophies of a genre and of Christmas read them."""
+    then = datetime(2026, 3, 1, tzinfo=UTC)
+    tmdb.answers |= {1: 404, 2: 404}
+    db_session.add_all([
+        _title("film-1", 1, genre_ids=[27, 53], christmas=True, enriched_at=then),
+        RemovedTitle(emby_item_id="gone-2", tmdb_id=2, media_type="movie", genre_ids=[35], christmas=False, enriched_at=then),
+    ])
+    await db_session.commit()
+
+    assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 0
+    film = (await _index(db_session))["film-1"]
+    assert (film.genre_ids, film.christmas, film.runtime_minutes) == ([27, 53], True, 0)
+    gone = await db_session.scalar(select(RemovedTitle).execution_options(populate_existing=True))
+    assert (gone.genre_ids, gone.christmas, gone.runtime_minutes) == ([35], False, 0)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("said", "waited"), [("7", 7), ("3600", 10), (None, 1), ("Fri, 25 Dec 2026 12:00:00 GMT", 1)])
 async def test_a_question_too_many_is_asked_again_after_the_wait_tmdb_wants(db_session, tmdb, said, waited):
     """Once: still too many, it counts among the titles without an answer."""
