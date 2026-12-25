@@ -44,7 +44,7 @@ async def team(db_session, monkeypatch):
         ids[name] = (await make_portal_user(db_session, username=name, role=role))[0].id
         # Written out: SQLite holds the server-side defaults of these flags as text.
         db_session.add(RequestQuota(
-            user_id=ids[name], month=current_month(), used=0, max_allowed=10,
+            user_id=ids[name], month=await current_month(db_session), used=0, max_allowed=10,
             unlimited=False, auto_approve=False,
         ))
     await db_session.commit()

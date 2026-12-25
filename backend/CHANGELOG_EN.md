@@ -49,7 +49,8 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
 - Portal — Globe-Trotter: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
-- XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
+- XP of the day — 10 XP instead of 2, at the first visit to the portal ("First visit of the day" in the XP history).
+- Help — XP, leaderboard and quota articles, if nobody edited them: "visit" replaces "sign-in".
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Scheduler — "Watchlist scan": without it, the trophies for whole seasons and series can no longer be earned.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
@@ -122,6 +123,7 @@ This section intentionally has no date so it is not shown to users.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Automatic request quota — counts the days visited, even without signing in again.
+- Time zone — XP of the day, monthly quota and Top 20 follow it too.
 - Security — a visitor can no longer repeat the same request to the server endlessly.
 - Security — chat: the limit of 30 messages a minute can no longer be bypassed.
 - Sign-in — the browser fills in the saved username and password.

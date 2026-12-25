@@ -6,11 +6,12 @@ hit ``/api/portal/top20`` keep working unchanged. Only the file and
 the logger scope were renamed to reflect the real rank depth (20).
 """
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy import select, func, desc, distinct
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.leaderboard import LeaderboardPeriod
 from core.database import get_db
 from core.http_client import get_internal_client
 from core.i18n import get_request_locale
@@ -18,6 +19,8 @@ from models.user import User
 from models.portal.profile import UserProfile
 from models.playback_stats import PlaybackSession
 from api.portal.deps import get_current_profile
+from services.instance_time import get_instance_zone
+from services.portal._leaderboard_periods import period_bounds
 from services.portal._watch_threshold import watched_session_filter
 from services.portal.available_localize import localize_emby_items
 from services.tmdb import get_meta_cached
@@ -42,7 +45,7 @@ _SERIES_ID_CACHE_MAX = 2000
 # localisation is layered on at read time (its own TMDB cache keeps that cheap),
 # so the shared base cache never leaks one viewer's language to another.
 _TOP20_TTL_SECONDS = 600
-_top20_result_cache: dict[str, object] = {"payload": None, "at": None}
+_top20_result_cache: dict[str, object] = {"payload": None, "at": None, "month": None}
 
 
 async def _enrich_top20_meta(items: list[dict], db: AsyncSession) -> None:
@@ -115,17 +118,18 @@ async def get_top20(
     the combined list — so a dominant-movies month still surfaces
     up to 20 movies, and a series-heavy month up to 20 series.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
+    here = now.astimezone(await get_instance_zone(db))
+    month_start = period_bounds(LeaderboardPeriod.MONTH, here).start
     cached_at = _top20_result_cache["at"]
     if (
         _top20_result_cache["payload"] is not None
+        and _top20_result_cache["month"] == month_start
         and cached_at is not None
         and (now - cached_at).total_seconds() < _TOP20_TTL_SECONDS
     ):
         base = _top20_result_cache["payload"]
         return {"items": await localize_emby_items(db, base["items"], locale)}
-
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
     # Get Emby config for series poster lookup. ``emby_url`` is the
     # internal URL used by the backend itself; ``public_url`` is what
@@ -266,6 +270,5 @@ async def get_top20(
     await _enrich_top20_meta(items, db)
 
     base = {"items": items}
-    _top20_result_cache["payload"] = base
-    _top20_result_cache["at"] = now
+    _top20_result_cache.update(payload=base, at=now, month=month_start)
     return {"items": await localize_emby_items(db, base["items"], locale)}

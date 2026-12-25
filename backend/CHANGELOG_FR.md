@@ -49,7 +49,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
 - Portail — Globe-Trotter : une lecture d'avant compte si son titre est un seul fichier en une seule langue.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
-- XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
+- XP du jour — 10 XP au lieu de 2, à la première visite du portail (« Première visite du jour » dans l'historique XP).
+- Aide — articles XP, classement et quotas, si personne ne les a modifiés : « visite » remplace « connexion ».
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Planificateur — « Scan de la watchlist » : sans lui, les trophées de saison ou de série entière ne se gagnent plus.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
@@ -122,6 +123,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Quota de demandes automatique — compte les jours de visite, même sans se reconnecter.
+- Fuseau horaire — XP du jour, quota du mois et Top 20 le suivent aussi.
 - Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
 - Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
