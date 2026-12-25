@@ -4404,6 +4404,55 @@
         "other": "Other"
       }
     },
+    "polls": {
+      "privacy": {
+        "choice": {
+          "anonymous": "Anonymous vote: people see how many votes each answer has, never who voted for what. With few voters, it can sometimes be guessed.",
+          "anonymousHidden": "Anonymous vote: only the administrators see the votes, never who voted for what. With few voters, they can sometimes guess.",
+          "named": "Not anonymous: those who can answer and the administrators see your name and your answer.",
+          "namesToAdmins": "Not anonymous: the administrators see your name and your answer; the others see the votes, without your name.",
+          "hidden": "Not anonymous: only the administrators see the votes, with your name."
+        },
+        "written": {
+          "anonymous": "Anonymous answer: those who can answer and the administrators read the answers, without any name.",
+          "anonymousHidden": "Anonymous answer: only the administrators read the answers, without any name.",
+          "named": "Not anonymous: those who can answer and the administrators read your answer, with your name.",
+          "namesToAdmins": "Not anonymous: the administrators read your answer with your name; the others read it without your name.",
+          "hidden": "Not anonymous: only the administrators read the answers, with your name."
+        }
+      },
+      "reward": {
+        "atOnce": "{xp} XP as soon as you answer.",
+        "atEnd": "{xp} XP at the end of the poll."
+      },
+      "count": {
+        "votes": "No vote | {n} vote | {n} votes",
+        "voters": "No voter | {n} voter | {n} voters",
+        "answers": "No answer | {n} answer | {n} answers"
+      },
+      "share": "{n}%",
+      "other": "Other, please specify",
+      "answersTo": "Details: {label}",
+      "deletedAccount": "Deleted account",
+      "multipleShares": "Several answers allowed: the percentages are those of the voters.",
+      "refused": {
+        "poll_not_found": "This poll no longer exists.",
+        "poll_question_missing": "Write the question.",
+        "poll_invalid_options": "It takes 2 to 10 answers, all different.",
+        "poll_invalid_settings": "These settings do not go together.",
+        "poll_already_open": "The same question is already open to the same people.",
+        "poll_too_many_open": "Three polls are already open: close one first.",
+        "poll_has_answers": "Somebody just answered: this poll can no longer be corrected.",
+        "poll_changed": "The poll just changed: please read it again.",
+        "poll_over": "This poll is over.",
+        "poll_invalid_choice": "Choose one of the answers offered.",
+        "poll_invalid_key": "The poll just changed: please read it again.",
+        "poll_text_missing": "Please write your answer.",
+        "poll_text_not_found": "This answer changed or is no longer there.",
+        "poll_answered_elsewhere": "Your vote can only be changed where you voted: same device, same browser.",
+        "poll_answer_failed": "Saving failed. Try again: your answer will only count once."
+      }
+    },
     "achievements": {
       "count": "{n} badge | {n} badges",
       "myProgress": "My progress",
@@ -5263,6 +5312,85 @@
           "validation_failed": "The title and the content are both required.",
           "not_found": "This news item no longer exists."
         }
+      },
+      "polls": {
+        "title": "Polls",
+        "hint": "Members answer in “What's new today?”. {n} polls can be open at a time.",
+        "create": "Create a poll",
+        "full": "{n} polls are open: close one to create another.",
+        "created": "Poll launched: members are told within the next few minutes.",
+        "openTitle": "Open polls",
+        "openEmpty": "No open poll",
+        "pastTitle": "History",
+        "endsOn": "Ends on {date} · {left}",
+        "endedOn": "Ended on {date}",
+        "facts": {
+          "anonymous": "Anonymous",
+          "named": "Not anonymous",
+          "written": "Written answer",
+          "multiple": "Several answers allowed",
+          "hidden": "Answers hidden from the members",
+          "namesHidden": "Names for the administrators only",
+          "resultDays": "Result shown for {n} day | Result shown for {n} days",
+          "resultNever": "Result not shown at the end"
+        },
+        "audience": {
+          "everyone": "Everyone",
+          "staff": "Moderators and administrators",
+          "admins": "Administrators",
+          "moderators": "Moderators"
+        },
+        "showResults": "See the results",
+        "hideResults": "Hide the results",
+        "correct": "Correct",
+        "fixed": "Somebody has already answered: this poll can no longer be corrected.",
+        "close": "Close",
+        "closeTitle": "Close this poll?",
+        "closeMessage": "“{question}”: nobody will be able to answer any more, and it cannot be reopened.",
+        "closed": "Poll closed.",
+        "deleteTitle": "Delete this poll?",
+        "deleteMessage": "“{question}”: its answers go with it. The members keep their XP.",
+        "deleted": "Poll deleted.",
+        "noAnswerYet": "Nobody has answered yet.",
+        "noAnswer": "Nobody answered.",
+        "leading": "Leading",
+        "anonymousNames": "Anonymous poll: nobody sees who answered what, administrators included.",
+        "removeText": "Delete this answer",
+        "removeTextTitle": "Delete this answer?",
+        "removeTextMessage": "Every identical answer goes with it. Their authors keep their XP.",
+        "textRemoved": "Answer deleted.",
+        "correctTitle": "Correct the poll",
+        "question": "Question",
+        "description": "Description (optional)",
+        "kind": "How do the members answer?",
+        "kindChoice": "They choose among your answers",
+        "kindWritten": "They write their answer",
+        "options": "Answers to choose from ({min} to {max})",
+        "option": "Answer {n}",
+        "removeOption": "Remove answer {n}",
+        "addOption": "Add an answer",
+        "multiple": "Several answers can be chosen",
+        "addOther": "Add “Other, please specify”, where each member writes their answer",
+        "duration": "Duration",
+        "hours": "{n} hour | {n} hours",
+        "days": "{n} day | {n} days",
+        "whoAnswers": "Who can answer",
+        "anonymous": "Anonymous: nobody sees who answered what, not even you",
+        "resultsVisible": "The members see the answers",
+        "namesVisible": "They also see who answered what",
+        "resultShown": "Result shown after the end",
+        "never": "Never",
+        "nobodyAsked": "No account matches: nobody will see this poll.",
+        "fewAsked": "Only {n} person can answer: their answer will be guessed. | Only {n} people can answer: their answers will be guessed.",
+        "toldBefore": "What the members read before they answer",
+        "noXp": "No XP: only a poll open to everyone gives some.",
+        "createHint": "The poll opens at once and the members are told within the next few minutes. It can be corrected as long as nobody has answered.",
+        "correctHint": "Its duration, its audience, whether it is anonymous and what the members see no longer change.",
+        "launch": "Launch the poll",
+        "leaveTitle": "Close without saving?",
+        "leaveMessage": "What you wrote will be lost.",
+        "leave": "Close",
+        "stay": "Continue"
       },
       "req": {
         "title": "Requests",

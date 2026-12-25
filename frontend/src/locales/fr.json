@@ -4404,6 +4404,55 @@
         "other": "Autre"
       }
     },
+    "polls": {
+      "privacy": {
+        "choice": {
+          "anonymous": "Vote anonyme : on voit combien de votes a chaque réponse, jamais qui a voté quoi. Avec peu de votants, on peut parfois deviner.",
+          "anonymousHidden": "Vote anonyme : seuls les administrateurs voient les votes, jamais qui a voté quoi. Avec peu de votants, ils peuvent parfois deviner.",
+          "named": "Vote non anonyme : ceux qui peuvent répondre et les administrateurs voient votre nom et votre réponse.",
+          "namesToAdmins": "Vote non anonyme : les administrateurs voient votre nom et votre réponse ; les autres voient les votes, sans votre nom.",
+          "hidden": "Vote non anonyme : seuls les administrateurs voient les votes, avec votre nom."
+        },
+        "written": {
+          "anonymous": "Réponse anonyme : ceux qui peuvent répondre et les administrateurs lisent les réponses, sans aucun nom.",
+          "anonymousHidden": "Réponse anonyme : seuls les administrateurs lisent les réponses, sans aucun nom.",
+          "named": "Réponse non anonyme : ceux qui peuvent répondre et les administrateurs lisent votre réponse, avec votre nom.",
+          "namesToAdmins": "Réponse non anonyme : les administrateurs lisent votre réponse avec votre nom ; les autres la lisent sans votre nom.",
+          "hidden": "Réponse non anonyme : seuls les administrateurs lisent les réponses, avec votre nom."
+        }
+      },
+      "reward": {
+        "atOnce": "{xp} XP dès votre réponse.",
+        "atEnd": "{xp} XP à la fin du sondage."
+      },
+      "count": {
+        "votes": "Aucun vote | {n} vote | {n} votes",
+        "voters": "Aucun votant | {n} votant | {n} votants",
+        "answers": "Aucune réponse | {n} réponse | {n} réponses"
+      },
+      "share": "{n} %",
+      "other": "Autre, à préciser",
+      "answersTo": "Détail : {label}",
+      "deletedAccount": "Compte supprimé",
+      "multipleShares": "Plusieurs réponses possibles : les pourcentages sont ceux des votants.",
+      "refused": {
+        "poll_not_found": "Ce sondage n'existe plus.",
+        "poll_question_missing": "Écrivez la question.",
+        "poll_invalid_options": "Il faut de 2 à 10 réponses, toutes différentes.",
+        "poll_invalid_settings": "Ces réglages ne vont pas ensemble.",
+        "poll_already_open": "La même question est déjà ouverte aux mêmes personnes.",
+        "poll_too_many_open": "Trois sondages sont déjà ouverts : closez-en un d'abord.",
+        "poll_has_answers": "Quelqu'un vient de répondre : ce sondage ne se corrige plus.",
+        "poll_changed": "Le sondage vient de changer : relisez-le.",
+        "poll_over": "Ce sondage est terminé.",
+        "poll_invalid_choice": "Choisissez une des réponses proposées.",
+        "poll_invalid_key": "Le sondage vient de changer : relisez-le.",
+        "poll_text_missing": "Écrivez votre réponse.",
+        "poll_text_not_found": "Cette réponse a changé ou n'est plus là.",
+        "poll_answered_elsewhere": "Votre vote se change seulement là où vous avez voté : même appareil, même navigateur.",
+        "poll_answer_failed": "L'enregistrement a échoué. Réessayez : votre réponse ne comptera qu'une fois."
+      }
+    },
     "achievements": {
       "count": "{n} badge | {n} badges",
       "myProgress": "Ma progression",
@@ -5263,6 +5312,85 @@
           "validation_failed": "Le titre et le contenu sont obligatoires.",
           "not_found": "Cette actualité n'existe plus."
         }
+      },
+      "polls": {
+        "title": "Sondages",
+        "hint": "Les membres répondent dans « Quoi de neuf aujourd'hui ? ». {n} sondages peuvent être ouverts à la fois.",
+        "create": "Créer un sondage",
+        "full": "{n} sondages sont ouverts : closez-en un pour en créer un autre.",
+        "created": "Sondage lancé : les membres sont prévenus dans les minutes qui suivent.",
+        "openTitle": "Sondages ouverts",
+        "openEmpty": "Aucun sondage ouvert",
+        "pastTitle": "Historique",
+        "endsOn": "Se termine le {date} · {left}",
+        "endedOn": "Terminé le {date}",
+        "facts": {
+          "anonymous": "Anonyme",
+          "named": "Non anonyme",
+          "written": "Réponse à écrire",
+          "multiple": "Plusieurs réponses possibles",
+          "hidden": "Réponses cachées aux membres",
+          "namesHidden": "Noms réservés aux administrateurs",
+          "resultDays": "Résultat montré {n} jour | Résultat montré {n} jours",
+          "resultNever": "Résultat non montré à la fin"
+        },
+        "audience": {
+          "everyone": "Tout le monde",
+          "staff": "Modérateurs et administrateurs",
+          "admins": "Administrateurs",
+          "moderators": "Modérateurs"
+        },
+        "showResults": "Voir les résultats",
+        "hideResults": "Masquer les résultats",
+        "correct": "Corriger",
+        "fixed": "Quelqu'un a déjà répondu : ce sondage ne se corrige plus.",
+        "close": "Clore",
+        "closeTitle": "Clore ce sondage ?",
+        "closeMessage": "« {question} » : plus personne ne pourra répondre, et il ne se rouvre pas.",
+        "closed": "Sondage clos.",
+        "deleteTitle": "Supprimer ce sondage ?",
+        "deleteMessage": "« {question} » : les réponses disparaissent avec lui. Les membres gardent leurs XP.",
+        "deleted": "Sondage supprimé.",
+        "noAnswerYet": "Personne n'a encore répondu.",
+        "noAnswer": "Personne n'a répondu.",
+        "leading": "En tête",
+        "anonymousNames": "Sondage anonyme : personne ne voit qui a répondu quoi, administrateurs compris.",
+        "removeText": "Supprimer cette réponse",
+        "removeTextTitle": "Supprimer cette réponse ?",
+        "removeTextMessage": "Toutes les réponses identiques partent avec elle. Leurs auteurs gardent leurs XP.",
+        "textRemoved": "Réponse supprimée.",
+        "correctTitle": "Corriger le sondage",
+        "question": "Question",
+        "description": "Description (optionnelle)",
+        "kind": "Comment répondent les membres ?",
+        "kindChoice": "Ils choisissent parmi vos réponses",
+        "kindWritten": "Ils écrivent leur réponse",
+        "options": "Réponses proposées ({min} à {max})",
+        "option": "Réponse {n}",
+        "removeOption": "Retirer la réponse {n}",
+        "addOption": "Ajouter une réponse",
+        "multiple": "On peut choisir plusieurs réponses",
+        "addOther": "Ajouter « Autre, à préciser », où chacun écrit sa réponse",
+        "duration": "Durée",
+        "hours": "{n} heure | {n} heures",
+        "days": "{n} jour | {n} jours",
+        "whoAnswers": "Qui peut répondre",
+        "anonymous": "Anonyme : personne ne voit qui a répondu quoi, pas même vous",
+        "resultsVisible": "Les membres voient les réponses",
+        "namesVisible": "Ils voient aussi qui a répondu quoi",
+        "resultShown": "Résultat montré après la fin",
+        "never": "Jamais",
+        "nobodyAsked": "Aucun compte ne correspond : personne ne verra ce sondage.",
+        "fewAsked": "{n} personne seulement peut répondre : on devinera sa réponse. | {n} personnes seulement peuvent répondre : on devinera leurs réponses.",
+        "toldBefore": "Ce que les membres lisent avant de répondre",
+        "noXp": "Sans XP : seul un sondage ouvert à tout le monde en rapporte.",
+        "createHint": "Le sondage s'ouvre tout de suite et les membres sont prévenus dans les minutes qui suivent. Il se corrige tant que personne n'a répondu.",
+        "correctHint": "La durée, le public, l'anonymat et ce que les membres voient ne changent plus.",
+        "launch": "Lancer le sondage",
+        "leaveTitle": "Fermer sans enregistrer ?",
+        "leaveMessage": "Ce que vous avez écrit sera perdu.",
+        "leave": "Fermer",
+        "stay": "Continuer"
       },
       "req": {
         "title": "Demandes",
