@@ -227,7 +227,7 @@ async def grant_daily_login_xp(
     db: AsyncSession, user_id: int
 ) -> dict | None:
     """The XP of the first visit of a day of the instance. Asked for at every one: the others
-    stop at one read. Of two first visits at once, the lock on the profile lets one through."""
+    only read. Of two first visits at once, the lock on the profile lets one through."""
     now = datetime.now(UTC)
     here = now.astimezone(await get_instance_zone(db))
     if await _visit_paid(db, user_id, here) or not await account_earns(db, user_id):
