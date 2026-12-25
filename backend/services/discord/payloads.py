@@ -12,8 +12,11 @@ from ._render import (
 )
 from ._images import _get_image_url
 
-# Link label injected into the ``<tmdb>`` template variable, per webhook language.
-_TMDB_LINK_LABEL = {"fr": "Fiche TMDB", "en": "TMDB page"}
+# The words the template variables hold, per webhook language.
+_LABELS = {
+    "fr": {"tmdb": "Fiche TMDB", "season": "Saison", "episode": "Épisode"},
+    "en": {"tmdb": "TMDB page", "season": "Season", "episode": "Episode"},
+}
 
 
 async def _resolve_system_lang(db) -> str:
@@ -91,7 +94,8 @@ async def build_discord_payload(
     templates   = wh_config.get("templates", {}) or {}
     settings    = wh_config.get("settings",  {}) or {}
     lang        = wh_config.get("lang") or await _resolve_system_lang(db)
-    label_tmdb  = _TMDB_LINK_LABEL.get(lang, _TMDB_LINK_LABEL["en"])
+    labels      = _LABELS.get(lang, _LABELS["en"])
+    label_tmdb  = labels["tmdb"]
 
     item_type = item.get("Type", "")
 
@@ -167,8 +171,8 @@ async def build_discord_payload(
         vars_dict = {
             "titre_serie":   title_linked,
             "titre_episode": name,
-            "saison":        f"Saison {s_num}" if s_num else "",
-            "episode":       f"Épisode {e_num}" if e_num else "",
+            "saison":        f"{labels['season']} {s_num}" if s_num else "",
+            "episode":       f"{labels['episode']} {e_num}" if e_num else "",
             "code":          code,
             "annee":         year,
             "synopsis":      overview,
@@ -191,16 +195,11 @@ async def build_discord_payload(
         # series-level synopsis — surface whatever we have.
         vars_dict = {
             "titre_serie": title_linked,
-            "saison":      f"Saison {s_num}" if s_num else "",
+            "saison":      f"{labels['season']} {s_num}" if s_num else "",
             "nb_episodes": str(nb_ep) if nb_ep else "",
             "annee":       year,
             "synopsis":    overview,
             "tmdb":        tmdb_lnk,
-            # EN aliases
-            "series_title": title_linked,
-            "season":       f"Season {s_num}" if s_num else "",
-            "episodes":     str(nb_ep) if nb_ep else "",
-            "overview":     overview,
         }
 
     elif item_type == "Season":
@@ -214,7 +213,7 @@ async def build_discord_payload(
         vars_dict = {
             "titre_serie": title_linked,
             "num_saison":  str(s_num) if s_num else "",
-            "saison":      f"Saison {s_num}" if s_num else "",
+            "saison":      f"{labels['season']} {s_num}" if s_num else "",
             "nb_episodes": str(nb_ep) if nb_ep else "",
             "annee":       year,
             "synopsis":    overview,

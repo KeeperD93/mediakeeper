@@ -68,6 +68,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
+- Discord — une annonce en anglais dit « Season 3 », plus « Saison 3 ».
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.
 - Gestionnaire — un élément en cours de déplacement ne peut plus être renommé, remplacé ni supprimé.
