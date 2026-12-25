@@ -496,6 +496,7 @@
     "ruleSpecial": "At least one special character (!{'@'}#$...)"
   },
   "dashboard": {
+    "diskFree": "{size} free",
     "title": "Dashboard",
     "subtitle": "Overview of your infrastructure",
     "totalPlays": "Total plays",
@@ -628,6 +629,7 @@
     }
   },
   "stats": {
+    "playsCount": "{n} play | {n} plays",
     "title": "Statistics",
     "general": "General",
     "users": "Users",

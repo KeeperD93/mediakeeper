@@ -496,6 +496,7 @@
     "ruleSpecial": "Au moins un caractère spécial (!{'@'}#$...)"
   },
   "dashboard": {
+    "diskFree": "{size} libres",
     "title": "Tableau de bord",
     "subtitle": "Vue d'ensemble de votre infrastructure",
     "totalPlays": "Total lectures",
@@ -628,6 +629,7 @@
     }
   },
   "stats": {
+    "playsCount": "{n} lecture | {n} lectures",
     "title": "Statistiques",
     "general": "Général",
     "users": "Utilisateurs",

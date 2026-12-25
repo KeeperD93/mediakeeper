@@ -7,7 +7,6 @@ from ._config import (
     EMBY_LOG,
     LOG_DIR,
     MEDIAKEEPER_LOG,
-    _format_size,
     ensure_log_dir,
     logger,
 )
@@ -40,7 +39,6 @@ def get_log_files() -> list[dict]:
             files.append({
                 "filename": f.name,
                 "size": stat.st_size,
-                "size_label": _format_size(stat.st_size),
                 "modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                 "modified_label": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%d/%m/%Y %H:%M"),
             })
@@ -77,7 +75,6 @@ def read_log_file(filename: str, lines: int = 200) -> dict:
             "lines": result_lines,
             "total_lines": total,
             "size": stat.st_size,
-            "size_label": _format_size(stat.st_size),
             "modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
         }
     except Exception:

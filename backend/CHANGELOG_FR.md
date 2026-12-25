@@ -83,6 +83,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — un onglet peut porter un nom dans tous les alphabets.
 - Gestionnaire — titres et dossiers de saison dans la langue de l'interface, tant qu'aucune n'est choisie.
+- Administration en anglais — tailles, espace libre et nombre de lectures ne restent plus en français.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.

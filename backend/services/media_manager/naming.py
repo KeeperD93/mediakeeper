@@ -2,15 +2,6 @@
 import re
 
 
-def format_size(size_bytes: int) -> str:
-    """Format the size into readable units."""
-    if size_bytes >= 1_073_741_824:
-        return f"{size_bytes / 1_073_741_824:.1f} Go"
-    elif size_bytes >= 1_048_576:
-        return f"{size_bytes / 1_048_576:.1f} Mo"
-    return f"{size_bytes / 1_024:.0f} Ko"
-
-
 def sanitize_filename(name: str) -> str:
     """Linear-time rewrite of the previous polynomial-degree regexes
     (CodeQL py/polynomial-redos #146). ``\\s*X\\s*`` greedy on input

@@ -54,6 +54,7 @@
 
 <script setup>
 import { Trash2 } from 'lucide-vue-next'
+import { formatBytes } from '@/utils/bytes'
 import { localizedNumber } from '@/utils/localizedNumber'
 
 const props = defineProps({
@@ -65,21 +66,6 @@ const props = defineProps({
 function formatInt(n) {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—'
   return localizedNumber(n)
-}
-
-// 1 KiB granularity is enough for the admin readout — the cache
-// holds ~256 small entries at the most, so any value beyond MiB
-// means something is off and is worth surfacing in full.
-function formatBytes(bytes) {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let n = bytes
-  let i = 0
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024
-    i += 1
-  }
-  return `${n.toFixed(n >= 100 ? 0 : n >= 10 ? 1 : 2)} ${units[i]}`
 }
 
 function onClear(cache) {

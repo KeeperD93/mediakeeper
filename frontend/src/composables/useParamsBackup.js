@@ -10,7 +10,8 @@ import {
 } from '@/constants/backup'
 import { useI18n } from 'vue-i18n'
 import { useConfirm } from '@/composables/useConfirm'
-import { formatBackupDate, formatSize } from '@/utils/backupFormat'
+import { formatBackupDate } from '@/utils/backupFormat'
+import { formatBytes } from '@/utils/bytes'
 
 const backupInfo = ref(null)
 const backupLoading = ref(false)
@@ -282,7 +283,7 @@ export function useParamsBackup() {
     retentionCount,
     selectedComponents,
     COMPONENT_LABELS,
-    formatSize,
+    formatSize: formatBytes,
     formatBackupDate,
     ensureLoaded,
     loadBackupInfo,

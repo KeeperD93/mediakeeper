@@ -100,6 +100,7 @@ import { ref, computed, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useHealthCheckPoster } from '@/composables/useHealthCheckPoster'
+import { formatBytes } from '@/utils/bytes'
 import { ChevronDown, X } from 'lucide-vue-next'
 
 const props = defineProps({ item: { type: Object, default: null } })
@@ -124,6 +125,8 @@ useFocusTrap({
 })
 
 function tagText(iss) {
+  // Bytes, but for a scan made before: a size already written.
+  if (iss.type === 'large_file' && /^\d+$/.test(iss.detail)) return formatBytes(Number(iss.detail))
   return iss.detail || t('healthCheck.issues.' + iss.type)
 }
 function tagTooltip(iss) {

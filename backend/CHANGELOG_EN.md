@@ -83,6 +83,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — a tab can be named in any alphabet.
 - Media Manager — titles and season folders in the language of the interface, until one is chosen.
+- Administration in English — sizes, free space and play counts are no longer left in French.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.

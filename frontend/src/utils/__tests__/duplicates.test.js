@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   bestSource,
   doubKey,
-  formatBytes,
   formatDuration,
   getDeleteTargets,
   getRuleDeletions,
@@ -49,14 +48,6 @@ describe('scoreColor', () => {
   })
 })
 
-describe('formatBytes', () => {
-  it('formats falsy, megabyte and gigabyte ranges', () => {
-    expect(formatBytes(0)).toBe('0 Mo')
-    expect(formatBytes(524288000)).toBe('500 Mo')
-    expect(formatBytes(2e9)).toBe('1.9 Go')
-  })
-})
-
 describe('doubKey', () => {
   it('combines id and source count', () => {
     expect(doubKey({ id: 'm1', sources: [1, 2] })).toBe('m1_2')
@@ -67,10 +58,10 @@ describe('doubKey', () => {
 
 describe('reclaimableFor', () => {
   it('sums the non-best sources', () => {
-    expect(reclaimableFor({ sources: [hi, lo] })).toBe('3.7 Go') // 4e9 wasted
+    expect(reclaimableFor({ sources: [hi, lo] })).toBe('3.7 GB') // 4e9 wasted
   })
   it('returns zero for a single source', () => {
-    expect(reclaimableFor({ sources: [hi] })).toBe('0 Mo')
+    expect(reclaimableFor({ sources: [hi] })).toBe('0 MB')
   })
 })
 
@@ -106,7 +97,7 @@ describe('getRuleDeletions', () => {
     expect(deletions([big, double, small])).toEqual([['/2', ['/1']]])
     expect(deletions([big, double])).toEqual([])
     // The space to win back follows the same line.
-    expect(reclaimableFor({ sources: [big, double] })).toBe('0 Mo')
+    expect(reclaimableFor({ sources: [big, double] })).toBe('0 MB')
   })
 
   it('leaves a file that another title also lists', () => {

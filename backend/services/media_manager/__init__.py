@@ -29,7 +29,6 @@ from .naming import (
     build_episode_name,
     build_movie_name,
     build_series_folder_name,
-    format_size,
     sanitize_filename,
 )
 from .release_tags import DEFAULT_TAGS as DEFAULT_RELEASE_TAGS
@@ -52,7 +51,6 @@ __all__ = [
     "create_folders_batch",
     "delete_file",
     "DEFAULT_RELEASE_TAGS",
-    "format_size",
     "get_categories",
     "get_release_tags",
     "list_files",
