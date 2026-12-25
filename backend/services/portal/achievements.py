@@ -19,6 +19,7 @@ import time
 from collections.abc import Collection, Mapping
 from dataclasses import replace
 from datetime import datetime
+from math import inf
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,6 +99,33 @@ def _answer(key: str, player: Player) -> Progress | None:
         return None
 
 
+async def _at_its_turn(
+    db: AsyncSession, user_id: int, key: str, player: Player, ua_map: Mapping[str, UserAchievement],
+) -> Player:
+    """The player as the rule reads them: with what this check has just given, when it asks for it."""
+    if not RULES[key].at_its_turn:
+        return player
+    player = replace(player, held=_held(ua_map))
+    if Need.PROFILE not in RULES[key].needs:
+        return player
+    return replace(player, level=await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id)))
+
+
+async def _write_progress(
+    db: AsyncSession, user_id: int, on_the_way: list[tuple[str, int, int]], ua_map: dict[str, UserAchievement],
+) -> None:
+    """How far each trophy still to earn is: its id, its progress and its threshold.
+
+    An unlock commits at once. These are written together, so in the order everybody takes these rows
+    (``notify_unlocks``), the new ones last as they hold the account; and committed, for the bell to
+    take its own in that order holding none.
+    """
+    on_the_way.sort(key=lambda moved: ua_map[moved[0]].id if moved[0] in ua_map else inf)
+    for trophy_id, value, threshold in on_the_way:
+        await update_progress(db, user_id, trophy_id, new_value=value, threshold=threshold, ua_map=ua_map)
+    await db.commit()
+
+
 async def check_all_achievements(
     db: AsyncSession,
     user_id: int,
@@ -130,25 +158,22 @@ async def check_all_achievements(
     player = replace(player, held=held, required=required)
 
     answered = []
+    on_the_way: list[tuple[str, int, int]] = []
     for key, tiers in to_earn.items():
-        if RULES[key].at_its_turn:
-            player_now = replace(player, held=_held(ua_map))
-            if Need.PROFILE in RULES[key].needs:
-                level = await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id))
-                player_now = replace(player_now, level=level)
-            progress = _answer(key, player_now)
-        else:
-            progress = _answer(key, player)
+        progress = _answer(key, await _at_its_turn(db, user_id, key, player, ua_map))
         if progress is None:
             continue
         answered.append(key)
         for trophy in tiers:
             threshold = threshold_of(trophy, thresholds)
-            unlock = await update_progress(
+            if not progress.met(threshold):
+                on_the_way.append((trophy.id, progress.toward(threshold), threshold))
+            elif unlock := await update_progress(
                 db, user_id, trophy.id, new_value=progress.toward(threshold), threshold=threshold, ua_map=ua_map,
-            )
-            if unlock:
+            ):
                 unlocks.append(unlock)
+
+    await _write_progress(db, user_id, on_the_way, ua_map)
 
     # Told about once every rule has answered: a trophy given by one can be the threshold
     # of a trophy of the next, and both belong on the bell. Read from the rows, so a run

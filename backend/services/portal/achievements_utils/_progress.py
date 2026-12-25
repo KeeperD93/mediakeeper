@@ -35,11 +35,9 @@ async def update_progress(
     if not achievement:
         return None
 
-    ua = ua_map.get(achievement_id) if ua_map is not None else None
-    if ua is None and ua_map is None:
-        ua = await _get_user_achievement_row(db, user_id, achievement_id)
-
-    if not ua:
+    ua = ua_map.get(achievement_id) if ua_map is not None else await _get_user_achievement_row(db, user_id, achievement_id)
+    is_new = ua is None
+    if ua is None:
         ua = await _insert_user_achievement(db, user_id, achievement_id)
         if ua_map is not None:
             ua_map[achievement_id] = ua
@@ -53,6 +51,10 @@ async def update_progress(
         values["progress"] = progress
     if progress >= (achievement.threshold if threshold is None else threshold):
         values |= {"unlocked": True, "unlocked_at": datetime.now(timezone.utc)}
+        if is_new:
+            # A new row holds the account until it is committed, and the XP takes the profile: a
+            # deletion takes them the other way round.
+            await db.commit()
 
     if values and await _write_if_still_locked(db, ua, values) and ua.unlocked:
         logger.info("[ACHIEVEMENT] user_id=%s unlocked '%s'", user_id, achievement_id)

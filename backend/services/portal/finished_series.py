@@ -2,11 +2,12 @@
 once it is finished."""
 from collections.abc import Collection
 
-from sqlalchemy import delete, tuple_
+from sqlalchemy import delete, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import insert_into
 from models.portal.finished_series import FinishedSeries
+from models.user import User
 from services.portal.trophy_rules import FINISHED, Known, Player, still_finished
 
 _KEY = ("user_id", "series_key", "season_number")
@@ -23,6 +24,8 @@ async def keep_finished(db: AsyncSession, user_id: int, player: Player, rules: C
     new = {key: one for key, one in today.items() if key not in kept or not one.plays <= kept[key].plays}
     if not new:
         return
+    # A new row holds the account: held first, as the deletion of the account takes it before these rows.
+    await db.execute(select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True))
     # Of the same episodes, under a name or a number it bears no more.
     known = Known(new.values())
     former = sorted(key for key, one in kept.items() if key not in today and known.holds_the_episodes_of(one))
