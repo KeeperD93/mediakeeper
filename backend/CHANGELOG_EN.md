@@ -92,6 +92,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a download out of step shows its warning and correction again.
 - Subtitles — automatic download: a Dutch, Czech, Romanian or Greek subtitle already there is no longer fetched.
 - Subtitles — the history filters by every language it holds.
+- Subtitles — the grid of a series of more than 500 episodes shows them all.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - Scheduler — a task can no longer stop halfway without saying so.
 - Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.

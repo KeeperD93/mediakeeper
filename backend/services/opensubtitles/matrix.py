@@ -1,6 +1,8 @@
-"""Matrice season × episode et counts availables OpenSubtitles."""
+"""The subtitles of a series, season by season, and how many OpenSubtitles has for a title."""
 import time as _time
+from collections.abc import Mapping
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_external_client, get_internal_client
@@ -12,6 +14,32 @@ from ._lang import _normalize_lang, short_lang
 # Cache memory for les counts (1h TTL)
 _os_count_cache: dict[str, tuple[int, float]] = {}
 _OS_COUNT_TTL = 3600
+
+_EPISODES_A_PAGE = 500
+
+
+async def _episodes_of(client: httpx.AsyncClient, url: str, headers: Mapping[str, str], series_id: str) -> list[dict] | None:
+    """All of them, page after page: the longest series have thousands. ``None`` when a page does not come."""
+    episodes: list[dict] = []
+    while True:
+        res = await client.get(f"{url}/Items", params={
+            "ParentId": series_id,
+            "IncludeItemTypes": "Episode",
+            "Recursive": "true",
+            "Fields": "MediaSources,MediaStreams,ParentIndexNumber,IndexNumber",
+            "SortBy": "ParentIndexNumber,IndexNumber",
+            "SortOrder": "Ascending",
+            "StartIndex": str(len(episodes)),
+            "Limit": str(_EPISODES_A_PAGE),
+            "EnableTotalRecordCount": "true",
+        }, headers=headers, timeout=30.0)
+        if res.status_code != 200:
+            return None
+        answer = res.json()
+        page = answer.get("Items") or []
+        episodes += page
+        if not page or len(episodes) >= (answer.get("TotalRecordCount") or 0):
+            return episodes
 
 
 async def get_series_matrix(
@@ -42,25 +70,15 @@ async def get_series_matrix(
         )
         series_name = series_res.json().get("Name", "") if series_res.status_code == 200 else ""
 
-        res = await client.get(f"{url}/Items", params={
-            "ParentId": series_id,
-            "IncludeItemTypes": "Episode",
-            "Recursive": "true",
-            "Fields": "MediaSources,MediaStreams,ParentIndexNumber,IndexNumber",
-            "SortBy": "ParentIndexNumber,IndexNumber",
-            "SortOrder": "Ascending",
-            "Limit": "500",
-        }, headers=headers, timeout=30.0)
-
-        if res.status_code != 200:
+        episodes = await _episodes_of(client, url, headers, series_id)
+        if episodes is None:
             return {"series_name": series_name, "seasons": {}, "languages": languages, "total_episodes": 0, "coverage": {}}
 
-        data = res.json()
         seasons = {}
         total_episodes = 0
         lang_counts = {lang: 0 for lang in languages}
 
-        for ep in data.get("Items", []):
+        for ep in episodes:
             s_num = ep.get("ParentIndexNumber") or 0
             e_num = ep.get("IndexNumber") or 0
             if s_num == 0 or e_num == 0:
