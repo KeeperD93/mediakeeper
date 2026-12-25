@@ -14,6 +14,7 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import get_instance_zone
+from services.portal.achievements_profile import _rarity_label
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.media_title_localize import localize_titles
 from services.portal.personal_utils import _playback_user_filter
@@ -141,7 +142,9 @@ async def _trophies(db: AsyncSession, user_id: int, start: datetime, end: dateti
     return {
         "count": len(won),
         "hardest": [
-            {"id": trophy.id, "name_key": trophy.name_key, "icon": trophy.icon, "tier": trophy.tier} for trophy in named
+            {
+                "id": trophy.id, "name_key": trophy.name_key, "icon": trophy.icon, "rarity": _rarity_label(trophy.tier),
+            } for trophy in named
         ],
     }
 

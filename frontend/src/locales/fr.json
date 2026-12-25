@@ -2998,7 +2998,7 @@
       "search": "Recherche",
       "calendar": "Calendrier",
       "parties": "Soirées ciné",
-      "wrapped": "Wrapped"
+      "wrapped": "Rétrospective"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 message non lu | Chat, {n} messages non lus",
@@ -5568,17 +5568,28 @@
       "totalUsers": "utilisateurs"
     },
     "wrapped": {
-      "yourYear": "Votre année cinéma",
-      "tapToContinue": "Tapez pour continuer",
-      "moviesWatched": "Films regardés",
-      "favoriteGenre": "Genre préféré",
-      "totalTime": "Temps total",
-      "hours": "heures",
-      "topMovie": "Film le plus vu",
-      "level": "Votre niveau",
-      "badgesUnlocked": "badges débloqués",
-      "thanks": "Merci pour cette année !",
-      "backToProfile": "Retour au profil"
+      "title": "Rétrospective",
+      "subtitle": "Votre année {year} en chiffres",
+      "years": "Choisir une année",
+      "inProgress": "En cours",
+      "inProgressHint": "L’année n’est pas finie : ces chiffres vont encore bouger.",
+      "movies": "film vu | films vus",
+      "episodes": "épisode vu | épisodes vus",
+      "busiestMonth": "Mois le plus actif",
+      "plays": "{n} lecture | {n} lectures",
+      "trophies": "trophée gagné | trophées gagnés",
+      "levels": "niveau gagné | niveaux gagnés",
+      "levelReached": "Niveau {level} atteint",
+      "topMovies": "Vos films préférés",
+      "topSeries": "Vos séries préférées",
+      "topGenres": "Vos genres préférés",
+      "topTrophies": "Vos plus beaux trophées",
+      "nothingYet": "Rien à raconter pour l’instant : regardez un film ou un épisode, et votre année commencera ici.",
+      "nothingThatYear": "Rien à raconter pour cette année-là.",
+      "otherYears": "Voir mes autres années",
+      "loadFailed": "Votre rétrospective n’a pas pu être chargée.",
+      "backToProfile": "Retour à mon profil",
+      "fromProfile": "Votre année en chiffres"
     },
     "type": {
       "tv": "Série",

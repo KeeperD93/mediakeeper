@@ -2998,7 +2998,7 @@
       "search": "Search",
       "calendar": "Calendar",
       "parties": "Watch parties",
-      "wrapped": "Wrapped"
+      "wrapped": "Year in review"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 unread message | Chat, {n} unread messages",
@@ -5568,17 +5568,28 @@
       "totalUsers": "users"
     },
     "wrapped": {
-      "yourYear": "Your cinema year",
-      "tapToContinue": "Tap to continue",
-      "moviesWatched": "Movies watched",
-      "favoriteGenre": "Favorite genre",
-      "totalTime": "Total time",
-      "hours": "hours",
-      "topMovie": "Most watched movie",
-      "level": "Your level",
-      "badgesUnlocked": "badges unlocked",
-      "thanks": "Thanks for this year!",
-      "backToProfile": "Back to profile"
+      "title": "Year in review",
+      "subtitle": "Your {year} in figures",
+      "years": "Choose a year",
+      "inProgress": "In progress",
+      "inProgressHint": "The year is not over: these figures will still change.",
+      "movies": "movie watched | movies watched",
+      "episodes": "episode watched | episodes watched",
+      "busiestMonth": "Busiest month",
+      "plays": "{n} play | {n} plays",
+      "trophies": "trophy won | trophies won",
+      "levels": "level gained | levels gained",
+      "levelReached": "Level {level} reached",
+      "topMovies": "Your favorite movies",
+      "topSeries": "Your favorite series",
+      "topGenres": "Your favorite genres",
+      "topTrophies": "Your finest trophies",
+      "nothingYet": "Nothing to look back on yet: watch a movie or an episode, and your year starts here.",
+      "nothingThatYear": "There is nothing to look back on for that year.",
+      "otherYears": "See my other years",
+      "loadFailed": "Your year in review could not be loaded.",
+      "backToProfile": "Back to my profile",
+      "fromProfile": "Your year in figures"
     },
     "type": {
       "tv": "TV show",

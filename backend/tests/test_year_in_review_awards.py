@@ -61,7 +61,9 @@ async def test_the_trophies_of_a_year_are_those_won_on_its_days(db_session, alic
 
     assert before["trophies"]["count"] == 1
     assert [trophy["id"] for trophy in after["trophies"]["hardest"]] == ["movie_buff_5", "movie_buff_2"]
-    assert after["trophies"]["hardest"][0].keys() == {"id", "name_key", "icon", "tier"}
+    assert after["trophies"]["hardest"][0] == {
+        "id": "movie_buff_5", "name_key": "portal.achievements.movieBuff", "icon": "Film", "rarity": "legendary",
+    }
     # As many as the ranking counts, the undated one of no year.
     ever = await trophies_by_user_since(db_session, [alice[0].id], None)
     assert before["trophies"]["count"] + after["trophies"]["count"] == ever[alice[0].id] - 1
