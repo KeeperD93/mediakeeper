@@ -16,6 +16,9 @@ WATCH_ITEM_TYPES = frozenset({"Movie", "Episode"})
 # Sittings older than this no longer add up to the same viewing.
 COMPLETION_WINDOW = timedelta(days=30)
 
+# What ``resolution`` says of a picture of 2 100 lines or more.
+RESOLUTION_4K = "4K"
+
 # Listened to, not watched: these never fill a day of watching.
 AUDIO_ITEM_TYPES = frozenset({"Audio", "AudioBook"})
 

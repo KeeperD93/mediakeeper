@@ -35,7 +35,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — locked screen: never the title of a public movie night nor an adult title.
 - Notifications — coming one after the other, they reach your phone as one.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
-- Personal data — the export includes your notification choices and your followed series.
+- Personal data — the export includes your notification choices, your followed series and those you finished.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Series page — "Follow": told once when several episodes land together.
@@ -71,6 +71,7 @@ This section intentionally has no date so it is not shown to users.
 - "Completionist" trophy — every season of a series, watched to the end, two weeks after its last episode.
 - "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
 - "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
+- "Completionist" and "Season Binge" trophies — what you finished counts for good, even removed or followed by one more season.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.
@@ -167,6 +168,7 @@ This section intentionally has no date so it is not shown to users.
 - "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
+- Trophies — 100 % no longer asks for what the library has none of, such as series; those you have still count.
 - Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.

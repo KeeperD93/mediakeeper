@@ -154,6 +154,16 @@ def classic(player: Player) -> Progress:
   off. The trophy is then neither given nor taken, and the progress shown
   stays. Two titles are one work when `_works.py` says so, and a play proves
   one when `_proofs.py` does: nowhere else.
+- A series finished, or a season within a day, counts for good: the check that
+  counts one keeps it (`finished_series.py`), by the plays that prove it. It
+  still counts once the library lets go of it or gets one more season, under
+  another name, TMDB id or season number, but no longer once one of these plays
+  is erased or left out. Locking or resetting its trophy forgets it.
+- A series that ended and left the library before any check counted it is
+  told from the episodes TMDB lists (`emby_index/_outlines.py`), when its TMDB
+  id is known: all of them watched, and none beyond them played by anybody or
+  last held by a library, which would then number them otherwise. The full scan
+  of the media server asks TMDB, with the questions the titles leave it.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.
@@ -191,6 +201,13 @@ without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
 else beside: the Masters, the Ultimate Collector and the percentage read that
 one list, and would otherwise ask for what cannot be earned there. Out of reach
 anywhere, or nearly, a trophy goes in `NEVER_REQUIRED`.
+
+A trophy that takes something an installation can have nothing of, like a
+series or TMDB, goes in `NEEDS_SOME_OF`. `trophies_lacking.py` notes once an
+hour what there is none of, and in doubt leaves its last word: a title counts
+as there after two weeks, and as gone once the readings of a week missed it.
+Until it ever says so, everything is asked for. Whoever holds such a trophy
+keeps it in their list. Then come the tiers of Collector above what is left.
 
 ### 2.4 Wire the trigger
 
@@ -357,8 +374,8 @@ The meta-test covers:
 - every secret has its `SECRET_THEMES` entry;
 - every meta targets a non-empty category;
 - every `name_key` / `description_key` has FR + EN translations;
-- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE` and `PLACEHOLDER_IDS` only
-  reference existing `id`s.
+- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE`, `NEEDS_SOME_OF` and
+  `PLACEHOLDER_IDS` only reference existing `id`s.
 
 If the suite passes and boot does not complain, the catalogue is
 consistent.

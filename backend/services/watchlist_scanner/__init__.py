@@ -19,7 +19,7 @@ from ._state import (
     get_scan_status,
     invalidate_calendar_cache,
 )
-from ._tmdb import _h
+from ._tmdb import TmdbSilent, _h, ask_tmdb
 from .calendar import get_calendar, refresh_calendar_month
 from .scan import full_scan, incremental_scan, run_background_scan
 
@@ -35,9 +35,11 @@ def __getattr__(name):
 
 __all__ = [
     "EmbyUnavailable",
+    "TmdbSilent",
     "_get_all_emby_series",
     "_get_emby_episodes",
     "_h",
+    "ask_tmdb",
     "engine_ref",
     "ensure_cache_loaded",
     "full_scan",

@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.achievements import LACKING_KEY
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from constants.notifications import ANNOUNCEMENT_MARKS
 from constants.portal_content import HELP_STARTERS_GIVEN_SETTING
@@ -26,7 +27,8 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # what the members were told, would announce it all again; an old retention would delete
 # what today's one keeps.
 # The pause days and the last sign of life go with the watch history, which stays, and
-# the starter articles given go with the help articles, which stay too.
+# the starter articles given go with the help articles, which stay too. What the trophies
+# lack is read of the libraries there are now.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -38,6 +40,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "subtitle_auto.last_check",
     "system.last_alive_at",
     HELP_STARTERS_GIVEN_SETTING,
+    LACKING_KEY,
     *ANNOUNCEMENT_MARKS,
 })
 

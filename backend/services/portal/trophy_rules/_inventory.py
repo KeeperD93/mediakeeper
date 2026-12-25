@@ -1,5 +1,6 @@
 """Reads what the libraries hold of the series one player watched, and the libraries they may have seen whole."""
-from collections.abc import Collection, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -12,10 +13,13 @@ from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.finished_series import FinishedSeries
+from models.portal.series_outline import SeriesOutline
 from services.portal.exclusions import title_filters
 from services.title_evidence import plain
 from services.watchlist_scanner import get_scan_results
 
+from ._finished import Kept
 from ._play import EPISODE, plain_name
 from ._player import Player
 from ._works import SETTLING, Inventory, Library
@@ -33,9 +37,8 @@ _ONE_IN = 101
 _SCAN_STANDS_FOR = timedelta(days=2)
 
 
-async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict], *, whole_libraries: bool) -> Player:
-    """What the admin left out of the statistics is not asked for: its plays are not counted either."""
-    libraries = [
+async def load_libraries(db: AsyncSession) -> list[Library]:
+    return [
         Library(row.lib_id, row.collection_type, to_utc(row.listed_at), row.complete_readings, row.quiet_readings)
         for row in await db.execute(select(
             LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.listed_at,
@@ -43,8 +46,16 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
         ))
         if row.collection_type in LISTED_COLLECTION_TYPES
     ]
+
+
+async def with_inventory(
+    db: AsyncSession, user_id: int, player: Player, excluded: list[dict], *, whole_libraries: bool,
+) -> Player:
+    """What the admin left out of the statistics is not asked for: its plays are not counted either."""
+    libraries = await load_libraries(db)
     kept = title_filters(LibraryTitle.name, excluded)
-    titles = await _series_watched(db, player, kept)
+    watched = _numbers_watched(player)
+    titles = await _series_watched(db, player, watched, kept)
     player = replace(player, inventory=Inventory(
         libraries=libraries,
         titles=titles,
@@ -53,9 +64,52 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
         )))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
         awaited=await _awaited(db, [title for title in titles if title.tmdb_id], player.now),
+        outlines=await _outlines(db, watched, titles),
+        kept=await _kept(db, user_id),
     ))
     judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
     return await _with_libraries(db, player, judged, kept) if judged else player
+
+
+def _numbers_watched(player: Player) -> dict[int, set[str]]:
+    """The series they finished an episode of, by the TMDB number the title index gives or gave them: every
+    name and id these were played under."""
+    watched = defaultdict(set)
+    for play in player.finished:
+        if number := player.series_number(play):
+            watched[number].update(clue for clue in (play.series_id, plain_name(play.series_name)) if clue)
+    return watched
+
+
+async def _outlines(
+    db: AsyncSession, watched: Mapping[int, set[str]], titles: Sequence[Row],
+) -> dict[int, dict[int, list[int] | None]]:
+    """Of those no title may be of: without a number, one that bears the name or the id of a series can be."""
+    held = {title.tmdb_id for title in titles}
+    unnumbered = {clue for title in titles if not title.tmdb_id for clue in (title.series_id, title.series_key)}
+    gone = [number for number, clues in watched.items() if number not in held and clues.isdisjoint(unnumbered)]
+    rows = await db.execute(select(SeriesOutline.tmdb_id, SeriesOutline.seasons, SeriesOutline.held).where(
+        SeriesOutline.tmdb_id.in_(gone), SeriesOutline.seasons.is_not(None),
+    ))
+    return {
+        number: {int(season): episodes for season, episodes in seasons.items()} for number, seasons, held in rows
+        if not goes_beyond(held, seasons)
+    }
+
+
+def goes_beyond(held: Mapping[str, list[int]] | None, listed: Mapping[str, list[int] | None]) -> bool:
+    """Whether a library held an episode TMDB does not list: it numbered them otherwise, or took the series for another."""
+    return any(
+        season not in listed or not set(episodes) <= set(listed[season] or episodes) for season, episodes in (held or {}).items()
+    )
+
+
+async def _kept(db: AsyncSession, user_id: int) -> list[Kept]:
+    rows = await db.execute(
+        select(FinishedSeries.series_key, FinishedSeries.season_number, FinishedSeries.plays)
+        .where(FinishedSeries.user_id == user_id).order_by(FinishedSeries.id)
+    )
+    return [Kept(key, season, frozenset(plays)) for key, season, plays in rows]
 
 
 async def _with_libraries(
@@ -79,13 +133,15 @@ async def _with_libraries(
     return replace(player, inventory=replace(player.inventory, whole=whole))
 
 
-async def _series_watched(db: AsyncSession, player: Player, kept: list[ColumnElement[bool]]) -> Sequence[Row]:
+async def _series_watched(
+    db: AsyncSession, player: Player, their_numbers: Collection[int], kept: list[ColumnElement[bool]],
+) -> Sequence[Row]:
     """Every episode of the series they finished one of, whatever name or id a library gives it: the TMDB
     number links them, and can bring a name nobody had."""
     watched = [play for play in player.finished if play.item_type == EPISODE]
     names = {plain_name(play.series_name) for play in watched} - {""}
     ids = {play.series_id for play in watched} - {None}
-    numbers: set[int] = set()
+    numbers = set(their_numbers)
     while True:
         theirs = (LibraryTitle.item_type == EPISODE, or_(
             LibraryTitle.series_key.in_(names), LibraryTitle.series_id.in_(ids), LibraryTitle.tmdb_id.in_(numbers),

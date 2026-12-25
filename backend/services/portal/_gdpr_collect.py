@@ -18,6 +18,7 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
+from models.portal.finished_series import FinishedSeries
 from models.portal.follow import SeriesFollow
 from models.portal.login_history import UserLoginHistory
 from models.portal.notification_settings import UserNotificationSettings
@@ -160,6 +161,18 @@ async def collect_full_user_data(
             "unlocked_at": iso(ua.unlocked_at),
         }
         for ua, ach in rows
+    ]
+
+    out["finished_series"] = [
+        {
+            "series": one.series_name,
+            "season": one.season_number or None,
+            "episodes_watched": len(one.plays),
+            "kept_at": iso(one.kept_at),
+        }
+        for one in await db.scalars(
+            select(FinishedSeries).where(FinishedSeries.user_id == uid).order_by(FinishedSeries.id)
+        )
     ]
 
     reminders = (await db.execute(
