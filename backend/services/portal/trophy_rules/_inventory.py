@@ -52,7 +52,7 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
             LibraryTitle.item_type == EPISODE, LibraryTitle.arrived_at <= player.now - SETTLING,
         )))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
-        awaited=await _awaited(db, {title.tmdb_id for title in titles if title.tmdb_id}, player.now),
+        awaited=await _awaited(db, [title for title in titles if title.tmdb_id], player.now),
     ))
     judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
     return await _with_libraries(db, player, judged, kept) if judged else player
@@ -106,28 +106,37 @@ async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, 
     return {item_id: (tmdb_id, plain(name) or None) for item_id, tmdb_id, name in rows}
 
 
-async def _awaited(db: AsyncSession, numbers: Collection[int], now: datetime) -> set[tuple[int, int]] | None:
+async def _awaited(db: AsyncSession, titles: Collection[Row], now: datetime) -> set[tuple[int, int]] | None:
     """From the daily scan of the series: the seasons with an episode the library lacks, to come or out for
     less than two weeks. The media server may have stopped listing one, its disk off, that is still asked for.
+    And all those of a series TMDB never told about.
 
     ``None`` without a scan of these days, which is not that nothing is to come. Either way round: made under a
     clock ahead, it would stand until that day.
     """
-    if not numbers:
+    if not titles:
         return set()
-    scan = await get_scan_results(db)
+    numbers, scan = {title.tmdb_id for title in titles}, await get_scan_results(db)
     if abs(now.timestamp() - (scan.get("told_at") or 0)) > _SCAN_STANDS_FOR.total_seconds():
         return None
-    day = (now - SETTLING).date().isoformat()
-    return {
-        (series["tmdb_id"], season.get("season"))
+    day, untold = (now - SETTLING).date().isoformat(), numbers.difference(scan.get("told", ()))
+    return {(title.tmdb_id, title.season_number) for title in titles if title.tmdb_id in untold} | {
+        (series["tmdb_id"], season)
         for series in (*scan.get("series", ()), *scan.get("away", ())) if series.get("tmdb_id") in numbers
-        for season in series.get("seasons", ())
-        for episode in season.get("episodes", ())
-        if episode.get("status") != "present" and _is_new(episode.get("air_date"), day, series.get("status"))
+        for season in _seasons_to_come(series, day)
     }
 
 
-def _is_new(air_date: str | None, day: str, series_status: str | None) -> bool:
-    """Whether an episode is to come, or came out after ``day``. One without a date may be, until its series ends."""
-    return air_date > day if air_date else (series_status or "").lower() not in TMDB_TERMINAL_STATUSES
+def _seasons_to_come(series: dict, day: str) -> set[int]:
+    """Those with an episode to come, or that came out after ``day``. One without a date may be, until its series
+    ends or goes on without it."""
+    episodes = [
+        ((season.get("season") or 0, episode.get("episode") or 0), episode)
+        for season in series.get("seasons", ()) for episode in season.get("episodes", ())
+    ]
+    out = max((place for place, episode in episodes if (episode.get("air_date") or "~") <= day), default=(0, 0))
+    ended = (series.get("status") or "").lower() in TMDB_TERMINAL_STATUSES
+    return {
+        place[0] for place, episode in episodes if episode.get("status") != "present"
+        and (episode["air_date"] > day if episode.get("air_date") else not ended and place > out)
+    }

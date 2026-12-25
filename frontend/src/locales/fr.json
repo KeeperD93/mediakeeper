@@ -1933,7 +1933,7 @@
       "portal_announcements": "Annonces du portail",
       "clear_image_cache": "Vider le cache d'images"
     },
-    "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist. Sans lui, les trophées de saison ou de série entière ne se gagnent plus.",
+    "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist. Sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.",
     "log_rotation": "Rotation des logs et collecte des logs Emby.",
     "notifications": "Vérifie et envoie les notifications programmées (Discord…).",
     "duplicates": "Détecte les fichiers en double dans la médiathèque Emby.",

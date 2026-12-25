@@ -76,8 +76,8 @@ async def _invalidate_calendar_cache(db: AsyncSession):
 
 
 def _shown(scan: dict) -> dict:
-    """Without the series the media server lists no more, that only the trophies still read."""
-    return {key: value for key, value in scan.items() if key != "away"}
+    """Without what only the trophies read: the series the media server lists no more, those TMDB told about."""
+    return {key: value for key, value in scan.items() if key not in ("away", "told")}
 
 
 @router.get("/libraries")

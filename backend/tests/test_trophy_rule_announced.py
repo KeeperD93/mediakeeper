@@ -144,6 +144,20 @@ async def test_a_scan_gone_from_the_database_says_nothing(db_session, outside):
     assert await _given(db_session) == set()
 
 
+@pytest.mark.parametrize("ids", [{"Imdb": "tt1"}, {"Tmdb": "1-test-series"}, None], ids=str)
+async def test_a_series_the_media_server_knows_by_another_id_is_asked_about_too(db_session, outside, ids):
+    """The title index found its TMDB number, that the trophies read: the scan of the series does as well."""
+    await db_session.execute(delete(WatchlistScan))
+    await db_session.commit()
+    outside.series = [{"Id": "s1", "Name": "Test Series s1", "ProviderIds": ids}]
+    await _a_night(db_session)
+    assert await _given(db_session) == set()
+
+    outside.announced = 5
+    await _a_night(db_session)
+    assert await _given(db_session) == {"completionist_1", "season_binge_1"}
+
+
 async def test_the_second_half_called_off_gives_the_season(db_session, outside):
     """What TMDB says replaces what it said."""
     outside.announced = 5

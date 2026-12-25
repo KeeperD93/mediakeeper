@@ -34,10 +34,13 @@ async def alice(db_session) -> int:
     return user.id
 
 
+TOLD = list(range(1, 1000))
+
+
 @pytest.fixture(autouse=True)
 def _nothing_to_come(monkeypatch):
-    """Says the daily scan of the series, as fresh as each question."""
-    monkeypatch.setattr(scan, "_cache", {"series": []})
+    """Says the daily scan of the series, as fresh as each question, of every one of them."""
+    monkeypatch.setattr(scan, "_cache", {"series": [], "told": TOLD})
     monkeypatch.setattr(scan, "_written_at", None)
 
 
@@ -120,9 +123,9 @@ async def test_a_season_with_an_episode_to_come_does_not_count(db_session, alice
     await as_known_for_long(db_session)
     await _watches(db_session, _show("a"))
 
-    def scanned(season: int, air_date: str | None, status: str = "upcoming", series: str = "Returning Series") -> None:
-        scan.set_cache({"series": [{"tmdb_id": 1, "status": series, "seasons": [{"season": season, "episodes": [
-            {"episode": 5, "air_date": air_date, "status": status},
+    def scanned(season: int, air_date: str | None, status: str = "upcoming", series: str = "Returning Series", more=()) -> None:
+        scan.set_cache({"told": TOLD, "series": [{"tmdb_id": 1, "status": series, "seasons": [{"season": season, "episodes": [
+            {"episode": 5, "air_date": air_date, "status": status}, *more,
         ]}]}]})
 
     for season, day, counts in (
@@ -136,6 +139,11 @@ async def test_a_season_with_an_episode_to_come_does_not_count(db_session, alice
         for undated in (None, ""):
             scanned(1, undated, "missing", state)
             assert await _count(db_session, alice, at, key) == counts, state
+    # The series went on without it: it never came either.
+    scanned(1, None, "missing", more=[{"episode": 6, "air_date": f"{at - 60 * DAY:%Y-%m-%d}", "status": "present"}])
+    assert await _count(db_session, alice, at, key) == 1
+    scanned(1, None, "missing", more=[{"episode": 4, "air_date": f"{at - 60 * DAY:%Y-%m-%d}", "status": "present"}])
+    assert await _count(db_session, alice, at, key) == 0
     scanned(1, f"{at + DAY:%Y-%m-%d}", "present")
     assert await _count(db_session, alice, at, key) == 1
 
@@ -157,7 +165,7 @@ async def test_without_a_scan_of_these_days_nobody_knows_what_is_to_come(db_sess
     now = at - HOUR / 2
 
     async def says(**told: float | None) -> int | None:
-        scan.set_cache({"series": [], **told})
+        scan.set_cache({"series": [], "told": TOLD, **told})
         progress = RULES[key].read(await load_player(db_session, alice, [key], now=now))
         return progress and progress.value
 
@@ -169,6 +177,18 @@ async def test_without_a_scan_of_these_days_nobody_knows_what_is_to_come(db_sess
 
     scan.set_cache(None)
     assert RULES[key].read(await load_player(db_session, alice, [key], now=now)) is None
+
+
+@pytest.mark.parametrize("key", [WHOLE_SERIES, WHOLE_SEASONS])
+async def test_a_series_tmdb_never_told_about_is_not_one_that_nothing_is_coming_to(db_session, alice, key):
+    """It told of others last night."""
+    await _index(db_session, a=(1, "Test Series a"), b=(2, "Test Series b"))
+    at = await read(db_session, MediaServer(series=[*_show("a"), *_show("b")]))
+    await as_known_for_long(db_session)
+    await _watches(db_session, [*_show("a"), *_show("b")])
+    for told, counts in (([2], 1), ([1, 2], 2), ([], 0)):
+        scan.set_cache({"series": [], "told": told})
+        assert await _count(db_session, alice, at, key) == counts
 
 
 async def test_a_series_without_a_number_waits_for_no_scan(db_session, alice):

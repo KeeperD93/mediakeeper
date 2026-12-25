@@ -4,9 +4,11 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watchlist import SCAN_RESULTS_KEY
+from core.database import engine
 from models.library_title import LibraryTitle
 from services.settings import get_watchlist_data, set_watchlist_data
 from services.watchlist_scanner import _analyze as analyze_mod
@@ -19,6 +21,7 @@ from services.watchlist_scanner import (
 )
 from services.watchlist_scanner import scan as scan_mod
 from services.watchlist_scanner._tmdb import TmdbSilent
+from tests._postgres_database import needs_postgres
 from tests._trophy_inventory_helpers import held_episode, shelve
 
 YESTERDAY = 1_700_000_000.0
@@ -85,7 +88,7 @@ async def test_a_series_tmdb_is_silent_about_stays_as_it_was(db_session, world):
 
     assert {one["tmdb_id"]: one["missing_count"] for one in scan["series"]} == {2: 4, 3: 0}
     assert (scan["total_missing"], scan["total_upcoming"], scan["away"]) == (4, 2, [])
-    assert abs(scan["told_at"] - time.time()) < 60
+    assert (abs(scan["told_at"] - time.time()) < 60, scan["told"]) == (True, [1, 2])
     assert json.loads(await get_watchlist_data(db_session, SCAN_RESULTS_KEY)) == scan
 
 
@@ -139,6 +142,43 @@ async def test_a_number_that_is_none_stops_no_scan(db_session, world, monkeypatc
 
     monkeypatch.setattr(scan_mod, "_get_all_emby_series", series)
     assert _numbers(await incremental_scan(db_session)) == {1, 2, 3}
+
+
+async def test_an_episode_that_came_while_tmdb_is_silent_lacks_no_more(db_session, world, monkeypatch):
+    """The media server answers: it alone tells what is there."""
+    async def there(_db, series_id, **_):
+        return {(1, 1): []} if series_id == "s1" else {}
+
+    monkeypatch.setattr(scan_mod, "_get_emby_episodes", there)
+    scan = await full_scan(db_session)
+    assert (_numbers(scan, "series"), scan["total_upcoming"]) == ({2, 3}, 2)
+
+
+async def test_the_button_leaves_the_scan_the_worker_finished_meanwhile(db_session, world, monkeypatch):
+    """It started from the one before, and never asks TMDB about a series it knows."""
+    tonight = {"series": [_entry(1, upcoming_count=5)], "told": [1], "total_missing": 0, "total_upcoming": 5, "told_at": YESTERDAY + 86400}
+
+    async def meanwhile(db, _series_id, **_):
+        await set_watchlist_data(db, SCAN_RESULTS_KEY, json.dumps(tonight))
+        return {}
+
+    monkeypatch.setattr(scan_mod, "_get_emby_episodes", meanwhile)
+    assert await incremental_scan(db_session) == tonight
+    assert await get_scan_results(db_session) == tonight
+
+
+@needs_postgres
+async def test_no_series_is_lost_while_the_first_opens_the_connection(db_session, world, monkeypatch):
+    """A worker that has just started: each of them reads the settings, on the session of the scan."""
+    async def one(db, item):
+        await db.scalar(select(1))
+        return _entry(int(item["ProviderIds"]["Tmdb"]))
+
+    monkeypatch.setattr(analyze_mod, "_analyze_one", one)
+    world.lists = range(1, 40)
+    await db_session.commit()
+    async with AsyncSession(engine) as own:
+        assert _numbers(await full_scan(own), "series") == set(world.lists)
 
 
 @pytest.mark.parametrize(("status", "is_an_answer"), [(200, True), (404, True), (401, False), (429, False), (504, False), (None, False)])
