@@ -1,5 +1,5 @@
-"""What TMDB adds to the index: the original language, the genres, the year the media server did not give and,
-for a film, its collection and whether it is a Christmas one.
+"""What TMDB adds to the index: the original language, the genres and, for a film, its collection
+and whether it is a Christmas one.
 
 Asked title by title, a few at each full scan, so a fresh install does not blast hundreds of
 requests at TMDB on the first crawl. The titles somebody watched come first: they are the ones
@@ -10,7 +10,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, desc, func, or_, select, update
+from sqlalchemy import Row, desc, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
@@ -105,9 +105,6 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
         if language := details.get("original_language"):
             # Over the one already there, which can be that of the title the id had before.
             values["original_language"] = language[:2].lower()
-        year = (details.get("release_date") or details.get("first_air_date") or "")[:4]
-        if year.isdigit():
-            values["production_year"] = func.coalesce(model.production_year, int(year))
         result = await db.execute(
             # Identified again meanwhile, it is another title: this answer is not about it.
             update(model).where(

@@ -84,8 +84,6 @@ async def recall_returned(db: AsyncSession) -> None:
     for title, kept in returned:
         if title.original_language is None:
             title.original_language = kept.original_language
-        if title.production_year is None:
-            title.production_year = kept.production_year
         if title.enriched_at is None:
             for field in ("collection_id", "genre_ids", "christmas", "enriched_at"):
                 setattr(title, field, getattr(kept, field))

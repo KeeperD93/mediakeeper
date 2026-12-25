@@ -27,7 +27,9 @@ def tmdb(monkeypatch):
 
 
 def _gone(item_id: str, name: str = "Test Movie", tmdb_id: int = 1, **fields) -> RemovedTitle:
-    return RemovedTitle(**{"emby_item_id": item_id, "tmdb_id": tmdb_id, "media_type": "movie", "title": name, **fields})
+    return RemovedTitle(**{
+        "emby_item_id": item_id, "tmdb_id": tmdb_id, "media_type": "movie", "title": name, "production_year": 1999, **fields,
+    })
 
 
 def _film(key: str, item_id: str = "MOVIE-1", seconds: int = 2 * HOUR, name: str = "Test Movie", **fields) -> PlaybackSession:
@@ -44,7 +46,7 @@ async def test_a_film_watched_before_it_left_counts_for_the_trophies(db_session,
     """Watched to the end, or left half way: until then nothing told them apart."""
     alice = (await make_portal_user(db_session, username="alice"))[0].id
     db_session.add_all([
-        _gone("MOVIE-1"), _film("whole"), _gone("MOVIE-2", "Another Movie", 2), _film("left", "MOVIE-2", HOUR, "Another Movie"),
+        _gone("MOVIE-1", production_year=1972), _film("whole"), _gone("MOVIE-2", "Another Movie", 2), _film("left", "MOVIE-2", HOUR, "Another Movie"),
     ])
     await db_session.commit()
 
@@ -58,10 +60,14 @@ async def test_a_film_watched_before_it_left_counts_for_the_trophies(db_session,
     assert await counted() == [1, 1]
 
 
-@pytest.mark.parametrize("told", ["another name", "no name", "another film of that name", "a series"])
+@pytest.mark.parametrize("told", ["another name", "no name", "another film of that name", "a series", "found by its name alone"])
 async def test_a_length_in_doubt_stays_unknown(db_session, tmdb, told):
-    """An import says nothing of a film but its name, and an id goes to another title on a server installed again."""
-    db_session.add(_gone("MOVIE-1", {"another name": "Renamed", "no name": None}.get(told, "Test Movie"), media_type="tv" if told == "a series" else "movie"))
+    """An import says nothing of a film but its name, and an id goes to another title on a server installed again. A film without
+    a year was found on TMDB by its name alone: the length can be that of another one."""
+    db_session.add(_gone(
+        "MOVIE-1", {"another name": "Renamed", "no name": None}.get(told, "Test Movie"), media_type="tv" if told == "a series" else "movie",
+        production_year=None if told == "found by its name alone" else 1999,
+    ))
     db_session.add(_film("play", name="" if told == "no name" else "Test Movie"))
     if told == "another film of that name":
         db_session.add(a_known_film("MOVIE-9", "Test Movie", 9))

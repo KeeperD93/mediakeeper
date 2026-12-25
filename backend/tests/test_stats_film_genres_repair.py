@@ -41,7 +41,8 @@ def _held(item_id: str, *genres: str, name: str = "Test Movie", kind: str = "Mov
 
 def _gone(item_id: str, *genre_ids: int, name: str = "Test Movie", tmdb_id: int = 1, **fields) -> RemovedTitle:
     return RemovedTitle(**{
-        "emby_item_id": item_id, "tmdb_id": tmdb_id, "media_type": "movie", "title": name, "genre_ids": list(genre_ids), **fields,
+        "emby_item_id": item_id, "tmdb_id": tmdb_id, "media_type": "movie", "title": name, "production_year": 1999,
+        "genre_ids": list(genre_ids), **fields,
     })
 
 
@@ -184,11 +185,13 @@ async def test_what_the_media_server_said_of_a_film_stays_once_it_left(db_sessio
     assert await _genres(db_session) == {"chosen": "Halloween,Drame", "other": "Halloween", "collected": None}
 
 
-@pytest.mark.parametrize("told", ["another name", "another film of that name", "a series", "TMDB was not asked"])
+@pytest.mark.parametrize("told", ["another name", "another film of that name", "a series", "TMDB was not asked", "found by its name alone"])
 async def test_a_film_that_left_and_is_in_doubt_keeps_none(db_session, told):
     db_session.add_all([_film("gone"), _played("words", "Drame"), _gone(
         "MOVIE-1", DRAMA, name="Renamed" if told == "another name" else "Test Movie",
-        **{"a series": {"media_type": "tv"}, "TMDB was not asked": {"genre_ids": None}}.get(told, {}),
+        **{
+            "a series": {"media_type": "tv"}, "TMDB was not asked": {"genre_ids": None}, "found by its name alone": {"production_year": None},
+        }.get(told, {}),
     )])
     if told == "another film of that name":
         db_session.add(_gone("MOVIE-9", ACTION, tmdb_id=9))

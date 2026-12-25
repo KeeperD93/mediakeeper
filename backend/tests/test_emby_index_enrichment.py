@@ -266,20 +266,19 @@ async def test_the_language_follows_tmdb(db_session, tmdb):
 
 
 @pytest.mark.asyncio
-async def test_a_title_learns_the_year_nobody_gave(db_session, tmdb):
-    """The media server had none. One it gave stays: the two do not always agree."""
-    tmdb.answers |= {1: ALONE | {"release_date": "1972-03-14"}, 2: ALONE | {"first_air_date": "1989-12-17"}, 3: ALONE | {"release_date": ""}}
+async def test_a_year_the_media_server_does_not_give_stays_unknown(db_session, tmdb):
+    """It had not recognised the title, then: TMDB was asked about the first one that bears its name."""
+    tmdb.answers[1] = ALONE | {"release_date": "1968-05-01", "first_air_date": "1968-05-01"}
     db_session.add_all([
-        _title("film-1", 1), _title("kept-1", 1, production_year=1971), _title("undated-3", 3),
-        RemovedTitle(emby_item_id="series-2", tmdb_id=2, media_type="tv", title="Test Series"),
+        _title("film-1", 1), _title("kept-1", 1, production_year=2019), RemovedTitle(emby_item_id="gone-1", tmdb_id=1, media_type="movie"),
     ])
     await db_session.commit()
 
     await _enrich.enrich_index(db_session, "key")
 
     index = await _index(db_session)
-    assert [index[item_id].production_year for item_id in ("film-1", "kept-1", "undated-3")] == [1972, 1971, None]
-    assert await db_session.scalar(select(RemovedTitle.production_year)) == 1989
+    assert [index[item_id].production_year for item_id in ("film-1", "kept-1")] == [None, 2019]
+    assert (await db_session.execute(select(RemovedTitle.original_language, RemovedTitle.production_year))).one() == ("fr", None)
 
 
 @pytest.mark.asyncio

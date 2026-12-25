@@ -123,15 +123,18 @@ def _length(title: Mapping) -> int:
 
 async def films_by_name_alone(db: AsyncSession, *, gone: bool = False) -> dict[str, str]:
     """The films of the library, or those ``gone`` from it, whose name is enough to tell them, by id: no
-    other bears it, there or gone."""
+    other bears it, there or gone.
+
+    Of a gone one, only TMDB can speak. Without a year, the media server had not recognised it: it was found by its
+    name alone (``_resolve_by_search``), and TMDB may be speaking of another film."""
     names: dict[str, str] = {}
     films: dict[str, set[int]] = defaultdict(set)
     for model in (RemovedTitle, EmbyTmdbIndex):
-        for item_id, name, tmdb_id in await db.execute(
-            select(model.emby_item_id, model.title, model.tmdb_id).where(model.media_type == "movie"),
+        for item_id, name, tmdb_id, year in await db.execute(
+            select(model.emby_item_id, model.title, model.tmdb_id, model.production_year).where(model.media_type == "movie"),
         ):
             films[plain(name)].add(tmdb_id)
-            if (model is RemovedTitle) is gone:
+            if (model is RemovedTitle) is gone and (year or not gone):
                 names[item_id] = plain(name)
     return {item_id: name for item_id, name in names.items() if len(films[name]) == 1}
 
