@@ -15,6 +15,12 @@ from services.portal.discover_details_enrich import (
 from services.portal.adult_filter import has_adult_keyword, is_adult_item
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_lists import _IMG_BASE, _normalize
+from services.portal.release_day import (
+    instance_region,
+    instance_today,
+    is_to_come,
+    release_day,
+)
 from services.portal.runtime_cache import resolve_runtimes
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
 
@@ -182,6 +188,9 @@ async def get_full_details(
             result["revenue"] = d.get("revenue", 0)
             result["release_date"] = d.get("release_date", "")
             result["status"] = d.get("status", "")
+            day = release_day(d, await instance_region(db))
+            result["release_day"] = day.isoformat() if day else None
+            result["to_come"] = is_to_come(d, day, await instance_today(db))
         else:
             result["seasons_count"] = d.get("number_of_seasons", 0)
             result["episodes_count"] = d.get("number_of_episodes", 0)

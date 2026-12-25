@@ -154,8 +154,19 @@ def test_offline_sql_renders_what_a_title_knows_of_tmdb():
         assert f"ALTER TABLE {table} ADD COLUMN christmas BOOLEAN;" in sql
 
 
+def test_offline_sql_renders_the_series_a_member_follows():
+    sql = _render("104_a_title_knows_its_genres:105_a_member_follows_a_series")
+    assert "ALTER TABLE release_reminders ADD COLUMN checked_on DATE;" in sql
+    assert "CREATE TABLE series_follows" in sql
+    assert "CONSTRAINT uq_series_follow UNIQUE (user_id, tmdb_id)" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    assert "CREATE INDEX ix_series_follows_tmdb_id ON series_follows (tmdb_id)" in sql
+    # No sequence: the number is the one TMDB gives.
+    assert "tmdb_id INTEGER NOT NULL, \n    known_episodes JSON, \n    PRIMARY KEY (tmdb_id)" in sql
+
+
 def test_offline_sql_renders_the_finished_series_and_their_outlines():
-    sql = _render("104_a_title_knows_its_genres:106_a_finished_series_stays_finished")
+    sql = _render("105_a_member_follows_a_series:106_a_finished_series_stays_finished")
     assert "CREATE TABLE finished_series" in sql
     assert "CREATE TABLE series_outlines" in sql
     assert "ALTER TABLE library_titles ADD COLUMN is_4k BOOLEAN" in sql

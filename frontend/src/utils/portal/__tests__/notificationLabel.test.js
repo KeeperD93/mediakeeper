@@ -206,4 +206,32 @@ describe('labelForNotification', () => {
       ['portal.notifications.tpl.favoriteGenreAdded', { n: '0' }, 0],
     ])
   })
+
+  it('counts the new episodes of a followed series', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'followed_series_episodes', payload: { title: 'Test Show', count: 3 } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledExactlyOnceWith(
+      'portal.notifications.tpl.followedSeries',
+      { title: 'Test Show', n: '3' },
+      3,
+    )
+  })
+
+  it('tells an awaited film that came out from one that landed', () => {
+    const spy = vi.fn(key => key)
+    const payload = { title: 'Test Movie' }
+
+    labelForNotification({ type: 'awaited_film', payload }, spy)
+    labelForNotification({ type: 'awaited_film', payload: { ...payload, in_library: true } }, spy)
+
+    expect(spy.mock.calls).toEqual([
+      ['portal.notifications.tpl.awaitedFilmOut', payload],
+      ['portal.notifications.tpl.awaitedFilmArrived', payload],
+    ])
+  })
 })

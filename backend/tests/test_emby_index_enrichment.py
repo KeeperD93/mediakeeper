@@ -179,6 +179,40 @@ async def test_titles_tmdb_never_answers_for_do_not_hold_the_others_back(db_sess
 
 
 @pytest.mark.asyncio
+async def test_a_watched_title_is_asked_about_again_before_the_library(db_session, tmdb, monkeypatch):
+    """One question that timed out does not cost it the wait for thousands of titles nobody watched."""
+    monkeypatch.setattr(_enrich, "MAX_TMDB_FETCHES_PER_SYNC", 4)
+    tmdb.answers |= {2: ConnectionError("Test timeout")}
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 20)])
+    db_session.add_all([_play(f"film-{n}") for n in (1, 2, 3)])
+    await db_session.commit()
+    await _enrich.enrich_index(db_session, "key")
+    del tmdb.answers[2]
+
+    await _enrich.enrich_index(db_session, "key")
+
+    assert tmdb.asked == [f"movie/{n}" for n in (1, 2, 3, 4, 2, 5, 6, 7)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("watched", [True, False])
+async def test_a_title_that_missed_its_turn_gets_it_whoever_never_answers(db_session, tmdb, watched):
+    """TMDB was down, then back: seven titles it never answers for stand before the one it does."""
+    tmdb.answers |= dict.fromkeys(range(1, 9), ConnectionError("Test TMDB down"))
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 9)])
+    if watched:
+        db_session.add_all([_play(f"film-{n}") for n in range(1, 9)])
+    await db_session.commit()
+    for _ in range(3):
+        await _enrich.enrich_index(db_session, "key")
+    del tmdb.answers[8]
+
+    enriched = [(await _enrich.enrich_index(db_session, "key"))["enriched"] for _ in range(4)]
+
+    assert sum(enriched) == 1
+
+
+@pytest.mark.asyncio
 async def test_no_connection_is_held_while_tmdb_is_asked(db_session, tmdb, monkeypatch):
     held = []
     ask = _enrich._ask_tmdb

@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from constants.notifications import (
     LIBRARY_SEEN_INDEX_SETTING,
+    NOTIF_AWAITED_FILM,
     NOTIF_FAVORITE_GENRE_ADDED,
     NOTIF_LIST_ITEM_AVAILABLE,
 )
@@ -24,6 +25,7 @@ from services.portal import library_notifications as lib
 from services.scheduler._handlers import _handler_library_notifications
 from services.scheduler._tasks import TASK_DEFINITIONS
 from services.settings import get_setting, set_setting
+from tests._follows_helpers import waits_for
 
 ACTION = 28
 COMEDY = 35
@@ -372,7 +374,8 @@ async def test_the_scheduled_task_reports_what_it_told(monkeypatch):
         return 4
 
     monkeypatch.setattr(lib, "announce_library_arrivals", fake_sweep)
-    assert await _handler_library_notifications(None) == {"told": 4}
+    monkeypatch.setattr("services.portal.follows.announce_new_episodes", fake_sweep)
+    assert await _handler_library_notifications(None) == {"told": 4, "episodes": 4}
 
 
 @pytest.mark.asyncio
@@ -390,3 +393,20 @@ async def test_a_library_read_whole_at_last_is_no_arrival(db_session, make_user,
 
     assert len(await _bell(db_session, user.id, NOTIF_LIST_ITEM_AVAILABLE)) == told
     assert await get_setting(db_session, LIBRARY_SEEN_INDEX_SETTING) == str(newest)
+
+
+@pytest.mark.asyncio
+async def test_a_library_read_whole_at_last_still_brings_the_film_somebody_waits_for(db_session, make_user, monkeypatch):
+    monkeypatch.setattr(lib, "MAX_TITLES_WAITING", 3)
+    user = await make_user("large_library_fan", role="viewer")
+    await _list_with(db_session, user.id, 900)
+    await _indexed(db_session, 899)
+    await _caught_up(db_session)
+    await waits_for(db_session, user.id, 902)
+    for rank in range(4):
+        await _indexed(db_session, 900 + rank)
+
+    assert await lib.announce_library_arrivals(db_session) == 1
+
+    assert len(await _bell(db_session, user.id, NOTIF_AWAITED_FILM)) == 1
+    assert await _bell(db_session, user.id, NOTIF_LIST_ITEM_AVAILABLE) == []

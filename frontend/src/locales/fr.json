@@ -1952,10 +1952,10 @@
     "feedback_purge": "Supprime définitivement les remontées refusées depuis plus de 30 jours.",
     "gdpr_purge": "Supprime définitivement les comptes utilisateurs marqués pour purge RGPD.",
     "progress_notifications": "Vérifie chaque heure ce que la progression doit annoncer : un bonus d'XP dont la période vient de s'ouvrir.",
-    "library_notifications": "Prévient les membres quand un titre de leurs listes ou de leurs genres préférés arrive dans la bibliothèque.",
+    "library_notifications": "Prévient les membres quand un titre de leurs listes ou de leurs genres préférés arrive dans la bibliothèque, ou un épisode d'une série qu'ils suivent.",
     "event_room_opening": "Prévient les inscrits d'une soirée ciné quand la salle ouvre, 15 minutes avant la séance.",
     "notification_summary": "Envoie leur résumé du jour aux membres qui l'ont choisi, à l'heure de chacun, et les notifications regroupées qu'un redémarrage a laissées en attente.",
-    "portal_announcements": "Prévient les membres : une actualité qui paraît, une nouvelle version du portail, un accès qui se termine dans 30, 7 ou 1 jour.",
+    "portal_announcements": "Prévient les membres : une actualité qui paraît, une nouvelle version du portail, un accès qui se termine dans 30, 7 ou 1 jour, un film attendu qui sort.",
     "quota_auto_recompute": "Recalcul nocturne des quotas de demandes automatiques selon l'activité récente de chaque utilisateur.",
     "clear_image_cache": "Vide automatiquement le cache d'images sur disque (purge manuelle disponible côté cache).",
     "starting": "Démarrage…",
@@ -3772,6 +3772,7 @@
       "emptyOwn": "Vous n'avez aucune liste pour l'instant.",
       "emptyPublic": "Aucune liste publique partagée.",
       "tabMine": "Mes listes",
+      "tabFollowed": "Suivies",
       "tabPublic": "Publiques",
       "tabAdmin": "Admin",
       "itemCount": "{count} titre | {count} titres",
@@ -3901,6 +3902,8 @@
         "chat_mention": "Quelqu’un écrit votre pseudo dans le chat",
         "list_item_available": "Un titre de vos listes arrive dans la bibliothèque",
         "favorite_genre_added": "De nouveaux titres dans vos genres préférés",
+        "followed_series_episodes": "De nouveaux épisodes d’une série que vous suivez",
+        "awaited_film": "Un film que vous attendez sort, puis arrive dans la bibliothèque",
         "achievement_unlocked": "Vous débloquez un trophée",
         "level_up": "Vous gagnez un niveau",
         "xp_boost_started": "Un bonus d’XP commence",
@@ -3977,6 +3980,9 @@
         "listItemAvailable": "\"{title}\", de vos listes, est arrivé dans la bibliothèque",
         "listItemsAvailable": "{n} titres de vos listes sont arrivés dans la bibliothèque",
         "favoriteGenreAdded": "{n} nouveau titre dans vos genres préférés | {n} nouveaux titres dans vos genres préférés",
+        "followedSeries": "\"{title}\" : {n} nouvel épisode dans la bibliothèque | \"{title}\" : {n} nouveaux épisodes dans la bibliothèque",
+        "awaitedFilmOut": "\"{title}\", que vous attendiez, est sorti",
+        "awaitedFilmArrived": "\"{title}\", que vous attendiez, est arrivé dans la bibliothèque",
         "newDevice": "Connexion à votre compte depuis un nouvel appareil : {device}. Si ce n'est pas vous, prévenez l'administrateur.",
         "newDeviceUnknown": "Connexion à votre compte depuis un appareil non reconnu. Si ce n'est pas vous, prévenez l'administrateur.",
         "signInRefused": "Plusieurs tentatives de connexion à votre compte ont été refusées.",
@@ -5486,10 +5492,44 @@
         "Costume Design": "Costumes"
       }
     },
+    "follows": {
+      "loadFailed": "Ces titres n'ont pas pu être chargés.",
+      "muted": "C'est noté, mais vous avez coupé ces notifications : rallumez-les dans Paramètres, onglet Notifications.",
+      "tv": {
+        "follow": "Suivre",
+        "followed": "Série suivie",
+        "stop": "Ne plus suivre",
+        "stopNamed": "Ne plus suivre {title}",
+        "started": "Vous serez prévenu des nouveaux épisodes de {title}.",
+        "stopped": "Vous ne suivez plus {title}.",
+        "empty": "Vous ne suivez aucune série. Pour être prévenu de ses nouveaux épisodes, ouvrez la page d'une série et choisissez « Suivre »."
+      },
+      "movie": {
+        "follow": "Me prévenir à la sortie",
+        "followed": "Rappel activé",
+        "stop": "Annuler le rappel",
+        "stopNamed": "Annuler le rappel de {title}",
+        "started": "Vous serez prévenu à la sortie de {title}, puis à son arrivée dans la bibliothèque.",
+        "startedFor": "Vous serez prévenu le {date} pour la sortie de {title}, puis à son arrivée dans la bibliothèque.",
+        "stopped": "Le rappel de {title} est annulé.",
+        "comesOut": "Sortie le {date}",
+        "cameOut": "Sorti le {date}",
+        "noDate": "Date de sortie inconnue",
+        "empty": "Aucun rappel. Pour en demander un, ouvrez la page d'un film pas encore sorti et choisissez « Me prévenir à la sortie »."
+      },
+      "errors": {
+        "failed": "Ce choix n'a pas été enregistré. Réessayez.",
+        "adult_content_hidden": "Vous masquez les titres adultes : celui-ci ne peut pas être suivi.",
+        "already_available": "Ce film est déjà dans la bibliothèque.",
+        "already_released": "Ce film est déjà sorti.",
+        "title_unavailable": "Ce titre n'a pas pu être vérifié. Réessayez dans un instant.",
+        "too_many_reminders": "Vous avez déjà 1 000 rappels, c'est le maximum. Annulez-en un dans le Calendrier pour ajouter celui-ci.",
+        "too_many_series": "Vous suivez déjà 1 000 séries, c'est le maximum. Retirez-en une dans vos Listes pour suivre celle-ci."
+      }
+    },
     "calendar": {
       "title": "Calendrier des sorties",
-      "reminders": "Mes rappels",
-      "noReminders": "Aucun rappel défini"
+      "reminders": "Mes rappels"
     },
     "parties": {
       "title": "Soirées ciné",

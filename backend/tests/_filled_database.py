@@ -190,7 +190,11 @@ ROWS: dict[str, list[dict]] = {
     "scheduler_tasks": [{"key": "essai", "label": "Essai", "interval_sec": 3600}],
     "request_quotas": [{"user_id": 101, "month": NOW.strftime("%Y-%m"), "used": 1, "max_allowed": 5, "updated_at": ago(1)}],
     "request_blacklist": [{"tmdb_id": 99, "media_type": "movie", "title": "Test Refused", "requesters": [101], "blocked_at": ago(9)}],
-    "release_reminders": [{"user_id": 101, "tmdb_id": 12, "media_type": "movie", "release_date": NOW + timedelta(days=60)}],
+    "release_reminders": [
+        {"user_id": 101, "tmdb_id": 12, "media_type": "movie", "title": "テスト映画", "release_date": NOW + timedelta(days=60)},
+    ],
+    "series_follows": [{"user_id": 101, "tmdb_id": 13, "title": "テスト", "created_at": ago(6)}],
+    "followed_series": [{"tmdb_id": 13, "known_episodes": {"1": [1, 2]}}],
     "user_ratings": [
         {"id": 101, "user_id": 101, "tmdb_id": 11, "media_type": "movie", "rating": 5, "review": "Très bien — 👍", "created_at": ago(7)},
     ],

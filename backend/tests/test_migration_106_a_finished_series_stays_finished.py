@@ -15,7 +15,7 @@ from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
 REVISION = "106_a_finished_series_stays_finished"
-PREVIOUS = "104_a_title_knows_its_genres"
+PREVIOUS = "105_a_member_follows_a_series"
 TABLES = ("finished_series", "series_outlines")
 
 

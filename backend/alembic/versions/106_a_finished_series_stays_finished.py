@@ -14,14 +14,14 @@ No backfill: the first check of each member keeps what the libraries still hold,
 by the scans that follow. The hourly pass over the libraries fills in the new column.
 
 Revision ID: 106_a_finished_series_stays_finished
-Revises: 104_a_title_knows_its_genres
+Revises: 105_a_member_follows_a_series
 Create Date: 2026-12-25
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "106_a_finished_series_stays_finished"
-down_revision = "104_a_title_knows_its_genres"
+down_revision = "105_a_member_follows_a_series"
 branch_labels = None
 depends_on = None
 
