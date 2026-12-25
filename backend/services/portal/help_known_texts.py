@@ -7,8 +7,8 @@ from typing import Final
 
 # The French titles an article no longer has: one whose address moved is found by its title.
 FORMER_TITLES: Final[dict[str, tuple[str, ...]]] = {
-    "comment-creer-un-ticket-de-probleme": ("Comment créer un ticket de problème ?",),
     "les-differents-tags": ("Les différents tags",),
+    "comment-creer-un-ticket-de-probleme": ("Comment créer un ticket de problème ?",),
 }
 
 KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
@@ -105,11 +105,11 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
     "comment-fonctionnent-les-recommandations": {
         "fr": (
             "cb53602d1e6f2762",
-            "08cd74b5e7e9d219",
+            "d8eb14097ff2c5de",
         ),
         "en": (
             "35d8d23e7fb97d4b",
-            "8d0199ea924799ce",
+            "a5e3661503a0ede3",
         ),
     },
     "choisir-son-pseudo": {
@@ -175,18 +175,18 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
     },
     "creer-et-partager-une-liste": {
         "fr": (
-            "018f1fad2befec9b",
+            "e42512ba5e21abe8",
         ),
         "en": (
-            "ea15daa163d6cef5",
+            "3402ee1394bd636e",
         ),
     },
     "suivre-une-serie-et-attendre-un-film": {
         "fr": (
-            "4bdcacd4a6604c0c",
+            "e26030aff65a2121",
         ),
         "en": (
-            "9b56508f55b19604",
+            "8c3ae308726ee5eb",
         ),
     },
 }

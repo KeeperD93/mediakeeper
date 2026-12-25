@@ -41,6 +41,10 @@ async function openHelp(page) {
   await page.getByText('Help', { exact: true }).click()
   await page.locator('.pt-help-card-main').click()
   await expect(page.locator('.pt-help-card-content')).toBeVisible()
+  // The article unfolds: nothing scrolls before its end.
+  await expect
+    .poll(() => page.locator('.pt-help-content').evaluate(el => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(1000)
 }
 
 test.beforeEach(({ page: _page }, testInfo) => {
@@ -57,19 +61,26 @@ for (const [width, height] of [
     await openHelp(page)
 
     for (const top of [0, 300, 100_000]) {
-      await page.locator('.pt-help-content').evaluate((el, y) => el.scrollTo(0, y), top)
+      const scrolled = await page.locator('.pt-help-content').evaluate((el, y) => {
+        el.scrollTo(0, y)
+        return el.scrollTop
+      }, top)
+      if (top) expect(scrolled).toBeGreaterThan(200)
       const under = await page.evaluate(() => {
         const button = document.querySelector('.pt-help-close').getBoundingClientRect()
         const words = document.querySelectorAll(
           '.pt-help-card, .pt-help-results-head, .pt-help-side-title, .pt-help-search, .pt-help-cat',
         )
+        const text = document.querySelector('.pt-help-content').getBoundingClientRect()
         return [...words].filter(el => {
           const box = el.getBoundingClientRect()
+          // What scrolled away behind the top is not on the screen.
+          const upper = el.closest('.pt-help-content') ? Math.max(box.top, text.top) : box.top
           return (
             box.right > button.left &&
             box.left < button.right &&
             box.bottom > button.top &&
-            box.top < button.bottom
+            upper < button.bottom
           )
         }).length
       })

@@ -86,7 +86,7 @@ HELP_PROFILE: list[dict] = [
 <p>L'accueil et <strong>« Mon profil »</strong> te proposent des titres choisis pour toi. Chaque rangée a sa façon de faire :</p>
 <ul>
   <li><strong>« Reprendre la lecture »</strong> : ce que tu as commencé sur Emby sans le finir.</li>
-  <li><strong>« Recommandés pour vous »</strong> : des films et des séries dans tes genres préférés et dans ceux que tu regardes le plus en ce moment. Les titres déjà dans la bibliothèque n'y sont pas : c'est là que tu trouves des idées de demandes.</li>
+  <li><strong>« Recommandés pour vous »</strong> : des films et des séries dans tes trois premiers genres préférés. S'il y en a moins de trois, ceux que tu regardes le plus en ce moment complètent. Les titres déjà dans la bibliothèque n'y sont pas : c'est là que tu trouves des idées de demandes.</li>
   <li><strong>« Parce que vous avez regardé… »</strong> : des titres proches du dernier film, ou de la dernière série, que tu as regardé.</li>
   <li><strong>« Basé sur vos préférences »</strong> : les titres les plus populaires de tes genres préférés.</li>
   <li><strong>« Les séries non terminées »</strong> : celles que tu as commencées, la plus proche de la fin d'abord.</li>

@@ -283,7 +283,8 @@
     gap: 0.75rem;
     border-right: none;
     border-bottom: 1px solid var(--portal-border-default);
-    overflow: visible;
+    /* The administrator's buttons, or a phone on its side, leave half the screen to the text. */
+    max-height: 50vh;
   }
   .pt-help-side-head {
     min-height: 40px;

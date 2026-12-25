@@ -9,11 +9,11 @@ HELP_LISTS: list[dict] = [
         "fr": {
             "title": "Créer et partager une liste",
             "body_html": """
-<p>Une <strong>liste</strong> garde des titres sous la main : ce que tu veux voir, tes films préférés, une idée de marathon. Elles sont dans <strong>« Listes »</strong>, dans le menu de ton avatar.</p>
+<p>Une <strong>liste</strong> garde des titres sous la main : ce que tu veux voir, tes films préférés, une idée de marathon. Elles sont dans <strong>« Listes »</strong>, l'icône de la barre du haut ; sur téléphone, dans le menu de ton avatar.</p>
 <ol>
   <li>Touche <strong>« Nouvelle liste »</strong> et donne-lui un nom.</li>
   <li>Choisis qui la voit : <strong>« Privée »</strong> (toi seul), <strong>« Publique (lecture) »</strong> (tout le monde la voit, toi seul la modifies) ou <strong>« Collaborative »</strong> (tout le monde peut y ajouter des titres).</li>
-  <li>Ajoute des titres avec le marque-page des affiches, ou <strong>« Ajouter à une liste »</strong> sur la page d'un titre.</li>
+  <li>Ajoute des titres avec le <strong>marque-page</strong> : il est sur la page de chaque titre et, à la souris, sur les affiches.</li>
 </ol>
 <ul>
   <li>L'onglet <strong>« Publiques »</strong> montre celles des autres membres. <strong>« Copier la liste »</strong> t'en donne une version à toi.</li>
@@ -36,7 +36,7 @@ HELP_LISTS: list[dict] = [
 <p><strong>Un film pas encore sorti :</strong> ouvre sa page et touche <strong>« Me prévenir à la sortie »</strong>. Tu es prévenu le jour de la sortie, puis quand le film arrive dans la bibliothèque. Le rappel disparaît ensuite tout seul.</p>
 <ul>
   <li>Tes séries sont dans <strong>« Listes »</strong>, onglet <strong>« Suivies »</strong>. Tes films sont dans le calendrier, partie <strong>« Mes rappels »</strong>.</li>
-  <li>Pour arrêter, touche <strong>« Ne plus suivre »</strong> ou <strong>« Annuler le rappel »</strong>, là ou sur la page du titre.</li>
+  <li>Pour arrêter, touche la croix à côté du titre, ou, sur sa page, le bouton <strong>« Série suivie »</strong> ou <strong>« Rappel activé »</strong>.</li>
   <li>Suivre un titre n'est pas le demander : s'il n'est pas dans la bibliothèque, pense à <strong>« Demander »</strong>.</li>
   <li>Rien n'arrive ? Vérifie <strong>Paramètres → Notifications</strong>, famille <strong>« La bibliothèque »</strong>.</li>
 </ul>

@@ -138,7 +138,7 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p>The home page and <strong>“My profile”</strong> suggest titles picked for you. Each row has its own way:</p>
 <ul>
   <li><strong>“Continue watching”</strong>: what you started on Emby without finishing it.</li>
-  <li><strong>“Recommended for you”</strong>: movies and series in your favorite genres and in those you watch most at the moment. Titles already in the library are not in it: this is where you find ideas for requests.</li>
+  <li><strong>“Recommended for you”</strong>: movies and series in your first three favorite genres. With fewer than three, those you watch most at the moment complete them. Titles already in the library are not in it: this is where you find ideas for requests.</li>
   <li><strong>“Because you watched…”</strong>: titles close to the last movie, or the last series, you watched.</li>
   <li><strong>“Based on your preferences”</strong>: the most popular titles of your favorite genres.</li>
   <li><strong>“Unfinished series”</strong>: those you started, the one closest to its end first.</li>
@@ -251,11 +251,11 @@ HELP_EN: dict[str, dict[str, str]] = {
     "creer-et-partager-une-liste": {
         "title": "Create and share a list",
         "body_html": """
-<p>A <strong>list</strong> keeps titles at hand: what you want to watch, your favorite movies, an idea for a marathon. They are in <strong>“Lists”</strong>, in the menu of your avatar.</p>
+<p>A <strong>list</strong> keeps titles at hand: what you want to watch, your favorite movies, an idea for a marathon. They are in <strong>“Lists”</strong>, the icon in the top bar; on a phone, in the menu of your avatar.</p>
 <ol>
   <li>Tap <strong>“New list”</strong> and give it a name.</li>
   <li>Choose who sees it: <strong>“Private”</strong> (only you), <strong>“Public (read-only)”</strong> (everyone sees it, only you change it) or <strong>“Collaborative”</strong> (everyone can add titles to it).</li>
-  <li>Add titles with the bookmark on the posters, or <strong>“Add to list”</strong> on the page of a title.</li>
+  <li>Add titles with the <strong>bookmark</strong>: it is on the page of each title and, with a mouse, on the posters.</li>
 </ol>
 <ul>
   <li>The <strong>“Public”</strong> tab shows those of the other members. <strong>“Copy list”</strong> gives you a version of your own.</li>
@@ -272,7 +272,7 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p><strong>A movie not out yet:</strong> open its page and tap <strong>“Tell me when it's out”</strong>. You are told on the day it comes out, then when the movie lands in the library. The reminder then goes away by itself.</p>
 <ul>
   <li>Your series are in <strong>“Lists”</strong>, under the <strong>“Followed”</strong> tab. Your movies are in the calendar, under <strong>“My reminders”</strong>.</li>
-  <li>To stop, tap <strong>“Stop following”</strong> or <strong>“Cancel the reminder”</strong>, there or on the page of the title.</li>
+  <li>To stop, tap the cross beside the title or, on its page, the <strong>“Following”</strong> or <strong>“Reminder on”</strong> button.</li>
   <li>Following a title is not asking for it: if it is not in the library, remember <strong>“Request”</strong>.</li>
   <li>Nothing comes? Check <strong>Settings → Notifications</strong>, under <strong>“Library”</strong>.</li>
 </ul>
