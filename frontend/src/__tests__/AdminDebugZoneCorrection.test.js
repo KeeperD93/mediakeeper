@@ -48,7 +48,6 @@ const SUMMARY = {
   kept_nowhere: [{ achievement_id: 'secret_indecisive', name_key: 'x', count: 1 }],
   kept_gifts: [],
   competitor_months: { changed: 0, created: 0 },
-  king_months: { changed: 0, created: 0 },
 }
 const APPLIED = {
   ...SUMMARY,
@@ -69,6 +68,41 @@ async function simulated() {
 describe('AdminDebugZoneCorrection', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  async function failing(failure) {
+    confirm.mockResolvedValue(true)
+    applyZoneCorrection.mockRejectedValue(failure)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = await simulated()
+    await button(wrapper, 'portal.admin.debug.zoneApply').trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  it.each([
+    ['the connection drops', new TypeError('Failed to fetch')],
+    ['a relay stops waiting', new Error('http_504')],
+  ])('says the result is uncertain when %s, and drops the simulation', async (_, failure) => {
+    const wrapper = await failing(failure)
+
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      'portal.admin.debug.zoneErrors.apply_uncertain',
+      TOAST_TYPE.ERR,
+    )
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeDefined()
+  })
+
+  it('keeps the simulation after an error the server answered', async () => {
+    const wrapper = await failing(new Error('http_500'))
+
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      'portal.admin.debug.zoneErrors.http_500',
+      TOAST_TYPE.ERR,
+    )
+    expect(wrapper.emitted('changed')).toBeUndefined()
+    expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeUndefined()
+  })
+
   it('cannot apply before a simulation', () => {
     const wrapper = mount(AdminDebugZoneCorrection)
     expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeDefined()
@@ -79,6 +113,9 @@ describe('AdminDebugZoneCorrection', () => {
     expect(wrapper.text()).toContain('"removed":8,"players":7,"total":19,"xp":350')
     expect(wrapper.text()).toContain('portal.achievements.secretEarlyBird')
     expect(wrapper.text()).toContain('"nowhere":1,"gifts":0')
+    // The King follows the months of the ranking: they are listed once.
+    expect(wrapper.text()).toContain('zoneCompetitor')
+    expect(wrapper.text()).not.toContain('zoneKing')
     expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeUndefined()
   })
 

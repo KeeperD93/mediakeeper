@@ -1,6 +1,6 @@
 """Event CRUD — create, update, cancel, list, get one."""
-from datetime import datetime, timezone
-from sqlalchemy import select, and_, or_
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import (
@@ -21,9 +21,12 @@ from services.portal.admin import (
     get_event_capacity_bounds,
 )
 from services.portal.mk_events_utils import (
-    _user_label, _serialize_event, is_invitable,
+    LONGEST_EVENT, _user_label, _serialize_event, is_event_terminated, is_invitable,
+    serialize_events,
 )
-from services.settings import get_portal_default_language
+
+# Far enough for any plan. A date without a limit sets every screen that lists it astray.
+MAX_AHEAD = timedelta(days=2 * 365)
 
 
 async def create_event(
@@ -58,6 +61,8 @@ async def create_event(
         return {"error": "no_media"}
     if scheduled_at <= datetime.now(timezone.utc):
         return {"error": "scheduled_in_past"}
+    if scheduled_at > datetime.now(timezone.utc) + MAX_AHEAD:
+        return {"error": "scheduled_too_far"}
 
     min_cap, max_cap = await get_event_capacity_bounds(db)
     if max_participants is None:
@@ -161,6 +166,8 @@ async def update_event(
     if scheduled_at is not None:
         if scheduled_at <= datetime.now(timezone.utc):
             return {"error": "scheduled_in_past"}
+        if scheduled_at > datetime.now(timezone.utc) + MAX_AHEAD:
+            return {"error": "scheduled_too_far"}
         event.scheduled_at = scheduled_at
     if comment is not None:
         event.comment = comment.strip() or None
@@ -222,32 +229,23 @@ async def list_for_user(
     db: AsyncSession, user_id: int, lang: str | None = None,
 ) -> list[dict]:
     """
-    Calendar view: every event the user is involved in (created or
-    invited, unless the host removed them) PLUS every public scheduled
-    event in the future, even if not yet accepted.
+    Calendar view: the events whose room is still to open or open, among
+    those the user is involved in (created or invited, unless the host
+    removed them) and the public ones, even if not yet accepted.
     """
     now = datetime.now(timezone.utc)
-    invited_ids = (await db.execute(
-        select(MKEventInvitation.event_id).where(
-            MKEventInvitation.user_id == user_id,
-            MKEventInvitation.status != InvitationStatus.REMOVED.value,
-        )
-    )).scalars().all()
-
-    q = select(MKEvent).where(
-        or_(
-            MKEvent.id.in_(list(invited_ids) or [-1]),
-            and_(MKEvent.kind == "public", MKEvent.scheduled_at >= now,
-                 MKEvent.status == EventStatus.SCHEDULED.value),
-        )
-    ).order_by(MKEvent.scheduled_at.asc())
-    rows = (await db.execute(q)).scalars().all()
-    # Resolved once here, not once per event.
-    lang = lang or await get_portal_default_language(db)
-    out: list[dict] = []
-    for ev in rows:
-        out.append(await _serialize_event(db, ev, lang))
-    return out
+    invited_to = select(MKEventInvitation.event_id).where(
+        MKEventInvitation.user_id == user_id,
+        MKEventInvitation.status != InvitationStatus.REMOVED.value,
+    )
+    events = await db.scalars(
+        select(MKEvent).where(
+            MKEvent.status == EventStatus.SCHEDULED.value,
+            MKEvent.scheduled_at >= now - LONGEST_EVENT,
+            or_(MKEvent.kind == "public", MKEvent.id.in_(invited_to)),
+        ).order_by(MKEvent.scheduled_at.asc())
+    )
+    return await serialize_events(db, [event for event in events if not is_event_terminated(event, now)], lang)
 
 
 async def list_upcoming_admin(
@@ -261,9 +259,7 @@ async def list_upcoming_admin(
         .order_by(MKEvent.scheduled_at.asc())
         .limit(limit)
     )
-    rows = (await db.execute(q)).scalars().all()
-    lang = lang or await get_portal_default_language(db)
-    return [await _serialize_event(db, ev, lang) for ev in rows]
+    return await serialize_events(db, (await db.execute(q)).scalars().all(), lang)
 
 
 async def get_one(

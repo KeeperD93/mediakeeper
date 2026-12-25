@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import func, select
 
 from constants.security import ACCOUNT_DISABLED
-from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_token
 
 NEW_ADMIN = "second-admin"
 PASSWORD = "Test-Pass-12345"
@@ -34,7 +34,7 @@ def emby_users(monkeypatch):
 
 async def _create(client, admin_user, username: str, **fields) -> dict:
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     resp = await client.post(URL, json={"username": username, "password": PASSWORD, **fields})
     assert resp.status_code == 200, resp.text
@@ -104,7 +104,7 @@ async def test_name_must_be_spelled_as_declared(client, admin_user, db_session, 
     "Дмитрий",
     unicodedata.normalize("NFD", "élodie"),  # pasted decomposed: never equals the name typed
 ])
-async def test_refuses_a_name_that_could_never_sign_in(
+async def test_refuses_a_name_the_database_may_not_match(
     client, admin_user, db_session, monkeypatch, username,
 ):
     """SQLite here, PostgreSQL in the C locale in production."""
@@ -125,7 +125,22 @@ async def test_a_lowercase_accented_name_signs_in_typed_with_a_capital(
 
 
 @pytest.mark.asyncio
-async def test_refuses_a_name_already_taken_in_another_case(client, admin_user, db_session, monkeypatch):
+@pytest.mark.parametrize("held", ["Élodie", unicodedata.normalize("NFD", "élodie")], ids=["capital", "decomposed"])
+async def test_refuses_a_name_already_taken_but_for_its_accent(client, admin_user, db_session, monkeypatch, held):
+    db_session.add(User(username=held, hashed_password="x", is_active=True))
+    await db_session.commit()
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,élodie")
+    assert await _create(client, admin_user, "élodie") == {"error": "username_taken"}
+    assert await _accounts_named(db_session, "élodie") == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("older_twins", [[], ["ADMIN"]], ids=["by one account", "by two accounts"])
+async def test_refuses_a_name_already_taken_in_another_case(
+    client, admin_user, db_session, monkeypatch, older_twins,
+):
+    db_session.add_all(User(username=name, hashed_password="x", is_active=True) for name in older_twins)
+    await db_session.commit()
     monkeypatch.setenv("MK_ADMIN_USERS", "admin,Admin")
     assert await _create(client, admin_user, "Admin") == {"error": "username_taken"}
     assert await _accounts_named(db_session, "Admin") == 0
@@ -198,7 +213,7 @@ async def test_role_is_not_accepted(client, admin_user, db_session, monkeypatch)
     """The screen only creates administrators: a role sent along is refused."""
     monkeypatch.setenv("MK_ADMIN_USERS", f"admin,{NEW_ADMIN}")
     client.cookies.set(
-        "mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        "mk_token", session_token(admin_user.username, "admin"),
     )
     resp = await client.post(
         URL, json={"username": NEW_ADMIN, "password": PASSWORD, "role": "viewer"},

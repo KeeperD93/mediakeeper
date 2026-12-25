@@ -34,7 +34,9 @@ if len(SECRET_KEY.encode("utf-8")) < 32:
     raise RuntimeError("JWT_SECRET_KEY must contain at least 32 bytes for HS256.")
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = env_int("JWT_EXPIRE_MINUTES", 60)
+# How long somebody stays signed in without a visit: with "Remember me", then without it.
+REMEMBERED_SESSION = timedelta(days=90)
+SHORT_SESSION = timedelta(minutes=env_int("JWT_EXPIRE_MINUTES", 60))
 EXTERNAL_AUTH_PASSWORD_SENTINEL = "__emby_auth__"  # noqa: S105 -- sentinel marker for delegated auth, never used as a credential
 
 # bcrypt 5 raises ``ValueError`` instead of silently truncating once the
@@ -46,6 +48,11 @@ MAX_BCRYPT_PASSWORD_BYTES = 72
 # Server-issued tokens stay under ~1 KB and browsers cap a cookie at ~4 KB:
 # anything longer is forged, refused before PyJWT spends CPU parsing it.
 MAX_TOKEN_LENGTH = 4096
+
+# An older version refuses a token that names an audience: gone back to, it asks everyone to
+# sign in.
+TOKEN_AUDIENCE = "mediakeeper-session-2"  # noqa: S105 -- names the format, never a credential
+_SESSION_CLAIMS = ["sub", "scope", "uid", "sid", "iat", "remember", "exp", "aud"]
 
 
 class PasswordTooLongError(ValueError):
@@ -71,6 +78,13 @@ def hash_password(plain: str) -> str:
     salt = bcrypt.gensalt(rounds=12)
     hashed = bcrypt.hashpw(encoded, salt)
     return hashed.decode("utf-8")
+
+
+@lru_cache(maxsize=1)
+def external_auth_password_hash() -> str:
+    """What an account opened by the media server holds for a password. Its text is public:
+    one hash serves them all, and bcrypt (~0.3 s on the NAS) runs once, not per account."""
+    return hash_password(EXTERNAL_AUTH_PASSWORD_SENTINEL)
 
 
 def verify_password(plain: str, hashed: str) -> bool:
@@ -196,28 +210,26 @@ def get_cookie_samesite(request) -> str:
     return "lax"
 
 
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """Create a signed JWT with expiration and issue date (iat)."""
-    to_encode = data.copy()
-    now = datetime.now(timezone.utc)
-    expire = now + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
-    # iat keeps its fraction (RFC 7519 allows it): a token renewed in the same
-    # second as a revocation must still fall before the pivot.
-    to_encode.update({"exp": expire, "iat": now.timestamp()})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+def sign_token(claims: dict) -> str:
+    """Sign the claims of a session, as ``services.auth_sessions`` fills them in."""
+    return jwt.encode({**claims, "aud": TOKEN_AUDIENCE}, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> dict | None:
-    """Decode and verify a JWT. Return None if invalid, expired or oversized."""
+def decode_access_token(token: str, *, whatever_its_dates: bool = False) -> dict | None:
+    """The claims of a token this server signed. None if it is invalid, expired or oversized,
+    or lacks one of the claims every session carries.
+
+    ``whatever_its_dates``: to close a session only, one that expired here may live on elsewhere."""
     if len(token) > MAX_TOKEN_LENGTH:
         return None
+    check_dates = not whatever_its_dates
     try:
         return jwt.decode(
             token,
             SECRET_KEY,
             algorithms=[ALGORITHM],
-            # Every token MediaKeeper mints carries these claims: refuse one that lacks any.
-            options={"require": ["exp", "iat", "sub"]},
+            audience=TOKEN_AUDIENCE,
+            options={"require": _SESSION_CLAIMS, "verify_exp": check_dates, "verify_iat": check_dates},
         )
     except jwt.PyJWTError:
         return None

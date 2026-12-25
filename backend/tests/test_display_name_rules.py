@@ -140,14 +140,18 @@ async def test_stored_reserved_name_cannot_be_kept_by_a_member(client, db_sessio
 
 
 @pytest.mark.asyncio
-async def test_admin_keeps_a_reserved_name_whatever_the_flag(client, db_session):
-    await _login(
-        client, db_session, username="admin", display_name="admin", role="admin", must_set=True,
+@pytest.mark.parametrize(("must_set", "verdict"), [(False, "current"), (True, "free")])
+async def test_admin_keeps_a_reserved_name_whatever_the_flag(client, db_session, must_set, verdict):
+    _, profile = await _login(
+        client, db_session, username="admin", display_name="admin", role="admin", must_set=must_set,
     )
     body = (await client.get(CHECK_URL, params={"name": "admin"})).json()
-    assert (body["available"], body["reason"]) == (True, "current")
+    assert (body["available"], body["reason"]) == (True, verdict)
     resp = await client.put(ME_URL, json={"display_name": "admin"})
     assert resp.status_code == 200, resp.text
+    assert resp.json()["display_name_must_set"] is False
+    await db_session.refresh(profile)
+    assert (profile.display_name_must_set, profile.display_name_key) == (False, "admin")
 
 
 @pytest.mark.asyncio

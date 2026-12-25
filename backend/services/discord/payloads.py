@@ -17,12 +17,12 @@ _TMDB_LINK_LABEL = {"fr": "Fiche TMDB", "en": "TMDB page"}
 
 
 async def _resolve_system_lang(db) -> str:
-    """Fetch the instance default portal language for system messages; fallback FR."""
+    """The default language of the portal, for the messages the server writes on its own."""
     if db is None:
         return "fr"
     try:
         from services.settings import get_portal_default_language
-        return await get_portal_default_language(db, default="fr")
+        return await get_portal_default_language(db)
     except Exception:
         return "fr"
 

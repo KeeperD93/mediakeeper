@@ -3,11 +3,12 @@ from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from services.settings import MASKED_SECRET_LENGTH, get_notification_channel, get_setting
+from tests._session_tokens import session_token
 
 
 async def _create_user_with_profile(
@@ -73,7 +74,7 @@ async def test_portal_request_contracts_split_admin_and_user(client, admin_user,
     db_session.add_all([first, second])
     await db_session.commit()
 
-    client.cookies.set("rq_token", create_access_token({"sub": viewer.username, "scope": "portal"}))
+    client.cookies.set("rq_token", session_token(viewer.username, "portal"))
     user_resp = await client.get("/api/portal/requests")
 
     assert user_resp.status_code == 200
@@ -83,7 +84,7 @@ async def test_portal_request_contracts_split_admin_and_user(client, admin_user,
     assert all("reject_reason" not in item for item in user_items)
     assert all("requested_by_admin" not in item for item in user_items)
 
-    client.cookies.set("rq_token", create_access_token({"sub": admin_user.username, "scope": "portal"}))
+    client.cookies.set("rq_token", session_token(admin_user.username, "portal"))
     admin_resp = await client.get("/api/portal/requests/admin")
 
     assert admin_resp.status_code == 200
@@ -103,7 +104,7 @@ async def test_onboarding_folders_are_optional_and_status_reflects_db(client, ad
     out in ``docker-compose.prod.yml`` and would otherwise dead-end at the
     end of the wizard. Operators can declare folders later via Settings.
     """
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     status_before = await client.get("/api/onboarding/status")
     assert status_before.status_code == 200
@@ -134,7 +135,7 @@ async def test_onboarding_folders_are_optional_and_status_reflects_db(client, ad
 async def test_onboarding_status_rejects_deactivated_admin(client, admin_user, db_session):
     """A deactivated admin's still-valid JWT can no longer read setup state —
     /status mirrors get_current_user's live checks."""
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     active = await client.get("/api/onboarding/status")
     assert active.json()["authenticated"] is True
@@ -150,7 +151,7 @@ async def test_onboarding_status_rejects_deactivated_admin(client, admin_user, d
 
 @pytest.mark.asyncio
 async def test_settings_tools_mask_secrets_and_preserve_partial_updates(client, admin_user, db_session):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     first_save = await client.post("/api/settings/tools/emby", json={
         "enabled": True,
@@ -182,7 +183,7 @@ async def test_settings_tools_mask_secrets_and_preserve_partial_updates(client, 
 async def test_save_tool_rejects_unsafe_public_url(client, admin_user):
     """A javascript: public_url is rejected at the write edge — it would
     otherwise be re-served verbatim into "Watch on Emby" deep-links."""
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     resp = await client.post("/api/settings/tools/emby", json={
         "enabled": True,
@@ -196,7 +197,7 @@ async def test_save_tool_rejects_unsafe_public_url(client, admin_user):
 @pytest.mark.asyncio
 async def test_save_tool_accepts_valid_public_url(client, admin_user, db_session):
     """A valid https public_url is stored intact."""
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     resp = await client.post("/api/settings/tools/emby", json={
         "enabled": True,
@@ -209,7 +210,7 @@ async def test_save_tool_accepts_valid_public_url(client, admin_user, db_session
 
 @pytest.mark.asyncio
 async def test_notification_configs_mask_secrets_and_preserve_hidden_values(client, admin_user, db_session):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     discord_save = await client.post("/api/notifications/discord/config", json={
         "enabled": True,
@@ -278,7 +279,7 @@ async def test_notification_configs_mask_secrets_and_preserve_hidden_values(clie
 
 @pytest.mark.asyncio
 async def test_discord_test_can_use_stored_webhook_id(client, admin_user, db_session):
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     await client.post("/api/notifications/discord/config", json={
         "enabled": True,

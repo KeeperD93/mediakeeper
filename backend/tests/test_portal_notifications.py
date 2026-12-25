@@ -6,10 +6,10 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token
 from models.portal.profile import UserProfile
 from models.portal.event import MKNotification
 from services.portal import notifications as notifs
+from tests._session_tokens import session_token
 
 
 async def _portal_cookie(client, user, db_session):
@@ -23,7 +23,7 @@ async def _portal_cookie(client, user, db_session):
     await db_session.commit()
     client.cookies.set(
         "rq_token",
-        create_access_token({"sub": user.username, "scope": "portal"}),
+        session_token(user.username, "portal"),
     )
 
 

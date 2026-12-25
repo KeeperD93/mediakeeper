@@ -34,8 +34,7 @@ class UserProfile(Base):
     display_name_must_set = Column(Boolean, server_default="true", nullable=False)
     display_name_changed_at = Column(DateTime(timezone=True), nullable=True)
     # What a chosen name reads as, for « taken » (migration 072): its key is unique.
-    # Filled by ``_fill_display_name_columns``, empty for admins and members who
-    # still owe a name.
+    # Filled by ``_fill_display_name_columns``, empty while the name is still owed.
     display_name_key = Column(Text, nullable=True)
     display_name_skeleton = Column(Text, nullable=True)
     # Empty until the first-login wizard is finished (migration 070).
@@ -50,6 +49,7 @@ class UserProfile(Base):
     role            = Column(String(20), server_default="viewer", nullable=False)
     language        = Column(String(10), nullable=True)  # NULL = inherit instance default
     chat_enabled    = Column(Boolean, server_default="true", nullable=False)
+    # Never written: only the personal data export still reads it.
     chat_muted_until = Column(DateTime(timezone=True), nullable=True)
     chat_last_read_message_id = Column(Integer, nullable=True)
     hide_adult      = Column(Boolean, server_default="true", nullable=False)

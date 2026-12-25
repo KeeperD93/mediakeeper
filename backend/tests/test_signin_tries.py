@@ -15,6 +15,7 @@ from models.portal.profile import UserProfile
 from models.security import SecurityAttempt, SecurityBlock
 from models.user import User
 from services.security import create_block
+from tests._session_tokens import session_claims
 
 RIGHT = "Right-Synthetic-1!"
 WRONG = "Wrong-Synthetic-1!"
@@ -31,13 +32,13 @@ def members(make_user, db_session):
         profile = (await db_session.execute(
             select(UserProfile).where(UserProfile.user_id == user.id)
         )).scalar_one()
-        sessions[name] = {"token": f"rq-{name}", "user": user, "profile": profile}
+        sessions[name] = {"session": session_claims(name, "portal"), "user": user, "profile": profile}
 
-    async def _emby(db, username, password):
+    async def _emby(db, username, password, **_):
         return sessions.get(username.lower()) if password == RIGHT else None
 
     emby = AsyncMock(side_effect=_emby)
-    with patch("api.auth.login.authenticate_emby_user", new=emby), patch(
+    with patch("api.auth._media_server.authenticate_emby_user", new=emby), patch(
         "api.auth._portal.get_unread_news", new=AsyncMock(return_value=[]),
     ):
         yield _add, emby
@@ -124,18 +125,20 @@ async def test_a_portal_block_does_not_hide_admin_password_misses(client, admin_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", ["admin", "ghost-admin"])
+@pytest.mark.parametrize(("name", "tracked"), [
+    ("admin", "admin"), ("ghost-admin", "ghost-admin"), ("e\u0301lodie", "\u00e9lodie"),
+], ids=["with one", "without", "decomposed"])
 async def test_the_blocks_do_not_tell_whether_an_admin_name_has_an_account(
-    client, admin_user, members, db_session, monkeypatch, name,
+    client, admin_user, members, db_session, monkeypatch, name, tracked,
 ):
     """A listed name with no account counts its misses like one with a local
     password: the admin sign-in then refuses this address either way."""
-    monkeypatch.setenv("MK_ADMIN_USERS", "admin,ghost-admin")
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,ghost-admin,e\u0301lodie")
     assert [await _sign_in(client, name, WRONG) for _ in range(3)] == [401, 401, 401]
 
     resp = await client.post("/api/auth/login", json={"username": "someone-else", "password": WRONG})
     assert resp.status_code == 429
-    assert [f.username for f in await _failures(db_session, "admin")] == [name] * 3
+    assert [f.username for f in await _failures(db_session, "admin")] == [tracked] * 3
 
 
 @pytest.mark.asyncio
@@ -148,12 +151,12 @@ async def test_an_emby_success_neither_counts_nor_clears_the_admin_misses(client
     profile = (await db_session.execute(
         select(UserProfile).where(UserProfile.user_id == admin_user.id)
     )).scalar_one()
-    emby_session = {"token": "rq-admin", "user": admin_user, "profile": profile}
+    emby_session = {"session": session_claims("admin", "portal"), "user": admin_user, "profile": profile}
 
-    async def _emby(db, username, password):
+    async def _emby(db, username, password, **_):
         return emby_session if password == RIGHT else None
 
-    with patch("api.auth.login.authenticate_emby_user", new=AsyncMock(side_effect=_emby)):
+    with patch("api.auth._media_server.authenticate_emby_user", new=AsyncMock(side_effect=_emby)):
         codes = [await _sign_in(client, "admin", p) for p in (WRONG, WRONG)]
         emby = await client.post("/api/auth/portal-login", json={"username": "admin", "password": RIGHT})
         codes += [emby.status_code, await _sign_in(client, "admin", WRONG)]

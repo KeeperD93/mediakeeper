@@ -16,6 +16,7 @@ from constants.security import (
     SELF_BLOCK_FORBIDDEN,
     UNKNOWN_CLIENT_IP,
 )
+from core.account_names import fold_account_name
 from core.database import get_db
 from core.datetimes import assume_utc
 from core.proxy import get_client_ip, normalize_ip
@@ -48,10 +49,10 @@ class BlockRequest(BaseModel):
     @field_validator("username", mode="before")
     @classmethod
     def _normalize_username(cls, value: object) -> object:
-        # Stored in the trimmed, lower-cased form the sign-ins are matched with. Runs
-        # before max_length: lower() can lengthen a name ("İ" becomes two characters).
+        # Stored in the form the sign-ins are matched with. Runs before max_length:
+        # lower() can lengthen a name ("İ" becomes two characters).
         if isinstance(value, str):
-            return value.strip().lower() or None
+            return fold_account_name(value) or None
         return value
 
     @model_validator(mode="after")
@@ -108,7 +109,7 @@ async def post_block(
     # Refuse self-block: a block on the operator's own username or current IP
     # locks them out of the backoffice once their JWT expires (hard to recover
     # on a single-admin instance).
-    if payload.username and payload.username == admin.username.lower():
+    if payload.username and payload.username == fold_account_name(admin.username):
         raise HTTPException(status_code=400, detail=SELF_BLOCK_FORBIDDEN)
     ip = None
     if payload.ip:

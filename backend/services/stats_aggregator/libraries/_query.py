@@ -12,17 +12,15 @@ from ._refresh import refresh_library_cache
 
 async def get_libraries_stats(db: AsyncSession):
     """
-    Lit from le cache BDD (library_cache) + stats de playback.
-    If the cache is empty, trigger a refresh.
+    The libraries of the ``library_cache`` table, with what was played in each.
+    Nothing is known of any yet: they are read first.
     """
-    count_res = await db.execute(select(func.count(LibraryCache.id)))
-    cache_count = count_res.scalar() or 0
-
-    if cache_count == 0:
+    # One whose figures never came is left out: it would be shown empty.
+    known = select(LibraryCache).where(LibraryCache.updated_at.is_not(None)).order_by(LibraryCache.name)
+    libs = (await db.scalars(known)).all()
+    if not libs:
         await refresh_library_cache(db)
-
-    libs_res = await db.execute(select(LibraryCache).order_by(LibraryCache.name))
-    libs = libs_res.scalars().all()
+        libs = (await db.scalars(known)).all()
 
     exc_filters = await _get_exclusion_filters(db)
     lib_map = await _get_library_name_map(db)

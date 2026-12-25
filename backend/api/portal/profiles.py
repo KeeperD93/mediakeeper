@@ -4,7 +4,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.portal.deps import get_current_profile, get_request_lang
+from api.portal.deps import (
+    get_current_profile,
+    get_profile_even_closed,
+    get_request_lang,
+)
 from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
@@ -124,7 +128,7 @@ async def list_my_avatar_effects(
 @router.put("/me")
 async def update_my_profile(
     data: ProfileUpdate,
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    up: tuple[User, UserProfile] = Depends(get_profile_even_closed),
     db: AsyncSession = Depends(get_db),
 ):
     user, profile = up

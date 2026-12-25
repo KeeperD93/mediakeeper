@@ -17,10 +17,12 @@ from alembic import context
 from models.base import Base
 from models.user import User                    # noqa: F401
 from models.settings import Setting             # noqa: F401
+from models.closed_session import ClosedSession  # noqa: F401
 from models.seen_alert import SeenAlert         # noqa: F401
 from models.playback_stats import (  # noqa: F401
     LibraryCache, PlaybackCompletion, PlaybackPauseEvent, PlaybackSession,
 )
+from models.library_title import LibraryTitle    # noqa: F401
 from models.user_preferences import UserPreference   # noqa: F401
 from models.watchlist_scans import WatchlistScan     # noqa: F401
 from models.notification_channels import NotificationChannel  # noqa: F401

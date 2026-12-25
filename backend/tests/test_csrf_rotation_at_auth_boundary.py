@@ -5,7 +5,7 @@ replace the ``mk_csrf`` cookie value carried by the incoming request,
 closing the session-fixation window where a token pre-posed on a
 victim's browser would otherwise survive the auth handshake.
 
-Authenticated polls (``/me``, ``/refresh``) MUST preserve the current
+Authenticated polls (``/me``, a session renewed) MUST preserve the current
 ``mk_csrf`` value so concurrent SPA requests do not see the
 double-submit token shift under their feet.
 
@@ -18,9 +18,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import EXTERNAL_AUTH_PASSWORD_SENTINEL, hash_password
+from core.security import (
+    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    hash_password,
+)
 from models.portal.profile import UserProfile
 from models.user import User
+from tests._session_tokens import session_claims, session_token
 
 
 # A value that satisfies the allowlist regex so we know the change after
@@ -85,9 +89,9 @@ async def test_portal_login_emby_branch_rotates_csrf_cookie(raw_client, db_sessi
     await db_session.refresh(profile)
 
     with patch(
-        "api.auth.login.authenticate_emby_user",
+        "api.auth._media_server.authenticate_emby_user",
         new=AsyncMock(return_value={
-            "token": "rq-rotate-token",
+            "session": session_claims(user.username, "portal", sid="rq-rotate-token"),
             "user": user,
             "profile": profile,
         }),
@@ -155,20 +159,12 @@ async def test_admin_me_preserves_csrf_cookie(raw_client, admin_user):
 
 
 @pytest.mark.asyncio
-async def test_admin_refresh_preserves_csrf_cookie(raw_client, admin_user):
-    r = await raw_client.post(
-        "/api/auth/login",
-        json={"username": "admin", "password": _ADMIN_PASSWORD},
-    )
-    assert r.status_code == 200, r.text
-    post_login_csrf = raw_client.cookies.get("mk_csrf")
-    assert post_login_csrf is not None
+async def test_a_renewed_session_preserves_csrf_cookie(raw_client, admin_user):
+    raw_client.cookies.set("mk_token", session_token("admin", "admin", lasts=60))
+    raw_client.cookies.set("mk_csrf", _VALID_PRE_FIXED)
 
-    r = await raw_client.post(
-        "/api/auth/refresh",
-        headers={"X-CSRF-Token": post_login_csrf},
-    )
-    assert r.status_code == 200, r.text
+    r = await raw_client.get("/api/watchlist/scan/status")
 
-    post_refresh_csrf = raw_client.cookies.get("mk_csrf")
-    assert post_refresh_csrf == post_login_csrf
+    assert r.status_code == 200, r.text
+    assert r.cookies["mk_token"]
+    assert r.cookies["mk_csrf"] == _VALID_PRE_FIXED

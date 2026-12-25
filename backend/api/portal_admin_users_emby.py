@@ -4,6 +4,9 @@ Routes mounted at ``/api/portal/admin/users``:
 
 - ``GET    /emby/unimported``         — list every Emby user without a MK account yet
 - ``POST   /emby/import``             — import a selection of Emby user ids, then check their trophies
+- ``POST   /emby/sync-ids``           — fill the empty Emby links, report those to change
+- ``GET    /emby/accounts``           — list the Emby users ``?profile_id=`` can be linked to
+- ``POST   /emby/links``              — link accounts to the Emby users chosen for them
 - ``POST   /local``                   — provision an administrator's local account
 """
 import logging
@@ -21,10 +24,14 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.achievements import safe_check_all_achievements_in_new_session
 from services.portal.admin_users_emby import (
-    backfill_emby_user_ids,
     create_local_user,
     import_selected_emby_users,
     list_unimported_emby_users,
+)
+from services.portal.admin_users_links import (
+    link_emby_accounts,
+    list_emby_accounts,
+    sync_emby_links,
 )
 
 router = APIRouter(prefix="/api/portal/admin/users", tags=["portal-admin-users"])
@@ -41,14 +48,14 @@ async def get_unimported(
 
 @router.post("/emby/sync-ids")
 async def post_sync_emby_ids(
+    request: Request,
     _csrf: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
+    admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Backfill ``emby_user_id`` on every existing profile by matching
-    on ``username``. Run this once after migration 035 to enable the
-    admin "Disable Emby" toggle for accounts created before the fix."""
-    return await backfill_emby_user_ids(db)
+    return await sync_emby_links(
+        db, admin_user_id=admin.id, ip=client_ip(request), user_agent=client_ua(request),
+    )
 
 
 class EmbyImportSelection(BaseModel):
@@ -85,6 +92,46 @@ async def post_emby_import(
                 safe_check_all_achievements_in_new_session, user_id, "emby_import",
             )
     return result
+
+
+@router.get("/emby/accounts")
+async def get_emby_accounts(
+    profile_id: int | None = None,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await list_emby_accounts(db, profile_id)
+
+
+class EmbyLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: int
+    emby_user_id: str = Field(..., min_length=1, max_length=64)
+
+
+class EmbyLinks(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    links: list[EmbyLink] = Field(..., min_length=1, max_length=500)
+    # The members in service the administrator agreed to take theirs from, by profile id.
+    taken_from: list[int] = Field([], max_length=500)
+
+
+@router.post("/emby/links")
+async def post_emby_links(
+    data: EmbyLinks,
+    request: Request,
+    _csrf: None = Depends(require_csrf),
+    admin: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await link_emby_accounts(
+        db,
+        [(link.profile_id, link.emby_user_id) for link in data.links],
+        taken_from=data.taken_from,
+        admin_user_id=admin.id,
+        ip=client_ip(request),
+        user_agent=client_ua(request),
+    )
 
 
 class LocalUserCreate(BaseModel):

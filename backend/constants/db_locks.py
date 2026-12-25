@@ -1,0 +1,10 @@
+"""What ``core.database.lock_until_commit`` makes wait: one number each, or two kinds of action
+that have nothing to do with each other would wait for one another.
+
+Requests also take one by kind of media, a checksum far above these.
+"""
+
+LOCK_MEMBER_REQUESTS = 401
+LOCK_MEMBER_ADULT_REPORTS = 402
+LOCK_EMBY_LINKS = 403
+LOCK_LIBRARIES = 404

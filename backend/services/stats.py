@@ -44,4 +44,5 @@ from services.stats_collector import (  # noqa: F401
 from services.stats_import import (  # noqa: F401
     import_jellystats_backup,
     purge_jellystats_import,
+    read_backup,
 )

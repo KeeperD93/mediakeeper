@@ -68,6 +68,48 @@ describe('EventDetailModal, an answer turned down', () => {
     modal.unmount()
   })
 
+  it('offers no answer to a guest the host removed, and says why', async () => {
+    const invitations = [{ id: 2, user_id: 2, username: 'Bob', status: 'removed' }]
+    rooms.getOne.mockResolvedValue(event({ kind: 'public', invitations }))
+    const modal = await open()
+
+    expect(modal.findAll('.pt-evd-footer button').map(button => button.text())).toEqual(['Fermer'])
+    const first = modal.get('.pt-evd-body').element.firstElementChild
+    expect(first.textContent.trim()).toBe("L'organisateur vous a retiré de cet événement.")
+    modal.unmount()
+  })
+
+  it('turns to "under way" on its own when the hour comes', async () => {
+    vi.useFakeTimers()
+    try {
+      const soon = new Date(Date.now() + 2_000).toISOString()
+      rooms.getOne.mockResolvedValue(event({ scheduled_at: soon }))
+      const modal = await open()
+      expect(modal.find('.pt-evd-kind--under-way').exists()).toBe(false)
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(modal.find('.pt-evd-kind--under-way').exists()).toBe(true)
+      modal.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['started', { scheduled_at: new Date(Date.now() - 1000).toISOString() }, ['En cours']],
+    ['to come', {}, []],
+    [
+      'over',
+      { scheduled_at: new Date(Date.now() - 86_400_000).toISOString(), is_terminated: true },
+      ['Terminé'],
+    ],
+  ])('says where an event stands: %s', async (_, over, shown) => {
+    rooms.getOne.mockResolvedValue(event(over))
+    const modal = await open()
+    const tags = modal.findAll('.pt-evd-kind--under-way, .pt-evd-kind--ended')
+    expect(tags.map(tag => tag.text())).toEqual(shown)
+    modal.unmount()
+  })
+
   it('says a guest was removed, then closes on an event no longer theirs', async () => {
     rooms.getOne.mockResolvedValueOnce(event()).mockRejectedValueOnce(new Error('forbidden'))
     rooms.respond.mockRejectedValue(new Error('removed_user'))

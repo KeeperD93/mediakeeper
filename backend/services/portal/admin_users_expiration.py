@@ -12,13 +12,14 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
 from core.instance_role import may_reach_outside, unattended_work
 from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import revoke_sessions
 from services.emby.users import set_emby_user_enabled
 from services.portal import notifications as notifs
 from services.portal.staff_notifications import tell_account_expired
@@ -33,12 +34,8 @@ logger = logging.getLogger("mediakeeper.portal.expiration")
 async def _select_due_profiles(
     db: AsyncSession, ref: datetime
 ) -> list[tuple[UserProfile, User]]:
-    """Profiles past their ``access_end_date`` that still need processing.
-
-    A row is "still active" if at least one of ``account_active``,
-    ``user.is_active`` or a non-True ``emby_is_disabled`` is set —
-    matches the cleanup we are about to perform, so this query is also
-    the idempotency guard."""
+    """Profiles past their ``access_end_date`` that still need processing: the
+    account is open here, or its Emby user is not disabled there yet."""
     stmt = (
         select(UserProfile, User)
         .join(User, User.id == UserProfile.user_id)
@@ -49,8 +46,10 @@ async def _select_due_profiles(
             or_(
                 UserProfile.account_active.is_(True),
                 User.is_active.is_(True),
-                UserProfile.emby_is_disabled.is_(None),
-                UserProfile.emby_is_disabled.is_(False),
+                and_(
+                    UserProfile.emby_user_id.is_not(None),
+                    UserProfile.emby_is_disabled.is_not(True),
+                ),
             ),
         )
     )
@@ -78,39 +77,42 @@ async def _deactivate_one(
         emby_result = await set_emby_user_enabled(
             db, profile.emby_user_id, enabled=False
         )
-        if emby_result.get("ok"):
-            profile.emby_is_disabled = True
+    emby_disabled = bool(emby_result and emby_result.get("ok"))
 
     # Locked and read again: a sign-in and the timer can meet here, and a pass
     # comes back for an account the media server would not disable. Whoever
     # closes it tells.
-    await db.refresh(profile, attribute_names=["account_active"], with_for_update=True)
+    await db.refresh(profile, attribute_names=["account_active", "emby_is_disabled"], with_for_update=True)
+    await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
-    profile.account_active = False
-    user.is_active = False
-    # Both pivots, stamped once the Emby calls are done: re-activation must not
-    # revive a backoffice session minted before the deactivation.
-    profile.tokens_invalidated_at = user.tokens_invalidated_at = now_utc()
-    db.add(profile)
-    db.add(user)
+    was_open = just_closed or user.is_active
+    just_disabled = emby_disabled and profile.emby_is_disabled is not True
+    if just_disabled:
+        profile.emby_is_disabled = True
+    if was_open:
+        # Stamped once the Emby calls are done: re-activation must not revive a
+        # session minted before the deactivation.
+        await revoke_sessions(db, user)
+        profile.account_active = user.is_active = False
 
-    payload: dict[str, Any] = {
-        "reason": reason,
-        "access_end_date": assume_utc(profile.access_end_date).isoformat()
-        if profile.access_end_date
-        else None,
-    }
-    if emby_result is not None:
-        payload["emby"] = emby_result
-
-    await record_audit(
-        db,
-        admin_user_id=None,
-        target_user_id=user.id,
-        action=ACTION_USER_ACCESS_EXPIRED,
-        payload=payload,
-        commit=False,
-    )
+    # A pass that changed nothing leaves no line: the next one comes minutes later.
+    if was_open or just_disabled:
+        payload: dict[str, Any] = {
+            "reason": reason,
+            "access_end_date": assume_utc(profile.access_end_date).isoformat()
+            if profile.access_end_date
+            else None,
+        }
+        if emby_result is not None:
+            payload["emby"] = emby_result
+        await record_audit(
+            db,
+            admin_user_id=None,
+            target_user_id=user.id,
+            action=ACTION_USER_ACCESS_EXPIRED,
+            payload=payload,
+            commit=False,
+        )
     if just_closed:
         async with notifs.best_effort(db, "an expired account"):
             await tell_account_expired(db, profile, user)
@@ -119,7 +121,7 @@ async def _deactivate_one(
     return {
         "user_id": user.id,
         "username": user.username,
-        "emby_disabled": bool(emby_result and emby_result.get("ok")),
+        "emby_disabled": emby_disabled,
         "emby_error": (emby_result or {}).get("error"),
     }
 

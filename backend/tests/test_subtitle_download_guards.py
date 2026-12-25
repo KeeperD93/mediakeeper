@@ -4,10 +4,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from core.security import create_access_token
 from services import opensubtitles
 
 from _subtitle_fakes import _make_workspace_tmp
+from tests._session_tokens import session_token
 
 
 @pytest.mark.asyncio
@@ -78,7 +78,7 @@ async def test_subtitle_search_rejects_file_path_outside_roots_before_hash(
     outside_file.write_bytes(b"0" * 70000)
 
     monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(media_root))
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     with patch(
         "api.subtitles._search.search_subtitles",

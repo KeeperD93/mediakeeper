@@ -26,11 +26,18 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.security import FAIL_WINDOW_SECONDS, LOGIN_BLOCKED, TEMP_BLOCK_SECONDS
+from constants.security import (
+    ALL_SCOPES,
+    FAIL_WINDOW_SECONDS,
+    LOGIN_BLOCKED,
+    TEMP_BLOCK_SECONDS,
+)
 from core.datetimes import assume_utc
 from models.security import SecurityAttempt, SecurityBlock
+from services.account_lookup import spellings_of
 from services.security_admin import (
     create_block as create_block,
+    is_name_blocked as is_name_blocked,
     list_active_blocks as list_active_blocks,
     list_recent_attempts as list_recent_attempts,
     release_block as release_block,
@@ -56,7 +63,7 @@ def _counted_failures(scope: str) -> tuple:
 
 async def _count_recent_ip_failures(db: AsyncSession, ip: str, scope: str) -> int:
     stmt = select(func.count()).select_from(SecurityAttempt).where(
-        *_counted_failures(scope), SecurityAttempt.ip == ip,
+        *_counted_failures(scope), SecurityAttempt.ip == ip, SecurityAttempt.on_address == 1,
     )
     return (await db.execute(stmt)).scalar() or 0
 
@@ -73,19 +80,15 @@ async def _count_recent_username_failures(db: AsyncSession, username: str | None
 async def active_blocks(
     db: AsyncSession, ip: str, username: str | None, scope: str
 ) -> list[SecurityBlock]:
-    """The block rows currently refusing the caller (names are compared lower-cased)."""
-    now = datetime.now(timezone.utc)
-    conditions = [SecurityBlock.scope.in_([scope, "all"])]
-    ip_or_user = [SecurityBlock.ip == ip]
-    if username:
-        # Blocks stored before names were lower-cased may still carry capitals.
-        ip_or_user.append(func.lower(SecurityBlock.username) == username.lower())
-    conditions.append(or_(*ip_or_user))
-    active = or_(
-        SecurityBlock.permanent == 1,
-        SecurityBlock.blocked_until > now,
+    """The block rows currently refusing the caller, whatever version stored their name."""
+    in_force = (
+        SecurityBlock.scope.in_([scope, ALL_SCOPES]),
+        or_(SecurityBlock.permanent == 1, SecurityBlock.blocked_until > datetime.now(timezone.utc)),
     )
-    stmt = select(SecurityBlock).where(and_(*conditions, active))
+    names = await spellings_of(db, username, SecurityBlock.username, *in_force) if username else []
+    stmt = select(SecurityBlock).where(
+        *in_force, or_(SecurityBlock.ip == ip, SecurityBlock.username.in_(names))
+    )
     return list((await db.execute(stmt)).scalars().all())
 
 
@@ -120,6 +123,8 @@ async def _record_failed_attempt(
     username: str | None,
     scope: str,
     user_agent: str | None = None,
+    *,
+    on_address: bool = True,
 ) -> None:
     """Persist a failed attempt row; ``record_failure`` then counts it."""
     db.add(SecurityAttempt(
@@ -128,6 +133,7 @@ async def _record_failed_attempt(
         scope=scope,
         success=0,
         user_agent=(user_agent or "")[:300] or None,
+        on_address=int(on_address),
     ))
     await db.commit()
 
@@ -249,13 +255,17 @@ async def record_failure(
     username: str | None,
     scope: str,
     user_agent: str | None = None,
+    *,
+    on_address: bool = True,
 ) -> bool:
-    """Log a failed attempt, then decide whether to alert or auto-block.
+    """Log a failed attempt, then decide whether to alert or auto-block. ``on_address``
+    False: it may block the name, now or with the next ones, never everyone who signs in
+    from there.
 
     Returns whether it got the name blocked, somebody's or not.
     """
-    await _record_failed_attempt(db, ip, username, scope, user_agent)
-    ip_failures = await _count_recent_ip_failures(db, ip, scope)
+    await _record_failed_attempt(db, ip, username, scope, user_agent, on_address=on_address)
+    ip_failures = await _count_recent_ip_failures(db, ip, scope) if on_address else 0
     username_failures = await _count_recent_username_failures(db, username, scope)
     if ip_failures >= FAIL_BLOCK_THRESHOLD:
         await _auto_block(

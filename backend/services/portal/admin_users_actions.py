@@ -13,10 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import lock_account, revoke_sessions
 from services.emby.users import set_emby_user_enabled
+from services.portal import daily_digest as dd_svc
 from services.portal.display_name_rules import (
     is_display_name_taken,
     is_team_display_name,
+    lock_name_state,
     same_name,
     stored_name_refused,
 )
@@ -45,7 +48,9 @@ async def _owe_a_name_if_no_member_may_wear_it(db: AsyncSession, profile: UserPr
     stored name may be their sign-in name (only the admin label is shown), a
     reserved name, one that passes for the team, or one another member shows (the
     unique name key would refuse it at the save). Otherwise they pick a new one at
-    the next visit."""
+    the next visit. A name already owed stays as it is: reset, it stays refused."""
+    if profile.display_name_must_set:
+        return
     with db.no_autoflush:  # the role change must not reach the key before the check
         user = await db.get(User, profile.user_id)
         taken = await is_display_name_taken(
@@ -54,6 +59,9 @@ async def _owe_a_name_if_no_member_may_wear_it(db: AsyncSession, profile: UserPr
     name = profile.display_name or ""
     if same_name(name, user.username) or taken or stored_name_refused(profile) or is_team_display_name(name):
         profile.display_name_must_set = True
+        # The role takes it back, nobody reset it: undated, it reads as a name to confirm,
+        # which its owner may keep again once back among the staff.
+        profile.display_name_changed_at = None
 
 
 def _apply_role_preset(profile: UserProfile, role: str) -> None:
@@ -76,6 +84,7 @@ async def update_role(
 ) -> dict[str, Any]:
     if role not in ROLES:
         return {"error": "invalid_role"}
+    await lock_name_state(db, profile)
     previous = profile.role
     _apply_role_preset(profile, role)
     if previous == ROLE_ADMIN and role != ROLE_ADMIN:
@@ -92,6 +101,8 @@ async def update_role(
         commit=False,
     )
     await db.commit()
+    if role != previous:
+        dd_svc.clear_cache()  # a former admin may be back to their provisional pseudo on the digest podiums
     return {"ok": True, "role": role}
 
 
@@ -214,17 +225,17 @@ async def set_account_active(
     # would 401 and they would be locked out of MK with no escape hatch.
     if not active and admin_user_id is not None and admin_user_id == user.id:
         return {"error": ERR_SELF_ACTION_FORBIDDEN}
-    profile.account_active = active
-    user.is_active = active
-    if not active:
+    if active:
+        await lock_account(db, user)
+    else:
         # Stamp the revocation pivot on both scopes so any JWT minted
         # before the deactivation is rejected by the auth deps even if
         # the ``is_active`` / ``account_active`` checks were bypassed.
         # Re-activation deliberately keeps the pivot in place — a fresh
         # login mints a JWT with a newer ``iat`` that beats the stamp.
-        revoked_at = now_utc()
-        profile.tokens_invalidated_at = revoked_at
-        user.tokens_invalidated_at = revoked_at
+        await revoke_sessions(db, user)
+    profile.account_active = active
+    user.is_active = active
     db.add(profile)
     db.add(user)
     await record_audit(

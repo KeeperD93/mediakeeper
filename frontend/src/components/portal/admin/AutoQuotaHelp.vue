@@ -44,7 +44,7 @@ import { HelpCircle } from 'lucide-vue-next'
 // services/portal/quota_auto._WEIGHTS / _CAPS (the fixed scoring shape).
 const SIGNALS = [
   { key: 'play', weight: 1.0, cap: 20 },
-  { key: 'login', weight: 0.5, cap: 15 },
+  { key: 'visit', weight: 0.5, cap: 15 },
   { key: 'request', weight: 0.4, cap: 10 },
   { key: 'list', weight: 0.6, cap: 5 },
   { key: 'ticket', weight: 0.3, cap: 5 },

@@ -239,8 +239,8 @@ async def restore_backup(
     components: dict | None = None,
 ) -> dict:
     """Restore a backup. Return a dict {component: 'ok'|'error'|'skipped'}.
-    Does NOT restore PostgreSQL relational data; run `psql -f pg_dump.sql`
-    first — see docs/operations/backup-restore.md.
+    Does NOT restore PostgreSQL relational data, which comes first:
+    see docs/operations/backup-restore.md.
     """
     results = {
         "settings": "skipped",

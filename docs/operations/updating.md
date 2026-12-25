@@ -91,6 +91,8 @@ docker compose -f docker-compose.prod.yml up -d
 > [!WARNING]
 > **Downgrades are not officially supported.** Migrations are forward-only by design; rolling back the image to a version older than the data schema can lead to broken behaviour or data loss. Always restore a backup of `/data/` taken **before** the upgrade you are rolling back from. See [`backup-restore.md`](backup-restore.md) for the backup procedure.
 
+An older version may not read the sign-ins of a newer one: everyone then signs in again, once.
+
 ## What the release artifacts look like
 
 Every published release produces:

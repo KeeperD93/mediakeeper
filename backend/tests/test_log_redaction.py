@@ -166,6 +166,8 @@ def test_redacts_discord_webhook_token_keeps_id():
         ("Cookie: mk_token=long-cookie-value-here", "mk_token"),
         ("Cookie: mk_csrf=csrf-cookie-value", "mk_csrf"),
         ("Cookie: rq_token=portal-cookie-value", "rq_token"),
+        ("Cookie: mk_token_my-copy=long-cookie-value-here", "mk_token_my-copy"),
+        ("Cookie: rq_token_dev=portal-cookie-value", "rq_token_dev"),
     ],
 )
 def test_redacts_mediakeeper_cookies(raw, key):

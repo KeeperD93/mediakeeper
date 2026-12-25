@@ -251,6 +251,7 @@ const {
   flow,
   marathonProgress,
   advanceSelf,
+  onShownOut: turnAway,
   checkAvailability,
   getAvailability,
   t,

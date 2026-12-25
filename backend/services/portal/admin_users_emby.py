@@ -22,15 +22,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.account_names import fold_account_name
 from core.security import (
-    EXTERNAL_AUTH_PASSWORD_SENTINEL,
+    external_auth_password_hash,
     hash_password,
     is_backoffice_admin,
 )
 from models.portal.profile import UserProfile
 from models.user import User
 from models.user_preferences import UserPreference
-from services.emby.users import email_from_emby_user, list_emby_users
+from services.account_lookup import names_taken
+from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
+from services.portal.account_state import opens_by_link
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.portal.profiles import resolve_unique_display_name
 
@@ -44,9 +46,15 @@ from .admin_users_constants import (
     SOURCE_EMBY,
     SOURCE_LOCAL,
 )
+from .emby_link_holders import (
+    Account,
+    free_emby_user,
+    load_accounts,
+    lock_links_of,
+)
 
 
-async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
+async def _insert_user_or_fetch(db: AsyncSession, username: str, hashed_password: str) -> User | None:
     """Idempotent ``users`` insert that survives a parallel import.
 
     Returns the row owning the username after the call, whether it
@@ -57,7 +65,7 @@ async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
     dialect_name = db.bind.dialect.name if db.bind is not None else ""
     values = {
         "username": username,
-        "hashed_password": hash_password(EXTERNAL_AUTH_PASSWORD_SENTINEL),
+        "hashed_password": hashed_password,
         "is_active": True,
         "must_change_password": False,
     }
@@ -83,11 +91,12 @@ async def _insert_user_or_fetch(db: AsyncSession, username: str) -> User | None:
     ).scalar_one_or_none()
 
 
-async def _names_already_held(db: AsyncSession) -> set[str]:
-    """Every account name, folded the way the import compares names."""
+def _emby_ids_with_an_account(accounts: list[Account]) -> set[str]:
+    """One an older version left on an administrator's local account does not count: it
+    opens nothing there."""
     return {
-        fold_account_name(name)
-        for name in (await db.execute(select(User.username))).scalars().all()
+        account.profile.emby_user_id for account in accounts
+        if opens_by_link(account.profile, account.user.username)
     }
 
 
@@ -120,77 +129,6 @@ async def _insert_profile_or_skip(db: AsyncSession, **values: Any) -> bool:
         return False
 
 
-async def backfill_emby_user_ids(db: AsyncSession) -> dict[str, Any]:
-    """Reconcile every Emby profile with its Emby counterpart in one pass:
-    stamp ``emby_user_id`` (was empty pre-035) and mirror
-    ``Policy.IsDisabled`` into ``emby_is_disabled`` so the list can flag
-    upstream-blocked accounts without a per-row Emby round-trip. A local
-    account is left out even when an Emby user bears its name: it serves
-    administration only and must not be linked."""
-    emby_users = await list_emby_users(db)
-    if not emby_users:
-        return {"error": "no_source"}
-
-    rows = (await db.execute(
-        select(UserProfile, User)
-        .join(User, User.id == UserProfile.user_id)
-        .where(UserProfile.source != SOURCE_LOCAL)
-    )).all()
-
-    # Build a lookup that carries the Emby id + the disabled flag.
-    by_username: dict[str, dict[str, Any]] = {}
-    for eu in emby_users:
-        name = (eu.get("Name") or "").lower()
-        eid = eu.get("Id") or ""
-        if not name or not eid:
-            continue
-        by_username[name] = {
-            "id": eid,
-            "is_disabled": bool((eu.get("Policy") or {}).get("IsDisabled")),
-            "email": email_from_emby_user(eu),
-        }
-
-    updated = 0
-    already = 0
-    unmatched = 0
-    disabled_synced = 0
-    emails_synced = 0
-    for profile, user in rows:
-        match = by_username.get((user.username or "").lower())
-        if not match:
-            unmatched += 1
-            continue
-        dirty = False
-        if profile.emby_user_id != match["id"]:
-            profile.emby_user_id = match["id"]
-            dirty = True
-        if profile.emby_is_disabled != match["is_disabled"]:
-            profile.emby_is_disabled = match["is_disabled"]
-            dirty = True
-            disabled_synced += 1
-        # Fill the email once; never overwrite an admin-entered address.
-        if not profile.email and match["email"]:
-            profile.email = match["email"]
-            dirty = True
-            emails_synced += 1
-        if dirty:
-            db.add(profile)
-            updated += 1
-        else:
-            already += 1
-    if updated:
-        await db.commit()
-    return {
-        "ok": True,
-        "updated": updated,
-        "already_linked": already,
-        "unmatched": unmatched,
-        "disabled_synced": disabled_synced,
-        "emails_synced": emails_synced,
-        "total_emby": len(emby_users),
-    }
-
-
 async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
     """Return the Emby users that have no MediaKeeper account yet and were not erased.
 
@@ -202,14 +140,8 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
     if not emby_users:
         return {"items": [], "total_emby": 0}
 
-    existing_usernames = await _names_already_held(db)
-    existing_emby_ids = {
-        row for row in (
-            await db.execute(
-                select(UserProfile.emby_user_id).where(UserProfile.emby_user_id.isnot(None))
-            )
-        ).scalars().all()
-    }
+    existing_usernames = await names_taken(db)
+    existing_emby_ids = _emby_ids_with_an_account(await load_accounts(db))
     erased = await load_erased_identities(db)
 
     items = []
@@ -229,7 +161,7 @@ async def list_unimported_emby_users(db: AsyncSession) -> dict[str, Any]:
             "is_disabled": bool((eu.get("Policy") or {}).get("IsDisabled")),
             "last_login_date": eu.get("LastLoginDate"),
             "last_activity_date": eu.get("LastActivityDate"),
-            "avatar_url": f"/api/emby/user-image/{emby_id}" if emby_id else None,
+            "avatar_url": emby_avatar_url(emby_id),
         })
     items.sort(key=lambda u: u["username"].lower())
     return {"items": items, "total_emby": len(emby_users)}
@@ -256,8 +188,13 @@ async def import_selected_emby_users(
     created = 0
     skipped = 0
     skipped_name_taken = 0
+    hashed_password = external_auth_password_hash()  # slow: before the lock every sign-in waits for
+    await lock_links_of(db, UserProfile.emby_user_id.in_(wanted))
     erased = await load_erased_identities(db)
-    held = await _names_already_held(db)
+    held = await names_taken(db)
+    accounts = await load_accounts(db)
+    linked = _emby_ids_with_an_account(accounts)
+    trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
     for eu in selected:
         emby_id = eu.get("Id") or ""
         emby_name = (eu.get("Name") or "").strip()
@@ -273,9 +210,14 @@ async def import_selected_emby_users(
             skipped += 1
             skipped_name_taken += 1
             continue
+        # Renamed on Emby, they have an account already.
+        if emby_id in linked:
+            skipped += 1
+            continue
+        await free_emby_user(db, accounts, eu, None, trace)
 
         # Idempotent insert — survives a parallel import on the same name.
-        user = await _insert_user_or_fetch(db, emby_name)
+        user = await _insert_user_or_fetch(db, emby_name, hashed_password)
         if user is None:
             skipped += 1
             continue
@@ -290,7 +232,7 @@ async def import_selected_emby_users(
             db,
             user_id=user.id,
             display_name=unique_name,
-            avatar_url=f"/api/emby/user-image/{emby_id}",
+            avatar_url=emby_avatar_url(emby_id),
             role=ROLE_VIEWER,
             source=SOURCE_EMBY,
             emby_user_id=emby_id,
@@ -311,13 +253,11 @@ async def import_selected_emby_users(
             await db.rollback()
         await record_audit(
             db,
-            admin_user_id=admin_user_id,
             target_user_id=user.id,
             action=ACTION_USER_IMPORTED,
             payload={"emby_user_id": emby_id, "username": emby_name},
-            ip=ip,
-            user_agent=user_agent,
             commit=False,
+            **trace,
         )
         created += 1
         held.add(fold_account_name(emby_name))
@@ -358,9 +298,9 @@ async def create_local_user(
     if not password or len(password) < 8:
         return {"error": "invalid_password"}
     lowered = cleaned_username.lower()
-    # Such names could never sign in: a name pasted in decomposed form never
-    # equals the same name typed, and sign-in matches names through the database
-    # lower(), which may leave a capital outside A-Z as it is.
+    # A name pasted in decomposed form never equals the same name typed, and plays
+    # are matched with names through the database lower(), which may leave a capital
+    # outside A-Z as it is.
     if unicodedata.normalize("NFC", cleaned_username) != cleaned_username:
         return {"error": "username_unmatchable"}
     db_lower = (await db.execute(select(func.lower(literal(cleaned_username))))).scalar_one()
@@ -369,18 +309,14 @@ async def create_local_user(
     if not is_backoffice_admin(cleaned_username):
         return {"error": "not_admin_name"}
 
-    # Case-insensitive uniqueness: prevent two rows like "Alice" and
-    # "alice" that would later cause silent lookup failures during login.
-    existing = (await db.execute(
-        select(User).where(func.lower(User.username) == lowered)
-    )).scalar_one_or_none()
-    if existing:
+    # Of two accounts like "Alice" and "alice", each only opens to its exact spelling.
+    if fold_account_name(cleaned_username) in await names_taken(db):
         return {"error": "username_taken"}
-    # The Emby sign-in finds an account by the name typed: an Emby user of the
-    # same name would enter this one with their Emby password. Also compared
-    # through capitals then small letters, where look-alikes meet ("ſ" and "s",
-    # the Kelvin sign and "k"), even mixed in one name. Not checked when Emby
-    # cannot be reached (the listing is then empty).
+    # An Emby password never opens this account: an Emby user of the same name
+    # could then neither sign in nor be imported. Also compared through capitals
+    # then small letters, where look-alikes meet ("ſ" and "s", the Kelvin sign and
+    # "k"), even mixed in one name. Not checked when Emby cannot be reached (the
+    # listing is then empty).
     folded = cleaned_username.upper().lower()
     for emby_user in await list_emby_users(db):
         emby_name = (emby_user.get("Name") or "").strip()

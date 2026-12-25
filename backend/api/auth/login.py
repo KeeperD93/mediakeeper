@@ -1,24 +1,24 @@
 """Endpoints /login and /portal-login."""
 import logging
 import secrets
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.auth import BACKOFFICE_FORBIDDEN
+from constants.auth import ADMIN_SCOPE, BACKOFFICE_FORBIDDEN, PORTAL_CLOSED, PORTAL_SCOPE
 from constants.security import (
     ACCOUNT_DISABLED,
     INVALID_CREDENTIALS,
     LOGIN_RATE_LIMITED,
     UNKNOWN_CLIENT_IP,
 )
+from core.account_names import fold_account_name
 from core.database import get_db
 from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
 from core.security import (
     EXTERNAL_AUTH_PASSWORD_SENTINEL,
-    create_access_token,
     get_backoffice_admin_usernames,
     hash_password,
     is_backoffice_admin,
@@ -26,16 +26,18 @@ from core.security import (
     verify_password,
 )
 from models.user import User
-from services.portal.emby_auth import (
-    AccountInactive,
-    MediaServerUnavailable,
-    authenticate_emby_user,
-)
+from services.account_lookup import account_named
+from services.auth_sessions import issue_session
 from services.portal.maintenance import is_maintenance_enabled
 from services.portal.profiles import resolve_admin_identity, serialize_profile_with_effective_lang
 
-from ._cookies import _set_portal_jwt_cookie, _set_jwt_cookie
+from ._cookies import (
+    clear_session_cookie,
+    close_sessions_of_browser,
+    set_session_cookie,
+)
 from ._csrf import rotate_csrf_cookie
+from ._media_server import open_media_server_session
 from ._portal import (
     _count_refused_try,
     _finish_sign_in,
@@ -68,20 +70,18 @@ def _local_password_ok(password: str, user: User | None) -> bool:
 @limiter.limit("5/minute", key_func=ip_key, error_message=LOGIN_RATE_LIMITED)
 async def login(req: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     """Authenticate and place the admin JWT in an httpOnly cookie."""
+    signed_in_at = datetime.now(UTC)
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
-    # Normalize input for brute-force tracking so casing variants resolve to a
-    # single rate-limit bucket. Raw req.username is kept for failure logs to
+    # Normalize input for brute-force tracking so every spelling of a name resolves
+    # to a single rate-limit bucket. Raw req.username is kept for failure logs to
     # preserve the enumeration signal an operator can grep.
-    tracking_username = req.username.strip().lower()
+    tracking_username = fold_account_name(req.username)
     await ensure_not_blocked(db, client_ip, tracking_username, "admin")
 
-    result = await db.execute(
-        select(User).where(func.lower(User.username) == tracking_username)
-    )
-    user   = result.scalar_one_or_none()
+    user = await account_named(db, req.username.strip())
 
-    if not _local_password_ok(req.password, user):
+    if not _local_password_ok(req.password, user) or user is None:
         await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
         logger.warning("[LOGIN] Failure for user=%r from %s", req.username, client_ip)
         raise HTTPException(
@@ -105,8 +105,11 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
 
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
-    token = create_access_token({"sub": username, "scope": "admin"})
-    _set_jwt_cookie(response, token, request)
+    session = await issue_session(db, user, signed_in_at, remember=req.remember)
+    await close_sessions_of_browser(request, db)
+    set_session_cookie(request, response, session, ADMIN_SCOPE)
+    # Closed just above, and maybe somebody else's.
+    clear_session_cookie(response, PORTAL_SCOPE)
     rotate_csrf_cookie(response, request)
     attempt_id = await record_success(db, client_ip, tracking_username, "admin", user_agent)
     await _finish_sign_in(db, user_id, attempt_id, client_ip, user_agent)
@@ -130,17 +133,21 @@ async def _admin_signed_in(
     db: AsyncSession,
     user: User,
     *,
+    signed_in_at: datetime,
+    remember: bool,
     client_ip: str,
     tracking_username: str,
     user_agent: str | None,
 ) -> dict:
-    """Backoffice and portal sessions for an admin whose local password matched."""
+    """Backoffice and portal sessions for an admin whose local password matched: the first
+    alone when their name is blocked on the portal."""
     # Read before the profile stamp: a failed stamp rolls the session back.
     user_id, username, must_change = user.id, user.username, user.must_change_password
-    token = create_access_token({"sub": username, "scope": "admin"})
-    _set_jwt_cookie(response, token, request)
+    session = await issue_session(db, user, signed_in_at, remember=remember)
+    await close_sessions_of_browser(request, db)
+    set_session_cookie(request, response, session, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
-    await grant_portal_admin_session(request, response, user, db)
+    await grant_portal_admin_session(request, response, user, db, session)
     attempt_id = await record_success(db, client_ip, tracking_username, "admin", user_agent)
     await _finish_sign_in(db, user_id, attempt_id, client_ip, user_agent)
     logger.info("[PORTAL_LOGIN] Admin success for user_id=%s", user_id)
@@ -172,29 +179,27 @@ async def portal_login(
     - Imported Emby/Jellyfin accounts only receive rq_token and
       are redirected to the portal on the frontend.
     """
+    signed_in_at = datetime.now(UTC)
     client_ip = get_client_ip(request) or UNKNOWN_CLIENT_IP
     user_agent = request.headers.get("user-agent")
-    # Same normalization as /login: lower() for brute-force tracking; the
-    # trimmed name keeps its letter case for logs and for downstream Emby
-    # auth, which has its own casing semantics.
-    tracking_username = req.username.strip().lower()
+    # Same normalization as /login for brute-force tracking; the trimmed name
+    # keeps its letter case for logs and for downstream Emby auth, which has its
+    # own casing semantics.
+    tracking_username = fold_account_name(req.username)
     # Only gate on the admin scope here. The portal scope is gated later,
     # in the cascade branch, so a brute-force attempt on the portal doesn't
     # collaterally lock the admin login from the same IP.
     await ensure_not_blocked(db, client_ip, tracking_username, "admin")
 
     username = req.username.strip()
-    result = await db.execute(
-        select(User).where(func.lower(User.username) == tracking_username)
-    )
-    user = result.scalar_one_or_none()
+    user = await account_named(db, username)
 
     # An account is checked by its canonical name, so MK_ADMIN_USERS holds in
     # any casing typed. With no account the name is compared case-blind, like
     # the lookup: a listed name then costs the same bcrypt time either way.
     admin_listed = (
         is_backoffice_admin(user.username) if user
-        else tracking_username in {name.lower() for name in get_backoffice_admin_usernames()}
+        else tracking_username in {fold_account_name(name) for name in get_backoffice_admin_usernames()}
     )
     if admin_listed:
         if _local_password_ok(req.password, user):
@@ -205,7 +210,7 @@ async def portal_login(
                     detail=ACCOUNT_DISABLED,
                 )
             return await _admin_signed_in(
-                request, response, db, user,
+                request, response, db, user, signed_in_at=signed_in_at, remember=req.remember,
                 client_ip=client_ip, tracking_username=tracking_username, user_agent=user_agent,
             )
         logger.info(
@@ -214,58 +219,35 @@ async def portal_login(
             username,
         )
 
-    # A refused try at an admin's local password counts in the admin scope, which
-    # only a local success clears: knowing the Emby password must not reset it.
-    # A listed name with no account counts there too, at the same bcrypt time
-    # (dummy hash), so neither the delay nor the blocks tell whether it exists.
-    # An imported account has no local password, only its Emby one to protect.
+    # An imported account has no local password, only its Emby one to protect. A
+    # listed name with no account is guessed at like an admin's, at the same bcrypt
+    # time (dummy hash): neither the delay nor the blocks tell whether it exists.
     imported = admin_listed and is_external_auth_only_password(
         user.hashed_password if user else _DUMMY_PASSWORD_HASH
     )
-    local_password_guessed = admin_listed and not imported
-    failure_scope = "admin" if local_password_guessed else "portal"
-    try:
-        # Only callers falling into the Emby cascade face portal blocks.
-        await ensure_not_blocked(db, client_ip, tracking_username, "portal")
-    except HTTPException:
-        if local_password_guessed:
-            await _count_refused_try(db, client_ip, tracking_username, "admin", user_agent)
-        raise
-
-    try:
-        portal_session = await authenticate_emby_user(db, username, req.password)
-    except AccountInactive as exc:
-        logger.warning("[PORTAL_LOGIN] Inactive account for user=%r from %s", username, client_ip)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_DISABLED) from exc
-    except MediaServerUnavailable as exc:
-        if not local_password_guessed:
-            logger.warning("[PORTAL_LOGIN] %s for user=%r from %s", exc.code, username, client_ip)
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.code) from exc
-        # The local password was wrong, and no media server vouched for this try.
-        portal_session = None
-    if not portal_session:
-        await _count_refused_try(db, client_ip, tracking_username, failure_scope, user_agent)
-        logger.warning("[PORTAL_LOGIN] Requests failure for user=%r from %s", username, client_ip)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=INVALID_CREDENTIALS,
-        )
+    portal_session = await open_media_server_session(
+        db, username, req.password, user, remember=req.remember,
+        admin_guessed=admin_listed and not imported, client_ip=client_ip, user_agent=user_agent,
+    )
 
     portal_user = portal_session["user"]
     # The media server may know this account by another name: its blocks still apply.
     for scope in ("admin", "portal"):
-        await ensure_not_blocked(db, client_ip, portal_user.username.lower(), scope)
+        await ensure_not_blocked(db, client_ip, fold_account_name(portal_user.username), scope)
     # Maintenance mode locks the portal to admins: a member with valid
-    # credentials is refused at the door (already-connected members hit the
-    # holding page via the router guard). Admins still get in to manage.
+    # credentials is refused at the door (those already in get the holding
+    # page, ``get_current_profile``). Admins still get in to manage.
     if await is_maintenance_enabled(db) and not is_backoffice_admin(portal_user.username):
         logger.info("[PORTAL_LOGIN] Refused (maintenance) for user_id=%s", portal_user.id)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="maintenance",
+            detail=PORTAL_CLOSED,
         )
 
-    _set_portal_jwt_cookie(response, portal_session["token"], request)
+    # Only now: a sign-in refused above closes nothing.
+    await close_sessions_of_browser(request, db)
+    set_session_cookie(request, response, portal_session["session"], PORTAL_SCOPE)
+    clear_session_cookie(response, ADMIN_SCOPE)
     rotate_csrf_cookie(response, request)
     attempt_id = await record_success(db, client_ip, tracking_username, "portal", user_agent)
 
@@ -277,14 +259,6 @@ async def portal_login(
     portal_profile_payload = await serialize_profile_with_effective_lang(db, portal_profile, user=portal_user)
     unread_count = await _safe_get_unread_news_count(db, portal_user_id)
     ui_flags = await _safe_serialize_portal_ui_flags(db, portal_profile)
-
-    try:
-        from services.portal.xp import grant_daily_login_xp
-        await grant_daily_login_xp(db, portal_user_id)
-    except Exception:
-        # Best effort, but a failed flush would also take the stamp below down.
-        logger.exception("[PORTAL_LOGIN] Daily XP failed for user_id=%s", portal_user_id)
-        await db.rollback()
 
     # Last: a failed stamp rolls the session back, so nothing is read after it.
     await _finish_sign_in(db, portal_user_id, attempt_id, client_ip, user_agent)

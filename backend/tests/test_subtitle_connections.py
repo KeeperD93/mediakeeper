@@ -8,9 +8,9 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool
 import main
 from api.subtitles import _discovery
 from core.database import get_db
-from core.security import create_access_token
 from models.user import User
 from tests._empty_schema import empty_schema
+from tests._session_tokens import session_token
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ async def pool(client, monkeypatch, workspace_tmp_path):
 
     monkeypatch.setitem(main.app.dependency_overrides, get_db, a_session)
     monkeypatch.setattr(_discovery, "AsyncSessionLocal", session)
-    client.cookies.set("mk_token", create_access_token({"sub": "admin", "scope": "admin"}))
+    client.cookies.set("mk_token", session_token("admin", "admin"))
     yield engine.pool
     await engine.dispose()
 

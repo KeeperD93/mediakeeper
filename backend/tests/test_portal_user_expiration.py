@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy import select, update
 
 from core.security import hash_password, is_token_valid_for_revocation_pivot
 from models.portal.audit import AdminAuditLog
@@ -114,6 +115,71 @@ async def test_expire_due_users_skips_future_and_idempotent(db_session, monkeypa
     second = await admin_users_expiration.expire_due_users(db_session)
     assert second["processed"] == 0
     assert second["errors"] == []
+
+
+async def _lines(db_session, user: User) -> list[dict | None]:
+    """What the trail says of the end of this access, one line after the other."""
+    return list(await db_session.scalars(
+        select(AdminAuditLog.payload["emby"]).where(
+            AdminAuditLog.target_user_id == user.id, AdminAuditLog.action == "user.access_expired",
+        ).order_by(AdminAuditLog.id)
+    ))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("opened_once", [True, False])
+async def test_an_account_without_a_link_expires_once(db_session, opened_once):
+    """No Emby user to disable: nothing is left to do once it is closed."""
+    user, profile = await _make(db_session, username="alice", end_days=-1, emby_id=None, emby_disabled=None)
+    profile.account_active = opened_once
+    await db_session.commit()
+
+    passes = [(await admin_users_expiration.expire_due_users(db_session))["processed"] for _ in range(3)]
+
+    assert passes == [1, 0, 0]
+    assert await _lines(db_session, user) == [None]
+    await db_session.refresh(user)
+    assert user.is_active is False
+
+
+@pytest.mark.asyncio
+async def test_an_emby_user_not_disabled_yet_is_tried_again_and_the_trail_says_it_once(db_session, monkeypatch):
+    user, profile = await _make(db_session, username="alice", end_days=-1)
+    down, done = {"error": "network"}, {"ok": True}
+    emby = AsyncMock(side_effect=[down, down, done])
+    monkeypatch.setattr(admin_users_expiration, "set_emby_user_enabled", emby)
+    await admin_users_expiration.expire_due_users(db_session)
+    await db_session.refresh(user)
+    closed_at = user.tokens_invalidated_at
+
+    for _ in range(3):
+        await admin_users_expiration.expire_due_users(db_session)
+
+    assert emby.await_count == 3
+    assert await _lines(db_session, user) == [down, done]
+    await db_session.refresh(user)
+    await db_session.refresh(profile)
+    assert (profile.emby_is_disabled, user.tokens_invalidated_at) == (True, closed_at)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("emby_id", [None, "emby-1"])
+async def test_an_account_closed_meanwhile_is_not_closed_again(db_session, monkeypatch, emby_id):
+    """The timer and a sign-in can meet on it: the second reads it again once it holds the profile."""
+    monkeypatch.setattr(admin_users_expiration, "set_emby_user_enabled", AsyncMock(return_value={"ok": True}))
+    user, profile = await _make(db_session, username="alice", end_days=-1, emby_id=emby_id)
+    for closed in (
+        update(UserProfile).values(account_active=False, emby_is_disabled=True if emby_id else None),
+        update(User).values(is_active=False),
+    ):
+        await db_session.execute(closed.execution_options(synchronize_session=False))
+    await db_session.commit()
+    assert (profile.account_active, profile.emby_is_disabled, user.is_active) == (True, False, True)
+
+    assert await admin_users_expiration.expire_profile_if_due(db_session, profile, user) is True
+
+    assert (profile.account_active, user.is_active, user.tokens_invalidated_at) == (False, False, None)
+    assert await _lines(db_session, user) == []
 
 
 @pytest.mark.asyncio

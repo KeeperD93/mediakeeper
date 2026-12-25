@@ -55,6 +55,13 @@ SOURCE_EMBY = "emby"
 SOURCE_LOCAL = "local"
 SOURCES = (SOURCE_EMBY, SOURCE_LOCAL)
 
+# What the Emby link screens say of an account (``emby_link_holders``).
+ACCOUNT_ACTIVE = "active"
+ACCOUNT_NEVER_ACTIVATED = "never_activated"
+ACCOUNT_EXPIRED = "expired"
+ACCOUNT_DEACTIVATED = "deactivated"
+ACCOUNT_DELETED = "deleted"
+
 # Audit log actions — keep flat string constants so a free-text search
 # in DB stays trivial. Anything mutating a user profile must record one.
 ACTION_USER_CREATED = "user.created"
@@ -71,6 +78,8 @@ ACTION_USER_ACTIVATED = "user.activated"
 ACTION_USER_DEACTIVATED = "user.deactivated"
 ACTION_USER_EMBY_ENABLED = "user.emby_enabled"
 ACTION_USER_EMBY_DISABLED = "user.emby_disabled"
+ACTION_USER_EMBY_LINK_CHANGED = "user.emby_link_changed"
+ACTION_USER_EMBY_ACCESS_CLOSED = "user.emby_access_closed"
 ACTION_USER_PASSWORD_RESET = "user.password_reset"  # noqa: S105 -- audit log action identifier, not a credential value
 ACTION_USER_NOTES_UPDATED = "user.notes_updated"
 
@@ -115,6 +124,21 @@ BULK_ACTIONS = (
 
 # Refusal code for an action an admin may not run on their own account.
 ERR_SELF_ACTION_FORBIDDEN = "self_action_forbidden"
+
+# Why the media server no longer lets a member in (``emby_access_check``).
+EMBY_USER_BLOCKED = "blocked"
+EMBY_USER_REMOVED = "removed"
+
+# Why an account may not be linked to a media-server user (``emby_links``,
+# ``admin_users_links``).
+ERR_LINK_LOCAL_ACCOUNT = "link_local_account"
+ERR_LINK_ERASED_IDENTITY = "link_erased_identity"
+ERR_LINK_DELETED_ACCOUNT = "link_deleted_account"
+ERR_LINK_HELD = "link_held"
+# What a link chosen by an administrator can no longer find.
+ERR_NO_EMBY_USERS = "no_source"
+ERR_EMBY_USER_NOT_FOUND = "user_not_found"
+ERR_PROFILE_NOT_FOUND = "profile_not_found"
 
 # Number of days before access_end_date that should surface a warning
 # in the list ("expires soon" filter + visual badge on the row).

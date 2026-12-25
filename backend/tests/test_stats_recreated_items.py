@@ -237,7 +237,7 @@ async def test_the_admin_endpoint_refuses_an_unknown_field(authed_client):
     assert res.status_code == 422
 @pytest.mark.asyncio
 async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
-    """The periodic library pass applies the relink, and does it first: the two
+    """The periodic library pass applies the relink, and does it first: the
     passes that follow read titles the server can still answer about.
     """
     from services import background_tasks as bg
@@ -255,10 +255,11 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
          patch.object(bg, "refresh_library_cache", record("refresh")), \
          patch.object(bg, "repair_recreated_items", record("relink")), \
          patch.object(bg, "repair_play_titles", record("titles")), \
-         patch.object(bg, "repair_episode_genres", record("genres")):
+         patch.object(bg, "repair_episode_genres", record("genres")), \
+         patch.object(bg, "settle_certain_languages", record("languages")):
         session_cls.return_value.__aenter__ = AsyncMock(return_value=object())
         session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
         await bg.BackgroundTaskManager(object())._library_cache_pass()
 
-    assert [name for name, _ in calls] == ["refresh", "relink", "titles", "genres"]
+    assert [name for name, _ in calls] == ["refresh", "relink", "titles", "genres", "languages"]
     assert dict(calls)["relink"] == {"apply": True}

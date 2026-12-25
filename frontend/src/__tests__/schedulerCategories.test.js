@@ -27,6 +27,7 @@ describe('schedulerCategories', () => {
     expect(categoryForTaskKey('notification_summary')).toBe('portal')
     expect(categoryForTaskKey('portal_announcements')).toBe('portal')
     expect(categoryForTaskKey('expire_users')).toBe('users')
+    expect(categoryForTaskKey('emby_accounts_check')).toBe('users')
     expect(categoryForTaskKey('backup_auto')).toBe('system')
   })
 

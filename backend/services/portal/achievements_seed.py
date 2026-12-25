@@ -1,14 +1,16 @@
 """Seed achievement definitions into the database on startup."""
 import logging
-from sqlalchemy import delete as sa_delete, select
+
+from sqlalchemy import delete as sa_delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.env_flags import is_production
 from models.portal.achievement import Achievement, UserAchievement
-from services.portal.achievement_defs import (
-    ACHIEVEMENT_DEFS,
-    META_TARGET_CATEGORY,
-    achievements_for_category,
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
+from services.portal.achievements_required import (
+    load_required_trophies,
+    master_thresholds,
 )
 from services.portal.achievements_utils import _enforce_user_achievement_uniqueness
 from services.portal.achievements_validation import collect_violations
@@ -53,16 +55,11 @@ async def seed_achievements(db: AsyncSession) -> None:
     # means. Production stays lax to avoid bricking a deploy on a typo.
     _validate_definitions()
 
-    # Resolve meta thresholds from the current category contents so the
-    # unlock condition always matches reality (regardless of added/removed
-    # trophies). Computed into a local map rather than mutated in place on
-    # the shared ACHIEVEMENT_DEFS dicts (which are read elsewhere in-process).
-    meta_thresholds: dict[str, int] = {}
-    for d in ACHIEVEMENT_DEFS:
-        if d.get("condition_type") == "meta":
-            target = META_TARGET_CATEGORY.get(d["id"])
-            if target:
-                meta_thresholds[d["id"]] = max(1, len(achievements_for_category(target)))
+    # Meta thresholds follow the current category contents, for whoever plays
+    # alone here: each check works out what that player is asked for.
+    # Kept in a map of their own rather than mutated in place on the shared
+    # ACHIEVEMENT_DEFS dicts (which are read elsewhere in-process).
+    meta_thresholds = master_thresholds(await load_required_trophies(db))
     logger.info("[ACHIEVEMENTS] Starting seed (%d definitions)...", len(ACHIEVEMENT_DEFS))
 
     # Bulk-load every existing row once instead of one db.get per definition

@@ -171,6 +171,12 @@ def test_the_image_is_tried_on_what_it_is_made_of(skips, path, skipped):
     assert skips(_write(path), paths=_compared("image.yml")) is skipped
 
 
+@pytest.mark.parametrize("path", [".env.example", "docs/operations/backup-restore.md"])
+def test_what_an_installer_follows_starts_the_server_tests(skips, path):
+    """One of them compares the settings with what the server reads, another plays the commands."""
+    assert not skips(_write(path), paths=_compared("backend.yml"))
+
+
 def test_a_file_moved_out_of_the_folder_runs_the_jobs(skips):
     assert not skips(lambda folder: (folder / "backend" / "example.py").rename(folder / "example.py"))
 

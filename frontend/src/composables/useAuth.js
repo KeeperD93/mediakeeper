@@ -10,8 +10,6 @@ const user = ref(null)
 const isAuthenticated = ref(false)
 const mustChangePassword = ref(false)
 
-let refreshInterval = null
-
 /**
  * Authentication composable.
  * Global state shared across all components.
@@ -42,11 +40,12 @@ export function useAuth() {
   /**
    * Login. Loads no code of its own once the server has accepted: after an update the
    * files this page would ask for are gone, and that must not read as a refusal.
+   * `remember`: signed in until 90 days without a visit, an hour otherwise.
    */
-  async function login(username, password) {
+  async function login(username, password, remember) {
     const res = await fetchApiResponse('/api/auth/portal-login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, remember }),
       retryOn401: false,
       redirectOn401: false,
     })
@@ -81,12 +80,10 @@ export function useAuth() {
       user.value = data
       isAuthenticated.value = true
       mustChangePassword.value = !!data.must_change_password
-      startTokenRefresh()
     } else {
       user.value = null
       isAuthenticated.value = false
       mustChangePassword.value = false
-      stopTokenRefresh()
       usePortalAuth().setPortalAuth(data.profile, data.unread_news_count || 0, data.ui)
     }
 
@@ -123,59 +120,11 @@ export function useAuth() {
     }
     user.value = null
     isAuthenticated.value = false
-    stopTokenRefresh()
     // Also wipe the in-memory Portal state — the backend logout
     // already clears rq_token server-side, but the composable keeps
     // a module-scoped ref that survives page transitions.
     usePortalAuth().clearPortalAuth()
     return answer
-  }
-
-  /**
-   * Refresh the JWT cookie every 25 min
-   */
-  function startTokenRefresh() {
-    stopTokenRefresh()
-
-    // Immediate refresh
-    fetchApiResponse('/api/auth/refresh', {
-      method: 'POST',
-      retryOn401: false,
-      redirectOn401: false,
-    }).catch(() => {})
-
-    // Refresh every 25 min
-    refreshInterval = setInterval(
-      () => {
-        fetchApiResponse('/api/auth/refresh', {
-          method: 'POST',
-          retryOn401: false,
-          redirectOn401: false,
-        }).catch(() => {})
-      },
-      25 * 60 * 1000,
-    )
-
-    // Refresh when the tab regains focus
-    document.addEventListener('visibilitychange', onVisibilityChange)
-  }
-
-  function stopTokenRefresh() {
-    if (refreshInterval) {
-      clearInterval(refreshInterval)
-      refreshInterval = null
-    }
-    document.removeEventListener('visibilitychange', onVisibilityChange)
-  }
-
-  function onVisibilityChange() {
-    if (document.visibilityState === 'visible') {
-      fetchApiResponse('/api/auth/refresh', {
-        method: 'POST',
-        retryOn401: false,
-        redirectOn401: false,
-      }).catch(() => {})
-    }
   }
 
   /**
@@ -216,6 +165,5 @@ export function useAuth() {
     login,
     logout,
     changePassword,
-    startTokenRefresh,
   }
 }

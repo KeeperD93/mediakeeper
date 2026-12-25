@@ -7,22 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.playback import TICKS_PER_SECOND
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
+from services.emby.users import emby_avatar_url
 from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import avatar_public_url
 
 from ._helpers import _get_library_name_map, _normalize_library_name, _merge_by_name, _lang_display
 from ._titles import title_rankings
 from .exclusions import _get_exclusion_filters
-
-
-def _emby_user_image_url(emby_user_id: str | None) -> str | None:
-    """Fallback avatar URL for Emby-only users without a MK profile row.
-
-    The proxy endpoint accepts any Emby user id and returns 204 when no
-    photo exists, so this stays harmless even for accounts without an
-    Emby avatar set.
-    """
-    return f"/api/emby/user-image/{emby_user_id}" if emby_user_id else None
 
 
 async def _load_mk_profile_map(db: AsyncSession, emby_user_ids: list[str]) -> dict[str, dict]:
@@ -77,12 +68,12 @@ def _resolve_user_avatar(
     mk = mk_profiles.get(emby_user_id or "")
     if mk:
         return {
-            "avatar_url": mk["avatar_url"] or _emby_user_image_url(emby_user_id),
+            "avatar_url": mk["avatar_url"] or emby_avatar_url(emby_user_id),
             "level": mk["level"],
             "tier": mk["tier"],
         }
     return {
-        "avatar_url": _emby_user_image_url(emby_user_id),
+        "avatar_url": emby_avatar_url(emby_user_id),
         "level": 1,
         "tier": "bronze",
     }

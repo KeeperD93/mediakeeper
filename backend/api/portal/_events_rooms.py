@@ -29,6 +29,7 @@ from services.portal.mk_events_presence import (
 from services.portal.mk_events_presence import (
     leave_room as presence_leave_room,
 )
+from services.portal.mk_events_utils import MAX_TITLES
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ class CreateMKEvent(BaseModel):
 
     title: str = Field(..., min_length=1, max_length=200)
     kind: str = Field(..., pattern="^(private|public)$")
-    tmdb_ids: list[MKEventMedia] = Field(..., min_length=1, max_length=20)
+    tmdb_ids: list[MKEventMedia] = Field(..., min_length=1, max_length=MAX_TITLES)
     scheduled_at: datetime
     comment: Optional[str] = Field(None, max_length=2000)
     invitees: Optional[list[int]] = Field(default=None, max_length=100)
@@ -72,7 +73,7 @@ class CreateMKEvent(BaseModel):
 class UpdateMKEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Optional[str] = Field(None, min_length=1, max_length=200)
-    tmdb_ids: Optional[list[MKEventMedia]] = None
+    tmdb_ids: Optional[list[MKEventMedia]] = Field(None, min_length=1, max_length=MAX_TITLES)
     scheduled_at: Optional[datetime] = None
     comment: Optional[str] = Field(None, max_length=2000)
 
@@ -85,6 +86,11 @@ class UpdateMKEvent(BaseModel):
 class RespondPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: str = Field(..., pattern="^(accept|decline)$")
+
+
+class AdvanceSelfPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    from_step: int = Field(..., ge=0, le=MAX_TITLES)
 
 
 class RoomMessage(BaseModel):
@@ -358,12 +364,13 @@ async def leave_mk_room(
 @router.post("/rooms/{event_id}/advance-self")
 async def advance_self_mk_room(
     event_id: int,
+    data: AdvanceSelfPayload | None = None,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
     user, _ = up
     try:
-        return await advance_self_step(db, event_id, user.id)
+        return await advance_self_step(db, event_id, user.id, data.from_step if data else None)
     except PresenceError as err:
         _raise_presence(err)
 

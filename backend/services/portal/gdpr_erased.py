@@ -11,7 +11,7 @@ their photos are deleted.
 import asyncio
 import hashlib
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
@@ -22,12 +22,13 @@ from models.portal.profile import UserProfile
 from models.portal.request import RequestBlacklist
 from models.settings import Setting
 from models.user import User
-from services.portal.account_state import ACTIVE_ACCOUNT
+from services.portal.account_state import ACTIVE_ACCOUNT, opens_by_link
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_WATCH_XP_RECALC_PLAYER,
     ACTION_DEBUG_XP_GRANTED,
     ACTION_DEBUG_ZONE_CORRECTION_PLAYER,
     ACTION_USER_CREATED,
+    ACTION_USER_EMBY_LINK_CHANGED,
     ACTION_USER_IMPORTED,
     ACTION_USER_NOTIFICATION_SENT,
     ACTION_USER_TAGS_UPDATED,
@@ -42,6 +43,7 @@ _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
     ACTION_DEBUG_XP_GRANTED: frozenset({"note"}),
     ACTION_DEBUG_ZONE_CORRECTION_PLAYER: frozenset({"undo"}),
     ACTION_USER_CREATED: frozenset({"username"}),
+    ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
     ACTION_USER_IMPORTED: frozenset({"emby_user_id", "username"}),
     ACTION_USER_NOTIFICATION_SENT: frozenset({"title"}),
     ACTION_USER_TAGS_UPDATED: frozenset({"tags"}),
@@ -78,20 +80,16 @@ async def _id_nobody_else_uses(db: AsyncSession, user_id: int, emby_user_id: str
     """Blocking an id another live profile still uses would drop that person's plays. The
     last profile to leave records it: this query flushes the deletions already made in the
     run. A deactivated, expired or deleted profile holds nothing back — it earns from no
-    play, so it must not keep an erased person on record."""
+    play, so it must not keep an erased person on record. Neither does an account the id
+    does not open: nobody watches under it."""
     if not emby_user_id:
         return None
-    other = (await db.execute(
-        select(UserProfile.id)
+    others = await db.execute(
+        select(UserProfile, User.username)
         .join(User, User.id == UserProfile.user_id)
-        .where(
-            UserProfile.emby_user_id == emby_user_id,
-            UserProfile.user_id != user_id,
-            ACTIVE_ACCOUNT,
-        )
-        .limit(1)
-    )).first()
-    return None if other else emby_user_id
+        .where(UserProfile.emby_user_id == emby_user_id, UserProfile.user_id != user_id, ACTIVE_ACCOUNT)
+    )
+    return None if any(opens_by_link(other, name) for other, name in others) else emby_user_id
 
 
 async def _remember_identity(db: AsyncSession, user: User) -> None:
@@ -140,17 +138,28 @@ async def _lock_trophies(db: AsyncSession, user_id: int) -> None:
     )
 
 
-async def _remove_person_from_audit(db: AsyncSession, user_id: int) -> None:
-    """The trail outlives the account, what it copied about the person does not. The
+async def _remove_person_from_audit(db: AsyncSession, user: User) -> None:
+    """The trail outlives the account, what it copied about the person does not, somebody
+    else's trail included: their Emby user may have been linked to another account. The
     profile lock makes a correction writing their trace finish first, or find nobody."""
-    await db.execute(select(UserProfile.id).where(UserProfile.user_id == user_id).with_for_update())
+    emby_user_id = (await db.execute(
+        select(UserProfile.emby_user_id).where(UserProfile.user_id == user.id).with_for_update()
+    )).scalar_one_or_none()
+    them = _identity_keys(emby_user_id, user.username)
     rows = await db.execute(
         select(AdminAuditLog).where(
-            AdminAuditLog.target_user_id == user_id,
             AdminAuditLog.action.in_(_PERSONAL_AUDIT_KEYS),
+            or_(
+                AdminAuditLog.target_user_id == user.id,
+                AdminAuditLog.action == ACTION_USER_EMBY_LINK_CHANGED,
+            ),
         )
     )
     for row in rows.scalars():
+        if row.target_user_id != user.id:
+            named = row.payload or {}
+            if them.isdisjoint(_identity_keys(named.get("emby_user_id"), named.get("emby_username"))):
+                continue
         personal = _PERSONAL_AUDIT_KEYS[row.action]
         if personal & (row.payload or {}).keys():
             # A new dict: a JSON value changed in place would not be written.
@@ -168,5 +177,5 @@ async def prepare_erasure(db: AsyncSession, user: User) -> None:
     await _lock_trophies(db, user.id)
     await _remember_identity(db, user)
     await _remove_name_from_kept_rows(db, user.id)
-    await _remove_person_from_audit(db, user.id)
+    await _remove_person_from_audit(db, user)
     await asyncio.to_thread(delete_all_avatars, user.id)

@@ -10,7 +10,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select
 
-from core.security import create_access_token
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
@@ -18,12 +17,13 @@ from services.portal.admin_users_constants import (
     ACTION_USER_DELETION_REQUEST_CANCELLED,
 )
 from tests._portal_profile_helpers import make_portal_user
+from tests._session_tokens import session_token
 
 
 def _auth_admin(client, admin_user) -> None:
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": admin_user.username, "scope": "admin"}),
+        session_token(admin_user.username, "admin"),
     )
 
 

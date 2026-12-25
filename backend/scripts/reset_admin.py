@@ -29,14 +29,13 @@ import asyncio
 import logging
 import secrets
 import sys
-from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from core.database import AsyncSessionLocal
 from core.security import hash_password, is_backoffice_admin
-from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import revoke_sessions
 
 logger = logging.getLogger("mediakeeper.scripts.reset_admin")
 
@@ -88,17 +87,10 @@ async def _reset(username: str, *, session_factory=None) -> int:
             return 2
 
         new_password = secrets.token_urlsafe(32)
-        user.hashed_password = hash_password(new_password)
+        new_hash = hash_password(new_password)
+        await revoke_sessions(session, user)
+        user.hashed_password = new_hash
         user.must_change_password = True
-        revoked_at = datetime.now(timezone.utc)
-        user.tokens_invalidated_at = revoked_at
-        # Portal sessions (checked against the profile) end too.
-        await session.execute(
-            update(UserProfile)
-            .where(UserProfile.user_id == user.id)
-            .values(tokens_invalidated_at=revoked_at)
-            .execution_options(synchronize_session="fetch")
-        )
         await session.commit()
 
     _emit_credentials(username, new_password)

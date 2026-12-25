@@ -21,6 +21,7 @@ from typing import Iterable
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.types import ASGIApp
+from starlette.websockets import WebSocket
 
 logger = logging.getLogger("mediakeeper")
 
@@ -173,6 +174,17 @@ def get_client_ip(request: Request) -> str | None:
     if not client:
         return None
     return normalize_ip(client[0])
+
+
+def websocket_client_ip(websocket: WebSocket) -> str | None:
+    """The same for a WebSocket, which the middleware above does not rewrite."""
+    client = websocket.scope.get("client")
+    if not client:
+        return None
+    if not is_trusted_proxy_host(client[0]):
+        return normalize_ip(client[0])
+    forwarded = websocket.headers.getlist("x-forwarded-for")
+    return normalize_ip(_forwarded_client(forwarded, client[0], TRUSTED_PROXIES))
 
 
 def is_request_secure(request: Request) -> bool:

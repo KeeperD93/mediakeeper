@@ -32,7 +32,7 @@ async def watch(
         what = {"item_id": item_id, "item_name": "Test Movie", "item_type": "Movie"}
         play = PlaybackSession(
             session_key=f"{user.username}-{item_id}-{n}", started_at=at, last_seen_at=at + HOUR, ended_at=at + HOUR,
-            completed_at=at + HOUR if to_the_end else None, watched_seconds=3600, is_active=False, **what, **who,
+            completed_at=at + HOUR if to_the_end else None, watched_seconds=3600, measured=True, is_active=False, **what, **who,
         )
         db.add(play)
         await db.flush()

@@ -7,17 +7,16 @@ import time
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
-import jwt
 import pytest
 from sqlalchemy import select
 
 from core.security import (
-    create_access_token,
     hash_password,
     is_token_valid_for_revocation_pivot,
 )
 from models.user import User
 from models.portal.profile import UserProfile
+from tests._session_tokens import session_token
 
 
 # Helper + column default
@@ -68,26 +67,13 @@ def test_is_token_valid_for_revocation_pivot_reads_a_zone_less_pivot_as_utc():
     assert is_token_valid_for_revocation_pivot(pivot.timestamp() + 1, naive) is True
 
 
-def test_tokens_carry_a_sub_second_iat(monkeypatch):
-    minted = datetime(2026, 1, 1, 12, 0, 0, 250_000, tzinfo=timezone.utc)
-
-    class _FrozenClock(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return minted
-
-    monkeypatch.setattr("core.security.datetime", _FrozenClock)
-    token = create_access_token({"sub": "alice", "scope": "admin"})
-    assert jwt.decode(token, options={"verify_signature": False})["iat"] == minted.timestamp()
-
-
 # Bearer fallback removed on admin routes
 
 
 @pytest.mark.asyncio
 async def test_admin_bearer_rejected(client, admin_user):
     """A Bearer header alone must no longer authenticate admin routes."""
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     resp = await client.get(
         "/api/auth/me",
         headers={"Authorization": f"Bearer {token}"},
@@ -101,7 +87,7 @@ async def test_admin_bearer_rejected(client, admin_user):
 @pytest.mark.asyncio
 async def test_admin_token_without_scope_rejected(client, admin_user):
     """A JWT minted before the scope rollout must no longer be honoured."""
-    legacy_token = create_access_token({"sub": admin_user.username})
+    legacy_token = session_token(admin_user.username, "admin", without="scope")
     client.cookies.set("mk_token", legacy_token)
     resp = await client.get("/api/auth/me")
     assert resp.status_code == 401
@@ -111,7 +97,7 @@ async def test_admin_token_without_scope_rejected(client, admin_user):
 async def test_admin_token_with_portal_scope_rejected_on_admin_route(client, admin_user):
     """A portal-scoped JWT must not unlock the admin surface even if dropped
     in the admin cookie."""
-    portal_token = create_access_token({"sub": admin_user.username, "scope": "portal"})
+    portal_token = session_token(admin_user.username, "portal")
     client.cookies.set("mk_token", portal_token)
     resp = await client.get("/api/auth/me")
     assert resp.status_code == 401
@@ -120,7 +106,7 @@ async def test_admin_token_with_portal_scope_rejected_on_admin_route(client, adm
 @pytest.mark.asyncio
 async def test_media_proxy_rejects_token_without_scope(client):
     """The media proxy now requires an explicit scope claim on every JWT."""
-    legacy_token = create_access_token({"sub": "viewer"})
+    legacy_token = session_token("viewer", "admin", without="scope")
     client.cookies.set("mk_token", legacy_token)
     with patch(
         "api.core_routes.proxy_image",
@@ -137,7 +123,7 @@ async def test_media_proxy_rejects_token_without_scope(client):
 async def test_change_password_revokes_old_sessions(client, admin_user, db_session):
     """A password change must reject every JWT issued earlier on other
     devices, while the new cookie keeps working."""
-    old_token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    old_token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", old_token)
     await client.get("/api/auth/me")  # bootstrap CSRF
 
@@ -183,8 +169,8 @@ async def test_change_password_also_ends_the_admin_portal_sessions(client, admin
         user_id=admin_user.id, display_name="Admin", role="admin", account_active=True,
     ))
     await db_session.commit()
-    old_portal_token = create_access_token({"sub": admin_user.username, "scope": "portal"})
-    client.cookies.set("mk_token", create_access_token({"sub": admin_user.username, "scope": "admin"}))
+    old_portal_token = session_token(admin_user.username, "portal")
+    client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
 
     change = await client.post(
         "/api/auth/change-password",
@@ -209,9 +195,9 @@ async def test_a_cookie_renewed_in_the_same_second_does_not_outlive_a_password_c
 ):
     """A stolen cookie renewed just before the change, within the same second,
     must still fall before the new pivot."""
-    victim = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    victim = session_token(admin_user.username, "admin")
     await asyncio.sleep(1 - time.time() % 1 + 0.01)  # just past a whole second
-    stolen = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    stolen = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", victim)
 
     change = await client.post(
@@ -235,7 +221,7 @@ async def test_a_cookie_renewed_in_the_same_second_does_not_outlive_a_password_c
 async def test_admin_session_rejected_after_revocation(client, admin_user, db_session):
     """Stamping ``users.tokens_invalidated_at`` directly must lock out
     every JWT issued before that timestamp."""
-    token = create_access_token({"sub": admin_user.username, "scope": "admin"})
+    token = session_token(admin_user.username, "admin")
     client.cookies.set("mk_token", token)
     ok = await client.get("/api/auth/me")
     assert ok.status_code == 200
@@ -250,32 +236,6 @@ async def test_admin_session_rejected_after_revocation(client, admin_user, db_se
     blocked = await client.get("/api/auth/me")
     assert blocked.status_code == 401
     assert blocked.json()["detail"] == "session_revoked"
-
-
-# Server-side revocation on portal logout
-
-
-@pytest.mark.asyncio
-async def test_portal_logout_revokes_server_side(client, admin_user, db_session):
-    profile = UserProfile(
-        user_id=admin_user.id,
-        display_name="Admin",
-        role="admin",
-        account_active=True,
-    )
-    db_session.add(profile)
-    await db_session.commit()
-
-    portal_token = create_access_token({"sub": admin_user.username, "scope": "portal"})
-    client.cookies.set("rq_token", portal_token)
-
-    resp = await client.post("/api/portal/auth/logout")
-    assert resp.status_code == 200
-
-    refreshed = (await db_session.execute(
-        select(UserProfile).where(UserProfile.user_id == admin_user.id)
-    )).scalar_one()
-    assert refreshed.tokens_invalidated_at is not None
 
 
 # Daily-digest + changelog/* gated by revocation
@@ -293,7 +253,7 @@ async def test_daily_digest_rejects_after_force_logout(client, admin_user, db_se
     db_session.add(profile)
     await db_session.commit()
 
-    portal_token = create_access_token({"sub": admin_user.username, "scope": "portal"})
+    portal_token = session_token(admin_user.username, "portal")
     client.cookies.set("rq_token", portal_token)
 
     resp = await client.get("/api/portal/daily-digest")
@@ -313,7 +273,7 @@ async def test_changelog_rejects_after_force_logout(client, admin_user, db_sessi
     db_session.add(profile)
     await db_session.commit()
 
-    portal_token = create_access_token({"sub": admin_user.username, "scope": "portal"})
+    portal_token = session_token(admin_user.username, "portal")
     client.cookies.set("rq_token", portal_token)
 
     resp = await client.get("/api/portal/changelog/")

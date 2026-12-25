@@ -75,9 +75,9 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
                 | api[_-]?key
                 | access[_-]?token
                 | token
-                | mk[_-]?token
+                | mk[_-]?token (?:_[a-z0-9-]+)?
                 | mk[_-]?csrf
-                | rq[_-]?token
+                | rq[_-]?token (?:_[a-z0-9-]+)?
                 | client[_-]?secret
                 | secret
                 | private[_-]?key

@@ -8,9 +8,10 @@ back-compat with existing callers.
 import logging
 import zlib
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_MEMBER_REQUESTS
 from constants.requests import (
     OPEN_REQUEST_STATUSES,
     REQUEST_APPROVED,
@@ -18,7 +19,7 @@ from constants.requests import (
     REQUEST_REJECTED,
 )
 from constants.tmdb_media import TMDB_MEDIA_TV
-from core.database import release_connection
+from core.database import lock_until_commit, release_connection
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
@@ -37,8 +38,6 @@ from services.portal.staff_notifications import tell_new_request
 
 logger = logging.getLogger("mediakeeper.portal.requests")
 
-_REQUEST_USER_LOCK_NS = 401
-
 
 async def _acquire_request_creation_locks(
     db: AsyncSession,
@@ -46,24 +45,10 @@ async def _acquire_request_creation_locks(
     tmdb_id: int,
     media_type: str,
 ) -> None:
-    """Serialize request creation in Postgres to avoid duplicate rows and
-    quota races under concurrent clicks / retries.
-
-    SQLite test runs ignore this path; production Postgres gains a
-    transaction-scoped lock per user and per media key."""
-    bind = db.get_bind()
-    if bind is None or bind.dialect.name != "postgresql":
-        return
-
-    media_lock_ns = zlib.crc32(media_type.encode("utf-8")) & 0x7FFFFFFF
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(:classid, :objid)"),
-        {"classid": _REQUEST_USER_LOCK_NS, "objid": int(user_id)},
-    )
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(:classid, :objid)"),
-        {"classid": int(media_lock_ns), "objid": int(tmdb_id)},
-    )
+    """Serialize request creation, per user and per media key, to avoid duplicate
+    rows and quota races under concurrent clicks / retries."""
+    await lock_until_commit(db, LOCK_MEMBER_REQUESTS, user_id)
+    await lock_until_commit(db, zlib.crc32(media_type.encode("utf-8")) & 0x7FFFFFFF, tmdb_id)
 
 
 async def _adult_refusal(

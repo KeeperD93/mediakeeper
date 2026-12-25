@@ -112,7 +112,7 @@
           <button
             type="button"
             class="pt-settings-btn pt-settings-btn--primary"
-            :disabled="!dirty || saving"
+            :disabled="!dirty || saving || usernameCheck.pending"
             @click="onSave"
           >
             {{ saving ? $t('portal.settings.save.saving') : $t('portal.settings.save.saveBtn') }}

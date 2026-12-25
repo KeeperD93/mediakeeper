@@ -24,7 +24,11 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.portal.deps import get_current_profile, get_request_lang
+from api.portal.deps import (
+    get_current_profile,
+    get_profile_even_closed,
+    get_request_lang,
+)
 from constants import display_name as dn
 from core.database import get_db, release_connection
 from core.datetimes import assume_utc
@@ -34,8 +38,8 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import get_instance_zone
 from services.portal import daily_digest as dd_svc
-from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements_required import load_required_trophies
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import (
     avatar_path_for,
@@ -46,6 +50,7 @@ from services.portal.avatars import (
 from services.portal.display_name_rules import (
     clean_display_name,
     is_display_name_locked,
+    is_own_sign_in_name,
     judge_display_name,
     stored_name_refused,
 )
@@ -60,10 +65,6 @@ router = APIRouter(prefix="/profiles", tags=["portal-profile-settings"])
 
 avatar_router = APIRouter(prefix="/avatars", tags=["portal-avatars"])
 
-PUBLIC_TOTAL_ACHIEVEMENTS = sum(
-    1 for d in ACHIEVEMENT_DEFS if not d.get("hidden_from_total")
-)
-
 
 # Username availability + lock state
 
@@ -73,18 +74,20 @@ PUBLIC_TOTAL_ACHIEVEMENTS = sum(
 async def check_username(
     request: Request,
     name: str = Query(..., min_length=1, max_length=50),
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    up: tuple[User, UserProfile] = Depends(get_profile_even_closed),
     db: AsyncSession = Depends(get_db),
 ):
     """Live validation for the username field, with the save's own rules.
 
-    Returns ``{available, reason, locked_until, suggestions}``: ``reason`` is the
-    verdict of ``judge_display_name`` (``current`` and ``free`` are available),
-    and up to 5 free variants come with ``taken``.
+    Returns ``{available, reason, exposes_sign_in_name, locked_until, suggestions}``:
+    ``reason`` is the verdict of ``judge_display_name`` (``current`` and ``free`` are
+    available), and up to 5 free variants come with ``taken``. The sign-in name is the
+    caller's own: that a name signs somebody else in is never told.
     """
     user, profile = up
     cleaned = clean_display_name(name)
     verdict = await judge_display_name(db, profile, cleaned)
+    available = verdict in dn.ACCEPTED
     locked_until = display_name_locked_until(profile)
     suggestions: list[str] = []
     if verdict == dn.TAKEN:
@@ -92,8 +95,9 @@ async def check_username(
             db, cleaned, exclude_user_id=user.id, limit=5,
         )
     return {
-        "available": verdict in dn.ACCEPTED,
+        "available": available,
         "reason": verdict,
+        "exposes_sign_in_name": available and await is_own_sign_in_name(db, user, cleaned),
         "locked_until": locked_until.isoformat() if locked_until else None,
         "suggestions": suggestions,
     }
@@ -101,7 +105,7 @@ async def check_username(
 
 @router.get("/me/username-state")
 async def username_state(
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    up: tuple[User, UserProfile] = Depends(get_profile_even_closed),
 ):
     """Surface the cooldown info without round-tripping a candidate name. A member
     who owes a name, or whose stored name the rules now refuse, is never locked:
@@ -250,7 +254,8 @@ async def public_profile_by_user(
         .where(UserAchievement.user_id == user_id)
         .where(UserAchievement.unlocked.is_(True))
     )).scalars().all()
-    unlocked_count = len(unlocked_ids)
+    # Every tier the percentage asks for. The player's own page counts a family as one trophy.
+    required = await load_required_trophies(db, user_id)
 
     # Mirror /portal/me: rank position is the monthly XP ladder, not
     # all-time XP, so a user opening their public profile sees the
@@ -278,8 +283,8 @@ async def public_profile_by_user(
         "is_self": is_self,
         "admin_preview": row.role == ROLE_ADMIN and is_self,
         "achievements": {
-            "unlocked": unlocked_count,
-            "total": PUBLIC_TOTAL_ACHIEVEMENTS,
+            "unlocked": len(required.intersection(unlocked_ids)),
+            "total": len(required),
             "unlocked_ids": list(unlocked_ids),
         },
         "ranking": {

@@ -18,6 +18,9 @@
             <span v-if="event.is_terminated" class="pt-evd-kind pt-evd-kind--ended">
               {{ $t('portal.mkEvents.detail.terminated') }}
             </span>
+            <span v-else-if="isUnderWay(event, nowTs)" class="pt-evd-kind pt-evd-kind--under-way">
+              {{ $t('portal.mkCalendar.underWay') }}
+            </span>
             <h2 :id="titleId" class="pt-evd-title">{{ event.title }}</h2>
           </div>
           <button
@@ -31,6 +34,10 @@
         </header>
 
         <div class="pt-evd-body">
+          <!-- First: the list below may be long enough to hide it. -->
+          <div v-if="removed" class="pt-evd-warn pt-evd-warn--first">
+            {{ $t('portal.mkEvents.errors.removed_user') }}
+          </div>
           <div class="pt-evd-meta">
             <div class="pt-evd-meta-item">
               <span class="pt-evd-meta-label">{{ $t('portal.mkEvents.detail.scheduled') }}</span>
@@ -83,6 +90,7 @@
           :event="event"
           :can-manage="canManage"
           :accepted="myStatus === INVITATION_STATUS.ACCEPTED"
+          :removed="removed"
           :room-open="roomOpen"
           @close="$emit('close')"
           @enter="enterRoom"
@@ -119,7 +127,12 @@ import { useFocusTrap } from '@/composables/useFocusTrap'
 import { TOAST_TYPE } from '@/constants/toast'
 import EventDetailActions from './EventDetailActions.vue'
 import EventGuestList from './EventGuestList.vue'
-import { EVENT_STATUS, INVITATION_STATUS, ROOM_OPEN_BEFORE_MS } from '@/constants/events'
+import {
+  EVENT_STATUS,
+  INVITATION_STATUS,
+  ROOM_OPEN_BEFORE_MS,
+  isUnderWay,
+} from '@/constants/events'
 import { isTv } from '@/constants/media'
 import { resolveApiError, resolveScopedError } from '@/composables/useApi'
 import { X } from 'lucide-vue-next'
@@ -153,6 +166,7 @@ const myStatus = computed(() => {
   const inv = event.value?.invitations?.find(i => i.user_id === myUserId.value)
   return inv?.status || null
 })
+const removed = computed(() => myStatus.value === INVITATION_STATUS.REMOVED)
 
 // Header capacity strip: "Complet" once the event is full, "X places
 // restantes / Y" otherwise. The strip is hidden when the serializer
@@ -179,7 +193,7 @@ onBeforeUnmount(() => {
   if (tickTimer) clearInterval(tickTimer)
 })
 
-// Past the backend's ``ROOM_CLOSE_AFTER_HOURS`` cutoff the door slams shut even
+// Past the backend's ``ROOM_HOURS_PER_TITLE`` cutoff the door slams shut even
 // if the status row is still "scheduled" — the serializer surfaces the
 // composite flag so we don't have to duplicate the date math here.
 const roomOpen = computed(() => {

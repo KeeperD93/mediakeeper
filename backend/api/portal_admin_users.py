@@ -8,8 +8,8 @@ Companion routers (kept short to honour the 300-line cap):
 
 - ``portal_admin_users_actions`` — access window, Emby toggle, soft-delete,
   RGPD export, bulk runner, targeted notification, notes, tags.
-- ``portal_admin_users_emby``    — selective Emby import + manual local
-  account creation.
+- ``portal_admin_users_emby``    — selective Emby import, Emby links + manual
+  local account creation.
 """
 from datetime import datetime
 import logging

@@ -27,13 +27,14 @@ from api.portal.requests import (
 )
 from core.csv_safe import safe_csv_cell, safe_csv_row
 from core.i18n import DEFAULT_LOCALE
-from core.security import create_access_token, hash_password
+from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.social import UserList, UserListItem
 from models.user import User
 from services.portal._pseudo_words import generate_pseudo
 from services.settings import set_setting
+from tests._session_tokens import session_token
 
 
 # ─── helpers ───
@@ -42,14 +43,14 @@ from services.settings import set_setting
 def _portal_auth(client, user: User) -> None:
     client.cookies.set(
         "rq_token",
-        create_access_token({"sub": user.username, "scope": "portal"}),
+        session_token(user.username, "portal"),
     )
 
 
 def _admin_auth(client, user: User) -> None:
     client.cookies.set(
         "mk_token",
-        create_access_token({"sub": user.username, "scope": "admin"}),
+        session_token(user.username, "admin"),
     )
 
 

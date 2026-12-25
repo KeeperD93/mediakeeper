@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from models.portal.account_sign_in import AccountSignIn
 from services.portal.display_name_rules import is_display_name_locked
 from services.portal.profiles import (
     DISPLAY_NAME_LOCK_DAYS,
@@ -198,6 +199,69 @@ async def test_check_username_reserved(client, db_session, name):
     assert body["reason"] == "reserved"
 
 
+async def _checked(client, name: str) -> dict:
+    return (await client.get("/api/portal/profiles/me/check-username", params={"name": name})).json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "told"), [
+    ("alice", True), ("ALICE", True), (" Alic\u00e9 ", True), ("Al1ce", True), ("Bella", False),
+])
+async def test_a_member_is_told_that_a_name_is_their_sign_in_name_and_may_take_it(client, db_session, name, told):
+    user, _ = await make_portal_user(db_session, username="alice", display_name="Renard-Bleu-42", must_set=True)
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+
+    checked = await _checked(client, name)
+
+    assert (checked["available"], checked["exposes_sign_in_name"]) == (True, told)
+    assert (await client.put("/api/portal/profiles/me", json={"display_name": name})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_member_renamed_on_the_media_server_is_told_of_the_name_they_type_there(client, db_session):
+    """The account keeps the name it was created with: only its sign-ins know the new one."""
+    alice, _ = await make_portal_user(db_session, username="alice", display_name="Nora-Lune")
+    db_session.add(AccountSignIn(user_id=alice.id, name="nora-lune", device="Firefox"))
+    await db_session.commit()
+    client.cookies.set(PORTAL_COOKIE, portal_token(alice.username))
+
+    assert (await _checked(client, "NORA-LUNE"))["exposes_sign_in_name"] is True
+    assert (await _checked(client, "Bella"))["exposes_sign_in_name"] is False
+    me = (await client.get("/api/portal/auth/me")).json()["profile"]
+    assert me["display_name_is_sign_in_name"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_sign_in_name_already_worn_is_still_told_and_a_refused_one_is_not(client, db_session):
+    alice, _ = await make_portal_user(db_session, username="alice", display_name="Alice")
+    bob, _ = await make_portal_user(db_session, username="bob", display_name="Bella")
+    await make_portal_user(db_session, username="carol", display_name="Bob")
+
+    client.cookies.set(PORTAL_COOKIE, portal_token(alice.username))
+    worn = await _checked(client, "Alice")
+    client.cookies.set(PORTAL_COOKIE, portal_token(bob.username))
+    refused = await _checked(client, "bob")
+
+    assert (worn["reason"], worn["exposes_sign_in_name"]) == ("current", True)
+    assert (refused["reason"], refused["exposes_sign_in_name"]) == ("taken", False)
+
+
+@pytest.mark.asyncio
+async def test_nothing_tells_the_sign_in_name_of_someone_else(client, db_session):
+    """Same answer for a name that signs somebody in and for one that signs nobody in."""
+    olivia, _ = await make_portal_user(db_session, username="olivia", display_name="Renard-Bleu-42", must_set=True)
+    db_session.add(AccountSignIn(user_id=olivia.id, name="nora-lune", device="Firefox"))
+    await make_portal_user(db_session, username="oscar", display_name="Bella", role="admin")
+    alice, _ = await make_portal_user(db_session, username="alice", display_name="Alice", must_set=True)
+    client.cookies.set(PORTAL_COOKIE, portal_token(alice.username))
+
+    nobody = await _checked(client, "Nobody")
+
+    assert (nobody["reason"], nobody["exposes_sign_in_name"]) == ("free", False)
+    for name in ("olivia", "nora-lune", "oscar"):
+        assert await _checked(client, name) == nobody
+
+
 @pytest.mark.asyncio
 async def test_put_me_rejects_reserved_name(client, db_session):
     user, _ = await make_portal_user(
@@ -230,7 +294,7 @@ async def test_admin_can_keep_admin_username(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_admin_serializer_clears_must_set(client, db_session):
+async def test_admin_is_told_of_a_name_still_owed(client, db_session):
     admin, _ = await make_portal_user(
         db_session, username="admin", display_name="admin", role="admin",
         must_set=True,
@@ -238,7 +302,7 @@ async def test_admin_serializer_clears_must_set(client, db_session):
     client.cookies.set(PORTAL_COOKIE, portal_token(admin.username))
     resp = await client.get("/api/portal/profiles/me")
     body = resp.json()
-    assert body["display_name_must_set"] is False
+    assert body["display_name_must_set"] is True
 
 
 @pytest.mark.asyncio

@@ -8,13 +8,29 @@ felt immediately on the streaming side.
 import logging
 from typing import Any
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
 
 logger = logging.getLogger("mediakeeper.emby.users")
+
+
+_AVATAR_PATH = "/api/emby/user-image/"
+
+
+def emby_avatar_url(emby_user_id: str | None) -> str | None:
+    """Where the app serves the picture of an Emby user (``core_routes``), which answers
+    204 when there is none: harmless for an account without one."""
+    return f"{_AVATAR_PATH}{emby_user_id}" if emby_user_id else None
+
+
+def is_emby_avatar(avatar_url: str | None) -> bool:
+    """Whether this picture is an Emby user's, whoever they are."""
+    return bool(avatar_url) and avatar_url.startswith(_AVATAR_PATH)
 
 
 def _looks_like_email(value: str) -> bool:
@@ -52,30 +68,49 @@ async def list_emby_users(db: AsyncSession) -> list[dict[str, Any]]:
         if res.status_code != 200:
             logger.warning("list_emby_users: HTTP %s", res.status_code)
             return []
-        return res.json() or []
+        users = res.json()
     except Exception as e:
         logger.error("list_emby_users error: %s", e)
         return []
+    if not isinstance(users, list):  # a proxy's page, or Emby still starting
+        logger.warning("list_emby_users: a 200 answer listed no user")
+        return []
+    return [user for user in users if isinstance(user, dict)]
 
 
-async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] | None:
-    """Fetch a single Emby user (full payload incl. ``Policy``)."""
+async def _ask_for_user(db: AsyncSession, emby_user_id: str) -> httpx.Response | None:
+    """What the media server answers about this user, ``None`` when it says nothing."""
     cfg = await _get_emby_config(db)
     if not cfg or not emby_user_id:
         return None
     url, api_key = cfg
     try:
-        client = get_internal_client()
-        res = await client.get(
+        return await get_internal_client().get(
             f"{url}/Users/{emby_user_id}",
             headers={"X-Emby-Token": api_key},
         )
-        if res.status_code != 200:
-            return None
-        return res.json()
     except Exception as e:
+        logger.error("Emby user request error: %s", e)
+        return None
+
+
+async def get_emby_user(db: AsyncSession, emby_user_id: str) -> dict[str, Any] | None:
+    """Fetch a single Emby user (full payload incl. ``Policy``)."""
+    res = await _ask_for_user(db, emby_user_id)
+    if res is None or res.status_code != 200:
+        return None
+    try:
+        return res.json()
+    except ValueError as e:
         logger.error("get_emby_user error: %s", e)
         return None
+
+
+async def is_emby_user_gone(db: AsyncSession, emby_user_id: str) -> bool:
+    """Whether the media server says it does not know this user. A failure, a refusal or
+    any other answer says nothing of the kind."""
+    res = await _ask_for_user(db, emby_user_id)
+    return res is not None and res.status_code == 404
 
 
 async def set_emby_user_enabled(
@@ -86,6 +121,9 @@ async def set_emby_user_enabled(
     Returns ``{"ok": True}`` on success, ``{"error": "..."}`` otherwise.
     When ``enabled=False`` we also try to log out every active session
     so the change is enforced instantly on the user's clients.
+
+    Commits what the caller has pending: up to four calls follow, and none
+    of them may hold a connection (``release_connection``).
     """
     cfg = await _get_emby_config(db)
     if not cfg:
@@ -98,6 +136,7 @@ async def set_emby_user_enabled(
     url, api_key = cfg
     headers = {"X-Emby-Token": api_key, "Content-Type": "application/json"}
 
+    await release_connection(db)
     user = await get_emby_user(db, emby_user_id)
     if not user:
         logger.warning(

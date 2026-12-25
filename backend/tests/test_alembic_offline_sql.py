@@ -112,3 +112,25 @@ def test_offline_sql_renders_090():
     assert "FOREIGN KEY(mark_id) REFERENCES adult_marks (id) ON DELETE CASCADE" in sql
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
     assert "CREATE INDEX ix_adult_mark_reports_user_id ON adult_mark_reports (user_id)" in sql
+
+
+def test_offline_sql_renders_the_failures_that_spare_their_address():
+    sql = _render("096_a_watched_title_is_remembered:097_a_right_password_spares_the_address")
+    assert "ALTER TABLE security_attempts ADD COLUMN on_address INTEGER DEFAULT '1' NOT NULL" in sql
+    assert "ADD CONSTRAINT ck_security_attempts_on_address_bool CHECK (on_address IN (0, 1))" in sql
+
+
+def test_offline_sql_renders_the_sign_ins_that_can_be_closed():
+    sql = _render("098_a_name_reset_before_the_update_stays_refused:099_a_sign_in_can_be_closed_for_good")
+    assert "CREATE TABLE closed_sessions" in sql
+    assert "PRIMARY KEY (sid)" in sql
+    assert "CREATE INDEX ix_closed_sessions_expires_at ON closed_sessions (expires_at)" in sql
+
+
+def test_offline_sql_renders_what_each_library_holds():
+    sql = _render("100_a_language_heard_for_certain:101_what_each_library_holds")
+    assert "ALTER TABLE library_cache ADD COLUMN complete_readings INTEGER;" in sql
+    assert "ALTER TABLE library_cache ADD COLUMN quiet_readings INTEGER DEFAULT '0' NOT NULL;" in sql
+    assert "CREATE TABLE library_titles" in sql
+    assert "CONSTRAINT uq_library_titles_library_item UNIQUE (library_id, item_id)" in sql
+    assert "CREATE INDEX ix_library_titles_tmdb_id ON library_titles (tmdb_id)" in sql

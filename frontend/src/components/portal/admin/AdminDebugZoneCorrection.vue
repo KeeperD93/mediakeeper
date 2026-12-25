@@ -46,7 +46,6 @@
         <li>{{ $t('portal.admin.debug.zoneImported', { n: summary.removed_imported }) }}</li>
       </template>
       <li>{{ $t('portal.admin.debug.zoneCompetitor', summary.competitor_months) }}</li>
-      <li>{{ $t('portal.admin.debug.zoneKing', kingMonths) }}</li>
       <li>{{ $t('portal.admin.debug.zoneKept', kept) }}</li>
       <li v-if="summary.players_failed" class="pt-debug-warn">
         {{ $t('portal.admin.debug.zoneFailed', { n: summary.players_failed }) }}
@@ -97,6 +96,7 @@ import { useToast } from '@/composables/useToast'
 import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
 import { TOAST_TYPE } from '@/constants/toast'
 import { localizedDateTime } from '@/utils/datetime'
+import { answerLost } from '@/utils/lostAnswer'
 
 // Trophies and XP of players changed: the parent reloads its user list.
 const emit = defineEmits(['changed'])
@@ -119,11 +119,6 @@ const savedAt = computed(() =>
   }),
 )
 
-const kingMonths = computed(() => ({
-  trophy: t('portal.achievements.secretKing'),
-  ...summary.value.king_months,
-}))
-
 const kept = computed(() => {
   const count = entries => entries.reduce((sum, entry) => sum + entry.count, 0)
   return {
@@ -132,14 +127,10 @@ const kept = computed(() => {
   }
 })
 
-function showError(err) {
+function showError(err, code = err?.message) {
   console.error('[AdminDebugZoneCorrection]', err)
   showToast(
-    resolveScopedError(
-      'portal.admin.debug.zoneErrors',
-      err?.message,
-      'portal.admin.debug.errorGeneric',
-    ),
+    resolveScopedError('portal.admin.debug.zoneErrors', code, 'portal.admin.debug.errorGeneric'),
     TOAST_TYPE.ERR,
   )
 }
@@ -185,7 +176,14 @@ async function apply() {
     )
     emit('changed')
   } catch (err) {
-    showError(err)
+    if (answerLost(err)) {
+      // The players may be corrected: the old simulation goes, as the message asks for a new one.
+      summary.value = null
+      emit('changed')
+      showError(err, 'apply_uncertain')
+    } else {
+      showError(err)
+    }
   } finally {
     applying.value = false
   }

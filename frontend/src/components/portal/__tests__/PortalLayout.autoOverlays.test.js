@@ -16,6 +16,7 @@ const ui = ref({})
 const route = reactive({ name: 'portal-home', query: {} })
 const checkPortalAuth = vi.fn().mockResolvedValue(true)
 const apiGet = vi.fn()
+const initGlobalChat = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => route,
@@ -36,7 +37,7 @@ vi.mock('@/composables/portal/usePortalLocale', () => ({
   usePortalLocale: () => ({ applyPortalLocale: vi.fn(), restoreGlobalLocale: vi.fn() }),
 }))
 vi.mock('@/composables/portal/usePortalChat', () => ({
-  usePortalChat: () => ({ initGlobalChat: vi.fn(), shutdownGlobalChat: vi.fn() }),
+  usePortalChat: () => ({ initGlobalChat, shutdownGlobalChat: vi.fn() }),
 }))
 
 function player(overrides = {}) {
@@ -95,12 +96,13 @@ describe('PortalLayout.vue, the first-login wizard', () => {
     expect(digest(wrapper).exists()).toBe(false)
   })
 
-  it('shows the tour to an admin once, but never the reset', async () => {
-    const tour = await visit(player({ role: USER_ROLE.ADMIN, onboarding_pending: true }))
+  it('shows the tour to an admin once, then the name alone while they still owe one', async () => {
+    const admin = { role: USER_ROLE.ADMIN, display_name_must_set: true }
+    const tour = await visit(player({ ...admin, onboarding_pending: true }))
     expect(wizard(tour).props('mode')).toBe(WIZARD_MODE.FULL)
 
-    const reset = await visit(player({ role: USER_ROLE.ADMIN, display_name_must_set: true }))
-    expect(wizard(reset).exists()).toBe(false)
+    const toured = await visit(player(admin))
+    expect(wizard(toured).props('mode')).toBe(WIZARD_MODE.RESET)
   })
 
   it('keeps the tour for when the portal opens again, not the name reset', async () => {
@@ -213,6 +215,26 @@ describe('PortalLayout.vue, with the real daily digest', () => {
 
     // Fresh: the digest of the hour may still carry the name from before.
     expect(urls()).toEqual([DIGEST_MANUAL])
+  })
+})
+
+describe('PortalLayout.vue, the chat', () => {
+  beforeEach(() => initGlobalChat.mockReset())
+
+  it('starts with the page', async () => {
+    await visit(player())
+    expect(initGlobalChat).toHaveBeenCalledExactlyOnceWith(profile.value)
+  })
+
+  it('waits for the portal to open again after a maintenance', async () => {
+    route.name = 'portal-maintenance'
+    await visit(player())
+    expect(initGlobalChat).not.toHaveBeenCalled()
+
+    route.name = 'portal-home'
+    await nextTick()
+
+    expect(initGlobalChat).toHaveBeenCalledExactlyOnceWith(profile.value)
   })
 })
 

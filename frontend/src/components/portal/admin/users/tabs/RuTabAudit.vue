@@ -199,6 +199,15 @@ function describe(entry) {
   if (a === 'user.emby_disabled' && p.error) {
     return t('requestsAdmin.users.drawer.audit.embyError', { error: p.error })
   }
+  if (a === 'user.emby_link_changed') {
+    if (!p.emby_username) return t('requestsAdmin.users.drawer.audit.embyReleased')
+    const key = p.replaced ? 'embyReplaced' : 'embyLinked'
+    return t(`requestsAdmin.users.drawer.audit.${key}`, { name: p.emby_username })
+  }
+  if (a === 'user.emby_access_closed') {
+    const key = `requestsAdmin.users.drawer.audit.embyClosed.${p.reason}`
+    return te(key) ? t(key) : ''
+  }
   if (a === 'user.tags_updated' && Array.isArray(p.tags)) {
     return p.tags.length
       ? t('requestsAdmin.users.drawer.audit.tagsSet', { tags: p.tags.join(', ') })

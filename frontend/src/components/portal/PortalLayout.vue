@@ -64,7 +64,7 @@
     <PortalHelpOverlay v-if="!isMaintenancePage" :open="helpOpen" @close="helpOpen = false" />
 
     <!-- First-login wizard, blocking: the whole tour once per account
-         (``onboarding_pending``), the name alone after an admin reset it
+         (``onboarding_pending``), the name alone to whoever owes one again
          (``display_name_must_set``). The server's flags are the only truth:
          its final save clears them, and the wizard hands over to the digest. -->
     <PortalOnboardingWizard
@@ -83,6 +83,7 @@ import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
 import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
+import { useReturnVisit } from '@/composables/portal/useReturnVisit'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import PortalNav from './PortalNav.vue'
 import PortalBottomNav from './PortalBottomNav.vue'
@@ -102,6 +103,7 @@ const router = useRouter()
 const { profile, ui, checkPortalAuth } = usePortalAuth()
 const { applyPortalLocale, restoreGlobalLocale } = usePortalLocale()
 const { initGlobalChat, shutdownGlobalChat } = usePortalChat()
+useReturnVisit()
 
 // Apply the viewer's effective portal language (their explicit pick, or the
 // instance default when they inherit) as soon as the profile loads, and react
@@ -122,10 +124,16 @@ onBeforeUnmount(() => {
   shutdownGlobalChat()
 })
 
-// Boot the persistent chat as soon as the profile is known. Re-runs if
-// the profile is replaced (account switch).
+// Maintenance lockdown: non-admins are redirected here by the router guard.
+// Hide the whole portal chrome (nav, FAB, banners, auto-popping overlays) so
+// only the holding page — and a name owed after a reset — remain. The tour
+// waits for the portal to open again.
+const isMaintenancePage = computed(() => route.name === 'portal-maintenance')
+
+// Boot the persistent chat as soon as the profile is known, and the portal
+// open to it. Re-runs if the profile is replaced (account switch).
 watch(
-  () => profile.value?.user_id || profile.value?.id || null,
+  () => (isMaintenancePage.value ? null : profile.value?.user_id || profile.value?.id || null),
   uid => {
     if (uid) initGlobalChat(profile.value)
   },
@@ -162,12 +170,13 @@ function onOpenHelp() {
 const activeTab = computed(() => route.name || PORTAL_TAB.HOME)
 const homeBehindWindow = computed(() => activeTab.value === PORTAL_TAB.HOME && isKeyboardTrapped())
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
-// First-login gate: the whole tour once per account, admins included; else the
-// name alone when an admin reset it (never owed by an admin). Until it is done,
-// nothing else opens by itself and the FAB stays hidden.
+// First-login gate: the whole tour once per account, else the name alone when one is
+// owed: reset, or never confirmed. Admins included, whom the others see under a
+// provisional name meanwhile. Until it is done, nothing else opens by itself and the
+// FAB stays hidden.
 const wizardMode = computed(() => {
   if (profile.value?.onboarding_pending) return WIZARD_MODE.FULL
-  if (!isAdmin.value && profile.value?.display_name_must_set) return WIZARD_MODE.RESET
+  if (profile.value?.display_name_must_set) return WIZARD_MODE.RESET
   return null
 })
 // The wizard opens the digest itself when it ends: the digest does not look for
@@ -176,11 +185,6 @@ const wizardShownThisVisit = ref(!!wizardMode.value)
 watch(wizardMode, mode => {
   if (mode) wizardShownThisVisit.value = true
 })
-// Maintenance lockdown: non-admins are redirected here by the router guard.
-// Hide the whole portal chrome (nav, FAB, banners, auto-popping overlays) so
-// only the holding page — and a name owed after a reset — remain. The tour
-// waits for the portal to open again.
-const isMaintenancePage = computed(() => route.name === 'portal-maintenance')
 const wizardShown = computed(
   () => wizardMode.value === WIZARD_MODE.RESET || (!!wizardMode.value && !isMaintenancePage.value),
 )

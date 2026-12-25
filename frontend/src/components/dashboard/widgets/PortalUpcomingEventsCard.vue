@@ -5,8 +5,8 @@
     </div>
 
     <div v-if="loading" class="wg-evt-empty">{{ $t('common.loading') }}</div>
-    <div v-else-if="!items.length" class="wg-evt-empty">
-      {{ $t('dashboard.portalEvents.empty') }}
+    <div v-else-if="!items?.length" class="wg-evt-empty">
+      {{ $t(items ? 'dashboard.portalEvents.empty' : 'common.apiError.loadFailed') }}
     </div>
 
     <div v-else class="wg-evt-list">
@@ -59,7 +59,7 @@ defineProps({ editing: { type: Boolean, default: false } })
 
 const router = useRouter()
 const loading = ref(true)
-const items = ref([])
+const items = ref(null)
 
 function openEvent(ev) {
   router.push({ name: 'portal-rooms', params: { id: ev.id } })
@@ -89,12 +89,9 @@ async function load() {
       retryOn401: false,
       redirectOn401: false,
     })
-    if (res && res.ok) {
-      const d = await res.json().catch(() => null)
-      if (d?.items) items.value = d.items
-    }
+    if (res.ok) items.value = (await res.json()).items
   } catch {
-    /* silent: widget fetch, card stays blank */
+    /* silent: the card says it did not load */
   }
   loading.value = false
 }

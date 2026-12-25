@@ -17,11 +17,13 @@ from services.portal.personal_utils import _count_total_plays, _playback_user_fi
 from services.portal.playback_owner import played_by
 from services.portal.profiles import update_profile
 from services.portal.user_import import ensure_user_for_emby_session
-from services.portal.zone_correction._plan import _player_plays
+from services.portal.zone_correction._context import AchievementInfo
+from services.portal.zone_correction._plan import _player
 from tests._portal_profile_helpers import make_portal_user
 
 CHRISTMAS = datetime(2025, 12, 25, 20, tzinfo=UTC)
-NO_EXCLUSION = SimpleNamespace(excluded=[], zone=UTC)
+IN_UTC = SimpleNamespace(zone=UTC)
+NIGHT_OWL = AchievementInfo("secret_night_owl", "night_watch", 50, "")
 
 
 def _play(db, emby_id: str, name: str, key: str, started: datetime = CHRISTMAS) -> None:
@@ -29,7 +31,7 @@ def _play(db, emby_id: str, name: str, key: str, started: datetime = CHRISTMAS) 
         session_key=key, user_id=emby_id, user_name=name, item_id=f"item-{key}",
         item_name="Test Movie", item_type="Movie", library_name="Movies",
         started_at=started, last_seen_at=started + timedelta(hours=2),
-        ended_at=started + timedelta(hours=2), is_active=False, measured=True,
+        ended_at=started + timedelta(hours=2), completed_at=started + timedelta(hours=2), is_active=False, measured=True,
         watched_seconds=7200, exclusive_seconds=7200,
     ))
 
@@ -85,12 +87,11 @@ async def test_a_pseudo_equal_to_an_emby_name_takes_no_play(db_session):
 async def test_every_reader_ignores_the_pseudo(db_session):
     alice, _ = await _alice_takes_the_pseudo_of_bobs_login(db_session)
     played = await _build_playback_user_filter(db_session, alice.id)
-    plays = await _player_plays(db_session, NO_EXCLUSION, alice.id)
+    plays = await _player(db_session, IN_UTC, alice.id, [NIGHT_OWL])
 
     assert await _keys(db_session, played) == {"alice-1"}
     assert await _paused(db_session, alice.id) == {"alice-1"}
     assert [row.session_key for row in plays.plays] == ["alice-1"]
-    assert plays.keys == {("emby-alice", "")}
     assert (await _compute_seasonal_years(db_session, alice.id))["secret_christmas"] == []
 
 
@@ -135,7 +136,7 @@ async def test_the_correction_tool_reads_the_same_plays_as_the_pass(db_session):
     _play(db_session, "emby-carol", "Bob", "same-name-other-player", CHRISTMAS + timedelta(days=2))
     await db_session.commit()
 
-    plays = await _player_plays(db_session, NO_EXCLUSION, bob.id)
+    plays = await _player(db_session, IN_UTC, bob.id, [NIGHT_OWL])
     pass_keys = await _keys(db_session, await _build_playback_user_filter(db_session, bob.id))
     assert {row.session_key for row in plays.plays} == pass_keys == {"own", "renamed"}
 
@@ -174,7 +175,7 @@ async def test_a_shared_emby_id_only_gives_each_profile_its_own_name(db_session)
     assert await _keys(db_session, _playback_user_filter(carl, carl_profile)) == {"after-rename", "carl-own"}
     assert await _keys(db_session, _playback_user_filter(bob, bob_profile)) == {"bob-history"}
     assert await _paused(db_session, carl.id) == {"after-rename"}
-    plays = await _player_plays(db_session, NO_EXCLUSION, carl.id)
+    plays = await _player(db_session, IN_UTC, carl.id, [NIGHT_OWL])
     assert {row.session_key for row in plays.plays} == {"after-rename", "carl-own"}
 
 
