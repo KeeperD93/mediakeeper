@@ -13,7 +13,14 @@ from services.portal.achievements import check_all_achievements, seed_achievemen
 from services.portal.trophy_rules import RULES, load_player
 from services.settings import set_setting
 from services.watchlist_scanner import _state as scan
-from tests._library_inventory_helpers import HOUR, START, MediaServer, episode, film, read
+from tests._library_inventory_helpers import (
+    HOUR,
+    START,
+    MediaServer,
+    episode,
+    film,
+    read,
+)
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_inventory_helpers import as_known_for_long
 

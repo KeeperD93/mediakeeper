@@ -37,6 +37,15 @@ def test_a_season_is_held_from_its_first_episode_on(season, counts):
     assert _count("season_binge", season, _in_a_row(season)) == counts
 
 
+def test_an_episode_of_the_season_that_nobody_numbered_is_asked_for_too():
+    season = [*a_season(1, 2, 3), held_episode(None)]
+    assert _count("season_binge", season, _in_a_row(season[:3])) == 0
+    assert _count("season_binge", season, _in_a_row(season)) == 1
+    # Nothing says that it starts at the first.
+    unnumbered = [held_episode(None, item_id=f"x{n}", name=f"Story {n}") for n in range(3)]
+    assert _count("season_binge", unnumbered, _in_a_row(unnumbered)) == 0
+
+
 def test_a_season_is_watched_whole():
     season = a_season(1, 2, 3, 4)
     assert _count("season_binge", season, _in_a_row(season[:3])) == 0

@@ -82,6 +82,16 @@ def test_two_copies_are_one_film():
     assert _given([*FILMS[1:], held_film(1, item_id="4k")], FILMS) is None  # Ninety-nine of them.
 
 
+def test_copies_that_nobody_numbered_make_no_library_larger():
+    """Seen, both of them: nothing says that the second is another film."""
+    copies = [held_film(0, item_id=item_id, tmdb_id=None) for item_id in ("hd", "4k")]
+    assert _given([*FILMS[1:], *copies], [*FILMS[1:], *copies]) is True
+    assert _given([*FILMS[2:], *copies], [*FILMS[2:], *copies]) is None  # Ninety-nine of them.
+    # Of a film that has its number.
+    copy = held_film(1, item_id="4k", tmdb_id=None)
+    assert _given([*FILMS[1:], copy], [*FILMS[1:], copy]) is None
+
+
 ONE = held_film(0)
 UNNUMBERED = held_film(0, tmdb_id=None)
 

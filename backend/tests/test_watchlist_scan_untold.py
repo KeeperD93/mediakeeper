@@ -10,7 +10,13 @@ from constants.watchlist import SCAN_RESULTS_KEY
 from models.library_title import LibraryTitle
 from services.settings import get_watchlist_data, set_watchlist_data
 from services.watchlist_scanner import _analyze as analyze_mod
-from services.watchlist_scanner import _state, _tmdb, full_scan, get_scan_results, incremental_scan
+from services.watchlist_scanner import (
+    _state,
+    _tmdb,
+    full_scan,
+    get_scan_results,
+    incremental_scan,
+)
 from services.watchlist_scanner import scan as scan_mod
 from services.watchlist_scanner._tmdb import TmdbSilent
 from tests._trophy_inventory_helpers import held_episode, shelve

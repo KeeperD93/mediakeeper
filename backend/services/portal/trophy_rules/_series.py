@@ -3,13 +3,14 @@
 A library that is filling up, a disk that is off, a series that goes on: what is held then passes for
 all there is, and a trophy given stays given. A rule that cannot tell answers ``None``.
 """
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
 
 from sqlalchemy import Row
 
 from core.datetimes import to_utc
+from services.title_evidence import plain
 
 from ._play import EPISODE, MOVIE, FinishedPlay
 from ._player import Need, Player, Rule
@@ -25,13 +26,10 @@ _SERIES, _SEASON, _PLACE = 2, 3, 4
 
 def season_binges(player: Player) -> Progress | None:
     """Seasons held from the first episode on, none missing, and watched whole within a day."""
-    numbered = [
-        title for title in player.inventory.titles
-        if title.item_type == EPISODE and None not in (title.season_number, title.episode_number)
-    ]
+    in_a_season = [title for title in player.inventory.titles if title.item_type == EPISODE and title.season_number is not None]
     return _count(player, (
         _is_unbroken(season) and _within_a_day([player.proofs.seen[work] for work in works])
-        for works, season in _watched_whole(player, numbered, _SEASON)
+        for works, season in _watched_whole(player, in_a_season, _SEASON)
     ))
 
 
@@ -95,11 +93,13 @@ def _is_moving(player: Player, title: Row) -> bool:
 
 def _is_unbroken(season: Iterable[Row]) -> bool:
     reached = 0
-    for first, last in sorted((title.episode_number, title.last_episode_number or 0) for title in season):
+    for first, last in sorted(
+        (title.episode_number, title.last_episode_number or 0) for title in season if title.episode_number is not None
+    ):
         if first > reached + 1:
             return False
         reached = max(reached, first, last)
-    return True
+    return reached > 0
 
 
 def _within_a_day(episodes: list[list[FinishedPlay]]) -> bool:
@@ -123,10 +123,18 @@ def _is_seen_whole(player: Player, library_id: str) -> bool:
         if title.library_id == library_id and (work := player.proofs.works.of(title))
     ]
     # One gone for less than seven days is asked for, its disk may be off, but makes no library larger.
-    here = Counter(kind for kind, _ in {(title.item_type, work) for title, work in held if not title.missed_readings})
-    return (here[MOVIE] >= _MIN_FILMS or here[EPISODE] >= _MIN_LIBRARY_EPISODES) and all(
+    here = [(title, work) for title, work in held if not title.missed_readings]
+    episodes = {work for title, work in here if title.item_type == EPISODE}
+    return (_films_at_least(here) >= _MIN_FILMS or len(episodes) >= _MIN_LIBRARY_EPISODES) and all(
         work in player.proofs.seen for _, work in held
     )
+
+
+def _films_at_least(here: list[tuple[Row, Work]]) -> int:
+    """Without a number, a second copy of a film cannot be told from another of its name: they count for one."""
+    films = [(title, work) for title, work in here if title.item_type == MOVIE]
+    named = {plain(title.name) for title, _ in films if title.tmdb_id}
+    return len({work for title, work in films if title.tmdb_id}) + len({plain(title.name) for title, _ in films} - named)
 
 
 _WITH_INVENTORY = frozenset({Need.PLAYS, Need.INVENTORY})
