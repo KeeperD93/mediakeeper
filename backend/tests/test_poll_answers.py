@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from models.portal.poll import PollAnswer
 from models.portal.profile import UserProfile
+from services.portal import daily_digest_cache
 from tests._polls_helpers import (
     NAMED,
     POLLS,
@@ -135,6 +136,7 @@ async def test_only_those_a_poll_asks_read_their_answer_again(client, db_session
 
 @pytest.mark.parametrize(("sent", "kept"), [
     ("a\u0000b\u202ec", "abc"),
+    ("\u2066a\u2067b\u2068c\u2069", "abc"),
     ("<img src=x onerror=alert(1)>Hello <b>you</b>", "Hello you"),
     ("one" + "\n" * 30 + "two\r\n \r\nthree", "one\ntwo\nthree"),
     ("see http://example.test/trap", "see http://example.test/trap"),
@@ -156,6 +158,35 @@ async def test_half_a_character_is_refused(client, db_session, members):
         f"{POLLS}/{poll_id}/answer", content=body, headers={"content-type": "application/json"},
     )
     assert answer.status_code == 422
+
+
+async def test_a_poll_with_names_has_nothing_to_ask_with_a_key(client, db_session, members):
+    poll_id = await add_poll(db_session, **NAMED)
+    await answered(client, "alice", poll_id, [0], key=None)
+    said = await signed_in(client, "alice").post(f"{POLLS}/{poll_id}/mine", json={"key": key_of("alice")})
+    assert (said.status_code, said.json()) == (400, {"detail": "poll_invalid_key"})
+
+
+async def test_the_digest_shows_the_level_an_answer_just_brought(client, db_session, members):
+    for name in ("alice", "bob"):
+        daily_digest_cache.put(members[name], "2026-01-01", "fr", {})
+    await answered(client, "alice", await add_poll(db_session, **NAMED), [0], key=None)
+    kept = {name: daily_digest_cache.get(members[name], "2026-01-01", "fr") for name in ("alice", "bob")}
+    assert kept == {"alice": None, "bob": {}}
+
+
+async def test_the_readings_of_a_member_are_limited_together_whatever_the_poll(client, db_session, members):
+    polls = [await add_poll(db_session), await add_poll(db_session, question="Another?", options=[], free_text=True)]
+    signed_in(client, "alice")
+
+    async def read(n: int) -> int:
+        url = f"{POLLS}/{polls[n % 2]}"
+        if n % 3:
+            return (await client.get(f"{url}/answers", params={"pick": 0})).status_code
+        return (await client.post(f"{url}/mine", json={"key": key_of("alice")})).status_code
+
+    said = [await read(n) for n in range(61)]
+    assert (set(said[:60]), said[60]) == ({200, 404}, 429)  # a choice of an anonymous poll does not unfold
 
 
 async def test_the_limit_counts_the_member_and_not_the_poll(client, db_session, members):

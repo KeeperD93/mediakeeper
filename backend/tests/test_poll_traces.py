@@ -140,9 +140,8 @@ async def test_a_change_of_mind_leaves_no_trace_next_to_the_name(client, db_sess
     assert await the_row() == before
 
 
-async def test_a_failure_of_the_database_says_nothing_of_the_answer(client, db_session, logged):
-    await make_portal_user(db_session, username="alice")
-    poll_id = await add_poll(db_session, options=[], free_text=True)
+async def _broken(db_session) -> None:
+    """From now on the database refuses whatever touches a poll."""
     if POSTGRES:
         await db_session.execute(text(
             "CREATE FUNCTION fail() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'simulated'; END $$ LANGUAGE plpgsql"
@@ -154,6 +153,12 @@ async def test_a_failure_of_the_database_says_nothing_of_the_answer(client, db_s
         ))
     await db_session.commit()
 
+
+async def test_a_failure_of_the_database_says_nothing_of_the_answer(client, db_session, logged):
+    await make_portal_user(db_session, username="alice")
+    poll_id = await add_poll(db_session, options=[], free_text=True)
+    await _broken(db_session)
+
     assert await answered(client, "alice", poll_id, [0], text="My secret") == (500, {"detail": "poll_answer_failed"})
     [line] = logged()
     assert line.startswith("[POLLS] the database failed around an answer: ")
@@ -161,6 +166,19 @@ async def test_a_failure_of_the_database_says_nothing_of_the_answer(client, db_s
     # Nothing was kept, nothing was paid: the same answer can be sent again.
     assert (await db_session.execute(text("SELECT count(*) FROM poll_answers"))).scalar() == 0
     assert (await db_session.execute(select(XpLedger.id))).all() == []
+
+
+async def test_nor_does_one_around_a_text_taken_out(client, db_session, logged):
+    for name, role in (("alice", "viewer"), ("ada", "admin")):
+        await make_portal_user(db_session, username=name, role=role)
+    poll_id = await add_poll(db_session, options=[], free_text=True)
+    await answered(client, "alice", poll_id, [0], text="My secret")
+    await _broken(db_session)
+
+    said = await signed_in(client, "ada").post(f"{POLLS}/{poll_id}/answers/remove", json={"text": "My secret"})
+    assert (said.status_code, said.json()) == (500, {"detail": "poll_answer_failed"})
+    [line] = logged()
+    assert line.startswith("[POLLS] ") and "secret" not in line
 
 
 @pytest.mark.parametrize(("line", "kept"), [

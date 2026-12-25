@@ -1,5 +1,5 @@
 """What the members see of a poll, of its votes, and of who gave them."""
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select, update
@@ -11,11 +11,17 @@ from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal._pseudo_words import generate_pseudo
 from services.settings import set_setting
-from tests._polls_helpers import POLLS, add_poll, answered, signed_in, stored_poll
+from tests._polls_helpers import (
+    NAMED,
+    POLLS,
+    add_poll,
+    answered,
+    signed_in,
+    stored_poll,
+)
 from tests._portal_profile_helpers import make_portal_user
 
 pytestmark = pytest.mark.asyncio
-NAMED = {"anonymous": False, "names_visible": True}
 OVER = {"ends_in": timedelta(hours=-1)}
 
 
@@ -189,6 +195,27 @@ async def test_the_names_are_those_the_others_see_in_order_and_by_pages(client, 
     assert set(names) == {"Alice", "émile", "Eva", "Zoé", pseudo, None, *(f"Member {n:02}" for n in range(20))}
     assert [name for name in names if name in ("Alice", "émile", "Eva", "Zoé", None)] == ["Alice", "émile", "Eva", "Zoé", None]
     assert "login" not in str(pages)
+
+
+async def test_a_name_made_up_for_somebody_is_in_the_language_of_the_reader(client, db_session, people):
+    poll_id = await add_poll(db_session, **NAMED)
+    await answered(client, "bob", poll_id, [0], key=None)
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == people["bob"]).values(display_name_must_set=True))
+    await db_session.commit()
+    made_up = {lang: generate_pseudo(people["bob"], lang) for lang in ("fr", "en")}
+    assert made_up["fr"] != made_up["en"]
+    signed_in(client, "carol")
+    for lang, name in made_up.items():
+        answer = await client.get(f"{POLLS}/{poll_id}/answers", params={"pick": 0}, headers={"X-MK-Locale": lang})
+        assert answer.json()["items"] == [{"name": name}]
+
+
+async def test_an_account_on_its_way_out_no_longer_shows_its_name(client, db_session, people):
+    poll_id = await add_poll(db_session, **NAMED)
+    await answered(client, "alice", poll_id, [0], key=None)
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == people["alice"]).values(deleted_at=datetime.now(UTC)))
+    await db_session.commit()
+    assert await _unfolded(client, "carol", poll_id, 0) == [{"name": None}]
 
 
 async def test_a_deleted_account_keeps_its_voice_without_its_name(client, db_session, people):

@@ -99,6 +99,11 @@ async def test_three_polls_at_most_are_open_and_never_twice_the_same(client, db_
     assert len(await _trail(db_session)) == 3
 
 
+async def test_an_administrator_asks_twenty_times_a_minute_at_most(client, admin):
+    said = [(await _asked(client, question=""))[0] for _ in range(21)]
+    assert (said[:20], said[20]) == ([400] * 20, 429)
+
+
 async def test_a_poll_nobody_answered_can_be_corrected(client, db_session, admin):
     poll_id = await add_poll(db_session, author_id=None)
     url = f"{POLLS}/{poll_id}"
