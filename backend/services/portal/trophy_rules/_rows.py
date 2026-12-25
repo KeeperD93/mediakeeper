@@ -142,10 +142,10 @@ async def load_others(
     return Others([_other_play(row) for row in rows])
 
 
-async def load_everybody(db: AsyncSession, now: datetime) -> Everybody:
+async def load_everybody(db: AsyncSession, now: datetime, every_title: bool) -> Everybody:
     """The same for whoever comes: every play once, with who bears it (``playback_owner.load_bearers``). Read
     again about the same ``now``, it is the same whatever was watched meanwhile."""
-    excluded = await load_exclusion_entries(db)
+    excluded = [] if every_title else await load_exclusion_entries(db)
     rows = await db.execute(
         select(
             PlaybackSession.user_id, PlaybackSession.user_name, PlaybackSession.started_at, _UNTIL, PlaybackSession.ended_at.label("closed_at"),

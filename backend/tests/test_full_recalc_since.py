@@ -1,4 +1,5 @@
 """What happened between the day a trophy was won and the recalculation takes nothing back by itself."""
+import json
 from datetime import datetime
 from unittest.mock import AsyncMock
 
@@ -107,3 +108,31 @@ async def _change_zone(db, was: str, to: str, at: datetime) -> None:
     await set_setting(db, INSTANCE_TIMEZONE_KEY, to, commit=False)
     db.add(AdminAuditLog(action=ACTION_SYSTEM_TIMEZONE_CHANGED, payload={"from": was, "to": to}, created_at=at))
     await db.commit()
+
+
+async def _leave_out(db, *names: str) -> None:
+    await set_setting(db, "stats.exclusions", json.dumps([{"mode": "exact", "value": name} for name in names]))
+
+
+async def test_a_title_left_out_since_takes_no_company_away(db_session, players):
+    """Out of the statistics of Alice, and of those of Bob she watched it with."""
+    await _together(db_session)
+    await hold(db_session, players["alice"], "secret_sync", WON)
+    await _leave_out(db_session, "Test Movie")
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.MAY_HAVE_COUNTED
+
+
+async def test_a_title_left_out_all_along_makes_no_company(db_session, players):
+    """Bob was before an intro, that counted for nobody: Alice was alone with a film left out since."""
+    night = (WON - DAY).replace(hour=2)
+    await _together(db_session, item_name="Test Intro", item_id="intro", started_at=night, ended_at=night + HOUR)
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.user_name == "alice").values(
+        started_at=night, ended_at=night + HOUR, completed_at=night + HOUR,
+    ))
+    await watch(db_session, await user_of(db_session, "bob"), -50, item="other")
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.item_id == "other").values(item_name="Other Movie"))
+    await _leave_out(db_session, "Test Intro")
+    await hold(db_session, players["alice"], "secret_ghost", WON)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_ghost") is None
+    await _leave_out(db_session, "Test Intro", "Test Movie")
+    assert _of(await plan_of(db_session, players["alice"]), "secret_ghost").reason is KeptBecause.MAY_HAVE_COUNTED

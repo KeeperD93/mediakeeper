@@ -154,7 +154,7 @@ def _lengths(held: Iterable[Row], name: str | None, tmdb_id: int) -> dict[str, i
 
 async def _others(asked: _Asked) -> dict:
     if asked.theirs is not None:
-        return {"others": (await asked.shared.once(load_everybody, asked.now)).but(asked.theirs)}
+        return {"others": (await asked.shared.once(load_everybody, asked.now, not asked.excluded)).but(asked.theirs)}
     titles = any(Need.THEIR_TITLES in RULES[key].needs for key in asked.keys)
     return {"others": await load_others(asked.db, asked.played, asked.excluded, titles=titles)}
 

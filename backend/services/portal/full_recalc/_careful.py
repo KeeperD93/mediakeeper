@@ -2,7 +2,8 @@
 
 What the server never said, or what was left out since, may have counted the day a trophy was won: one
 that any of these readings gives is not taken back. Two answers for the player's own plays and two for
-those of the others are enough, as each rule leans the same way whichever play the doubt is about.
+those of the others are enough, as each rule leans the same way whichever play the doubt is about. The
+titles left out are read with and without for the others too: nothing says since when each of them is.
 """
 from collections import defaultdict
 from collections.abc import Collection, Iterator
@@ -14,7 +15,15 @@ from types import SimpleNamespace
 from constants.playback import WATCH_ITEM_TYPES
 from core.datetimes import to_utc
 from services.portal.play_streak import longest_streak
-from services.portal.trophy_rules import EPISODE, FINISHED, RULES, Others, Play, Player
+from services.portal.trophy_rules import (
+    EPISODE,
+    FINISHED,
+    RULES,
+    Need,
+    Others,
+    Play,
+    Player,
+)
 from services.portal.trophy_rules._play import (
     FinishedPlay,
     length_unknown,
@@ -28,6 +37,8 @@ _GENRES = frozenset({"genre_diversity", "genre_master", "secret_butterfly"})
 _SEASONS = "season_binge"
 # What makes a season, or a series, more than a few episodes started.
 _SOME_EPISODES = 3
+# Every play in doubt had ended, or none had.
+_ANSWERS = 2
 # Of a title on the shelves, what tells which work it is.
 _OF_A_TITLE = (
     "id", "library_id", "item_id", "item_type", "name", "series_id", "series_key", "season_number", "episode_number",
@@ -41,6 +52,8 @@ class Doubts:
 
     # The plays of the titles the admin left out of the statistics, by session key.
     left_out: Collection[str] = frozenset()
+    # What the others watched without those titles, when there are any.
+    others: Others | None = None
     # Evenings where a guest may have come, erased since.
     evenings: int = 0
     # When the libraries were first listed: nothing says since when a title was there by then.
@@ -51,14 +64,16 @@ class Careful:
     """One player, with every title, even left out of the statistics."""
 
     def __init__(self, player: Player, doubts: Doubts) -> None:
-        self._readings, self._doubts = list(readings(player, doubts.left_out)), doubts
+        self._readings, self._doubts = list(readings(player, doubts.left_out, doubts.others)), doubts
         self._most: dict[tuple[str, datetime | None], float] = {}
 
     def may_give(self, key: str, threshold: int, won_at: datetime) -> bool:
         """Whether the rule ``key`` may have given ``threshold``, on what was there that day."""
         asked = key, won_at if key in FINISHED else None  # the others say the same whatever the day
         if asked not in self._most:
-            self._most[asked] = max(self._value(key, reading, won_at) for reading in self._readings)
+            # What the others did changes nothing for most rules.
+            some = self._readings if Need.OTHERS in RULES[key].needs else self._readings[:_ANSWERS]
+            self._most[asked] = max(self._value(key, reading, won_at) for reading in some)
         return self._most[asked] >= threshold
 
     def _value(self, key: str, player: Player, won_at: datetime) -> float:
@@ -67,19 +82,24 @@ class Careful:
         return inf if value is None else value + _more_steps(key, player)
 
 
-def readings(player: Player, left_out: Collection[str] = frozenset()) -> Iterator[Player]:
-    """The plays that may have reached the end of their title did, then did not. A title left out counts
-    with those that did, unless it was given up: that can count as well."""
-    others = [player.others]
-    if any(play.may_have_ended for play in player.others.plays):
-        others.append(Others([play._replace(completed_at=None) if play.may_have_ended else play for play in player.others.plays]))
-    for ended in (True, False):
-        plays = [
+def readings(player: Player, left_out: Collection[str] = frozenset(), others: Others | None = None) -> Iterator[Player]:
+    """The plays that may have reached the end of their title did, then did not: ``_ANSWERS``, for each thing
+    the others may have done. A title left out counts with those that did, unless it was given up: that can
+    count as well."""
+    mine = [
+        [
             _answered(play, player.now, ended) for play in player.plays
             if ended or not play.completed_at or play.session_key not in left_out
-        ]
-        for theirs in others:
-            yield replace(player, plays=plays, others=theirs)
+        ] for ended in (True, False)
+    ]
+    for some in (player.others, others):
+        if some is None:
+            continue
+        theirs = [some]
+        if any(play.may_have_ended for play in some.plays):
+            theirs.append(Others([play._replace(completed_at=None) if play.may_have_ended else play for play in some.plays]))
+        for one in theirs:
+            yield from (replace(player, plays=plays, others=one) for plays in mine)
 
 
 def _answered(play: Play, now: datetime, ended: bool) -> Play:

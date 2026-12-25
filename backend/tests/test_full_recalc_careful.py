@@ -1,7 +1,7 @@
 """Four readings of a history say as much as every combination of what is in doubt in it."""
 import random
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from itertools import product
 
 import pytest
@@ -12,7 +12,7 @@ from services.portal.full_recalc._careful import (
     most_steps,
     readings,
 )
-from services.portal.full_recalc._policy import ENDURANCE, TAKEN_BECAUSE
+from services.portal.full_recalc._policy import TAKEN_BECAUSE
 from services.portal.trophy_rules import (
     RULES,
     Need,
@@ -36,7 +36,7 @@ LONG = 5400 * 10_000_000
 # What the rules on the plays can take back. The series have the shelves to say more (their own tests).
 JUDGED = sorted(
     rule for rule in TAKEN_BECAUSE
-    if Need.PLAYS in RULES[rule].needs and Need.INVENTORY not in RULES[rule].needs and rule not in ENDURANCE
+    if Need.PLAYS in RULES[rule].needs and Need.INVENTORY not in RULES[rule].needs
 )
 
 
@@ -47,7 +47,10 @@ def _within_reach(monkeypatch):
         (_viewing, {"_REWATCHED_TIMES": 2, "_SPEED_RUNNER_MOVIES": 2, "_BINGE_EPISODES": 2, "_ZAPPER_ITEMS": 2, "_INDECISIVE_ITEMS": 2, "_NOSTALGIA_DAYS": 30}),
         (_titles, {"_MASTERED_TITLES": 2, "_BUTTERFLY_GENRES": 3, "_TRILOGY": 2, "_LATE_AFTER": 5 * DAY}),
         (_calendar, {"_GOURMET_DAYS": 2}),
-        (_endurance, {"_MARATHON_HOURS": 2, "_SUNDAY_HOURS": 2}),
+        (_endurance, {
+            "_MARATHON_HOURS": 2, "_SUNDAY_HOURS": 2, "_BACKGROUND_NOISE_HOURS": 1, "_ULTRAMARATHON_HOURS": 2, "_NO_LIFE_HOURS": 3,
+            "_NIGHT_BEGINS": time(23), "_NIGHT_ENDS": time(0, 30),
+        }),
     ):
         for name, value in small.items():
             monkeypatch.setattr(module, name, value)
@@ -89,7 +92,7 @@ def _world(rng: random.Random):
     others = []
     for _ in range(rng.randrange(4)):
         at = rng.choice(DAYS)
-        others.append(OtherPlay(f"film-{rng.randrange(5)}", at, at + HOUR, at + HOUR, may_have_ended=rng.random() < 0.5))
+        others.append(OtherPlay(f"film-{rng.randrange(5)}", at, at + HOUR, at + HOUR, watched_seconds=3600, may_have_ended=rng.random() < 0.5))
     titles = {f"film-{n}": Title(rng.choice((1970, 2000)), "fr", rng.choice(DAYS) - rng.randrange(40) * DAY, rng.choice((1, None)), False, name=f"Test Movie {n}",
                                  genre_ids=(27,) if n % 2 else (), christmas=n == 1, tmdb_id=n) for n in range(5)}
     titles["s"] = Title(1990, "en", DAYS[2], None, False, name="Test Series", is_series=True, genre_ids=(18,), christmas=False, tmdb_id=99)

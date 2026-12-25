@@ -173,6 +173,7 @@ async def _settle(
     every_title = await load_player(db, holder.user_id, rules, now=ctx.as_of, every_title=True, shared=ctx.shared) or loaded
     doubts = Doubts(
         left_out=frozenset(play.session_key for play in every_title.plays) - {play.session_key for play in loaded.plays},
+        others=loaded.others if len(loaded.others.plays) < len(every_title.others.plays) else None,
         evenings=await load_evenings_in_doubt(db, holder.user_id) if EVENINGS in rules else 0,
         first_reading=ctx.past.first_reading,
     )
