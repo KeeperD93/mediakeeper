@@ -52,7 +52,9 @@ async def check_and_download_new(db: AsyncSession) -> None:
     if not profile or not profile.get("auto_download") or not cfg or not await is_configured(db):
         return
     progress = await load_progress(db)
-    if progress.waits_until and datetime.now(UTC) < progress.waits_until:
+    now = datetime.now(UTC)
+    # Not longer than a stop: noted under a clock years ahead, it would last until then.
+    if progress.waits_until and now < progress.waits_until <= now + WAITS_AFTER_A_STOP:
         return
     looks = await next_looks(db, progress)
     progress.waits_until = None

@@ -125,6 +125,14 @@ async def batch_download(
             results = await search_subtitles(db, **search_body)
             candidates = results.get("results", [])
 
+            if "error" in results:
+                _batch_state["failed"].append({
+                    "item_id": item.get("emby_item_id", ""),
+                    "media_name": item.get("media_name", ""),
+                    "error": results["error"],
+                })
+                continue
+
             if not candidates:
                 _batch_state["skipped"].append({
                     "item_id": item.get("emby_item_id", ""),

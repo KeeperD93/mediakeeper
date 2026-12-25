@@ -223,3 +223,13 @@ async def test_only_the_titles_of_the_week_are_remembered(automatic, server, db_
     kept = json.loads(await get_setting(db_session, "subtitle_auto.last_check"))
     assert max(len(looked) for _, looked in kept["libraries"].values()) <= 9
     assert len(kept["lines"]) <= 10
+
+
+async def test_episodes_numbered_otherwise_are_no_better_copies(automatic, server):
+    """Put in another order in the media server, each takes the place of the next one."""
+    server.titles["series"] += [episode(number) for number in range(3, 7)]
+    await automatic.settled()
+    server.titles["series"] = [{**item, "IndexNumber": item["IndexNumber"] + 1} for item in server.titles["series"]]
+
+    # Nobody ever held the place of the last one.
+    assert set(await _days(automatic, 2)) == {"Test Series s1 7"}

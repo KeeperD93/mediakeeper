@@ -137,3 +137,13 @@ async def test_a_file_played_as_a_link_is_given_as_itself(tmp_path, monkeypatch)
     resolved = await _resolve_local_path(None, "/data/films/Test Movie/movie.mkv", roots=[tmp_path / "films", tmp_path / "store"])
 
     assert Path(resolved) == link
+
+
+async def test_a_copy_that_bears_the_name_of_the_library_is_a_doubt(tmp_path):
+    """The library has another name here, and a copy of it on another disk the one the media server gives."""
+    _library(tmp_path, "films/Test Movie/movie.mkv", "disk2/movies/Test Movie/movie.mkv")
+    roots = [tmp_path / "films", tmp_path / "disk2" / "movies"]
+    for root in roots:
+        (root / "Test Movie" / "movie.mkv").write_bytes(b"000")
+
+    assert await _resolve_local_path(None, "/data/movies/Test Movie/movie.mkv", roots=roots, size=3) == ""

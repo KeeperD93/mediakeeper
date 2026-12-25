@@ -155,6 +155,8 @@ def _find_locally(raw_path: str, roots: list[Path], size: int | None) -> str:
         if not closest:
             logger.warning("[opensubtitles] Not the size of %s (%s), none taken: %s", raw_path, size, alike)
             return ""
+        # The library can bear another name here, and a copy of it the one Emby gives: the closest is then the copy.
+        closest = [path for path, shared in found.items() if path in closest or shared > 1 and path.stat().st_size == size]
     if len(closest) == 1:
         return str(places[closest[0]])
     if closest:

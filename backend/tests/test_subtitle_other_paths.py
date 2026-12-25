@@ -1,5 +1,6 @@
 """Subtitles where the media server names the folders otherwise than this container does."""
 import json
+import os
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -222,3 +223,43 @@ async def test_what_goes_wrong_in_a_batch_names_no_folder(db_session, movie, ope
     result = await _in_a_batch(db_session, str(movie))
 
     assert [failure["error"] for failure in result["failed"]] == ["download_failed"]
+
+
+def test_where_nothing_can_be_deleted_a_single_file_stays(monkeypatch, movie):
+    """The trial of each day would leave its own, for a week and for each title."""
+    unlink = Path.unlink
+
+    def refuse(path: Path, missing_ok: bool = False) -> None:
+        if path.suffix == ".tmp":
+            raise PermissionError(13, "Permission denied", str(path))
+        unlink(path, missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    for _ in range(3):
+        assert not os_search._can_write(movie.with_name("Test Movie.fr.srt"))
+        for left in movie.parent.glob(".mk-*"):
+            os.utime(left, (0, 0))
+
+    assert len(list(movie.parent.glob(".mk-*"))) == 1
+
+
+def test_the_trial_takes_as_much_room_as_a_subtitle(monkeypatch, movie):
+    write = Path.write_bytes
+
+    def refuse(path: Path, content: bytes) -> int:
+        if len(content) > 100_000:
+            raise OSError(28, "No space left on device", str(path))
+        return write(path, content)
+
+    monkeypatch.setattr(Path, "write_bytes", refuse)
+
+    assert not os_search._can_write(movie.with_name("Test Movie.fr.srt"))
+
+
+async def test_a_search_that_fails_in_a_batch_is_a_failure(db_session, movie, opensubtitles):
+    """Not a film without a subtitle: the screen would say nothing of it."""
+    opensubtitles.search.return_value = {"error": "api_error_503", "results": []}
+
+    result = await _in_a_batch(db_session, str(movie))
+
+    assert ([failure["error"] for failure in result["failed"]], result["skipped"]) == (["api_error_503"], [])

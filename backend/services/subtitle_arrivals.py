@@ -7,7 +7,7 @@ first: it is told by its line, added since, and by how long it lasts.
 
 The day of a release often has no subtitle yet: a title is looked at when it arrives, then once a
 day for a week. The libraries take turns, the latest arrivals of each go first, and what is not
-done yet stays to do however long it takes."""
+done yet stays to do, for a month at most."""
 import json
 import logging
 from collections import defaultdict
@@ -32,6 +32,8 @@ AT_ONCE = 50
 LAST_DAY = 7
 _SETTING = "subtitle_auto.last_check"
 _JUST_BEFORE = timedelta(microseconds=1)
+# Days a title waits for its turn: where more arrive than the quota allows, the list would grow without end.
+_GIVEN_UP_AFTER = 30
 _TITLES = select(
     LibraryTitle.id, LibraryTitle.library_id, LibraryTitle.item_id, LibraryTitle.arrived_at, LibraryTitle.missed_readings,
 ).where(LibraryTitle.item_id.is_not(None))
@@ -148,9 +150,10 @@ async def _looks_of(
     arrivals = await db.execute(
         _TITLES.where(LibraryTitle.library_id == library.lib_id, LibraryTitle.arrived_at > followed.since)
     )
-    titles = {row.id: (at, row) for at, row in [*((_arrived(row), row) for row in arrivals), *better] if at > followed.since}
-
     until, looks, looked = _read_at(library), [], {}
+    oldest = max(followed.since, until - timedelta(days=_GIVEN_UP_AFTER))
+    titles = {row.id: (at, row) for at, row in [*((_arrived(row), row) for row in arrivals), *better] if at > oldest}
+
     # A week goes by before the first of them can be done with.
     since = until - timedelta(days=LAST_DAY)
     for at, row in titles.values():
@@ -164,7 +167,7 @@ async def _looks_of(
     # Of those that arrived together, a whole season say, the first one first.
     looks.sort(key=attrgetter("title_id"))
     looks.sort(key=attrgetter("arrived_at"), reverse=True)
-    return _Followed(max(since, followed.since), looked), looks[:AT_ONCE]
+    return _Followed(max(since, oldest), looked), looks[:AT_ONCE]
 
 
 def _arrived(row: Row) -> datetime:
@@ -180,4 +183,11 @@ def _is_a_better_copy() -> ColumnElement[bool]:
         before.episode_number == LibraryTitle.episode_number, before.id < LibraryTitle.id,
     )
     same = or_(before.runtime_ticks.is_(None), before.runtime_ticks == LibraryTitle.runtime_ticks)
-    return and_(LibraryTitle.runtime_ticks.is_not(None), exists().where(there), ~exists().where(there, same))
+    # Its line at its former place has lost its id: the media server only numbers the episode otherwise.
+    moved = and_(
+        before.series_key == LibraryTitle.series_key, before.item_id.is_(None),
+        before.runtime_ticks == LibraryTitle.runtime_ticks, before.id < LibraryTitle.id,
+    )
+    return and_(
+        LibraryTitle.runtime_ticks.is_not(None), exists().where(there), ~exists().where(there, same), ~exists().where(moved),
+    )

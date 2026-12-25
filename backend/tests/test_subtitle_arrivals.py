@@ -389,3 +389,28 @@ async def test_sixty_films_at_once_are_all_looked_at(automatic, server):
     await automatic.reads()
 
     assert [len(await automatic.passes()) for _ in range(3)] == [50, 10, 0]
+
+
+async def test_a_stop_noted_under_a_clock_years_ahead_does_not_last_until_then(automatic, server):
+    await automatic.settled()
+    server.titles["films"].append(film(3))
+    await automatic.reads()
+    automatic.finds.return_value = {"error": "search_failed", "results": []}
+    assert await automatic.passes(automatic.at + 5000 * DAY) == ["Test Movie 3"]
+
+    automatic.at += DAY
+    await automatic.reads()
+
+    assert await automatic.passes() == ["Test Movie 3"]
+
+
+@pytest.mark.parametrize(("days", "looked_at"), [(29, ["Test Movie 3"]), (31, [])])
+async def test_a_title_waits_a_month_for_its_turn_and_no_longer(automatic, server, days, looked_at):
+    await automatic.settled()
+    server.titles["films"].append(film(3))
+    await automatic.reads()
+
+    automatic.at += days * DAY
+    await automatic.reads()
+
+    assert await automatic.passes() == looked_at

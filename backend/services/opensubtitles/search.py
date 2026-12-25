@@ -1,6 +1,7 @@
 """Subtitle search, download, and user quota."""
 import asyncio
 import os
+import time
 import uuid
 from pathlib import Path
 
@@ -26,6 +27,8 @@ from .paths import _normalize_path_validation_error
 MAX_SUBTITLE_BYTES = 16 * 1024 * 1024
 # What few subtitles go beyond: a disk that cannot take it is full.
 _ROOM_FOR_ONE = 256 * 1024
+# Long after a subtitle is written: a temporary file still there was left behind.
+_LEFT_BEHIND_S = 600
 
 
 async def search_subtitles(
@@ -123,6 +126,10 @@ def _can_write(dest: Path) -> bool:
     """By doing it, under another name: a share can refuse what the rights it shows allow."""
     trial = dest.with_name(f".mk-{uuid.uuid4().hex}.tmp")
     try:
+        # Where files can be made and not deleted, one stays: not one more each time.
+        for left in dest.parent.glob(".mk-*.tmp"):
+            if time.time() - left.stat().st_mtime > _LEFT_BEHIND_S:
+                left.unlink()
         try:
             trial.touch(exist_ok=False)
             trial.write_bytes(bytes(_ROOM_FOR_ONE))

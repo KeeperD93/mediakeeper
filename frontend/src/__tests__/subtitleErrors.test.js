@@ -14,6 +14,7 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
 import i18n from '@/i18n'
 import SubBatchProgress from '@/components/subtitles/SubBatchProgress.vue'
+import SubComparatorModal from '@/components/subtitles/SubComparatorModal.vue'
 import { useSubItemOverlay } from '@/components/subtitles/useSubItemOverlay'
 import { useEpisodeSubDetail } from '@/composables/useEpisodeSubDetail'
 import { useSubLibraryItem } from '@/composables/useSubLibraryItem'
@@ -92,6 +93,22 @@ describe('subtitles — a refusal and its reason', () => {
     await flushPromises()
 
     expect(showToast.mock.calls).toEqual([[DOWNLOAD_FAILED, TOAST_TYPE.ERR]])
+  })
+
+  it.each([
+    ['quota_exhausted', 'common.apiError.quota_exhausted'],
+    ['download_request_failed_429', 'common.apiError.download_failed'],
+  ])('a comparison that fails on %s says why', async (detail, text) => {
+    apiPost.mockResolvedValue({ error: 'download_failed_a', detail })
+    const file = { file_id: 7, file_name: 'Test Movie.srt' }
+    const modal = mount(SubComparatorModal, {
+      props: { visible: true, fileA: file, fileB: file },
+      global: { plugins: [i18n], stubs: { teleport: true } },
+    })
+    await modal.findAll('button').at(-1).trigger('click')
+    await flushPromises()
+
+    expect(modal.find('.sub-cmp-error').text()).toBe(i18n.global.t(text))
   })
 
   it('a batch counts its failures by reason', async () => {
