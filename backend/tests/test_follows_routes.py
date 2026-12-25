@@ -137,6 +137,17 @@ async def test_the_films_come_by_pages_in_the_order_they_come_out(client, db_ses
     assert (first, second, third, end) == ([603, 604], [602, 601], [605], None)
 
 
+async def test_the_films_still_to_come_go_before_those_that_never_landed(client, db_session, alice):
+    today = await instance_today(db_session)
+    for film, days, notified in ((601, -40, True), (602, 0, False), (603, 5, False), (604, None, False)):
+        day = None if days is None else _releases.stored_day(today + timedelta(days=days))
+        await waits_for(db_session, alice.id, film, day=day, notified=notified)
+
+    items = await _items(client, FILMS_URL)
+
+    assert [(item["tmdb_id"], item["is_out"]) for item in items] == [(602, True), (603, False), (604, False), (601, True)]
+
+
 async def test_a_page_is_full_whatever_the_member_hides(client, db_session, alice, monkeypatch):
     monkeypatch.setattr(_pages, "TITLES_PER_PAGE", 2)
     for show in range(1, 5):

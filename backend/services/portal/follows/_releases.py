@@ -63,7 +63,8 @@ async def stop_reminding(db: AsyncSession, user_id: int, tmdb_id: int) -> None:
 async def list_reminders(
     db: AsyncSession, user_id: int, cursor: str | None, *, locale: str, hide_adult: bool,
 ) -> dict:
-    """A page, in the order they come out, those nobody knows the date of last."""
+    """A page, in the order they come out, then those nobody knows the date of, then those that came
+    out and never landed: years of them would hide the next one."""
     today = await instance_today(db)
     reminders = await db.scalars(select(ReleaseReminder).where(ReleaseReminder.user_id == user_id, FILMS))
     kept = [_shown(reminder, today) for reminder in reminders]
@@ -79,5 +80,5 @@ def _shown(reminder: ReleaseReminder, today: date) -> dict:
         "title": reminder.title or "", "poster_url": reminder.poster_url,
         "release_date": date_shown,
         "is_out": bool(day and day <= today),
-        "place": [date_shown is None, date_shown or "", reminder.id],
+        "place": [reminder.notified, date_shown is None, date_shown or "", reminder.id],
     }
