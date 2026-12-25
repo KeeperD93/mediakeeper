@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 vi.mock('vue-i18n', async importOriginal => {
@@ -8,6 +8,7 @@ vi.mock('vue-i18n', async importOriginal => {
 })
 
 import AdminRequestsRow from '@/components/portal/admin/AdminRequestsRow.vue'
+import { useToast } from '@/composables/useToast'
 
 function mountRow(status, { busy = false } = {}) {
   return mount(AdminRequestsRow, {
@@ -19,7 +20,7 @@ function mountRow(status, { busy = false } = {}) {
 const action = (w, label) => w.find(`button[aria-label="${label}"]`)
 const actionLabels = w => w.findAll('.arr-row-actions button').map(b => b.attributes('aria-label'))
 
-// jsdom has no clipboard API (like http on a LAN address): stub a secure context.
+// jsdom copies nothing by itself: stub the clipboard of a secure context.
 function stubClipboard() {
   const writeText = vi.fn().mockResolvedValue()
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -107,13 +108,19 @@ describe('AdminRequestsRow title copy', () => {
     const w = mountRow('pending')
 
     await w.find('.arr-row-copy').trigger('click')
-    await Promise.resolve()
+    await flushPromises()
 
     expect(writeText).toHaveBeenCalledWith('Sample')
     expect(w.find('.arr-row-copy').attributes('aria-label')).toBe('common.copied')
   })
 
-  it('offers no copy button without a clipboard (not a secure context)', () => {
-    expect(mountRow('pending').find('.arr-row-copy').exists()).toBe(false)
+  it('says so when the browser copies nothing', async () => {
+    const w = mountRow('pending')
+
+    await w.find('.arr-row-copy').trigger('click')
+    await flushPromises()
+
+    expect(w.find('.arr-row-copy').attributes('aria-label')).toBe('common.copy')
+    expect(useToast().toasts.value.at(-1).message).toBe('common.copyFailed')
   })
 })

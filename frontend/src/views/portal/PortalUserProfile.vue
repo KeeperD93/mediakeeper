@@ -138,6 +138,7 @@ import { GENRE_LOOKUP } from '@/utils/portal/genreLookup'
 import { ICON_MAP } from '@/utils/portal/iconMap'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { useApi } from '@/composables/useApi'
+import { useCopy } from '@/composables/useCopy'
 import { usePortalAchievements } from '@/composables/portal/usePortalAchievements'
 import { levelBarPercent, titleForLevel, xpForLevel } from '@/composables/portal/useProfileXp'
 import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
@@ -154,7 +155,7 @@ const loading = ref(true)
 const error = ref(null)
 const data = ref(null)
 const achievementsList = ref([])
-const copied = ref(false)
+const { copied, copy } = useCopy()
 
 const userId = computed(() => Number(route.params.id))
 
@@ -231,18 +232,7 @@ function goEdit() {
   router.push({ name: 'portal-settings' })
 }
 
-async function copyLink() {
-  try {
-    const url = `${window.location.origin}/portal/u/${userId.value}`
-    await navigator.clipboard.writeText(url)
-    copied.value = true
-    setTimeout(() => {
-      copied.value = false
-    }, 2000)
-  } catch {
-    // Clipboard refused; fail silently — the user can copy from URL bar.
-  }
-}
+const copyLink = () => copy(`${window.location.origin}/portal/u/${userId.value}`)
 
 watch(userId, load, { immediate: false })
 onMounted(load)

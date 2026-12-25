@@ -158,6 +158,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Users — resetting a display name no longer erases text being typed in the panel.
+- "Copy" buttons — they work over http too, or say that the copy failed.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Administrators — a username reset before this update has to be picked again.
