@@ -87,10 +87,8 @@
 
 .so-grid {
   display: grid;
-  /* Columns count is locked (--so-cols) so every row is full — no
-     trailing empty slots. Cell size (--so-cell) is computed in JS to
-     keep 50 = cols × rows while fitting both width and height of
-     the wrap, whatever the viewport ratio. */
+  /* Columns (--so-cols) and cell size (--so-cell) are computed in JS, so
+     that every card fits both the width and the height of the wrap. */
   grid-template-columns: repeat(var(--so-cols, 10), var(--so-cell, 70px));
   place-content: start center;
   gap: var(--so-gap, 0.3rem);

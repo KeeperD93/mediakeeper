@@ -116,66 +116,28 @@ async def get_by_genre(
     })
 
 
-async def get_surprise_pool(
-    db: AsyncSession, kind: str, limit: int = 50
-) -> list[dict]:
-    """
-    Return a random pool of items for the Surprise overlay.
-
-    ``kind`` is one of:
-      - ``movie``        : ALL movies (live action + animation), excludes
-                           documentaries. The "animation" kind was merged
-                           into "movie" so users get a single Films tab.
-      - ``tv``           : live action TV shows, excludes animation + documentary
-      - ``manga``        : animated TV shows (anime / manga series)
-      - ``documentary``  : documentaries, movies and shows mixed
-
-    Each item is already enriched with ``emby_url`` (public HTTPS link
-    when configured) and ``availability`` so the frontend MediaCard
-    can render the "Start" button without a second lookup.
-    """
-    # Mapping of UX kinds onto Emby query params.
-    KIND_MAP = {
-        "movie": {
-            "IncludeItemTypes": "Movie",
-            "ExcludeGenres": "Documentary",
-        },
-        "tv": {
-            "IncludeItemTypes": "Series",
-            "ExcludeGenres": "Animation|Documentary",
-        },
-        "manga": {
-            "IncludeItemTypes": "Series",
-            "Genres": "Animation",
-        },
-        "documentary": {
-            "IncludeItemTypes": "Movie,Series",
-            "Genres": "Documentary",
-        },
-    }
-    params = KIND_MAP.get(kind)
-    if not params:
-        return []
-
-    return await _emby_items(db, {
-        **params,
-        "SortBy": "Random",
-        "Recursive": "true",
-        "Limit": str(limit),
-        "Fields": "ProviderIds,Overview,PremiereDate,RunTimeTicks,CommunityRating",
-    })
-
-
 async def _emby_items(db: AsyncSession, params: dict) -> list[dict]:
-    cfg = await _get_config(db)
-    if not cfg:
+    return await present(db, await fetch_items(db, params))
+
+
+async def present(db: AsyncSession, items: list[dict]) -> list[dict]:
+    """Emby items as the portal shows them."""
+    if not items:
         return []
-    url, api_key = cfg
     # Use the public URL for user-facing deep links; fall back to the
     # internal URL when no public URL is configured.
     source = await get_active_media_source(db)
     public_url = get_emby_public_url(source) if source else ""
     server_id = await get_emby_server_id(source) if source else ""
+    return [_normalize_emby(item, public_url, server_id) for item in items]
+
+
+async def fetch_items(db: AsyncSession, params: dict) -> list[dict]:
+    """The items Emby answers with, as it gives them. None when it cannot be asked."""
+    cfg = await _get_config(db)
+    if not cfg:
+        return []
+    url, api_key = cfg
     client = get_internal_client()
     try:
         res = await client.get(
@@ -184,7 +146,7 @@ async def _emby_items(db: AsyncSession, params: dict) -> list[dict]:
         )
         if res.status_code != 200:
             return []
-        return [_normalize_emby(item, public_url, server_id) for item in res.json().get("Items", [])]
+        return res.json().get("Items", [])
     except Exception as e:
         logger.error("[AVAILABLE] Error: %s", e)
         return []

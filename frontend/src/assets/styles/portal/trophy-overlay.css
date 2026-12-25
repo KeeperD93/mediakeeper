@@ -8,6 +8,7 @@
 
 @import url('./trophy-overlay-row.css');
 @import url('./trophy-overlay-reward.css');
+@import url('./trophy-overlay-categories.css');
 
 .ta-overlay {
   position: fixed;
@@ -357,114 +358,6 @@
   background: rgb(251, 191, 36, 0.2);
   border-radius: 2px;
 }
-.ta-cat {
-  display: grid;
-  grid-template:
-    'icon info count' 1fr
-    'bar bar bar' auto
-    / auto 1fr auto;
-  align-items: center;
-  gap: 0.45rem 0.75rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: var(--portal-radius-xs);
-  flex-shrink: 0;
-  cursor: pointer;
-  background: rgb(255, 255, 255, 0.015);
-  border: 1px solid var(--portal-border-faint);
-  border-left: 3px solid transparent;
-  transition: all var(--portal-dur-base);
-  position: relative;
-  overflow: hidden;
-}
-.ta-cat::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgb(251, 191, 36, 0.08), transparent 50%);
-  opacity: 0;
-  transition: opacity var(--portal-dur-base);
-  pointer-events: none;
-}
-.ta-cat:hover {
-  background: var(--portal-surface-2);
-  border-color: rgb(var(--portal-color-warning-rgb), 0.2);
-  transform: translateX(2px);
-}
-.ta-cat:hover::before {
-  opacity: 0.5;
-}
-.ta-cat--active {
-  background: linear-gradient(90deg, rgb(251, 191, 36, 0.15), rgb(251, 191, 36, 0.03));
-  border-color: rgb(251, 191, 36, 0.4);
-  border-left: 3px solid var(--portal-color-warning);
-  box-shadow:
-    0 0 12px rgb(251, 191, 36, 0.1),
-    inset 0 0 20px rgb(251, 191, 36, 0.03);
-}
-.ta-cat--active::before {
-  opacity: 1;
-}
-.ta-cat-icon {
-  grid-area: icon;
-  color: var(--portal-text-secondary);
-  filter: drop-shadow(0 1px 2px rgb(0, 0, 0, 0.5));
-  z-index: 1;
-}
-.ta-cat--active .ta-cat-icon {
-  color: #fde68a;
-  filter: drop-shadow(0 0 6px rgb(251, 191, 36, 0.6));
-}
-.ta-cat-info {
-  grid-area: info;
-  min-width: 0;
-  z-index: 1;
-}
-.ta-cat-name {
-  font-size: var(--portal-text-xs);
-  font-weight: var(--portal-font-bold);
-  color: var(--portal-text-body);
-  font-family: var(--portal-font-display);
-  letter-spacing: var(--portal-tracking-wide);
-}
-.ta-cat--active .ta-cat-name {
-  color: var(--portal-text-primary);
-}
-.ta-cat-count {
-  grid-area: count;
-  font-size: var(--portal-text-2xs);
-  color: var(--portal-text-muted);
-  font-weight: var(--portal-font-bold);
-  align-self: center;
-  font-family: var(--portal-font-display);
-  z-index: 1;
-}
-.ta-cat--active .ta-cat-count {
-  color: #fde68a;
-}
-.ta-cat-bar {
-  grid-area: bar;
-  height: 3px;
-  border-radius: 2px;
-  overflow: hidden;
-  background: rgb(0, 0, 0, 0.4);
-  z-index: 1;
-}
-.ta-cat-bar-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #8b5e3c, #cd7f32, var(--portal-color-warning));
-  transition: width 0.4s ease;
-}
-.ta-cat--active .ta-cat-bar-fill {
-  background: linear-gradient(
-    90deg,
-    #b8860b,
-    var(--portal-color-warning),
-    var(--portal-color-warning-soft)
-  );
-  box-shadow: 0 0 6px rgb(251, 191, 36, 0.4);
-}
-
 /* Main — trophy list */
 .ta-main {
   overflow-y: auto;

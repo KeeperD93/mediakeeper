@@ -37,8 +37,14 @@
                 type="text"
                 class="ta-search-input"
                 :placeholder="$t('common.search')"
+                :aria-label="$t('common.search')"
               />
-              <button v-if="searchQuery" class="ta-search-clear" @click="searchQuery = ''">
+              <button
+                v-if="searchQuery"
+                class="ta-search-clear"
+                :aria-label="$t('common.clear')"
+                @click="searchQuery = ''"
+              >
                 ×
               </button>
             </div>
@@ -46,43 +52,47 @@
               class="ta-reward-chip"
               :class="{ 'ta-reward-chip--active': rewardFilterOnly }"
               :title="$t('portal.profile.rewardFilterHint')"
+              :aria-pressed="rewardFilterOnly"
               @click="rewardFilterOnly = !rewardFilterOnly"
             >
               <Gift :size="12" />
               <span>{{ $t('portal.profile.rewardFilter') }}</span>
             </button>
-            <div
+            <button
               v-for="cat in categoriesWithStats"
               :key="cat.id"
+              type="button"
               class="ta-cat"
               :class="{ 'ta-cat--active': selectedCategory === cat.id }"
+              :aria-pressed="selectedCategory === cat.id"
               @click="$emit('update:selectedCategory', cat.id)"
             >
               <component :is="cat.icon" :size="18" class="ta-cat-icon" />
-              <div class="ta-cat-info">
-                <div class="ta-cat-name">{{ $t(`portal.profile.trophyCategories.${cat.id}`) }}</div>
-                <div class="ta-cat-count">{{ cat.unlocked }} / {{ cat.total }}</div>
-              </div>
-              <div class="ta-cat-bar">
-                <div
+              <span class="ta-cat-info">
+                <span class="ta-cat-name">
+                  {{ $t(`portal.profile.trophyCategories.${cat.id}`) }}
+                </span>
+                <span class="ta-cat-count">{{ cat.unlocked }} / {{ cat.total }}</span>
+              </span>
+              <span class="ta-cat-bar">
+                <span
                   class="ta-cat-bar-fill"
                   :style="{
                     width:
                       cat.total > 0 ? Math.round((100 * cat.unlocked) / cat.total) + '%' : '0%',
                   }"
                 />
-              </div>
-            </div>
+              </span>
+            </button>
           </div>
 
           <!-- Main: trophy list for selected category -->
           <div class="ta-main">
+            <!-- A click anywhere on the row unfolds it; its name is the button of the keyboard. -->
             <div
               v-for="ach in searchedTrophies"
               :key="ach.id"
               class="ta-row"
-              role="button"
-              tabindex="0"
               :data-trophy-id="ach.id"
               :class="{
                 'ta-row--unlocked': ach.status === TROPHY_STATUS.UNLOCKED,
@@ -94,8 +104,6 @@
                 [`ta-row--rarity-${ach.rarity}`]: ach.status !== TROPHY_STATUS.SECRET,
               }"
               @click="toggleExpand(ach)"
-              @keydown.enter.prevent="toggleExpand(ach)"
-              @keydown.space.prevent="toggleExpand(ach)"
             >
               <div
                 class="ta-row-icon"
@@ -117,7 +125,16 @@
 
               <div class="ta-row-info">
                 <div class="ta-row-top">
-                  <h4 class="ta-row-name">{{ $t(ach.name_key) }}</h4>
+                  <h3 class="ta-row-name">
+                    <button
+                      type="button"
+                      class="ta-row-open"
+                      :aria-expanded="expandedId === ach.id"
+                      @click.stop="toggleExpand(ach)"
+                    >
+                      {{ $t(ach.name_key) }}
+                    </button>
+                  </h3>
                   <span
                     v-if="ach.status === TROPHY_STATUS.UNLOCKED"
                     class="gc-trophy-rarity"
@@ -209,11 +226,8 @@
                 class="ta-row-pin"
                 :class="{ 'ta-row-pin--active': pinnedIds.includes(ach.id) }"
                 :disabled="!pinnedIds.includes(ach.id) && pinnedIds.length >= 5"
-                :title="
-                  pinnedIds.includes(ach.id)
-                    ? $t('portal.profile.unpinBadge')
-                    : $t('portal.profile.pinBadge')
-                "
+                :title="pinLabel(ach)"
+                :aria-label="pinLabel(ach)"
                 @click.stop="$emit('toggle-pin', ach)"
               >
                 <Pin :size="12" />
@@ -290,6 +304,11 @@ watch(
 )
 
 const { t, te } = useI18n()
+function pinLabel(ach) {
+  return t(
+    props.pinnedIds.includes(ach.id) ? 'portal.profile.unpinBadge' : 'portal.profile.pinBadge',
+  )
+}
 function trophyDesc(ach) {
   const key = ach.description_key
   if (!key) return ''

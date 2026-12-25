@@ -3002,6 +3002,7 @@
       "title": "Surprise !",
       "roll": "Lancer",
       "retry": "Je retente ma chance",
+      "empty": "Rien à tirer au sort ici pour le moment.",
       "soundOn": "Couper le son",
       "soundOff": "Activer le son",
       "kinds": {

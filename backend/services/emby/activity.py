@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.http_client import get_internal_client
 from models.portal.profile import UserProfile
 
+from .activity_titles import describe, reset_titles
 from .config import ALERT_SEVERITIES, ALERT_TYPES, _get_emby_config
 from .users import list_emby_users
 
@@ -35,6 +36,7 @@ def _reset_activity_cache() -> None:
     _raw_entries_cache_ts = 0
     _user_name_cache = {}
     _user_name_cache_ts = 0
+    reset_titles()
 
 
 async def _get_raw_entries(db: AsyncSession) -> list:
@@ -145,13 +147,14 @@ async def _fetch_activity_entries(
     )
 
     result = []
-    for item in selected:
+    for item, played in zip(selected, await describe(db, selected), strict=True):
         entry = {
             "date":     item.get("Date", ""),
             "name":     item.get("Name", ""),
             "type":     item.get("Type", ""),
             "user":     names.get(item.get("UserId", ""), ""),
             "severity": item.get("Severity", ""),
+            **played,
         }
         if include_alerts:
             entry["id"]       = str(item.get("Id", ""))
