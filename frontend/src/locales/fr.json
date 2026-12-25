@@ -4713,8 +4713,6 @@
       "viewedCount": "vus",
       "viewedPrefix": "Vu",
       "timesSuffix": "fois",
-      "episodesSuffix": "épisodes",
-      "rewatchedSuffix": "revus",
       "onlyLeft": "Plus que {count} !",
       "secretLabel": "Secret",
       "seeAllTrophies": "Voir tous les trophées ({count})",

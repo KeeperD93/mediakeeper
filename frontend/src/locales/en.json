@@ -4713,8 +4713,6 @@
       "viewedCount": "views",
       "viewedPrefix": "Watched",
       "timesSuffix": "times",
-      "episodesSuffix": "episodes",
-      "rewatchedSuffix": "rewatched",
       "onlyLeft": "Only {count} left!",
       "secretLabel": "Secret",
       "seeAllTrophies": "See all trophies ({count})",

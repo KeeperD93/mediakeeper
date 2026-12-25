@@ -161,6 +161,8 @@ This section intentionally has no date so it is not shown to users.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
 - My profile — "Continue watching": titles that are in Emby no longer go missing.
+- My profile and "Recent watches" — two titles of one name each have their card, one barely opened has none.
+- My profile — series: the right poster, the right page, and "Most rewatched" counts series too.
 - Portal home — the page no longer drops all at once when the banner appears.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.

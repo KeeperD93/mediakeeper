@@ -7,21 +7,20 @@ the 300-line file-size convention.
 """
 import asyncio
 import logging
-from sqlalchemy import select, desc, func
+
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
+from services.portal.profile_stats_emby import _bulk_fetch_emby_info, find_series
 from services.settings import (
+    build_emby_deep_link,
     get_active_media_source,
     get_emby_public_url,
     get_emby_server_id,
-    build_emby_deep_link,
 )
-
-from services.portal.profile_stats_recent import _find_series_emby_id
-from services.portal.profile_stats_emby import _bulk_fetch_emby_info
 
 logger = logging.getLogger("mediakeeper.portal.profile_stats")
 
@@ -57,6 +56,7 @@ async def fetch_next_to_finish(
     result = await db.execute(
         select(
             PlaybackSession.series_name,
+            func.max(PlaybackSession.series_id).label("series_id"),
             func.max(PlaybackSession.started_at).label("last_seen"),
         )
         .where(
@@ -79,15 +79,12 @@ async def fetch_next_to_finish(
     await release_connection(db)
     server_id = await get_emby_server_id(source)
 
-    # Step 1: parallel-resolve every series Emby id.
-    valid_rows = [r for r in rows if r.series_name]
-    series_ids = await asyncio.gather(*[
-        _find_series_emby_id(r.series_name, emby_url, emby_key)
-        for r in valid_rows
-    ])
-
+    # Step 1: resolve every series Emby id.
+    known = await find_series(
+        {(r.series_id, r.series_name) for r in rows if r.series_name}, emby_url, emby_key,
+    )
     to_process = [
-        (r, sid) for r, sid in zip(valid_rows, series_ids) if sid
+        (r, sid) for r in rows if (sid := known.get((r.series_id, r.series_name)))
     ]
 
     # Step 2: compute progress for every resolved series. With an
@@ -137,18 +134,15 @@ async def fetch_next_to_finish(
 
     # Closest-to-completion first: fewer remaining episodes ranks higher.
     out.sort(key=lambda x: (x["remaining_count"], -x["watched_count"]))
-    trimmed = out[:NEXT_TO_FINISH_LIMIT]
 
     # Resolve TMDB ids in one bulk Emby call so card clicks open the
-    # right detail page instead of falling back to the Emby id.
-    series_ids = [s["series_emby_id"] for s in trimmed if s.get("series_emby_id")]
+    # right detail page. A series without one has no page: it leaves
+    # its place to the next.
     await release_connection(db)  # the last series may have been counted from the plays
-    info = await _bulk_fetch_emby_info(series_ids, emby_url, emby_key)
-    for s in trimmed:
-        tmdb_id = (info.get(s.get("series_emby_id")) or {}).get("tmdb_id")
-        s["tmdb_id"] = tmdb_id
-        s.pop("series_emby_id", None)
-    return trimmed
+    info = await _bulk_fetch_emby_info([s["series_emby_id"] for s in out], emby_url, emby_key)
+    for s in out:
+        s["tmdb_id"] = (info.get(s.pop("series_emby_id")) or {}).get("tmdb_id")
+    return [s for s in out if s["tmdb_id"]][:NEXT_TO_FINISH_LIMIT]
 
 
 async def _series_progress(
@@ -168,7 +162,8 @@ async def _series_progress(
     many series for the same user) to avoid re-running the DB lookup
     for every series."""
     from services.portal.profile_stats_completion import (
-        aggregate_play_signal, complete_views,
+        aggregate_play_signal,
+        complete_views,
     )
     from services.portal.profile_stats_emby import resolve_emby_user_id
 
