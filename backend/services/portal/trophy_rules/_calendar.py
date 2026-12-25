@@ -33,7 +33,7 @@ _SUMMER = frozenset({TMDB_GENRE_ADVENTURE, TMDB_GENRE_ACTION, "adventure", "aven
 _SUMMER_BEGINS, _SUMMER_ENDS = (6, 21), (9, 22)
 _HALLOWEEN = (10, 31)
 _VALENTINE = (2, 14)
-_CHRISTMAS_MONTH = 12
+_CHRISTMAS = (12, 25)
 # TMDB has no Christmas genre but a keyword for it. A title may say as much, in French or in English:
 # matched on whole words, so a longer word starting the same is left out.
 _CHRISTMAS_WORDS = frozenset({"noel", "reveillon", "christmas", "xmas", "santa"})
@@ -191,7 +191,7 @@ RULES = {
     "secret_halloween": _movie_of_genre(_HORROR, lambda at: (at.month, at.day) == _HALLOWEEN),
     "secret_valentine": _movie_of_genre(_ROMANCE, lambda at: (at.month, at.day) == _VALENTINE),
     "secret_easter": _movie_of_genre(_FAMILY, lambda at: at.date() == easter_sunday(at.year)),
-    "secret_christmas": _movie_on(lambda at: at.month == _CHRISTMAS_MONTH, "christmas", _is_christmas_movie),
+    "secret_christmas": _movie_on(lambda at: (at.month, at.day) == _CHRISTMAS, "christmas", _is_christmas_movie),
     "secret_summer": _movie_of_genre(_SUMMER, lambda at: _SUMMER_BEGINS <= (at.month, at.day) <= _SUMMER_ENDS),
     "secret_countdown": Rule(countdown, by_the_clock=True),
     "secret_gourmet": Rule(gourmet, _WITH_PAUSED_DAYS, by_the_clock=True),

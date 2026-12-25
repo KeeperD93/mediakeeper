@@ -27,7 +27,7 @@ BOB = Others([OtherPlay("item-9", NOON - DAY, NOON - DAY)])
 ASKING = {
     "secret_classic": NOON, "decades_watched": NOON, "original_languages": NOON, "secret_purist": NOON, "secret_late": NOON,
     "secret_triple": NOON, "secret_pilot": NOON, "secret_halloween": datetime(2025, 10, 31, 12, tzinfo=UTC),
-    "secret_christmas": datetime(2025, 12, 6, 12, tzinfo=UTC),
+    "secret_christmas": datetime(2025, 12, 25, 12, tzinfo=UTC),
 }
 
 
