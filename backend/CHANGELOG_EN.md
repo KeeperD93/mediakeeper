@@ -143,7 +143,7 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler and alerts — errors summed up by their type, details stay in the logs.
 - Statistics — Tools: removing an exclusion removes the one shown.
 - Statistics — a failed load is reported, the playback cards offer to try again.
-- Dashboard — the portal cards no longer show 0 when they fail to load.
+- Dashboard — the portal cards and "Duplicates" no longer show 0 when they fail to load.
 - Debug tools — "Run recheck" also counts trophies granted before an error.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
@@ -185,9 +185,13 @@ This section intentionally has no date so it is not shown to users.
 - Users — resetting a display name no longer erases text being typed in the panel.
 - Users — deleting an account no longer fails when a trophy is announced at the same moment.
 - "Copy" buttons — they work over http too, or say that the copy failed.
+- Users — an access extended as it closes stays open.
+- Users — an ended access closes even when Emby does not give the list of devices.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Administrators — a username reset before this update has to be picked again.
+- Administrators — a name with an accented capital, such as "Élodie", is accepted.
+- Administrators — the first entry on the portal no longer shows an error.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.

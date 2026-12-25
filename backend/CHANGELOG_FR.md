@@ -143,7 +143,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur et alertes — erreurs résumées par leur type, le détail reste dans les journaux.
 - Statistiques — Outils : supprimer une exclusion retire bien celle affichée.
 - Statistiques — un chargement raté est signalé, les cartes de lecture proposent de réessayer.
-- Tableau de bord — les cartes du portail n'affichent plus 0 quand leur chargement échoue.
+- Tableau de bord — les cartes du portail et « Doublons » n'affichent plus 0 quand leur chargement échoue.
 - Outils de debug — « Lancer la vérification » compte aussi les trophées accordés avant une erreur.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
@@ -185,9 +185,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
 - Utilisateurs — supprimer un compte n'échoue plus quand un trophée s'annonce au même instant.
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
+- Utilisateurs — un accès prolongé au moment où il se ferme reste ouvert.
+- Utilisateurs — un accès terminé se ferme même si Emby ne donne pas la liste des appareils.
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Administrateurs — un pseudo réinitialisé avant cette mise à jour est à rechoisir.
+- Administrateurs — un nom à majuscule accentuée, comme « Élodie », est accepté.
+- Administrateurs — la première entrée sur le portail ne donne plus d'erreur.
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.
 - Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.

@@ -22,7 +22,7 @@ async def fetch_duplicates(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    return await list_duplicates(db, force)
+    return await list_duplicates(db, force) or []
 
 
 class ShownCopy(BaseModel):
@@ -67,8 +67,10 @@ async def count_duplicates(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """Return the number of non-ignored duplicates."""
+    """Return the number of non-ignored duplicates, ``None`` when the media server says nothing."""
     all_duplicates = await list_duplicates(db)
+    if all_duplicates is None:
+        return {"count": None, "total": None, "ignored": None}
     # Fetch the ignored keys
     ignored_res = await db.execute(select(IgnoredDoublon.doublon_key))
     ignored_keys = {r[0] for r in ignored_res.all()}

@@ -565,6 +565,8 @@
     },
     "portalEngagement": {
       "title": "User Portal — activity",
+      "day": "24h",
+      "week": "7d",
       "newLists": "New lists",
       "achievements": "Trophies",
       "chatMessages": "Chat messages",
@@ -2539,7 +2541,7 @@
         "invalid_username": "Invalid username (3 characters minimum).",
         "invalid_password": "Invalid password (8 characters minimum).",
         "not_admin_name": "This name is not declared as an administrator. Add it, spelled exactly the same, to MK_ADMIN_USERS in the server configuration, then run docker compose up -d again (a plain restart keeps the old list).",
-        "username_unmatchable": "Write this name in lowercase and type it on the keyboard (for example “élodie”), here and in MK_ADMIN_USERS.",
+        "username_unmatchable": "Type this name on the keyboard instead of pasting it, here and in MK_ADMIN_USERS.",
         "username_on_emby": "An Emby account already uses this name. Pick another one, then declare it in MK_ADMIN_USERS.",
         "no_emby_link": "This member is linked to no Emby account. Link them from the Identity tab.",
         "link_local_account": "This account is for administration: it can't be linked to Emby.",

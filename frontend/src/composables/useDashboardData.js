@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 let __duplicatesCache = { loaded: false, count: '—' }
 try {
   const cached =
-    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mk_duplicates_cache') : null
+    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mk_duplicates_count') : null
   if (cached) __duplicatesCache = JSON.parse(cached)
 } catch {
   /* silent: corrupted sessionStorage cache → use default */
@@ -196,23 +196,20 @@ export function useDashboardData() {
       duplicatesCount.value = __duplicatesCache.count
       return
     }
-    const persist = v => {
-      __duplicatesCache = { loaded: true, count: v }
-      try {
-        sessionStorage.setItem('mk_duplicates_cache', JSON.stringify(__duplicatesCache))
-      } catch {
-        /* silent: sessionStorage unavailable */
-      }
-    }
+    let count
     try {
-      const d = await apiGet('/api/duplicates/count')
-      const c = d?.count ?? 0
-      const v = c > 0 ? String(c) : '0'
-      duplicatesCount.value = v
-      persist(v)
+      count = (await apiGet('/api/duplicates/count'))?.count
     } catch {
-      duplicatesCount.value = '0'
-      persist('0')
+      /* silent: no answer is no number */
+    }
+    // Not kept: the next visit asks again.
+    if (typeof count !== 'number') return
+    duplicatesCount.value = String(count)
+    __duplicatesCache = { loaded: true, count: duplicatesCount.value }
+    try {
+      sessionStorage.setItem('mk_duplicates_count', JSON.stringify(__duplicatesCache))
+    } catch {
+      /* silent: sessionStorage unavailable */
     }
   }
 
@@ -223,9 +220,11 @@ export function useDashboardData() {
         const m = d.total_missing || 0
         watchlistLabel.value =
           m > 0 ? `${m} ${t('watchlist.missing').toLowerCase()}` : t('sidebar.watchlist')
-        if (d.last_scan) {
-          const h = Math.floor((Date.now() - new Date(d.last_scan).getTime()) / 3600000)
-          watchlistScanAgo.value = h < 1 ? "il y a moins d'1h" : `il y a ${h}h`
+        if (d.finished_at) {
+          const min = Math.floor((Date.now() - new Date(d.finished_at).getTime()) / 60000)
+          if (min < 1) watchlistScanAgo.value = t('dashboard.justNow')
+          else if (min < 60) watchlistScanAgo.value = t('dashboard.minutesAgo', { min })
+          else watchlistScanAgo.value = t('dashboard.hoursAgo', { h: Math.floor(min / 60) })
         }
       }
     } catch {
