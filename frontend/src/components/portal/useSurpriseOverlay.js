@@ -1,13 +1,15 @@
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
+import { useToast } from '@/composables/useToast'
+import { TOAST_TYPE } from '@/constants/toast'
 import { useTrailer } from '@/composables/portal/useTrailer'
 import { useSurpriseRoll } from '@/composables/portal/useSurpriseRoll'
+import { surpriseGrid } from './surpriseGrid.js'
 
-// "animation" was removed as a separate kind. Animated movies are now
-// part of the "movie" pool (the backend filter is broadened accordingly),
-// so users get a single "Films" tab covering all flavours.
+// Each title is in one of them only: an animated film is not among the films.
 export const KINDS = [
   { key: 'movie', label: 'portal.surprise.kinds.movie' },
+  { key: 'animation', label: 'portal.surprise.kinds.animation' },
   { key: 'tv', label: 'portal.surprise.kinds.tv' },
   { key: 'manga', label: 'portal.surprise.kinds.manga' },
   { key: 'documentary', label: 'portal.surprise.kinds.documentary' },
@@ -15,6 +17,7 @@ export const KINDS = [
 
 export function useSurpriseOverlay(emit) {
   const { apiGet } = useApi()
+  const { showToast } = useToast()
   const { trailer, resolve: resolveTrailer, clear: clearTrailer } = useTrailer()
 
   const kind = ref('movie')
@@ -28,32 +31,13 @@ export function useSurpriseOverlay(emit) {
   const gap = ref(6)
   const colCount = ref(10)
 
-  // Pick the largest 2:3 cell size that fits the wrap, restricting cols
-  // to divisors of the pool size so every row is full (no trailing gaps).
   function recalcCellSize() {
     const el = gridWrapRef.value
-    const n = pool.value.length
-    if (!el || !n) return
-    const W = el.clientWidth
-    const H = el.clientHeight
-    if (W <= 0 || H <= 0) return
-    const g = Math.max(4, Math.min(10, Math.floor(Math.min(W, H) / 90)))
-    gap.value = g
-    let bestW = 32
-    let bestCols = 1
-    for (let cols = 1; cols <= n; cols++) {
-      if (n % cols !== 0) continue
-      const rows = n / cols
-      const w = Math.floor(
-        Math.min((W - (cols - 1) * g) / cols, (H - (rows - 1) * g) / rows / 1.5, 140),
-      )
-      if (w > bestW) {
-        bestW = w
-        bestCols = cols
-      }
-    }
-    cellSize.value = Math.max(32, bestW)
-    colCount.value = bestCols
+    if (!el?.clientWidth || !el.clientHeight || !pool.value.length) return
+    const grid = surpriseGrid(el.clientWidth, el.clientHeight, pool.value.length)
+    cellSize.value = grid.cell
+    gap.value = grid.gap
+    colCount.value = grid.cols
   }
 
   let resizeObs = null
@@ -70,14 +54,24 @@ export function useSurpriseOverlay(emit) {
     onReveal: idx => reveal(idx),
   })
 
+  let turns = 0
   async function loadPool() {
+    const turn = ++turns
+    let items = []
+    pool.value = []
     loading.value = true
     try {
       const res = await apiGet(`/api/portal/library/surprise?kind=${kind.value}&limit=50`)
-      pool.value = res?.items || []
-    } finally {
-      loading.value = false
+      items = res?.items || []
+    } catch (err) {
+      console.error('[useSurpriseOverlay.loadPool]', err)
+      if (turn === turns)
+        showToast(resolveApiError(err.message, 'common.apiError.loadFailed'), TOAST_TYPE.ERR)
     }
+    // Another tab was opened meanwhile: its own titles are on their way.
+    if (turn !== turns) return
+    pool.value = items
+    loading.value = false
   }
 
   function selectKind(k) {
