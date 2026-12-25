@@ -26,7 +26,7 @@ from services.watchlist import (
     get_tracked, add_tracked, remove_tracked,
     search_tmdb_multi,
 )
-from services.watchlist_scanner import EmbyUnavailable
+from services.watchlist_scanner import EmbyUnavailable, ensure_cache_loaded
 from services.watchlist_scanner._localize import (
     localize_series_list, localize_calendar_items, localize_tracked_items,
 )
@@ -127,8 +127,9 @@ async def scan_full(
 
 
 @router.get("/scan/status")
-async def scan_status(_: User = Depends(get_current_user)):
-    """Cache summary (for the dashboard tile)."""
+async def scan_status(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    """Cache summary (for the dashboard tile and the badge of the menu)."""
+    await ensure_cache_loaded(db)
     return get_scan_status()
 
 
@@ -269,6 +270,7 @@ async def upcoming_episodes(
     episode title are re-resolved here in the viewer's language via the
     per-(id, lang) TMDB cache, so a viewer in English sees English.
     """
+    await ensure_cache_loaded(db)
     scan_cache = get_cache()
     if not get_scan_status().get("ready") or not scan_cache:
         return []
