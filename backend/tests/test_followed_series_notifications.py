@@ -15,6 +15,7 @@ from constants.notifications import (
     NOTIF_REQUEST_SEASON_AVAILABLE,
 )
 from models.library_title import LibraryTitle
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.event import MKNotification
 from models.portal.follow import FollowedSeries, SeriesFollow
 from models.portal.notification_settings import UserNotificationSettings
@@ -39,6 +40,7 @@ from tests._follows_helpers import (
     library_read,
     told,
 )
+from tests._library_inventory_helpers import MediaServer, dealt_anew, episode, read
 from tests._postgres_database import needs_postgres
 
 
@@ -320,6 +322,32 @@ async def test_a_list_leaves_a_followed_series_to_its_episodes(db_session, make_
     # Whoever turned the followed series off still has their list to tell them.
     assert await told(db_session, alice) == []
     assert [kind for kind, _ in await told(db_session, quiet)] == [NOTIF_LIST_ITEM_AVAILABLE]
+
+
+async def test_what_the_media_server_holds_reaches_the_bell(db_session, make_user):
+    """From its answers, through the hourly pass over the libraries, to the line of the bell."""
+    bob = (await make_user("bob", role="viewer")).id
+    db_session.add(EmbyTmdbIndex(emby_item_id="s1", tmdb_id=SHOW, media_type="tv", title="Test Series s1"))
+    server = MediaServer(series=[episode(1), episode(2)])
+    due = await read(db_session, server)
+    await account_for(db_session, SHOW)
+    await follows(db_session, bob, since=due - timedelta(minutes=30))
+
+    # One of them is announced by its catalogue only: no file holds it.
+    server.titles["series"] += [episode(3), episode(4), episode(5, LocationType="Virtual")]
+    due = await read(db_session, server, due)
+    assert await announce_new_episodes(db_session) == 1
+
+    # Installed again, the media server deals every id anew, and the series bears a new name.
+    server.titles["series"] = [
+        item | {"SeriesId": "new-s1", "SeriesName": "Test Series renamed"}
+        for item in dealt_anew(*(episode(number) for number in (1, 2, 3, 4)))
+    ]
+    db_session.add(EmbyTmdbIndex(emby_item_id="new-s1", tmdb_id=SHOW, media_type="tv", title="Test Series renamed"))
+    await read(db_session, server, due, times=2)
+    assert await announce_new_episodes(db_session) == 0
+
+    assert await told(db_session, bob) == [_news(2)]
 
 
 async def test_the_scheduled_task_tells_of_the_episodes_too(db_session, alice):
