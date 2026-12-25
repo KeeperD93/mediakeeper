@@ -7,7 +7,11 @@ from pathlib import Path
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.subtitle_errors import QUOTA_EXHAUSTED, SUBTITLE_EXISTS
+from constants.subtitle_errors import (
+    FOLDER_NOT_WRITABLE,
+    QUOTA_EXHAUSTED,
+    SUBTITLE_EXISTS,
+)
 from core.http_client import get_external_client
 from services.path_config import validate_path_in_roots
 
@@ -20,6 +24,8 @@ from .paths import _normalize_path_validation_error
 # malicious OpenSubtitles response or a redirect MITM cannot OOM the backend
 # or fill the media volume by streaming gigabytes.
 MAX_SUBTITLE_BYTES = 16 * 1024 * 1024
+# What few subtitles go beyond: a disk that cannot take it is full.
+_ROOM_FOR_ONE = 256 * 1024
 
 
 async def search_subtitles(
@@ -113,6 +119,21 @@ async def search_subtitles(
         return {"error": "search_failed", "results": []}
 
 
+def _can_write(dest: Path) -> bool:
+    """By doing it, under another name: a share can refuse what the rights it shows allow."""
+    trial = dest.with_name(f".mk-{uuid.uuid4().hex}.tmp")
+    try:
+        try:
+            trial.touch(exist_ok=False)
+            trial.write_bytes(bytes(_ROOM_FOR_ONE))
+        finally:
+            trial.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("[opensubtitles] Nothing can be written in %s: %s", dest.parent, exc.strerror)
+        return False
+    return True
+
+
 def _write_subtitle(dest: Path, content: bytes, overwrite: bool) -> None:
     """Write a subtitle whole, or leave the file that carries its name as it was.
 
@@ -169,12 +190,14 @@ async def download_subtitle(
                 allowed_suffixes=_SUBTITLE_FILE_EXTENSIONS,
                 label="Subtitle file",
             )
-            if path_error:
-                return {"error": _normalize_path_validation_error(path_error)}
+            if dest is None:
+                return {"error": _normalize_path_validation_error(str(path_error))}
 
         # Before the download: each one is taken from the user's quota.
         if not overwrite and await asyncio.to_thread(dest.exists):
             return {"error": SUBTITLE_EXISTS}
+        if not await asyncio.to_thread(_can_write, dest):
+            return {"error": FOLDER_NOT_WRITABLE}
 
         client = get_external_client()
 

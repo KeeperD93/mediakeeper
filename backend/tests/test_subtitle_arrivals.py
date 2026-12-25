@@ -217,7 +217,7 @@ async def test_what_goes_wrong_here_stops_nothing_for_good(automatic, server):
     assert await automatic.passes(automatic.at + timedelta(minutes=61)) == ["Test Movie 4"]
 
 
-@pytest.mark.parametrize("error", ["subtitle_exists", "path_outside_configured_zones"])
+@pytest.mark.parametrize("error", ["subtitle_exists", "path_outside_configured_zones", "folder_not_writable"])
 async def test_a_refusal_about_one_title_does_not_stop_the_others(automatic, server, error):
     automatic.finds.return_value = FOUND
     automatic.gives.return_value = {"error": error}

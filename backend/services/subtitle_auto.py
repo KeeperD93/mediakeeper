@@ -1,12 +1,14 @@
 """Automatic download of the subtitles that miss from what arrives in the libraries, by the default profile."""
 import asyncio
 import logging
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.subtitle_errors import (
+    FOLDER_NOT_WRITABLE,
     LOCAL_FILE_NOT_FOUND,
     PATH_OUTSIDE_ZONES,
     QUOTA_EXHAUSTED,
@@ -37,7 +39,7 @@ _IMAGE_CODECS = {"pgssub", "pgs", "vobsub", "dvdsub", "dvbsub", "hdmv_pgs_subtit
 WAITS_AFTER_A_STOP = timedelta(hours=1)
 _BETWEEN_SEARCHES_S = 2
 # About one title, and nothing was taken from the quota.
-_GOES_ON_AFTER = frozenset({LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES, SUBTITLE_EXISTS})
+_GOES_ON_AFTER = frozenset({FOLDER_NOT_WRITABLE, LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES, SUBTITLE_EXISTS})
 
 
 async def check_and_download_new(db: AsyncSession) -> None:
@@ -61,13 +63,13 @@ async def check_and_download_new(db: AsyncSession) -> None:
     if items is None:
         return
     roots = await _get_local_path_roots(db)
-    downloaded = not_found = 0
+    downloaded, errors = 0, Counter()
     for look in looks:
         item = items.get(look.item_id)
         answer = await _look_at(db, emby, item, look, profile, roots) if item else {}
         error = answer.get("error")
         downloaded += "success" in answer
-        not_found += error in (LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES)
+        errors[error] += 1
         stops = answer.get("remaining", 1) <= 0 or bool(error and error not in _GOES_ON_AFTER)
         if stops:
             progress.waits_until = datetime.now(UTC) + WAITS_AFTER_A_STOP
@@ -80,7 +82,12 @@ async def check_and_download_new(db: AsyncSession) -> None:
             break
 
     logger.info("[subtitle_auto] Looked at %s titles, downloaded %s subtitles", len(looks), downloaded)
-    if not_found:
+    if errors[FOLDER_NOT_WRITABLE]:
+        logger.warning(
+            "[subtitle_auto] %s files are in folders where nothing can be written: check the access rights and the disk space",
+            errors[FOLDER_NOT_WRITABLE],
+        )
+    if not_found := errors[LOCAL_FILE_NOT_FOUND] + errors[PATH_OUTSIDE_ZONES]:
         logger.warning(
             "[subtitle_auto] %s files are in none of the media folders: mount them at the same path as in Emby",
             not_found,

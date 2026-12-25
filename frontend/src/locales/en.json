@@ -111,6 +111,7 @@
       "invalid_filename": "Invalid filename",
       "parent_directory_not_found": "Parent directory not found",
       "path_outside_configured_zones": "Outside the folders declared to MediaKeeper (MEDIAKEEPER_PATH_ROOTS).",
+      "folder_not_writable": "MediaKeeper cannot write in the folder of this video: check the access rights, the space left, and that it is not read-only.",
       "quota_exhausted": "OpenSubtitles quota used up: the downloads start again tomorrow.",
       "no_roots_configured": "No folder is declared to MediaKeeper: set MEDIAKEEPER_PATH_ROOTS.",
       "unknown_folder": "Unknown folder",

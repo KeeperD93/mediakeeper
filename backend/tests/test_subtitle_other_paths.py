@@ -98,6 +98,7 @@ async def test_the_subtitle_goes_beside_the_file_wherever_the_media_server_sees_
         assert (len(result["completed"]), result["failed"]) == (1, [])
 
     assert movie.with_name("Test Movie.fr.srt").read_text().endswith("Hello\n")
+    assert len(list(movie.parent.iterdir())) == 2
     # The file itself was read: the search tells its exact version from the others.
     assert opensubtitles.search.await_args.kwargs["moviehash"]
 
@@ -162,6 +163,33 @@ async def test_what_the_library_lists_tells_a_batch_which_file_it_is(db_session,
     result = await subtitle_batch.batch_download(db_session, [sent.model_dump()], {"languages": ["fre"], "min_score": 1})
 
     assert (len(result["completed"]), result["failed"]) == (1, [])
+
+
+@pytest.mark.parametrize("way", ["by itself", "in a batch"])
+@pytest.mark.parametrize(("refused", "number", "why"), [
+    ("touch", 30, "Read-only file system"), ("write_bytes", 28, "No space left on device"),
+])
+async def test_nothing_is_taken_from_the_quota_where_nothing_can_be_written(
+    db_session, monkeypatch, caplog, movie, opensubtitles, refused, number, why, way,
+):
+    """Whatever the rights shown: those of a share do not tell, nor those of a folder mounted read-only."""
+    do = getattr(Path, refused)
+
+    def refuse(path: Path, *args, **kwargs):
+        if path.parent == movie.parent.resolve():
+            raise OSError(number, why, str(path))
+        return do(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, refused, refuse)
+    if way == "by itself":
+        await _by_itself(db_session, monkeypatch, str(movie))
+        assert "nothing can be written: check" in caplog.text
+    else:
+        result = await _in_a_batch(db_session, str(movie))
+        assert [failure["error"] for failure in result["failed"]] == ["folder_not_writable"]
+
+    opensubtitles.requests.assert_not_awaited()
+    assert [file.name for file in movie.parent.iterdir()] == [movie.name]
 
 
 async def test_a_search_by_hand_says_the_file_is_not_found(authed_client, monkeypatch, movie):
