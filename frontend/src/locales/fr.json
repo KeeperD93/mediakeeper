@@ -4952,7 +4952,7 @@
         "recheckDone": "{unlocks} nouveau(x) trophée(s) débloqué(s)",
         "recheckResult": "{users} utilisateurs traités · {updated} avec nouveau trophée · {unlocks} déblocages au total",
         "resetForAllSection": "Réinitialiser un trophée pour tous",
-        "resetForAllHint": "Supprime ce trophée pour tous les utilisateurs et rembourse l'XP correspondant. À combiner avec « Re-vérifier tous les trophées » pour réattribuer proprement après correction d'un bug.",
+        "resetForAllHint": "Supprime ce trophée pour tous les utilisateurs et rembourse l'XP correspondant. À combiner avec « Re-vérifier tous les trophées » pour réattribuer proprement après correction d'un bug. Pour Complétiste et Une Saison d'un Trait, les séries finies qui ne sont plus dans la bibliothèque sont oubliées et ne reviennent pas.",
         "resetForAllApply": "Réinitialiser pour tous",
         "resetForAllRunning": "Réinitialisation…",
         "resetForAllConfirm": "Confirmer la réinitialisation de « {ach} » pour TOUS les utilisateurs ? L'XP correspondant sera retirée.",

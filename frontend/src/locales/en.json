@@ -4952,7 +4952,7 @@
         "recheckDone": "{unlocks} new trophy unlock(s)",
         "recheckResult": "{users} users processed · {updated} with new trophy · {unlocks} total unlocks",
         "resetForAllSection": "Reset a trophy for everyone",
-        "resetForAllHint": "Removes this trophy from every user and refunds the matching XP. Pair with \"Recheck all trophies\" to re-award it cleanly after a bug fix.",
+        "resetForAllHint": "Removes this trophy from every user and refunds the matching XP. Pair with \"Recheck all trophies\" to re-award it cleanly after a bug fix. For Completionist and Season Binge, the finished series that are no longer in the library are forgotten and do not come back.",
         "resetForAllApply": "Reset for everyone",
         "resetForAllRunning": "Resetting…",
         "resetForAllConfirm": "Confirm resetting \"{ach}\" for ALL users? Matching XP will be refunded.",

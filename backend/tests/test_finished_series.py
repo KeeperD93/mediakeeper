@@ -23,6 +23,7 @@ from services.portal.finished_series import keep_finished
 from services.portal.gdpr import _collect_full_user_data
 from services.portal.trophy_rules import load_player
 from services.settings import set_setting
+from services.stats_aggregator.users_admin import delete_user_stats, merge_user_stats
 from services.title_evidence import plain
 from services.watchlist_scanner import _state as scan
 from tests._portal_profile_helpers import make_portal_user
@@ -273,6 +274,43 @@ async def test_it_leaves_with_the_account_and_shows_in_the_export(db_session, al
     await db_session.delete(user)
     await db_session.commit()
     assert await _kept(db_session) == {}
+
+
+async def test_it_leaves_with_the_statistics_an_admin_erases(db_session, alice):
+    """Hers alone: the list of what she finished says what she watched."""
+    bob = (await make_portal_user(db_session, username="bob"))[0].id
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    for who, user_id in (("alice", alice), ("bob", bob)):
+        await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY, who)
+        await check_all_achievements(db_session, user_id)
+    await delete_user_stats(db_session, "emby-alice")
+    assert set(await db_session.scalars(select(FinishedSeries.user_id))) == {bob}
+
+
+@pytest.mark.parametrize("both", [False, True])
+async def test_it_follows_the_plays_to_the_player_they_are_merged_into(db_session, alice, both):
+    bob = (await make_portal_user(db_session, username="bob"))[0].id
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    for who, user_id in (("alice", alice), ("bob", bob))[:1 + both]:
+        await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY, who)
+        await check_all_achievements(db_session, user_id)
+    kept = len((await db_session.scalars(select(FinishedSeries).where(FinishedSeries.user_id == alice))).all())
+    assert kept
+
+    await merge_user_stats(db_session, "emby-alice", "emby-bob")
+    assert list(await db_session.scalars(select(FinishedSeries.user_id))) == [bob] * kept
+
+
+async def test_it_goes_with_plays_merged_into_a_player_without_an_account(db_session, alice):
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY, "alice")
+    await check_all_achievements(db_session, alice)
+
+    await merge_user_stats(db_session, "emby-alice", "emby-nobody")
+    assert (await db_session.scalars(select(FinishedSeries))).all() == []
 
 
 @needs_postgres
