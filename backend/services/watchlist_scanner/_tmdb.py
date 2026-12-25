@@ -21,6 +21,14 @@ DEFAULT_TMDB_LANG = "fr-FR"
 TMDB_LANG_BY_LOCALE = {"fr": "fr-FR", "en": "en-US"}
 
 
+class TmdbSilent(Exception):
+    """TMDB did not say, which is not the same as "it knows no such series".
+
+    Only raised below when ``strict=True``: a scan that takes one for the other
+    forgets the episodes to come.
+    """
+
+
 def _h(api_key: str) -> dict:
     return {"Authorization": f"Bearer {api_key}", "accept": "application/json"}
 
@@ -36,41 +44,34 @@ def _get_cached_tmdb_entry(cache: dict, key):
     return data
 
 
-async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG):
+async def _ask(db, path: str, lang: str, *, strict: bool) -> dict | None:
+    """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``."""
+    ak = await _get_tmdb_key(db)
+    if ak:
+        try:
+            r = await get_external_client().get(f"{TMDB_BASE}{path}", params={"language": lang}, headers=_h(ak), timeout=10.0)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                return None
+        except Exception as e:
+            logger.error("[WATCHLIST] TMDB %s (%s): %s", path, lang, e)
+    if strict:
+        raise TmdbSilent
+    return None
+
+
+async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, lang)
-    cached = _get_cached_tmdb_entry(_tmdb_series_cache, cache_key)
-    if cached:
-        return cached
-    ak = await _get_tmdb_key(db)
-    if not ak:
-        return None
-    try:
-        r = await get_external_client().get(f"{TMDB_BASE}/tv/{tmdb_id}", params={"language": lang}, headers=_h(ak), timeout=10.0)
-        if r.status_code == 200:
-            data = r.json()
-            _tmdb_series_cache[cache_key] = (time.time(), data)
-            return data
-        return None
-    except Exception as e:
-        logger.error("_tmdb_series(%s, %s): %s", tmdb_id, lang, e)
-        return None
+    data = _get_cached_tmdb_entry(_tmdb_series_cache, cache_key)
+    if not data and (data := await _ask(db, f"/tv/{tmdb_id}", lang, strict=strict)):
+        _tmdb_series_cache[cache_key] = (time.time(), data)
+    return data
 
 
-async def _tmdb_season(db, tmdb_id, sn, lang=DEFAULT_TMDB_LANG):
+async def _tmdb_season(db, tmdb_id, sn, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, sn, lang)
-    cached = _get_cached_tmdb_entry(_tmdb_season_cache, cache_key)
-    if cached:
-        return cached
-    ak = await _get_tmdb_key(db)
-    if not ak:
-        return None
-    try:
-        r = await get_external_client().get(f"{TMDB_BASE}/tv/{tmdb_id}/season/{sn}", params={"language": lang}, headers=_h(ak), timeout=10.0)
-        if r.status_code == 200:
-            data = r.json()
-            _tmdb_season_cache[cache_key] = (time.time(), data)
-            return data
-        return None
-    except Exception as e:
-        logger.error("_tmdb_season(%s, S%s, %s): %s", tmdb_id, sn, lang, e)
-        return None
+    data = _get_cached_tmdb_entry(_tmdb_season_cache, cache_key)
+    if not data and (data := await _ask(db, f"/tv/{tmdb_id}/season/{sn}", lang, strict=strict)):
+        _tmdb_season_cache[cache_key] = (time.time(), data)
+    return data
