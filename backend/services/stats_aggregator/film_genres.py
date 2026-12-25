@@ -10,7 +10,6 @@ Runs with the periodic library-cache pass. An import says nothing of a film but 
 (``play_titles``), the title index has to know that film, and no other under the same name.
 """
 import logging
-from collections import Counter, defaultdict
 
 from sqlalchemy import Row, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +21,7 @@ from models.portal.removed_title import RemovedTitle
 from services.portal.personal_utils import genres_by_number
 from services.settings import get_active_media_source
 
+from ._helpers import plays_by_genre
 from ._media_server import MediaServer
 from ._waits import space_out
 from .play_titles import films_by_name_alone, same_name
@@ -81,14 +81,11 @@ async def _from_the_media_server(db: AsyncSession) -> int:
 
 async def _words(db: AsyncSession) -> dict[int | str, str]:
     """The word most films bear for each genre. Those of the series can come from another service, in another language."""
-    borne: dict[int | str, Counter[str]] = defaultdict(Counter)
-    for said, plays in await db.execute(
+    said = await db.execute(
         select(PlaybackSession.genres, func.count())
         .where(PlaybackSession.item_type == _MOVIE, ~_WITHOUT_GENRES).group_by(PlaybackSession.genres)
-    ):
-        for genre, word in genres_by_number(said).items():
-            borne[genre][word] += plays
-    return {genre: min(words, key=lambda word: (-words[word], word)) for genre, words in borne.items()}
+    )
+    return {genre: word for genre, (word, _) in plays_by_genre(said).items()}
 
 
 async def _from_tmdb(db: AsyncSession) -> int:
