@@ -116,6 +116,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 
 - Un router = un domaine. La logique métier vit dans un service ; un router ne parle jamais directement à la base de données.
 - Migration DB → un nouveau fichier Alembic. **Ne pas** modifier une migration existante une fois qu'elle a été appliquée.
+- Un schéma de requête refuse les champs qu'il ne connaît pas : `model_config = ConfigDict(extra="forbid")`. `backend/tests/test_request_schemas.py` échoue sur un nouveau schéma qui ne l'a pas ; les plus anciens y sont listés, et la liste ne fait que raccourcir.
 - Les erreurs remontées à l'utilisateur sont des **codes i18n** (par ex. `errors.embyUnreachable`), pas des phrases complètes ; le frontend les traduit.
 - Levez `HTTPException` pour les chemins d'erreur. **Ne pas** retourner `200 OK + {"error": "..."}` depuis un router — ça casse l'observabilité et la vérif `!res.ok` côté frontend.
 - Utilisez le helper `core/async_utils.safe_create_task` pour les tâches d'arrière-plan fire-and-forget au lieu d'un `asyncio.create_task` brut — il logue les exceptions non gérées au lieu de les avaler.
@@ -162,6 +163,13 @@ bandit -r backend -ll -ii --exclude backend/tests   # sécurité, rien n'est tol
 ```
 
 Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et `type-baseline.json`, et tolérées ; la CI, et le hook de commit pour ruff, échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Les erreurs de types dépendent des versions des bibliothèques : installez d'abord celles qui sont figées. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.
+
+L'interface suit le même principe. `npm run stylelint` applique aussi les règles maison de `frontend/scripts/stylelint-rules.mjs` : un `:hover` hors de `@media (hover: hover)`, `transition: all`, une couleur écrite hors des feuilles de tokens, une valeur recopiée derrière un token (`var(--token, valeur)`), un breakpoint inventé. Ce qu'un fichier enfreignait avant l'arrivée d'une règle est compté, par fichier et par règle, dans `frontend/stylelint-suppressions.json`. Un fichier peut avoir moins d'écarts que son compte, jamais plus : au-delà, stylelint les liste tous, anciens et nouveaux, et `git diff` montre les vôtres. `npm run lint` fait de même pour les templates, avec `frontend/scripts/eslint-rules.mjs` et `frontend/eslint-suppressions.json` : un `role="dialog"` sans `useFocusTrap()`, un `<select>` sans la classe `mk-select-chevron`.
+
+- **Après en avoir corrigé**, lancez `npm run lint:baseline` depuis `frontend/` et committez les deux fichiers : la commande ne fait que baisser les comptes, pour que les écarts ne reviennent pas. Le hook de commit le demande.
+- **Après avoir déplacé ou découpé un fichier**, enregistrez les nouveaux chemins avec `npx stylelint <nouveaux fichiers> --suppress` et `npx eslint <nouveaux fichiers> --suppress-all`, puis lancez `npm run lint:baseline`. Le total ne doit pas augmenter.
+- **En cas de conflit de fusion** dans l'un de ces fichiers, gardez le plus grand des deux comptes, puis lancez `npm run lint:baseline`.
+- **Une exception justifiée** s'écrit sur place : `/* stylelint-disable-next-line mediakeeper/<règle> -- raison */`, ou `<!-- eslint-disable-next-line mediakeeper/<règle> -- raison -->` dans un template.
 
 Une fois les hooks Husky actifs (voir _Configuration initiale_), `git commit` déclenche automatiquement `lint-staged` sur les fichiers stagés. Committer des fichiers Python demande les dépendances de développement ci-dessus, dans l'environnement vers lequel pointe `python`.
 

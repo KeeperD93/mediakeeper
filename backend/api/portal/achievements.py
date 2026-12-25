@@ -7,7 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang
-from constants.achievements import TROPHY_STATUS_UNLOCKED
 from constants.leaderboard import LeaderboardPeriod
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
@@ -106,9 +105,7 @@ async def user_achievements(
         # regardless of the underlying reason.
         raise HTTPException(status_code=404, detail="profile_not_found")
 
-    data = await ach_svc.get_achievements_for_profile(db, user_id)
-    data["items"] = [a for a in data["items"] if a["status"] == TROPHY_STATUS_UNLOCKED]
-    return data
+    return await ach_svc.get_achievements_of_another(db, user_id, reader_id=me.id)
 
 
 class PinRequest(BaseModel):

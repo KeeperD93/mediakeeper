@@ -148,6 +148,8 @@ utilisateurs.
 - Demandes — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Événements — le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
+- Listes et événements publics — ceux d'un compte fermé ne se voient plus, sauf par qui y participe.
+- Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
 - Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
@@ -161,6 +163,8 @@ utilisateurs.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
 - Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
+- Mon profil et « Dernières lectures » — deux titres du même nom ont chacun leur carte, un titre à peine ouvert n'en a plus.
+- Mon profil — séries : la bonne affiche, la bonne page, et « Le plus revu » compte aussi les séries.
 - Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.

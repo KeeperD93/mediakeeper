@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
@@ -19,6 +19,7 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
 from services.portal._rank_tiers import tier_for_level
+from services.portal.account_state import is_open
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import avatar_public_url
 from services.settings import get_portal_default_language
@@ -50,6 +51,16 @@ LONGEST_EVENT = timedelta(hours=ROOM_HOURS_PER_TITLE * MAX_TITLES)
 # switched-away tab seated instead of flapping out — only a real close
 # removes the avatar promptly.
 PRESENCE_WINDOW_SECONDS = 90
+
+
+def for_everybody() -> ColumnElement[bool]:
+    """The events whoever wants can see and join: public ones, whose host is still there. Without them,
+    they are left to those already invited."""
+    return and_(MKEvent.kind == "public", is_open(MKEvent.creator_user_id))
+
+
+async def is_for_everybody(db: AsyncSession, event_id: int) -> bool:
+    return bool(await db.scalar(select(MKEvent.id).where(MKEvent.id == event_id, for_everybody())))
 
 
 def _since(moment: datetime, now: datetime | None) -> timedelta:

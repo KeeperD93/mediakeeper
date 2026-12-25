@@ -15,8 +15,8 @@ from models.portal.social import (
     UserListContributor,
     UserListItem,
 )
-from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
+from services.portal.account_state import is_open
 from services.portal.lists import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -104,17 +104,10 @@ async def get_public_lists(
     # the owner row survives but their identifying surfaces (pseudo,
     # avatar, profile) are gated everywhere else. Public list browsing
     # must honour that boundary instead of leaking ``owner_username``.
-    base = (
-        select(UserList)
-        .join(User, User.id == UserList.user_id)
-        .join(UserProfile, UserProfile.user_id == UserList.user_id)
-        .where(
-            UserList.privacy.in_((PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE)),
-            UserList.is_deleted.is_(False),
-            User.is_active.is_(True),
-            UserProfile.account_active.is_(True),
-            UserProfile.deleted_at.is_(None),
-        )
+    base = select(UserList).where(
+        UserList.privacy.in_((PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE)),
+        UserList.is_deleted.is_(False),
+        is_open(UserList.user_id),
     )
     return await _paginate_lists_by_activity(
         db, base, user_id, limit=limit, cursor=cursor, lang=lang

@@ -19,12 +19,13 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint \"src/**/*.{js,ts,vue}\"",
+    "lint": "eslint \"src/**/*.{js,ts,vue}\" --pass-on-unpruned-suppressions",
     "lint:fix": "eslint \"src/**/*.{js,ts,vue}\" --fix",
     "format": "prettier --write \"src/**/*.{js,vue,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{js,vue,css,json}\"",
     "stylelint": "stylelint \"src/**/*.{css,vue}\"",
     "stylelint:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
+    "lint:baseline": "node scripts/style-baseline.mjs && eslint \"src/**/*.{js,ts,vue}\" --prune-suppressions && prettier --write eslint-suppressions.json",
     "typecheck": "vue-tsc --noEmit",
     "test:e2e": "playwright test --project=chromium-*",
     "test:e2e:headed": "playwright test --project=chromium-* --headed",
@@ -40,6 +41,7 @@
     ],
     "*.{css,vue}": [
       "stylelint --fix",
+      "node scripts/style-baseline.mjs",
       "node scripts/check-file-sizes.mjs"
     ],
     "*.{cjs,mjs}": [
