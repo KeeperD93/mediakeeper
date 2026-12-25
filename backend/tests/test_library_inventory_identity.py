@@ -225,6 +225,21 @@ async def test_a_film_listed_before_it_is_opened_gets_its_day_back(db_session, n
     assert (arrivals["again-1"], arrivals["again-2"]) == (START, came)
 
 
+async def test_a_film_already_opened_does_not_take_the_day_of_another(db_session):
+    """They last the same, and the first one leaves the hour the other is given its accents."""
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+    server.titles["films"].append(film(2, RunTimeTicks=film(1)["RunTimeTicks"]))
+    came = at
+    at = await read(db_session, server, at)
+
+    server.titles["films"] = [film(2, Name="Tést Movie 2", RunTimeTicks=film(1)["RunTimeTicks"])]
+    await read(db_session, server, at)
+
+    [title] = await titles(db_session, item_id="f2")
+    assert (title.name, to_utc(title.arrived_at)) == ("Tést Movie 2", came)
+
+
 @pytest.mark.parametrize(("change", "is_new"), [
     # Two countries, two series of one name: neither the place nor a length that coincides is proof.
     ({"Name": "Another Story"}, True),
