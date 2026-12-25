@@ -34,6 +34,9 @@ def tmdb(monkeypatch):
     """TMDB answering by title id: a payload, a status code, or an exception to raise."""
     answers: dict[int, object] = {}
     asked: list[str] = []
+    waited: list[int] = []
+    headers: dict[str, str] = {}
+    after_a_wait: dict[int, object] = {}
 
     async def get(url, params=None, **_kwargs):
         asked.append(url.split("/3/")[1])
@@ -43,10 +46,15 @@ def tmdb(monkeypatch):
         status = answer if isinstance(answer, int) else 200
         # The keywords only come when they are asked for.
         silent = set() if params == {"append_to_response": "keywords"} else {"keywords"}
-        return SimpleNamespace(status_code=status, json=lambda: {key: answer[key] for key in answer if key not in silent})
+        return SimpleNamespace(status_code=status, headers=headers, json=lambda: {key: answer[key] for key in answer if key not in silent})
+
+    async def sleep(seconds):
+        waited.append(seconds)
+        answers.update(after_a_wait)
 
     monkeypatch.setattr(_enrich, "get_external_client", lambda: SimpleNamespace(get=AsyncMock(side_effect=get)))
-    return SimpleNamespace(answers=answers, asked=asked)
+    monkeypatch.setattr(_enrich, "asyncio", SimpleNamespace(sleep=sleep), raising=False)
+    return SimpleNamespace(answers=answers, asked=asked, waited=waited, headers=headers, after_a_wait=after_a_wait)
 
 
 def _title(item_id: str, tmdb_id: int, media_type: str = "movie", **fields) -> EmbyTmdbIndex:
@@ -143,6 +151,25 @@ async def test_a_title_tmdb_no_longer_knows_keeps_what_was_known(db_session, tmd
     await _enrich.enrich_index(db_session, "key")
     film = (await _index(db_session))["film-1"]
     assert (film.original_language, film.collection_id, film.genre_ids, film.christmas) == ("en", 77, [], False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("said", "waited"), [("7", 7), ("3600", 10), (None, 1), ("Fri, 25 Dec 2026 12:00:00 GMT", 1)])
+async def test_a_question_too_many_is_asked_again_after_the_wait_tmdb_wants(db_session, tmdb, said, waited):
+    """Once: still too many, it counts among the titles without an answer."""
+    tmdb.answers |= {1: 429, 2: 429}
+    tmdb.after_a_wait[1] = SAGA
+    if said:
+        tmdb.headers["Retry-After"] = said
+    db_session.add_all([_title("film-1", 1), _title("film-2", 2)])
+    await db_session.commit()
+
+    counts = await _enrich.enrich_index(db_session, "key")
+
+    assert tmdb.asked == ["movie/1", "movie/1", "movie/2", "movie/2"]
+    assert tmdb.waited == [waited, waited]
+    assert (await _index(db_session))["film-1"].collection_id == 77
+    assert counts == {"enriched": 1, "left_to_enrich": 1, "left_watched": 0}
 
 
 @pytest.mark.asyncio
