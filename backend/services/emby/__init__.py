@@ -1,6 +1,6 @@
 """
 Emby/Jellyfin service — proxy, sessions, activity, library, images.
-Package split into modules (Rule 9, <= 300 lines).
+Package split into modules.
 
 Legacy imports `from services.emby import X` keep working thanks to
 the re-exports below.
@@ -15,7 +15,6 @@ from .config import (
 from .images import proxy_image, proxy_user_image
 from .library import (
     fetch_item_by_id,
-    get_duplicates,
     get_latest_items,
     refresh_library,
     scan_duplicates,
@@ -29,7 +28,6 @@ __all__ = [
     "fetch_item_by_id",
     "get_activity_logs",
     "get_alerts",
-    "get_duplicates",
     "get_latest_items",
     "get_raw_sessions",
     "get_sessions",

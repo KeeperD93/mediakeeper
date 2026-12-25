@@ -3,6 +3,7 @@ suggestion, approved or not, and a message of the chat."""
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from sqlalchemy import select
 
 from constants.feedback import ERR_SEND_FAILED, VALIDATE_SENT
 from constants.notifications import NOTIF_REPORT_HANDLED
@@ -11,7 +12,11 @@ from models.portal.feedback_report import FeedbackReport
 from services import feedback
 from services.portal import notifications as notifs
 from tests._detached_notices_helpers import told
-from tests._portal_profile_helpers import make_portal_user
+from tests._portal_profile_helpers import (
+    PORTAL_COOKIE,
+    make_portal_user,
+    portal_token,
+)
 
 CHAT = "/api/portal/admin/requests/chat"
 
@@ -131,3 +136,35 @@ async def test_a_deleted_message_tells_everyone_who_pointed_at_it_but_the_one_wh
 
     # Alice heard when her own report was dismissed: the deletion adds nothing.
     assert await _readers(db_session) == [(alice, {}), (bob, {})]
+
+
+async def _delete_from_the_chat(client, db_session, message_id: int, username: str) -> None:
+    client.cookies.set(PORTAL_COOKIE, portal_token(username))
+    assert (await client.delete(f"/api/portal/chat/messages/{message_id}")).status_code == 200
+
+
+async def _open_reports(db_session) -> int:
+    db_session.expire_all()
+    return len((await db_session.scalars(select(ChatReport).where(ChatReport.handled.is_(False)))).all())
+
+
+@pytest.mark.asyncio
+async def test_a_message_an_admin_deletes_from_the_chat_leaves_no_report_to_handle(client, db_session, reported):
+    message_id, _, (alice, bob) = reported
+    await make_portal_user(db_session, username="carol", role="admin")
+
+    for _ in range(2):
+        await _delete_from_the_chat(client, db_session, message_id, "carol")
+
+    assert await _open_reports(db_session) == 0
+    assert await _readers(db_session) == [(alice, {}), (bob, {})]
+
+
+@pytest.mark.asyncio
+async def test_an_author_who_takes_a_message_back_leaves_its_reports_to_the_admins(client, db_session, reported):
+    message_id, report_ids, _ = reported
+
+    await _delete_from_the_chat(client, db_session, message_id, "author")
+
+    assert await _open_reports(db_session) == len(report_ids)
+    assert await _readers(db_session) == []

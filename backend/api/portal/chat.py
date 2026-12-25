@@ -9,22 +9,32 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import JSONResponse
 from fastapi.websockets import WebSocketState
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.auth import PORTAL_COOKIE_NAME, PORTAL_SCOPE
-from core.csrf_helpers import same_origin, websocket_canonical_origin
-from core.database import get_db, AsyncSessionLocal
-from core.proxy import websocket_client_ip
-from core.rate_limit import limiter, portal_user_or_ip_key
-from models.user import User
-from models.portal.profile import UserProfile
 from api.portal._chat_schemas import MarkRead, ReportMessage, SendMessage, is_storable
 from api.portal.deps import get_request_lang, require_permission
+from constants.auth import PORTAL_COOKIE_NAME, PORTAL_SCOPE
+from core.csrf_helpers import same_origin, websocket_canonical_origin
+from core.database import AsyncSessionLocal, get_db
+from core.proxy import websocket_client_ip
+from core.rate_limit import limiter, portal_user_or_ip_key
+from models.portal.profile import UserProfile
+from models.user import User
 from services.auth_sessions import load_portal_session, read_session
 from services.portal import chat as chat_svc
+from services.portal import chat_reports
 from services.portal.achievements import safe_check_all_achievements_in_new_session
 from services.portal.admin_users_constants import ROLE_ADMIN
 
@@ -252,7 +262,7 @@ async def report_message(
     can act on it from the main dashboard.
     """
     user, _ = up
-    result = await chat_svc.report_message(db, message_id, user.id, data.reason)
+    result = await chat_reports.report_message(db, message_id, user.id, data.reason)
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
     return result
