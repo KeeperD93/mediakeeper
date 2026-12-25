@@ -129,11 +129,13 @@ async def _lock_trophies(db: AsyncSession, user_id: int) -> None:
     ``admin_reset_achievement_for_all`` locks trophy rows first and the profiles it
     found through them second. A purge locking the profile first and reaching the
     trophies through the account deletion would close the cycle: on PostgreSQL one
-    of the two is then killed as a deadlock victim. Trophies first on both sides.
+    of the two is then killed as a deadlock victim. Trophies first on both sides, and in
+    the order a check announces them one by one (``notify_unlocks``).
     """
     await db.execute(
         select(UserAchievement.user_id)
         .where(UserAchievement.user_id == user_id)
+        .order_by(UserAchievement.id)
         .with_for_update()
     )
 

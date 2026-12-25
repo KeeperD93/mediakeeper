@@ -188,7 +188,7 @@ def _reset_title_waits(monkeypatch):
     from services.portal.emby_index import _enrich
     from services.stats_aggregator import _waits
     monkeypatch.setattr(_waits, "_until", {})
-    monkeypatch.setattr(_enrich, "_unanswered", set())
+    monkeypatch.setattr(_enrich, "_unanswered", type(_enrich._unanswered)())
 
 
 @pytest.fixture(autouse=True)
