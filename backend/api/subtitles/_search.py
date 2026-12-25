@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from constants.subtitle_errors import LOCAL_FILE_NOT_FOUND
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.http_client import get_internal_client
 from models.user import User
 from services.opensubtitles import (
@@ -79,6 +79,7 @@ async def download(
         try:
             from services.emby import _get_emby_config
             cfg = await _get_emby_config(db)
+            await release_connection(db)
             if cfg:
                 url, api_key = cfg
                 client = get_internal_client()

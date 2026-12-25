@@ -2,6 +2,7 @@
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from services.settings import (
     get_active_media_source,
@@ -9,6 +10,7 @@ from services.settings import (
     get_emby_server_id,
     build_emby_deep_link,
 )
+from services.tmdb import release_before_tmdb
 
 logger = logging.getLogger("mediakeeper.portal.available")
 
@@ -33,6 +35,7 @@ async def get_recently_added(
         "Fields": "ProviderIds,Overview,DateCreated",
     })
     if enrich_rating:
+        await release_before_tmdb(db)
         await _backfill_tmdb_votes(items, db)
     return items
 
@@ -127,6 +130,7 @@ async def present(db: AsyncSession, items: list[dict]) -> list[dict]:
     # Use the public URL for user-facing deep links; fall back to the
     # internal URL when no public URL is configured.
     source = await get_active_media_source(db)
+    await release_connection(db)
     public_url = get_emby_public_url(source) if source else ""
     server_id = await get_emby_server_id(source) if source else ""
     return [_normalize_emby(item, public_url, server_id) for item in items]
@@ -135,6 +139,7 @@ async def present(db: AsyncSession, items: list[dict]) -> list[dict]:
 async def fetch_items(db: AsyncSession, params: dict) -> list[dict]:
     """The items Emby answers with, as it gives them. None when it cannot be asked."""
     cfg = await _get_config(db)
+    await release_connection(db)
     if not cfg:
         return []
     url, api_key = cfg

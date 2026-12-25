@@ -3,6 +3,7 @@ import time
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client
 from services.settings import get_settings_map
 
@@ -36,8 +37,11 @@ async def is_configured(db: AsyncSession) -> bool:
 
 
 async def _get_headers(db: AsyncSession) -> dict | None:
-    """Return les headers with API key + token auth si available."""
+    """Return les headers with API key + token auth si available.
+
+    Commits what the caller has pending (``release_connection``): it signs in here, then asks."""
     cfg = await _get_os_config(db)
+    await release_connection(db)
     if not cfg:
         return None
 

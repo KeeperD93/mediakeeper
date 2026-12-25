@@ -1,6 +1,7 @@
 """Scan Emby : recherche par streams et detection des media without sous-titres."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from ._constants import _IMAGE_CODECS, logger
@@ -22,6 +23,7 @@ async def search_streams_in_library(
     from services.emby import _get_emby_config
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return {"items": [], "total": 0}
 
@@ -163,6 +165,7 @@ async def scan_missing_subtitles(
         languages = await get_default_profile_languages(db) or ["fre", "eng"]
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         logger.warning("[opensubtitles] Scan missing: Emby not configured")
         return []

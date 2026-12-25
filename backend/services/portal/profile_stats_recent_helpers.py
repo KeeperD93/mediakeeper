@@ -10,6 +10,7 @@ import logging
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
 
@@ -112,6 +113,7 @@ async def _series_watch_status(
 
     if emby_uid is None:
         emby_uid = await resolve_emby_user_id(db, user_filter)
+        await release_connection(db)
     params = {"Fields": "LocationType,ParentIndexNumber,RunTimeTicks,UserData"}
     if emby_uid:
         params["UserId"] = emby_uid

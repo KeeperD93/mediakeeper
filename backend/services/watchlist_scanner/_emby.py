@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
+from core.database import release_connection
 from core.errors import CodedError
 from core.http_client import get_internal_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -62,6 +63,7 @@ async def get_series_libraries(db: AsyncSession, *, strict: bool = False) -> lis
     does not present a failure as "you have no library at all".
     """
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         if strict:
             raise EmbyUnavailable(EMBY_NOT_CONFIGURED)
@@ -103,8 +105,10 @@ async def _get_all_emby_series(
 
     ``strict=True`` raises ``EmbyUnavailable`` instead of that empty list, for
     the callers that would otherwise store "no series" as a scan result.
+    Commits what the caller has pending (``release_connection``).
     """
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         if strict:
             raise EmbyUnavailable(EMBY_NOT_CONFIGURED)

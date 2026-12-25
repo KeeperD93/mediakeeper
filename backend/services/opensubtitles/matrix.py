@@ -5,6 +5,7 @@ from collections.abc import Mapping
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client, get_internal_client
 
 from . import auth
@@ -60,6 +61,7 @@ async def get_series_matrix(
     languages = [_normalize_lang(lang) for lang in languages if lang.strip()]
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return {"series_name": "", "seasons": {}, "languages": languages, "total_episodes": 0, "coverage": {}}
 
@@ -142,6 +144,10 @@ async def get_available_counts(db: AsyncSession, items: list[dict]) -> dict:
     if not headers:
         return {}
 
+    from services.subtitle_profiles import get_default_profile_languages
+    prof_langs = await get_default_profile_languages(db)
+    await release_connection(db)
+
     counts = {}
     client = get_external_client()
     now = _time.time()
@@ -157,8 +163,6 @@ async def get_available_counts(db: AsyncSession, items: list[dict]) -> dict:
                 counts[cache_key] = cached_count
                 continue
 
-        from services.subtitle_profiles import get_default_profile_languages
-        prof_langs = await get_default_profile_languages(db)
         params = {"languages": ",".join(short_lang(lang)[:2] for lang in (prof_langs or ["fre", "eng"]))}
         if item.get("imdb_id"):
             params["imdb_id"] = item["imdb_id"].replace("tt", "")
