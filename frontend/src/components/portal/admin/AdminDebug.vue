@@ -4,7 +4,7 @@
 
     <TabStrip v-model="tab" :tabs="tabs" />
 
-    <DebugLoadFailed v-if="listsFailed" @retry="refresh" />
+    <DebugLoadFailed v-if="listsFailed" class="pt-debug-failed" @retry="refresh" />
 
     <!-- Kept alive: a tool that runs, or a simulation to apply, outlives a look at another tab. -->
     <KeepAlive>

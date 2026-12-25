@@ -16,6 +16,10 @@
   min-width: 0;
 }
 
+.pt-debug .pt-debug-failed {
+  margin-bottom: var(--space-4);
+}
+
 .pt-debug .pt-debug-hint {
   max-width: 70ch;
   margin: 0 0 var(--space-4);
