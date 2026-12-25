@@ -3,8 +3,14 @@ from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+
+# What is only true of the title of this number.
+_ABOUT_THE_TITLE = (
+    "production_year", "date_created", "original_language", "collection_id", "genre_ids", "christmas", "runtime_minutes", "enriched_at",
+)
 
 
 async def _upsert_index(
@@ -29,9 +35,10 @@ async def _upsert_index(
         if (entry.tmdb_id, entry.media_type) != (tmdb_id, media_type):
             # Identified again, or an id a server installed again gave to another title: nothing
             # that was known is about this one.
-            entry.production_year = entry.date_created = None
-            entry.original_language = entry.enriched_at = None
-            entry.collection_id = entry.genre_ids = entry.christmas = entry.runtime_minutes = None
+            for field in _ABOUT_THE_TITLE:
+                setattr(entry, field, None)
+                # Written even when read empty: TMDB can have answered about the former title since.
+                flag_modified(entry, field)
         entry.tmdb_id = tmdb_id
         entry.media_type = media_type
         entry.title = title
