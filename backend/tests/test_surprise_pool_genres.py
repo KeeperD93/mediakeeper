@@ -111,6 +111,15 @@ async def test_the_numbers_win_over_the_names(db_session, emby):
 
 
 @pytest.mark.asyncio
+async def test_the_names_serve_for_a_title_tmdb_files_under_nothing(db_session, emby):
+    db_session.add(EmbyTmdbIndex(emby_item_id="film-doc", tmdb_id=1, media_type="movie", genre_ids=[]))
+    await db_session.commit()
+
+    assert "film-doc" in await _drawn(db_session, "documentary")
+    assert "film-doc" not in await _drawn(db_session, "movie")
+
+
+@pytest.mark.asyncio
 async def test_no_more_than_asked_and_never_a_title_twice(db_session, emby):
     emby.library = {f"film-{n}": ("Movie", [DRAMA]) for n in range(30)}
     for n in range(30):

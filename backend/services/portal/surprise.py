@@ -2,7 +2,7 @@
 
 A genre is told by the number TMDB gives it, which the index of the library keeps for each title: the
 name Emby gives it follows the language the server was set to. That name only serves a title whose
-numbers are not known, and is read in French and in English.
+numbers are not known, or that TMDB files under nothing, and is read in French and in English.
 """
 import random
 from typing import NamedTuple
@@ -61,7 +61,7 @@ async def _known_by_number(db: AsyncSession, wanted: _Kind, limit: int) -> list[
     numbers = "," + func.replace(func.replace(func.replace(
         cast(EmbyTmdbIndex.genre_ids, String), " ", ""), "[", ""), "]", "") + ","
     query = select(EmbyTmdbIndex.emby_item_id).where(
-        EmbyTmdbIndex.media_type.in_(wanted.media), EmbyTmdbIndex.genre_ids.is_not(None),
+        EmbyTmdbIndex.media_type.in_(wanted.media), EmbyTmdbIndex.genre_ids.is_not(None), numbers != ",,",
         *(~numbers.contains(f",{genre},") for genre in wanted.without),
     )
     if wanted.genre:
@@ -91,6 +91,6 @@ async def _found_by_name(db: AsyncSession, wanted: _Kind, limit: int) -> list[di
 
 
 def _genres_of(item: dict, numbers: list[int] | None) -> set[int]:
-    if numbers is not None:
+    if numbers:
         return set(numbers)
     return {_GENRE_OF_NAME[name.lower()] for name in item.get("Genres") or [] if name.lower() in _GENRE_OF_NAME}
