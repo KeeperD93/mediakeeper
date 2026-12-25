@@ -37,12 +37,13 @@ TABLES_EXPORTED = {
     "account_sign_ins",
     "adult_mark_reports",
     "user_notification_settings",
+    "poll_answers",
 }
 TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",
     "request_quotas", "mk_notifications", "mk_events", "mk_event_invitations", "mk_event_messages",
     "watch_parties", "user_list_contributors", "user_list_history", "user_rating_likes", "news_reads",
-    "seen_alerts", "chat_mutes", "poll_answers",
+    "seen_alerts", "chat_mutes",
     # Held back on purpose: the row is a device's address and the keys that
     # encrypt what we send it. The person reads their devices in their own
     # settings, which is more use than those keys in a downloadable file.

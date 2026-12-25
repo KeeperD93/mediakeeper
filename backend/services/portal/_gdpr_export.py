@@ -54,13 +54,15 @@ Not in this archive yet (ask the operator of this instance if you need them):
   - playback history
   - events with their invitations and messages, watch parties you hosted
   - list contributions and history, rating likes, news read, alerts seen
-  - your answers to the polls
   - chat mutes, admin actions on your account, blocks on your name
 
 user_notification_settings.json holds what you turned on or off, by situation, and
 your quiet hours and daily summary, on the clock of this instance.
 finished_series.json lists the series you watched whole, and the seasons watched
 within a day (``season`` set), kept for your trophies once the library removes them.
+poll_answers.json lists the polls you answered. An anonymous one comes without your
+answer: nothing here tells which one is yours, so it cannot be taken out either, and
+that you answered is forgotten once the poll is over.
 account_sign_ins.json lists the names and devices you signed in with.
 security_attempts.json lists your successful sign-ins and password changes.
 It is matched by name: sign-ins made under another name on the media server
