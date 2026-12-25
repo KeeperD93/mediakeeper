@@ -1,14 +1,17 @@
 """The year of a member says what the profile page would, had they watched nothing else."""
+from collections import Counter
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import delete, or_, select
 
+from constants.tmdb_media import TMDB_GENRE_HORROR as HORROR
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY, get_instance_zone
+from services.portal import personal_genres
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import (
@@ -234,14 +237,27 @@ async def test_january_opens_on_the_year_just_ended(db_session, alice, clock, mo
     assert review["in_progress"] is (moment < utc(2025, 12, 31, 23) or opened == 2026)
 
 
+async def test_january_opens_on_the_year_under_way_for_whoever_has_no_other(db_session, alice, clock):
+    clock(utc(2026, 1, 20))
+    play(db_session, utc(2026, 1, 5))
+
+    review = await review_of(db_session, alice)
+
+    assert (review["year"], review["in_progress"]) == (2026, True)
+
+
 async def test_a_year_nobody_knows_the_genres_of_says_none(db_session, alice, monkeypatch):
     """The profile page then asks TMDB about the latest plays: those of any year."""
-    async def refuses(*_args):
-        raise AssertionError("asked about another year")
+    async def of_the_latest_plays(*_args):
+        return Counter({HORROR: 3}), Counter()
 
-    monkeypatch.setattr("services.portal.personal_genres._fetch_genres_per_play", refuses)
+    monkeypatch.setattr(personal_genres, "_fetch_genres_per_play", of_the_latest_plays)
     play(db_session, utc(2024, 5, 1))
-    play(db_session, utc(2025, 5, 1), film=2, genres="Comedy")
+    await db_session.commit()
+    assert [genre["id"] for genre in (await _profile_page(db_session, *alice))["genres"]] == [HORROR]
 
     assert (await review_of(db_session, alice, 2024))["genres"] == []
+
+    play(db_session, utc(2025, 5, 1), film=2, genres="Comedy")
     assert (await review_of(db_session, alice, 2025))["genres"] == [{"id": 35, "percentage": 100, "count": 1}]
+    assert (await review_of(db_session, alice, 2024))["genres"] == []
