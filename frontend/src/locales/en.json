@@ -2858,7 +2858,7 @@
           "emby_access_closed": "Signed out: Emby access closed",
           "password_reset": "Password reset",
           "notes_updated": "Admin notes updated",
-          "plays_erased": "Plays deleted",
+          "plays_erased": "Plays removed",
           "tags_updated": "Tags updated",
           "notification_sent": "Notification sent",
           "rgpd_export": "GDPR export",

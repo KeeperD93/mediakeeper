@@ -1,12 +1,16 @@
 """Plays that go leave their date in the journal of whoever they were of."""
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
+from models.portal.profile import UserProfile
 from services.portal.admin_users_constants import ACTION_USER_PLAYS_ERASED
+from services.portal.admin_users_emby import import_selected_emby_users
+from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
 from services.stats import (
     delete_user_stats,
     merge_user_stats,
@@ -78,6 +82,66 @@ async def test_statistics_erased_or_given_to_another_are_noted_for_whoever_loses
     await merge_user_stats(db_session, "emby-carol", "emby-bob", admin_user_id=99)
     assert (await _noted(db_session))[members["carol"]] == (99, {"plays": 2})
     assert members["bob"] not in await _noted(db_session)
+
+
+async def _known_on_emby(db, monkeypatch, **names: str) -> None:
+    """The media server lists these users: their id after « emby- » -> their name."""
+    known = [{"Id": f"emby-{emby_id}", "Name": name} for emby_id, name in names.items()]
+    for module in ("admin_users_links", "admin_users_emby"):
+        monkeypatch.setattr(f"services.portal.{module}.list_emby_users", AsyncMock(return_value=known))
+    await db.commit()
+
+
+async def _link(db, account: int, emby_id: str) -> dict:
+    profile_id = await db.scalar(select(UserProfile.id).where(UserProfile.user_id == account))
+    return await link_emby_accounts(db, [(profile_id, emby_id)], admin_user_id=99)
+
+
+@pytest.mark.parametrize(("name", "noted"), [("Alice D.", {"plays": 2}), ("ALICE", None)], ids=["another name", "her own, that still claims them"])
+async def test_a_member_linked_to_another_account_leaves_their_plays_there(db_session, members, monkeypatch, name, noted):
+    for n, kind in enumerate(("Movie", "Episode", "Audio")):
+        await _play(db_session, name, n, item_type=kind, emby_id="emby-alice")
+    await _play(db_session, "bob", 9)
+    await _known_on_emby(db_session, monkeypatch, alice=name, new="Alice again")
+
+    assert (await _link(db_session, members["alice"], "emby-new"))["linked"] == 1
+
+    assert await _noted(db_session) == ({members["alice"]: (99, noted)} if noted else {})
+
+
+async def test_a_member_who_gets_an_account_of_their_own_leaves_nothing_to_whoever_stays(db_session, members, monkeypatch):
+    """Carol and Bob shared one: her plays bear her name, that claims none of a linked account."""
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == members["carol"]).values(emby_user_id="emby-bob"))
+    for n, name in enumerate(("bob", "carol", "carol")):
+        await _play(db_session, name, n, emby_id="emby-bob")
+    await _known_on_emby(db_session, monkeypatch, bob="bob", carol="carol")
+
+    await _link(db_session, members["carol"], "emby-carol")
+
+    assert await _noted(db_session) == {members["carol"]: (99, {"plays": 2})}
+
+
+async def test_a_link_refused_or_already_there_notes_nothing(db_session, members, monkeypatch):
+    await _play(db_session, "Alice D.", 1, emby_id="emby-alice")
+    await _known_on_emby(db_session, monkeypatch, alice="Alice D.", bob="bob")
+    assert (await _link(db_session, members["alice"], "emby-bob"))["refused"]
+    assert (await _link(db_session, members["alice"], "emby-alice"))["linked"] == 1
+    assert await _noted(db_session) == {}
+
+
+@pytest.mark.parametrize("how", ["matched by name", "imported"])
+async def test_an_account_that_takes_over_a_former_one_takes_its_plays(db_session, members, monkeypatch, how):
+    """Its rows bear the name of Bob, who has no link and claimed them, until somebody else holds that account."""
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id.in_([members["bob"], members["alice"]])).values(emby_user_id=None))
+    await _play(db_session, "bob", 1, emby_id="emby-renamed")
+    await _known_on_emby(db_session, monkeypatch, renamed="alice" if how == "matched by name" else "Dana")
+
+    if how == "matched by name":
+        assert (await sync_emby_links(db_session, admin_user_id=99))["updated"] == 1
+    else:
+        assert (await import_selected_emby_users(db_session, emby_user_ids=["emby-renamed"], admin_user_id=99))["created"] == 1
+
+    assert await _noted(db_session) == {members["bob"]: (99, {"plays": 1})}
 
 
 async def test_nothing_is_noted_when_nothing_was_erased(db_session, members, monkeypatch):
