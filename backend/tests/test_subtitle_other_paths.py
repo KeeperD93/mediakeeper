@@ -1,13 +1,15 @@
 """Subtitles where the media server names the folders otherwise than this container does."""
+import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 
 from api.subtitles._schemas import BatchDownloadItem
-from services import subtitle_auto, subtitle_batch
+from services import media_manager, subtitle_auto, subtitle_batch
 from services.opensubtitles import browse_library
 from services.opensubtitles import search as os_search
+from services.settings import set_setting
 from services.subtitle_history import get_history
 from tests._library_inventory_helpers import MediaServer, film
 from tests._subtitle_arrivals_bench import Automatic
@@ -147,6 +149,18 @@ async def test_at_the_same_path_it_is_that_file_whatever_its_size(
         await _by_itself(db_session, monkeypatch, str(movie), size)
     else:
         await _in_a_batch(db_session, str(movie), size)
+
+    assert movie.with_name("Test Movie.fr.srt").exists()
+
+
+async def test_a_media_folder_added_in_the_settings_is_looked_in(db_session, monkeypatch, tmp_path, movie, opensubtitles):
+    """In the process of the pages: that of the tasks goes on with those it knew when it started."""
+    monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(tmp_path))
+    kept, added = ({"key": name, "label": name, "path": str(tmp_path / name)} for name in ("kept", "media"))
+    monkeypatch.setattr(media_manager.categories, "_categories_cache", [kept])
+    await set_setting(db_session, "media_categories", json.dumps([kept, added]))
+
+    await _by_itself(db_session, monkeypatch, "/data/library/films/Test Movie (2020)/Test Movie.mkv")
 
     assert movie.with_name("Test Movie.fr.srt").exists()
 

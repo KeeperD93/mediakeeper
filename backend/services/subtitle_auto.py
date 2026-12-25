@@ -17,6 +17,7 @@ from constants.subtitle_errors import (
 from core.database import release_connection
 from core.http_client import get_internal_client
 from services.emby import _get_emby_config
+from services.media_manager import load_categories
 from services.opensubtitles import (
     _get_local_path_roots,
     _normalize_lang,
@@ -64,6 +65,7 @@ async def check_and_download_new(db: AsyncSession) -> None:
     items = await emby.items([look.item_id for look in looks])
     if items is None:
         return
+    await load_categories(db)  # They are set in the process of the pages, this is that of the tasks.
     roots = await _get_local_path_roots(db)
     downloaded, errors = 0, Counter()
     for look in looks:
