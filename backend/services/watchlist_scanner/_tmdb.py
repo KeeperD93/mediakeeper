@@ -44,12 +44,13 @@ def _get_cached_tmdb_entry(cache: dict, key):
     return data
 
 
-async def ask_tmdb(db, path: str, lang: str = DEFAULT_TMDB_LANG, *, strict: bool) -> dict | None:
-    """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``."""
+async def ask_tmdb(db, path: str, lang: str = DEFAULT_TMDB_LANG, *, strict: bool, **params: str) -> dict | None:
+    """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``. What a question asks goes in
+    ``params``: written in the path, it would be lost."""
     ak = await _get_tmdb_key(db)
     if ak:
         try:
-            r = await get_external_client().get(f"{TMDB_BASE}{path}", params={"language": lang}, headers=_h(ak), timeout=10.0)
+            r = await get_external_client().get(f"{TMDB_BASE}{path}", params={"language": lang, **params}, headers=_h(ak), timeout=10.0)
             if r.status_code == 200:
                 return r.json()
             if r.status_code == 404:

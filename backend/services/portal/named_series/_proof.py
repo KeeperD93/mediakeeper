@@ -32,10 +32,10 @@ class PlayedEpisode(NamedTuple):
 
 
 class Group:
-    """Every play of the episodes of one name."""
+    """Every play of the episodes of one name: each is a proof, those ``without_series`` are what a series is looked for."""
 
-    def __init__(self, name: str, plays: Sequence[PlayedEpisode]) -> None:
-        self.name, self.plays = name, plays
+    def __init__(self, name: str, plays: Sequence[PlayedEpisode], without_series: Collection[int]) -> None:
+        self.name, self.plays, self.without_series = name, plays, frozenset(without_series)
         self.said = {title: said_by(title, name) for title in {play.title for play in plays}}
         self._anybodys = anybodys((play.place, self.said[play.title]) for play in plays)
 
@@ -150,10 +150,10 @@ class Candidate:
 
 
 def plays_of(candidates: Mapping[int, Candidate]) -> dict[int, set[int]]:
-    """The plays of each of them that is proved, by TMDB number."""
+    """The plays of each of them that is proved, by TMDB number, whether they have a series or not."""
     proved = {number: one for number, one in candidates.items() if one.is_proved}
     found = {}
     for number, one in proved.items():
         if not any(one.yields_to(other) for other in proved.values() if other is not one):
             found[number] = one.plays_among(other for other in candidates.values() if other is not one)
-    return {number: plays for number, plays in found.items() if plays}
+    return found

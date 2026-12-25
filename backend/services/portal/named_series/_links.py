@@ -9,10 +9,12 @@ from typing import NamedTuple
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import NAMED_SERIES_ASKED_KEY
 from core.database import insert_into
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.removed_title import RemovedTitle
 from models.portal.series_outline import SeriesOutline
+from models.settings import Setting
 from services.portal.named_ids import is_named, named_id
 
 # How many plays one query names: PostgreSQL takes 32 767 at most.
@@ -65,6 +67,8 @@ async def unlink_all(db: AsyncSession) -> None:
             update(model).where(is_named(model.series_id)).values(series_id=None).execution_options(synchronize_session=False)
         )
     await db.execute(delete(RemovedTitle).where(named).execution_options(synchronize_session=False))
+    # Or the search would not start again with the next recalculation.
+    await db.execute(delete(Setting).where(Setting.key == NAMED_SERIES_ASKED_KEY))
 
 
 async def _list_again(db: AsyncSession, numbers: Collection[int]) -> None:

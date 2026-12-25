@@ -22,7 +22,7 @@ from ._finished import Finished, Kept, Known, still_finished
 from ._inventory import goes_beyond, load_libraries
 from ._load import load_player, load_titles
 from ._others import Others
-from ._play import EPISODE, MOVIE, Play, Title, title_among
+from ._play import EPISODE, MOVIE, Play, Title, bears_its_series, title_among
 from ._player import Need, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
@@ -50,6 +50,7 @@ __all__ = [
     "Rule",
     "Title",
     "are_known",
+    "bears_its_series",
     "finished_at",
     "goes_beyond",
     "load_libraries",

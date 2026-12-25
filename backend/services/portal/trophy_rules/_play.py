@@ -33,7 +33,8 @@ def length_unknown(play: "Play | Row") -> bool:
     return not play.runtime_ticks and play.session_key.startswith(IMPORTED_SESSION_KEY_PREFIXES)
 
 
-def _bears_its_series(play: "Play | Row") -> bool:
+def bears_its_series(play: "Play | Row") -> bool:
+    """An episode imported under the id of its series."""
     return play.item_type == EPISODE and play.session_key.startswith(IMPORTED_BY_SERIES_PREFIX)
 
 
@@ -41,7 +42,7 @@ def _index_id(play: "Play | Row") -> str | None:
     """Where the library index files the title: under its own id, or that of its series."""
     if play.item_type != EPISODE:
         return play.item_id
-    return play.series_id or (play.item_id if _bears_its_series(play) else None)
+    return play.series_id or (play.item_id if bears_its_series(play) else None)
 
 
 class Play(NamedTuple, Generic[Start, Finish]):
@@ -119,8 +120,7 @@ class Play(NamedTuple, Generic[Start, Finish]):
 
     @property
     def bears_its_series(self) -> bool:
-        """An episode imported under the id of its series."""
-        return _bears_its_series(self)
+        return bears_its_series(self)
 
     @property
     def index_id(self) -> str | None:

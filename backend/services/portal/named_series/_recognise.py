@@ -21,12 +21,13 @@ class Found(NamedTuple):
     tmdb_id: int
     # What the search said of it, empty for a number that was known.
     details: dict
-    plays: set[int]
+    # Those that had no series.
+    plays: Collection[int]
 
 
 async def recognise(ask: Ask, group: Group, languages: Sequence[str], known: Collection[int] = ()) -> list[Found]:
     """``known``: the numbers this name had, tried first. ``languages``: those the titles may be in, the likeliest first."""
-    if len({play.place for play in group.plays if play.place and group.tells(play)}) < LEAST_EPISODES:
+    if not group.without_series or len({play.place for play in group.plays if play.place and group.tells(play)}) < LEAST_EPISODES:
         return []
     return (
         await _proved_among(ask, group, languages, dict.fromkeys(known, {}))
@@ -48,7 +49,9 @@ async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, d
 
 async def _proved_among(ask: Ask, group: Group, languages: Sequence[str], series: dict[int, dict]) -> list[Found]:
     candidates = {number: await _read(ask, number, group, languages) for number in series}
-    return [Found(number, series[number], plays) for number, plays in plays_of(candidates).items()]
+    return [
+        Found(number, series[number], theirs) for number, plays in plays_of(candidates).items() if (theirs := plays & group.without_series)
+    ]
 
 
 async def _read(ask: Ask, tmdb_id: int, group: Group, languages: Sequence[str]) -> Candidate:

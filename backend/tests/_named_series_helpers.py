@@ -4,9 +4,11 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
+import pytest
+
 from constants.playback import TICKS_PER_SECOND
 from models.playback_stats import PlaybackSession
-from services.portal.named_series import Group, PlayedEpisode
+from services.portal.named_series import Group, PlayedEpisode, _pass
 from services.title_evidence import plain
 from services.watchlist_scanner import TmdbSilent
 
@@ -73,6 +75,16 @@ class FakeTmdb:
         return Counter("search" if query else "season" if "/season/" in path else "series" for path, _, query in self.asked)
 
 
+@pytest.fixture
+def tmdb_of_series(monkeypatch) -> FakeTmdb:
+    """What answers the search, for the time of a test."""
+    tmdb = FakeTmdb()
+    monkeypatch.setattr("services.tmdb._cached_key", "key")
+    monkeypatch.setattr(_pass, "ask_tmdb", tmdb.ask_for)
+    monkeypatch.setattr(_pass, "_unanswered", set())
+    return tmdb
+
+
 def _in(text: Title, language: str, number: int = 0) -> str:
     if isinstance(text, str):
         return text
@@ -105,12 +117,13 @@ def watch(
     ]
 
 
-def as_group(watched: Sequence[Watched]) -> Group:
-    """The plays numbered from 0, in their order."""
-    return Group(watched[0].name, [
+def as_group(watched: Sequence[Watched], with_series: Iterable[int] = ()) -> Group:
+    """The plays numbered from 0, in their order. ``with_series``: those that have one already."""
+    plays = [
         PlayedEpisode(n, (play.who, play.item_id if play.imported else None), play.item_id, play.title, play.place if all(play.place) else None)
         for n, play in enumerate(watched)
-    ])
+    ]
+    return Group(watched[0].name, plays, set(range(len(plays))).difference(with_series))
 
 
 def as_sessions(watched: Iterable[Watched], **fields) -> list[PlaybackSession]:

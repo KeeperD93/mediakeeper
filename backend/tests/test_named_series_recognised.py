@@ -10,10 +10,10 @@ from tests._named_series_stories import STORIES
 LANGUAGES = ("fr-FR", "en-US")
 
 
-async def _linked(tmdb: FakeTmdb, watched: list[Watched], languages=LANGUAGES, known=()) -> dict[int, dict[str, tuple[str, ...]]]:
+async def _linked(tmdb: FakeTmdb, watched: list[Watched], languages=LANGUAGES, known=(), with_series=()) -> dict[int, dict[str, tuple[str, ...]]]:
     """The titles linked to each series of TMDB, by member."""
     linked: dict[int, dict[str, tuple[str, ...]]] = {}
-    for found in await recognise(tmdb.ask, as_group(watched), languages, known):
+    for found in await recognise(tmdb.ask, as_group(watched, with_series), languages, known):
         theirs = defaultdict(tuple)
         for number in sorted(found.plays):
             theirs[watched[number].who] += (watched[number].title,)
@@ -74,6 +74,18 @@ async def test_a_name_made_of_signs_is_nobodys(tmdb):
     tmdb.add(7, "???", SEA)
     for name in ("!!!", "(2005)"):
         assert await _linked(tmdb, watch("alice", SEA, name=name)) == {}
+
+
+async def test_the_plays_that_have_a_series_prove_it_for_the_others(tmdb):
+    """They are left as they are. And those of a namesake it says nothing of are looked for."""
+    tmdb.add(7, "Test Series", SEA)
+    tmdb.add(8, "Test Series", WOOD)
+    watched = watch("alice", SEA)
+    assert await _linked(tmdb, watched, known=[7], with_series=range(2, 10)) == {7: {"alice": SEA[:2]}}
+    assert await _linked(tmdb, [*watched, *watch("bob", WOOD)], known=[7], with_series=range(10)) == {8: {"bob": WOOD}}
+    tmdb.asked.clear()
+    assert await _linked(tmdb, watched, known=[7], with_series=range(10)) == {}
+    assert tmdb.asked == []
 
 
 @pytest.mark.parametrize(("namesakes", "found"), [(5, True), (6, False)])
