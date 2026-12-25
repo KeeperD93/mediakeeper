@@ -3770,6 +3770,7 @@
       "emptyOwn": "Vous n'avez aucune liste pour l'instant.",
       "emptyPublic": "Aucune liste publique partagée.",
       "tabMine": "Mes listes",
+      "tabFollowed": "Séries suivies",
       "tabPublic": "Publiques",
       "tabAdmin": "Admin",
       "itemCount": "{count} titre | {count} titres",
@@ -5473,10 +5474,43 @@
         "Costume Design": "Costumes"
       }
     },
+    "follows": {
+      "loadFailed": "Ces titres n'ont pas pu être chargés.",
+      "muted": "C'est noté, mais vous avez coupé ces notifications : rallumez-les dans Paramètres, onglet Notifications.",
+      "tv": {
+        "follow": "Suivre",
+        "followed": "Série suivie",
+        "stop": "Ne plus suivre",
+        "stopNamed": "Ne plus suivre {title}",
+        "started": "Vous serez prévenu des nouveaux épisodes de {title}.",
+        "stopped": "Vous ne suivez plus {title}.",
+        "empty": "Vous ne suivez aucune série. Pour être prévenu de ses nouveaux épisodes, ouvrez la page d'une série et choisissez « Suivre »."
+      },
+      "movie": {
+        "follow": "Me prévenir à la sortie",
+        "followed": "Rappel activé",
+        "stop": "Annuler le rappel",
+        "stopNamed": "Annuler le rappel de {title}",
+        "started": "Vous serez prévenu à la sortie de {title}, puis à son arrivée dans la bibliothèque.",
+        "startedFor": "Vous serez prévenu le {date} pour la sortie de {title}, puis à son arrivée dans la bibliothèque.",
+        "stopped": "Le rappel de {title} est annulé.",
+        "comesOut": "Sortie le {date}",
+        "cameOut": "Sorti le {date}",
+        "noDate": "Date de sortie inconnue",
+        "empty": "Aucun rappel. Pour en demander un, ouvrez la page d'un film pas encore sorti et choisissez « Me prévenir à la sortie »."
+      },
+      "errors": {
+        "failed": "Ce choix n'a pas été enregistré. Réessayez.",
+        "adult_content_hidden": "Vous masquez les titres adultes : celui-ci ne peut pas être suivi.",
+        "already_available": "Ce film est déjà dans la bibliothèque.",
+        "already_released": "Ce film est déjà sorti.",
+        "title_unavailable": "Ce titre n'a pas pu être vérifié. Réessayez dans un instant.",
+        "too_many_followed": "Vous suivez déjà beaucoup de titres : retirez-en un d'abord."
+      }
+    },
     "calendar": {
       "title": "Calendrier des sorties",
-      "reminders": "Mes rappels",
-      "noReminders": "Aucun rappel défini"
+      "reminders": "Mes rappels"
     },
     "parties": {
       "title": "Soirées ciné",

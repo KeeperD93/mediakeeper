@@ -18,7 +18,7 @@ utilisateurs.
 
 ### Added
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
-- Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
+- Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres, séries suivies, films attendus.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
@@ -35,9 +35,12 @@ utilisateurs.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
-- Données personnelles — l'export inclut tes choix de notifications.
+- Données personnelles — l'export inclut tes choix de notifications et tes séries suivies.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
+- Fiche d'une série — « Suivre » : prévenu une seule fois quand plusieurs épisodes arrivent ensemble.
+- Fiche d'un film à venir — « Me prévenir à la sortie », puis à son arrivée dans la bibliothèque.
+- Listes et Calendrier — tes séries suivies et tes rappels de sortie, avec leur affiche.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
 - Connexion — « Se souvenir de moi », cochée d'avance, te garde connecté 90 jours après ta dernière visite.
 

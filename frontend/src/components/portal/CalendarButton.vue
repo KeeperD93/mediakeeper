@@ -51,6 +51,8 @@
               </div>
               <span class="pt-cal-status-pill" :title="statusLabel(ev)" />
             </button>
+            <h4 class="pt-cal-subhead">{{ $t('portal.calendar.reminders') }}</h4>
+            <FollowedTitles :media-type="MEDIA_TYPE.MOVIE" @open="close" />
           </div>
         </div>
       </transition>
@@ -70,6 +72,8 @@ import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import EventDetailModal from './EventDetailModal.vue'
 import { EVENT_STATUS, EVENT_KIND, INVITATION_STATUS, isUnderWay } from '@/constants/events'
 import { localizedDate, localizedTime } from '@/utils/datetime'
+import FollowedTitles from '@/components/portal/follows/FollowedTitles.vue'
+import { MEDIA_TYPE } from '@/constants/media'
 
 import '@/assets/styles/portal/calendar-button.css'
 

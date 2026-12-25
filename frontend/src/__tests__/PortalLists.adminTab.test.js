@@ -26,6 +26,10 @@ vi.mock('@/composables/useApi', () => ({
   resolveScopedError: (_scope, _code, fallbackKey) => fallbackKey,
 }))
 
+vi.mock('@/components/portal/follows/FollowedTitles.vue', () => ({
+  default: { name: 'FollowedTitles', template: '<div />' },
+}))
+
 vi.mock('@/composables/portal/usePortalAuth', () => ({
   usePortalAuth: () => ({ profile: profileRef }),
 }))
@@ -126,13 +130,13 @@ describe('PortalLists.vue — admin tab', () => {
   it('does NOT expose the admin tab to non-admin viewers', async () => {
     const wrapper = await mountPage({ role: 'user' })
     const strip = wrapper.find('.tab-strip-stub')
-    expect(strip.attributes('data-tab-ids')).toBe('mine,public')
+    expect(strip.attributes('data-tab-ids')).toBe('mine,followed,public')
   })
 
   it('exposes the admin tab to admin viewers', async () => {
     const wrapper = await mountPage({ role: 'admin' })
     const strip = wrapper.find('.tab-strip-stub')
-    expect(strip.attributes('data-tab-ids')).toBe('mine,public,admin')
+    expect(strip.attributes('data-tab-ids')).toBe('mine,followed,public,admin')
   })
 
   it('mounts AdminListsTab when activeTab=admin and viewer is admin', async () => {

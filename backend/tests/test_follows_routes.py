@@ -5,7 +5,9 @@ import pytest
 from sqlalchemy import func, select
 
 from constants.follows import MAX_FOLLOWED_PER_MEMBER
+from constants.notifications import NOTIF_FOLLOWED_SERIES
 from models.portal.follow import SeriesFollow
+from models.portal.notification_settings import UserNotificationSettings
 from models.portal.social import ReleaseReminder
 from services.portal.follows import _releases, _title
 from services.portal.release_day import instance_today
@@ -53,7 +55,7 @@ async def test_a_series_is_followed_listed_then_left(client, db_session, alice, 
     assert (await client.get(detail)).json()["followed"] is False
 
     for _ in range(2):  # Asked twice, it is followed once.
-        assert (await client.post(f"{SERIES_URL}/{SHOW}")).json() == {"success": True}
+        assert (await client.post(f"{SERIES_URL}/{SHOW}")).json() == {"success": True, "muted": False}
 
     assert await _items(client, SERIES_URL) == [{
         "tmdb_id": SHOW, "media_type": "tv", "title": f"Test Show {SHOW}", "poster_url": "https://image.tmdb.org/t/p/w500/show.jpg",
@@ -160,6 +162,15 @@ async def test_a_member_keeps_so_many_titles_of_a_kind(client, db_session, alice
 
     assert (refused.status_code, refused.json()["detail"]) == (409, "too_many_followed")
     assert (await client.post(f"{FILMS_URL}/{FILM}")).status_code == 200
+
+
+async def test_a_member_who_turned_the_notification_off_is_told_so(client, db_session, alice, tmdb):
+    tmdb.titles |= {f"tv/{SHOW}": show_details(), f"movie/{FILM}": film_details()}
+    db_session.add(UserNotificationSettings(user_id=alice.id, situations={NOTIF_FOLLOWED_SERIES: False}))
+    await db_session.commit()
+
+    assert (await client.post(f"{SERIES_URL}/{SHOW}")).json()["muted"] is True
+    assert (await client.post(f"{FILMS_URL}/{FILM}")).json()["muted"] is False
 
 
 async def test_a_double_click_keeps_the_title_once(client, db_session, alice, tmdb, monkeypatch):

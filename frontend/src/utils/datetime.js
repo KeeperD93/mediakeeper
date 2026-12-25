@@ -17,3 +17,7 @@ export const localizedTime = (value, options) =>
 
 export const localizedDateTime = (value, options) =>
   _date(value).toLocaleString(getLocale(), options)
+
+/** A day given without an hour (`2027-03-10`), written out: no time zone shifts it. */
+export const localizedDay = day =>
+  localizedDate(new Date(`${day}T00:00`), { day: 'numeric', month: 'long', year: 'numeric' })

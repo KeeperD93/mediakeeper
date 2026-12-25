@@ -39,30 +39,20 @@
     </div>
 
     <h3 class="pt-section-title">{{ $t('portal.calendar.reminders') }}</h3>
-    <div v-for="r in reminders" :key="r.tmdb_id" class="pt-reminder-row">
-      <span>{{ isMovie(r) ? '🎬' : '📺' }}</span>
-      <span class="pt-reminder-title">{{ r.title }}</span>
-      <span class="pt-reminder-date">
-        {{ r.release_date ? localizedDate(new Date(`${r.release_date}T00:00`)) : '—' }}
-      </span>
-      <button class="pt-icon-btn" @click="removeRem(r)"><i class="icon-x" /></button>
-    </div>
-    <div v-if="!reminders.length" class="pt-empty">{{ $t('portal.calendar.noReminders') }}</div>
+    <FollowedTitles :media-type="MEDIA_TYPE.MOVIE" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useApi } from '@/composables/useApi'
-import { useFollows } from '@/composables/portal/useFollows'
-import { MEDIA_TYPE, isMovie } from '@/constants/media'
+import FollowedTitles from '@/components/portal/follows/FollowedTitles.vue'
+import { MEDIA_TYPE } from '@/constants/media'
 import { localizedDate } from '@/utils/datetime'
 
 defineEmits(['select'])
 
 const { apiGet } = useApi()
-const { fetchFollowed, unfollow } = useFollows()
-const reminders = ref([])
 
 const currentMonth = ref(new Date())
 const upcomingItems = ref([])
@@ -104,19 +94,9 @@ function nextMonth() {
   d.setMonth(d.getMonth() + 1)
   currentMonth.value = d
 }
-async function loadReminders() {
-  reminders.value = await fetchFollowed(MEDIA_TYPE.MOVIE)
-}
-async function removeRem(reminder) {
-  await unfollow(reminder)
-  await loadReminders()
-}
 
 onMounted(async () => {
-  const [res] = await Promise.all([
-    apiGet('/api/portal/catalog/upcoming').catch(() => null),
-    loadReminders(),
-  ])
+  const res = await apiGet('/api/portal/catalog/upcoming').catch(() => null)
   if (res) {
     upcomingItems.value = (res.items || []).map(item => ({
       ...item,
@@ -220,34 +200,5 @@ onMounted(async () => {
   font-weight: var(--portal-font-bold);
   color: var(--text-primary);
   margin-bottom: 0.75rem;
-}
-.pt-reminder-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--border);
-}
-.pt-reminder-title {
-  flex: 1;
-  font-weight: var(--portal-font-medium);
-  color: var(--text-primary);
-  font-size: var(--portal-text-base);
-}
-.pt-reminder-date {
-  font-size: var(--portal-text-xs);
-  color: var(--text-muted);
-}
-.pt-icon-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.pt-empty {
-  color: var(--text-muted);
-  text-align: center;
-  padding: 1rem 0;
-  font-size: var(--portal-text-sm);
 }
 </style>

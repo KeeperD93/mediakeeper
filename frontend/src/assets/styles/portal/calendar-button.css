@@ -84,6 +84,13 @@
   font-size: var(--portal-text-sm);
 }
 
+.pt-cal-popup .pt-cal-subhead {
+  padding: var(--portal-space-3) var(--portal-space-2) var(--portal-space-2);
+  margin: 0;
+  font-size: var(--portal-text-sm);
+  font-weight: var(--portal-font-extrabold);
+}
+
 .pt-cal-popup .pt-cal-item {
   display: flex;
   align-items: center;

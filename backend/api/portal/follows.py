@@ -15,12 +15,14 @@ from constants.follows import (
     ERR_TITLE_UNAVAILABLE,
     ERR_TOO_MANY_FOLLOWED,
 )
+from constants.notifications import NOTIF_AWAITED_FILM, NOTIF_FOLLOWED_SERIES
 from core.database import get_db
 from core.i18n import get_request_locale
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import follows
+from services.portal.notification_prefs import readers_of
 
 router = APIRouter(prefix="/follows", tags=["portal-follows"])
 
@@ -38,12 +40,13 @@ Locale = Annotated[str, Depends(get_request_locale)]
 TmdbId = Annotated[int, Path(ge=1, le=MAX_DB_INT)]
 
 
-async def _keep(kept: Awaitable[None]) -> dict:
+async def _keep(db: AsyncSession, user_id: int, kept: Awaitable[None], kind: str) -> dict:
+    """``muted``: kept, but the member turned off the notification this is for."""
     try:
         await kept
     except follows.FollowRefused as exc:
         raise HTTPException(status_code=_HTTP_STATUS_OF_ERROR[exc.code], detail=exc.code) from exc
-    return {"success": True}
+    return {"success": True, "muted": not await readers_of(db, [user_id], kind)}
 
 
 @router.get("/series")
@@ -58,9 +61,10 @@ async def followed_series(up: Member, db: Db, locale: Locale):
 @limiter.shared_limit("30/minute", scope="follow-title", key_func=portal_user_or_ip_key)
 async def follow_series(tmdb_id: TmdbId, request: Request, up: Member, db: Db, locale: Locale):
     user, profile = up
-    return await _keep(follows.follow_series(
+    kept = follows.follow_series(
         db, user.id, tmdb_id, locale=locale, hide_adult=bool(profile.hide_adult),
-    ))
+    )
+    return await _keep(db, user.id, kept, NOTIF_FOLLOWED_SERIES)
 
 
 @router.delete("/series/{tmdb_id}")
@@ -81,9 +85,10 @@ async def awaited_films(up: Member, db: Db, locale: Locale):
 @limiter.shared_limit("30/minute", scope="follow-title", key_func=portal_user_or_ip_key)
 async def wait_for_film(tmdb_id: TmdbId, request: Request, up: Member, db: Db, locale: Locale):
     user, profile = up
-    return await _keep(follows.remind_of_release(
+    kept = follows.remind_of_release(
         db, user.id, tmdb_id, locale=locale, hide_adult=bool(profile.hide_adult),
-    ))
+    )
+    return await _keep(db, user.id, kept, NOTIF_AWAITED_FILM)
 
 
 @router.delete("/releases/{tmdb_id}")

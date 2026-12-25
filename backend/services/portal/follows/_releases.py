@@ -62,7 +62,7 @@ async def stop_reminding(db: AsyncSession, user_id: int, tmdb_id: int) -> None:
 async def list_reminders(
     db: AsyncSession, user_id: int, *, locale: str, hide_adult: bool,
 ) -> list[dict]:
-    """The next one to come out first, those nobody knows the date of last."""
+    """In the order they come out, those nobody knows the date of last."""
     today = await instance_today(db)
     reminders = await db.scalars(
         select(ReleaseReminder).where(ReleaseReminder.user_id == user_id, FILMS)

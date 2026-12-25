@@ -3770,6 +3770,7 @@
       "emptyOwn": "You have no lists yet.",
       "emptyPublic": "No public lists shared yet.",
       "tabMine": "My lists",
+      "tabFollowed": "Followed series",
       "tabPublic": "Public",
       "tabAdmin": "Admin",
       "itemCount": "{count} title | {count} titles",
@@ -5473,10 +5474,43 @@
         "Costume Design": "Costume design"
       }
     },
+    "follows": {
+      "loadFailed": "These titles could not be loaded.",
+      "muted": "Saved, but you turned these notifications off: turn them back on in Settings, Notifications tab.",
+      "tv": {
+        "follow": "Follow",
+        "followed": "Following",
+        "stop": "Stop following",
+        "stopNamed": "Stop following {title}",
+        "started": "You will be told about new episodes of {title}.",
+        "stopped": "You no longer follow {title}.",
+        "empty": "You follow no series yet. To be told about new episodes, open the page of a series and choose \"Follow\"."
+      },
+      "movie": {
+        "follow": "Tell me when it's out",
+        "followed": "Reminder on",
+        "stop": "Cancel the reminder",
+        "stopNamed": "Cancel the reminder for {title}",
+        "started": "You will be told when {title} comes out, then when it lands in the library.",
+        "startedFor": "You will be told on {date} that {title} is out, then when it lands in the library.",
+        "stopped": "The reminder for {title} is cancelled.",
+        "comesOut": "Out on {date}",
+        "cameOut": "Came out on {date}",
+        "noDate": "Release date unknown",
+        "empty": "No reminder. To set one, open the page of a film that is not out yet and choose \"Tell me when it's out\"."
+      },
+      "errors": {
+        "failed": "This choice was not saved. Try again.",
+        "adult_content_hidden": "You hide adult titles: this one cannot be followed.",
+        "already_available": "This film is already in the library.",
+        "already_released": "This film is already out.",
+        "title_unavailable": "This title could not be checked. Try again in a moment.",
+        "too_many_followed": "You already follow many titles: remove one first."
+      }
+    },
     "calendar": {
       "title": "Release calendar",
-      "reminders": "My reminders",
-      "noReminders": "No reminders set"
+      "reminders": "My reminders"
     },
     "parties": {
       "title": "Watch parties",
