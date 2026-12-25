@@ -5122,7 +5122,7 @@
           "secret_halloween": "Finish a horror movie started on {day}. An episode does not count.",
           "secret_valentine": "Finish a romance movie started on {day}. An episode does not count.",
           "secret_easter": "Finish a family movie started on Easter Sunday. An episode does not count.",
-          "secret_christmas": "Finish a Christmas movie started in December: TMDB files it as one, or its title names Christmas in French or in English. An episode does not count.",
+          "secret_christmas": "Finish a Christmas movie started on {day}: TMDB files it as one, or its title names Christmas in French or in English. An episode does not count.",
           "secret_indecisive": "Stop {titles} different movies or episodes partway on the same day, before finishing a single one.",
           "secret_summer": "Finish an adventure or action movie started between {from} and {to} inclusive. An episode does not count.",
           "secret_ghost": "Finish a movie or an episode started between midnight and {to} a.m., with nobody else watching meanwhile. It takes at least one other player on the instance. Only plays measured by MediaKeeper count, not imported history.",

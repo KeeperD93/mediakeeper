@@ -75,6 +75,7 @@ def test_no_number_is_written_by_hand(texts):
 def test_the_values_are_those_of_the_rules():
     assert VALUES.keys() <= RULES.keys()
     assert VALUES["secret_halloween"] == {"day": "10-31"}
+    assert VALUES["secret_christmas"] == {"day": "12-25"}
     assert VALUES["secret_countdown"] == {"from": "23:59", "to": "00:01"}
     assert VALUES["secret_pipi"] == {"from": 2, "to": 5}
     assert VALUES["secret_allnight"] == {"minutes": 5, "from": 22, "to": 6, "breaks": 40}

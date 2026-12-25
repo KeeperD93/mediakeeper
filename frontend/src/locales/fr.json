@@ -5122,7 +5122,7 @@
           "secret_halloween": "Voir en entier un film d'horreur lancé le {day}. Un épisode ne compte pas.",
           "secret_valentine": "Voir en entier un film romantique lancé le {day}. Un épisode ne compte pas.",
           "secret_easter": "Voir en entier un film familial lancé le dimanche de Pâques. Un épisode ne compte pas.",
-          "secret_christmas": "Voir en entier un film de Noël lancé en décembre : TMDB le classe ainsi, ou son titre nomme Noël en français ou en anglais. Un épisode ne compte pas.",
+          "secret_christmas": "Voir en entier un film de Noël lancé le {day} : TMDB le classe ainsi, ou son titre nomme Noël en français ou en anglais. Un épisode ne compte pas.",
           "secret_indecisive": "Arrêter en route {titles} films ou épisodes différents dans la même journée, avant d'en finir un seul.",
           "secret_summer": "Voir en entier un film d'aventure ou d'action lancé entre le {from} et le {to} inclus. Un épisode ne compte pas.",
           "secret_ghost": "Voir en entier un film ou un épisode lancé entre minuit et {to} h, sans que personne d'autre regarde pendant ce temps. Il faut au moins un autre joueur sur l'installation. Seules les lectures mesurées par MediaKeeper comptent, pas l'historique importé.",

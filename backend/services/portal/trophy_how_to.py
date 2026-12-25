@@ -90,6 +90,7 @@ VALUES: dict[str, Values] = {
     },
     "secret_halloween": {"day": _day(_calendar._HALLOWEEN)},
     "secret_valentine": {"day": _day(_calendar._VALENTINE)},
+    "secret_christmas": {"day": _day(_calendar._CHRISTMAS)},
     "secret_summer": {"from": _day(_calendar._SUMMER_BEGINS), "to": _day(_calendar._SUMMER_ENDS)},
     "secret_gourmet": {"from": _calendar._NOON, "to": _calendar._NOON + 1},
     "marathon_hours": {"hours": _endurance._MARATHON_HOURS},
