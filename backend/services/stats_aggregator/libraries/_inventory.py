@@ -115,7 +115,7 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
                 del new[row.item_id]
                 values = _values(row.item_id, title, reading, tmdb_id=row.tmdb_id, arrived_at=row.arrived_at)
                 if not values.items() <= (row._asdict() | {"released_at": to_utc(row.released_at)}).items():
-                    changed.append(values)
+                    changed.append((row.runtime_ticks, values))
             elif row.runtime_ticks is None and _just_came(row, reading):
                 unread.append(row.id)
             else:
@@ -130,7 +130,7 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     for some in batched(new.items(), _AT_ONCE, strict=False):
         await _write(db, library, await _first_seen(db, dict(some), reading, films_before))
     for some in batched(changed, _AT_ONCE, strict=False):
-        await _write(db, library, some)
+        await _write(db, library, [_with_its_day(length, values, films_before) for length, values in some])
 
     counts = listing.complete and reading.counts_after(library.listed_at)
     library.quiet_readings = 0 if new else library.quiet_readings + int(counts)
@@ -144,6 +144,14 @@ def _keep_day(films: dict[int, datetime], row: Row) -> None:
     if row.item_type != EPISODE and row.runtime_ticks:
         came = cast(datetime, assume_utc(row.arrived_at))
         films[row.runtime_ticks] = min(came, films.get(row.runtime_ticks, came))
+
+
+def _with_its_day(length: int | None, values: dict, films_before: Mapping[int, datetime]) -> dict:
+    """A film that had no length was not opened yet: only now does it say that it was there, under another id."""
+    if length or values["item_type"] == EPISODE:
+        return values
+    came = cast(datetime, assume_utc(values["arrived_at"]))
+    return values | {"arrived_at": min(came, films_before.get(values["runtime_ticks"] or 0, came))}
 
 
 async def _first_seen(

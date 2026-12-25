@@ -6,7 +6,13 @@ import pytest
 
 from services import subtitle_arrivals
 from services.settings import get_setting
-from tests._library_inventory_helpers import SECOND, MediaServer, dealt_anew, episode, film
+from tests._library_inventory_helpers import (
+    SECOND,
+    MediaServer,
+    dealt_anew,
+    episode,
+    film,
+)
 from tests._subtitle_arrivals_bench import Automatic
 
 DAY = timedelta(days=1)
@@ -94,6 +100,21 @@ async def test_a_new_library_of_better_copies_brings_no_arrival(automatic, serve
         await automatic.reads()
 
     assert await _days(automatic, 3) == []
+
+
+async def test_films_listed_again_before_they_are_opened_are_no_arrival(automatic, server):
+    await automatic.settled()
+    again = dealt_anew(*server.titles["films"])
+    server.titles["films"] = [{**item, "RunTimeTicks": None} for item in again]
+    automatic.streams = {item["Name"]: [] for item in again}
+    looks = []
+    for _ in range(3):
+        await automatic.reads()
+        looks += await automatic.passes()
+        server.titles["films"] = again
+        automatic.streams.clear()
+
+    assert looks + await _days(automatic, 3) == []
 
 
 async def test_a_better_copy_that_is_opened_later_is_looked_at_then(automatic, server):

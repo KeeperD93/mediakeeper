@@ -208,6 +208,23 @@ async def test_a_film_renamed_or_under_another_id_keeps_its_day(db_session, chan
     assert (came[change.get("Id", "f1")], came["f3"]) == (START, at)
 
 
+@pytest.mark.parametrize("name", ["Test Movie 1", "test.movie.1.1080p"])
+async def test_a_film_listed_before_it_is_opened_gets_its_day_back(db_session, name):
+    """The media server was installed again: it lists the files, then opens them hour after hour."""
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+    server.titles["films"] = [film(number, Id=f"again-{number}", RunTimeTicks=None) for number in (1, 2)]
+    server.titles["films"][0]["Name"] = name
+    came = at
+    at = await read(db_session, server, at)
+
+    server.titles["films"] = [film(number, Id=f"again-{number}") for number in (1, 2)]
+    await read(db_session, server, at)
+
+    arrivals = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert (arrivals["again-1"], arrivals["again-2"]) == (START, came)
+
+
 @pytest.mark.parametrize(("change", "is_new"), [
     # Two countries, two series of one name: neither the place nor a length that coincides is proof.
     ({"Name": "Another Story"}, True),
