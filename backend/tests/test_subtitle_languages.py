@@ -10,7 +10,6 @@ from services import subtitle_auto
 from services.opensubtitles import short_lang, suggest_subtitle_path
 from services.settings import set_setting
 from services.subtitle_history import get_history
-
 from tests._subtitle_fakes import _FakeResponse
 
 

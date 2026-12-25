@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from services.opensubtitles import get_series_matrix, matrix
-
 from tests._subtitle_fakes import _FakeResponse
 
 SEASONS, A_SEASON = 13, 50
