@@ -4,7 +4,8 @@ import { resolveApiError, resolveScopedError, useApi } from '@/composables/useAp
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { copySets, formatBytes, getRuleDeletions, shortPath } from '@/utils/duplicates'
+import { formatBytes } from '@/utils/bytes'
+import { copySets, getRuleDeletions, shortPath } from '@/utils/duplicates'
 
 // Files per request, so that each one is answered before a proxy gives up on it.
 const DELETE_CHUNK = 20

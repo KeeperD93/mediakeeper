@@ -2,6 +2,7 @@ import { ref, reactive } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
+import { formatBytes, GIGABYTE } from '@/utils/bytes'
 import { useI18n } from 'vue-i18n'
 
 // sessionStorage-backed module cache so duplicates count survives component
@@ -16,6 +17,8 @@ try {
 }
 
 const MAX_HISTORY = 15
+
+const inBytes = gigabytes => formatBytes(gigabytes * GIGABYTE)
 
 // Emby NowPlayingItem.Type -> i18n key for the toast subtitle. Unknown types
 // fall back to the raw value; episodes use their SxxExx code instead.
@@ -77,11 +80,10 @@ export function useDashboardData() {
       if (!d) return
       sys.cpu = d.cpu?.label ?? '—'
       sys.cpuPct = d.cpu?.percent ?? 0
-      sys.ram = d.ram?.label ?? '—'
+      sys.ram = d.ram ? [d.ram.used_gb, d.ram.total_gb].map(inBytes).join(' / ') : '—'
       sys.ramPct = d.ram?.percent ?? 0
-      const fg = d.storage?.free_gb ?? 0
       sys.storagePct = d.storage?.percent ?? 0
-      sys.storage = fg >= 1000 ? `${(fg / 1024).toFixed(2)} To libres` : (d.storage?.label ?? '—')
+      sys.storage = d.storage ? t('dashboard.diskFree', { size: inBytes(d.storage.free_gb) }) : '—'
       cpuHistory.value = [...cpuHistory.value.slice(-(MAX_HISTORY - 1)), d.cpu?.percent ?? 0]
       ramHistory.value = [...ramHistory.value.slice(-(MAX_HISTORY - 1)), d.ram?.percent ?? 0]
     } catch {
@@ -239,13 +241,9 @@ export function useDashboardData() {
         const h = Math.floor((totals.total_duration_ticks || 0) / 1e7 / 3600)
         mediaStats.duration = h > 0 ? h.toLocaleString(undefined) + 'h' : '—'
         mediaStats.activeUsers = String(totals.active_users_24h || 0)
-        const go = (totals.total_storage_bytes || 0) / 1073741824
-        mediaStats.storage =
-          go >= 1000
-            ? (Math.ceil((go / 1024) * 10) / 10).toFixed(1) + ' To'
-            : go >= 1
-              ? (Math.ceil(go * 10) / 10).toFixed(1) + ' Go'
-              : '—'
+        mediaStats.storage = totals.total_storage_bytes
+          ? formatBytes(totals.total_storage_bytes)
+          : '—'
       }
       const pb = await apiGet('/api/stats/playback?days=99999')
       if (pb?.top_users_hours) topUsers.value = pb.top_users_hours.slice(0, 3)

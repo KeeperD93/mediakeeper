@@ -75,6 +75,7 @@ utilisateurs.
 - Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
+- Connexion — la page est en anglais pour un navigateur ni en français ni en anglais.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
 - Maintenance — la page d'attente s'ouvre d'elle-même, puis le portail revient tout seul.
 
@@ -82,9 +83,12 @@ utilisateurs.
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
+- Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
+- Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
+- Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.

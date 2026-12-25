@@ -1,4 +1,4 @@
-"""Normalisation des codes langue ISO 639-1 ↔ 639-2/B."""
+"""The codes of one language: ISO 639-1, 639-2/B and 639-2/T, and its English name."""
 
 _LANG_ALIASES = {
     "fr": "fre", "fre": "fre", "fra": "fre", "french": "fre",
@@ -30,8 +30,14 @@ _LANG_ALIASES = {
     "uk": "ukr", "ukr": "ukr", "ukrainian": "ukr",
     "hi": "hin", "hin": "hin", "hindi": "hin",
 }
+_SHORT = {long: code for code, long in _LANG_ALIASES.items() if len(code) == 2}
 
 
 def _normalize_lang(code: str) -> str:
-    """Normalise un code langue vers ISO 639-2/B (3 lettres)."""
+    """The ISO 639-2/B code, that two codes of one language share."""
     return _LANG_ALIASES.get(code.lower().strip(), code.lower().strip())
+
+
+def short_lang(code: str) -> str:
+    """The two letters OpenSubtitles asks for, and that name a file. A code nobody knows stays as it is."""
+    return _SHORT.get(_normalize_lang(code), code)

@@ -1,6 +1,7 @@
 /* Pure helpers for the Duplicates screen — scoring, formatting and the
    rule-matching engine. Kept free of reactive state so they stay trivially
    testable; the reactive orchestration lives in composables/useDuplicates.js. */
+import { formatBytes } from '@/utils/bytes'
 import { localizedDate } from '@/utils/datetime'
 
 // The key a title is ignored under: ``copies`` counts the files the media
@@ -57,12 +58,6 @@ export function isBest(item, src) {
 
 export function scoreColor(s) {
   return s >= 70 ? 'var(--color-success)' : s >= 50 ? 'var(--color-warning)' : 'var(--color-error)'
-}
-
-export function formatBytes(b) {
-  if (!b) return '0 Mo'
-  if (b > 1073741824) return (b / 1073741824).toFixed(1) + ' Go'
-  return (b / 1048576).toFixed(0) + ' Mo'
 }
 
 export function fmtDate(d) {

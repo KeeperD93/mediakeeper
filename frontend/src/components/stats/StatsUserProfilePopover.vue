@@ -36,7 +36,7 @@
                 :key="d.date"
                 class="up-act-bar"
                 :style="{ height: upBarH(d.count) + '%' }"
-                :title="d.date + ' : ' + d.count + ' lectures'"
+                :title="`${d.date} : ${$t('stats.playsCount', { n: d.count }, d.count)}`"
               />
             </div>
           </div>

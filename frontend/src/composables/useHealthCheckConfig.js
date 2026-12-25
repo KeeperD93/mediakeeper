@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
+import { gigabyteUnit } from '@/utils/bytes'
 
 /**
  * Health-check rule configuration: the reactive form state, the static
@@ -78,7 +79,7 @@ export function useHealthCheckConfig() {
         key: 'max_file_size_gb',
         label: 'maxFileSize',
         freeInput: true,
-        unit: 'Go',
+        unit: gigabyteUnit(),
         min: 1,
         max: 500,
       },

@@ -13,7 +13,6 @@ from ._paths import (
     _entry_within_media_roots,
 )
 from .categories import MEDIA_FOLDERS
-from .naming import format_size
 
 logger = logging.getLogger("mediakeeper.media_manager.files")
 
@@ -47,9 +46,9 @@ def _describe(entry: Path) -> dict | None:
         return None
 
     if entry.is_dir():
-        kind, size, size_label = "folder", 0, "-"
+        kind, size = "folder", 0
     elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS:
-        kind, size, size_label = "file", st.st_size, format_size(st.st_size)
+        kind, size = "file", st.st_size
     else:
         return None
     return {
@@ -57,7 +56,6 @@ def _describe(entry: Path) -> dict | None:
         "path":       str(entry),
         "type":       kind,
         "size":       size,
-        "size_label": size_label,
         "mtime":      st.st_mtime,
     }
 

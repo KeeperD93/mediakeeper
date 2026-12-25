@@ -24,6 +24,17 @@ export function formatRuntime(min) {
   return `${m}min`
 }
 
+const DAY_ALONE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * The `Date` of an API value. A day without an hour, as a release date, is that
+ * day for everybody: read as UTC, it was the day before for whoever lives in America.
+ */
+export function toDate(value) {
+  if (value instanceof Date) return value
+  return new Date(DAY_ALONE.test(value) ? `${value}T00:00:00` : value)
+}
+
 /**
  * Format an ISO date / `Date` instance using `Intl.DateTimeFormat`.
  * Returns an empty string for any unparsable input so callers can render
@@ -31,7 +42,7 @@ export function formatRuntime(min) {
  */
 export function formatDate(input, locale = 'fr') {
   if (!input) return ''
-  const d = input instanceof Date ? input : new Date(input)
+  const d = toDate(input)
   if (Number.isNaN(d.getTime())) return ''
   try {
     return new Intl.DateTimeFormat(locale, {

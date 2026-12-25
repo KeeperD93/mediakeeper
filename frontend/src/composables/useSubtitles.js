@@ -5,6 +5,7 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
+import { getLocale } from '@/i18n'
 
 // ── State singleton (survit au mount/unmount) ──────────────────────────────
 const configured = ref(false)
@@ -14,6 +15,7 @@ const activeProfileId = ref(null)
 const embyLibraries = ref([])
 const history = ref([])
 const historyTotal = ref(0)
+const historyLanguages = ref([])
 
 const _initialized = ref(false)
 
@@ -78,9 +80,8 @@ const LOCALE_DEFAULT_LANG = {
 const defaultLanguages = computed(() => {
   const p = activeProfile.value || defaultProfile.value
   if (p && p.languages && p.languages.length) return p.languages
-  // Fallback : langue de l'interface + English
-  const locale = localStorage.getItem('mediakeeper_locale') || 'fr'
-  const primary = LOCALE_DEFAULT_LANG[locale] || 'eng'
+  // The language of the interface, then English.
+  const primary = LOCALE_DEFAULT_LANG[getLocale()] || 'eng'
   return primary === 'eng' ? ['eng'] : [primary, 'eng']
 })
 
@@ -212,6 +213,7 @@ export function useSubtitles() {
       if (d && d.items) {
         history.value = d.items
         historyTotal.value = d.total
+        historyLanguages.value = d.languages
       }
     } catch {
       /* silent: history fetch */
@@ -286,6 +288,7 @@ export function useSubtitles() {
     embyLibraries,
     history,
     historyTotal,
+    historyLanguages,
     quotaPct,
     quotaColor,
 

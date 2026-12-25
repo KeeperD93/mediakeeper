@@ -59,13 +59,13 @@ async def remove_tracked(db: AsyncSession, tmdb_id: int, media_type: str):
     return current
 
 
-async def search_tmdb_multi(db: AsyncSession, query: str) -> list[dict]:
+async def search_tmdb_multi(db: AsyncSession, query: str, language: str) -> list[dict]:
     ak = await _get_tmdb_key(db)
     if not ak or not query.strip():
         return []
     try:
         client = get_external_client()
-        r = await client.get(f"{TMDB_BASE}/search/multi", params={"query": query, "language": "fr-FR", "page": 1}, headers=_h(ak), timeout=10.0)
+        r = await client.get(f"{TMDB_BASE}/search/multi", params={"query": query, "language": language, "page": 1}, headers=_h(ak), timeout=10.0)
         if r.status_code != 200:
             return []
         results = []
@@ -90,7 +90,7 @@ async def search_tmdb_multi(db: AsyncSession, query: str) -> list[dict]:
         for item in results:
             if item["media_type"] == "tv":
                 try:
-                    dr = await client.get(f"{TMDB_BASE}/tv/{item['tmdb_id']}", params={"language": "fr-FR"}, headers=_h(ak), timeout=8.0)
+                    dr = await client.get(f"{TMDB_BASE}/tv/{item['tmdb_id']}", params={"language": language}, headers=_h(ak), timeout=8.0)
                     if dr.status_code == 200:
                         d = dr.json()
                         item["total_seasons"] = d.get("number_of_seasons", 0)

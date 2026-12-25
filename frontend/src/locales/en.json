@@ -496,6 +496,7 @@
     "ruleSpecial": "At least one special character (!{'@'}#$...)"
   },
   "dashboard": {
+    "diskFree": "{size} free",
     "title": "Dashboard",
     "subtitle": "Overview of your infrastructure",
     "totalPlays": "Total plays",
@@ -628,6 +629,7 @@
     }
   },
   "stats": {
+    "playsCount": "{n} play | {n} plays",
     "title": "Statistics",
     "general": "General",
     "users": "Users",
@@ -1317,6 +1319,7 @@
     "newPath": "New path",
     "existingFoldersCount": "{count} folder | {count} folders",
     "seriesNamePlaceholder": "Ex: Hero Inside (2023)",
+    "folderRenameOnly": "only the name of the folder changes",
     "seriesNameMissingShort": "Enter a series name",
     "createFolderHere": "Create a folder here",
     "createFolderPlaceholder": "New folder name...",
@@ -1600,7 +1603,6 @@
       "create_folder_failed": "The folder could not be created: check the access rights and the disk space.",
       "create_folders_failed": "The folders could not be created: check the access rights and the disk space.",
       "name_and_path_required": "Enter a name and choose a folder.",
-      "invalid_name": "This name is refused: it needs at least one unaccented letter or one digit.",
       "category_already_exists": "A tab already has this name, or an almost identical one.",
       "category_not_found": "This tab no longer exists, reload the page.",
       "category_set_mismatch": "The list of tabs has changed in the meantime, reload the page.",
@@ -1977,7 +1979,7 @@
     "stepWelcome": "Welcome",
     "stepLocale": "Language and time zone",
     "localeTitle": "Language and time zone",
-    "localeDesc": "Choose the interface language and the time zone of your instance. You can change both at any time in Settings, General tab.",
+    "localeDesc": "Choose the language of your instance, the members' portal included, and its time zone. You can later change yours and the time zone in Settings, General tab, and that of the portal in its own settings.",
     "stepFolders": "Folders",
     "stepTour": "Tour",
     "stepDone": "Done",

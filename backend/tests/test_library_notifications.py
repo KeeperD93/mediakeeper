@@ -373,3 +373,20 @@ async def test_the_scheduled_task_reports_what_it_told(monkeypatch):
 
     monkeypatch.setattr(lib, "announce_library_arrivals", fake_sweep)
     assert await _handler_library_notifications(None) == {"told": 4}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("landed, told", [(3, 1), (4, 0)])
+async def test_a_library_read_whole_at_last_is_no_arrival(db_session, make_user, monkeypatch, landed, told):
+    """Told batch after batch, it would ring every five minutes for days."""
+    monkeypatch.setattr(lib, "MAX_TITLES_WAITING", 3)
+    user = await make_user("large_library_fan", role="viewer")
+    await _list_with(db_session, user.id, 900)
+    await _indexed(db_session, 899)
+    await _caught_up(db_session)
+    newest = [await _indexed(db_session, 900 + rank) for rank in range(landed)][-1]
+
+    assert await lib.announce_library_arrivals(db_session) == told
+
+    assert len(await _bell(db_session, user.id, NOTIF_LIST_ITEM_AVAILABLE)) == told
+    assert await get_setting(db_session, LIBRARY_SEEN_INDEX_SETTING) == str(newest)

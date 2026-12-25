@@ -18,6 +18,7 @@ import {
   folderExistingDirs,
   selectedTmdb,
   seasons,
+  titleLang,
   _ALL_AUDIO_TAGS,
   setProgress,
   endProgress,
@@ -28,6 +29,7 @@ import { renameOrAsk } from './mediaManagerMerge'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { SEASON_WORDS, TMDB_LANGS } from '@/constants/tmdbLangs'
 
 export const canFolders = computed(() => !!selectedTmdb.value || !!subPath.value)
 
@@ -89,11 +91,15 @@ const _titleKey = title =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .toLowerCase()
-const _titleBeforeSeason = name =>
-  _titleKey(name.replace(/^\d{1,2}$|(?:\bs(?:aison|eason)?[\s._-]*\d{1,2}\b).*$/i, ''))
+const _SEASON_ON = new RegExp(`^\\d{1,2}$|\\b(?:${SEASON_WORDS}|s)[\\s._-]*\\d{1,2}\\b.*$`, 'i')
+const _titleBeforeSeason = name => _titleKey(name.replace(_SEASON_ON, ''))
+
+/** The name of a season folder, in the language titles are looked up in: "Season 01". */
+export const seasonFolder = number =>
+  `${TMDB_LANGS.find(lang => lang.code === titleLang.value)?.season ?? 'Season'} ${String(number).padStart(2, '0')}`
 
 /**
- * Proposes "Saison 01" for the folders of the open series. A season alone would
+ * Proposes "Season 01" for the folders of the open series. A season alone would
  * lose the title of any other one: those keep their name.
  */
 export function autoDetectFolders() {
@@ -110,10 +116,7 @@ export function autoDetectFolders() {
   const isOurs = d => others.size < 2 || known.includes(_titleBeforeSeason(d.name))
   folderExistingDirs.value = folderExistingDirs.value.map(d => ({
     ...d,
-    newName:
-      isSeason(d) && isOurs(d)
-        ? `Saison ${String(detectSeasonNum(d.name)).padStart(2, '0')}`
-        : d.name,
+    newName: isSeason(d) && isOurs(d) ? seasonFolder(detectSeasonNum(d.name)) : d.name,
   }))
 }
 
@@ -151,9 +154,9 @@ export function updateFolderPreview() {
   let p = `📁 ${name}\n`
   const active = folderSeasonTags.value.filter(s => s.active)
   active.forEach(s => {
-    p += `  └── 📁 Saison ${String(s.season).padStart(2, '0')}${suf}\n`
+    p += `  └── 📁 ${seasonFolder(s.season)}${suf}\n`
   })
-  if (!active.length) p += '  (renommage du dossier uniquement)'
+  if (!active.length) p += `  (${_t('mediaManager.folderRenameOnly')})`
   folderPreview.value = p
 }
 
@@ -203,7 +206,7 @@ export async function execFolderOrganize() {
   const audioSuffix = folderAudioTags.value.size ? ` (${[...folderAudioTags.value].join(' ')})` : ''
   const seasons = folderSeasonTags.value
     .filter(s => s.active)
-    .map(s => `Saison ${String(s.season).padStart(2, '0')}${audioSuffix}`)
+    .map(s => `${seasonFolder(s.season)}${audioSuffix}`)
   modalFolders.value.show = false
   setProgress(15)
   const { cat, sub } = folderTarget.value
