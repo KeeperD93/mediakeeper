@@ -149,7 +149,7 @@ HELP_PROFILE: list[dict] = [
 </ul>
 <p>Le changement prend effet dès que tu touches <strong>« Enregistrer »</strong>, et tu peux revenir en arrière quand tu veux. Pour voir ta page comme les autres la voient, touche <strong>« Voir mon profil public »</strong>, en haut des Paramètres.</p>
 <p>Si l'administrateur a fixé ta visibilité, le choix est grisé. Tes <strong>listes</strong> ont leur propre réglage, liste par liste.</p>
-<p>Ta <strong>« Rétrospective »</strong>, ton année en chiffres sur « Mon profil », n'est visible que par toi, même avec un profil public.</p>
+<p>Ta <strong>« Rétrospective »</strong>, ton année racontée sur « Mon profil », n'est visible que par toi, même avec un profil public. Un membre qui finit souvent à une place de toi au classement du mois peut seulement te découvrir dans la sienne, sous <strong>« Votre plus grand rival »</strong>, avec ce que ton profil public et le classement montrent déjà. Avec un profil privé, tu n'y apparais jamais.</p>
 """.strip(),
         },
     },

@@ -37,7 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
 - Personal data — the export includes your notification choices, your followed series and those you finished.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
-- My profile — "Year in review": your year in figures (time, movies, episodes, favorites, trophies), for your eyes only.
+- My profile — "Year in review": your year in animated scenes (days, months, favorites, records, rival), for your eyes only.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Series page — "Follow": told once when several episodes land together.
 - Page of a movie to come — "Tell me when it's out", then when it lands in the library.

@@ -39,7 +39,7 @@ utilisateurs.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
 - Données personnelles — l'export inclut tes choix de notifications, tes séries suivies et celles que tu as finies.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
-- Mon profil — « Rétrospective » : ton année en chiffres (temps, films, épisodes, favoris, trophées), que toi seul vois.
+- Mon profil — « Rétrospective » : ton année en scènes animées (jours, mois, favoris, records, rival), que toi seul vois.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'une série — « Suivre » : prévenu une seule fois quand plusieurs épisodes arrivent ensemble.
 - Fiche d'un film à venir — « Me prévenir à la sortie », puis à son arrivée dans la bibliothèque.
