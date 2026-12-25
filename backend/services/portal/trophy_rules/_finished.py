@@ -58,15 +58,16 @@ class Finished(NamedTuple):
 
     @property
     def episodes(self) -> set[Hashable]:
-        return {(self.season_number, *_tell(play)) for play in self.watched}
+        """A season is told from its whole series, not from the number it bears: the library can number it anew."""
+        return {(bool(self.season_number), *_tell(play)) for play in self.watched}
 
 
 def _tell(play: FinishedPlay) -> tuple[Hashable, ...]:
-    """An episode by its file, that a series made again keeps: its place, its own title and its length. By the very
-    play when one is missing: « Episode 1 » is anybody's, and no list says so in every language."""
+    """An episode by its file, that a series made again or numbered anew keeps: its own title and its length. By the
+    very play when one is missing: « Episode 1 » is anybody's, and no list says so in every language."""
     title = own_title(play.item_name)
     if title and play.length_ticks:
-        return play.season_number, play.episode_number, title, play.length_ticks
+        return title, play.length_ticks
     return (play.session_key,)
 
 

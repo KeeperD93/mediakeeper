@@ -123,6 +123,56 @@ async def test_one_that_says_nothing_is_asked_about_again_a_month_later(db_sessi
     assert await _listed(db_session) == {7: {"1": [1, 2, 3]}}
 
 
+async def test_a_season_finished_since_is_asked_about_a_month_later(db_session, tmdb):
+    """Each season removed as soon as it was watched: the first one was listed alone."""
+    async def a_month_later() -> None:
+        await db_session.execute(update(SeriesOutline).values(asked_at=NOW - timedelta(days=31)))
+        await db_session.commit()
+        await _outlines.outline_gone_series(db_session, 10)
+
+    await _gone(db_session, 7, 1, 2, 3)
+    tmdb.answers |= {"/tv/7": _series(3, 3), "/tv/7/season/1": _season(1, 2, 3), "/tv/7/season/2": _season(1, 2, 3)}
+    await _outlines.outline_gone_series(db_session, 10)
+    assert await _listed(db_session) == {7: {"1": [1, 2, 3], "2": None}}
+
+    await _gone(db_session, 7, 1, 2, 3, season=2)
+    await _outlines.outline_gone_series(db_session, 10)
+    assert len(tmdb.asked) == 2
+    await a_month_later()
+    assert await _listed(db_session) == {7: {"1": [1, 2, 3], "2": [1, 2, 3]}}
+    calls = len(tmdb.asked)
+    await a_month_later()
+    assert len(tmdb.asked) == calls  # All of it is known.
+
+
+@pytest.mark.parametrize("told_by", ["somebody played it", "a library held it"])
+async def test_an_episode_beyond_the_list_leaves_nobody_told(db_session, tmdb, told_by):
+    """The library numbered them otherwise, or took the series for another: Alice only stopped where the list ends."""
+    await _gone(db_session, 7, 1, 2, 3)
+    if told_by == "somebody played it":
+        await _gone(db_session, 7, 4, who="bob")
+    else:
+        await shelve(db_session, held_episode(4, tmdb_id=7, missed_readings=_outlines._GONE_AFTER))
+        await db_session.commit()
+    tmdb.answers |= {"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2, 3)}
+    await _outlines.outline_gone_series(db_session, 10)
+    assert await _listed(db_session) == {7: None}
+
+
+async def test_a_series_away_for_less_than_a_day_is_not_asked_about(db_session, tmdb):
+    """Its disk may be off. Past that, it is, while the library still says how it numbered it."""
+    await _gone(db_session, 7, 1, 2, 3)
+    title = held_episode(1, tmdb_id=7, missed_readings=_outlines._GONE_AFTER - 1)
+    await shelve(db_session, title)
+    await db_session.commit()
+    await _outlines.outline_gone_series(db_session, 10)
+    assert tmdb.asked == []
+    await db_session.execute(update(LibraryTitle).where(LibraryTitle.tmdb_id == 7).values(missed_readings=_outlines._GONE_AFTER))
+    await db_session.commit()
+    await _outlines.outline_gone_series(db_session, 10)
+    assert tmdb.asked == ["/tv/7"]
+
+
 async def test_a_silent_tmdb_leaves_nothing_behind(db_session, tmdb):
     """Asked again at the next scan, whichever question had no answer."""
     await _gone(db_session, 7, 1, 2, 3)

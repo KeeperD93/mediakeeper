@@ -157,11 +157,12 @@ def classic(player: Player) -> Progress:
 - A series finished, or a season within a day, counts for good: the check that
   counts one keeps it (`finished_series.py`), by the plays that prove it. It
   still counts once the library lets go of it or gets one more season, under
-  another name or TMDB id, but no longer once one of these plays is erased or
-  left out. Locking or resetting its trophy forgets it.
+  another name, TMDB id or season number, but no longer once one of these plays
+  is erased or left out. Locking or resetting its trophy forgets it.
 - A series that ended and left the library before any check counted it is
   told from the episodes TMDB lists (`emby_index/_outlines.py`), when its TMDB
-  id is known: all of them watched, and none played beyond them. The full scan
+  id is known: all of them watched, and none beyond them played by anybody or
+  last held by a library, which would then number them otherwise. The full scan
   of the media server asks TMDB, with the questions the titles leave it.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes

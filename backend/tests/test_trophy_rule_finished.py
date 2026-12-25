@@ -85,6 +85,19 @@ def test_a_series_that_changes_name_or_number_counts_once(key, changed):
 
 
 @BOTH
+def test_a_season_the_library_numbers_anew_counts_once(key):
+    """The same files under another season number, so the same plays: nothing more was watched."""
+    titles = a_season(1, 2, 3, tmdb_id=7)
+    plays = in_a_row(titles)
+    kept = _kept(key, titles, plays)
+    now = _copy(titles)
+    for title in now:
+        title.season_number = 2
+    assert count_of(key, now, plays, kept=kept) == 1
+    assert count_of(key, [], plays, kept=[*kept, *_kept(key, now, plays)]) == 1
+
+
+@BOTH
 @pytest.mark.parametrize(("before_that", "since"), [
     ({"tmdb_id": 7}, {"tmdb_id": 7, "series_key": "renamed"}),
     ({"tmdb_id": 7}, {}),
