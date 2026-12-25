@@ -91,6 +91,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Apparence — l'enregistrer n'efface plus vos choix du portail (vue compacte, résumé déjà vu) ni votre langue.
 - Planificateur — une tâche coupée par un arrêt ne reste plus « en cours » : elle peut être relancée.
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
+- Doublons — un fichier introuvable le dit, et comment monter les dossiers : au même chemin que dans Emby.
 - Doublons — épisodes, parties ou durées différents : signalés, les règles n'y touchent pas.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
 - Doublons et retrait de pistes — un fichier en cours de déplacement ou de renommage n'est plus touché.

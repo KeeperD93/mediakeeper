@@ -945,7 +945,7 @@
       "item_busy": "Another operation is under way on this file or on the version to keep: try again in a moment.",
       "kept_elsewhere": "This file is kept for another title.",
       "not_found": "No longer on the disk: run the detection again.",
-      "path_not_allowed": "Outside MediaKeeper's media folders.",
+      "path_not_allowed": "Not found in MediaKeeper's media folders: mount them at the same path as in Emby.",
       "delete_failed": "Check the access rights."
     }
   },

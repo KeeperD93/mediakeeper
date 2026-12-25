@@ -30,6 +30,9 @@ docker run -d \
   ghcr.io/keeperd93/mediakeeper:beta
 ```
 
+Replace `/media` with the path Emby reads the same folder at, and list
+it in `MEDIAKEEPER_PATH_ROOTS`.
+
 `/etc/mediakeeper.env` carries your settings. It must exist but can stay
 empty: the container generates its secrets on first start and keeps
 them in `/data`. After changing it, stop and remove the container

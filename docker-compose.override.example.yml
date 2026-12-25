@@ -3,6 +3,8 @@ services:
     volumes:
       # Montez ici uniquement les chemins que Mediakeeper doit voir.
       # Conseil : gardez le meme chemin dans l'hote et dans le container.
+      # Medias : le meme chemin que dans Emby (dossiers de ses bibliotheques).
+      # Sinon, supprimer un doublon ou telecharger un sous-titre peut etre refuse.
       #
       # Les medias doivent EXISTER avant le premier lancement (on ne veut
       # pas qu'une faute de frappe cree un dossier vide qui masque la vraie

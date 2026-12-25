@@ -91,6 +91,7 @@ This section intentionally has no date so it is not shown to users.
 - Appearance — saving it no longer clears your portal choices (compact view, digest already seen) or your language.
 - Scheduler — a task cut short by a stop no longer stays "running": it can be launched again.
 - Duplicates — the rules list the files before deleting and first check the version kept.
+- Duplicates — a file not found says so, and how to mount the folders: at the same path as in Emby.
 - Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
 - Duplicates and track removal — a file being moved or renamed is no longer touched.

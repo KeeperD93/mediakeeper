@@ -43,7 +43,9 @@ If your stack is not listed, the contract is identical to the others:
 Whatever the stack, keep `/data` on a Docker volume or a local disk:
 network shares (NFS, SMB) and host folders under Docker Desktop ignore
 ownership changes, and PostgreSQL then refuses to start. Media folders
-can stay on a share.
+can stay on a share. Mount them at the same path as in Emby: under
+another one, deleting a duplicate or downloading a subtitle can be
+refused.
 
 MediaKeeper checks member passwords against Emby, so each wrong try it
 lets through also counts on Emby. MediaKeeper blocks a name for 10
