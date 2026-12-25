@@ -27,7 +27,7 @@ from services.portal.trophy_rules._counters import _took_place
 from services.portal.trophy_rules._rows import PLAY_COLUMNS, play_of
 from services.portal.watch_days import watch_days
 
-from ._titles import TitleKey, Titles
+from ._titles import Titles
 from ._years import MIN_WATCHED_SECONDS, Asked
 
 _WHOLE_SERIES: Final[str] = "series_completed"
@@ -63,14 +63,14 @@ def _longest_run(player: Player, year: int, paused: Collection[date]) -> dict | 
 
 def _rewatched(player: Player, titles: Titles) -> dict | None:
     """The film watched to its end the most times, from the second one on."""
-    times = Counter(key for play in player.finished if (key := TitleKey.of(play)) and key.media_type == TMDB_MEDIA_MOVIE)
-    most = min(times, key=lambda key: (-times[key], key.name, key.item_id or ""), default=None)
+    times = Counter(key for play in player.finished if (key := titles.key_of(play)) and key.media_type == TMDB_MEDIA_MOVIE)
+    most = next(iter(titles.most(times)), None)
     return {"title": titles.line(most), "times": times[most]} if most and times[most] > 1 else None
 
 
 def _first_title(player: Player, titles: Titles) -> dict | None:
     for play in player.dated:
-        if play.counted_seconds >= MIN_WATCHED_SECONDS and (key := TitleKey.of(play)):
+        if play.counted_seconds >= MIN_WATCHED_SECONDS and (key := titles.key_of(play)):
             return {"title": titles.line(key), "day": play.local_start.date().isoformat()}
     return None
 

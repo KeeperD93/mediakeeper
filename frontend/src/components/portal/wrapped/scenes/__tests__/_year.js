@@ -1,10 +1,16 @@
 /** Two fictional years for the unit tests: a full one, and one of three movies. */
 import { reactive, ref } from 'vue'
 
+const known = []
+/** One number per title, as they have. */
+const numberOf = title => {
+  if (!known.includes(title)) known.push(title)
+  return 101 + known.indexOf(title)
+}
 const line = (media_type, title, poster = true) => ({
   title,
   media_type,
-  tmdb_id: 1,
+  tmdb_id: numberOf(title),
   emby_item_id: title,
   poster_url: poster ? `/api/emby/image/${encodeURIComponent(title)}?type=Primary` : null,
 })

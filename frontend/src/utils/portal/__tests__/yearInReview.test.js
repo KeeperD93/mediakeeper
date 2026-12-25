@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fullestHour, groupHours, titlesOf } from '@/utils/portal/yearInReview'
 import { recordsOf } from '@/utils/portal/yearRecords'
 
-const line = (media_type, title) => ({ media_type, title })
+const line = (media_type, title, tmdb_id = null) => ({ media_type, title, tmdb_id })
 
 describe('titlesOf', () => {
   it('names each title once, the favourites first, a film apart from the series of its name', () => {
@@ -14,6 +14,13 @@ describe('titlesOf', () => {
       'tv Test',
       'movie B',
     ])
+  })
+
+  it('keeps two series of one name apart, and a title given two names together', () => {
+    const top_series = [line('tv', 'Same Show', 1), line('tv', 'Same Show', 2)]
+    const months = [{ title: line('tv', 'Renamed Show', 1) }]
+
+    expect(titlesOf({ top_movies: [], top_series, months }).map(one => one.tmdb_id)).toEqual([1, 2])
   })
 })
 

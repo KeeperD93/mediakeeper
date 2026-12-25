@@ -1,7 +1,7 @@
 <template>
   <YearSection :heading="heading">
     <ol class="yv-list">
-      <li v-for="title in titles" :key="title.title + title.tmdb_id">
+      <li v-for="(title, i) in titles" :key="i">
         <component
           :is="title.tmdb_id ? 'router-link' : 'div'"
           :to="title.tmdb_id ? pageOf(title) : undefined"

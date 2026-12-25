@@ -19,7 +19,7 @@
     <ol :key="kind" class="sf-podium">
       <li
         v-for="(line, i) in review[kind].slice(0, PLACES)"
-        :key="`${line.title} ${line.emby_item_id}`"
+        :key="i"
         class="yst-rise"
         :class="`sf-place sf-place--${i + 1}`"
         :style="{ '--i': i + 2 }"

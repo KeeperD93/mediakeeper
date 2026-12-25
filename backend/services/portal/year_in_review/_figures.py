@@ -5,7 +5,6 @@ from typing import Final
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import TICKS_PER_SECOND
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
@@ -21,7 +20,6 @@ from services.portal.profile_stats_playback import (
 )
 from services.portal.trophy_rules import EPISODE, RULES, Player, load_titles
 from services.portal.trophy_rules._rows import PLAY_COLUMNS, play_of
-from services.stats_aggregator._titles import title_rankings
 
 from ._awards import best_rank, levels_gained, trophies_won, year_rankings
 from ._moments import months_of, seconds_per_day, seconds_per_hour
@@ -34,6 +32,7 @@ from ._years import Asked, year_to_open, years_watched
 
 _FILMS_SEEN: Final[str] = "watch_movies"
 _LONG_DAYS: Final[str] = "marathon_hours"
+_FAVORITES: Final[int] = 5
 
 
 async def get_year_in_review(
@@ -60,7 +59,7 @@ async def get_year_in_review(
     titles = Titles(player)
     days = seconds_per_day(player, year)
     hours = [_in_minutes(day) for day in seconds_per_hour(player)]
-    roots = roots_of(player)
+    roots = roots_of(player, titles)
     # Without the account: when no title says its genres, the whole history would answer for the year.
     genres = await compute_genre_stats(db, None, None, asked.plays, excluded)
     ratio = await compute_media_type_ratio(db, asked.plays, excluded)
@@ -91,9 +90,7 @@ async def get_year_in_review(
             genres=[genre["percentage"] for genre in genres],
         )),
     }
-    rankings = await title_rankings(db, [asked.plays, *excluded])
-    films = {TitleKey(TMDB_MEDIA_MOVIE, one["name"], one["item_id"]): one["ticks"] for one in rankings["top_movies"]}
-    series = {TitleKey(TMDB_MEDIA_TV, one["name"]): one["ticks"] for one in rankings["top_series"]}
+    films, series = (_most_watched(titles, kind) for kind in (TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV))
     for key in (*films, *series):
         titles.line(key)
     # Last: it may wait for TMDB, and gives the connection back before.
@@ -122,8 +119,12 @@ def _in_minutes(seconds: list[int]) -> list[int]:
     return [count // 60 for count in seconds]
 
 
+def _most_watched(titles: Titles, media_type: str) -> dict[TitleKey, int]:
+    seconds = titles.seconds(media_type)
+    return {key: seconds[key] for key in titles.most(seconds)[:_FAVORITES]}
+
+
 def _favorites(ranked: dict[TitleKey, int], titles: Titles) -> list[dict]:
     return [
-        titles.line(key) | {"minutes": ticks // TICKS_PER_SECOND // 60, "seen": titles.seen(key)}
-        for key, ticks in ranked.items()
+        titles.line(key) | {"minutes": seconds // 60, "seen": titles.seen(key)} for key, seconds in ranked.items()
     ]

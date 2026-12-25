@@ -51,7 +51,7 @@ def months_of(player: Player, days: list[int], year: int, titles: Titles) -> lis
             finished[play.local_start.month, play.item_type].add(player.apart(play))
     watched_titles: dict[int, Counter[TitleKey]] = defaultdict(Counter)
     for play in player.dated:
-        if play.watched_seconds and (key := TitleKey.of(play)):
+        if play.watched_seconds and (key := titles.key_of(play)):
             watched_titles[play.local_start.month][key] += play.watched_seconds
     return [
         {
@@ -59,12 +59,7 @@ def months_of(player: Player, days: list[int], year: int, titles: Titles) -> lis
             "minutes": seconds[month] // 60,
             "movies": len(finished[month, MOVIE]),
             "episodes": len(finished[month, EPISODE]),
-            "title": titles.line(_most_watched(watched_titles[month])) if watched_titles[month] else None,
+            "title": titles.line(titles.most(watched_titles[month])[0]) if watched_titles[month] else None,
         }
         for month in _MONTHS
     ]
-
-
-def _most_watched(seconds: Counter[TitleKey]) -> TitleKey:
-    """As the statistics rank titles: by the time spent on them, then by name."""
-    return min(seconds, key=lambda key: (-seconds[key], key.name, key.item_id or ""))

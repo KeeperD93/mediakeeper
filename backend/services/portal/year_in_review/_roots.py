@@ -25,18 +25,17 @@ class Roots(NamedTuple):
         }
 
 
-def roots_of(player: Player) -> Roots:
+def roots_of(player: Player, titles: Titles) -> Roots:
     """As the trophies read them, of the films and the series something was finished of: a series is of the
     year it began in."""
-    known: dict[tuple[str, int | str | None], tuple[Title, TitleKey]] = {}
+    known: dict[TitleKey, Title] = {}
     for play in player.finished:
-        title, key = player.title_of(play), TitleKey.of(play)
+        title, key = player.title_of(play), titles.key_of(play)
         if title and key:
-            # Two copies of a film bear one number.
-            known.setdefault((play.item_type, title.tmdb_id or play.index_id), (title, key))
-    dated = [(title.production_year, key) for title, key in known.values() if title.production_year is not None]
+            known.setdefault(key, title)
+    dated = [(title.production_year, key) for key, title in known.items() if title.production_year is not None]
     return Roots(
         decades=Counter(year // 10 * 10 for year, _ in dated),
-        languages=Counter(language for title, _ in known.values() if (language := language_of(title.original_language))),
-        oldest=min(dated, key=lambda one: (one[0], one[1].name), default=None),
+        languages=Counter(language for title in known.values() if (language := language_of(title.original_language))),
+        oldest=min(dated, key=lambda one: (one[0], titles.called(one[1])), default=None),
     )

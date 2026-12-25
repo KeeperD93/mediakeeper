@@ -1,13 +1,15 @@
 /** What the scenes of the year in review work out of the figures the server gives. */
 
-/** Every title the year names, once each, the favourites first. */
+/** Every title the year names, once each, the favourites first: two series can bear one name. */
 export function titlesOf(review) {
   const lines = [
     ...review.top_movies,
     ...review.top_series,
     ...review.months.flatMap(month => month.title ?? []),
   ]
-  const known = new Map(lines.map(line => [`${line.media_type} ${line.title}`, line]))
+  const known = new Map(
+    lines.map(line => [`${line.media_type} ${line.tmdb_id ?? line.title}`, line]),
+  )
   return [...known.values()]
 }
 
