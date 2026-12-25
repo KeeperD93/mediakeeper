@@ -2,13 +2,15 @@
 import logging
 from collections.abc import Mapping
 from datetime import datetime
+from math import inf
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
-from services.settings import get_active_media_source
+from services.settings import get_active_media_source, get_setting
 from services.tmdb import _get_tmdb_key
 
 from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
@@ -112,6 +114,19 @@ async def _fetch_items(
     return list(items.values()), whole
 
 
+async def _ask_tmdb_about_them(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
+    """The titles, then the series that left with the questions these did not need: they were waiting before."""
+    if not await get_setting(db, RECALC_AWAITED_KEY):
+        counts = await enrich_index(db, tmdb_key)
+        await outline_gone_series(db, MAX_TMDB_FETCHES_PER_SYNC - counts["enriched"] - counts["left_to_enrich"])
+        return counts
+    # A recalculation reads all that was watched, gone or not: none of it waits for a library nobody has watched.
+    watched = await enrich_index(db, tmdb_key, all_watched=True)
+    await outline_gone_series(db, inf)
+    counts = await enrich_index(db, tmdb_key)
+    return counts | {"enriched": watched["enriched"] + counts["enriched"]}
+
+
 async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = None) -> dict:
     """
     Fetch Emby library items and store their TMDB IDs.
@@ -211,10 +226,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
             purged += await purge_removed(db, media_type, seen_by_type[media_type])
 
     if recent_limit is None and tmdb_key:
-        counters |= await enrich_index(db, tmdb_key)
-        # With the questions it left: the titles still to ask about were waiting before.
-        left = MAX_TMDB_FETCHES_PER_SYNC - counters["enriched"] - counters["left_to_enrich"]
-        await outline_gone_series(db, left)
+        counters |= await _ask_tmdb_about_them(db, tmdb_key)
 
     await db.commit()
     synced = counters["tmdb"] + counters["imdb"] + counters["search"]

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select
 
+from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -17,6 +18,7 @@ from services.portal.emby_index import (
     _upsert_index,
     sync_emby_tmdb_index,
 )
+from services.settings import set_setting
 
 SAGA = {
     "original_language": "en", "belongs_to_collection": {"id": 77, "name": "Test Saga"},
@@ -264,6 +266,23 @@ async def test_the_language_follows_tmdb(db_session, tmdb):
 
 
 @pytest.mark.asyncio
+async def test_a_title_learns_the_year_nobody_gave(db_session, tmdb):
+    """The media server had none. One it gave stays: the two do not always agree."""
+    tmdb.answers |= {1: ALONE | {"release_date": "1972-03-14"}, 2: ALONE | {"first_air_date": "1989-12-17"}, 3: ALONE | {"release_date": ""}}
+    db_session.add_all([
+        _title("film-1", 1), _title("kept-1", 1, production_year=1971), _title("undated-3", 3),
+        RemovedTitle(emby_item_id="series-2", tmdb_id=2, media_type="tv", title="Test Series"),
+    ])
+    await db_session.commit()
+
+    await _enrich.enrich_index(db_session, "key")
+
+    index = await _index(db_session)
+    assert [index[item_id].production_year for item_id in ("film-1", "kept-1", "undated-3")] == [1972, 1971, None]
+    assert await db_session.scalar(select(RemovedTitle.production_year)) == 1989
+
+
+@pytest.mark.asyncio
 async def test_a_title_identified_again_is_asked_about_again(db_session, tmdb):
     tmdb.answers[1] = SAGA
     db_session.add(_title("film-1", 1))
@@ -360,3 +379,47 @@ async def test_the_series_that_left_are_asked_about_with_what_is_left_of_the_que
 
     await sync_emby_tmdb_index(db_session, recent_limit=50)
     assert asked.await_count == 1
+
+
+@pytest.fixture
+def one_after_the_other(tmdb, monkeypatch):
+    """Two questions in a scan. The series that left are asked about among them, when their turn comes."""
+    async def outline(_db, calls):
+        tmdb.asked.append(f"gone series, {calls}")
+
+    for module in (_sync, _enrich):
+        monkeypatch.setattr(module, "MAX_TMDB_FETCHES_PER_SYNC", 2)
+    monkeypatch.setattr(_sync, "outline_gone_series", outline)
+    return tmdb.asked
+
+
+@pytest.mark.asyncio
+async def test_all_that_was_watched_is_asked_about_at_once_while_a_recalculation_waits(db_session, tmdb, emby, one_after_the_other):
+    """It reads them all: neither they nor the series that left wait for a library nobody has watched."""
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 10)])
+    db_session.add_all([_play(f"film-{n}") for n in range(5, 9)])
+    db_session.add_all([RemovedTitle(emby_item_id="gone-10", tmdb_id=10, media_type="movie"), _play("gone-10")])
+    await db_session.commit()
+    await set_setting(db_session, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
+
+    found = await sync_emby_tmdb_index(db_session)
+
+    assert one_after_the_other == [
+        *(f"movie/{n}" for n in (5, 6, 7, 8, 10)), "gone series, inf", "movie/1", "movie/2",
+    ]
+    assert (found["enriched"], found["left_to_enrich"], found["left_watched"]) == (7, 3, 0)
+
+
+@pytest.mark.asyncio
+async def test_tmdb_down_is_left_alone_while_a_recalculation_waits_too(db_session, tmdb, emby, one_after_the_other):
+    tmdb.answers |= dict.fromkeys(range(1, 40), ConnectionError("Test TMDB down"))
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, 40)])
+    db_session.add_all([_play(f"film-{n}") for n in range(1, 30)])
+    await db_session.commit()
+    await set_setting(db_session, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
+
+    found = await sync_emby_tmdb_index(db_session)
+
+    assert one_after_the_other[:6] == [*(f"movie/{n}" for n in range(1, 6)), "gone series, inf"]
+    assert len(one_after_the_other) == 6 + 2
+    assert (found["enriched"], found["left_watched"]) == (0, 29)

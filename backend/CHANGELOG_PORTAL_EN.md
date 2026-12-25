@@ -61,7 +61,7 @@ This section intentionally has no date so it is not shown to users.
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Trophies — watching means watching to the end: starting a title is no longer enough.
 - Trophies — episodes also count for decades.
-- Trophies — a title removed from the library still counts.
+- Trophies — a title removed from the library still counts, even from an imported history.
 - "Time Traveler" trophy — real decades, no longer neighbouring years.
 - "World Palette" trophy — counts the original languages of the works.
 - "Polyglot" trophy — only subtitles shown since this update; your tiers stay.

@@ -202,6 +202,20 @@ async def test_a_title_that_comes_back_keeps_what_was_learnt_since(db_session):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("given", "year"), [(None, 1972), (1971, 1971)])
+async def test_a_title_that_comes_back_keeps_the_year_the_server_does_not_give(db_session, given, year):
+    """TMDB said it, and is not asked again."""
+    db_session.add_all([
+        _title("seen", 1, production_year=given, enriched_at=None),
+        RemovedTitle(emby_item_id="seen", tmdb_id=1, media_type="movie", production_year=1972, enriched_at=ADDED, genre_ids=[]),
+    ])
+    await db_session.commit()
+    await recall_returned(db_session)
+    await db_session.commit()
+    assert await db_session.scalar(select(EmbyTmdbIndex.production_year)) == year
+
+
+@pytest.mark.asyncio
 async def test_a_full_scan_remembers_and_a_broken_one_removes_nothing(db_session, emby):
     emby(**{"still-here": 3})
     db_session.add_all([

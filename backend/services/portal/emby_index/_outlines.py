@@ -41,7 +41,7 @@ class _OutOfCallsError(Exception):
 class _Tmdb:
     """TMDB, for as many questions as this scan has left."""
 
-    def __init__(self, db: AsyncSession, calls: int) -> None:
+    def __init__(self, db: AsyncSession, calls: float) -> None:
         self._db, self._calls = db, calls
 
     async def ask(self, path: str) -> dict:
@@ -52,8 +52,8 @@ class _Tmdb:
         return await ask_tmdb(self._db, path, strict=True) or {}
 
 
-async def outline_gone_series(db: AsyncSession, calls: int) -> int:
-    """Ask TMDB about the next of them, in ``calls`` at most. Returns how many are left for the next scans.
+async def outline_gone_series(db: AsyncSession, calls: float) -> int:
+    """Ask TMDB about the next of them, in ``calls`` at most, ``inf`` for all of them. Returns how many are left for the next scans.
 
     Each answer is committed as it comes: the next scan goes on with one cut short."""
     await _remember_held(db)

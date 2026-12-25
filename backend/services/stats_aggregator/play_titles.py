@@ -13,7 +13,8 @@ about again. An import says nothing of a film but its name: the title index has 
 and no other under the same name. A title the server recreated is not for here either:
 ``recreated`` runs just before, and moves the plays it proves to be of a series onto its id.
 
-One question answers both for a whole batch of titles, with the periodic library-cache pass.
+One question answers both for a whole batch of titles, with the periodic library-cache pass. A film
+gone from the library is known to TMDB alone, that gives its length to the minute.
 No XP and no trophy comes out of it: the length stays apart from ``duration_ticks``, and no play
 is declared watched to the end.
 """
@@ -24,7 +25,11 @@ from collections.abc import Mapping
 from sqlalchemy import ColumnElement, Row, and_, bindparam, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import IMPORTED_SESSION_KEY_PREFIXES, WATCH_ITEM_TYPES
+from constants.playback import (
+    IMPORTED_SESSION_KEY_PREFIXES,
+    TICKS_PER_SECOND,
+    WATCH_ITEM_TYPES,
+)
 from core.database import release_connection
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -39,10 +44,12 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 _TASK = "PLAY_TITLES"
 _EPISODE = "Episode"
+_MOVIE = "Movie"
 _SERIES = "Series"
 # The place and the length of an episode prove it when its title does not.
 _PROOF = "LocationType,ParentIndexNumber,IndexNumber,RunTimeTicks"
 _MAX_EPISODES = 5000
+_TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
 # Titles written between two commits, so nobody waits long for a row.
 _WRITTEN_AT_ONCE = 200
 
@@ -114,9 +121,9 @@ def _length(title: Mapping) -> int:
     return 0 if title.get("LocationType") == "Virtual" else title.get("RunTimeTicks") or 0
 
 
-async def _films_by_name_alone(db: AsyncSession) -> dict[str, str]:
-    """The films of the library whose name is enough to tell them, by id: no other bears it, one
-    gone from the library included."""
+async def _films_by_name_alone(db: AsyncSession, *, gone: bool = False) -> dict[str, str]:
+    """The films of the library, or those ``gone`` from it, whose name is enough to tell them, by id: no
+    other bears it, there or gone."""
     names: dict[str, str] = {}
     films: dict[str, set[int]] = defaultdict(set)
     for model in (RemovedTitle, EmbyTmdbIndex):
@@ -124,7 +131,7 @@ async def _films_by_name_alone(db: AsyncSession) -> dict[str, str]:
             select(model.emby_item_id, model.title, model.tmdb_id).where(model.media_type == "movie"),
         ):
             films[plain(name)].add(tmdb_id)
-            if model is EmbyTmdbIndex:
+            if (model is RemovedTitle) is gone:
                 names[item_id] = plain(name)
     return {item_id: name for item_id, name in names.items() if len(films[name]) == 1}
 
@@ -174,6 +181,22 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
             for play, value in found[start:start + _WRITTEN_AT_ONCE]
         ])
         await db.commit()
+
+
+async def give_lengths_of_gone_films(db: AsyncSession, minutes: Mapping[str, int]) -> None:
+    """``minutes``: how long TMDB says these films last, by item id. To the minute is enough to tell one
+    watched to the end from one left half way. Left to the caller to commit."""
+    missing = and_(PlaybackSession.item_type == _MOVIE, _WITHOUT_LENGTH)
+    plays = (await db.execute(
+        select(PlaybackSession.item_id, PlaybackSession.item_name).where(missing, PlaybackSession.item_id.in_(minutes)).distinct()
+    )).all()
+    films = await _films_by_name_alone(db, gone=True) if plays else {}
+    for item_id, name in plays:
+        if _same_name(name, films.get(item_id)):
+            await db.execute(
+                update(PlaybackSession).where(missing, PlaybackSession.item_id == item_id, PlaybackSession.item_name == name)
+                .values(runtime_ticks=minutes[item_id] * _TICKS_PER_MINUTE).execution_options(synchronize_session=False)
+            )
 
 
 async def _align_completions(db: AsyncSession) -> None:

@@ -1,5 +1,5 @@
-"""What TMDB adds to the index: the original language, the genres and, for a film, its collection
-and whether it is a Christmas one.
+"""What TMDB adds to the index: the original language, the genres, the year the media server did not give and,
+for a film, its collection and whether it is a Christmas one.
 
 Asked title by title, a few at each full scan, so a fresh install does not blast hundreds of
 requests at TMDB on the first crawl. The titles somebody watched come first: they are the ones
@@ -10,7 +10,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, desc, or_, select, update
+from sqlalchemy import Row, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
@@ -19,6 +19,7 @@ from core.http_client import get_external_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from services.portal.played_ids import played_ids
+from services.stats_aggregator.play_titles import give_lengths_of_gone_films
 from services.tmdb import TMDB_BASE, _tmdb_headers_sync
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
@@ -63,7 +64,7 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
 async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
     played = played_ids()
     return (await db.execute(
-        select(model.id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
+        select(model.id, model.emby_item_id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
         .outerjoin(played, played.c.item_id == model.emby_item_id)
         .where(or_(model.enriched_at.is_(None), model.genre_ids.is_(None)))
         # Then those whose language is missing: a trophy already reads it.
@@ -89,7 +90,7 @@ def _in_turn(waiting: list[_Asked]) -> list[_Asked]:
 
 async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> list[Row]:
     """Write what TMDB said and commit. Returns the titles written."""
-    written = []
+    written, gone_films = [], {}
     for model, title, details in answers:
         values = {
             "genre_ids": [genre["id"] for genre in details.get("genres") or [] if genre.get("id")],
@@ -104,6 +105,9 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
         if language := details.get("original_language"):
             # Over the one already there, which can be that of the title the id had before.
             values["original_language"] = language[:2].lower()
+        year = (details.get("release_date") or details.get("first_air_date") or "")[:4]
+        if year.isdigit():
+            values["production_year"] = func.coalesce(model.production_year, int(year))
         result = await db.execute(
             # Identified again meanwhile, it is another title: this answer is not about it.
             update(model).where(
@@ -112,12 +116,17 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
         )
         if result.rowcount:
             written.append(title)
+            if model is RemovedTitle and title.media_type == TMDB_MEDIA_MOVIE and (minutes := details.get("runtime")):
+                gone_films[title.emby_item_id] = minutes
+    if gone_films:
+        await give_lengths_of_gone_films(db, gone_films)
     await db.commit()
     return written
 
 
-async def enrich_index(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
-    """Ask TMDB about the next titles, and count those left for the next scans.
+async def enrich_index(db: AsyncSession, tmdb_key: str, *, all_watched: bool = False) -> dict[str, int]:
+    """Ask TMDB about the next titles, or about ``all_watched`` ones and no other, however many they are. Counts
+    those left for the next scans.
 
     Commits what the caller wrote, then the answers batch by batch: no connection waits for TMDB.
     """
@@ -127,7 +136,8 @@ async def enrich_index(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
     await release_connection(db)
 
     enriched, answers, silences = [], [], 0
-    for model, title in waiting[:MAX_TMDB_FETCHES_PER_SYNC]:
+    turn = [asked for asked in waiting if asked[1].watched] if all_watched else waiting[:MAX_TMDB_FETCHES_PER_SYNC]
+    for model, title in turn:
         details = await _ask_tmdb(tmdb_key, title.tmdb_id, title.media_type)
         _unanswered.pop((model, title.id), None)
         if details is None:
