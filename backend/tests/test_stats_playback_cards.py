@@ -10,6 +10,7 @@ import pytest
 from models.playback_stats import PlaybackSession
 from services.stats import add_exclusion
 from services.stats_aggregator.playback import get_playback_stats
+from services.stats_aggregator.profile import get_user_profile
 
 TICK = 10_000_000  # 1 second in Emby ticks
 NOW = datetime.now(timezone.utc)
@@ -30,6 +31,23 @@ def _play(key, *, user, item_id, name, started, kind="Movie", series=None, pct=0
 
 def _names(rows):
     return [r["name"] for r in rows]
+
+
+@pytest.mark.asyncio
+async def test_a_genre_named_in_two_languages_is_one(db_session):
+    """Under the word most plays bear, on the page as on the card of somebody. One TMDB does not number keeps its name."""
+    genres = ["Comédie,Drame", "comédie", "Comedy,Drama,Anime", "Drame", "Anime", "Anime", ""]
+    plays = [
+        _play(f"play-{n}", user="viewer-a", item_id=f"film-{n}", name="Test Movie", started=NOW - timedelta(days=1)) for n in range(len(genres))
+    ]
+    for play, words in zip(plays, genres, strict=True):
+        play.genres = words
+    db_session.add_all(plays)
+    await db_session.commit()
+
+    counted = [(await get_playback_stats(db_session, days=0))["by_genre"], (await get_user_profile(db_session, "viewer-a"))["by_genre"]]
+    for by_genre in counted:
+        assert {genre["name"]: genre["plays"] for genre in by_genre} == {"Comedy": 3, "Drame": 3, "Anime": 3}
 
 
 @pytest.mark.asyncio

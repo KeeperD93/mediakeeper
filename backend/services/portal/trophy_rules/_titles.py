@@ -3,12 +3,13 @@
 A title counts once it was watched to the end. What the index knows of an episode is what it
 knows of its series."""
 from collections import defaultdict
-from collections.abc import Hashable, Iterable
+from collections.abc import Collection, Hashable, Iterable
 from datetime import datetime, timedelta
 
 from constants.playback import RESOLUTION_4K
 from services.portal.achievements_utils import _normalize_library_name
 from services.portal.iso_lang_map import audio_matches_original, language_of
+from services.portal.personal_utils import genres_by_number
 
 from ._play import MOVIE, FinishedPlay, Play, same_film
 from ._player import Need, Player, Rule
@@ -22,8 +23,9 @@ _TRILOGY = 3
 _WITH_TITLES = frozenset({Need.PLAYS, Need.TITLES})
 
 
-def genres_of(play: Play) -> list[str]:
-    return [name.strip() for name in (play.genres or "").split(",") if name.strip()]
+def genres_of(play: Play) -> Collection[int | str]:
+    """By their TMDB numbers: the media server can change its language, and take those of a series elsewhere."""
+    return genres_by_number(play.genres).keys()
 
 
 def _different(dated: Iterable[tuple[Hashable | None, datetime]]) -> Progress:
@@ -72,7 +74,7 @@ def genre_diversity(player: Player) -> Progress:
 
 def genre_master(player: Player) -> Progress:
     """Genres of a hundred different titles."""
-    titles: dict[tuple[str, Hashable], datetime] = {}
+    titles: dict[tuple[int | str, Hashable], datetime] = {}
     for play in player.finished:
         for genre in genres_of(play):
             titles.setdefault((genre, player.apart(play)), play.completed_at)

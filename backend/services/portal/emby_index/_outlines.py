@@ -1,11 +1,11 @@
 """What TMDB lists of the series somebody watched and no library holds any more.
 
 One removed as soon as it was finished never waited for a trophy to count it: the list of its episodes says
-if it was. Only a series that has ended is listed, the others have more to come.
+if it was. Of a series that goes on, only the seasons that are over are: it has more to come.
 """
 import logging
 from collections import Counter, defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, func, or_, select, union_all
@@ -20,7 +20,12 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from models.portal.series_outline import SeriesOutline
 from services.portal.played_ids import played_ids
-from services.portal.trophy_rules import are_known, goes_beyond, load_libraries
+from services.portal.trophy_rules import (
+    SETTLING,
+    are_known,
+    goes_beyond,
+    load_libraries,
+)
 from services.watchlist_scanner import TmdbSilent, ask_tmdb
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
@@ -30,6 +35,8 @@ _ASK_AGAIN_AFTER = timedelta(days=30)
 # Readings that missed a series, a day of them: it is leaving. Its titles do a week after, and with them how the library
 # numbered it.
 _GONE_AFTER = 24
+# Stands for what a series that goes on has yet to bring, that nobody can have finished: nothing reads the specials.
+_TO_COME = 0
 
 type _Seasons = dict[int, list[int] | None]
 
@@ -41,7 +48,7 @@ class _OutOfCallsError(Exception):
 class _Tmdb:
     """TMDB, for as many questions as this scan has left."""
 
-    def __init__(self, db: AsyncSession, calls: int) -> None:
+    def __init__(self, db: AsyncSession, calls: float) -> None:
         self._db, self._calls = db, calls
 
     async def ask(self, path: str) -> dict:
@@ -52,8 +59,8 @@ class _Tmdb:
         return await ask_tmdb(self._db, path, strict=True) or {}
 
 
-async def outline_gone_series(db: AsyncSession, calls: int) -> int:
-    """Ask TMDB about the next of them, in ``calls`` at most. Returns how many are left for the next scans.
+async def outline_gone_series(db: AsyncSession, calls: float) -> int:
+    """Ask TMDB about the next of them, in ``calls`` at most, ``inf`` for all of them. Returns how many are left for the next scans.
 
     Each answer is committed as it comes: the next scan goes on with one cut short."""
     await _remember_held(db)
@@ -67,7 +74,7 @@ async def outline_gone_series(db: AsyncSession, calls: int) -> int:
         for tmdb_id, item_ids in waiting.items():
             played = await _episodes_played(db, item_ids)
             await release_connection(db)
-            await _store(db, tmdb_id, await _seasons_of(tmdb, tmdb_id, played), now)
+            await _store(db, tmdb_id, await _seasons_of(tmdb, tmdb_id, played, now), now)
             left -= 1
     except TmdbSilent:
         logger.warning("[EMBY_INDEX] TMDB did not answer about a series no library holds any more")
@@ -80,9 +87,12 @@ async def outline_gone_series(db: AsyncSession, calls: int) -> int:
 
 async def _waiting(db: AsyncSession, now: datetime) -> dict[int, set[str]]:
     """Those to ask about, with every id the media server gave them. In no order: one TMDB never answers about
-    would otherwise stop each scan at the same place."""
+    would otherwise stop each scan at the same place.
+
+    Without a year, the media server had not recognised it: it was found by its name alone, and can be another one."""
     numbered = union_all(*(
-        select(model.tmdb_id, model.emby_item_id).where(model.media_type == "tv") for model in (EmbyTmdbIndex, RemovedTitle)
+        select(model.tmdb_id, model.emby_item_id).where(model.media_type == "tv", model.production_year.is_not(None))
+        for model in (EmbyTmdbIndex, RemovedTitle)
     )).subquery()
     played = played_ids()
     held = select(LibraryTitle.tmdb_id).where(LibraryTitle.item_type == "Episode", LibraryTitle.tmdb_id.is_not(None))
@@ -145,12 +155,18 @@ async def _remember_held(db: AsyncSession) -> None:
         await db.commit()
 
 
-async def _seasons_of(tmdb: _Tmdb, tmdb_id: int, played: Collection[tuple[int, int]]) -> _Seasons | None:
+def _is_over(episodes: Sequence[dict], now: datetime) -> bool:
+    """Whether a season of a series that goes on came out whole two weeks ago at least. One of its episodes without a
+    date did if a later one has: it went on without it."""
+    days = [episode.get("air_date") or "" for episode in episodes]
+    return bool(days[-1]) and max(days) <= (now - SETTLING).date().isoformat()
+
+
+async def _seasons_of(tmdb: _Tmdb, tmdb_id: int, played: Collection[tuple[int, int]], now: datetime) -> _Seasons | None:
     """``None`` when nobody can be told to have finished any of it. One episode played beyond the list says that the
     library numbered them otherwise, or took it for another series."""
     series = await tmdb.ask(f"/tv/{tmdb_id}")
-    if (series.get("status") or "").lower() not in TMDB_TERMINAL_STATUSES:
-        return None
+    ended = (series.get("status") or "").lower() in TMDB_TERMINAL_STATUSES
     counts = {
         season["season_number"]: season["episode_count"] for season in series.get("seasons") or ()
         if season.get("season_number") and season.get("episode_count")  # The specials aside.
@@ -159,13 +175,15 @@ async def _seasons_of(tmdb: _Tmdb, tmdb_id: int, played: Collection[tuple[int, i
     seen = Counter(season for season, _ in played)
     for number, count in counts.items():
         if count <= seen[number]:
-            season = await tmdb.ask(f"/tv/{tmdb_id}/season/{number}")
-            episodes = [episode.get("episode_number") for episode in season.get("episodes") or ()]
-            if len(episodes) == count and None not in episodes:
-                seasons[number] = episodes
+            episodes = (await tmdb.ask(f"/tv/{tmdb_id}/season/{number}")).get("episodes") or ()
+            numbers = [episode.get("episode_number") for episode in episodes]
+            if len(numbers) == count and None not in numbers and (ended or _is_over(episodes, now)):
+                seasons[number] = numbers
     if any(season not in counts or episode not in (seasons[season] or [episode]) for season, episode in played):
         return None
-    return seasons if any(seasons.values()) else None
+    if not any(seasons.values()):
+        return None
+    return seasons if ended else {_TO_COME: None, **seasons}
 
 
 async def _store(db: AsyncSession, tmdb_id: int, seasons: _Seasons | None, now: datetime) -> None:

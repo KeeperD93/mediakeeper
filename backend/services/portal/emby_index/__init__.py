@@ -11,10 +11,11 @@ Matching strategy (in priority order):
 """
 from ._index_ops import _upsert_index, get_emby_item_by_tmdb, is_available_on_emby
 from ._match import _coerce_int, _normalise_title, _resolve_by_imdb, _resolve_by_search
-from ._sync import sync_emby_tmdb_index
+from ._sync import ask_about_all_watched, sync_emby_tmdb_index
 
 __all__ = [
     "sync_emby_tmdb_index",
+    "ask_about_all_watched",
     "is_available_on_emby",
     "get_emby_item_by_tmdb",
     "_upsert_index",

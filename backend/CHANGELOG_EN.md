@@ -73,6 +73,8 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — importing a history only adds the days MediaKeeper did not record.
 - Statistics — the import also takes backups in the .jsonl format.
 - Statistics — the import no longer makes up a library ("Films", "Séries", "Musique").
+- Statistics — imported films have their genres, taken from the server or from TMDB.
+- Statistics — a genre named in two languages no longer counts as two.
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.

@@ -145,6 +145,9 @@ def classic(player: Player) -> Progress:
 - To count different titles, tell them apart with `player.apart(play)`: an
   episode watched here and imported as well is one. To find the same title
   again, compare `play.title_key`.
+- To count different genres, ask `genres_of(play)`, which goes by the TMDB
+  numbers: a media server can change its language, and take the genres of a
+  series from another service. Never compare the words of a play.
 - What nobody knows gives nothing. An imported play whose title has no known
   length may have reached the end, or not (`length_unknown`).
 - A step whose date is not known for certain is `None`, never a close date:
@@ -161,9 +164,12 @@ def classic(player: Player) -> Progress:
   is erased or left out. Locking or resetting its trophy forgets it.
 - A series that ended and left the library before any check counted it is
   told from the episodes TMDB lists (`emby_index/_outlines.py`), when its TMDB
-  id is known: all of them watched, and none beyond them played by anybody or
-  last held by a library, which would then number them otherwise. The full scan
-  of the media server asks TMDB, with the questions the titles leave it.
+  id is known, and not guessed from its name alone: all of them watched, and none beyond them played by anybody or
+  last held by a library, which would then number them otherwise. Of one that
+  goes on, only its seasons that ended two weeks ago are told so, never the
+  whole of it. The full scan of the media server asks TMDB, with the questions
+  the titles leave it. While a recalculation is awaited, a loop of its own asks
+  about all of them, after every title somebody watched.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.

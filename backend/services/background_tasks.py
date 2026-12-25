@@ -10,11 +10,14 @@ from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
+from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
 from services.stats_aggregator import (
+    give_lengths_of_gone_films,
     repair_episode_genres,
+    repair_film_genres,
     repair_play_titles,
     settle_certain_languages,
 )
@@ -123,9 +126,9 @@ class BackgroundTaskManager:
     async def _library_cache_pass(self):
         """Refresh the library cache, then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
-        titles, the genres of episodes stored without any, and the plays whose
-        language is certain. What the libraries hold nothing of is noted for the
-        trophies.
+        titles, the genres of the episodes and the imported films stored without
+        any, and the plays whose language is certain. What the libraries hold
+        nothing of is noted for the trophies.
 
         The relink runs first: once the rows point at ids the server still
         knows, the next ones can read those titles from it."""
@@ -134,7 +137,9 @@ class BackgroundTaskManager:
             await note_what_is_lacking(session)
             await repair_recreated_items(session, apply=True)
             await repair_play_titles(session)
+            await give_lengths_of_gone_films(session)
             await repair_episode_genres(session)
+            await repair_film_genres(session)
             await settle_certain_languages(session)
 
     async def _periodic_library_cache(self):
@@ -150,6 +155,17 @@ class BackgroundTaskManager:
                 await self._library_cache_pass()
             except Exception as e:
                 logger.error("Error on the library-cache pass: %s", e)
+
+    async def _periodic_watched_titles(self):
+        """Apart from the scheduler, whose heavy tasks would wait for it to end."""
+        await asyncio.sleep(40)
+        while True:
+            try:
+                async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                    await ask_about_all_watched(session)
+            except Exception as e:
+                logger.error("Error asking TMDB about the watched titles: %s", e)
+            await asyncio.sleep(3600)
 
     async def _periodic_ticket_auto_close(self):
         await asyncio.sleep(180)
@@ -292,6 +308,7 @@ class BackgroundTaskManager:
             asyncio.create_task(self._supervised("scheduler", self._run_scheduler)),
             asyncio.create_task(self._supervised("stats_collection", self._periodic_stats_collection)),
             asyncio.create_task(self._supervised("library_cache", self._periodic_library_cache)),
+            asyncio.create_task(self._supervised("watched_titles", self._periodic_watched_titles)),
             asyncio.create_task(self._supervised("ticket_auto_close", self._periodic_ticket_auto_close)),
             asyncio.create_task(self._supervised("chat_purge", self._periodic_chat_purge)),
             asyncio.create_task(self._supervised("notification_purge", self._periodic_notification_purge)),
