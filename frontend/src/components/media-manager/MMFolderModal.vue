@@ -125,7 +125,7 @@
                 :class="{ active: s.active }"
                 @click="((s.active = !s.active), updateFolderPreview())"
               >
-                Saison {{ String(s.season).padStart(2, '0') }}
+                {{ seasonFolder(s.season) }}
               </span>
             </div>
           </div>
@@ -157,6 +157,7 @@
 <script setup>
 import { computed, ref, useId } from 'vue'
 import { useMediaManager, CATS } from '@/composables/useMediaManager'
+import { TMDB_LANGS } from '@/constants/tmdbLangs'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { ArrowRight, Check, Files, Folder, Pencil, RefreshCw, X } from 'lucide-vue-next'
 import '@/assets/styles/folder-modal.css'
@@ -178,23 +179,14 @@ const {
   detectSeasons,
   execRenameAllFolders,
   execFolderOrganize,
-  anomalyRules,
+  seasonFolder,
+  titleLang,
 } = useMediaManager()
 
-// Audio tag presets keyed by the user's TMDB language selection.
-const TMDB_LANGS = [
-  { code: 'fr-FR', tags: ['MULTI', 'VOSTFR', 'VFF', 'VFI', 'VO', 'VOSTA'] },
-  { code: 'en-US', tags: ['MULTI', 'DUBBED', 'SUB', 'VO'] },
-  { code: 'de-DE', tags: ['MULTI', 'DUBBED', 'SUB', 'OV'] },
-  { code: 'es-ES', tags: ['MULTI', 'VOSE', 'CAST', 'VO'] },
-  { code: 'it-IT', tags: ['MULTI', 'DUBBED', 'SUB', 'OV'] },
-  { code: 'pt-BR', tags: ['MULTI', 'DUBLADO', 'LEG', 'VO'] },
-  { code: 'ja-JP', tags: ['MULTI', 'VOSTFR', 'VOSTA', 'RAW'] },
-]
-const audioTagsForLang = computed(() => {
-  const saved = anomalyRules.value._tmdbLang || 'fr-FR'
-  return TMDB_LANGS.find(l => l.code === saved)?.tags || TMDB_LANGS[0].tags
-})
+// Audio tag presets of the language titles are looked up in.
+const audioTagsForLang = computed(
+  () => TMDB_LANGS.find(l => l.code === titleLang.value)?.tags || TMDB_LANGS[0].tags,
+)
 
 // Where a new folder goes: from "All", nothing else on screen tells.
 const tabLabel = computed(() => CATS.value.find(c => c.key === folderTarget.value.cat)?.label)

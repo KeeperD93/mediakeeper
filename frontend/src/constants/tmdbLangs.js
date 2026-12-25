@@ -1,9 +1,11 @@
+/** The languages titles can be looked up in, and the word each names a season folder with. */
 export const TMDB_LANGS = [
   {
     code: 'fr-FR',
     flag: '🇫🇷',
     label: 'French',
     hint: 'Titles and episodes in French',
+    season: 'Saison',
     tags: ['MULTI', 'VOSTFR', 'VFF', 'VFI', 'VO', 'VOSTA'],
   },
   {
@@ -11,6 +13,7 @@ export const TMDB_LANGS = [
     flag: '🇺🇸',
     label: 'English',
     hint: 'Titles and episodes in English',
+    season: 'Season',
     tags: ['MULTI', 'DUBBED', 'SUB', 'VO'],
   },
   {
@@ -18,6 +21,7 @@ export const TMDB_LANGS = [
     flag: '🇩🇪',
     label: 'German',
     hint: 'Titles and episodes in German',
+    season: 'Staffel',
     tags: ['MULTI', 'DUBBED', 'SUB', 'OV'],
   },
   {
@@ -25,6 +29,7 @@ export const TMDB_LANGS = [
     flag: '🇪🇸',
     label: 'Spanish',
     hint: 'Titles and episodes in Spanish',
+    season: 'Temporada',
     tags: ['MULTI', 'VOSE', 'CAST', 'VO'],
   },
   {
@@ -32,6 +37,7 @@ export const TMDB_LANGS = [
     flag: '🇮🇹',
     label: 'Italian',
     hint: 'Titles and episodes in Italian',
+    season: 'Stagione',
     tags: ['MULTI', 'DUBBED', 'SUB', 'OV'],
   },
   {
@@ -39,6 +45,7 @@ export const TMDB_LANGS = [
     flag: '🇧🇷',
     label: 'Portuguese',
     hint: 'Titles and episodes in Portuguese',
+    season: 'Temporada',
     tags: ['MULTI', 'DUBLADO', 'LEG', 'VO'],
   },
   {
@@ -46,6 +53,10 @@ export const TMDB_LANGS = [
     flag: '🇯🇵',
     label: 'Japanese',
     hint: 'Titles and episodes in Japanese',
+    season: 'Season',
     tags: ['MULTI', 'VOSTFR', 'VOSTA', 'RAW'],
   },
 ]
+
+/** Every word a season folder may already bear, for a pattern. */
+export const SEASON_WORDS = [...new Set(TMDB_LANGS.map(lang => lang.season))].join('|')

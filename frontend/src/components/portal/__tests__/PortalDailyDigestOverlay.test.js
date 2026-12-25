@@ -116,6 +116,24 @@ describe('PortalDailyDigestOverlay.vue', () => {
     expect(wrapper.find('.dd-panel').exists()).toBe(false)
   })
 
+  it.each([
+    ['open', { digest: digest() }, {}],
+    ['closed today', { dismissed: true, digest: digest() }, {}],
+    ['with nothing to show', { digest: null }, {}],
+    ['left to the wizard to open', { digest: digest() }, { auto: false, open: true }],
+  ])('says once it has had its turn: %s', async (_, payload, props) => {
+    await open(payload, props)
+    expect(wrapper.emitted('settled')).toHaveLength(1)
+  })
+
+  it('has its turn even when the server does not answer', async () => {
+    apiGet.mockRejectedValue(new Error('down'))
+    wrapper = mount(PortalDailyDigestOverlay)
+    expect(wrapper.emitted('settled')).toBeUndefined()
+    await flushPromises()
+    expect(wrapper.emitted('settled')).toHaveLength(1)
+  })
+
   it('opens on demand from the avatar menu, even after being closed today', async () => {
     await open({ dismissed: true, digest: digest() }, { auto: false })
     expect(apiGet).not.toHaveBeenCalled()

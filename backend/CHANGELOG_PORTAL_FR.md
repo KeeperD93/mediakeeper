@@ -18,6 +18,7 @@ utilisateurs.
 
 ### Added
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
+- Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
@@ -75,6 +76,7 @@ utilisateurs.
 - Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
+- Connexion — la page est en anglais pour un navigateur ni en français ni en anglais.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
 - Maintenance — la page d'attente s'ouvre d'elle-même, puis le portail revient tout seul.
 
@@ -82,9 +84,12 @@ utilisateurs.
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
+- Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
+- Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
+- Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
@@ -110,6 +115,7 @@ utilisateurs.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
+- Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
@@ -149,6 +155,7 @@ utilisateurs.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime », « Le Collectionneur Ultime » et « La Totale ».
+- Trophées secrets — ils se gagnent quelle que soit la langue des fiches de la bibliothèque.
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
@@ -179,6 +186,8 @@ utilisateurs.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.
+- Tous les trophées — les catégories sont dans ta langue, « Curateur » et « Bibliothécaire » ont leur icône.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
 - Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.
@@ -193,6 +202,7 @@ utilisateurs.
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
+- Accueil — « Oscars & primés » : les films les mieux notés, plus des films de Noël.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 

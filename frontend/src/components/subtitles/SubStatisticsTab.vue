@@ -96,6 +96,7 @@
 import { ref, computed } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useSubtitles } from '@/composables/useSubtitles'
+import { toDate } from '@/utils/format'
 import SubCoverageBar from './SubCoverageBar.vue'
 import MkEmptyState from '@/components/common/MkEmptyState.vue'
 
@@ -139,7 +140,7 @@ function scoreBarWidth(count) {
 }
 
 function formatDay(day) {
-  const d = new Date(day)
+  const d = toDate(day)
   return `${d.getDate()}/${d.getMonth() + 1}`
 }
 

@@ -18,8 +18,12 @@ from services.portal.emby_index import (
     sync_emby_tmdb_index,
 )
 
-SAGA = {"original_language": "en", "belongs_to_collection": {"id": 77, "name": "Test Saga"}}
-ALONE = {"original_language": "fr", "belongs_to_collection": None}
+SAGA = {
+    "original_language": "en", "belongs_to_collection": {"id": 77, "name": "Test Saga"},
+    "genres": [{"id": 27, "name": "Horror"}, {"id": 53, "name": "Thriller"}],
+    "keywords": {"keywords": [{"id": 9714, "name": "remake"}, {"id": 207317, "name": "christmas"}]},
+}
+ALONE = {"original_language": "fr", "belongs_to_collection": None, "keywords": {"keywords": [{"id": 9714, "name": "remake"}]}}
 
 
 @pytest.fixture
@@ -28,13 +32,15 @@ def tmdb(monkeypatch):
     answers: dict[int, object] = {}
     asked: list[str] = []
 
-    async def get(url, **_kwargs):
+    async def get(url, params=None, **_kwargs):
         asked.append(url.split("/3/")[1])
         answer = answers.get(int(url.rsplit("/", 1)[1]), ALONE)
         if isinstance(answer, Exception):
             raise answer
         status = answer if isinstance(answer, int) else 200
-        return SimpleNamespace(status_code=status, json=lambda: answer)
+        # The keywords only come when they are asked for.
+        silent = set() if params == {"append_to_response": "keywords"} else {"keywords"}
+        return SimpleNamespace(status_code=status, json=lambda: {key: answer[key] for key in answer if key not in silent})
 
     monkeypatch.setattr(_enrich, "get_external_client", lambda: SimpleNamespace(get=AsyncMock(side_effect=get)))
     return SimpleNamespace(answers=answers, asked=asked)
@@ -96,8 +102,42 @@ async def test_a_film_learns_its_collection_and_is_asked_about_once(db_session, 
     assert (index["saga"].collection_id, index["saga"].original_language) == (77, "en")
     assert (index["alone"].collection_id, index["alone"].original_language) == (None, "fr")
     assert (index["unknown"].collection_id, index["unknown"].original_language) == (None, None)
+    assert [index[title].genre_ids for title in ("saga", "alone", "unknown")] == [[27, 53], [], []]
+    assert [index[title].christmas for title in ("saga", "alone", "unknown")] == [True, False, False]
     assert await _enrich.enrich_index(db_session, "key") == {"enriched": 0, "left_to_enrich": 0, "left_watched": 0}
     assert len(tmdb.asked) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_title_asked_about_before_the_genres_were_kept_is_asked_once_more(db_session, tmdb):
+    """And keeps what is known of it until TMDB answers: trophies read it."""
+    then = datetime(2026, 3, 1, tzinfo=UTC)
+    tmdb.answers[1] = 503
+    db_session.add_all([
+        _title("film-1", 1, original_language="en", collection_id=77, enriched_at=then),
+        RemovedTitle(emby_item_id="gone-2", tmdb_id=2, media_type="tv", original_language="fr", enriched_at=then),
+        _title("film-3", 3, enriched_at=then, genre_ids=[]),
+    ])
+    await db_session.commit()
+
+    assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 1
+    film = (await _index(db_session))["film-1"]
+    assert (film.original_language, film.collection_id, to_utc(film.enriched_at), film.genre_ids) == ("en", 77, then, None)
+    tmdb.answers[1] = SAGA
+    assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 0
+    assert (await _index(db_session))["film-1"].genre_ids == [27, 53]
+    assert tmdb.asked == ["movie/1", "tv/2", "movie/1"]
+
+
+@pytest.mark.asyncio
+async def test_a_title_tmdb_no_longer_knows_keeps_what_was_known(db_session, tmdb):
+    tmdb.answers[1] = 404
+    db_session.add(_title("film-1", 1, original_language="en", collection_id=77, enriched_at=datetime(2026, 3, 1, tzinfo=UTC)))
+    await db_session.commit()
+
+    await _enrich.enrich_index(db_session, "key")
+    film = (await _index(db_session))["film-1"]
+    assert (film.original_language, film.collection_id, film.genre_ids, film.christmas) == ("en", 77, [], False)
 
 
 @pytest.mark.asyncio
@@ -202,7 +242,8 @@ async def test_a_title_identified_again_is_asked_about_again(db_session, tmdb):
 
     await _upsert_index(db_session, "film-1", 2, "movie", "Test Movie")
     await db_session.commit()
-    assert (await _index(db_session))["film-1"].collection_id is None
+    title = (await _index(db_session))["film-1"]
+    assert (title.collection_id, title.genre_ids, title.christmas) == (None, None, None)
     await _enrich.enrich_index(db_session, "key")
     assert tmdb.asked == ["movie/1", "movie/2"]
 

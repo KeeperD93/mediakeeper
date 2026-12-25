@@ -1,10 +1,10 @@
 """Shared helpers: library name normalization, languages, SQL filters."""
-import re
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import LibraryCache, PlaybackSession
+from services.stats_collector._cache import _normalize_library_name as library_key
+from services.stats_collector._cache import libraries_by_name
 
 
 async def _get_library_name_map(db: AsyncSession) -> dict[str, str]:
@@ -13,22 +13,7 @@ async def _get_library_name_map(db: AsyncSession) -> dict[str, str]:
     Merge folder names (e.g. 'mangasetanimes') with
     the real Emby names (e.g. 'Mangas & Animes') via LibraryCache.
     """
-    result = await db.execute(select(LibraryCache))
-    libs = result.scalars().all()
-    mapping = {}
-    for lib in libs:
-        canonical = lib.name
-        if not canonical:
-            continue
-        mapping[canonical] = canonical
-        norm = re.sub(r'[^a-z0-9]', '', canonical.lower()
-                      .replace('é', 'e').replace('è', 'e').replace('ê', 'e')
-                      .replace('à', 'a').replace('â', 'a')
-                      .replace('ô', 'o').replace('ù', 'u').replace('û', 'u')
-                      .replace('î', 'i').replace('ï', 'i')
-                      .replace('ç', 'c').replace('&', 'et'))
-        mapping[norm] = canonical
-    return mapping
+    return libraries_by_name((await db.scalars(select(LibraryCache.name))).all())
 
 
 def _normalize_library_name(name: str, lib_map: dict[str, str]) -> str:
@@ -37,15 +22,7 @@ def _normalize_library_name(name: str, lib_map: dict[str, str]) -> str:
         return name
     if name in lib_map:
         return lib_map[name]
-    norm = re.sub(r'[^a-z0-9]', '', name.lower()
-                  .replace('é', 'e').replace('è', 'e').replace('ê', 'e')
-                  .replace('à', 'a').replace('â', 'a')
-                  .replace('ô', 'o').replace('ù', 'u').replace('û', 'u')
-                  .replace('î', 'i').replace('ï', 'i')
-                  .replace('ç', 'c').replace('&', 'et'))
-    if norm in lib_map:
-        return lib_map[norm]
-    return name
+    return lib_map.get(library_key(name), name)
 
 
 async def _names_shown_as(db: AsyncSession, library_name: str) -> list[str]:

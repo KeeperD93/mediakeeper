@@ -14,7 +14,8 @@ vi.mock('@/composables/useConfirm', () => ({
   useConfirm: () => vi.fn(() => Promise.resolve(true)),
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: k => k }) }))
-// Avoid pulling the real i18n singleton (via datetime) into this unit test.
+// Avoid pulling the real i18n singleton (via bytes and datetime) into this unit test.
+vi.mock('@/utils/bytes', () => ({ formatBytes: String }))
 vi.mock('@/utils/datetime', () => ({ localizedDate: () => '' }))
 
 import { useDuplicates } from '@/composables/useDuplicates'

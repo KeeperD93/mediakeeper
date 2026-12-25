@@ -100,6 +100,26 @@ async def test_payload_label_default_fr(monkeypatch):
     assert "Fiche TMDB" in blob
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lang, season, episode", [("fr", "Saison 3", "Épisode 5"), ("en", "Season 3", "Episode 5")])
+@pytest.mark.parametrize("kind", ["Episode", "Season", "Grouped"])
+async def test_a_season_is_named_in_the_language_of_the_webhook(monkeypatch, kind, lang, season, episode):
+    """Under the French name of the variable as under the English one."""
+    async def no_image(*_, **__):
+        return ""
+
+    monkeypatch.setattr(pl, "_get_image_url", no_image)
+    item = {
+        "Type": kind, "Name": "Sample Episode", "SeriesName": "Sample Show", "ChildCount": 4, "ProviderIds": {},
+        "ParentIndexNumber": 3, "IndexNumber": 5 if kind == "Episode" else 3,
+    }
+    template = {f"added_{kind.lower()}": "<saison> | <season> | <episode>"}
+    payload = await pl.build_discord_payload(item, {"lang": lang, "templates": template}, "", "", db=None)
+    said = payload["content"] + str(payload["embeds"])
+    assert f"{season} | {season}" in said
+    assert (episode in said) is (kind == "Episode")
+
+
 async def test_what_the_server_announces_follows_the_language_of_the_instance(db_session, monkeypatch):
     """The one its environment gives, until an administrator picks another."""
     monkeypatch.setattr(i18n, "DEFAULT_LOCALE", "en")

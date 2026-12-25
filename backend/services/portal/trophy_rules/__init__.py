@@ -20,9 +20,9 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 from ._account import COMPETITOR_POSITIONS
 from ._finished import Finished, Kept, Known, still_finished
 from ._inventory import load_libraries
-from ._load import load_player
+from ._load import load_player, load_titles
 from ._others import Others
-from ._play import EPISODE, MOVIE, Play
+from ._play import EPISODE, MOVIE, Play, Title, title_among
 from ._player import Need, Player, Rule
 from ._progress import Progress
 from ._registry import RULES, rule_key
@@ -48,12 +48,15 @@ __all__ = [
     "Player",
     "Progress",
     "Rule",
+    "Title",
     "are_known",
     "finished_at",
     "load_libraries",
     "load_others",
     "load_player",
+    "load_titles",
     "on_clock",
     "rule_key",
     "still_finished",
+    "title_among",
 ]

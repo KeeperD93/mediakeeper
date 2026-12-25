@@ -1,6 +1,7 @@
 """Give the plays that name no real library the one they belong to.
 
-A play can bear the name of a sub-folder (``Archives``), the one its library bore before, or none.
+A play can bear the name of a sub-folder (``Archives``), the one its library bore before, one an
+import made up, or none.
 Shared by the manual ``/api/stats/migrate/library-names`` endpoint and the periodic library-cache
 refresh.
 """
@@ -12,6 +13,7 @@ from itertools import batched
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.playback import IMPORTED_SESSION_KEY_PREFIXES, WATCH_ITEM_TYPES
 from core.database import release_connection
 from models.playback_stats import LibraryCache, PlaybackCompletion, PlaybackSession
 from services.settings import get_active_media_source
@@ -24,6 +26,17 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 _TASK = "LIBRARY_NAMES"
 # Titles asked about between two commits: what was learnt is not lost with the rest.
 _WRITTEN_AT_ONCE = 100
+_IMPORTED = or_(*(PlaybackSession.session_key.startswith(prefix, autoescape=True) for prefix in IMPORTED_SESSION_KEY_PREFIXES))
+# Older versions filed an imported play there when nothing said its library, whatever those of the media
+# server are called. One can be right, so it stays until the media server has said better.
+_MADE_UP = and_(
+    _IMPORTED, PlaybackSession.library_id.is_(None), PlaybackSession.library_name.in_(("Films", "Séries", "Musique")),
+)
+# Installed again, a media server gives the id of a title to another. ``play_titles`` writes the length of an
+# imported one once it has proved that it is still the one played.
+_STILL_ITS_OWN = or_(
+    ~_IMPORTED, PlaybackSession.runtime_ticks.is_not(None), PlaybackSession.item_type.not_in(sorted(WATCH_ITEM_TYPES)),
+)
 
 
 async def follow_new_names(db: AsyncSession, names: Mapping[str, str]) -> None:
@@ -51,7 +64,7 @@ def _id_kept(lib_id: str | None) -> ColumnElement[str | None]:
 
 async def repair_library_names(db: AsyncSession, collect_details: bool = False) -> dict:
     """Ask the media server for the library of the plays whose ``library_name`` is missing or not a
-    real one (a sub-folder / slug), and write its true CollectionFolder name.
+    real one (a sub-folder / slug), or may be made up, and write its true CollectionFolder name.
 
     Idempotent: rows already on a valid library name are skipped, so once the
     collector writes correct names the steady state costs no Emby calls (and a
@@ -68,7 +81,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
     are realigned on the play they come from, so a renamed library keeps its
     history on both tables.
     """
-    from services.stats_collector import _emby_admin_user_id, _normalize_library_name
+    from services.stats_collector import _emby_admin_user_id, libraries_by_name
 
     source = await get_active_media_source(db)
     if not source or source.get("source") not in ("emby", "jellyfin"):
@@ -84,10 +97,10 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
     valid_names = {r.name for r in library_rows if r.name}
     library_aliases = {
         "by_id": {str(r.lib_id): r.name for r in library_rows if r.lib_id and r.name},
-        "by_name": {_normalize_library_name(r.name): r.name for r in library_rows if r.name},
+        "by_name": libraries_by_name(r.name for r in library_rows),
     }
 
-    misplaced = PlaybackSession.library_name.is_(None)
+    misplaced = and_(_STILL_ITS_OWN, or_(PlaybackSession.library_name.is_(None), _MADE_UP))
     if valid_names:
         misplaced = or_(misplaced, PlaybackSession.library_name.not_in(valid_names))
     plays: dict[str, list[str]] = defaultdict(list)  # item id -> how each of its plays names it
@@ -115,7 +128,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
                 found[name, lib_id].append(item_id)
             # A media server that did not answer said nothing of that title: it is asked again as before.
             if said["status"] != "error":
-                space_out(_TASK, item_id, settled=name in valid_names)
+                space_out(_TASK, item_id, settled=name in valid_names and lib_id is not None)
             counts[said["status"]] += len(plays[item_id])
             if collect_details:
                 details += [{"item_id": item_id, "item_name": item_name, **said} for item_name in plays[item_id]]

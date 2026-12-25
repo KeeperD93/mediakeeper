@@ -9,6 +9,8 @@ import i18n from '@/i18n'
 // refreshed manually after an action that creates a notification.
 const items = ref([])
 const unread = ref(0)
+// Trophies the « Trophy unlocked! » window has to show: the same call says both.
+const unlocks = ref(0)
 const loading = ref(false)
 const loadingMore = ref(false)
 const nextCursor = ref(null)
@@ -24,6 +26,7 @@ export function useNotifications() {
     try {
       const res = await apiGet('/api/portal/notifications/count')
       unread.value = res?.unread || 0
+      unlocks.value = res?.unlocks || 0
     } catch {
       /* silent */
     }
@@ -111,6 +114,7 @@ export function useNotifications() {
   return {
     items,
     unread,
+    unlocks,
     loading,
     loadingMore,
     hasMore,

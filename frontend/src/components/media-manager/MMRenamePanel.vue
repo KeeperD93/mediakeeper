@@ -162,6 +162,7 @@
 <script setup>
 import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useCopy } from '@/composables/useCopy'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
 import { useMMRenamePanelUI } from '@/composables/useMMRenamePanelUI'
@@ -185,13 +186,9 @@ const {
   computeDiff,
 } = useMediaManager()
 
+const { copy } = useCopy()
 async function copyName(name) {
-  try {
-    await navigator.clipboard.writeText(name)
-    showToast(t('mediaManager.nameCopied'), TOAST_TYPE.OK)
-  } catch {
-    showToast(t('common.copyFailed'), TOAST_TYPE.ERR)
-  }
+  if (await copy(name)) showToast(t('mediaManager.nameCopied'), TOAST_TYPE.OK)
 }
 
 const diffMode = ref(false)

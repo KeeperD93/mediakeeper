@@ -1,11 +1,18 @@
 <template>
   <Teleport to="body">
     <div v-if="modelValue" class="ta-overlay">
-      <div class="ta-panel">
+      <div
+        ref="panelRef"
+        class="ta-panel"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        tabindex="-1"
+      >
         <!-- Header: global progress -->
         <div class="ta-header">
           <div class="ta-header-left">
-            <h2 class="ta-title">{{ $t('portal.profile.trophies') }}</h2>
+            <h2 :id="titleId" class="ta-title">{{ $t('portal.profile.trophies') }}</h2>
             <div class="ta-progress-wrap">
               <div class="ta-progress-bar">
                 <div class="ta-progress-fill" :style="{ width: globalProgressPct + '%' }" />
@@ -17,7 +24,7 @@
               </div>
             </div>
           </div>
-          <button class="ta-close" @click="$emit('update:modelValue', false)">&times;</button>
+          <button class="ta-close" :aria-label="$t('common.close')" @click="close">&times;</button>
         </div>
 
         <div class="ta-body">
@@ -53,7 +60,7 @@
             >
               <component :is="cat.icon" :size="18" class="ta-cat-icon" />
               <div class="ta-cat-info">
-                <div class="ta-cat-name">{{ cat.label }}</div>
+                <div class="ta-cat-name">{{ $t(`portal.profile.trophyCategories.${cat.id}`) }}</div>
                 <div class="ta-cat-count">{{ cat.unlocked }} / {{ cat.total }}</div>
               </div>
               <div class="ta-cat-bar">
@@ -225,10 +232,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, toRef, useId } from 'vue'
 import { HelpCircle, Gift, Pin, Crown, Search, Sparkles } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { TROPHY_STATUS, TROPHY_CATEGORY } from '@/constants/achievements'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
 import { localizedDate } from '@/utils/datetime'
 
@@ -245,7 +253,14 @@ const props = defineProps({
   pinnedIds: { type: Array, default: () => [] },
 })
 
-defineEmits(['update:modelValue', 'update:selectedCategory', 'toggle-pin'])
+const emit = defineEmits(['update:modelValue', 'update:selectedCategory', 'toggle-pin'])
+
+const titleId = useId()
+const panelRef = ref(null)
+function close() {
+  emit('update:modelValue', false)
+}
+useFocusTrap({ active: toRef(props, 'modelValue'), containerRef: panelRef, onEscape: close })
 
 const reducedMotion = usePrefersReducedMotion()
 const focusedId = ref(null)
@@ -283,6 +298,15 @@ function trophyDesc(ach) {
 
 const searchQuery = ref('')
 const rewardFilterOnly = ref(false)
+// Closed, the wall forgets them: they could hide the trophy it opens on next.
+watch(
+  () => props.modelValue,
+  open => {
+    if (open) return
+    searchQuery.value = ''
+    rewardFilterOnly.value = false
+  },
+)
 const searchedTrophies = computed(() => {
   let list = props.filteredTrophies || []
   if (rewardFilterOnly.value) list = list.filter(ach => !!ach.title_reward)

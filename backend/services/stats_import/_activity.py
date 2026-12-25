@@ -160,12 +160,8 @@ async def _import_playback_activity(
 
             item_id_str = entry.get("NowPlayingItemId") or ""
             episode_id_str = entry.get("EpisodeId") or ""
+            # Left out when the backup does not say it: the repair of the libraries asks the media server.
             library_name = item_to_library.get(episode_id_str) or item_to_library.get(item_id_str)
-            if not library_name:
-                if item_type == "Episode":
-                    library_name = "Séries"
-                else:
-                    library_name = "Films" if item_type == "Movie" else "Musique"
 
             row = PlaybackSession(
                 session_key=session_key,

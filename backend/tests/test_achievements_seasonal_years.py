@@ -20,7 +20,7 @@ from services.portal.achievements_seasonal import (
     SeasonalPlay,
     _compute_seasonal_years,
 )
-from services.portal.trophy_rules import RULES, Player
+from services.portal.trophy_rules import RULES, Player, Title
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_history_helpers import TICKS
@@ -161,22 +161,29 @@ GENRES = {
 }
 
 
+@pytest.mark.parametrize("named", [True, False])
 @pytest.mark.parametrize("achievement_id", SEASONAL_IDS)
-def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id):
+def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id, named):
     """The badges load a few columns, not whole rows, to keep the profile quick.
 
     A rule that comes to need another would raise on a real profile, where only
     these are there. Here it raises in CI instead, naming the attribute.
-    Each rule is asked on a day it answers to, so it reaches the columns.
+    Each rule is asked on a day it answers to, so it reaches the columns, of a movie the play says
+    enough of, then of one only its title tells about.
     """
     only_for_finished_at = {"session_key", "runtime_ticks", "watched_seconds"}
     assert {column.key for column in SEASONAL_COLUMNS} - only_for_finished_at | {"local_start"} == set(SeasonalPlay._fields)
     day = TRIGGERING_DAY[achievement_id]
     play = SeasonalPlay(
-        started_at=day, ended_at=day, completed_at=day, local_start=day, genres=GENRES[achievement_id], item_name="A Test Christmas", item_type="Movie",
+        started_at=day, ended_at=day, completed_at=day, local_start=day, item_id="film-1", item_type="Movie",
+        genres=GENRES[achievement_id] if named else "ホラー", item_name="A Test Christmas" if named else "テスト",
+    )
+    title = Title(
+        2001, "en", day, None, removed=True, name=play.item_name,
+        genre_ids=[] if named else [12, 27, 10749, 10751], christmas=not named,
     )
 
-    assert RULES[achievement_id].read(Player(now=day, zone=UTC, plays=[play])).value == 1
+    assert RULES[achievement_id].read(Player(now=day, zone=UTC, plays=[play], titles={"film-1": title})).value == 1
 
 
 @pytest.mark.asyncio

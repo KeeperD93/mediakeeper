@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import i18n from '@/i18n'
 import fr from '@/locales/fr.json'
 import * as state from '@/composables/mediaManagerState'
 import { setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
@@ -28,6 +29,7 @@ beforeEach(async () => {
   page = await mountMediaManager(answers)
 })
 afterEach(() => {
+  delete state.anomalyRules.value._tmdbLang
   state.modalFolders.value.show = false
   page.unmount()
   vi.restoreAllMocks()
@@ -80,6 +82,26 @@ describe('MediaManagerView — "Organize folders"', () => {
     await organize(...names)
 
     expect(proposed()).toEqual(['Saison 01', 'Saison 02', 'Saison 03'])
+  })
+
+  it.each([
+    ['fr-FR', 'Saison 01'],
+    ['en-US', 'Season 01'],
+    ['de-DE', 'Staffel 01'],
+    ['es-ES', 'Temporada 01'],
+  ])('names a season in the language of the titles, %s', async (language, name) => {
+    state.anomalyRules.value = { ...state.anomalyRules.value, _tmdbLang: language }
+    await organize('Staffel 1')
+
+    expect(proposed()).toEqual([name])
+  })
+
+  it('looks titles up in the language of the interface until one is chosen', () => {
+    expect(state.titleLang.value).toBe('fr-FR')
+    i18n.global.locale.value = 'en'
+    expect(state.titleLang.value).toBe('en-US')
+    state.anomalyRules.value = { ...state.anomalyRules.value, _tmdbLang: 'it-IT' }
+    expect(state.titleLang.value).toBe('it-IT')
   })
 
   it('keeps the title of each folder when they are not of one series', async () => {

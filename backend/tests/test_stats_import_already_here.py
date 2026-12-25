@@ -130,7 +130,7 @@ async def test_a_play_the_other_tool_copied_is_told_by_its_number(db_session):
     copied, plugin = [_copied(7, EVENING, 60)], [_plugin(7, EVENING, 60, ItemType="Audio")]
     assert await _import(db_session, copied, plugin) == (1, 0, ["jsplugin_7"])
     [song] = (await db_session.execute(select(PlaybackSession))).scalars()
-    assert (song.item_type, song.library_name) == ("Audio", "Musique")
+    assert song.item_type == "Audio"
     assert await _import(db_session, copied) == (0, 1, ["jsplugin_7"])
 
     # From a backup without the second list.
@@ -176,7 +176,7 @@ async def test_a_play_is_filed_at_the_time_it_was_watched(db_session, minutes, b
 async def test_what_has_no_picture_is_music(db_session, streams, kind):
     await _import(db_session, [_activity(1, EVENING, 4, MediaStreams=streams)])
     [row] = (await db_session.execute(select(PlaybackSession))).scalars()
-    assert (row.item_type, row.library_name) == (kind, "Musique" if kind == "Audio" else "Films")
+    assert row.item_type == kind
 
 
 async def test_an_episode_and_a_track_told_in_part(db_session):

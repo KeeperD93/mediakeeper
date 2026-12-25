@@ -113,7 +113,8 @@ def former_value(key: str, player: Player) -> int:
     plays = player.plays if key != _SUMMER else [
         play for play in player.dated if play.local_start.month in _SUMMER_MONTHS
     ]
-    as_finished = replace(player, plays=[
+    # Nor did it know more of a title than its play says.
+    as_finished = replace(player, titles={}, plays=[
         play._replace(
             completed_at=play.completed_at or play.ended_at or play.started_at,
             item_type=MOVIE if any_video else play.item_type,

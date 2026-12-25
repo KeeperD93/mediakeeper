@@ -9,7 +9,14 @@
     <div class="up-hinfo">
       <div class="up-name">{{ profileName }}</div>
       <div v-if="userProfile" class="up-sub">
-        {{ userProfile.play_count?.toLocaleString(undefined) }} lectures —
+        {{
+          $t(
+            'stats.playsCount',
+            { n: localizedNumber(userProfile.play_count ?? 0) },
+            userProfile.play_count ?? 0,
+          )
+        }}
+        —
         {{ ticksToDuration(userProfile.total_ticks) }}
       </div>
     </div>
@@ -26,6 +33,7 @@
 <script setup>
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import MkButton from '@/components/common/MkButton.vue'
+import { localizedNumber } from '@/utils/localizedNumber'
 
 defineProps({
   profileName: { type: String, required: true },

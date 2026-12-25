@@ -43,7 +43,7 @@
       <span>{{ isMovie(r) ? '🎬' : '📺' }}</span>
       <span class="pt-reminder-title">TMDB #{{ r.tmdb_id }}</span>
       <span class="pt-reminder-date">
-        {{ r.release_date ? localizedDate(new Date(r.release_date)) : '—' }}
+        {{ r.release_date ? localizedDate(r.release_date) : '—' }}
       </span>
       <button class="pt-icon-btn" @click="removeRem(r.tmdb_id)"><i class="icon-x" /></button>
     </div>

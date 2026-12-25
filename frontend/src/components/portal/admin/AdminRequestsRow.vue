@@ -37,12 +37,11 @@
       <h3 class="arr-row-title">
         <span class="arr-row-title-text">{{ req.title }}</span>
         <button
-          v-if="canCopy"
           class="arr-row-copy"
           type="button"
           :title="copyTitleLabel"
           :aria-label="copyTitleLabel"
-          @click.prevent.stop="copyTitle"
+          @click.prevent.stop="copy(req.title || '')"
         >
           <Copy v-if="!copied" :size="14" :stroke-width="2.2" />
           <Check v-else :size="14" :stroke-width="2.5" />
@@ -150,12 +149,13 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, CircleCheck, Copy, Film, Trash2, Undo2, X } from 'lucide-vue-next'
 import { isTv } from '@/constants/media'
 import { REQUEST_STATUS } from '@/constants/requests'
 import MkAvatar from '@/components/common/MkAvatar.vue'
+import { useCopy } from '@/composables/useCopy'
 import { formatAgo as formatAgoUtil } from '@/utils/formatAgo'
 
 const props = defineProps({
@@ -178,23 +178,8 @@ function remove(event) {
 const { t } = useI18n()
 const formatAgo = input => formatAgoUtil(input, t, { style: 'verbose' })
 
-// No clipboard API outside a secure context (http on a LAN address): no button.
-const canCopy = !!globalThis.navigator?.clipboard
-const copied = ref(false)
+const { copied, copy } = useCopy()
 const copyTitleLabel = computed(() => (copied.value ? t('common.copied') : t('common.copy')))
-
-async function copyTitle() {
-  try {
-    await navigator.clipboard.writeText(props.req.title || '')
-  } catch (e) {
-    console.error('[AdminRequestsRow.copyTitle]', e) // permission refused
-    return
-  }
-  copied.value = true
-  setTimeout(() => {
-    copied.value = false
-  }, 1600)
-}
 
 const backdropStyle = computed(() => ({
   backgroundImage: props.req.backdrop_url ? `url(${props.req.backdrop_url})` : 'none',

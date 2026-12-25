@@ -7,6 +7,7 @@ from services.media_manager._paths import _entry_within_media_roots
 from services.path_config import get_configured_path_roots, get_existing_media_path_roots, is_path_within_backup_dir
 
 from ._constants import logger, _SUBTITLE_FILE_EXTENSIONS
+from ._lang import short_lang
 
 
 async def _get_local_path_roots(db: AsyncSession | None) -> list[Path]:
@@ -158,14 +159,7 @@ def suggest_subtitle_path(media_path: str, language: str) -> str:
     Example: movie.mkv -> movie.fr.srt
     The returned path must be visible inside the container via the Docker volumes."""
     p = Path(media_path)
-    lang_short = {
-        "fre": "fr", "eng": "en", "spa": "es", "ger": "de", "ita": "it", "por": "pt",
-        "nld": "nl", "dut": "nl", "rus": "ru", "jpn": "ja", "chi": "zh", "kor": "ko",
-        "ara": "ar", "pol": "pl", "tur": "tr", "swe": "sv", "dan": "da", "nor": "no",
-        "fin": "fi", "ces": "cs", "ron": "ro", "hun": "hu", "ell": "el", "heb": "he",
-        "tha": "th", "vie": "vi", "ind": "id", "ukr": "uk", "hin": "hi",
-    }.get(language, language[:2] if len(language) >= 2 else language)
-    return str(p.with_suffix(f".{lang_short}.srt"))
+    return str(p.with_suffix(f".{short_lang(language)[:2]}.srt"))
 
 
 def delete_external_subtitle(filepath: str) -> dict:

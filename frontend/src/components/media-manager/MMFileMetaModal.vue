@@ -31,11 +31,7 @@
           <div class="mm-info-grid">
             <span class="mm-info-label">{{ $t('mediaManager.fileSize') }}</span>
             <span class="mm-info-val">
-              {{
-                formatBytes(fileMetaModal.data?.size_bytes, locale) ||
-                fileMetaModal.file.size_label ||
-                '—'
-              }}
+              {{ formatBytes(fileMetaModal.data?.size_bytes || fileMetaModal.file.size) }}
             </span>
             <span class="mm-info-label">{{ $t('mediaManager.fileDuration') }}</span>
             <span class="mm-info-val">
@@ -194,9 +190,9 @@ import { useMediaManager } from '@/composables/useMediaManager'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { Captions, FileText, Info, Video, Volume2 } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
+import { formatBytes } from '@/utils/bytes'
 import { localizedDate } from '@/utils/datetime'
 import {
-  formatBytes,
   formatDuration,
   formatBitrate,
   hdrLabel,

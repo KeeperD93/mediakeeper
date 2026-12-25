@@ -31,6 +31,9 @@ logger = logging.getLogger("mediakeeper.portal.library_notifications")
 # filled up while the instance was down works through the backlog a batch at
 # a time, so what it asks TMDB about genres stays bounded.
 MAX_TITLES_PER_PASS = 50
+# More titles waiting than this are no arrivals: a library read whole for the first time, or a new
+# one. Told batch after batch, they would ring every five minutes for days.
+MAX_TITLES_WAITING = 500
 
 # A title of the index, as the bell speaks of it.
 TitleKey = tuple[int, str]
@@ -46,6 +49,12 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
     """
     mark = _coerce_int(await get_setting(db, LIBRARY_SEEN_INDEX_SETTING))
     if mark is None:
+        await _mark_caught_up(db)
+        return 0
+
+    waiting = await db.scalar(select(func.count(EmbyTmdbIndex.id)).where(EmbyTmdbIndex.id > mark)) or 0
+    if waiting > MAX_TITLES_WAITING:
+        logger.info("[LIBRARY] %d titles at once, taken as already told", waiting)
         await _mark_caught_up(db)
         return 0
 

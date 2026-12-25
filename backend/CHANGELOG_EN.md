@@ -67,10 +67,14 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.
 - Statistics — the import also takes backups in the .jsonl format.
+- Statistics — the import no longer makes up a library ("Films", "Séries", "Musique").
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
 - Discord — announcements follow the default language of the instance until one is picked.
+- Setup wizard — the language picked is also the one of the portal and of the announcements.
+- Language — a browser neither in French nor in English opens MediaKeeper in English.
+- Discord — an announcement in English says "Season 3", no longer "Saison 3".
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — an interrupted replacement or move no longer loses a file.
 - Media Manager — an item being moved can no longer be renamed, replaced or deleted.
@@ -81,6 +85,9 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — names proposed for files go away with their folder, and those shown are those sent.
 - Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
 - Media Manager — a full or unreadable folder is no longer called empty.
+- Media Manager — a tab can be named in any alphabet.
+- Media Manager — titles and season folders in the language of the interface, until one is chosen.
+- Administration in English — sizes, free space and play counts are no longer left in French.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
@@ -93,8 +100,12 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — replacing or deleting a subtitle file asks first.
 - Subtitles — a film no longer lists the subtitle files of another title.
 - Subtitles — a download out of step shows its warning and correction again.
+- Subtitles — automatic download: a Dutch, Czech, Romanian or Greek subtitle already there is no longer fetched.
+- Subtitles — the history filters by every language it holds.
+- Subtitles — the grid of a series of more than 500 episodes shows them all.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - Scheduler — a task can no longer stop halfway without saying so.
+- Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered.
 - XP bonus — a bonus that pays nothing is no longer announced to members.
@@ -103,6 +114,8 @@ This section intentionally has no date so it is not shown to users.
 - Player sheet — the XP history can no longer show a negative total.
 - Watchlist — a scan run during an Emby or a TMDB outage no longer empties the list.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
+- Watchlist — release dates are no longer shown a day early in America.
+- Watchlist — searching for a title answers in your language.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
@@ -137,6 +150,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
 - Statistics — libraries: size and number of titles kept when Emby does not answer.
 - Statistics — a renamed library keeps its plays, even those of titles gone since.
+- Statistics — a library named in Japanese, Russian or Greek keeps its own plays.
 - Notification bell — reported chat messages translated, tag included.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
@@ -147,6 +161,7 @@ This section intentionally has no date so it is not shown to users.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
 - Debug tools — a trophy earned again after being locked is properly recorded.
 - Debug tools — trophies counted in UTC: failed backup and uncertain result reported, trophy earned again announced.
+- Portal — secret trophies: earned whatever the language of the Emby metadata (needs a TMDB key).
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
 - Portal — Events: replying to an invitation from a deleted host no longer fails.
@@ -154,6 +169,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Users — resetting a display name no longer erases text being typed in the panel.
+- "Copy" buttons — they work over http too, or say that the copy failed.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Administrators — a username reset before this update has to be picked again.
