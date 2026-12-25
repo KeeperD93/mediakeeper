@@ -74,6 +74,7 @@ utilisateurs.
 - Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — ce que tu as fini compte pour de bon, même retiré ou suivi d'une saison de plus.
+- Trophées « Complétiste » et « Une Saison d'un Trait » — ils retrouvent une série supprimée avant la mise à jour quand ses épisodes le confirment.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
