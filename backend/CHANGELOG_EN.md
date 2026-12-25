@@ -114,6 +114,7 @@ This section intentionally has no date so it is not shown to users.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
 - Watchlist — release dates are no longer shown a day early in America.
 - Watchlist — searching for a title answers in your language.
+- Dashboard — the activity feed names the titles, whatever the language of Emby.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
