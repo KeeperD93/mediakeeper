@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._recalculation import OUTSIDE_RECALCULATION
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
@@ -94,7 +95,7 @@ async def unhide_user_endpoint(
     return {"hidden_users": hidden}
 
 
-@router.delete("/users/{user_id}")
+@router.delete("/users/{user_id}", dependencies=OUTSIDE_RECALCULATION)
 async def delete_user_endpoint(
     user_id: str,
     db: AsyncSession = Depends(get_db),
@@ -106,7 +107,7 @@ async def delete_user_endpoint(
     return {"deleted": deleted}
 
 
-@router.post("/users/{user_id}/merge")
+@router.post("/users/{user_id}/merge", dependencies=OUTSIDE_RECALCULATION)
 async def merge_user_endpoint(
     user_id: str,
     req: MergeRequest,

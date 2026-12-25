@@ -13,6 +13,7 @@ const START_ERROR_KEYS = {
   missing_url_or_api_key: 'stats.repair.errNoConfig',
   lookup_failed: 'stats.recreated.errLookup',
   row_total_changed: 'stats.recreated.errRolledBack',
+  recalculation_running: 'common.apiError.recalculation_running',
 }
 
 /**

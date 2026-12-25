@@ -23,12 +23,14 @@ from collections import defaultdict
 from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import RECALCULATION_RUNNING
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
@@ -210,24 +212,28 @@ async def repair_recreated_items(
         result["details"] = pairing.details
 
     if apply and pairs:
-        moves = await _series_moves(db, pairing)
-        await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
-        await _move_series(db, moves)
-        rewritten = await _rewrite(db, pairs, names)
-        stores, problem = await rewrite_stores(db, pairs, pairing.series)
-        if problem:
-            # The history and the stores move in one transaction: a store that
-            # came out of shape takes the whole relink down with it.
-            await db.rollback()
-            logger.error("[RECREATED] relink rolled back, nothing written: %s", problem)
-            return {**result, "error": problem}
-        rewritten.update(stores)
-        result["rewritten"] = rewritten
-        await db.commit()
-        forget_calendar()
-        result["applied"] = True
-        logger.info(
-            "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
-            len(pairs), sum(rewritten.values()), len(skipped),
-        )
+        async with outside_recalculation(db) as is_free:
+            if not is_free:
+                logger.info("[RECREATED] left for the next pass: a recalculation is running")
+                return {**result, "error": RECALCULATION_RUNNING}
+            moves = await _series_moves(db, pairing)
+            await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
+            await _move_series(db, moves)
+            rewritten = await _rewrite(db, pairs, names)
+            stores, problem = await rewrite_stores(db, pairs, pairing.series)
+            if problem:
+                # The history and the stores move in one transaction: a store that
+                # came out of shape takes the whole relink down with it.
+                await db.rollback()
+                logger.error("[RECREATED] relink rolled back, nothing written: %s", problem)
+                return {**result, "error": problem}
+            rewritten.update(stores)
+            result["rewritten"] = rewritten
+            await db.commit()
+            forget_calendar()
+            result["applied"] = True
+            logger.info(
+                "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
+                len(pairs), sum(rewritten.values()), len(skipped),
+            )
     return result

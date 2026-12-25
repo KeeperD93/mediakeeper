@@ -5,6 +5,7 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._recalculation import OUTSIDE_RECALCULATION
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
@@ -34,7 +35,7 @@ async def _read_limited_json_upload(file: UploadFile) -> bytes:
     return bytes(content)
 
 
-@router.post("/import/jellystats")
+@router.post("/import/jellystats", dependencies=OUTSIDE_RECALCULATION)
 async def import_jellystats(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
@@ -70,7 +71,7 @@ async def import_jellystats(
         raise HTTPException(status_code=400, detail="import_failed") from exc
 
 
-@router.post("/import/jellystats/purge")
+@router.post("/import/jellystats/purge", dependencies=OUTSIDE_RECALCULATION)
 async def purge_jellystats(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),

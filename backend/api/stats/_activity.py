@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._recalculation import OUTSIDE_RECALCULATION
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
@@ -53,7 +54,7 @@ async def activity(
                                       sort_order=sort_order)
 
 
-@router.delete("/activity/{activity_id}")
+@router.delete("/activity/{activity_id}", dependencies=OUTSIDE_RECALCULATION)
 async def delete_activity(
     activity_id: int,
     db: AsyncSession = Depends(get_db),
@@ -73,7 +74,7 @@ async def delete_activity(
     return {"ok": True}
 
 
-@router.post("/activity/bulk-delete")
+@router.post("/activity/bulk-delete", dependencies=OUTSIDE_RECALCULATION)
 async def delete_activities_bulk(
     req: BulkDeleteRequest,
     db: AsyncSession = Depends(get_db),

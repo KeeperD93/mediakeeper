@@ -133,6 +133,7 @@
       "import_file_too_large": "Fichier trop volumineux",
       "import_invalid_json": "Fichier JSON invalide",
       "import_failed": "Échec de l'import",
+      "recalculation_running": "Un recalcul est en cours : réessayez dans quelques minutes.",
       "watch_providers_failed": "Échec du chargement des fournisseurs",
       "log_read_failed": "Échec de la lecture du journal",
       "refresh_library_failed": "Échec de l'analyse de la bibliothèque",

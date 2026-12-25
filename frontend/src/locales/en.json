@@ -133,6 +133,7 @@
       "import_file_too_large": "File too large",
       "import_invalid_json": "Invalid JSON file",
       "import_failed": "Import failed",
+      "recalculation_running": "A recalculation is running: try again in a few minutes.",
       "watch_providers_failed": "Watch providers load failed",
       "log_read_failed": "Log read failed",
       "refresh_library_failed": "Library scan failed",
