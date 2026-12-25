@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import PORTAL_SCOPE
+from core.database import insert_into
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import daily_digest as dd_svc
@@ -139,24 +140,22 @@ async def ensure_portal_admin_profile(
     db: AsyncSession,
 ) -> UserProfile:
     """Create/upgrade the Requests profile for a backoffice admin."""
-    profile = (
-        await db.execute(
-            select(UserProfile).where(UserProfile.user_id == current.id)
-        )
-    ).scalar_one_or_none()
+    theirs = select(UserProfile).where(UserProfile.user_id == current.id)
+    profile = (await db.execute(theirs)).scalar_one_or_none()
 
     if not profile:
-        profile = UserProfile(
-            user_id=current.id,
-            display_name=current.username,
-            role=ROLE_ADMIN,
-            account_active=True,
-            source="local",
+        # The first page they open asks for several things at once: each call comes here.
+        await db.execute(
+            insert_into(db, UserProfile).values(
+                user_id=current.id,
+                display_name=current.username,
+                role=ROLE_ADMIN,
+                account_active=True,
+                source="local",
+            ).on_conflict_do_nothing(index_elements=["user_id"])
         )
-        db.add(profile)
         await db.commit()
-        await db.refresh(profile)
-        return profile
+        profile = (await db.execute(theirs)).scalar_one()
 
     touched = promoted = profile.role != ROLE_ADMIN
     if promoted:
