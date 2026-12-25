@@ -42,7 +42,7 @@ def series(monkeypatch):
 async def test_a_very_long_series_is_shown_whole(series, total):
     """Whether the server announces how many there are or not."""
     series.total = total
-    grid = await get_series_matrix(None, "12345", ["fre"])
+    grid = await get_series_matrix(AsyncMock(), "12345", ["fre"])
     assert (grid["total_episodes"], len(grid["seasons"])) == (SEASONS * A_SEASON, SEASONS)
     assert grid["coverage"] == {"fre": 23.1}
 
@@ -51,5 +51,5 @@ async def test_a_very_long_series_is_shown_whole(series, total):
 async def test_a_page_that_does_not_come_shows_no_partial_grid(series):
     """Part of the series would pass for the whole of it, and its percentage for the true one."""
     series.refused = 500
-    grid = await get_series_matrix(None, "12345", ["fre"])
+    grid = await get_series_matrix(AsyncMock(), "12345", ["fre"])
     assert (grid["series_name"], grid["seasons"], grid["total_episodes"]) == ("Test Show", {}, 0)

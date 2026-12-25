@@ -2,11 +2,16 @@
 connection to the database is given back, or a while when one is not. Fictional data only."""
 import asyncio
 import json
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 import main
@@ -30,8 +35,6 @@ from tests._postgres_database import POSTGRES
 from tests._session_tokens import session_token
 from tests._writes_elsewhere import nothing_written_outside
 
-# A page gives its connection back at once, or never: how long before saying which.
-_PATIENCE_S = 1.0
 # So that some wait for their turn, and not only for the services.
 _AT_ONCE = 3
 _CSRF = "pytest-csrf-token-padded-to-pass-allowlist"
@@ -43,7 +46,7 @@ _SETTINGS = {
     "tmdb.enabled": "true", "tmdb.api_key": "k",
     "opensubtitles.enabled": "true", "opensubtitles.api_key": "k",
 }
-_UPCOMING = {"episode": 1, "name": "Story", "status": "upcoming", "air_date": (date.today() + timedelta(days=1)).isoformat()}
+_UPCOMING = {"episode": 1, "name": "Story", "status": "upcoming", "air_date": (_NOW + timedelta(days=1)).date().isoformat()}
 _SCANNED = [
     {"tmdb_id": tmdb_id, "name": "Test Show", "seasons": [{"season": 1, "name": "Season 1", "episodes": [_UPCOMING]}]}
     for tmdb_id in (12, 14)
@@ -102,13 +105,17 @@ class SlowServices:
         self.asked: set[str] = set()
         self.held: set[str] = set()
         self.status: int | None = 200  # ``None``: they never answer.
+        # A page gives its connection back at once, or never: how long before saying which.
+        self.patience_s = 1.0
 
-    async def open_at_once(self, visitor: httpx.AsyncClient, page: str, **options) -> httpx.Response:
+    async def open_at_once(
+        self, visitor: httpx.AsyncClient, page: str, *, visitors: int = _AT_ONCE, **options,
+    ) -> httpx.Response:
         """The answer several visitors got: all the same one."""
         self._page = page
         async with asyncio.timeout(30):
             answers = await asyncio.gather(
-                *(visitor.request("POST" if options else "GET", page, **options) for _ in range(_AT_ONCE))
+                *(visitor.request("POST" if options else "GET", page, **options) for _ in range(visitors))
             )
         assert len({answer.status_code for answer in answers}) == 1, [answer.text for answer in answers]
         return answers[0]
@@ -116,9 +123,9 @@ class SlowServices:
     async def get(self, url: str, **_options) -> httpx.Response:
         page, clock = self._page, asyncio.get_running_loop()
         self.asked.add(page)
-        given_up_at = clock.time() + (0 if page in self.held else _PATIENCE_S)
+        given_up_at = clock.time() + (0 if page in self.held else self.patience_s)
         await asyncio.sleep(0.003)  # Whoever opens the page at the same time takes theirs meanwhile.
-        while self._pool.checkedout() and clock.time() < given_up_at:
+        while self._pool.checkedout() and clock.time() < given_up_at:  # noqa: ASYNC110 -- a pool tells nobody
             await asyncio.sleep(0.002)
         if self._pool.checkedout():
             self.held.add(page)

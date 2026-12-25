@@ -9,6 +9,7 @@ import os
 import shutil
 from contextlib import contextmanager
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from _remux_fakes import TRACKS, read_tracks, remux_bench, shown
@@ -341,7 +342,7 @@ async def test_the_track_search_gives_what_the_removal_checks(monkeypatch, bench
 
     monkeypatch.setattr("services.opensubtitles.scan.get_internal_client", lambda: Client())
 
-    [found] = (await opensubtitles.search_streams_in_library(object(), "e"))["items"]
+    [found] = (await opensubtitles.search_streams_in_library(AsyncMock(), "e"))["items"]
 
     assert [(t["title"], t["track_title"]) for t in found["matching_streams"]] == [
         ("English (AAC stereo)", ""), ("Full", "Full"),

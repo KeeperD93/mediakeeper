@@ -3,6 +3,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
@@ -15,6 +16,7 @@ _TICKS_PER_SECOND = 10_000_000
 async def refresh_library(db: AsyncSession) -> dict:
     """Start a full scan of the Emby/Jellyfin library."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return {"error": "no_active_media_source"}
 
@@ -269,6 +271,7 @@ async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
 async def search_series_id(db: AsyncSession, series_name: str) -> str | None:
     """Find the Emby ID of a series by its exact name."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg or not series_name:
         return None
 
