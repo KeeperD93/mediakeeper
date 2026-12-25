@@ -263,21 +263,24 @@ async def test_a_title_gone_since_is_passed_over(automatic, server):
     assert await automatic.passes() == ["Test Movie 4"]
 
 
-async def test_a_disk_that_comes_back_brings_no_arrival(automatic, server, monkeypatch):
+@pytest.mark.parametrize("gone", [["films"], ["films", "series"]])
+async def test_a_disk_that_comes_back_brings_no_arrival(automatic, server, monkeypatch, gone):
     monkeypatch.setattr("services.stats_aggregator.libraries._inventory.SETTLED_READINGS", 3)
     await automatic.settled()
-    films = server.titles["films"]
-    server.titles["films"] = []
+    held = dict(server.titles)
+    server.titles |= dict.fromkeys(gone, [])
     await automatic.reads(5)
     assert await automatic.passes() == []
 
-    server.titles["films"] = films
+    server.titles |= held
     await automatic.reads()
 
     assert await automatic.passes() == []
 
 
-@pytest.mark.parametrize("kept", ["2026-05-01T00:00:00+00:00", "", "[]", '{"libraries": {"1": 2}, "waits_until": null}'])
+@pytest.mark.parametrize("kept", [
+    "2026-05-01T00:00:00+00:00", "", "[]", '{"libraries": {"1": 2}, "lines": [], "waits_until": null}',
+])
 async def test_an_update_starts_from_what_the_libraries_hold(automatic, server, db_session, kept):
     await set_setting(db_session, "subtitle_auto.last_check", kept)
     await automatic.settled()

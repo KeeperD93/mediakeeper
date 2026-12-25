@@ -128,7 +128,7 @@ async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profil
         source = (item.get("MediaSources") or [{}])[0]
         streams = source.get("MediaStreams") or []
         # Not opened yet by the media server, which does not know what it holds: tomorrow.
-        if look.at == look.arrived_at and not streams:
+        if look.day == 0 and not streams:
             return {}
         language = None
         for missing in _missing_languages(streams, profile):
