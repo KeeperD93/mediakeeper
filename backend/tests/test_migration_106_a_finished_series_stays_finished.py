@@ -16,6 +16,7 @@ from tests._postgres_database import needs_postgres
 
 REVISION = "106_a_finished_series_stays_finished"
 PREVIOUS = "102_help_a_visit_is_what_counts"
+TABLES = ("finished_series", "series_outlines")
 
 
 @pytest.fixture(params=["sqlite", pytest.param("postgresql", marks=needs_postgres)])
@@ -31,22 +32,24 @@ def alembic_db(request, workspace_tmp_path, monkeypatch):
         yield cfg, run
 
 
-def _described(conn) -> tuple:
+def _described(conn) -> list[tuple]:
     inspector = sa.inspect(conn)
-    columns = {column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns("finished_series")}
-    unique = [(one["name"], one["column_names"]) for one in inspector.get_unique_constraints("finished_series")]
-    keys = [(key["referred_table"], key["options"].get("ondelete")) for key in inspector.get_foreign_keys("finished_series")]
-    return columns, unique, keys
+    return [(
+        {column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns(table)},
+        [(one["name"], one["column_names"]) for one in inspector.get_unique_constraints(table)],
+        [(key["referred_table"], key["options"].get("ondelete")) for key in inspector.get_foreign_keys(table)],
+        inspector.get_pk_constraint(table)["constrained_columns"],
+    ) for table in TABLES]
 
 
-def test_the_table_goes_and_comes_back_as_the_model_describes_it(alembic_db):
+def test_the_tables_go_and_come_back_as_the_models_describe_them(alembic_db):
     cfg, run = alembic_db
     described = run(_described)
     command.upgrade(cfg, REVISION)  # built from the models: nothing to add
     assert run(_described) == described
 
     command.downgrade(cfg, PREVIOUS)
-    assert not run(lambda conn: sa.inspect(conn).has_table("finished_series"))
+    assert not run(lambda conn: [table for table in TABLES if sa.inspect(conn).has_table(table)])
 
     command.upgrade(cfg, REVISION)
     assert run(_described) == described

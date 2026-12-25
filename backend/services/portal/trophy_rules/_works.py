@@ -69,6 +69,12 @@ class Library(NamedTuple):
         return self.is_settled and self.is_fresh(now) and self.quiet_readings >= _QUIET_READINGS
 
 
+def are_known(libraries: Sequence[Library]) -> bool:
+    """Whether every series there is can be told. What a library lacks until it is settled is written nowhere:
+    it could be of any series."""
+    return all(library.is_settled for library in libraries if library.may_hold_series)
+
+
 @dataclass(frozen=True)
 class Inventory:
     """The part of the libraries one player can be judged on."""
@@ -84,6 +90,9 @@ class Inventory:
     index: Mapping[str, tuple[int, str | None]] = field(default_factory=dict)
     # ``(TMDB number, season)`` of those an episode is announced for, or just came out of. ``None``: nobody knows.
     awaited: Collection[tuple[int, int]] | None = frozenset()
+    # The episodes TMDB lists of the series they watched and no library holds, by TMDB number then by season:
+    # ``None`` for one nobody can have finished.
+    outlines: Mapping[int, Mapping[int, Collection[int] | None]] = field(default_factory=dict)
     # What this player was found to have finished, and kept since.
     kept: Sequence[Kept] = ()
 

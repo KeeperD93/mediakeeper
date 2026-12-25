@@ -99,6 +99,12 @@ class Player:
             return None
         return title
 
+    def series_number(self, play: Play) -> int | None:
+        """The TMDB number of the series of an episode, under the name it was played under: its id can have
+        gone to another series since."""
+        title = self.title_of(play) if play.item_type == EPISODE else None
+        return title.tmdb_id if title and plain_name(title.name) == plain_name(play.series_name) else None
+
     def apart(self, play: Play) -> Hashable:
         """What only differs between two titles for certain, to count different ones: watched here and
         imported as well, an episode bears two ids. Its place in the series says it is one, or its title

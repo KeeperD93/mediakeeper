@@ -245,5 +245,5 @@ def test_no_date_is_ever_given():
     """Nothing says what the libraries held on a day gone by."""
     season = a_season(1, 2, 3)
     for key in ("season_binge", "series_completed"):
-        assert RULES[key].read(before(season, _in_a_row(season))).steps == (None,)
+        assert list(RULES[key].read(before(season, _in_a_row(season))).steps) == [None]
     assert season[0].arrived_at == LONG_AGO

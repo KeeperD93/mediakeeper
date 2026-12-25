@@ -4,7 +4,11 @@ The trophies of whole series and whole seasons read what the libraries hold toda
 removed once watched counted no more. ``finished_series`` keeps, for each member, those that
 were counted, by the plays that prove them. They leave with the account.
 
-No backfill: the first check of each member keeps what the libraries still hold.
+``series_outlines`` holds the episodes TMDB lists of a series that was watched and that no library
+holds any more: it says whether one removed before it was counted was finished.
+
+No backfill: the first check of each member keeps what the libraries still hold, and TMDB is asked
+by the scans that follow.
 
 Revision ID: 106_a_finished_series_stays_finished
 Revises: 102_help_a_visit_is_what_counts
@@ -18,7 +22,7 @@ down_revision = "102_help_a_visit_is_what_counts"
 branch_labels = None
 depends_on = None
 
-_FINISHED = "finished_series"
+_FINISHED, _OUTLINES = "finished_series", "series_outlines"
 
 
 def _has_table(table: str) -> bool:
@@ -39,8 +43,16 @@ def upgrade() -> None:
             sa.Column("kept_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint("user_id", "series_key", "season_number", name="uq_finished_series_member"),
         )
+    if not _has_table(_OUTLINES):
+        op.create_table(
+            _OUTLINES,
+            sa.Column("tmdb_id", sa.Integer(), primary_key=True, autoincrement=False),
+            sa.Column("seasons", sa.JSON(), nullable=True),
+            sa.Column("asked_at", sa.DateTime(timezone=True), nullable=False),
+        )
 
 
 def downgrade() -> None:
-    if _has_table(_FINISHED):
-        op.drop_table(_FINISHED)
+    for table in (_OUTLINES, _FINISHED):
+        if _has_table(table):
+            op.drop_table(table)

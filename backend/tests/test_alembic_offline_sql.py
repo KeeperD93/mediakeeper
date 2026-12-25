@@ -142,8 +142,9 @@ def test_offline_sql_renders_102_without_reading_the_articles():
     assert "help_article_translations" not in sql
 
 
-def test_offline_sql_renders_the_finished_series():
+def test_offline_sql_renders_the_finished_series_and_their_outlines():
     sql = _render("102_help_a_visit_is_what_counts:106_a_finished_series_stays_finished")
     assert "CREATE TABLE finished_series" in sql
+    assert "CREATE TABLE series_outlines" in sql
     assert "CONSTRAINT uq_finished_series_member UNIQUE (user_id, series_key, season_number)" in sql
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql

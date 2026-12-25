@@ -159,6 +159,9 @@ ROWS: dict[str, list[dict]] = {
     "finished_series": [
         {"user_id": 105, "series_key": "tmdb:14", "season_number": 0, "series_name": "テスト", "plays": ["session-103"], "kept_at": ago(2)},
     ],
+    "series_outlines": [
+        {"tmdb_id": 14, "seasons": {"1": [1, 2]}, "asked_at": ago(2)}, {"tmdb_id": 15, "seasons": None, "asked_at": ago(2)},
+    ],
     "xp_ledger": [
         {"user_id": member, "action": action, "reference": reference, "xp": 50, "created_at": ago(5)}
         for member in MEMBERS

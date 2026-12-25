@@ -19,6 +19,7 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 """
 from ._account import COMPETITOR_POSITIONS
 from ._finished import Finished, Kept, Known, still_finished
+from ._inventory import load_libraries
 from ._load import load_player
 from ._others import Others
 from ._play import EPISODE, MOVIE, Play
@@ -27,7 +28,7 @@ from ._progress import Progress
 from ._registry import RULES, rule_key
 from ._rows import finished_at, load_others, on_clock
 from ._series import FINISHED
-from ._works import Inventory, Library
+from ._works import Inventory, Library, are_known
 
 __all__ = [
     "COMPETITOR_POSITIONS",
@@ -46,7 +47,9 @@ __all__ = [
     "Player",
     "Progress",
     "Rule",
+    "are_known",
     "finished_at",
+    "load_libraries",
     "load_others",
     "load_player",
     "on_clock",

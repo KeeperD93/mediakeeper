@@ -265,3 +265,23 @@ async def test_a_full_scan_enriches_and_says_what_is_left(db_session, tmdb, emby
 
     full = await sync_emby_tmdb_index(db_session)
     assert (full["synced"], full["enriched"], full["left_to_enrich"], full["left_watched"]) == (1, 1, 0, 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("waiting", "left"), [(0, 5), (3, 2), (9, -4)])
+async def test_the_series_that_left_are_asked_about_with_what_is_left_of_the_questions(db_session, tmdb, emby, monkeypatch, waiting, left):
+    """Never more in a scan than before there were any to ask about, whatever was answered."""
+    asked = AsyncMock()
+    monkeypatch.setattr(_sync, "MAX_TMDB_FETCHES_PER_SYNC", 5)
+    monkeypatch.setattr(_enrich, "MAX_TMDB_FETCHES_PER_SYNC", 5)
+    monkeypatch.setattr(_sync, "outline_gone_series", asked)
+    db_session.add_all([_title(f"film-{n}", n) for n in range(1, waiting + 1)])
+    await db_session.commit()
+    tmdb.answers[2] = 503
+
+    await sync_emby_tmdb_index(db_session)
+    assert [call.args[1] for call in asked.await_args_list] == [left]
+    assert len(tmdb.asked) + max(left, 0) <= 5
+
+    await sync_emby_tmdb_index(db_session, recent_limit=50)
+    assert asked.await_count == 1

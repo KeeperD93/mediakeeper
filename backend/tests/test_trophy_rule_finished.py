@@ -1,7 +1,10 @@
 """A series finished counts for good, once, whatever the libraries do of it: removed, renamed, identified anew."""
+from dataclasses import replace
+
 import pytest
 
 from services.portal.trophy_rules import FINISHED, RULES, Kept
+from services.portal.trophy_rules._play import Title
 from tests._trophy_inventory_helpers import (
     DAY,
     HOUR,
@@ -201,3 +204,78 @@ def test_a_season_watched_out_of_order_across_midnight_is_found_with_its_plays()
     kept, = _kept(SEASONS, titles, plays)
     assert kept.plays == {play.session_key for play in plays}
     assert RULES[SEASONS].read(before(titles, in_a_row(titles, gap=8 * HOUR))).value == 0
+
+
+GONE = {7: Title(None, None, None, None, removed=True, name="Test Series", is_series=True, tmdb_id=7)}
+
+
+def _gone(key, plays, outline, *shelf, titles=None, **fields) -> int | None:
+    """What the rule answers of a series the libraries hold no more, and that TMDB lists so."""
+    known = {"testseries": GONE[7]} if titles is None else titles
+    player = before(list(shelf), plays, outlines={7: outline}, **fields)
+    progress = RULES[key].read(replace(player, titles=known))
+    return progress and progress.value
+
+
+ONE_SEASON, TWO_SEASONS = {1: [1, 2, 3]}, {1: [1, 2, 3], 2: [1, 2, 3]}
+
+
+@BOTH
+def test_every_episode_tmdb_lists_was_seen(key):
+    plays = in_a_row(a_season(1, 2, 3))
+    assert _gone(key, plays, ONE_SEASON) == 1
+    assert _gone(key, plays[1:], ONE_SEASON) == 0
+    assert _gone(key, [plays[0]._replace(completed_at=None), *plays[1:]], ONE_SEASON) == 0
+    # Kept since, it is still one.
+    kept = [finished._replace(series_key="tmdb:7") for finished in _kept(key, a_season(1, 2, 3), plays)]
+    assert _gone(key, plays, ONE_SEASON, kept=kept) == 1
+
+
+@pytest.mark.parametrize(("outline", "series", "seasons"), [
+    (TWO_SEASONS, 0, 1),
+    ({1: [1, 2, 3], 2: None}, 0, 1),
+    ({1: [1, 2, 3, 4]}, 0, 0),
+    ({1: None}, 0, 0),
+    # She saw an episode TMDB does not list: the library numbered them otherwise, or took it for another series.
+    ({1: [1, 2]}, 0, 0),
+    ({2: [1, 2, 3]}, 0, 0),
+], ids=["a season unseen", "a season nobody finished", "an episode unseen", "too few played", "one more was seen", "another season"])
+def test_a_list_that_differs_from_what_was_seen_gives_nothing_for_certain(outline, series, seasons):
+    plays = in_a_row(a_season(1, 2, 3))
+    assert _gone(SERIES, plays, outline) == series
+    assert _gone(SEASONS, plays, outline) == seasons
+
+
+def test_an_episode_only_started_beyond_the_list_tells_as_much():
+    plays = in_a_row(a_season(1, 2, 3, 4))
+    assert _gone(SERIES, [*plays[:3], plays[3]._replace(completed_at=None)], ONE_SEASON) == 0
+    # A special does not.
+    special = seen(held_episode(1, 0))
+    assert _gone(SERIES, [*plays[:3], special], ONE_SEASON) == 1
+
+
+@BOTH
+def test_two_episodes_are_no_series(key):
+    assert _gone(key, in_a_row(a_season(1, 2)), {1: [1, 2]}) == 0
+
+
+@BOTH
+def test_a_number_that_went_to_another_series_says_nothing_of_this_one(key):
+    """Installed again, the media server gives its ids to other titles."""
+    plays = in_a_row(a_season(1, 2, 3))
+    for removed in (True, False):
+        other = GONE[7]._replace(name="Another Test Series", removed=removed)
+        assert _gone(key, plays, ONE_SEASON, titles={"testseries": other}) == 0
+    assert _gone(key, plays, ONE_SEASON, titles={}) == 0
+
+
+@BOTH
+def test_the_same_series_held_under_another_number_counts_once(key):
+    """Its files are there, identified anew: the plays prove it twice."""
+    titles = a_season(1, 2, 3, tmdb_id=8)
+    assert _gone(key, in_a_row(titles), ONE_SEASON, *titles) == 1
+
+
+def test_a_season_seen_over_a_month_is_no_season_in_a_day():
+    plays = in_a_row(a_season(1, 2, 3), gap=5 * DAY)
+    assert (_gone(SERIES, plays, ONE_SEASON), _gone(SEASONS, plays, ONE_SEASON)) == (1, 0)
