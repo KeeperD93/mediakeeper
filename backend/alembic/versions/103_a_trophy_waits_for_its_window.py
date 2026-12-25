@@ -8,14 +8,14 @@ Nothing is owed for the trophies already there: the column starts at false for t
 step back then forth loses nothing but the windows not shown yet.
 
 Revision ID: 103_a_trophy_waits_for_its_window
-Revises: 101_what_each_library_holds
+Revises: 102_help_a_visit_is_what_counts
 Create Date: 2026-12-25
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "103_a_trophy_waits_for_its_window"
-down_revision = "101_what_each_library_holds"
+down_revision = "102_help_a_visit_is_what_counts"
 branch_labels = None
 depends_on = None
 

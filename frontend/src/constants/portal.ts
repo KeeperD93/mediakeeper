@@ -58,6 +58,8 @@ export const PORTAL_XP_RATES = Object.freeze({
   REQUEST: 5,
   /** Most a day of requests can pay (`DAILY_REQUEST_XP_CAP`). */
   REQUEST_DAILY_CAP: 25,
+  /** Per day with a visit, at the first one (`XP_TABLE["daily_login"]`). */
+  DAILY_VISIT: 10,
 } as const)
 
 /** Rank tier of a player by level, lowest first (server `tier_for_level`). */

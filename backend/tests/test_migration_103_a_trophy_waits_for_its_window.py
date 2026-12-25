@@ -15,7 +15,7 @@ from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
 REVISION = "103_a_trophy_waits_for_its_window"
-PREVIOUS = "101_what_each_library_holds"
+PREVIOUS = "102_help_a_visit_is_what_counts"
 COLUMN = "window_due"
 
 

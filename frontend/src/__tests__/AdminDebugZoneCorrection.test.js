@@ -68,6 +68,41 @@ async function simulated() {
 describe('AdminDebugZoneCorrection', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  async function failing(failure) {
+    confirm.mockResolvedValue(true)
+    applyZoneCorrection.mockRejectedValue(failure)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = await simulated()
+    await button(wrapper, 'portal.admin.debug.zoneApply').trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  it.each([
+    ['the connection drops', new TypeError('Failed to fetch')],
+    ['a relay stops waiting', new Error('http_504')],
+  ])('says the result is uncertain when %s, and drops the simulation', async (_, failure) => {
+    const wrapper = await failing(failure)
+
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      'portal.admin.debug.zoneErrors.apply_uncertain',
+      TOAST_TYPE.ERR,
+    )
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeDefined()
+  })
+
+  it('keeps the simulation after an error the server answered', async () => {
+    const wrapper = await failing(new Error('http_500'))
+
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      'portal.admin.debug.zoneErrors.http_500',
+      TOAST_TYPE.ERR,
+    )
+    expect(wrapper.emitted('changed')).toBeUndefined()
+    expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeUndefined()
+  })
+
   it('cannot apply before a simulation', () => {
     const wrapper = mount(AdminDebugZoneCorrection)
     expect(button(wrapper, 'portal.admin.debug.zoneApply').attributes('disabled')).toBeDefined()

@@ -105,7 +105,7 @@ async def _take_mark(db: AsyncSession, row: UserAchievement) -> bool:
 
 async def notify_level_up(db: AsyncSession, user_id: int, level: int) -> None:
     """Tell this member they reached a new level: like a trophy, nobody asks for
-    one, and the first sign-in of the day can bring it."""
+    one, and the first visit of the day can bring it."""
     with unattended_work():
         await notifs.create(db, user_id, NOTIF_LEVEL_UP, {"level": level})
 
@@ -212,12 +212,13 @@ async def announce_month_recap(db: AsyncSession) -> int:
     """
     bounds = await _month_bounds(db)
     closed = bounds.previous_start
-    tag = closed.strftime("%Y-%m")
+    # Named on the clock it was cut on: in UTC, a zone saved later would give it another name.
+    tag = closed.astimezone(await get_instance_zone(db)).strftime("%Y-%m")
     stored = await get_setting(db, LEADERBOARD_RECAP_MONTH_SETTING)
     if not stored:
         await set_setting(db, LEADERBOARD_RECAP_MONTH_SETTING, tag)
         return 0
-    if stored == tag:
+    if stored >= tag:
         return 0
 
     ranking = await activity_xp_by_user(

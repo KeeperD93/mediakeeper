@@ -7,3 +7,4 @@ Requests also take one by kind of media, a checksum far above these.
 LOCK_MEMBER_REQUESTS = 401
 LOCK_MEMBER_ADULT_REPORTS = 402
 LOCK_EMBY_LINKS = 403
+LOCK_LIBRARIES = 404

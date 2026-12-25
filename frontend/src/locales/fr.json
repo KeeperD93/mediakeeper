@@ -1671,7 +1671,7 @@
     "updateCheckLabel": "Vérifier les nouvelles versions",
     "updateCheckLocked": "Désactivé par la configuration du serveur (MK_DISABLE_UPDATE_CHECK).",
     "timezoneTitle": "Fuseau horaire",
-    "timezoneDesc": "Les journées, les heures et les mois des trophées, du classement et des statistiques sont comptés dans ce fuseau.",
+    "timezoneDesc": "Les journées, les heures et les mois des trophées, de l'XP, des demandes, du classement et des statistiques sont comptés dans ce fuseau.",
     "timezoneNotSet": "Aucun fuseau enregistré : tout est compté en heure universelle (UTC).",
     "timezoneClock": "Dans ce fuseau, il est {time}.",
     "timezoneUtc": "Temps universel coordonné",
@@ -1783,7 +1783,7 @@
       "Yerevan": "Erevan"
     },
     "timezoneConfirmTitle": "Changer de fuseau horaire ?",
-    "timezoneConfirmMessage": "Fuseau choisi : {zone}. À leur prochaine vérification, des joueurs peuvent gagner des trophées et des barres de progression peuvent reculer. Les trophées gagnés ainsi restent acquis.",
+    "timezoneConfirmMessage": "Fuseau choisi : {zone}. À leur prochaine vérification, des joueurs peuvent gagner des trophées et des barres de progression peuvent reculer. Les trophées gagnés ainsi restent acquis. Si un nouveau jour ou un nouveau mois y a déjà commencé, l'XP de la visite et le quota de demandes repartent aussitôt.",
     "timezoneSaved": "Fuseau horaire enregistré.",
     "timezoneSaveFailed": "Impossible d'enregistrer le fuseau horaire.",
     "timezoneLoadFailed": "Impossible de lire le fuseau horaire.",
@@ -2906,10 +2906,10 @@
       "periodsLabel": "Période du classement",
       "subtitle": "Top {n} joueur · mis à jour en continu | Top {n} joueurs · mis à jour en continu",
       "scoringNote": {
-        "today": "Seule l'activité du jour compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "week": "Seule l'activité de la semaine compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "month": "Seule l'activité du mois compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "all": "Seule l'activité compte, depuis le début : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ce classement."
+        "today": "Seule l'activité du jour compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "week": "Seule l'activité de la semaine compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "month": "Seule l'activité du mois compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "all": "Seule l'activité compte, depuis le début : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ce classement."
       },
       "emptyState": {
         "today": "Aucun joueur classé aujourd'hui.",
@@ -3654,7 +3654,7 @@
             "watch": "+{perHour} XP par heure de film ou d’épisode vu en entier : un film de 2 h rapporte {example} XP.",
             "request": "+{perRequest} XP par demande, jusqu’à {dailyCap} XP par jour.",
             "trophy": "De l’XP à chaque trophée débloqué, selon sa rareté.",
-            "login": "De l’XP à votre première visite de la journée."
+            "visit": "+{perVisit} XP à votre première visite de la journée."
           }
         },
         "trophies": {
@@ -4971,10 +4971,11 @@
           "month_turning": "Le mois n'est pas encore le même en UTC et à l'heure de l'instance : réessayez dans quelques heures.",
           "plan_changed": "Les données ont changé depuis la simulation : simulez de nouveau.",
           "already_running": "Une correction est déjà en cours.",
-          "backup_incomplete": "La sauvegarde est incomplète : rien n'a été modifié."
+          "backup_incomplete": "La sauvegarde est incomplète : rien n'a été modifié.",
+          "apply_uncertain": "Résultat incertain : relancez la simulation pour voir ce qui reste à corriger."
         },
         "watchXpSection": "Recalculer l'XP de visionnage",
-        "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Connexions, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
+        "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Visites, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
         "watchXpSimulate": "Simuler",
         "watchXpSimulating": "Simulation…",
         "watchXpPlayers": "{players} joueur concerné sur {total} : XP de visionnage {before} → {after} | {players} joueurs concernés sur {total} : XP de visionnage {before} → {after}",
@@ -4993,6 +4994,7 @@
         "watchXpApplied": "XP de visionnage recalculée pour {players} joueur. Sauvegarde : {name} | XP de visionnage recalculée pour {players} joueurs. Sauvegarde : {name}",
         "watchXpErrors": {
           "plan_changed": "Les données ont changé depuis la simulation : relance-la.",
+          "simulation_stale": "Cette simulation a plus d'une heure : relance-la.",
           "already_running": "Un recalcul est déjà en cours.",
           "backup_incomplete": "Sauvegarde incomplète : rien n'a été modifié.",
           "apply_failed": "Le recalcul a échoué : rien n'a été modifié.",

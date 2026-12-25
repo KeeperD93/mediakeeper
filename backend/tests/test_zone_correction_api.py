@@ -102,6 +102,19 @@ async def test_apply_takes_back_the_trophy_its_xp_and_its_badge(client, db_sessi
     assert audits[ACTION_DEBUG_ZONE_CORRECTION]["backup"] == ARCHIVE
 
 
+@pytest.mark.asyncio
+async def test_a_trophy_taken_back_is_announced_once_earned_again(client, db_session, backups):
+    alice = await alice_with_early_bird(client, db_session)
+    held = select(UserAchievement.unlocked, UserAchievement.notified).where(
+        UserAchievement.user_id == alice, UserAchievement.achievement_id == EARLY,
+    )
+    assert tuple((await db_session.execute(held)).one()) == (True, True)
+
+    assert (await client.post(APPLY, json=await confirmation(client))).status_code == 200
+
+    assert tuple((await db_session.execute(held)).one()) == (False, False)
+
+
 async def _player_audit(db) -> dict:
     return (await db.execute(
         select(AdminAuditLog).where(AdminAuditLog.action == ACTION_DEBUG_ZONE_CORRECTION_PLAYER)
@@ -122,7 +135,7 @@ async def test_the_audit_keeps_what_undoing_a_player_needs(client, db_session, b
     audit = await _player_audit(db_session)
     assert (audit["xp"], audit["level"]) == ([320, 280], [2, 1])
     undo = audit["undo"]
-    assert undo["trophies"] == {EARLY: {"unlocked_at": BEFORE_SAVE.isoformat(), "progress": 1}}
+    assert undo["trophies"] == {EARLY: {"unlocked_at": BEFORE_SAVE.isoformat(), "progress": 1, "notified": True}}
     assert undo["decorations"] == {"selected_badges": [EARLY], "selected_title": "Test Title"}
     assert [(row["id"], row["reference"], row["xp"]) for row in undo["ledger"]] == [
         (ledger_id, achievement_xp_reference(EARLY), 40),
@@ -243,6 +256,27 @@ async def test_a_player_whose_writing_fails_is_left_whole(client, db_session, ba
     assert await unlocked(db_session, alice) == {EARLY}
     assert (await profile_of(db_session, alice)).xp == 110
     assert (await db_session.execute(select(XpLedger).where(XpLedger.user_id == alice))).first()
+
+
+@pytest.mark.asyncio
+async def test_the_result_is_told_even_when_the_overall_journal_fails(client, db_session, backups, monkeypatch, caplog):
+    """Every player is written by then: a failure would send the admin looking for what is done."""
+    alice = await alice_with_early_bird(client, db_session)
+    record = _run.record_audit
+
+    async def failing_overall(db, **kwargs):
+        if kwargs["action"] == ACTION_DEBUG_ZONE_CORRECTION:
+            raise RuntimeError("audit write failed")
+        return await record(db, **kwargs)
+
+    monkeypatch.setattr(_run, "record_audit", failing_overall)
+    with caplog.at_level(logging.ERROR, logger=_run.logger.name):
+        resp = await client.post(APPLY, json=await confirmation(client))
+
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["applied"]["players"], resp.json()["backup"]) == (1, ARCHIVE)
+    assert await unlocked(db_session, alice) == set()
+    assert ARCHIVE in caplog.text
 
 
 @pytest.mark.asyncio

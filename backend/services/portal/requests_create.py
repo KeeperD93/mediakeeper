@@ -31,7 +31,7 @@ from services.portal.requests_blacklist import (
     is_media_blacklisted,
 )
 from services.portal.requests_quota import (
-    current_month as _current_month,
+    begin_month,
     get_or_create_quota as _get_or_create_quota,
 )
 from services.portal.staff_notifications import tell_new_request
@@ -162,11 +162,7 @@ async def create_request(
     ).scalars().first()
 
     quota = await _get_or_create_quota(db, user_id, commit=False, lock_row=True)
-    current_month = _current_month()
-
-    if quota.month != current_month:
-        quota.month = current_month
-        quota.used = 0
+    await begin_month(db, quota)
 
     counted = not is_admin and not quota.unlimited
     if counted and quota.used >= quota.max_allowed:
