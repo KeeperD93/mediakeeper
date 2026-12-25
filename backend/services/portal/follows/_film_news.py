@@ -1,5 +1,6 @@
 """Tells whoever waits for a film that it came out, then that it is in the library."""
 import logging
+import time
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
@@ -37,6 +38,9 @@ logger = logging.getLogger("mediakeeper.portal.follows")
 _FILMS_PER_PASS: Final[int] = 40
 # As many in a row without an answer and TMDB is down: the next pass asks again.
 _SILENCES_BEFORE_STOPPING: Final[int] = 3
+# When it last did not answer about a film, which then waits behind the others: a few it never
+# answers about would otherwise stop every pass before the rest.
+_last_silence: Final[dict[int, float]] = {}
 
 
 def _films_here(upto: int | None = None) -> Select:
@@ -92,7 +96,8 @@ async def _tell(
 
 
 async def _ask_again(db: AsyncSession, today: date) -> None:
-    """Ask TMDB for the dates it was not asked about today, the soonest first."""
+    """Ask TMDB for the dates it did not give today: the soonest first, then those it gave no answer
+    about, the last one asked at the end."""
     soonest = func.min(ReleaseReminder.release_date)
     films = (await db.scalars(
         select(ReleaseReminder.tmdb_id)
@@ -101,23 +106,24 @@ async def _ask_again(db: AsyncSession, today: date) -> None:
             or_(ReleaseReminder.checked_on.is_(None), ReleaseReminder.checked_on != today),
         )
         .group_by(ReleaseReminder.tmdb_id).order_by(soonest.is_(None), soonest, ReleaseReminder.tmdb_id)
-        .limit(_FILMS_PER_PASS)
     )).all()
     key = await _get_tmdb_key(db)
     if not films or not key:
         return
     region = await instance_region(db)
     silences = 0
-    for tmdb_id in films:
+    for tmdb_id in sorted(films, key=lambda film: _last_silence.get(film, 0))[:_FILMS_PER_PASS]:
         await release_connection(db)
         film = await ask_for_dates(key, tmdb_id)
         if film is None:
+            _last_silence[tmdb_id] = time.monotonic()
             silences += 1
             if silences == _SILENCES_BEFORE_STOPPING:
                 logger.warning("[FOLLOWS] release dates left for the next pass: TMDB does not answer")
                 break
             continue
         silences = 0
+        _last_silence.pop(tmdb_id, None)
         await db.execute(
             update(ReleaseReminder).where(FILMS, ReleaseReminder.tmdb_id == tmdb_id, ReleaseReminder.notified.is_(False))
             .values(release_date=stored_day(release_day(film, region)), checked_on=today)

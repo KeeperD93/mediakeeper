@@ -40,6 +40,7 @@ def tmdb(monkeypatch) -> Tmdb:
 
     monkeypatch.setattr(release_day, "get_external_client", lambda: tmdb)
     monkeypatch.setattr(_film_news, "_get_tmdb_key", key)
+    monkeypatch.setattr(_film_news, "_last_silence", {}, raising=False)
     return tmdb
 
 
@@ -174,6 +175,42 @@ async def test_a_tmdb_that_is_down_is_not_asked_about_every_film(db_session, ali
     await announce_releases(db_session)
 
     assert len(tmdb.asked) == 3
+
+
+async def _broken_ones(db, user_id: int, tmdb: Tmdb) -> None:
+    """Three films TMDB never answers about, sooner than any other: it takes that many to call it down."""
+    for film in (701, 702, 703):
+        tmdb.titles[f"movie/{film}"] = 500
+        await waits_for(db, user_id, film, day=DAY - timedelta(days=3))
+
+
+async def test_films_tmdb_never_answers_about_do_not_hide_the_others(db_session, alice, tmdb, clock):
+    await _broken_ones(db_session, alice, tmdb)
+    tmdb.titles[f"movie/{FILM}"] = film_details(day="2027-03-10")
+    await waits_for(db_session, alice, day=DAY)
+
+    assert [await announce_releases(db_session) for _ in range(2)] == [0, 1]
+
+
+async def test_nor_those_it_did_not_answer_about_while_it_was_down(db_session, alice, tmdb, clock, monkeypatch):
+    monkeypatch.setattr(_film_news, "_FILMS_PER_PASS", 3)
+    await _broken_ones(db_session, alice, tmdb)
+    tmdb.titles[f"movie/{FILM}"] = None
+    await waits_for(db_session, alice, day=DAY)
+    for _ in range(2):
+        await announce_releases(db_session)
+
+    tmdb.titles[f"movie/{FILM}"] = film_details(day="2027-03-10")
+
+    assert sum([await announce_releases(db_session) for _ in range(2)]) == 1
+
+
+async def test_a_silence_here_and_there_does_not_stop_the_pass(db_session, alice, tmdb, clock):
+    for film in range(701, 707):
+        tmdb.titles[f"movie/{film}"] = 500 if film % 2 else film_details(film, day="2027-03-10")
+        await waits_for(db_session, alice, film, day=DAY)
+
+    assert await announce_releases(db_session) == 3
 
 
 async def test_it_is_told_when_it_lands_and_the_reminder_ends(db_session, alice):
