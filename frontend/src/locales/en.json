@@ -75,6 +75,7 @@
       "invalid_type": "Invalid type",
       "invalid_title": "Invalid title",
       "invalid_timezone": "Unknown time zone",
+      "invalid_country": "Unknown country",
       "invalid_description": "Invalid description",
       "no_download_link": "Download link unavailable",
       "download_failed": "The download failed, try again in a moment.",
@@ -189,7 +190,7 @@
       "scheduler_not_initialized": "Scheduler not initialized.",
       "profile_not_found": "Profile not found.",
       "invalid_issue_type": "Invalid issue type.",
-      "ticket_not_found": "Ticket not found.",
+      "ticket_not_found": "Issue not found.",
       "forbidden": "Forbidden.",
       "batch_already_running": "Batch already running.",
       "no_profile_available": "No profile available.",
@@ -351,6 +352,7 @@
     "app": "MediaKeeper"
   },
   "topbar": {
+    "setupPill": "To do",
     "logout": "Log out",
     "theme": "Theme",
     "accent": "Accent color",
@@ -557,7 +559,7 @@
       "title": "User Portal — action",
       "manage": "Manage",
       "pending": "Pending",
-      "tickets": "Open tickets",
+      "tickets": "Open issues",
       "approvedWeek": "Approved 7d",
       "rejectedWeek": "Rejected 7d"
     },
@@ -1675,6 +1677,11 @@
     "updateCheckDesc": "Shows a notice in the sidebar when a new version is published.",
     "updateCheckLabel": "Check for new versions",
     "updateCheckLocked": "Disabled by the server configuration (MK_DISABLE_UPDATE_CHECK).",
+    "countryTitle": "Country",
+    "countryDesc": "The portal shows the age ratings and platforms of this country, and tells when a movie comes out there.",
+    "countryToChoose": "To choose",
+    "countryLoadFailed": "Could not read the country.",
+    "countrySaveFailed": "Could not save the country.",
     "timezoneTitle": "Time zone",
     "timezoneDesc": "Days, hours and months of trophies, XP, requests, the leaderboard and statistics are counted in this zone.",
     "timezoneNotSet": "No zone saved: everything is counted in universal time (UTC).",
@@ -1980,9 +1987,9 @@
   "onboarding": {
     "subtitle": "Set up your personal media space",
     "stepWelcome": "Welcome",
-    "stepLocale": "Language and time zone",
-    "localeTitle": "Language and time zone",
-    "localeDesc": "Choose the language of your instance, the members' portal included, and its time zone. You can later change yours and the time zone in Settings, General tab, and that of the portal in its own settings.",
+    "stepLocale": "Language and region",
+    "localeTitle": "Language, country and time zone",
+    "localeDesc": "Choose the language of your instance, the members' portal included, its country and its time zone. You can later change your language and the time zone in Settings, General tab, and the portal's language and country in the portal's own settings.",
     "stepFolders": "Folders",
     "stepTour": "Tour",
     "stepDone": "Done",
@@ -1995,7 +2002,7 @@
     "embyKeyPlaceholder": "Dashboard → Advanced → Security → API Key",
     "embyKeyHelp": "How to get an API key",
     "tmdbTitle": "TMDB API",
-    "tmdbDesc": "TMDB is used to retrieve metadata (posters, descriptions, seasons) when renaming files.",
+    "tmdbDesc": "The whole portal relies on TMDB: search, posters, title pages, trends and upcoming releases. Without this free key it stays empty. It also helps to rename files.",
     "tmdbKey": "Bearer Token",
     "tmdbKeyPlaceholder": "eyJhbGciOiJIUzI1NiJ9...",
     "tmdbKeyHelp": "Get a key on themoviedb.org",
@@ -3163,6 +3170,13 @@
       "talkShow": "Talk Show",
       "guerrePolitique": "War & Politics"
     },
+    "setup": {
+      "catalogSoon": "The catalog is not ready yet: movies and series will show here once the administrator has finished the setup.",
+      "tmdbKey": "The TMDB key is missing, and it is free: without it, the search, the home and the title pages of the portal stay empty.",
+      "addTmdbKey": "Add the key",
+      "country": "The country of the portal is still to choose: it gives the age ratings, the platforms and the release dates.",
+      "pickCountry": "Choose the country"
+    },
     "discover": {
       "empty": "No results",
       "endOfList": "You've seen it all",
@@ -3377,10 +3391,10 @@
         "rankCompact": "Rank of {total}",
         "quota": "Requests left",
         "quotaOf": "of {total}",
-        "tickets": "Open tickets",
+        "tickets": "Open issues",
         "ticketsCaption": "to follow up",
         "ticketsCaptionNone": "none to follow up",
-        "ticketsCompact": "Open tickets | Open ticket | Open tickets",
+        "ticketsCompact": "Open issues | Open issue | Open issues",
         "streak": "Streak",
         "streakDays": "days in a row | day in a row | days in a row",
         "streakCompact": "Days in a row | Day in a row | Days in a row"
@@ -4171,7 +4185,7 @@
         "modeLibrary": "From my library",
         "modeOther": "Off-library",
         "placeholder": "Type a movie or TV show title…",
-        "otherPlaceholder": "Briefly describe what the ticket is about",
+        "otherPlaceholder": "Briefly describe what the issue is about",
         "minChars": "Type at least {n} characters",
         "noResults": "No match in the library",
         "clear": "Clear selection",
@@ -4185,7 +4199,7 @@
         "empty": "No seasons available for this series",
         "episodes": "episodes",
         "reset": "Reset",
-        "summaryWhole": "Ticket on the whole series",
+        "summaryWhole": "The whole series",
         "summarySeasons": "{n} season selected | {n} seasons selected",
         "summaryEpisodes": "{n} episode selected | {n} episodes selected",
         "summaryMixed": "{s} season(s) + {e} episode(s) targeted",
@@ -4217,17 +4231,17 @@
         "title": "Conversation",
         "empty": "No messages yet",
         "statusFooter": {
-          "resolved": "Ticket resolved",
-          "closed": "Ticket closed — replies disabled"
+          "resolved": "Issue resolved",
+          "closed": "Issue closed — replies disabled"
         },
         "reply": {
           "send": "Send reply"
         }
       },
       "list": {
-        "count": "{n} ticket | {n} tickets",
+        "count": "{n} issue | {n} issues",
         "replyCount": "{n} reply | {n} replies",
-        "emptyTitle": "No tickets yet",
+        "emptyTitle": "No issues yet",
         "emptySub": "If anything goes wrong, report it so an admin can step in.",
         "filterTypeAll": "All types",
         "sortLabel": "Sort",
@@ -4334,7 +4348,7 @@
         "ticket": {
           "s1": "Issues tab, then \"Report an issue\".",
           "s2": "Pick the title from your library, the type of issue, describe it, then \"Save\".",
-          "s3": "The ticket shows in the list with its status; the team replies to you there."
+          "s3": "The issue shows in the list with its status; the team replies to you there."
         },
         "list": {
           "s1": "In Lists, tap \"New list\".",
@@ -4407,7 +4421,7 @@
       "weekendWarrior": "Weekend Warrior",
       "weekendWarrior_desc": "Movies and episodes finished in a single weekend",
       "seasonBinge": "Season Binge",
-      "seasonBinge_desc": "Watch every episode of a season within 24 hours (at least 3). Counts two weeks after its last episode came out or was added",
+      "seasonBinge_desc": "Watch every episode of a season within 24 hours (at least 3). Counts two weeks after its last episode came out or was added, then for good",
       "explorer": "Explorer",
       "explorer_desc": "Finish a movie or an episode in every movie and series library",
       "chatty": "Chatty",
@@ -4447,7 +4461,7 @@
       "titled": "Titled",
       "titled_desc": "Equip a title on your profile",
       "reporter": "Reporter",
-      "reporter_desc": "Create issue tickets",
+      "reporter_desc": "Report issues",
       "timeTraveler": "Time Traveler",
       "timeTraveler_desc": "Finish movies or episodes of series from different decades",
       "flightTime": "Flight Time",
@@ -4455,7 +4469,7 @@
       "ambassador": "Ambassador",
       "ambassador_desc": "Have your requests approved",
       "completionist": "Completionist",
-      "completionist_desc": "Watch every season of a series to the end (at least 3 episodes, specials aside). Counts two weeks after its last episode came out or was added",
+      "completionist_desc": "Watch every season of a series to the end (at least 3 episodes, specials aside). Counts two weeks after its last episode came out or was added, then for good",
       "speedRunner": "Speed Runner",
       "speedRunner_desc": "Finish 5 different movies in a single day",
       "worldPalette": "World Palette",
@@ -4533,15 +4547,15 @@
       "metaMasterDedication": "Master of Dedication",
       "metaMasterDedication_desc": "Unlock every trophy of the Dedication category possible on this instance, except the 10 years of Senior",
       "metaMasterDiversity": "Master of Diversity",
-      "metaMasterDiversity_desc": "Unlock every trophy in the Diversity category",
+      "metaMasterDiversity_desc": "Unlock every trophy of the Diversity category possible on this instance",
       "metaMasterSpecial": "Master of Specials",
-      "metaMasterSpecial_desc": "Unlock every trophy in the Specials category",
+      "metaMasterSpecial_desc": "Unlock every trophy of the Specials category possible on this instance",
       "metaMasterCommunity": "Master of Community",
       "metaMasterCommunity_desc": "Unlock every trophy of the Community category possible on this instance",
       "metaMasterRanking": "Master of Ranking",
       "metaMasterRanking_desc": "Unlock every trophy in the Ranking category",
       "metaMasterProfile": "Master of Profile",
-      "metaMasterProfile_desc": "Unlock every trophy of the Profile category, except The Whole Thing and The Ultimate Collector"
+      "metaMasterProfile_desc": "Unlock every trophy of the Profile category possible on this instance, except The Whole Thing and The Ultimate Collector"
     },
     "trophyWindow": {
       "title": "Trophy unlocked!",
@@ -4883,7 +4897,7 @@
       "title": "Requests configuration",
       "totalUsers": "Users",
       "pendingRequests": "Pending requests",
-      "openTickets": "Open tickets",
+      "openTickets": "Open issues",
       "tabs": {
         "requests": "Requests",
         "blacklist": "Blacklist",
@@ -4946,7 +4960,7 @@
         "levelApply": "Set",
         "levelApplied": "Level set to {level}",
         "achievementSection": "Trophies",
-        "achievementHint": "Filter, then unlock or reset a trophy.",
+        "achievementHint": "Filter, then unlock or reset a trophy. Resetting Completionist or Season Binge also forgets the finished series that are no longer in the library.",
         "achievementSearch": "Search a trophy…",
         "achievementUnlock": "Unlock",
         "achievementLock": "Reset",
@@ -4962,7 +4976,7 @@
         "recheckDone": "{unlocks} new trophy unlock(s)",
         "recheckResult": "{users} users processed · {updated} with new trophy · {unlocks} total unlocks",
         "resetForAllSection": "Reset a trophy for everyone",
-        "resetForAllHint": "Removes this trophy from every user and refunds the matching XP. Pair with \"Recheck all trophies\" to re-award it cleanly after a bug fix.",
+        "resetForAllHint": "Removes this trophy from every user and refunds the matching XP. Pair with \"Recheck all trophies\" to re-award it cleanly after a bug fix. For Completionist and Season Binge, the finished series that are no longer in the library are forgotten and do not come back.",
         "resetForAllApply": "Reset for everyone",
         "resetForAllRunning": "Resetting…",
         "resetForAllConfirm": "Confirm resetting \"{ach}\" for ALL users? Matching XP will be refunded.",
@@ -5149,8 +5163,8 @@
           "eventsDesc": "Capacity of rooms created by members.",
           "chat": "Chat",
           "chatDesc": "Community chat history retention.",
-          "language": "Language",
-          "languageDesc": "Default language for new members.",
+          "language": "Language and country",
+          "languageDesc": "Default language for new members and country of the portal.",
           "maintenance": "Maintenance",
           "maintenanceDesc": "Public holding page and days the server was down."
         },
@@ -5242,7 +5256,7 @@
               "visit": "Days visited",
               "request": "Requests",
               "list": "Lists created",
-              "ticket": "Tickets"
+              "ticket": "Issues"
             }
           },
           "min": {
@@ -5546,9 +5560,9 @@
       "none": "No upcoming parties"
     },
     "widget": {
-      "title": "Requests & Tickets",
+      "title": "Requests & Issues",
       "pendingRequests": "pending",
-      "openTickets": "open tickets",
+      "openTickets": "open issues",
       "totalUsers": "users"
     },
     "wrapped": {

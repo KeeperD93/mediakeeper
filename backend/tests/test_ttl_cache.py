@@ -5,7 +5,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.ttl_cache import SourceUnavailable, TTLCache, cached_tmdb_list
+from core.ttl_cache import (
+    SourceNotSet,
+    SourceUnavailable,
+    TTLCache,
+    cached_tmdb_list,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -112,6 +117,14 @@ async def test_only_one_visitor_waits_for_a_slow_source(clock):
     release.set()
     assert others == ["Test Movie"]
     assert await refreshing == ["Test Movie 2"]
+
+
+async def test_a_source_that_lacks_its_setting_is_asked_each_time(clock):
+    cache = TTLCache(SIX_HOURS)
+    source = AsyncMock(side_effect=[SourceNotSet("key"), SourceNotSet("key"), ["Test Movie"]])
+
+    assert [await cache.get_or_set("k", source) for _ in range(4)] == [[], [], ["Test Movie"], ["Test Movie"]]
+    assert source.await_count == 3
 
 
 async def test_a_slow_page_does_not_hold_the_others():

@@ -23,6 +23,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — the server: maintenance, a news item coming out, a new portal version.
 - Notifications — someone writes your name in the chat; one of your reports was handled.
 - Help — starter articles also in English.
+- Help — two new articles: create and share a list; follow a series, wait for a movie.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
@@ -34,7 +35,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — locked screen: never the title of a public movie night nor an adult title.
 - Notifications — coming one after the other, they reach your phone as one.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
-- Personal data — the export includes your notification choices and your followed series.
+- Personal data — the export includes your notification choices, your followed series and those you finished.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Series page — "Follow": told once when several episodes land together.
@@ -70,6 +71,7 @@ This section intentionally has no date so it is not shown to users.
 - "Completionist" trophy — every season of a series, watched to the end, two weeks after its last episode.
 - "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
 - "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
+- "Completionist" and "Season Binge" trophies — what you finished counts for good, even removed or followed by one more season.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.
@@ -94,6 +96,7 @@ This section intentionally has no date so it is not shown to users.
 - Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
+- Help — seven more articles rewritten from the screens: surprise, issues, request status, recommendations, avatar, visibility, settings.
 - Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
@@ -107,8 +110,10 @@ This section intentionally has no date so it is not shown to users.
 - Bell — from an open issue, it does lead to another one.
 - Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
 - Issues — ticket dates: colons placed right in English and French.
+- Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
+- Issues — the word "ticket" gives way to "issue" on every screen.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
-- Today's digest — streak and open tickets shown even at 0, no gap.
+- Today's digest — streak and open issues shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".
@@ -163,6 +168,7 @@ This section intentionally has no date so it is not shown to users.
 - "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
+- Trophies — 100 % no longer asks for what the library has none of, such as series; those you have still count.
 - Trophies — a movie identified again in Emby counts with its real year and language.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.
@@ -207,6 +213,11 @@ This section intentionally has no date so it is not shown to users.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.
 - Home — "Oscars & awards": the best rated movies, no longer Christmas ones.
+- Home — "Platforms": those that exist in the country of your server.
+- Home — without the banner, the first row is no longer hidden under the top bar.
+- Catalog not ready yet — a sentence says so, instead of an empty home and empty searches.
+- Title page — age rating and "where to watch" of the country of your server, never of another.
+- Titles and synopses — in your language, even when Emby keeps them in another.
 - Title page — runtime written properly: "2h08" instead of "2h8".
 - Title page — always the right title, even when going back while another one loads.
 

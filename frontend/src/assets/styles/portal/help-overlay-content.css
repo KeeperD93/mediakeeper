@@ -1,6 +1,6 @@
 /**
  * Help Center overlay — content area: results header, article cards,
- * article reader (head + sanitised HTML body prose). Split out of
+ * article body (sanitised HTML prose). Split out of
  * help-overlay.css to stay under the 300-line file-size cap.
  *
  * The article body is server-side sanitised HTML produced by Tiptap;
@@ -149,6 +149,11 @@
   margin-top: 0.5rem;
   padding-top: 1rem;
 }
+@media (max-width: 860px) {
+  .pt-help-card-content {
+    padding-inline: 1rem;
+  }
+}
 
 /* Accordion transition — slide + fade. Matches the modal panel-in feel. */
 .pt-help-accordion-enter-active,
@@ -166,78 +171,6 @@
 }
 
 /* ─────────────────────────── Article reader ─────────────────────────── */
-
-.pt-help-article-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0 0 0.85rem;
-  padding: 0.4rem 0.75rem;
-  background: var(--portal-surface-3);
-  border: 1px solid var(--portal-border-default);
-  border-radius: var(--portal-radius-pill);
-  color: var(--portal-text-secondary);
-  font-size: var(--portal-text-xs);
-  cursor: pointer;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
-}
-@media (hover: hover) {
-  .pt-help-article-back:hover {
-    background: rgb(var(--pt-help-rgb1), 0.18);
-    color: var(--portal-text-primary);
-  }
-}
-
-.pt-help-article-head {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  margin: 0 0 1rem;
-}
-.pt-help-article-icon {
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(
-    135deg,
-    rgb(var(--pt-help-rgb1), 0.2),
-    rgb(var(--pt-help-rgb2), 0.16)
-  );
-  border: 1px solid rgb(var(--pt-help-rgb1), 0.4);
-  border-radius: var(--portal-radius-pill);
-  color: var(--pt-help-c1);
-  flex: 0 0 auto;
-}
-.pt-help-article-title {
-  margin: 0;
-  flex: 1;
-  font-size: var(--portal-text-2xl);
-  font-weight: var(--portal-font-extrabold);
-  letter-spacing: -0.01em;
-  background: linear-gradient(
-    135deg,
-    var(--portal-text-primary) 0%,
-    var(--pt-help-c1) 60%,
-    var(--pt-help-c2) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.pt-help-article-cat {
-  padding: 0.2rem 0.55rem;
-  background: var(--portal-surface-3);
-  border-radius: var(--portal-radius-pill);
-  font-size: var(--portal-text-xs);
-  color: var(--pt-help-c2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  flex: 0 0 auto;
-}
 
 /* WYSIWYG body — prose styling for the sanitised HTML. */
 .pt-help-article-body {
@@ -269,8 +202,24 @@
 .pt-help-article-body :is(ul, ol) {
   padding-left: 1.4rem;
 }
+/* The reset of the page takes the markers away: a step without its number is no step. */
+.pt-help-article-body ul {
+  list-style: disc;
+}
+.pt-help-article-body ol {
+  list-style: decimal;
+}
 .pt-help-article-body li {
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.4rem;
+  padding-left: 0.2rem;
+}
+.pt-help-article-body li::marker {
+  color: var(--pt-help-c1, var(--accent-500));
+  font-weight: var(--portal-font-bold);
+}
+/* The editor puts a paragraph in each line of a list. */
+.pt-help-article-body li > p {
+  margin: 0;
 }
 .pt-help-article-body code {
   padding: 0.05rem 0.35rem;

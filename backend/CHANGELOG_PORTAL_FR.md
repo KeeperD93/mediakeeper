@@ -25,6 +25,7 @@ utilisateurs.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
 - Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
 - Aide — articles de départ aussi en anglais.
+- Aide — deux articles neufs : créer et partager une liste ; suivre une série, attendre un film.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
@@ -36,7 +37,7 @@ utilisateurs.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
-- Données personnelles — l'export inclut tes choix de notifications et tes séries suivies.
+- Données personnelles — l'export inclut tes choix de notifications, tes séries suivies et celles que tu as finies.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'une série — « Suivre » : prévenu une seule fois quand plusieurs épisodes arrivent ensemble.
@@ -72,6 +73,7 @@ utilisateurs.
 - Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
 - Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
+- Trophées « Complétiste » et « Une Saison d'un Trait » — ce que tu as fini compte pour de bon, même retiré ou suivi d'une saison de plus.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
@@ -96,6 +98,7 @@ utilisateurs.
 - Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
+- Aide — sept autres articles réécrits d'après les écrans : surprise, problèmes, état d'une demande, recommandations, avatar, visibilité, paramètres.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
@@ -109,8 +112,10 @@ utilisateurs.
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
+- Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
+- Problèmes — le mot « ticket » laisse la place à « problème » sur tous les écrans.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
-- Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.
+- Quoi de neuf aujourd'hui ? — Série et Problèmes ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
@@ -165,6 +170,7 @@ utilisateurs.
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
+- Trophées — le 100 % ne demande plus ce que la bibliothèque n'a pas du tout, comme des séries ; ceux que tu as comptent toujours.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
 - Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
@@ -209,6 +215,11 @@ utilisateurs.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
 - Accueil — « Oscars & primés » : les films les mieux notés, plus des films de Noël.
+- Accueil — « Plateformes » : celles qui existent dans le pays de ton serveur.
+- Accueil — sans grand bandeau, la première rangée n'est plus cachée sous la barre du haut.
+- Catalogue pas encore prêt — une phrase le dit, à la place d'un accueil et de recherches vides.
+- Fiche d'un titre — âge conseillé et « où regarder » du pays de ton serveur, jamais d'un autre.
+- Titres et résumés — dans ta langue, même quand Emby les range dans une autre.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 

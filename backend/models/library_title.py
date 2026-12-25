@@ -1,4 +1,12 @@
-from sqlalchemy import BigInteger, Column, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 
 from models.base import Base
 
@@ -28,6 +36,9 @@ class LibraryTitle(Base):
     last_episode_number = Column(Integer, nullable=True)
 
     runtime_ticks       = Column(BigInteger, nullable=True)
+    # Whether one of its files is in 4K, as the plays tell it. Empty until the title is read once more, or
+    # when the media server does not tell the tracks of its files.
+    is_4k               = Column(Boolean, nullable=True)
     # Of the film, or of the series. Kept from the title index, which forgets a title within hours.
     # A series keeps it under a new name as well: renamed, or taken for another until then, only
     # the index can tell, hours later.

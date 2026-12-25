@@ -17,9 +17,8 @@ import sqlalchemy as sa
 from alembic import command
 
 from models.base import Base
-from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import sanitize_html
-from tests._migration_helpers import alembic_db_at
+from tests._migration_helpers import alembic_db_at, is_a_known_starter_text
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = BACKEND_ROOT / "alembic" / "versions"
@@ -177,10 +176,8 @@ def test_leaves_other_articles_alone(alembic_db):
 
 # 102 rewrites the XP article again; its tests check it starts from this text.
 @pytest.mark.parametrize("lang", ["fr", "en"])
-def test_the_rewrite_is_the_current_starter_text(lang):
-    seeded = next(entry for entry in HELP_SEED if entry["slug"] == LEVELS)
-    assert migration.REWRITES[LEVELS][lang][1].strip() == seeded[lang]["body_html"]
-    assert migration.TITLES[LEVELS][lang] == seeded[lang]["title"]
+def test_the_rewrite_is_a_text_the_start_knows(lang):
+    assert is_a_known_starter_text(LEVELS, lang, migration.TITLES[LEVELS][lang], migration.REWRITES[LEVELS][lang][1])
 
 
 def test_the_xp_article_starts_from_the_text_071_wrote():

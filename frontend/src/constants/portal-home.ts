@@ -1,15 +1,10 @@
 /**
  * Static data powering the Portal home page:
  *   - `buildGenres(t)`   : the 12 genre cards (translated labels)
- *   - `buildPlatforms()` : the 13 unified streaming platforms (FR + US)
- *   - `PROVIDER_ID_TO_SLUG` : reverse lookup for the provider detail route
+ *   - `PLATFORMS`        : the look of the 13 streaming platforms
  *
  * Kept separate from PortalHome.vue so the home component stays under
  * 300 lines and so the arrays can be consumed from admin tooling too.
- *
- * IMPORTANT: `PROVIDER_ID_TO_SLUG` must stay in sync with the `providerId`
- * field inside `buildPlatforms()`. If you fix an ID in one, fix it in
- * the other.
  */
 
 /**
@@ -25,11 +20,11 @@ export interface PortalGenre {
 }
 
 export interface PortalPlatform {
+  // The name the server knows it under, and the slug of its page.
   key: string
   label: string
   logo: string
   color: string
-  providerId: number
 }
 
 /**
@@ -68,14 +63,9 @@ export function buildGenres(t: TranslateFn): PortalGenre[] {
 }
 
 /**
- * 13 streaming platforms (internationals + FR + Hulu US) merged into a
- * single scrollable row.
- *
- * Provider IDs are the FR-region TMDB ids (not the US ones — many
- * third-party lists publish US ids by default). To verify / update
- * this table, hit:
- *   GET /api/portal/catalog/watch-providers?region=FR&media_type=movie
- * and look up the provider_name column.
+ * 13 streaming platforms in a single scrollable row, in this order. The server
+ * knows their numbers on TMDB, and says which ones exist in the country of the
+ * instance.
  *
  * All logos live under `/assets/icons/platforms/*.svg` (kebab-case) —
  * a dedicated directory separate from the generic icons (emby.svg,
@@ -83,121 +73,83 @@ export function buildGenres(t: TranslateFn): PortalGenre[] {
  * All logos are monochrome dark-background variants, so no CSS colour
  * hack is needed in CategoryCards.
  */
-export function buildPlatforms(): PortalPlatform[] {
-  return [
-    {
-      key: 'netflix',
-      label: 'Netflix',
-      logo: '/assets/icons/platforms/netflix.svg',
-      color: 'rgba(229,9,20,0.25)',
-      providerId: 8,
-    },
-    {
-      key: 'prime',
-      label: 'Prime Video',
-      logo: '/assets/icons/platforms/prime-video.svg',
-      color: 'rgba(0,168,225,0.25)',
-      providerId: 119,
-    },
-    {
-      key: 'disney',
-      label: 'Disney+',
-      logo: '/assets/icons/platforms/disney-plus.svg',
-      color: 'rgba(17,60,207,0.25)',
-      providerId: 337,
-    },
-    {
-      key: 'max',
-      label: 'Max',
-      logo: '/assets/icons/platforms/max.svg',
-      color: 'rgba(89,49,150,0.25)',
-      providerId: 1899,
-    },
-    {
-      key: 'apple',
-      label: 'Apple TV+',
-      logo: '/assets/icons/platforms/apple-tv-plus.svg',
-      color: 'rgba(100,100,100,0.25)',
-      providerId: 350,
-    },
-    {
-      key: 'paramount',
-      label: 'Paramount+',
-      logo: '/assets/icons/platforms/paramount-plus.svg',
-      color: 'rgba(0,100,210,0.25)',
-      providerId: 531,
-    },
-    {
-      key: 'crunchyroll',
-      label: 'Crunchyroll',
-      logo: '/assets/icons/platforms/crunchyroll.svg',
-      color: 'rgba(244,117,33,0.25)',
-      providerId: 283,
-    },
-    {
-      key: 'adn',
-      label: 'ADN',
-      logo: '/assets/icons/platforms/adn.svg',
-      color: 'rgba(255,221,51,0.25)',
-      providerId: 415,
-    },
-    {
-      key: 'canal',
-      label: 'Canal+',
-      logo: '/assets/icons/platforms/canal-plus.svg',
-      color: 'rgba(0,0,0,0.35)',
-      providerId: 381,
-    },
-    {
-      key: 'arte',
-      label: 'Arte',
-      logo: '/assets/icons/platforms/arte.svg',
-      color: 'rgba(236,26,51,0.25)',
-      providerId: 234,
-    },
-    {
-      key: 'mubi',
-      label: 'MUBI',
-      logo: '/assets/icons/platforms/mubi.svg',
-      color: 'rgba(30,40,60,0.35)',
-      providerId: 11,
-    },
-    {
-      key: 'tf1plus',
-      label: 'TF1+',
-      logo: '/assets/icons/platforms/tf1-plus.svg',
-      color: 'rgba(32,65,130,0.25)',
-      providerId: 1754,
-    },
-    // US-only — TMDB has no FR availability for Hulu, so the dedicated
-    // page hits the US watch_region. The tile still shows on FR homes
-    // so French users can browse Hulu's catalogue.
-    {
-      key: 'hulu',
-      label: 'Hulu',
-      logo: '/assets/icons/platforms/hulu.svg',
-      color: 'rgba(28,231,131,0.25)',
-      providerId: 15,
-    },
-  ]
-}
-
-/**
- * Reverse lookup: TMDB provider id → route slug. Mirrors the table in
- * PortalProviderPage.vue. MUST stay in sync with `buildPlatforms()`.
- */
-export const PROVIDER_ID_TO_SLUG: Readonly<Record<number, string>> = {
-  8: 'netflix',
-  119: 'prime',
-  337: 'disney',
-  1899: 'max',
-  350: 'apple',
-  531: 'paramount',
-  283: 'crunchyroll',
-  415: 'adn',
-  381: 'canal',
-  234: 'arte',
-  11: 'mubi',
-  1754: 'tf1plus',
-  15: 'hulu',
-}
+export const PLATFORMS: readonly PortalPlatform[] = [
+  {
+    key: 'netflix',
+    label: 'Netflix',
+    logo: '/assets/icons/platforms/netflix.svg',
+    color: 'rgba(229,9,20,0.25)',
+  },
+  {
+    key: 'prime',
+    label: 'Prime Video',
+    logo: '/assets/icons/platforms/prime-video.svg',
+    color: 'rgba(0,168,225,0.25)',
+  },
+  {
+    key: 'disney',
+    label: 'Disney+',
+    logo: '/assets/icons/platforms/disney-plus.svg',
+    color: 'rgba(17,60,207,0.25)',
+  },
+  {
+    key: 'max',
+    label: 'Max',
+    logo: '/assets/icons/platforms/max.svg',
+    color: 'rgba(89,49,150,0.25)',
+  },
+  {
+    key: 'apple',
+    label: 'Apple TV+',
+    logo: '/assets/icons/platforms/apple-tv-plus.svg',
+    color: 'rgba(100,100,100,0.25)',
+  },
+  {
+    key: 'paramount',
+    label: 'Paramount+',
+    logo: '/assets/icons/platforms/paramount-plus.svg',
+    color: 'rgba(0,100,210,0.25)',
+  },
+  {
+    key: 'crunchyroll',
+    label: 'Crunchyroll',
+    logo: '/assets/icons/platforms/crunchyroll.svg',
+    color: 'rgba(244,117,33,0.25)',
+  },
+  {
+    key: 'adn',
+    label: 'ADN',
+    logo: '/assets/icons/platforms/adn.svg',
+    color: 'rgba(255,221,51,0.25)',
+  },
+  {
+    key: 'canal',
+    label: 'Canal+',
+    logo: '/assets/icons/platforms/canal-plus.svg',
+    color: 'rgba(0,0,0,0.35)',
+  },
+  {
+    key: 'arte',
+    label: 'Arte',
+    logo: '/assets/icons/platforms/arte.svg',
+    color: 'rgba(236,26,51,0.25)',
+  },
+  {
+    key: 'mubi',
+    label: 'MUBI',
+    logo: '/assets/icons/platforms/mubi.svg',
+    color: 'rgba(30,40,60,0.35)',
+  },
+  {
+    key: 'tf1plus',
+    label: 'TF1+',
+    logo: '/assets/icons/platforms/tf1-plus.svg',
+    color: 'rgba(32,65,130,0.25)',
+  },
+  {
+    key: 'hulu',
+    label: 'Hulu',
+    logo: '/assets/icons/platforms/hulu.svg',
+    color: 'rgba(28,231,131,0.25)',
+  },
+]

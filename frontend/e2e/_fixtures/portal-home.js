@@ -1,6 +1,6 @@
 /**
- * Handlers for the Portal home (/portal) — the thirteen row endpoints plus
- * the two batch calls every row fires once its items land.
+ * Handlers for the Portal home (/portal) — the thirteen row endpoints, the
+ * streaming platforms, plus the two batch calls every row fires once its items land.
  *
  * Each row can be held back by a delay so a test can watch the page while it
  * is still filling: that is when the home used to jump. Delays mirror a cold
@@ -72,6 +72,11 @@ export function portalHomeHandlers({
       return jsonResponse(bodyFor(path, prefix, { heroTrendCount, emptyRows }))(route)
     },
   }))
+  handlers.push({
+    name: 'portal-home-platforms',
+    match: url => url.pathname === '/api/portal/catalog/platforms',
+    handler: jsonResponse({ items: emptyRows ? [] : ['netflix', 'prime', 'disney'] }),
+  })
   handlers.push({
     name: 'portal-home-availability',
     match: url => url.pathname === '/api/portal/availability',

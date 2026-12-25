@@ -14,9 +14,8 @@ import sqlalchemy as sa
 from alembic import command
 
 from models.base import Base
-from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import sanitize_html
-from tests._migration_helpers import alembic_db_at
+from tests._migration_helpers import alembic_db_at, is_a_known_starter_text
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 LOCALES = Path(__file__).resolve().parents[2] / "frontend/src/locales"
@@ -122,13 +121,12 @@ def test_an_instance_without_the_article_upgrades_anyway(alembic_db):
     assert _bodies(engine) == {}
 
 
-def test_the_article_starts_from_the_text_written_last_and_ends_as_the_seeded_one():
+def test_the_article_starts_from_the_text_written_last_and_ends_as_one_the_start_knows():
     before = _load("091_help_what_notifies_you.py")
-    seeded = next(entry for entry in HELP_SEED if entry["slug"] == "les-notifications")
     for lang, written in (("fr", before.NOTIFICATIONS_FR_NEW), ("en", before.NOTIFICATIONS_EN_NEW)):
         title, old, new = TEXTS[lang]
         assert old == written
-        assert (title, new.strip()) == (seeded[lang]["title"], seeded[lang]["body_html"])
+        assert is_a_known_starter_text("les-notifications", lang, title, new)
         assert new != old
 
 

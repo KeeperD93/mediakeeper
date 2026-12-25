@@ -66,7 +66,7 @@ async def load_player(
     player = Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
     if Need.INVENTORY in needs:
         # What to read of the libraries depends on what was played.
-        player = await with_inventory(db, player, asked.excluded, whole_libraries=Need.WHOLE_LIBRARIES in needs)
+        player = await with_inventory(db, user_id, player, asked.excluded, whole_libraries=Need.WHOLE_LIBRARIES in needs)
     return player
 
 

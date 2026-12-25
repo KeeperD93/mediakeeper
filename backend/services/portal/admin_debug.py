@@ -25,6 +25,7 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_LEVEL_SET,
     ACTION_DEBUG_XP_GRANTED,
 )
+from services.portal.finished_series import forget_finished
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     MAX_LEVEL,
@@ -210,6 +211,7 @@ async def admin_lock_achievement(
             UserAchievement.achievement_id == achievement_id,
         )
     )
+    await forget_finished(db, achievement.condition_type, user_id)
     await record_audit(
         db, admin_user_id=admin_user_id, target_user_id=user_id,
         action=ACTION_DEBUG_ACHIEVEMENT_LOCKED,
@@ -267,6 +269,7 @@ async def admin_reset_achievement_for_all(
         UserAchievement.user_id.in_(sorted({uid for uid, _ in rows} | owners)),
     ))
     deleted_ledger = await db.execute(delete(XpLedger).where(*rewarded, XpLedger.user_id.in_(affected)))
+    await forget_finished(db, achievement.condition_type)
 
     rebuilt = 0
     for profile in filter(None, profiles):

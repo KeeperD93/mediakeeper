@@ -27,19 +27,17 @@ HELP_REQUESTS: list[dict] = [
         "icon": "Tags",
         "sort_order": 20,
         "fr": {
-            "title": "Les différents tags",
+            "title": "Où en est ta demande ?",
             "body_html": """
-<p>Chaque demande affiche un ou plusieurs <strong>tags colorés</strong> qui résument son état d'avancement en un coup d'œil :</p>
+<p>L'affiche d'un titre demandé porte une étiquette, partout sur le portail et dans <strong>« Mes demandes »</strong>, sur <strong>« Mon profil »</strong>. Elle dit où en est la demande :</p>
 <ul>
-  <li><strong>En attente</strong> — la demande vient d'être créée et attend la validation de l'administrateur.</li>
-  <li><strong>Validée</strong> — l'administrateur a approuvé la demande, le téléchargement est planifié.</li>
-  <li><strong>En cours</strong> — le contenu est en train d'être ajouté à la bibliothèque.</li>
-  <li><strong>Disponible</strong> — c'est bon, le contenu est jouable sur Emby. Une notification t'a été envoyée.</li>
-  <li><strong>Refusée</strong> — la demande n'a pas été retenue. La raison apparaît dans les commentaires.</li>
-  <li><strong>Indisponible</strong> — le contenu n'est pas trouvable dans une qualité acceptable, ou bloqué pour des raisons techniques.</li>
-  <li><strong>Doublon</strong> — un autre utilisateur a déjà demandé le même titre, vote sur la demande existante.</li>
+  <li><strong>« Demandé »</strong> : l'administrateur ne l'a pas encore traitée.</li>
+  <li><strong>« Approuvé »</strong> : elle est acceptée, le titre n'est pas encore dans la bibliothèque.</li>
+  <li><strong>« Disponible »</strong> : le titre est arrivé, tu peux le lancer. Pour une série, <strong>« Partiellement disponible »</strong> veut dire qu'il manque encore des épisodes.</li>
+  <li><strong>« Rejeté »</strong> : elle n'a pas été retenue. Tu peux redemander le titre plus tard ; cela compte comme une nouvelle demande.</li>
 </ul>
-<p>Tu peux <strong>filtrer</strong> les demandes par tag depuis la liste, ce qui permet de voir rapidement « tout ce qui est dispo » ou « tout ce qui est en attente ».</p>
+<p><strong>La cloche te prévient</strong> quand ta demande est acceptée, quand le titre arrive, et si elle est refusée, avec le motif quand l'administrateur en a écrit un.</p>
+<p>Si quelqu'un d'autre a déjà demandé un titre, son étiquette est déjà là : inutile de le demander une seconde fois.</p>
 """.strip(),
         },
     },
@@ -64,7 +62,7 @@ HELP_REQUESTS: list[dict] = [
   <li>Tes demandes et leur état sont dans <strong>« Mes demandes »</strong>, sur <strong>« Mon profil »</strong>.</li>
 </ul>
 <p>Quand la limite est atteinte, le portail affiche <em>« Vous avez atteint votre quota de demandes pour ce mois. »</em> Attends le mois suivant, ou parles-en à l'administrateur.</p>
-<p>L'administrateur peut aussi te laisser des demandes <strong>illimitées</strong>, ou choisir un quota <strong>automatique</strong> : il monte peu à peu quand tu es actif (visionnages, visites, demandes, listes, tickets) et ne baisse qu'après une longue absence.</p>
+<p>L'administrateur peut aussi te laisser des demandes <strong>illimitées</strong>, ou choisir un quota <strong>automatique</strong> : il monte peu à peu quand tu es actif (visionnages, visites, demandes, listes, problèmes signalés) et ne baisse qu'après une longue absence.</p>
 """.strip(),
         },
     },

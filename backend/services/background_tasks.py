@@ -10,6 +10,7 @@ from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
+from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
 from services.stats_aggregator import (
@@ -123,12 +124,14 @@ class BackgroundTaskManager:
         """Refresh the library cache, then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
         titles, the genres of episodes stored without any, and the plays whose
-        language is certain.
+        language is certain. What the libraries hold nothing of is noted for the
+        trophies.
 
         The relink runs first: once the rows point at ids the server still
         knows, the next ones can read those titles from it."""
         async with AsyncSession(self._engine, expire_on_commit=False) as session:
             await refresh_library_cache(session)
+            await note_what_is_lacking(session)
             await repair_recreated_items(session, apply=True)
             await repair_play_titles(session)
             await repair_episode_genres(session)

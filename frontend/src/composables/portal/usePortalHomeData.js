@@ -38,6 +38,8 @@ export function usePortalHomeData() {
   const family = ref([])
   const animation = ref([])
   const becauseYouWatched = ref({ pivot: null, items: [] })
+  // Names of the streaming platforms of the country of the instance.
+  const platforms = ref([])
   // Every row by its key: what gets kept for the tab, and what gets read back.
   const rows = {
     trending,
@@ -53,6 +55,7 @@ export function usePortalHomeData() {
     family,
     animation,
     becauseYouWatched,
+    platforms,
   }
   // Which rows the server has answered for, by row key. A row that has not
   // answered yet holds its place, so the one that lands pushes nothing down.
@@ -176,6 +179,11 @@ export function usePortalHomeData() {
         '/api/portal/catalog/category/animation?page=1&sort=popularity',
         animation,
       ),
+      (async () => {
+        const data = await apiGet('/api/portal/catalog/platforms').catch(() => null)
+        answered.platforms = true
+        if (data) platforms.value = data.items
+      })(),
       // because-you-watched returns a non-standard shape: { pivot, items }
       (async () => {
         const data = await apiGet('/api/portal/catalog/because-you-watched').catch(() => null)
@@ -230,6 +238,7 @@ export function usePortalHomeData() {
     family,
     animation,
     becauseYouWatched,
+    platforms,
     answered,
     // Hero
     heroItems,

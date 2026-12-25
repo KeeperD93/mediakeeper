@@ -21,6 +21,13 @@
           {{ zoneSaved ? $t('onboarding.configured') : $t('onboarding.skipped') }}
         </span>
       </div>
+      <div class="ob-done-item" :class="{ ok: countrySaved, skip: !countrySaved }">
+        <MapPin :size="16" />
+        <span>{{ $t('settings.countryTitle') }}</span>
+        <span class="ob-done-badge">
+          {{ countrySaved ? $t('onboarding.configured') : $t('onboarding.skipped') }}
+        </span>
+      </div>
       <div
         class="ob-done-item"
         :class="{
@@ -88,10 +95,11 @@
 </template>
 
 <script setup>
-import { Captions, Clock, Folder } from 'lucide-vue-next'
+import { Captions, Clock, Folder, MapPin } from 'lucide-vue-next'
 
 defineProps({
   zoneSaved: { type: Boolean, required: true },
+  countrySaved: { type: Boolean, required: true },
   emby: { type: Object, required: true },
   tmdb: { type: Object, required: true },
   openSubs: { type: Object, required: true },

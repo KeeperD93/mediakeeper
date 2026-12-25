@@ -11,9 +11,10 @@ from core.http_client import get_internal_client
 from services.settings import get_active_media_source
 from services.tmdb import _get_tmdb_key
 
-from ._enrich import enrich_index
+from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
 from ._index_ops import _upsert_index
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
+from ._outlines import outline_gone_series
 from ._purge import purge_removed, recall_returned
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
@@ -211,6 +212,9 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
     if recent_limit is None and tmdb_key:
         counters |= await enrich_index(db, tmdb_key)
+        # With the questions it left: the titles still to ask about were waiting before.
+        left = MAX_TMDB_FETCHES_PER_SYNC - counters["enriched"] - counters["left_to_enrich"]
+        await outline_gone_series(db, left)
 
     await db.commit()
     synced = counters["tmdb"] + counters["imdb"] + counters["search"]

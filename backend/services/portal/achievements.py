@@ -40,6 +40,7 @@ from services.portal.achievements_utils import (
     _load_user_achievement_map,
     update_progress,
 )
+from services.portal.finished_series import keep_finished
 from services.portal.progress_notifications import notify_unlocks
 from services.portal.trophy_rules import (
     RULES,
@@ -128,6 +129,7 @@ async def check_all_achievements(
     thresholds = master_thresholds(required)
     player = replace(player, held=held, required=required)
 
+    answered = []
     for key, tiers in to_earn.items():
         if RULES[key].at_its_turn:
             player_now = replace(player, held=_held(ua_map))
@@ -139,6 +141,7 @@ async def check_all_achievements(
             progress = _answer(key, player)
         if progress is None:
             continue
+        answered.append(key)
         for trophy in tiers:
             threshold = threshold_of(trophy, thresholds)
             unlock = await update_progress(
@@ -152,6 +155,8 @@ async def check_all_achievements(
     # that broke earlier catches up here.
     await notify_unlocks(db, user_id, ua_map, {trophy.id: trophy.name_key for trophy in trophies})
 
+    await db.commit()
+    await keep_finished(db, user_id, player, answered)
     await db.commit()
     return unlocks
 

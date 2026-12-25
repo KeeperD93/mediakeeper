@@ -98,15 +98,22 @@ async def test_a_starter_article_of_a_later_version_is_still_given(db_session, m
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", [OURS, RESAVED], ids=["rewritten", "saved unchanged by the editor"])
-async def test_beside_another_text_nothing_goes_and_the_up_to_date_one_keeps_the_address(db_session, text):
-    # An outdated text the editor only saved again looks like the admin's own.
-    await _left_by_an_older_version(db_session, ("moved-by-a-save", text), (SLUG, BODY))
+async def test_a_copy_the_editor_saved_unchanged_is_a_spare(db_session):
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", RESAVED), (SLUG, BODY))
+
+    await help_seed.ensure_seed(db_session)
+
+    assert len([copy for copy in await _named(db_session) if copy.deleted_at is None]) == 1
+
+
+@pytest.mark.asyncio
+async def test_beside_another_text_nothing_goes_and_the_up_to_date_one_keeps_the_address(db_session):
+    await _left_by_an_older_version(db_session, ("moved-by-a-save", OURS), (SLUG, BODY))
 
     assert await help_seed.ensure_seed(db_session) == 0
 
     first, starter = await _named(db_session)
-    assert (first.slug, first.deleted_at, _body(first)) == ("moved-by-a-save", None, text)
+    assert (first.slug, first.deleted_at, _body(first)) == ("moved-by-a-save", None, OURS)
     assert (starter.slug, starter.deleted_at) == (SLUG, None)
     assert {t.lang for t in starter.translations} == {"fr", "en"}
 

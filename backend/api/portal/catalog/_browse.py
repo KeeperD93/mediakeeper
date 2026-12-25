@@ -1,16 +1,19 @@
-"""Category/provider pagination + TMDB watch-providers debug helper."""
+"""Category/platform pagination + TMDB watch-providers debug helper."""
 import logging
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, require_admin
+from constants.platforms import PLATFORMS
 from core.database import get_db
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
+from services.instance_country import get_instance_country
 from services.portal import discover as disc_svc
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
+from services.portal.platforms import discover_platform, shown_platforms
 
 logger = logging.getLogger("mediakeeper.api.portal.catalog")
 router = APIRouter()
@@ -44,7 +47,7 @@ async def browse_category(
         result = await get_watch_history_paginated(db, user, profile, page=page)
         # Episodes are already collapsed to their series name (no "S01E02"
         # to clobber), so re-resolving title via TMDB is safe per viewer.
-        result["items"] = await localize_titles(db, result["items"], locale)
+        result["items"] = await localize_titles(db, result["items"], locale, item_key="emby_item_id")
         return result
 
     if category == "my-requests":
@@ -63,20 +66,27 @@ async def browse_category(
     )
 
 
-@router.get("/browse-provider/{provider_id}")
-async def browse_provider(
-    provider_id: int,
+@router.get("/platforms", dependencies=[Depends(get_current_profile)])
+async def platforms(db: AsyncSession = Depends(get_db)):
+    """The streaming platforms the home has a card for, in the country of the instance."""
+    return {"items": await shown_platforms(db)}
+
+
+@router.get("/browse-platform/{platform}")
+async def browse_platform(
+    platform: str,
     page: int = Query(1, ge=1, le=500),
     sort: str = Query("popularity", pattern="^(popularity|release|rating)$"),
-    region: str = Query("FR", min_length=2, max_length=4),
     locale: str = Depends(get_request_locale),
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
-    """Paginated browse for a watch provider (Netflix, Prime, …)."""
+    """Paginated browse for a streaming platform (Netflix, Prime, …)."""
+    if platform not in PLATFORMS:
+        raise HTTPException(status_code=404, detail="not_found")
     _, profile = up
-    return await disc_svc.discover_provider(
-        db, provider_id, page=page, sort=sort, language=locale, region=region,
+    return await discover_platform(
+        db, platform, page, sort=sort, language=locale,
         include_adult=not bool(profile.hide_adult),
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
     )
@@ -84,7 +94,7 @@ async def browse_provider(
 
 @router.get("/watch-providers")
 async def watch_providers(
-    region: str = Query("FR", min_length=2, max_length=4),
+    region: str | None = Query(None, min_length=2, max_length=2),
     media_type: str = Query("movie", pattern="^(movie|tv)$"),
     locale: str = Depends(get_request_locale),
     up: tuple[User, UserProfile] = Depends(require_admin),
@@ -92,8 +102,8 @@ async def watch_providers(
 ):
     """
     Admin-only maintainer helper: list all TMDB watch providers for a region
-    + media type. Gated by ``require_admin`` (403 ``admin_required`` otherwise)
-    — it exists to look up provider ids, has no portal UI consumer.
+    (the country of the instance by default) + media type. Gated by
+    ``require_admin`` (403 ``admin_required`` otherwise) — it exists to look up provider ids, has no portal UI consumer.
 
     Usage: ``GET /api/portal/catalog/watch-providers?region=FR&media_type=movie``
     """
@@ -101,6 +111,7 @@ async def watch_providers(
     from services.tmdb import TMDB_BASE, _get_tmdb_key, _tmdb_headers_sync, tmdb_language
 
     api_key = await _get_tmdb_key(db)
+    region = region or await get_instance_country(db)
     try:
         client = get_external_client()
         res = await client.get(

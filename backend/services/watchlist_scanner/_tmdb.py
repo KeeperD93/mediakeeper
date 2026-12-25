@@ -44,7 +44,7 @@ def _get_cached_tmdb_entry(cache: dict, key):
     return data
 
 
-async def _ask(db, path: str, lang: str, *, strict: bool) -> dict | None:
+async def ask_tmdb(db, path: str, lang: str = DEFAULT_TMDB_LANG, *, strict: bool) -> dict | None:
     """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``."""
     ak = await _get_tmdb_key(db)
     if ak:
@@ -64,7 +64,7 @@ async def _ask(db, path: str, lang: str, *, strict: bool) -> dict | None:
 async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, lang)
     data = _get_cached_tmdb_entry(_tmdb_series_cache, cache_key)
-    if not data and (data := await _ask(db, f"/tv/{tmdb_id}", lang, strict=strict)):
+    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}", lang, strict=strict)):
         _tmdb_series_cache[cache_key] = (time.time(), data)
     return data
 
@@ -72,6 +72,6 @@ async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG, *, strict=False):
 async def _tmdb_season(db, tmdb_id, sn, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, sn, lang)
     data = _get_cached_tmdb_entry(_tmdb_season_cache, cache_key)
-    if not data and (data := await _ask(db, f"/tv/{tmdb_id}/season/{sn}", lang, strict=strict)):
+    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}/season/{sn}", lang, strict=strict)):
         _tmdb_season_cache[cache_key] = (time.time(), data)
     return data

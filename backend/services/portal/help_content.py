@@ -10,11 +10,13 @@ from __future__ import annotations
 
 from services.portal.help_content_en import HELP_EN
 from services.portal.help_content_general import (
-    HELP_GENERAL, HELP_ISSUES, HELP_MISC,
+    HELP_GENERAL,
+    HELP_ISSUES,
+    HELP_MISC,
 )
+from services.portal.help_content_lists import HELP_LISTS
 from services.portal.help_content_profile import HELP_PROFILE
 from services.portal.help_content_requests import HELP_REQUESTS
-
 
 HELP_SEED: list[dict] = [
     {**entry, "en": HELP_EN[entry["slug"]]}
@@ -22,6 +24,7 @@ HELP_SEED: list[dict] = [
         *HELP_GENERAL,
         *HELP_REQUESTS,
         *HELP_PROFILE,
+        *HELP_LISTS,
         *HELP_ISSUES,
         *HELP_MISC,
     )

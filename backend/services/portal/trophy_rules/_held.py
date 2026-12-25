@@ -3,13 +3,12 @@ from collections.abc import Callable
 from datetime import datetime
 
 from services.portal.achievement_defs import META_TARGET_CATEGORY
-from services.portal.achievements_required import ULTIMATE, trophies_of
+from services.portal.achievements_required import COLLECTOR, ULTIMATE, trophies_of
 from services.portal.xp import MIN_LEVEL, level_from_xp
 
 from ._player import Need, Player, Rule
 from ._progress import Progress, in_order, once
 
-COLLECTOR = "achievements_unlocked"
 VETERAN = "profile_level"
 
 

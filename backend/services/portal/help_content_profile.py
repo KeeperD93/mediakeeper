@@ -83,15 +83,15 @@ HELP_PROFILE: list[dict] = [
         "fr": {
             "title": "Comment fonctionnent les recommandations ?",
             "body_html": """
-<p>L'onglet <strong>Mon profil</strong> contient plusieurs sections de recommandations personnalisées. Chacune utilise un signal différent :</p>
+<p>L'accueil et <strong>« Mon profil »</strong> te proposent des titres choisis pour toi. Chaque rangée a sa façon de faire :</p>
 <ul>
-  <li><strong>Continuer à regarder</strong> — reprises de tes derniers contenus Emby commencés mais non terminés.</li>
-  <li><strong>Pour toi</strong> — basé sur tes <em>genres préférés</em> (que tu peux modifier dans <em>Paramètres → Préférences</em>) et sur ta note moyenne par genre.</li>
-  <li><strong>Parce que tu as aimé X</strong> — partage de TMDB des contenus similaires à ce que tu as récemment bien noté (≥ 8/10).</li>
-  <li><strong>Tendances communauté</strong> — ce que les autres utilisateurs MediaKeeper regardent en ce moment, filtré pour ne pas te re-proposer ce que tu as déjà vu.</li>
-  <li><strong>À ne pas manquer</strong> — sorties récentes (cinéma + streaming) qui correspondent à tes goûts.</li>
+  <li><strong>« Reprendre la lecture »</strong> : ce que tu as commencé sur Emby sans le finir.</li>
+  <li><strong>« Recommandés pour vous »</strong> : des films et des séries dans tes trois premiers genres préférés. S'il y en a moins de trois, ceux que tu regardes le plus en ce moment complètent. Les titres déjà dans la bibliothèque n'y sont pas : c'est là que tu trouves des idées de demandes.</li>
+  <li><strong>« Parce que vous avez regardé… »</strong> : des titres proches du dernier film, ou de la dernière série, que tu as regardé.</li>
+  <li><strong>« Basé sur vos préférences »</strong> : les titres les plus populaires de tes genres préférés.</li>
+  <li><strong>« Les séries non terminées »</strong> : celles que tu as commencées, la plus proche de la fin d'abord.</li>
 </ul>
-<p>Plus tu <strong>notes</strong> et <strong>regardes</strong>, plus les recommandations s'affinent. Si une suggestion te paraît hors-sujet, baisse la note du contenu concerné — l'algorithme apprend de tes corrections.</p>
+<p><strong>Pour de meilleures idées :</strong> coche tes genres dans <strong>Paramètres → Préférences</strong>, partie <strong>« Mes genres préférés »</strong>. Le reste vient tout seul, de ce que tu regardes sur Emby. Une rangée vide ne s'affiche pas : avec un compte neuf, elles apparaissent au fil de tes visionnages.</p>
 """.strip(),
         },
     },
@@ -111,8 +111,8 @@ HELP_PROFILE: list[dict] = [
   <li>Si le pseudo est déjà pris, MediaKeeper te propose <strong>jusqu'à 5 suggestions</strong> libres (avec un suffixe numérique).</li>
   <li>Si un administrateur réinitialise ton pseudo, choisis-en un nouveau : l'ancien n'est plus accepté.</li>
 </ul>
-<p><strong>Verrouillage 6 mois</strong> : une fois ton pseudo choisi ou modifié, tu ne peux pas en changer pendant <strong>180 jours</strong>. C'est volontaire pour éviter l'usurpation et garantir aux autres utilisateurs qu'un nom = une personne stable.</p>
-<p>Les administrateurs peuvent bypasser le verrou si tu as une vraie raison de changer (faute de frappe, incident).</p>
+<p><strong>Un changement tous les six mois :</strong> une fois ton pseudo choisi ou modifié, il est bloqué pendant <strong>180 jours</strong>. Les autres membres savent ainsi toujours à qui ils ont affaire.</p>
+<p>Une faute de frappe, une bonne raison ? L'administrateur peut le changer avant.</p>
 """.strip(),
         },
     },
@@ -124,14 +124,13 @@ HELP_PROFILE: list[dict] = [
         "fr": {
             "title": "Ajouter un avatar personnalisé",
             "body_html": """
-<p>Par défaut, ton avatar est récupéré depuis Emby. Tu peux le <strong>remplacer</strong> par une image de ton choix depuis <strong>Paramètres → Identité → Avatar</strong>.</p>
+<p>Au départ, ton avatar est celui d'Emby. Pour mettre l'image de ton choix, ouvre <strong>Paramètres → Identité</strong> et touche <strong>« Choisir une image »</strong>.</p>
 <ul>
-  <li><strong>Formats acceptés</strong> : JPEG, PNG, WebP, GIF.</li>
-  <li><strong>Taille maximale</strong> : 5 Mo.</li>
-  <li><strong>Recommandation</strong> : image carrée, au moins 256×256 pixels, pour un rendu net dans toutes les vues (carte de profil, classement, commentaires).</li>
+  <li><strong>Formats acceptés</strong> : JPG, PNG, WebP ou GIF, <strong>5 Mo</strong> au plus.</li>
+  <li>Choisis de préférence une image <strong>carrée</strong>, d'au moins 256 pixels de côté.</li>
+  <li>Elle est enregistrée <strong>dès que tu la choisis</strong>, sans passer par « Enregistrer ».</li>
 </ul>
-<p>L'avatar personnalisé <strong>prend toujours le dessus</strong> sur l'avatar Emby. Pour revenir à l'avatar Emby, supprime simplement ton avatar personnalisé via le bouton dédié.</p>
-<p>Ton avatar est stocké côté serveur et n'est jamais partagé avec un tiers.</p>
+<p>Ton image remplace celle d'Emby partout sur le portail. Pour revenir à celle d'Emby, touche <strong>« Retirer »</strong>.</p>
 """.strip(),
         },
     },
@@ -143,18 +142,13 @@ HELP_PROFILE: list[dict] = [
         "fr": {
             "title": "Visibilité du profil",
             "body_html": """
-<p>Tu choisis dans <strong>Paramètres → Visibilité</strong> qui peut voir ton profil et tes statistiques :</p>
+<p>Dans <strong>Paramètres → Visibilité</strong>, tu choisis qui peut ouvrir ton profil :</p>
 <ul>
-  <li><strong>Public</strong> — n'importe quel utilisateur connecté peut consulter ta page <code>/portal/u/&lt;ton id&gt;</code>, voir ton niveau, tes trophées et tes genres préférés. Tu apparais dans le classement.</li>
-  <li><strong>Privé</strong> — seul toi peux voir ta page. Les autres utilisateurs voient un écran <em>« Profil privé »</em>. Tu n'apparais plus dans le classement public.</li>
+  <li><strong>« Public »</strong> : tu es dans le classement, et les autres membres peuvent ouvrir ta page. Ils y voient ton niveau, ton XP, ta place, tes trophées, tes genres et ta bio. On peut t'inviter à une soirée ciné privée.</li>
+  <li><strong>« Privé »</strong> : tu disparais du classement, et ta page affiche <em>« Ce profil est privé »</em>. On ne peut plus t'inviter à une soirée privée. Tu gagnes toujours de l'XP et des trophées.</li>
 </ul>
-<p>Tu peux aussi affiner finement :</p>
-<ul>
-  <li><strong>Masquer mes notes</strong> — tes scores ne sont pas affichés sur ta page publique.</li>
-  <li><strong>Masquer mes listes</strong> — seules les listes que tu marques publiques restent visibles.</li>
-  <li><strong>Masquer mes statistiques de visionnage</strong> — temps total, top genres, films/séries vus.</li>
-</ul>
-<p>Tu peux changer ces réglages à tout moment, sans cooldown.</p>
+<p>Le changement prend effet dès que tu touches <strong>« Enregistrer »</strong>, et tu peux revenir en arrière quand tu veux. Pour voir ta page comme les autres la voient, touche <strong>« Voir mon profil public »</strong>, en haut des Paramètres.</p>
+<p>Si l'administrateur a fixé ta visibilité, le choix est grisé. Tes <strong>listes</strong> ont leur propre réglage, liste par liste.</p>
 """.strip(),
         },
     },
@@ -166,15 +160,18 @@ HELP_PROFILE: list[dict] = [
         "fr": {
             "title": "Paramétrer son compte",
             "body_html": """
-<p>La page <strong>Paramètres</strong> regroupe tous les réglages de ton compte, organisée en 5 onglets :</p>
-<ol>
-  <li><strong>Identité</strong> — pseudo, bio, avatar.</li>
-  <li><strong>Apparence</strong> — thème (clair / sombre / auto), accents personnalisés, animations.</li>
-  <li><strong>Préférences</strong> — langue, genres préférés, contenu adulte (autorisé ou non), notifications par défaut.</li>
-  <li><strong>Visibilité</strong> — qui peut voir ton profil, tes notes, tes listes (voir l'article dédié).</li>
-  <li><strong>Compte</strong> — déconnexion globale, suppression des données, export.</li>
-</ol>
-<p>Toutes les modifications sont <strong>sauvegardées d'un seul coup</strong> via le bouton <em>Enregistrer</em> en bas de page. Tant que tu n'as pas cliqué, tes changements sont en attente — un bandeau pulse pour te le rappeler.</p>
+<p>Ouvre le menu de ton avatar, en haut à droite, puis <strong>« Paramètres »</strong>. Les réglages sont rangés par onglet :</p>
+<ul>
+  <li><strong>« Identité »</strong> : ton image, ton pseudo et ta bio.</li>
+  <li><strong>« Apparence »</strong> : le titre affiché sur ta carte et l'effet animé autour de ton avatar, gagnés avec les trophées.</li>
+  <li><strong>« Préférences »</strong> : la langue, tes genres préférés, et l'option pour masquer les contenus adultes.</li>
+  <li><strong>« Notifications »</strong> : ce qui te prévient, quand, et sur quels appareils.</li>
+  <li><strong>« Visibilité »</strong> : profil public ou privé.</li>
+  <li><strong>« Compte »</strong> : ton identifiant Emby et la date de fin de ton accès, s'il en a une.</li>
+  <li><strong>« Confidentialité »</strong>, si l'administrateur l'a activée : exporter tes données ou supprimer ton compte.</li>
+</ul>
+<p><strong>Enregistrer :</strong> touche <strong>« Enregistrer »</strong>, en bas de la page, après tes changements. Deux choses s'enregistrent toutes seules : ton image et tes notifications.</p>
+<p><strong>Mot de passe :</strong> c'est celui d'Emby, il se change dans Emby. Le changer ne déconnecte pas les appareils où le portail est déjà ouvert : pour les déconnecter, demande à l'administrateur.</p>
 """.strip(),
         },
     },

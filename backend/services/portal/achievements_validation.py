@@ -27,6 +27,7 @@ from services.portal.achievement_defs import (
     SECRET_THEMES,
 )
 from services.portal.achievement_defs_constants import (
+    NEEDS_SOME_OF,
     NEEDS_SOMEBODY_ELSE,
     NEVER_REQUIRED,
     PLACEHOLDER_IDS,
@@ -141,7 +142,7 @@ def find_meta_targets_with_no_members() -> list[str]:
 def find_not_required_orphans() -> list[str]:
     """Trophies nothing asks for that no longer match any declared id."""
     all_ids = set(collect_all_ids())
-    return sorted((NEVER_REQUIRED | NEEDS_SOMEBODY_ELSE) - all_ids)
+    return sorted((NEVER_REQUIRED | NEEDS_SOMEBODY_ELSE).union(*NEEDS_SOME_OF.values()) - all_ids)
 
 
 def find_placeholder_orphans() -> list[str]:
@@ -232,7 +233,7 @@ def collect_violations() -> list[str]:
     for issue in find_meta_targets_with_no_members():
         violations.append(f"meta target has no members: {issue}")
     for unknown in find_not_required_orphans():
-        violations.append(f"NEVER_REQUIRED or NEEDS_SOMEBODY_ELSE references unknown id: {unknown}")
+        violations.append(f"NEVER_REQUIRED, NEEDS_SOMEBODY_ELSE or NEEDS_SOME_OF references unknown id: {unknown}")
     for ph in find_placeholder_orphans():
         violations.append(f"PLACEHOLDER_IDS references unknown id: {ph}")
     for missing in find_missing_i18n_keys():

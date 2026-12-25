@@ -15,9 +15,8 @@ import sqlalchemy as sa
 from alembic import command
 
 from models.base import Base
-from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import sanitize_html
-from tests._migration_helpers import alembic_db_at
+from tests._migration_helpers import alembic_db_at, is_a_known_starter_text
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REVISION = "071_help_seed_rewrite"
@@ -131,9 +130,8 @@ def test_leaves_an_article_the_admin_retouched_alone(alembic_db, retouch):
 @pytest.mark.parametrize("slug", sorted(set(migration.REWRITES) - {
     "comment-gagner-de-l-xp", "le-calendrier-et-les-evenements", "le-classement-mensuel", "les-quotas-de-demandes",
 }))
-def test_the_rewrite_is_the_current_starter_text(slug):
-    seeded = next(entry for entry in HELP_SEED if entry["slug"] == slug)
-    assert migration.REWRITES[slug][1].strip() == seeded["fr"]["body_html"]
+def test_the_rewrite_is_a_text_the_start_knows(slug):
+    assert is_a_known_starter_text(slug, "fr", migration.TITLES[slug], migration.REWRITES[slug][1])
 
 
 def test_rewrites_an_untouched_article_whose_slug_moved(alembic_db):

@@ -1,4 +1,5 @@
 """Constants for the achievement system: secret themes, title rewards, tier names."""
+from constants.achievements import NEEDS_4K, NEEDS_SERIES, NEEDS_TMDB
 
 # Map secret achievement IDs to their CSS theme class suffix.
 # Used by the frontend to apply unique thematic effects (particles, colors, etc.).
@@ -146,6 +147,26 @@ NEEDS_SOMEBODY_ELSE: frozenset[str] = frozenset({
     "secret_ghost",
     "secret_pilot",
 })
+
+# Nor where the installation has nothing at all they could be earned with (``trophies_lacking``):
+# no series, no title in 4K, or no TMDB, that requests go through and whose word some rules wait for.
+_WHOLE_SERIES = (*(f"completionist_{tier}" for tier in range(1, 5)), *(f"season_binge_{tier}" for tier in range(1, 4)))
+NEEDS_SOME_OF: dict[str, frozenset[str]] = {
+    NEEDS_SERIES: frozenset({
+        *_WHOLE_SERIES,
+        *(f"serial_fan_{tier}" for tier in range(1, 6)),
+        *(f"absolute_binge_{tier}" for tier in range(1, 4)),
+    }),
+    NEEDS_4K: frozenset({"secret_4k"}),
+    NEEDS_TMDB: frozenset({
+        *_WHOLE_SERIES,
+        *(f"requester_{tier}" for tier in range(1, 6)),
+        *(f"ambassador_{tier}" for tier in range(1, 4)),
+        *(f"world_palette_{tier}" for tier in range(1, 4)),
+        "secret_purist",
+        "secret_triple",
+    }),
+}
 
 # Achievements whose check is intentionally a stub — the signal underneath is
 # not wired yet. They stay declared so the catalogue remains stable across

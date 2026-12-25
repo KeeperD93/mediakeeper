@@ -7,7 +7,7 @@ from typing import Final
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.libraries import SERIES_COLLECTION_TYPES
+from constants.libraries import MOST_EPISODES_IN_A_FILE, SERIES_COLLECTION_TYPES
 from constants.tmdb_media import TMDB_MEDIA_TV
 from core.database import insert_into
 from core.datetimes import assume_utc
@@ -19,8 +19,6 @@ from models.portal.follow import FollowedSeries
 # The season, then the episode.
 type Episode = tuple[int, int]
 
-# More in one file than any holds: a year in its name, read as its last episode.
-_MOST_IN_A_FILE: Final[int] = 30
 # How long the episodes of a series can come after it, while the media server reads its folder.
 _TO_READ_ITS_FOLDER: Final[timedelta] = timedelta(minutes=30)
 # How long a library read by halves is waited for: one page of it may never come.
@@ -54,7 +52,7 @@ async def episodes_held(db: AsyncSession, series: Collection[int]) -> dict[int, 
     )
     for tmdb_id, season, first, last in rows:
         together = (last or first) - first
-        count = together + 1 if 0 < together < _MOST_IN_A_FILE else 1
+        count = together + 1 if 0 < together < MOST_EPISODES_IN_A_FILE else 1
         held[tmdb_id].update((season, first + n) for n in range(count))
     return held
 

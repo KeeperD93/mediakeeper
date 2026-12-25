@@ -6,6 +6,7 @@ from collections import defaultdict
 from collections.abc import Hashable, Iterable
 from datetime import datetime, timedelta
 
+from constants.playback import RESOLUTION_4K
 from services.portal.achievements_utils import _normalize_library_name
 from services.portal.iso_lang_map import audio_matches_original, language_of
 
@@ -110,7 +111,7 @@ def explorer(player: Player) -> Progress:
 
 
 def uhd(player: Player) -> Progress:
-    return _titles(player, (play for play in player.finished if play.resolution == "4K"))
+    return _titles(player, (play for play in player.finished if play.resolution == RESOLUTION_4K))
 
 
 def classic(player: Player) -> Progress:
