@@ -105,9 +105,9 @@ def test_butterfly_counts_the_genres_of_a_day():
     four = [a_play(_at(2026, 1, 15, 12), genres=", ".join(names[:4]))]
     assert _values("secret_butterfly", four) == (0, 0)
     assert _values("secret_butterfly", four + [a_play(_at(2026, 1, 15, 13), genres="Romance")]) == (1, 1)
-    # Spelled differently, a genre is another one.
+    # Spelled differently, a genre is still one.
     cased = [a_play(_at(2026, 1, 15, 12), genres="Action, action, ACTION, Drama, Comedy")]
-    assert _values("secret_butterfly", cased) == (1, 1)
+    assert _values("secret_butterfly", cased) == (0, 0)
     assert _values("secret_butterfly", [a_play(_at(2026, 1, 15, 12), genres=" , ,Action")]) == (0, 0)
 
 

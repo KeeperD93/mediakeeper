@@ -27,7 +27,7 @@ FESTIVE = {
 EARNED = [(key, genre) for key, (_, genres, _) in FESTIVE.items() for genre in genres]
 # As three media servers name a genre, in German, in Spanish and in Japanese.
 SPOKEN = ("Liebesfilm", "Terror", "ホラー")
-DECEMBER = datetime(2025, 12, 6, 20, tzinfo=UTC)
+CHRISTMAS_DAY = datetime(2025, 12, 25, 20, tzinfo=UTC)
 CHRISTMAS = {"keywords": {"keywords": [{"id": 207317, "name": "christmas"}]}}
 
 
@@ -75,8 +75,8 @@ async def test_a_film_already_watched_counts_once_tmdb_says_its_genres(db_sessio
 async def test_a_christmas_film_counts_once_tmdb_says_so(db_session, monkeypatch, name):
     alice, _ = await make_portal_user(db_session, username="alice")
     await seed_achievements(db_session)
-    db_session.add_all([_played(DECEMBER, None, item_name=name), EmbyTmdbIndex(
-        emby_item_id="film-1", tmdb_id=12345, media_type="movie", title=name, enriched_at=DECEMBER,
+    db_session.add_all([_played(CHRISTMAS_DAY, None, item_name=name), EmbyTmdbIndex(
+        emby_item_id="film-1", tmdb_id=12345, media_type="movie", title=name, enriched_at=CHRISTMAS_DAY,
     )])
     await db_session.commit()
     assert "secret_christmas" not in await _earned(db_session, alice.id)
@@ -144,23 +144,23 @@ def test_only_a_film_of_that_day_makes_the_date_doubtful():
     ("Un Noël de test", None, 1), ("A Test Christmas", False, 1),
 ])
 def test_a_christmas_film_is_one_by_its_title_or_for_tmdb(name, christmas, counts):
-    film = a_play(DECEMBER, item_name=name)
+    film = a_play(CHRISTMAS_DAY, item_name=name)
     titles = {"item-1": Title(2001, "en", None, None, removed=False, name=name, christmas=christmas)}
     assert value_of("secret_christmas", [film], titles=titles) == counts
     assert value_of("secret_christmas", [film._replace(completed_at=None)], titles=titles) == 0
-    assert value_of("secret_christmas", [film._replace(started_at=DECEMBER - timedelta(days=7))], titles=titles) == 0
+    assert value_of("secret_christmas", [film._replace(started_at=CHRISTMAS_DAY - timedelta(days=1))], titles=titles) == 0
     if christmas:  # its id went to a Christmas film since
         assert value_of("secret_christmas", [film._replace(item_name="Another Movie")], titles=titles) == 0
     series = {"item-1": titles["item-1"]._replace(is_series=True)}
     assert value_of("secret_christmas", [film._replace(item_type="Episode", series_id="item-1")], titles=series) == 0
 
 
-def test_only_another_film_of_december_makes_the_date_of_christmas_doubtful():
+def test_only_another_film_of_that_day_makes_the_date_of_christmas_doubtful():
     titles = {"known": Title(2001, "en", None, None, removed=False, name="Test Movie", christmas=True)}
 
     def date_after(started: datetime) -> datetime | None:
-        plays = [a_play(started, item_id="unknown"), a_play(DECEMBER, item_id="known")]
+        plays = [a_play(started, item_id="unknown"), a_play(CHRISTMAS_DAY, item_id="known")]
         return RULES["secret_christmas"].read(player_of(plays, titles=titles)).reached(1)
 
-    assert date_after(DECEMBER - timedelta(days=5)) is None
-    assert date_after(DECEMBER - timedelta(days=6)) == DECEMBER
+    assert date_after(CHRISTMAS_DAY - timedelta(hours=5)) is None
+    assert date_after(CHRISTMAS_DAY - timedelta(days=1)) == CHRISTMAS_DAY

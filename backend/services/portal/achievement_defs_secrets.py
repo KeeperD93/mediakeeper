@@ -28,7 +28,7 @@ SECRET_DEFS: list[dict] = [
     # Night Owl — 50+ plays between 00:00-05:00
     {"id": "secret_night_owl", "category": "secret", "name_key": "portal.achievements.secretNightOwl", "description_key": "portal.achievements.secretNightOwl_desc", "icon": "Moon", "tier": 4, "xp_reward": 200, "threshold": 50, "condition_type": "night_watch", "next_tier_id": None, "secret": True, "sort_order": 202},
 
-    # Christmas Spirit — watch xmas content in december
+    # Christmas Spirit — watch a Christmas movie on December 25
     {"id": "secret_christmas", "category": "secret", "name_key": "portal.achievements.secretChristmas", "description_key": "portal.achievements.secretChristmas_desc", "icon": "TreePine", "tier": 3, "xp_reward": 40, "threshold": 1, "condition_type": "secret_christmas", "next_tier_id": None, "secret": True, "sort_order": 203},
 
     # Trick or Treat — watch horror on oct 31

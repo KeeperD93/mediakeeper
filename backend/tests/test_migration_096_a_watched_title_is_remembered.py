@@ -17,7 +17,7 @@ ADDED = {
     "emby_tmdb_index": {"collection_id", "enriched_at"},
 }
 # Columns of ``removed_titles`` a later migration brought.
-BROUGHT_LATER = {"genre_ids", "christmas"}
+BROUGHT_LATER = {"genre_ids", "christmas", "runtime_minutes"}
 
 
 @pytest.fixture

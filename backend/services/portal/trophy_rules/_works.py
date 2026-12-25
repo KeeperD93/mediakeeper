@@ -91,7 +91,7 @@ class Inventory:
     # ``(TMDB number, season)`` of those an episode is announced for, or just came out of. ``None``: nobody knows.
     awaited: Collection[tuple[int, int]] | None = frozenset()
     # The episodes TMDB lists of the series they watched and no library holds, by TMDB number then by season:
-    # ``None`` for one nobody can have finished.
+    # ``None`` for one nobody can have finished, such as what a series that goes on has yet to bring.
     outlines: Mapping[int, Mapping[int, Collection[int] | None]] = field(default_factory=dict)
     # What this player was found to have finished, and kept since.
     kept: Sequence[Kept] = ()

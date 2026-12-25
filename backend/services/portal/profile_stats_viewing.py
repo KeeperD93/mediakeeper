@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.playback_stats import PlaybackSession
 from services.portal._watch_threshold import session_meets_threshold
 from services.portal.personal import _infer_genres_from_history_full
-from services.portal.personal_utils import FILM_GENRE_OF, TMDB_GENRE_NAME_TO_ID
+from services.portal.personal_utils import FILM_GENRE_OF, GENRE_OF_LOWER_NAME
 from services.portal.trophy_rules import load_titles, title_among
 
 logger = logging.getLogger("mediakeeper.portal.profile_stats")
@@ -24,11 +24,9 @@ async def compute_genre_stats(
 
     First tries an instant aggregation across the user's full history: the
     genres TMDB numbers for each title, and the names Emby gave the play, read in
-    French and in English (TMDB_GENRE_NAME_TO_ID).
+    French and in English (GENRE_OF_LOWER_NAME).
     When neither tells anything, falls back to the sampled + TMDB-fetched
     inference so newer users and legacy users both get stats."""
-    # Build a case-insensitive name → id lookup once per call
-    name_to_id_ci = {k.lower(): v for k, v in TMDB_GENRE_NAME_TO_ID.items()}
     try:
         from services.portal.personal import _playback_user_filter
         uf = user_filter if user_filter is not None else _playback_user_filter(user, profile)
@@ -67,7 +65,7 @@ async def compute_genre_stats(
             title = title_among(titles, row)
             names = (raw.strip().lower() for raw in (row.genres or "").split(","))
             # Both, as the trophies: TMDB has no horror, thriller nor romance among the genres of the series.
-            numbers = {*(title and title.genre_ids or ()), *(name_to_id_ci[name] for name in names if name in name_to_id_ci)}
+            numbers = {*(title and title.genre_ids or ()), *(GENRE_OF_LOWER_NAME[name] for name in names if name in GENRE_OF_LOWER_NAME)}
             genres = {FILM_GENRE_OF.get(number, number) for number in numbers}
             if genres:
                 seen_keys.add(key)

@@ -41,7 +41,7 @@ def _episodes(count: int, gap: timedelta = HOUR / 2, **fields) -> list[Play]:
     ("secret_halloween", [a_play(datetime(2025, 10, 31, 21, tzinfo=UTC), genres="Horror")]),
     ("secret_valentine", [a_play(datetime(2026, 2, 14, 21, tzinfo=UTC), genres="Romance")]),
     ("secret_easter", [a_play(datetime(2026, 4, 5, 14, tzinfo=UTC), genres="Family")]),
-    ("secret_christmas", [a_play(datetime(2025, 12, 20, 21, tzinfo=UTC), item_name="A Test Christmas")]),
+    ("secret_christmas", [a_play(datetime(2025, 12, 25, 21, tzinfo=UTC), item_name="A Test Christmas")]),
     ("secret_summer", [a_play(datetime(2025, 9, 22, 21, tzinfo=UTC), genres="Adventure")]),
 ])
 def test_a_title_started_counts_once_it_is_watched_to_the_end(key, plays):
