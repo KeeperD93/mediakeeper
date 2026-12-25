@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from core.http_client import get_external_client
+from services.instance_country import get_instance_country
 from services.portal.discover_details_enrich import (
     extract_key_crew,
     extract_reviews,
@@ -15,12 +16,7 @@ from services.portal.discover_details_enrich import (
 from services.portal.adult_filter import has_adult_keyword, is_adult_item
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_lists import _IMG_BASE, _normalize
-from services.portal.release_day import (
-    instance_region,
-    instance_today,
-    is_to_come,
-    release_day,
-)
+from services.portal.release_day import instance_today, is_to_come, release_day
 from services.portal.runtime_cache import resolve_runtimes
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
 
@@ -38,6 +34,7 @@ async def get_full_details(
     same canonical helper the rest of the per-viewer i18n path uses.
     """
     api_key = await _get_tmdb_key(db)
+    country = await get_instance_country(db)
     await release_connection(db)
     lang = tmdb_language(language)
     try:
@@ -164,13 +161,13 @@ async def get_full_details(
             "tagline": d.get("tagline", ""),
             "keywords": keywords,
             "reviews": reviews,
-            "watch_providers": pick_watch_providers(d),
+            "watch_providers": pick_watch_providers(d, country),
             "studios": studios,
             "country_codes": country_codes,
             "original_language": d.get("original_language", ""),
             "homepage": d.get("homepage", ""),
             "imdb_id": external.get("imdb_id", ""),
-            "certification": pick_certification(d, media_type),
+            "certification": pick_certification(d, media_type, country),
         }
 
         collection = d.get("belongs_to_collection")
@@ -188,7 +185,7 @@ async def get_full_details(
             result["revenue"] = d.get("revenue", 0)
             result["release_date"] = d.get("release_date", "")
             result["status"] = d.get("status", "")
-            day = release_day(d, await instance_region(db))
+            day = release_day(d, country)
             result["release_day"] = day.isoformat() if day else None
             result["to_come"] = is_to_come(d, day, await instance_today(db))
         else:

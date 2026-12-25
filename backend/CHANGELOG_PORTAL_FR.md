@@ -209,6 +209,11 @@ utilisateurs.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
 - Accueil — « Oscars & primés » : les films les mieux notés, plus des films de Noël.
+- Accueil — « Plateformes » : celles qui existent dans le pays de ton serveur.
+- Accueil — sans grand bandeau, la première rangée n'est plus cachée sous la barre du haut.
+- Catalogue pas encore prêt — une phrase le dit, à la place d'un accueil et de recherches vides.
+- Fiche d'un titre — âge conseillé et « où regarder » du pays de ton serveur, jamais d'un autre.
+- Titres et résumés — dans ta langue, même quand Emby les range dans une autre.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 

@@ -16,10 +16,12 @@ from typing import Final
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.countries import COUNTRY_SETTING
 from constants.push import PUSH_ENABLED_SETTING, VAPID_SUBJECT_SETTING
 from constants.quota import QUOTA_AUTO_DEFAULTS, QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from core.i18n import normalize_locale
 from models.settings import Setting
+from services.instance_country import get_instance_country, is_country_guessed
 from services.portal._html_sanitize import sanitize_html
 
 logger = logging.getLogger("mediakeeper.portal.admin")
@@ -97,8 +99,12 @@ PORTAL_SETTING_INTS: dict[str, tuple[int, int, int]] = {
 # portal locale — a per-user ``user_profiles.language`` NULL inherits it, and
 # blank here means inherit ``MK_DEFAULT_LOCALE``. Normalised to a 2-letter base
 # on write.
+DEFAULT_LANGUAGE_SETTING: Final[str] = "portal.default_language"
+
 PORTAL_SETTING_STRINGS: dict[str, str] = {
-    "portal.default_language": "",
+    DEFAULT_LANGUAGE_SETTING: "",
+    # An ISO code, checked by the admin route. Read back as the one in force.
+    COUNTRY_SETTING: "",
 }
 
 # Free-text string settings — stored verbatim (trimmed + length-capped),
@@ -195,6 +201,9 @@ async def get_portal_settings(db: AsyncSession) -> dict:
         result[k] = _parse_int(stored.get(k), default, lo, hi)
     for k, default in PORTAL_SETTING_STRINGS.items():
         result[k] = stored.get(k) or default
+    if COUNTRY_SETTING not in stored:
+        # Still to choose on the screen while it is a guess: France can then be picked too.
+        result[COUNTRY_SETTING] = "" if await is_country_guessed(db) else await get_instance_country(db)
     for k, (default, _max_len) in PORTAL_SETTING_FREETEXT.items():
         result[k] = stored.get(k) or default
     for k in PORTAL_SETTING_HTML:
@@ -256,6 +265,25 @@ def _snap_to_step(value: int, step: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, snapped))
 
 
+def _to_stored(key: str, val) -> str | None:
+    """``val`` as the settings table keeps it, None for a key it does not know."""
+    if key in PORTAL_SETTING_FLAGS:
+        return "true" if val else "false"
+    if key in PORTAL_SETTING_INTS:
+        _, lo, hi = PORTAL_SETTING_INTS[key]
+        return str(max(lo, min(hi, int(val))))
+    if key == COUNTRY_SETTING:
+        return val
+    if key in PORTAL_SETTING_STRINGS:
+        # Normalise to a 2-letter base ("fr-FR" -> "fr"); invalid/blank = inherit.
+        return normalize_locale(val) or ""
+    if key in PORTAL_SETTING_FREETEXT:
+        return _clean_freetext(key, val)
+    if key in PORTAL_SETTING_HTML:
+        return _clean_html(key, val)
+    return None
+
+
 async def update_portal_settings(
     db: AsyncSession, updates: dict
 ) -> dict:
@@ -264,6 +292,10 @@ async def update_portal_settings(
     Unknown keys are silently ignored so a stale frontend can't poison
     the settings table. Returns the full refreshed settings dict.
     """
+    if DEFAULT_LANGUAGE_SETTING in updates and COUNTRY_SETTING not in updates and not await is_country_guessed(db):
+        # A country nobody picked goes by this language: changing it moves no instance.
+        updates = {**updates, COUNTRY_SETTING: await get_instance_country(db)}
+
     # Capacity bounds have to land on a step-5 multiple AND keep
     # min ≤ max, even when the admin pushes a single slider. Resolve
     # them together with the current stored values so a partial PATCH
@@ -311,24 +343,10 @@ async def update_portal_settings(
         pending_quota["quota.auto.min"] = q_min
         pending_quota["quota.auto.max"] = q_max
 
+    paired = pending_capacity | pending_quota
     for key, val in updates.items():
-        if key in PORTAL_SETTING_FLAGS:
-            value_str = "true" if val else "false"
-        elif key in pending_capacity:
-            value_str = str(pending_capacity[key])
-        elif key in pending_quota:
-            value_str = str(pending_quota[key])
-        elif key in PORTAL_SETTING_INTS:
-            _, lo, hi = PORTAL_SETTING_INTS[key]
-            value_str = str(max(lo, min(hi, int(val))))
-        elif key in PORTAL_SETTING_STRINGS:
-            # Normalise to a 2-letter base ("fr-FR" -> "fr"); invalid/blank = inherit.
-            value_str = normalize_locale(val) or ""
-        elif key in PORTAL_SETTING_FREETEXT:
-            value_str = _clean_freetext(key, val)
-        elif key in PORTAL_SETTING_HTML:
-            value_str = _clean_html(key, val)
-        else:
+        value_str = str(paired[key]) if key in paired else _to_stored(key, val)
+        if value_str is None:
             logger.warning("[PORTAL_SETTINGS] ignoring unknown key: %s", key)
             continue
         row = (await db.execute(

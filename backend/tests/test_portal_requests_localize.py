@@ -35,7 +35,7 @@ def _patch(monkeypatch, detail):
 
 
 @pytest.mark.asyncio
-async def test_default_locale_served_as_is(monkeypatch):
+async def test_default_locale_served_as_is(db_session, monkeypatch):
     called = []
 
     async def _detail(mt, tid, db=None, locale=None):
@@ -44,18 +44,18 @@ async def test_default_locale_served_as_is(monkeypatch):
 
     _patch(monkeypatch, _detail)
     items = _items()
-    out = await rl.localize_titles(None, items, "fr")
+    out = await rl.localize_titles(db_session, items, "fr")
     assert out is items
     assert called == []
 
 
 @pytest.mark.asyncio
-async def test_localizes_title_only(monkeypatch):
+async def test_localizes_title_only(db_session, monkeypatch):
     async def _detail(mt, tid, db=None, locale=None):
         return {"title": f"T{tid} [{locale}]", "overview": "ignored"}
 
     _patch(monkeypatch, _detail)
-    out = await rl.localize_titles(None, _items(), "en")
+    out = await rl.localize_titles(db_session, _items(), "en")
     assert out[0]["title"] == "T900001 [en]"
     assert out[0]["status"] == "pending"  # other fields preserved
     assert "overview" not in out[0]  # title-only: no overview leaked in
@@ -64,35 +64,35 @@ async def test_localizes_title_only(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_does_not_mutate_input(monkeypatch):
+async def test_does_not_mutate_input(db_session, monkeypatch):
     async def _detail(mt, tid, db=None, locale=None):
         return {"title": "X"}
 
     _patch(monkeypatch, _detail)
     items = _items()
-    await rl.localize_titles(None, items, "en")
+    await rl.localize_titles(db_session, items, "en")
     assert items[0]["title"] == "Film Exemple"
 
 
 @pytest.mark.asyncio
-async def test_blank_or_error_keeps_stored_title(monkeypatch):
+async def test_blank_or_error_keeps_stored_title(db_session, monkeypatch):
     async def _blank(mt, tid, db=None, locale=None):
         return {"title": ""}
 
     _patch(monkeypatch, _blank)
-    out = await rl.localize_titles(None, _items(), "en")
+    out = await rl.localize_titles(db_session, _items(), "en")
     assert out[0]["title"] == "Film Exemple"
 
     async def _err(mt, tid, db=None, locale=None):
         return {"error": "tmdb_detail_failed"}
 
     _patch(monkeypatch, _err)
-    out = await rl.localize_titles(None, _items(), "en")
+    out = await rl.localize_titles(db_session, _items(), "en")
     assert out[0]["title"] == "Film Exemple"
 
 
 @pytest.mark.asyncio
-async def test_no_tmdb_key_serves_as_is(monkeypatch):
+async def test_no_tmdb_key_serves_as_is(db_session, monkeypatch):
     rl._title_cache.clear()
     called = []
 
@@ -106,13 +106,13 @@ async def test_no_tmdb_key_serves_as_is(monkeypatch):
     monkeypatch.setattr("services.portal.media_title_localize._get_tmdb_key", _no_key)
     monkeypatch.setattr("services.portal.media_title_localize.get_media_detail", _detail)
     items = _items()
-    out = await rl.localize_titles(None, items, "en")
+    out = await rl.localize_titles(db_session, items, "en")
     assert out is items
     assert called == []
 
 
 @pytest.mark.asyncio
-async def test_cache_avoids_second_tmdb_call(monkeypatch):
+async def test_cache_avoids_second_tmdb_call(db_session, monkeypatch):
     calls = []
 
     async def _detail(mt, tid, db=None, locale=None):
@@ -120,8 +120,8 @@ async def test_cache_avoids_second_tmdb_call(monkeypatch):
         return {"title": f"T{tid}"}
 
     _patch(monkeypatch, _detail)
-    await rl.localize_titles(None, _items(), "en")
-    await rl.localize_titles(None, _items(), "en")
+    await rl.localize_titles(db_session, _items(), "en")
+    await rl.localize_titles(db_session, _items(), "en")
     assert sorted(calls) == [900001, 900002]
 
 

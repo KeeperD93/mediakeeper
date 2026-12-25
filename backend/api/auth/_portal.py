@@ -17,6 +17,7 @@ from services.portal.account_notifications import (
 from services.portal.admin import get_portal_flag, get_portal_int
 from services.portal.admin_settings import HERO_TREND_COUNT_SETTING, PORTAL_SETTING_INTS
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.missing_setup import missing_setup
 from services.portal.news import get_unread_news
 from services.security import is_name_blocked, record_failure
 
@@ -40,6 +41,7 @@ async def _serialize_portal_ui_flags(
         # home needs the banner size before any row answers to reserve its
         # place. Keep this block's shape in step with the one /auth/me serves.
         "hero_trend_count": await get_portal_int(db, HERO_TREND_COUNT_SETTING),
+        "missing_setup": await missing_setup(db, is_admin=is_admin),
     }
 
 
@@ -58,6 +60,7 @@ async def _safe_serialize_portal_ui_flags(
         return {
             "show_requests_tab": True,
             "hero_trend_count": PORTAL_SETTING_INTS[HERO_TREND_COUNT_SETTING][0],
+            "missing_setup": [],
         }
 
 
