@@ -185,6 +185,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — supprimer un compte n'échoue plus quand un trophée s'annonce au même instant.
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Utilisateurs — un accès prolongé au moment où il se ferme reste ouvert.
+- Utilisateurs — un accès terminé se ferme même si Emby ne donne pas la liste des appareils.
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Administrateurs — un pseudo réinitialisé avant cette mise à jour est à rechoisir.

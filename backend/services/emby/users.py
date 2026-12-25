@@ -202,8 +202,11 @@ async def _kill_sessions_for_user(url: str, api_key: str, emby_user_id: str) -> 
         res = await client.get(f"{url}/Sessions", headers=headers)
         if res.status_code != 200:
             return
-        sessions = res.json() or []
+        sessions = res.json()
     except Exception:
+        return
+    if not isinstance(sessions, list):
+        logger.warning("[EMBY] No list of sessions to sign out of: %s", type(sessions).__name__)
         return
 
     for session in sessions:
