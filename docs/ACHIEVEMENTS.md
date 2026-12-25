@@ -162,8 +162,10 @@ def classic(player: Player) -> Progress:
 - A series that ended and left the library before any check counted it is
   told from the episodes TMDB lists (`emby_index/_outlines.py`), when its TMDB
   id is known: all of them watched, and none beyond them played by anybody or
-  last held by a library, which would then number them otherwise. The full scan
-  of the media server asks TMDB, with the questions the titles leave it.
+  last held by a library, which would then number them otherwise. Of one that
+  goes on, only its seasons that ended two weeks ago are told so, never the
+  whole of it. The full scan of the media server asks TMDB, with the questions
+  the titles leave it, and all of them while a recalculation is awaited.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.
