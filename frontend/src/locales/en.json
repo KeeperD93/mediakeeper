@@ -3900,7 +3900,7 @@
         "chat_mention": "Someone writes your name in the chat",
         "list_item_available": "A title from your lists lands in the library",
         "followed_series_episodes": "New episodes of a series you follow",
-        "awaited_film": "A film you are waiting for comes out, then lands in the library",
+        "awaited_film": "A movie you are waiting for comes out, then lands in the library",
         "favorite_genre_added": "New titles in your favorite genres",
         "achievement_unlocked": "You unlock a trophy",
         "level_up": "You gain a level",
@@ -5497,13 +5497,13 @@
         "comesOut": "Out on {date}",
         "cameOut": "Came out on {date}",
         "noDate": "Release date unknown",
-        "empty": "No reminder. To set one, open the page of a film that is not out yet and choose \"Tell me when it's out\"."
+        "empty": "No reminder. To set one, open the page of a movie that is not out yet and choose \"Tell me when it's out\"."
       },
       "errors": {
         "failed": "This choice was not saved. Try again.",
         "adult_content_hidden": "You hide adult titles: this one cannot be followed.",
-        "already_available": "This film is already in the library.",
-        "already_released": "This film is already out.",
+        "already_available": "This movie is already in the library.",
+        "already_released": "This movie is already out.",
         "title_unavailable": "This title could not be checked. Try again in a moment.",
         "too_many_followed": "You already follow many titles: remove one first."
       }

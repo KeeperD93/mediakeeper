@@ -172,11 +172,11 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     # Not "today": still true for a phone that takes it the day after.
     NOTIF_AWAITED_FILM: {
         "fr": ("Un film que vous attendez", "{title} est sorti."),
-        "en": ("A film you are waiting for", "{title} is out."),
+        "en": ("A movie you are waiting for", "{title} is out."),
     },
     NOTIF_AWAITED_FILM + OTHERWISE: {
         "fr": ("Un film que vous attendez", "{title} est dans la bibliothèque."),
-        "en": ("A film you are waiting for", "{title} is in the library."),
+        "en": ("A movie you are waiting for", "{title} is in the library."),
     },
     # No name: the trophies are named in the portal's own translations.
     NOTIF_ACHIEVEMENT_UNLOCKED: {
