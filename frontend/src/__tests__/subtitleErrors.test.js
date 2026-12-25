@@ -20,29 +20,43 @@ import { useSubLibraryItem } from '@/composables/useSubLibraryItem'
 import { TOAST_TYPE } from '@/constants/toast'
 
 const NOT_FOUND = i18n.global.t('common.apiError.local_file_not_found')
+const DOWNLOAD_FAILED = i18n.global.t('common.apiError.download_failed')
 const item = { item_id: '1', name: 'Test Movie', type: 'Movie', file_path: '/data/Test Movie.mkv' }
 
+function libraryItem() {
+  const state = Object.fromEntries(
+    [
+      'expandedId',
+      'itemSubs',
+      'itemAudio',
+      'itemFilePath',
+      'itemResults',
+      'itemSearching',
+      'downloading',
+      'lastDownloadResult',
+    ].map(name => [name, ref(null)]),
+  )
+  return useSubLibraryItem(state)
+}
+
 const SEARCHES = {
-  'from the library': () => {
-    const state = Object.fromEntries(
-      [
-        'expandedId',
-        'itemSubs',
-        'itemAudio',
-        'itemFilePath',
-        'itemResults',
-        'itemSearching',
-        'downloading',
-        'lastDownloadResult',
-      ].map(name => [name, ref(null)]),
-    )
-    return useSubLibraryItem(state).searchForItem(item)
-  },
+  'from the library': () => libraryItem().searchForItem(item),
   'from the overlay of a title': () => useSubItemOverlay({ item }, vi.fn()).searchItem(),
   'from an episode': async () => {
     const detail = useEpisodeSubDetail({ seriesNameRef: ref('Test Show') })
     detail.selectedEp.value = item
     await detail.searchEp()
+  },
+}
+
+const DOWNLOADS = {
+  'from the library': () => libraryItem().downloadForItem({ file_id: 7 }, item),
+  'from the overlay of a title': () =>
+    useSubItemOverlay({ item }, vi.fn()).downloadItem({ file_id: 7 }),
+  'from an episode': async () => {
+    const detail = useEpisodeSubDetail({ seriesNameRef: ref('Test Show') })
+    detail.selectedEp.value = item
+    await detail.downloadEp({ file_id: 7 })
   },
 }
 
@@ -72,12 +86,26 @@ describe('subtitles — a refusal and its reason', () => {
     expect(showToast.mock.calls).toEqual([[NOT_FOUND, TOAST_TYPE.ERR]])
   })
 
+  it.each(Object.entries(DOWNLOADS))('a download %s shows no code', async (_, download) => {
+    apiPost.mockResolvedValue({ error: 'download_request_failed_429' })
+    inComponent(download)
+    await flushPromises()
+
+    expect(showToast.mock.calls).toEqual([[DOWNLOAD_FAILED, TOAST_TYPE.ERR]])
+  })
+
   it('a batch counts its failures by reason', async () => {
-    const failed = ['local_file_not_found', 'download_failed', 'local_file_not_found']
+    const failed = [
+      'local_file_not_found',
+      'download_failed',
+      'local_file_not_found',
+      'download_request_failed_429', // Nothing words these two.
+      'download_failed_404',
+    ]
     apiGet.mockResolvedValue({
       running: false,
-      current: 3,
-      total: 3,
+      current: 5,
+      total: 5,
       completed: [],
       failed: failed.map(error => ({ error })),
     })
@@ -86,7 +114,7 @@ describe('subtitles — a refusal and its reason', () => {
 
     expect(batch.findAll('.stat-err').map(line => line.text())).toEqual([
       `2 × ${NOT_FOUND}`,
-      `1 × ${i18n.global.t('common.apiError.download_failed')}`,
+      `3 × ${DOWNLOAD_FAILED}`,
     ])
   })
 })

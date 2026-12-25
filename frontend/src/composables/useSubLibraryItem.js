@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { useSubtitles } from '@/composables/useSubtitles'
+import { DOWNLOAD_FAILED_TEXT, useSubtitles } from '@/composables/useSubtitles'
 import { useStreamRemoval } from '@/composables/useStreamRemoval'
 import { useSubtitleFiles } from '@/composables/useSubtitleFiles'
 
@@ -115,7 +115,7 @@ export function useSubLibraryItem(state) {
         loadQuota()
         await loadTracks(item)
       } else if (d && d.error) {
-        showToast(translateError(d.error), TOAST_TYPE.ERR)
+        showToast(translateError(d.error, DOWNLOAD_FAILED_TEXT), TOAST_TYPE.ERR)
       }
     } catch {
       showToast(t('common.error'), TOAST_TYPE.ERR)
