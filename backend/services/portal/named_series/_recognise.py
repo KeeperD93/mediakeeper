@@ -30,13 +30,11 @@ class Found(NamedTuple):
 
 
 async def recognise(ask: Ask, group: Group, languages: Sequence[str], known: Collection[int] = ()) -> list[Found]:
-    """``known``: the numbers this name had, tried first. ``languages``: those the titles may be in, the likeliest first."""
+    """``known``: the numbers this name had. It is looked for all the same: some may have watched another series of the name.
+    ``languages``: those the titles may be in, the likeliest first."""
     if not group.without_series or len({play.place for play in group.plays if play.place and group.tells(play)}) < LEAST_EPISODES:
         return []
-    return (
-        await _proved_among(ask, group, languages, dict.fromkeys(known, {}))
-        or await _proved_among(ask, group, languages, await _bearers(ask, group.name, languages))
-    )
+    return await _proved_among(ask, group, languages, dict.fromkeys(known, {}) | await _bearers(ask, group.name, languages))
 
 
 async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, dict]:

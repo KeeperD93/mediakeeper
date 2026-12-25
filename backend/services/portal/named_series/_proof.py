@@ -90,6 +90,12 @@ class Candidate:
                     self._told[place].add(one)
                     self._words.add(one.words)
         self.says = {play.play_id: self._judge(play) for play in group.plays}
+        # A file seen before its title came is told by who saw it since.
+        elsewhere = {(play.item_id, play.place) for play in group.plays if self.says[play.play_id] is Says.ELSEWHERE}
+        self.says |= {
+            play.play_id: Says.ELSEWHERE for play in group.plays
+            if self.says[play.play_id] is Says.NOTHING and (play.item_id, play.place) in elsewhere
+        }
 
     def _judge(self, play: PlayedEpisode) -> Says:
         if play.place is None:

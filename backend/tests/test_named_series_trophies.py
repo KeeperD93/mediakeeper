@@ -25,6 +25,7 @@ from tests._portal_profile_helpers import make_portal_user
 
 pytestmark = pytest.mark.usefixtures("a_recalculation_awaited")
 WHOLE, IN_A_DAY = "series_completed", "season_binge"
+LONG = "The Very Long Name of a Test Series That Nobody Thought Would Ever Come to Its End"
 
 
 async def _counted(db, watched: list[Watched]) -> dict[str, dict[str, int]]:
@@ -91,10 +92,11 @@ async def test_a_season_tmdb_does_not_list_leaves_nobody_told(db_session, tmdb_o
     assert (counted["alice"][WHOLE], counted["alice"][IN_A_DAY]) == (0, 0)
 
 
-async def test_two_names_of_one_series_make_one(db_session, tmdb_of_series):
+@pytest.mark.parametrize(("name", "then"), [("Test Series", "La Série d'Essai"), (LONG, f"{LONG} (2021)")], ids=["translated", "long, a year added"])
+async def test_two_names_of_one_series_make_one(db_session, tmdb_of_series, name, then):
     """It was renamed between two seasons."""
-    tmdb_of_series.add(7, {"fr": "La Série d'Essai", "en": "Test Series"}, SEA, WOOD, original_name="Test Series")
-    watched = [*watch("alice", SEA), *watch("alice", WOOD, name="La Série d'Essai", season=2, days_ago=200)]
+    tmdb_of_series.add(7, {"fr": "La Série d'Essai", "en": name}, SEA, WOOD, original_name=name)
+    watched = [*watch("alice", SEA, name=name), *watch("alice", WOOD, name=then, season=2, days_ago=200)]
     assert (await _counted(db_session, watched))["alice"] == {**ALL_OF_IT, IN_A_DAY: 2}
 
 

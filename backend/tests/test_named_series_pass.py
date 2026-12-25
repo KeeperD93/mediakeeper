@@ -194,9 +194,9 @@ async def test_one_not_found_is_looked_for_again_a_month_later(db_session, tmdb_
     assert await _linked(db_session) == {"Test Series": "tmdb:7:testseries"}
 
 
-async def test_a_number_the_name_had_is_enough(db_session, tmdb_of_series):
+async def test_what_was_kept_of_a_series_is_kept_of_the_plays_found(db_session, tmdb_of_series):
     """It left after the update, and two of its files had been replaced before: those plays have no series, and the others
-    prove it, however the name was written. What was kept of it is kept of them, and TMDB is not asked again."""
+    prove it, however the name was written. TMDB may have it under another name since."""
     tmdb_of_series.add(7, "Renamed since", SEA)
     db_session.add(RemovedTitle(
         emby_item_id="700", tmdb_id=7, media_type="tv", title="Test Series", production_year=1999, original_language="fr", genre_ids=[35], enriched_at=NOW,
@@ -207,7 +207,7 @@ async def test_a_number_the_name_had_is_enough(db_session, tmdb_of_series):
     db_session.add_all(plays)
     await db_session.commit()
     await name_gone_series(db_session)
-    assert tmdb_of_series.questions == {"season": 1}
+    assert tmdb_of_series.questions == {"search": 2, "season": 1}
     by_series = dict((await db_session.execute(select(PlaybackSession.series_id, func.count()).group_by(PlaybackSession.series_id))).all())
     assert by_series == {"tmdb:7:testseries": 2, "700": 8}
     ours = await db_session.scalar(select(RemovedTitle).where(RemovedTitle.emby_item_id == "tmdb:7:testseries"))

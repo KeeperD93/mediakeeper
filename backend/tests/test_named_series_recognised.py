@@ -61,13 +61,19 @@ async def test_a_year_or_a_country_added_to_the_name_is_left_out(tmdb, added):
     assert await _linked(tmdb, watched) == {}
 
 
-async def test_a_number_already_known_is_tried_before_any_search(tmdb):
+async def test_a_number_already_known_is_one_of_those_looked_at(tmdb):
+    """Whatever name it bears now. It does not say that the name was never that of another."""
     tmdb.add(7, "Renamed since", SEA)
     assert await _linked(tmdb, watch("alice", SEA), known=[7]) == {7: {"alice": SEA}}
-    assert tmdb.questions == {"season": 1}
-    # Its episodes are another series: the name is looked for.
     tmdb.add(8, "Test Series", WOOD)
-    assert await _linked(tmdb, watch("alice", WOOD), known=[7]) == {8: {"alice": WOOD}}
+    assert await _linked(tmdb, [*watch("alice", WOOD), *watch("bob", SEA)], known=[7]) == {7: {"bob": SEA}, 8: {"alice": WOOD}}
+
+
+async def test_a_version_of_another_country_already_known_is_not_taken_for_the_first(tmdb):
+    """It bears four titles out of the six she saw."""
+    tmdb.add(7, "Test Series", SEA[:8])
+    tmdb.add(8, "Test Series", [*SEA[:4], *WOOD[4:6]])
+    assert await _linked(tmdb, watch("alice", SEA[:6]), known=[8]) == {7: {"alice": SEA[:6]}}
 
 
 async def test_a_name_made_of_signs_is_nobodys(tmdb):

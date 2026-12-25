@@ -34,6 +34,13 @@ def _cut_in_two(*, seen_by_bob: bool) -> Story:
     return _with(watched, SEA, linked=linked)
 
 
+def _cut_in_two_before_its_titles_came() -> Story:
+    """She saw the same files as Bob, when the media server had no title yet for the last ones: not one more than him."""
+    alice = watch("alice", (*CUT_IN_TWO[:5], *(f"Épisode {n}" for n in range(6, 11))))
+    bob = [play._replace(item_id=same.item_id) for play, same in zip(watch("bob", CUT_IN_TWO[:10], days_ago=200), alice, strict=True)]
+    return _with([*alice, *bob], SEA, linked={"alice": SEA[:5], "bob": SEA[:5]})
+
+
 def _unknown_namesake() -> Story:
     """TMDB has one series of the name, of which she saw six episodes out of eight, then she watched another one."""
     return _with([*watch("alice", SEA[:6]), *watch("alice", WOOD[:8], days_ago=250)], SEA[:8], linked={"alice": SEA[:6]})
@@ -116,6 +123,7 @@ def _two_ids_under_one_name() -> Story:
 STORIES: dict[str, Callable[[], Story]] = {
     "a double episode in two files": lambda: _cut_in_two(seen_by_bob=False),
     "a double episode in two files, Bob saw them all": lambda: _cut_in_two(seen_by_bob=True),
+    "a double episode in two files, seen before its titles came": _cut_in_two_before_its_titles_came,
     "a namesake TMDB does not have": _unknown_namesake,
     "Bob saw it, she saw a namesake": _proof_of_somebody_else,
     "the version of another country": _version_of_another_country,

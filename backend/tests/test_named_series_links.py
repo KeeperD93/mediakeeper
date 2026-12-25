@@ -149,10 +149,12 @@ async def test_a_series_made_again_takes_all_its_plays_with_it(db_session):
 
 def test_an_id_bears_the_name_and_fits_its_column():
     assert named_id(7, "Test Séries!") == LINKED
-    long = named_id(123456789, "A Very Long Name " * 9)
+    long = named_id(123456789, name := "A Very Long Name " * 9)
     assert len(long) == RemovedTitle.emby_item_id.type.length
     assert is_named(long) and is_named(LINKED)
     assert not is_named("700")
+    assert long not in (named_id(123456789, f"{name} (2021)"), named_id(123456788, name))
+    assert long == named_id(123456789, name.upper())
 
 
 @needs_postgres
