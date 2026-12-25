@@ -7,11 +7,12 @@ the trophies read. ``enriched_at`` says that TMDB answered, whatever it had to s
 of no collection is not asked about again, and ``genre_ids`` and ``runtime_minutes`` that it did
 since these are kept.
 """
+import asyncio
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, and_, desc, or_, select, update
+from sqlalchemy import Row, and_, desc, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
@@ -27,6 +28,8 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 MAX_TMDB_FETCHES_PER_SYNC = 250
 # Short: a slow TMDB must not stall the whole sync.
 _TMDB_TIMEOUT_SECONDS = 5.0
+# TMDB says how long to wait once too many questions came at once, a second as a rule.
+_LONGEST_WAIT_SECONDS = 10
 # As many in a row without an answer and TMDB is down: the next scan asks again.
 _SILENCES_BEFORE_STOPPING = 5
 
@@ -44,11 +47,16 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
     No ``language`` in the question: the neutral ``original_language`` is what is wanted.
     """
     try:
-        res = await get_external_client().get(
-            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
-            params={"append_to_response": "keywords"} if media_type == TMDB_MEDIA_MOVIE else None,
-            headers=_tmdb_headers_sync(tmdb_key), timeout=_TMDB_TIMEOUT_SECONDS,
-        )
+        for again in (True, False):
+            res = await get_external_client().get(
+                f"{TMDB_BASE}/{media_type}/{tmdb_id}",
+                params={"append_to_response": "keywords"} if media_type == TMDB_MEDIA_MOVIE else None,
+                headers=_tmdb_headers_sync(tmdb_key), timeout=_TMDB_TIMEOUT_SECONDS,
+            )
+            if res.status_code != 429 or not again:
+                break
+            wait = res.headers.get("Retry-After") or ""
+            await asyncio.sleep(min(int(wait) if wait.isdigit() else 1, _LONGEST_WAIT_SECONDS))
         if res.status_code == 200:
             return res.json() or {}
         if res.status_code == 404:
@@ -96,7 +104,7 @@ async def _store(db: AsyncSession, model: _Index, title: Row, details: dict) -> 
         "enriched_at": datetime.now(UTC),
     }
     if details:
-        # A title TMDB no longer knows keeps the one it had.
+        # A title TMDB no longer knows keeps the one it had, as its genres below.
         values["collection_id"] = (details.get("belongs_to_collection") or {}).get("id")
     if title.media_type == TMDB_MEDIA_MOVIE:
         keywords = (details.get("keywords") or {}).get("keywords") or []
@@ -105,6 +113,10 @@ async def _store(db: AsyncSession, model: _Index, title: Row, details: dict) -> 
     if language := details.get("original_language"):
         # Over the one already there, which can be that of the title the id had before.
         values["original_language"] = language[:2].lower()
+    if not details:
+        for field in {"genre_ids", "christmas"} & values.keys():
+            column = getattr(model, field)
+            values[field] = func.coalesce(column, literal(values[field], column.type))
     result = await db.execute(
         # Identified again meanwhile, it is another title: this answer is not about it.
         update(model).where(
