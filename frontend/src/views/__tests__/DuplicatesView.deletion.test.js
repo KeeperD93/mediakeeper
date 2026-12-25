@@ -93,7 +93,7 @@ describe('duplicates page — deletions', () => {
     await click(find('.doub-btn-accent'))
 
     expect(find('.mk-confirm-message').textContent).toContain(
-      'Permanently delete 2 files and free 2.0 Go?',
+      'Permanently delete 2 files and free 2 GB?',
     )
     expect(asked()).toEqual(['media/small1.mkv', 'media/small2.mkv'])
     await click(button('Cancel', find('.mk-confirm-panel')))

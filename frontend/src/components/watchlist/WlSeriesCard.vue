@@ -9,8 +9,8 @@
       <div class="wlsc-info">
         <div class="wlsc-name">
           {{ series.name }}
-          <button class="wlsc-copy-btn" :title="$t('common.copy')" @click.stop="copyTitle">
-            <Copy :size="14" />
+          <button class="wlsc-copy-btn" :title="$t('common.copy')" @click.stop="copy(series.name)">
+            <component :is="copied ? Check : Copy" :size="14" />
           </button>
         </div>
         <div class="wlsc-meta">
@@ -109,16 +109,16 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { Ban, Check, ChevronDown, Copy } from 'lucide-vue-next'
+import { useCopy } from '@/composables/useCopy'
 import { EPISODE_STATUS } from '@/constants/watchlist'
+import { localizedDate } from '@/utils/datetime'
 
 const props = defineProps({
   series: Object,
   ignoredSet: Object,
 })
 const emit = defineEmits(['ignore-ep', 'ignore-season'])
-const { locale } = useI18n()
 
 // ── LOCAL state to this card ──
 const open = ref(false)
@@ -173,12 +173,10 @@ function pad(n) {
 }
 function formatDate(d) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(locale.value, { day: '2-digit', month: 'short' })
+  return localizedDate(d, { day: '2-digit', month: 'short' })
 }
 
-function copyTitle() {
-  navigator.clipboard.writeText(props.series.name).catch(() => {})
-}
+const { copied, copy } = useCopy()
 
 function emitIgnoreSeason(sn) {
   const keys = relevantEps(sn).map(e => `${props.series.tmdb_id}_s${sn.season}_e${e.episode}`)

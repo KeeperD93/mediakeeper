@@ -13,7 +13,7 @@ import {
   searchType,
   tooltip,
   newNames,
-  anomalyRules,
+  titleLang,
   _autoSearchState,
 } from './mediaManagerState'
 import { cleanName, extractYear, _levenshtein } from './mediaManagerHelpers'
@@ -52,7 +52,7 @@ export async function doSearch(autoSelect = false, query = '', year = null) {
   hideTooltip()
   try {
     const ep = searchType.value === 'movie' ? 'movie' : 'tv'
-    const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+    const lang = titleLang.value
     const validYear = _validYear(year)
     const yearParam = validYear ? `&year=${validYear}` : ''
     const data = await apiGet(
@@ -81,7 +81,7 @@ export async function loadSeasons(tmdbId) {
   showSeasonPanel.value = true
   currentSeason.value = 1
   seasons.value = []
-  const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+  const lang = titleLang.value
   try {
     const data = await apiGet(
       `/api/media/tmdb/tv/${tmdbId}/seasons?language=${encodeURIComponent(lang)}`,
@@ -174,7 +174,7 @@ export async function fuzzyTmdbSearch(query, type = 'movie') {
   if (!query?.trim()) return []
   const clean = query.trim().toLowerCase()
   try {
-    const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+    const lang = titleLang.value
     const ep = type === 'movie' ? 'movie' : 'tv'
     const data = await apiGet(
       `/api/media/tmdb/search/${ep}?q=${encodeURIComponent(query)}&language=${encodeURIComponent(lang)}`,

@@ -73,6 +73,7 @@ This section intentionally has no date so it is not shown to users.
 - "Genre Master" trophy — a hundred different titles of one genre: watching the same one again no longer counts.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 - Sign-out — closes the session of this device; your other devices stay signed in.
+- Sign-in — the page is in English for a browser neither in French nor in English.
 - Settings — Account: the page says that a password changed in Emby signs out no device.
 - Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
@@ -80,9 +81,12 @@ This section intentionally has no date so it is not shown to users.
 - Language trophies — they count the language you listen to and the subtitles you turn on.
 - Home — the banner stays on its title for the whole trailer.
 - My lists — the "Public" tab shows the lists made public.
+- "Copy" buttons — they work over http too, or say that the copy failed.
+- Title page and calendar — the release date is no longer shown a day early in America.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Requesting a title — an automatic quota counts the days you visit, even without signing in again.
+- Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - Help — an article the administrator edits no longer comes back as a double.

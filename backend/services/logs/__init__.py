@@ -12,7 +12,6 @@ from ._config import (
     MAX_LOG_FILES,
     MAX_LOG_LINES,
     MEDIAKEEPER_LOG,
-    _format_size,
     ensure_log_dir,
 )
 from ._emby_fetch import fetch_and_store_emby_logs
@@ -33,5 +32,4 @@ __all__ = [
     "rotate_logs_if_needed",
     "fetch_and_store_emby_logs",
     "_cleanup_old_log_files",
-    "_format_size",
 ]

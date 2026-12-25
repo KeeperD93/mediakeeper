@@ -6,7 +6,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.subtitle_errors import SUBTITLE_EXISTS
-from services.opensubtitles import search_subtitles, download_subtitle
+from services.opensubtitles import search_subtitles, download_subtitle, short_lang
 from services.subtitle_history import record_download
 
 logger = logging.getLogger("mediakeeper.subtitle_batch")
@@ -59,9 +59,7 @@ async def batch_download(
     }
 
     languages = profile.get("languages") or ["fre", "eng"]
-    # Convertir codes 3 lettres en 2 lettres for l'API
-    lang_map = {"fre": "fr", "eng": "en", "spa": "es", "ger": "de", "ita": "it", "por": "pt", "jpn": "ja", "chi": "zh", "kor": "ko", "rus": "ru", "ara": "ar", "nld": "nl", "pol": "pl", "tur": "tr", "swe": "sv", "dan": "da", "nor": "no", "fin": "fi", "ron": "ro", "hun": "hu", "ell": "el", "heb": "he", "tha": "th", "vie": "vi", "ind": "id", "ukr": "uk", "hin": "hi", "ces": "cs"}
-    lang_param = ",".join(lang_map.get(lang, lang) for lang in languages)
+    lang_param = ",".join(short_lang(lang) for lang in languages)
     min_score = profile.get("min_score", 3.0)
 
     for i, item in enumerate(items):
@@ -148,7 +146,7 @@ async def batch_download(
                 continue
 
             lang = best.get("language", "fr")
-            lang_short = lang_map.get(lang, lang)
+            lang_short = short_lang(lang)
             dot_idx = file_path.rfind(".")
             dest = (file_path[:dot_idx] + f".{lang_short}.srt") if dot_idx > 0 else (file_path + f".{lang_short}.srt")
 

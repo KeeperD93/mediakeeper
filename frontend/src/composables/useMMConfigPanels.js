@@ -16,6 +16,7 @@ export function useMMConfigPanels() {
   const { showToast } = useToast()
   const {
     anomalyRules,
+    titleLang,
     saveAnomalyRules,
     showAdvancedModal,
     saveProfile,
@@ -50,7 +51,7 @@ export function useMMConfigPanels() {
       movie: '{t} ({y})',
       tv: '{n} - {s00e00} - {t}',
     }
-    const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+    const lang = titleLang.value
     saveProfile(newProfileName.value.trim(), { ...fmt, lang })
     newProfileName.value = ''
     return true

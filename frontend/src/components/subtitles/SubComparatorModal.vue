@@ -68,10 +68,10 @@
                 </tr>
                 <tr>
                   <td class="sub-cmp-row-label">{{ $t('subtitles.fileSize') }}</td>
-                  <td>{{ formatSize(result.a.size) }}</td>
-                  <td>{{ formatSize(result.b.size) }}</td>
+                  <td>{{ formatBytes(result.a.size) }}</td>
+                  <td>{{ formatBytes(result.b.size) }}</td>
                   <td>
-                    {{ result.diff.size_diff > 0 ? '±' + formatSize(result.diff.size_diff) : '=' }}
+                    {{ result.diff.size_diff > 0 ? '±' + formatBytes(result.diff.size_diff) : '=' }}
                   </td>
                 </tr>
               </tbody>
@@ -103,6 +103,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
+import { formatBytes } from '@/utils/bytes'
 import { AlertCircle } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -137,12 +138,6 @@ async function doCompare() {
     error.value = t('subtitles.compareFailed')
   }
   loading.value = false
-}
-
-function formatSize(bytes) {
-  if (!bytes) return '0 B'
-  if (bytes < 1024) return bytes + ' B'
-  return (bytes / 1024).toFixed(1) + ' KB'
 }
 </script>
 

@@ -16,10 +16,10 @@
             v-for="item in detail.items"
             :key="item.id"
             :item="item"
-            :copied="copiedId === item.id"
+            :copied="copied === item.id"
             :can-edit="canEdit"
             :format-date="formatDate"
-            @copy="copyTitle"
+            @copy="copy($event.title || `#${$event.tmdb_id}`, $event.id)"
             @remove="$emit('remove-item', $event)"
           />
         </ul>
@@ -54,6 +54,7 @@ import ListItemRow from './ListExpansion/ListItemRow.vue'
 import ListContributors from './ListExpansion/ListContributors.vue'
 import ListHistory from './ListExpansion/ListHistory.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
+import { useCopy } from '@/composables/useCopy'
 import { localizedDate } from '@/utils/datetime'
 
 const props = defineProps({
@@ -72,25 +73,12 @@ const loadingItems = ref(false)
 const loadingMore = ref(false)
 const loadingHistory = ref(false)
 const historyOpen = ref(false)
-const copiedId = ref(null)
+const { copied, copy } = useCopy()
 const page = ref(1)
 
 const hasMoreItems = computed(
   () => (detail.value?.items?.length || 0) < (detail.value?.items_total || 0),
 )
-
-async function copyTitle(item) {
-  const text = item.title || `#${item.tmdb_id}`
-  try {
-    await navigator.clipboard?.writeText(text)
-    copiedId.value = item.id
-    setTimeout(() => {
-      if (copiedId.value === item.id) copiedId.value = null
-    }, 1600)
-  } catch {
-    /* silent */
-  }
-}
 
 const canEdit = computed(() => props.lst.is_owner)
 

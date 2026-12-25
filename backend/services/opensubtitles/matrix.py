@@ -1,17 +1,49 @@
-"""Matrice season × episode et counts availables OpenSubtitles."""
+"""The subtitles of a series, season by season, and how many OpenSubtitles has for a title."""
 import time as _time
+from collections.abc import Mapping
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_external_client, get_internal_client
 
 from . import auth
 from ._constants import _IMAGE_CODECS, OS_API_BASE, logger
-from ._lang import _normalize_lang
+from ._lang import _normalize_lang, short_lang
 
 # Cache memory for les counts (1h TTL)
 _os_count_cache: dict[str, tuple[int, float]] = {}
 _OS_COUNT_TTL = 3600
+
+_EPISODES_A_PAGE = 500
+
+
+async def _episodes_of(client: httpx.AsyncClient, url: str, headers: Mapping[str, str], series_id: str) -> list[dict] | None:
+    """All of them, page after page: the longest series have thousands. ``None`` when a page does not come."""
+    episodes: dict[str, dict] = {}
+    start = 0
+    while True:
+        res = await client.get(f"{url}/Items", params={
+            "ParentId": series_id,
+            "IncludeItemTypes": "Episode",
+            "Recursive": "true",
+            "Fields": "MediaSources,MediaStreams,ParentIndexNumber,IndexNumber",
+            "SortBy": "ParentIndexNumber,IndexNumber",
+            "SortOrder": "Ascending",
+            "StartIndex": str(start),
+            "Limit": str(_EPISODES_A_PAGE),
+            "EnableTotalRecordCount": "true",
+        }, headers=headers, timeout=30.0)
+        if res.status_code != 200:
+            return None
+        answer = res.json()
+        page = answer.get("Items") or []
+        known = len(episodes)
+        episodes.update({episode["Id"]: episode for episode in page})
+        start += len(page)
+        # Some versions announce no total: the last page is then the one that brings nothing new.
+        if len(episodes) == known or 0 < (answer.get("TotalRecordCount") or 0) <= start:
+            return list(episodes.values())
 
 
 async def get_series_matrix(
@@ -42,25 +74,15 @@ async def get_series_matrix(
         )
         series_name = series_res.json().get("Name", "") if series_res.status_code == 200 else ""
 
-        res = await client.get(f"{url}/Items", params={
-            "ParentId": series_id,
-            "IncludeItemTypes": "Episode",
-            "Recursive": "true",
-            "Fields": "MediaSources,MediaStreams,ParentIndexNumber,IndexNumber",
-            "SortBy": "ParentIndexNumber,IndexNumber",
-            "SortOrder": "Ascending",
-            "Limit": "500",
-        }, headers=headers, timeout=30.0)
-
-        if res.status_code != 200:
+        episodes = await _episodes_of(client, url, headers, series_id)
+        if episodes is None:
             return {"series_name": series_name, "seasons": {}, "languages": languages, "total_episodes": 0, "coverage": {}}
 
-        data = res.json()
         seasons = {}
         total_episodes = 0
         lang_counts = {lang: 0 for lang in languages}
 
-        for ep in data.get("Items", []):
+        for ep in episodes:
             s_num = ep.get("ParentIndexNumber") or 0
             e_num = ep.get("IndexNumber") or 0
             if s_num == 0 or e_num == 0:
@@ -137,8 +159,7 @@ async def get_available_counts(db: AsyncSession, items: list[dict]) -> dict:
 
         from services.subtitle_profiles import get_default_profile_languages
         prof_langs = await get_default_profile_languages(db)
-        lang_map = {"fre": "fr", "eng": "en", "spa": "es", "ger": "de", "ita": "it", "por": "pt", "jpn": "ja", "chi": "zh", "kor": "ko", "rus": "ru", "ara": "ar", "nld": "nl", "pol": "pl", "tur": "tr", "swe": "sv", "dan": "da", "nor": "no", "fin": "fi", "ron": "ro", "hun": "hu", "ell": "el", "heb": "he", "tha": "th", "vie": "vi", "ind": "id", "ukr": "uk", "hin": "hi", "ces": "cs"}
-        params = {"languages": ",".join(lang_map.get(lang, lang[:2]) for lang in (prof_langs or ["fre", "eng"]))}
+        params = {"languages": ",".join(short_lang(lang)[:2] for lang in (prof_langs or ["fre", "eng"]))}
         if item.get("imdb_id"):
             params["imdb_id"] = item["imdb_id"].replace("tt", "")
         elif item.get("tmdb_id"):

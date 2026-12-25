@@ -30,7 +30,8 @@
 <script setup>
 import { Check, Trash2 } from 'lucide-vue-next'
 import MkEmptyState from '@/components/common/MkEmptyState.vue'
-import { formatBytes, fmtDate } from '@/utils/duplicates'
+import { formatBytes } from '@/utils/bytes'
+import { fmtDate } from '@/utils/duplicates'
 
 defineProps({
   history: { type: Array, default: () => [] },

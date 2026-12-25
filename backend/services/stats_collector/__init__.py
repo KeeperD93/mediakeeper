@@ -2,7 +2,7 @@
 Statistics service — periodic collection of Emby sessions.
 Package split into modules (Rule 9, <= 300 lines).
 """
-from ._cache import _item_lib_cache, _normalize_library_name
+from ._cache import _item_lib_cache, _normalize_library_name, libraries_by_name
 from ._measure import POLL_INTERVAL_SECONDS, history_measure
 from ._metadata import genres
 from ._resolver import (
@@ -25,6 +25,7 @@ __all__ = [
     "_item_lib_cache",
     "_match_library_name",
     "_normalize_library_name",
+    "libraries_by_name",
     "_resolve_library",
     "_session_library",
     "catch_up_watch_xp",

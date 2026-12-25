@@ -4,7 +4,6 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_internal_client
-from services.media_manager import format_size
 
 from .config import _get_emby_config
 
@@ -173,7 +172,6 @@ def _collect_sources(group: list) -> dict:
                 "name": path.replace("\\", "/").split("/")[-1],
                 "resolution": resolution,
                 "codec": video_stream.get("Codec", "N/A").upper(),
-                "size_label": format_size(size_bytes) if size_bytes else "Unknown",
                 "size_bytes": size_bytes or 0,
                 "height": height,
                 "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,

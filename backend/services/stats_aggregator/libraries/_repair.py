@@ -81,7 +81,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
     are realigned on the play they come from, so a renamed library keeps its
     history on both tables.
     """
-    from services.stats_collector import _emby_admin_user_id, _normalize_library_name
+    from services.stats_collector import _emby_admin_user_id, libraries_by_name
 
     source = await get_active_media_source(db)
     if not source or source.get("source") not in ("emby", "jellyfin"):
@@ -97,7 +97,7 @@ async def repair_library_names(db: AsyncSession, collect_details: bool = False) 
     valid_names = {r.name for r in library_rows if r.name}
     library_aliases = {
         "by_id": {str(r.lib_id): r.name for r in library_rows if r.lib_id and r.name},
-        "by_name": {_normalize_library_name(r.name): r.name for r in library_rows if r.name},
+        "by_name": libraries_by_name(r.name for r in library_rows),
     }
 
     misplaced = and_(_STILL_ITS_OWN, or_(PlaybackSession.library_name.is_(None), _MADE_UP))

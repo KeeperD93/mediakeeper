@@ -31,14 +31,12 @@ def _collect_stats() -> dict:
             "used_gb":  ram_used_gb,
             "total_gb": ram_total_gb,
             "percent":  ram.percent,
-            "label":    f"{ram_used_gb} Go / {ram_total_gb} Go",
         },
         "storage": {
             "used_gb":  disk_used_gb,
             "total_gb": disk_total_gb,
             "free_gb":  disk_free_gb,
             "percent":  disk_percent,
-            "label":    f"{disk_free_gb} Go libres",
         },
     }
 
