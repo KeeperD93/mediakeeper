@@ -6,6 +6,11 @@ import threading
 import time
 from datetime import UTC, datetime
 
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from services.portal import full_recalc
 from services.portal.achievements import seed_achievements
 from services.portal.full_recalc import plan_all, plan_apart
@@ -59,6 +64,28 @@ async def test_the_server_goes_on_meanwhile(db_session, monkeypatch):
 
     assert where and threading.main_thread() not in where
     assert longest < 0.4
+
+
+async def test_a_database_lost_on_the_way_makes_no_plan(db_session, monkeypatch):
+    """Everybody after that would be of those nothing is to be written for, and never looked at again."""
+    await _alice(db_session)
+    for name in ("bob", "carol"):
+        await make_portal_user(db_session, username=name)
+    real, asked = full_recalc._plan.plan_player, []
+
+    async def cut_at_the_second(db, ctx, user_id):
+        asked.append(user_id)
+        if len(asked) == 2:
+            theirs = await db.scalar(text("SELECT pg_backend_pid()"))
+            async with AsyncSession(db_session.bind) as other:
+                await other.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": theirs})
+        return await real(db, ctx, user_id)
+
+    monkeypatch.setattr(full_recalc._plan, "plan_player", cut_at_the_second)
+    async with asyncio.timeout(60):
+        with pytest.raises(SQLAlchemyError):
+            await plan_apart(NOW)
+    assert len(asked) == 2
 
 
 async def test_the_rehearsal_still_fills_the_tables_there_are():

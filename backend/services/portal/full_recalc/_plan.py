@@ -60,7 +60,7 @@ async def plan_all(
 ) -> Plan:
     """The plan of every account linked to the media server, switched off included, on one state of the
     database. ``keep``: the trophies an admin means to leave, ``(user_id, trophy)``. ``progress`` is told how
-    many players are done, out of how many."""
+    many players are done, out of how many. One whose plan breaks stops nobody; a database that is lost does."""
     async with one_state(db):
         ctx = await build_context(db, as_of or datetime.now(UTC), keep)
         players, failed = [], []
@@ -70,6 +70,7 @@ async def plan_all(
                     players.append(await plan_player(db, ctx, user_id))
             except Exception:
                 logger.exception("[FULL_RECALC] planning failed for player %s", user_id)
+                await db.execute(select(1))  # raises when the database is gone: nobody else can be read, and that is no plan
                 failed.append(user_id)
             progress(done, len(ctx.watched_by.scope))
         return Plan(ctx.as_of, tuple(players), tuple(failed), fingerprint(ctx, players))
