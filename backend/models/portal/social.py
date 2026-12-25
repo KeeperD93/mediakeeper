@@ -151,6 +151,8 @@ class ReleaseReminder(Base):
     # As TMDB gave them the day the reminder was made, in the language of the member.
     title         = Column(String(500), nullable=True)
     poster_url    = Column(String(500), nullable=True)
+    # Given as adult then: a member who hides these titles since neither sees nor hears of it.
+    is_adult      = Column(Boolean, default=False, server_default=false(), nullable=False)
     # A day, at midnight UTC. Empty while nobody knows it.
     release_date  = Column(DateTime(timezone=True), nullable=True)
     # The day TMDB was last asked for that date, which can move, on the clock of the instance.

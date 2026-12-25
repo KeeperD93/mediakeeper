@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 import main
 from constants.follows import MAX_FOLLOWED_PER_MEMBER
@@ -15,6 +15,7 @@ from core.database import get_db
 from core.pagination import encode_cursor
 from models.portal.follow import SeriesFollow
 from models.portal.notification_settings import UserNotificationSettings
+from models.portal.profile import UserProfile
 from models.portal.social import ReleaseReminder
 from services.portal import adult_marks_cache, media_title_localize
 from services.portal.follows import _pages, _releases, _title
@@ -266,6 +267,22 @@ async def test_a_member_who_hides_adult_titles_neither_keeps_nor_sees_one(client
     await waits_for(db_session, alice.id)
     await add_mark(db_session, SHOW, "tv")
     await add_mark(db_session, FILM, "movie")
+    assert await _items(client, SERIES_URL) == await _items(client, FILMS_URL) == []
+
+
+async def test_an_adult_title_kept_before_they_are_hidden_is_no_longer_listed(client, db_session, alice, tmdb):
+    async def hides_them(value: bool) -> None:
+        await db_session.execute(update(UserProfile).values(hide_adult=value))
+        await db_session.commit()
+
+    tmdb.titles |= {f"tv/{SHOW}": show_details(adult=True), f"movie/{FILM}": film_details(adult=True)}
+    await hides_them(False)
+    for url in (f"{SERIES_URL}/{SHOW}", f"{FILMS_URL}/{FILM}"):
+        assert (await client.post(url)).status_code == 200
+    assert len(await _items(client, SERIES_URL)) == len(await _items(client, FILMS_URL)) == 1
+
+    await hides_them(True)
+
     assert await _items(client, SERIES_URL) == await _items(client, FILMS_URL) == []
 
 

@@ -14,10 +14,12 @@ from services.tmdb import _get_tmdb_key
 
 # For the whole page: a title TMDB is slow to give is shown under the name it was kept with.
 _NAMES_WAIT_SECONDS: Final[float] = 3.0
+# What a title says of itself for the page to be made, and the member is not told.
+_NOT_SHOWN: Final[frozenset[str]] = frozenset({"adult", "place"})
 
 
 async def page_of(db: AsyncSession, kept: list[dict], cursor: str | None, *, locale: str, hide_adult: bool) -> dict:
-    """The titles that come after ``cursor``, without those marked as adult since for whoever hides them.
+    """The titles that come after ``cursor``, without the adult ones for whoever hides them since.
 
     ``place`` says where each goes in the list, and the cursor repeats that of the last one shown: a
     title let go of between two pages hides no other.
@@ -31,7 +33,7 @@ async def page_of(db: AsyncSession, kept: list[dict], cursor: str | None, *, loc
     await release_connection(db)
     named = await localize_titles(db, page, locale, within=_NAMES_WAIT_SECONDS)
     return {
-        "items": [{key: value for key, value in title.items() if key != "place"} for title in named],
+        "items": [{key: value for key, value in title.items() if key not in _NOT_SHOWN} for title in named],
         "next_cursor": following,
     }
 

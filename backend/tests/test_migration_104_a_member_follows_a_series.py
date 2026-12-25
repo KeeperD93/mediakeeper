@@ -15,7 +15,7 @@ from tests._postgres_database import needs_postgres
 REVISION = "104_a_member_follows_a_series"
 PREVIOUS = "102_help_a_visit_is_what_counts"
 TABLES = ("series_follows", "followed_series")
-ADDED = {"title", "poster_url", "checked_on"}
+ADDED = {"title", "poster_url", "is_adult", "checked_on"}
 
 
 @pytest.fixture(params=["sqlite", pytest.param("postgresql", marks=needs_postgres)])
@@ -73,7 +73,7 @@ def test_a_reminder_already_there_stays_as_it_was(alembic_db):
 
     command.upgrade(cfg, REVISION)
 
-    kept = "SELECT user_id, tmdb_id, media_type, title, checked_on, notified FROM release_reminders"
+    kept = "SELECT user_id, tmdb_id, media_type, title, checked_on, notified, is_adult FROM release_reminders"
     [row] = run(lambda conn: conn.execute(sa.text(kept)).all())
     assert tuple(row)[:5] == (1, 12345, "movie", None, None)
-    assert not row.notified
+    assert (bool(row.notified), bool(row.is_adult)) == (False, False)

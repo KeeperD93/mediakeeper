@@ -17,14 +17,14 @@ from services.portal.notification_prefs import readers_of
 type TitleKey = tuple[int, str]
 
 
-async def readers_among(db: AsyncSession, user_ids: Collection[int], *, hidden: bool) -> list[int]:
-    """Of these members, those whose account is live. ``hidden``: the title was marked as adult, so
-    whoever hides these is left out."""
+async def readers_among(db: AsyncSession, user_ids: Collection[int], *, adult: bool) -> list[int]:
+    """Of these members, those whose account is live. Of an ``adult`` title, whoever hides these is
+    left out."""
     readers = (
         select(User.id).join(UserProfile, UserProfile.user_id == User.id)
         .where(User.id.in_(user_ids), ACTIVE_ACCOUNT).order_by(User.id)
     )
-    if hidden:
+    if adult:
         readers = readers.where(UserProfile.hide_adult.is_(False))
     return list(await db.scalars(readers))
 

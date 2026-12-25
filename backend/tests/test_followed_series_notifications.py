@@ -228,11 +228,15 @@ async def test_a_member_who_turned_the_line_off_or_left_hears_nothing(db_session
     assert await told(db_session, alice) == await told(db_session, gone) == []
 
 
-async def test_a_title_marked_as_adult_is_told_to_nobody_who_hides_them(db_session, make_user, alice):
+@pytest.mark.parametrize("known_from", ["an administrator", "TMDB"])
+async def test_an_adult_title_is_told_to_nobody_who_hides_them(db_session, make_user, alice, known_from):
     bob = (await make_user("bob", role="viewer")).id
     await follows(db_session, bob)
     await db_session.execute(update(UserProfile).where(UserProfile.user_id == bob).values(hide_adult=False))
-    await add_mark(db_session, SHOW, "tv")
+    if known_from == "TMDB":  # As it was when they followed it.
+        await db_session.execute(update(SeriesFollow).values(is_adult=True))
+    else:
+        await add_mark(db_session, SHOW, "tv")
     await episodes_land(db_session, SHOW, 1, 1)
 
     assert await announce_new_episodes(db_session) == 1

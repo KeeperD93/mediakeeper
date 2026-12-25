@@ -5,7 +5,8 @@ series, the episodes nobody needs to hear about any more: hundreds of followers 
 comparison, and an episode replaced by a better copy is not told twice.
 
 ``release_reminders`` was there already, with no screen to fill it. It now keeps what the calendar
-shows, the title and its poster, and the day TMDB was last asked for the date, which can move.
+shows, the title and its poster, whether it is adult, for whoever hides these later on, and the day
+TMDB was last asked for the date, which can move.
 
 Additions only: a reminder made before this keeps what it holds.
 
@@ -31,6 +32,7 @@ def _new_columns() -> list[sa.Column]:
     return [
         sa.Column("title", sa.String(length=500), nullable=True),
         sa.Column("poster_url", sa.String(length=500), nullable=True),
+        sa.Column("is_adult", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("checked_on", sa.Date(), nullable=True),
     ]
 
@@ -57,6 +59,7 @@ def upgrade() -> None:
             sa.Column("tmdb_id", sa.Integer(), nullable=False),
             sa.Column("title", sa.String(length=500), nullable=False),
             sa.Column("poster_url", sa.String(length=500), nullable=True),
+            sa.Column("is_adult", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint("user_id", "tmdb_id", name="uq_series_follow"),
         )

@@ -109,12 +109,13 @@ async def _tell(
     db: AsyncSession, tmdb_id: int, episodes: set[Episode], reading: datetime, since: datetime, marked: MarkedTitles,
 ) -> int:
     # Whoever followed it after that reading found these episodes on its page.
-    follows = await db.execute(
-        select(SeriesFollow.user_id, SeriesFollow.title)
+    follows = (await db.execute(
+        select(SeriesFollow.user_id, SeriesFollow.title, SeriesFollow.is_adult)
         .where(SeriesFollow.tmdb_id == tmdb_id, SeriesFollow.created_at < reading)
-    )
+    )).all()
     titles = {follow.user_id: follow.title for follow in follows}
-    readers = await readers_among(db, titles, hidden=(tmdb_id, TMDB_MEDIA_TV) in marked)
+    adult = (tmdb_id, TMDB_MEDIA_TV) in marked or any(follow.is_adult for follow in follows)
+    readers = await readers_among(db, titles, adult=adult)
     heard = await heard_from_requests(db, readers, tmdb_id, since)
     alike: dict[tuple[str, int], list[int]] = {}
     for user_id in readers:

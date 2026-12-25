@@ -80,5 +80,6 @@ def _shown(reminder: ReleaseReminder, today: date) -> dict:
         "title": reminder.title or "", "poster_url": reminder.poster_url,
         "release_date": date_shown,
         "is_out": bool(day and day <= today),
+        "adult": reminder.is_adult,
         "place": [reminder.notified, date_shown is None, date_shown or "", reminder.id],
     }

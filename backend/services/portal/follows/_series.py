@@ -44,7 +44,8 @@ async def list_followed_series(
     kept = [
         {
             "tmdb_id": follow.tmdb_id, "media_type": TMDB_MEDIA_TV,
-            "title": follow.title, "poster_url": follow.poster_url, "place": [-follow.id],
+            "title": follow.title, "poster_url": follow.poster_url,
+            "adult": follow.is_adult, "place": [-follow.id],
         }
         for follow in follows
     ]

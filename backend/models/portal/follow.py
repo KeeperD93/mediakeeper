@@ -2,12 +2,14 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
     Integer,
     String,
     UniqueConstraint,
+    false,
 )
 
 from models.base import Base
@@ -26,6 +28,8 @@ class SeriesFollow(Base):
     # As TMDB gave them the day the series was followed, in the language of the member.
     title       = Column(String(500), nullable=False)
     poster_url  = Column(String(500), nullable=True)
+    # Given as adult then: a member who hides these titles since neither sees nor hears of it.
+    is_adult    = Column(Boolean, nullable=False, default=False, server_default=false())
     created_at  = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
 
 

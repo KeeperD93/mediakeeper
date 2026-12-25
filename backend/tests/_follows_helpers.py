@@ -101,9 +101,10 @@ async def in_library(db, tmdb_id: int, media_type: str = "movie") -> None:
     await db.commit()
 
 
-async def follows(db, *user_ids: int, tmdb_id: int = SHOW, since: datetime = READ_AT - HOUR) -> None:
+async def follows(db, *user_ids: int, tmdb_id: int = SHOW, since: datetime = READ_AT - HOUR, **more) -> None:
     db.add_all(
-        SeriesFollow(user_id=user_id, tmdb_id=tmdb_id, title=f"Test Show {tmdb_id}", created_at=since) for user_id in user_ids
+        SeriesFollow(user_id=user_id, tmdb_id=tmdb_id, title=f"Test Show {tmdb_id}", created_at=since, **more)
+        for user_id in user_ids
     )
     await db.commit()
 

@@ -42,6 +42,9 @@ _SILENCES_BEFORE_STOPPING: Final[int] = 3
 # answers about would otherwise stop every pass before the rest.
 _last_silence: Final[dict[int, float]] = {}
 
+# What ``_tell`` reads of one.
+_OF_A_REMINDER = (ReleaseReminder.user_id, ReleaseReminder.tmdb_id, ReleaseReminder.title, ReleaseReminder.is_adult)
+
 
 def _films_here(upto: int | None = None) -> Select:
     """The films of the library, those its index knew by its row ``upto``."""
@@ -67,7 +70,7 @@ async def announce_releases(db: AsyncSession) -> int:
             ReleaseReminder.tmdb_id.not_in(_films_here()),
         )
         .values(notified=True)
-        .returning(ReleaseReminder.user_id, ReleaseReminder.tmdb_id, ReleaseReminder.title)
+        .returning(*_OF_A_REMINDER)
         .execution_options(synchronize_session=False)
     )).all()
     told = await _tell(db, out, marked)
@@ -84,9 +87,10 @@ async def _tell(
     waiting = defaultdict(list)
     for reminder in reminders:
         waiting[reminder.tmdb_id, reminder.title or ""].append(reminder.user_id)
+    adult = {reminder.tmdb_id for reminder in reminders if reminder.is_adult}
     told = set()
     for (tmdb_id, title), user_ids in waiting.items():
-        user_ids = await readers_among(db, user_ids, hidden=(tmdb_id, TMDB_MEDIA_MOVIE) in marked)
+        user_ids = await readers_among(db, user_ids, adult=tmdb_id in adult or (tmdb_id, TMDB_MEDIA_MOVIE) in marked)
         user_ids = await readers_of(db, user_ids, NOTIF_AWAITED_FILM)
         await notifs.create_many(db, user_ids, NOTIF_AWAITED_FILM, {
             "tmdb_id": tmdb_id, "media_type": TMDB_MEDIA_MOVIE, "title": title, **more,
@@ -143,7 +147,7 @@ async def tell_arrived_films(
     """
     ended = (await db.execute(
         delete(ReleaseReminder).where(FILMS, ReleaseReminder.tmdb_id.in_(_films_here(upto)))
-        .returning(ReleaseReminder.user_id, ReleaseReminder.tmdb_id, ReleaseReminder.title)
+        .returning(*_OF_A_REMINDER)
         .execution_options(synchronize_session=False)
     )).all()
     heard: dict[int, set[TitleKey]] = defaultdict(set)

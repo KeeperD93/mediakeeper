@@ -311,14 +311,16 @@ async def test_a_film_awaited_and_in_a_list_is_told_once(db_session, alice, situ
     assert await _reminders(db_session) == 0
 
 
-async def test_nobody_hears_who_left_or_who_hides_adult_titles(db_session, make_user, alice, tmdb, clock):
+@pytest.mark.parametrize("known_from", ["an administrator", "TMDB"])
+async def test_nobody_hears_who_left_or_who_hides_adult_titles(db_session, make_user, alice, tmdb, clock, known_from):
     gone, bob = [(await make_user(name, role="viewer")).id for name in ("gone", "bob")]
     await db_session.execute(update(User).where(User.id == gone).values(is_active=False))
     await db_session.execute(update(UserProfile).where(UserProfile.user_id == bob).values(hide_adult=False))
-    await add_mark(db_session, FILM, "movie")
+    if known_from == "an administrator":
+        await add_mark(db_session, FILM, "movie")
     tmdb.titles[f"movie/{FILM}"] = film_details(day="2027-03-10")
     for user_id in (alice, bob, gone):
-        await waits_for(db_session, user_id, day=DAY)
+        await waits_for(db_session, user_id, day=DAY, is_adult=known_from == "TMDB")
 
     assert await announce_releases(db_session) == 1
     assert await told(db_session, bob) == [_news()]

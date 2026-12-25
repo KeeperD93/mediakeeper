@@ -68,4 +68,5 @@ def snapshot(details: dict) -> dict:
     return {
         "title": storable(details["title"], 500),
         "poster_url": safe_image_url(details.get("poster")),
+        "is_adult": details["is_adult"],
     }
