@@ -22,7 +22,7 @@ logger = logging.getLogger("mediakeeper.duplicates")
 SEARCH_S = 40
 # The deletions of one click come in several requests, that share what was found.
 _FOUND_FOR_S = 120
-# Of the files listed in a library, one in so many may be missing here: gone since it was read.
+# Of the files known in a library, one in so many may be missing here: gone since it was read.
 _ONE_MISSING_IN = 10
 # What they hold is deleted already, or a copy kept by the system.
 _SYSTEM_FOLDERS = frozenset({"#recycle", "#snapshot", "$recycle.bin", "lost+found", "system volume information"})
@@ -50,11 +50,15 @@ def named_otherwise(paths: Iterable[str]) -> bool:
 
 class LocalFiles:
     """Finds here the files of the last list of duplicates. ``sizes``: by path, as the media
-    server gives them. ``deleted``: the paths whose file was deleted from here since."""
+    server gives them. ``others``: files of the same libraries, that tell where these are.
+    ``deleted``: the paths whose file was deleted from here since."""
 
-    def __init__(self, sizes: Mapping[str, int], libraries: Iterable[str], deleted: Iterable[str] = ()) -> None:
+    def __init__(
+        self, sizes: Mapping[str, int], libraries: Iterable[str], others: Iterable[str], deleted: Iterable[str] = (),
+    ) -> None:
         folders = sorted((path_names(folder) for folder in libraries), key=len, reverse=True)
         self._listed = {path: _listed(path_names(path), size, folders) for path, size in sizes.items()}
+        self._held = {path: _listed(path_names(path), 0, folders) for path in others} | self._listed
         self.deleted = set(deleted) & self._listed.keys()
         self._files: _Files = {}
         self._folders: dict[tuple[tuple[str, ...] | None, Path], str] = {}
@@ -112,13 +116,13 @@ class LocalFiles:
         return {**other, "path": str(file)} if file else other
 
     def _why_not_there(self, library: tuple[str, ...] | None, folder: Path) -> str:
-        """What says that ``folder`` is not where that library is here: its other files are not in it."""
-        others = [
-            other.below for path, other in self._listed.items() if other.library == library and path not in self.deleted
+        """What says that ``folder`` is not where that library is here: its files are not in it."""
+        held = [
+            file.below for path, file in self._held.items() if file.library == library and path not in self.deleted
         ]
-        missing = sum(not folder.joinpath(*below).exists() for below in others)
-        if missing * _ONE_MISSING_IN > len(others):
-            return f"{missing} of the {len(others)} files listed in its library are not in {folder}"
+        missing = sum(not folder.joinpath(*below).exists() for below in held)
+        if len(held) < 2 or missing * _ONE_MISSING_IN > len(held):
+            return f"{missing} of {len(held)} files of its library are not in {folder}"
         return ""
 
     def _search(self) -> _Files:

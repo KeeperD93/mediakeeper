@@ -83,10 +83,10 @@ async def _files_elsewhere(db: AsyncSession, named: list) -> LocalFiles | None:
     sizes = {source["path"]: source["size_bytes"] for item in named for source in item["sources"]}
     if not sizes or not await _on_disk(named_otherwise, sizes):
         return None
-    libraries = await get_library_folders(db)
+    libraries, others = await get_library_folders(db)
     if not await _on_disk(named_otherwise, libraries):
         return None
-    return LocalFiles(sizes, libraries, _elsewhere.deleted if _elsewhere else ())
+    return LocalFiles(sizes, libraries, others, _elsewhere.deleted if _elsewhere else ())
 
 
 def _forget_list() -> None:

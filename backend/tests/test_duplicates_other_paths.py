@@ -8,8 +8,20 @@ from pathlib import Path
 
 import pytest
 from _duplicates_bench import copy, link_folder, listed
-from _media_helpers import files_left, needs_symlinks, single_media_root
-from _other_paths_bench import FILM, IN_4K, IN_HD, POSIX, Emby, ask, delete, shown, two_copies
+from _media_helpers import needs_symlinks, single_media_root
+from _other_paths_bench import (
+    FILM,
+    IN_4K,
+    IN_HD,
+    POSIX,
+    Emby,
+    ask,
+    delete,
+    left,
+    shown,
+    two_copies,
+    two_libraries,
+)
 
 from services import duplicates, local_files
 
@@ -38,10 +50,10 @@ async def test_the_copy_chosen_goes_and_the_other_stays(authed_client, monkeypat
 
     assert await delete(authed_client, other, better) == {"success": True}
 
-    assert files_left(media) == {"films4k/Test Movie (2020)/Test Movie.mkv": IN_4K}
+    assert left(media) == {"films4k/Test Movie (2020)/Test Movie.mkv": IN_4K}
     # The one left is the last: what a page opened before still asks for.
     assert await ask(authed_client, better, other) == {"error": "copy_not_verified"}
-    assert files_left(media) == {"films4k/Test Movie (2020)/Test Movie.mkv": IN_4K}
+    assert left(media) == {"films4k/Test Movie (2020)/Test Movie.mkv": IN_4K}
 
 
 async def test_the_folders_can_only_differ_below_the_first(authed_client, monkeypatch, media):
@@ -51,7 +63,7 @@ async def test_the_folders_can_only_differ_below_the_first(authed_client, monkey
 
     assert await delete(authed_client, other, better) == {"success": True}
 
-    assert files_left(media) == {"films4k/Test Movie (2020)/Test Movie.mkv": IN_4K}
+    assert left(media) == {"films4k/Test Movie (2020)/Test Movie.mkv": IN_4K}
 
 
 @pytest.mark.parametrize(("gone", "moved", "result"), [
@@ -92,8 +104,14 @@ def _moved_to_another_folder(media, emby):
 
 def _not_mounted_and_downloaded(media, emby):
     """Its library is not here: what bears its name is what was downloaded."""
-    shutil.move(media / "films", media / "downloads")
-    emby.has((emby.names("films", "A", "a.mkv"), 5), (emby.names("films", "A", "a 4K.mkv"), 9))
+    (media / "downloads").mkdir()
+    shutil.move(media / "films" / "Test Movie (2020)", media / "downloads" / "Test Movie (2020)")
+    shutil.rmtree(media / "films")
+
+
+def _alone_in_its_library(media, emby):
+    """Nothing else says where that library is."""
+    emby.others["films"] = []
 
 
 def _folders_not_told(media, emby):
@@ -102,16 +120,16 @@ def _folders_not_told(media, emby):
 
 @pytest.mark.parametrize("doubt", [
     _another_of_the_same, _another_of_the_same_deeper, _named_twice, _moved_to_another_folder,
-    _not_mounted_and_downloaded, _folders_not_told,
+    _not_mounted_and_downloaded, _alone_in_its_library, _folders_not_told,
 ], ids=lambda doubt: doubt.__name__.strip("_"))
 async def test_a_doubt_deletes_nothing(authed_client, media, emby, doubt):
     better, other = two_copies(media, emby)
     doubt(media, emby)
-    before = files_left(media)
+    before = left(media)
 
     assert await delete(authed_client, other, better) == {"error": "file_uncertain"}
 
-    assert files_left(media) == before
+    assert left(media) == before
 
 
 def _another_size(media, emby):
@@ -143,21 +161,21 @@ def _a_disc_folder(media, emby):
 async def test_what_is_not_the_file_is_never_taken_for_it(authed_client, media, emby, change):
     better, other = two_copies(media, emby)
     change(media, emby)
-    before = files_left(media)
+    before = left(media)
 
     assert await delete(authed_client, other, better) == {"error": "path_not_allowed"}
 
-    assert files_left(media) == before
+    assert left(media) == before
 
 
 async def test_a_size_that_is_not_known_or_has_changed_deletes_nothing(authed_client, media, emby):
     better, other = two_copies(media, emby)
-    before = files_left(media)
+    before = left(media)
 
     for size in (0, len(IN_HD) + 1):
         assert await delete(authed_client, {**other, "size_bytes": size}, better) == {"error": "file_uncertain"}
 
-    assert files_left(media) == before
+    assert left(media) == before
 
 
 async def test_an_empty_file_is_not_the_one_whose_size_is_unknown(authed_client, media, emby):
@@ -178,7 +196,7 @@ async def test_what_was_deleted_or_saved_already_makes_no_doubt(authed_client, m
 
     assert await delete(authed_client, other, better) == {"success": True}
 
-    assert sorted(path.split("/")[0] for path in files_left(media)) == ["#recycle", ".snapshots", "backups", "films4k"]
+    assert sorted(path.split("/")[0] for path in left(media)) == ["#recycle", ".snapshots", "backups", "films4k"]
 
 
 async def test_the_version_to_keep_must_be_found_too(authed_client, media, emby):
@@ -187,7 +205,15 @@ async def test_the_version_to_keep_must_be_found_too(authed_client, media, emby)
 
     assert await delete(authed_client, other, better) == {"error": "copy_not_verified"}
 
-    assert files_left(media) == {"films/Test Movie (2020)/Test Movie.mkv": IN_HD}
+    assert left(media) == {"films/Test Movie (2020)/Test Movie.mkv": IN_HD}
+
+
+async def test_a_media_server_that_does_not_say_where_its_libraries_are_leaves_a_doubt(authed_client, media, emby):
+    better, other = two_copies(media, emby)
+    del emby.locations[-1]["ItemId"]
+
+    assert await delete(authed_client, other, better) == {"error": "file_uncertain"}
+    assert len(left(media)) == 2
 
 
 async def test_a_folder_that_cannot_be_read_is_a_doubt(authed_client, media, emby, monkeypatch):
@@ -204,7 +230,7 @@ async def test_a_folder_that_cannot_be_read_is_a_doubt(authed_client, media, emb
 
     assert await delete(authed_client, other, better) == {"error": "file_uncertain"}
     monkeypatch.undo()
-    assert len(files_left(media)) == 2
+    assert len(left(media)) == 2
 
 
 async def test_a_search_cut_short_is_a_doubt(authed_client, media, emby, monkeypatch):
@@ -213,7 +239,7 @@ async def test_a_search_cut_short_is_a_doubt(authed_client, media, emby, monkeyp
 
     assert await delete(authed_client, other, better) == {"error": "file_uncertain"}
 
-    assert len(files_left(media)) == 2
+    assert len(left(media)) == 2
 
 
 async def test_nothing_is_looked_for_once_one_file_is_where_the_media_server_says(authed_client, media, emby, monkeypatch):
@@ -226,16 +252,16 @@ async def test_nothing_is_looked_for_once_one_file_is_where_the_media_server_say
     assert await delete(authed_client, other, better) == {"error": "path_not_allowed"}
 
     assert "VirtualFolders" not in emby.asked
-    assert len(files_left(media)) == 3
+    assert len(left(media)) == 3
 
 
 async def test_nothing_is_looked_for_when_a_library_is_where_the_media_server_says(authed_client, media, emby):
     better, other = two_copies(media, emby)
     (media / "series").mkdir()
-    emby.locations.append({"Locations": [str(media / "series")]})
+    emby.locations.append({"ItemId": "series", "Locations": [str(media / "series")]})
 
     assert await delete(authed_client, other, better) == {"error": "path_not_allowed"}
-    assert len(files_left(media)) == 2
+    assert len(left(media)) == 2
 
 
 async def test_nothing_is_looked_for_before_the_list_is_read(authed_client, media, emby):
@@ -243,7 +269,7 @@ async def test_nothing_is_looked_for_before_the_list_is_read(authed_client, medi
     better, other = two_copies(media, emby)
 
     assert await ask(authed_client, other, better) == {"error": "path_not_allowed"}
-    assert len(files_left(media)) == 2
+    assert len(left(media)) == 2
 
 
 async def test_a_disk_that_does_not_answer_says_nothing_of_the_folders(authed_client, media, emby, monkeypatch):
@@ -258,11 +284,12 @@ async def test_a_disk_that_does_not_answer_says_nothing_of_the_folders(authed_cl
         await authed_client.get("/api/duplicates?force=true")
 
     assert await ask(authed_client, other, better) == {"error": "path_not_allowed"}
-    assert len(files_left(media)) == 2
+    assert len(left(media)) == 2
 
 
 async def test_many_deletions_share_one_search(authed_client, media, emby, monkeypatch):
     """The files they take away are not missed from the library afterwards, once the list is read again either."""
+    two_libraries(media, emby)
     pairs = []
     for number in range(12):
         name = f"Film {number}.mkv"
@@ -284,8 +311,8 @@ async def test_many_deletions_share_one_search(authed_client, media, emby, monke
         await authed_client.get("/api/duplicates?force=true")
         assert await ask(authed_client, other, better) == {"success": True}
 
-    assert {path.split("/")[0] for path in files_left(media)} == {"films4k"}
-    assert len(files_left(media)) == 12
+    assert {path.split("/")[0] for path in left(media)} == {"films4k"}
+    assert len(left(media)) == 12
 
 
 async def test_a_file_deleted_is_not_shown_again(authed_client, media, emby):
@@ -321,7 +348,7 @@ async def test_a_linked_folder_is_not_gone_through_twice(authed_client, media, e
 
     assert await delete(authed_client, other, better) == {"success": True}
 
-    assert [path for path in files_left(media) if path.startswith("films4k")] == list(files_left(media))
+    assert [path for path in left(media) if path.startswith("films4k")] == list(left(media))
 
 
 @needs_symlinks
