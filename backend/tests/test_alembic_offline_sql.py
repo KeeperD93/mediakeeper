@@ -134,3 +134,8 @@ def test_offline_sql_renders_what_each_library_holds():
     assert "CREATE TABLE library_titles" in sql
     assert "CONSTRAINT uq_library_titles_library_item UNIQUE (library_id, item_id)" in sql
     assert "CREATE INDEX ix_library_titles_tmdb_id ON library_titles (tmdb_id)" in sql
+
+
+def test_offline_sql_renders_the_trophies_that_wait_for_their_window():
+    sql = _render("101_what_each_library_holds:103_a_trophy_waits_for_its_window")
+    assert "ALTER TABLE user_achievements ADD COLUMN window_due BOOLEAN DEFAULT false NOT NULL;" in sql

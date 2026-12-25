@@ -72,12 +72,14 @@ async def notify_unlocks(
         if not row.unlocked or row.notified or not await _take_mark(db, row):
             continue
         with unattended_work():
-            await notifs.create(
+            on_the_bell = await notifs.create(
                 db,
                 user_id,
                 NOTIF_ACHIEVEMENT_UNLOCKED,
                 {"name_key": names[achievement_id]},
             )
+        # One choice for both: whoever wants no news of trophies gets no window either.
+        row.window_due = on_the_bell is not None
         told += 1
     return told
 
