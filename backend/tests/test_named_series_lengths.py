@@ -10,6 +10,7 @@ from services.portal.named_series._lengths import lengths_of
 from services.portal.trophy_rules import RULES, load_player
 from tests._named_series_helpers import (  # noqa: F401 -- fixtures among them
     SEA,
+    WOOD,
     a_recalculation_awaited,
     as_group,
     as_sessions,
@@ -66,10 +67,69 @@ async def test_a_file_lasts_at_least_what_anybody_played_of_it(db_session, tmdb_
 
 @pytest.mark.parametrize("read_from", ["duration_ticks", "runtime_ticks"])
 async def test_what_the_media_server_said_of_a_file_is_known_too(db_session, tmdb_of_series, read_from):
-    """Bob left the end at once: its length was read all the same, when he watched it here or once it was imported."""
+    """Bob left the end at once: its length was read all the same, when he watched it here or once it was imported. However
+    many stopped half way through it."""
     tmdb_of_series.add(7, "Test Series", SEA, minutes=42)
     said = as_sessions(watch("bob", SEA[9:], first=10), **{read_from: 84 * MINUTE}, watched_seconds=60, completed_at=None)
-    assert (await _counted(db_session, *_imported("alice", 42), *said))["alice"] == 0
+    counted = await _counted(db_session, *_imported("alice", 42), *_imported("carol", 42, days_ago=250), *said)
+    assert (counted["alice"], counted["carol"]) == (0, 0)
+
+
+async def test_a_scene_seen_twice_makes_no_file_longer(db_session, tmdb_of_series):
+    """Bob watched here a file of 45 minutes for 55."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=45)
+    assert await _counted(db_session, *_imported("alice", 45), *as_sessions(watch("bob", SEA, days_ago=200), watched_seconds=55 * 60)) == {"alice": 1, "bob": 1}
+    assert await _lengths(db_session) == [45] * 10
+
+
+@pytest.mark.parametrize("times", [1, 3], ids=["once", "each time he saw it"])
+@pytest.mark.parametrize("minutes", [55, 24 * 60], ids=["a pause counted", "left open for a night"])
+async def test_a_player_left_open_makes_no_file_longer(db_session, tmdb_of_series, minutes, times):
+    """By Bob alone: half of those who saw it to its end have to have played as long."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=45)
+    bob = [play for n in range(times) for play in _imported("bob", *[45] * 9, minutes, days_ago=200 - n)]
+    assert await _counted(db_session, *_imported("alice", 45), *_imported("carol", 45, days_ago=250), *bob) == {"alice": 1, "carol": 1, "bob": 1}
+    assert await _lengths(db_session) == [45] * 10
+
+
+@pytest.mark.parametrize(("minutes", "finished"), [(55, 0), (24 * 60, 1)], ids=["a pause counted", "left open for a night"])
+async def test_of_two_members_the_one_who_played_longer_is_believed(db_session, tmdb_of_series, minutes, finished):
+    """Nobody can tell a pause from a double end. But no file lasts a day."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=45)
+    assert await _counted(db_session, *_imported("alice", 45), *_imported("bob", *[45] * 9, minutes, days_ago=200)) == {"alice": finished, "bob": 1}
+
+
+async def test_who_left_early_does_not_say_how_long_a_file_lasts(db_session, tmdb_of_series):
+    """A double end that Bob saw whole and Alice half. Two others left it after ten minutes."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=42)
+    early = [play for n, who in enumerate(("carol", "dave")) for play in _imported(who, *[42] * 9, 10, days_ago=250 - n)]
+    counted = await _counted(db_session, *_imported("alice", 42), *_imported("bob", *[42] * 9, 84, days_ago=200), *early)
+    assert counted == {"alice": 0, "bob": 1, "carol": 0, "dave": 0}
+
+
+async def test_a_shorter_file_makes_no_episode_shorter(db_session, tmdb_of_series):
+    """The one Bob watched here is cut, and Alice stopped where it ends."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=42)
+    cut = as_sessions(watch("bob", SEA, days_ago=200), duration_ticks=25 * MINUTE, watched_seconds=25 * 60)
+    assert (await _counted(db_session, *_imported("alice", 25), *cut))["alice"] == 0
+
+
+async def test_a_length_tmdb_gave_before_is_not_that_of_the_file(db_session, tmdb_of_series):
+    """Alice was given it alone. The history of Bob says that the end is a double one."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=42)
+    await _counted(db_session, *_imported("alice", 42))
+    await _counted(db_session, *_imported("bob", *[42] * 9, 84, days_ago=200))
+    assert await _lengths(db_session, "bob") == [*[42] * 9, 84]
+
+
+async def test_a_namesake_says_nothing_of_how_long_its_episodes_last(db_session, tmdb_of_series):
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=30)
+    tmdb_of_series.add(8, "Test Series", WOOD, minutes=60)
+    theirs = _imported("bob", 60, days_ago=200)
+    for play, title in zip(theirs, WOOD, strict=True):
+        play.item_name = title
+    assert await _counted(db_session, *_imported("alice", 30), *theirs) == {"alice": 1, "bob": 1}
+    assert (await _lengths(db_session), await _lengths(db_session, "bob")) == ([30] * 10, [60] * 10)
 
 
 async def test_one_tmdb_has_no_length_for_takes_the_longest_of_its_season(db_session, tmdb_of_series):
@@ -99,7 +159,7 @@ def test_only_the_plays_found_are_given_one():
     group = as_group(watch("alice", SEA[:3]), with_series=[1])
     group.plays = [play._replace(without_length=True) for play in group.plays]
     minutes = {(1, n): 42 for n in range(1, 4)}
-    assert lengths_of(group, Found(7, {}, group.without_series, minutes)) == {0: 42 * MINUTE, 2: 42 * MINUTE}
+    assert lengths_of(group, Found(7, {}, group.without_series, minutes, {0, 1, 2})) == {0: 42 * MINUTE, 2: 42 * MINUTE}
 
 
 async def test_the_lengths_go_with_the_links(db_session, tmdb_of_series):

@@ -178,7 +178,9 @@ def classic(player: Player) -> Progress:
   take an id of ours (`named_ids.py`), and the rules read them like any other.
   An episode played beyond the list is then one more of a series that is
   proved: only who saw it as well has finished it. Its imported episodes get
-  a length, the longest of what TMDB says and what anybody played of them.
+  a length: the one TMDB says, or a longer one when the media server said so of
+  the file or, when it said nothing, when half of the members who saw it to its
+  end played that long. It goes with the id of ours once the series is back.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.

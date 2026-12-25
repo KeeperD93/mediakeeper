@@ -17,6 +17,7 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from models.settings import Setting
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
+from services.portal.named_ids import is_named
 from services.portal.trophy_rules import (
     EPISODE,
     are_known,
@@ -159,9 +160,11 @@ async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[st
             play_id=row.id, witness=(row.user_id or row.user_name, bears_its_series(row) and row.item_id),
             item_id=row.item_id, title=row.item_name,
             place=(row.season_number, row.episode_number) if row.season_number and row.episode_number is not None else None,
-            lasts=max(row.duration_ticks or 0, row.runtime_ticks or 0, row.watched_seconds * TICKS_PER_SECOND),
+            played=row.watched_seconds * TICKS_PER_SECOND,
             # Played for no time at all, it says nothing of its title.
             without_length=length_unknown(row) and row.watched_seconds > 0,
+            # Under an id of ours, the length came from TMDB.
+            length=max(row.duration_ticks or 0, 0 if is_named(row.series_id or "") else row.runtime_ticks or 0),
         ) for row in rows
     ]
     without_series = [row for row in rows if row.series_id is None]

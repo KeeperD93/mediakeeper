@@ -25,6 +25,8 @@ class Found(NamedTuple):
     plays: Collection[int]
     # How long each episode lasts, as TMDB says it.
     minutes: dict[Place, int]
+    # Those of the series that had one as well.
+    every_play: Collection[int]
 
 
 async def recognise(ask: Ask, group: Group, languages: Sequence[str], known: Collection[int] = ()) -> list[Found]:
@@ -54,7 +56,7 @@ async def _proved_among(ask: Ask, group: Group, languages: Sequence[str], series
     for number in series:
         candidates[number], minutes[number] = await _read(ask, number, group, languages)
     return [
-        Found(number, series[number], theirs, minutes[number])
+        Found(number, series[number], theirs, minutes[number], plays)
         for number, plays in plays_of(candidates).items() if (theirs := plays & group.without_series)
     ]
 
