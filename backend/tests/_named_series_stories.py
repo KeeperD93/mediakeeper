@@ -111,8 +111,13 @@ def _namesake_that_goes_on() -> Story:
     return story
 
 
+def _unknown_namesake_that_goes_on() -> Story:
+    """The same, and TMDB does not have the other: from there on, no title agrees."""
+    return _with([*watch("alice", SEA[:6]), *watch("alice", WOOD[6:8], first=7, days_ago=250)], SEA[:8], linked={"alice": SEA[:6]})
+
+
 def _two_ids_under_one_name() -> Story:
-    """The same, and TMDB does not have the other. But both were imported under the id of their series."""
+    """The same as well, but both were imported under the id of their series."""
     return _with(
         [*watch("alice", SEA[:6], item_id="series-1"), *watch("alice", WOOD[6:8], first=7, item_id="series-2", days_ago=250)],
         SEA[:8], linked={"alice": SEA[:6]},
@@ -141,5 +146,6 @@ STORIES: dict[str, Callable[[], Story]] = {
     "a namesake without titles": lambda: _untitled_namesake(seen_whole_by="alice"),
     "a namesake without titles, Bob saw this one": lambda: _untitled_namesake(seen_whole_by="bob"),
     "a namesake that goes on where she stopped": _namesake_that_goes_on,
+    "a namesake TMDB does not have that goes on where she stopped": _unknown_namesake_that_goes_on,
     "two ids under one name": _two_ids_under_one_name,
 }

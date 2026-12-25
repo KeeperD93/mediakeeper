@@ -113,10 +113,21 @@ async def test_nothing_is_asked_of_a_series_that_cannot_be_proved(tmdb, titles):
 
 @pytest.mark.parametrize(("same", "found"), [(6, True), (5, False)])
 async def test_two_titles_out_of_three_have_to_be_the_same(tmdb, same, found):
-    """Some differ from one source to the other. With fewer, the version of another country would do."""
+    """Some differ from one source to the other, here and there. With fewer, the version of another country would do."""
     tmdb.add(7, "Test Series", SEA[:9])
-    seen = (*SEA[:same], *WOOD[same:9])
+    others = (1, 4, 7, 5)[:9 - same]
+    seen = tuple(WOOD[n] if n in others else title for n, title in enumerate(SEA[:9]))
     assert await _linked(tmdb, watch("alice", seen)) == ({7: {"alice": seen}} if found else {})
+
+
+@pytest.mark.parametrize(("differ", "theirs"), [(1, 10), (2, 8)])
+async def test_titles_that_all_differ_from_one_on_are_of_another_series(tmdb, differ, theirs):
+    """One alone at the end proves nothing, no more than a whole season does. What says nothing of itself goes with them."""
+    tmdb.add(7, "Test Series", SEA, WOOD)
+    seen = (*SEA[:10 - differ], *WOOD[10 - differ:])
+    assert await _linked(tmdb, watch("alice", seen)) == {7: {"alice": seen[:theirs]}}
+    seen = (*SEA[:6], "Episode 7", *WOOD[7:7 + differ])
+    assert await _linked(tmdb, watch("alice", seen)) == {7: {"alice": seen if differ == 1 else SEA[:6]}}
 
 
 async def test_each_member_brings_two_titles_out_of_three(tmdb):

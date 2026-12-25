@@ -146,10 +146,20 @@ class Candidate:
         found = set()
         for plays in self._group.by_witness:
             if self._is_proved_by(plays, 1):
-                both = self._has_two_at_a_place(plays) or any(play.play_id in elsewhere for play in plays)
+                both = self._has_two_at_a_place(plays) or self._goes_on_with_another(plays) or any(play.play_id in elsewhere for play in plays)
                 kept = {Says.CONFIRMS} if both else set(Says) - {Says.ELSEWHERE}
                 found |= {play.play_id for play in plays if self.says[play.play_id] in kept}
         return found
+
+    def _goes_on_with_another(self, plays: Iterable[PlayedEpisode]) -> bool:
+        """In the middle of a season, several titles that differ and that all come after those that agree: another series of
+        the name, taken up where this one was left. Those that a source writes otherwise are scattered, or of whole seasons."""
+        at: dict[Says, set[Place]] = defaultdict(set)
+        for play in plays:
+            if play.place:
+                at[self.says[play.play_id]].add(play.place)
+        last, differ = max(at[Says.CONFIRMS]), at[Says.DENIES] - at[Says.CONFIRMS]
+        return len(differ) > 1 and last < min(differ) and last[0] == min(differ)[0]
 
     def _has_two_at_a_place(self, plays: Iterable[PlayedEpisode]) -> bool:
         """A title that confirms the series, and next to it another file or a title that does not."""
