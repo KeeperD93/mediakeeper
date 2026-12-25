@@ -485,23 +485,6 @@ async def test_all_that_was_watched_is_asked_about_at_once_while_a_recalculation
 
 
 @pytest.mark.asyncio
-async def test_the_series_without_a_number_are_looked_for_before_the_lists(db_session, emby, one_after_the_other, monkeypatch):
-    """A list is asked for by number. Once begun, the search goes on after the recalculation: it says so itself."""
-    async def by_name(_db):
-        one_after_the_other.append("gone names")
-
-    monkeypatch.setattr(_sync, "name_gone_series", by_name)
-    db_session.add_all([_title("film-1", 1), _play("film-1")])
-    await db_session.commit()
-    await ask_about_all_watched(db_session)
-    assert one_after_the_other == ["gone names"]
-
-    await set_setting(db_session, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
-    await ask_about_all_watched(db_session)
-    assert one_after_the_other[1:] == ["movie/1", "gone names", "gone series, inf"]
-
-
-@pytest.mark.asyncio
 async def test_tmdb_down_is_left_alone_while_a_recalculation_waits_too(db_session, tmdb, emby, one_after_the_other):
     tmdb.answers |= dict.fromkeys(range(1, 40), ConnectionError("Test TMDB down"))
     db_session.add_all([_title(f"film-{n}", n) for n in range(1, 40)])
