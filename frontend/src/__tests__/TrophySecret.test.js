@@ -150,3 +150,26 @@ describe('TrophyOverlay — unearned secret', () => {
     expect(w.findAll('.ta-row').map(r => r.attributes('data-trophy-id'))).toEqual(['film_1'])
   })
 })
+
+describe('TrophyOverlay — the years of a holiday trophy', () => {
+  const years = row => row.findAll('.ta-row-years li').map(year => year.text())
+
+  it('lists them once it is earned, in the colour of the holiday', () => {
+    const earned = {
+      ...SECRET,
+      status: 'unlocked',
+      secret_theme: 'halloween',
+      seasonal_years: [2024, 2026],
+    }
+    const row = mountOverlay([earned]).find('.ta-row--unlocked')
+    expect(years(row)).toEqual(['2024', '2026'])
+    expect(row.find('.ta-row-years li').classes()).toContain('ta-year-badge--halloween')
+    expect(row.find('.ta-row-years').attributes('aria-label')).toBe('portal.profile.trophyYears')
+  })
+
+  it('shows no list for a trophy without any', () => {
+    const wall = mountOverlay([{ ...SECRET, seasonal_years: [] }, LOCKED])
+    expect(wall.findAll('.ta-row')).toHaveLength(2)
+    expect(wall.find('.ta-row-years').exists()).toBe(false)
+  })
+})

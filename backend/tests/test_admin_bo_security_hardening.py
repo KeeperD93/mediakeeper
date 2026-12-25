@@ -351,7 +351,7 @@ async def test_batch_status_dedupe_passes_ordered_ids_to_service(
     user = await _make_user(db_session, "orderspy")
     captured: dict = {}
 
-    async def _spy(db, ids, *, anonymize: bool = False, lang: str = "fr"):  # noqa: ARG001
+    async def _spy(db, ids, **_kwargs):  # noqa: ARG001
         captured["ids"] = list(ids)
         return {}
 
