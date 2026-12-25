@@ -37,14 +37,17 @@ const trophy = (tier, status, more = {}) => ({
 })
 const WALL = [trophy(1, 'unlocked'), trophy(2, 'unlocked'), trophy(3, 'progress')]
 
-/** A server that still has `n` trophies to show, and forgets each one a page takes. */
-function trophyServer(n) {
-  let due = Array.from({ length: n }, (_, i) => ({
+const won = n =>
+  Array.from({ length: n }, (_, i) => ({
     id: `movie_buff_${i + 1}`,
     name_key: 'portal.achievements.movieBuff',
     icon: 'Film',
     xp_reward: 10 * (i + 1),
   }))
+
+/** A server that still has `n` trophies to show, and forgets each one a page takes. */
+function trophyServer(n) {
+  let due = won(n)
   const at = (name, pathname, answer) => ({
     name,
     match: url => url.pathname === pathname,
@@ -52,6 +55,9 @@ function trophyServer(n) {
   })
   return {
     due: () => due.length,
+    win: count => {
+      due = won(count)
+    },
     handlers: [
       at('count', '/api/portal/notifications/count', () => ({ unread: n, unlocks: due.length })),
       at('unlocks', '/api/portal/achievements/unlocks', () => ({ items: due })),
@@ -110,6 +116,27 @@ test.describe('the « Trophy unlocked! » window', () => {
       const { violations } = await new AxeBuilder({ page }).include('.tw').analyze()
       expect(violations).toEqual([])
       expect(tracker.unexpected).toEqual([])
+    })
+  }
+
+  for (const [what, opener] of [
+    ['search', '.pt-nav-search-trigger'],
+    ['menu of the avatar', '.pt-avatar-trigger'],
+  ]) {
+    test(`waits for the ${what} of a phone, which would hide it`, async ({ page }) => {
+      await page.setViewportSize(SCREENS[0])
+      await page.clock.install()
+      const { server } = await visit(page, '/portal/lists', 0)
+      await page.locator(opener).click()
+      server.win(1)
+      const counted = page.waitForResponse('**/api/portal/notifications/count')
+      await page.clock.runFor(31_000)
+      await counted
+      await page.waitForTimeout(1500)
+      expect(server.due()).toBe(1)
+
+      await page.locator(opener).click()
+      await expect(card(page)).toBeVisible()
     })
   }
 

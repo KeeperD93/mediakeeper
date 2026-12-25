@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, reactive, ref } from 'vue'
+import i18n from '@/i18n'
 import { openWindow } from '@/__tests__/_openWindow'
 
 const server = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), push: vi.fn() }))
@@ -13,13 +14,14 @@ const fetchCount = vi.fn()
 vi.mock('@/composables/useApi', () => ({ useApi: () => server }))
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ push: server.push }),
+  useRouter: () => ({ push: server.push, currentRoute: ref({ fullPath: '/portal' }) }),
 }))
 vi.mock('@/composables/portal/useNotifications', () => ({
   useNotifications: () => ({ unlocks, fetchCount }),
 }))
 vi.mock('@/composables/portal/usePortalChat', () => ({ usePortalChat: () => ({ panelOpen }) }))
 
+import { usePortalNav } from '@/components/portal/usePortalNav'
 import { useTrophyWindow } from '@/composables/portal/useTrophyWindow'
 
 const UNLOCKS = '/api/portal/achievements/unlocks'
@@ -30,6 +32,7 @@ const ready = ref(true)
 let visibility = 'visible'
 let shown
 let wrapper
+let topBar
 // What the server still has to show. Another device takes some by calling `take`.
 let due
 
@@ -74,9 +77,14 @@ beforeEach(() => {
       shown = useTrophyWindow(ready)
     },
   })
+  topBar = mount(
+    { template: '<i />', setup: () => usePortalNav({ activeTab: '' }, vi.fn()) },
+    { global: { plugins: [i18n] } },
+  )
 })
 afterEach(() => {
   wrapper.unmount()
+  topBar.unmount()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -199,6 +207,21 @@ describe('useTrophyWindow, what keeps it waiting', () => {
     ['the windows of the arrival', () => (ready.value = false), () => (ready.value = true)],
     ['a window over the page', () => (close = openWindow()), () => close()],
     ['the chat', () => (panelOpen.value = true), () => (panelOpen.value = false)],
+    [
+      'the search of a phone',
+      () => topBar.vm.toggleSearchDrawer(),
+      () => topBar.vm.toggleSearchDrawer(),
+    ],
+    ['the menu of the avatar', () => topBar.vm.toggleMenu(), () => topBar.vm.toggleMenu()],
+    // Left open, they close with the bar.
+    [
+      'a top bar that goes',
+      () => {
+        topBar.vm.toggleSearchDrawer()
+        topBar.vm.toggleMenu()
+      },
+      () => topBar.unmount(),
+    ],
     ['a page nobody looks at', () => setVisibility('hidden'), () => setVisibility('visible')],
     ...['portal-rooms', 'portal-requests', 'portal-wrapped'].map(name => [
       `the page ${name}`,

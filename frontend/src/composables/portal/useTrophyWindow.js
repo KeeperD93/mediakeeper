@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isTopBarOpen } from '@/components/portal/usePortalNav'
 import { useApi } from '@/composables/useApi'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import { useNotifications } from '@/composables/portal/useNotifications'
@@ -45,6 +46,7 @@ export function useTrophyWindow(ready) {
       ready.value &&
       pageSeen.value &&
       !chatOpen.value &&
+      !isTopBarOpen.value &&
       !isKeyboardTrapped() &&
       !QUIET_PAGES.includes(route.name),
   )
