@@ -2,11 +2,12 @@
 
 Not by the id they bear: a history imported gives one to a whole series, and a media server installed again deals them
 anew. Nothing here says who watched what."""
-from collections.abc import Collection
+from collections import defaultdict
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, and_, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import NAMED_SERIES_ASKED_KEY
@@ -33,8 +34,9 @@ class NamedSeries(NamedTuple):
     enriched_at: datetime | None
 
 
-async def link_plays(db: AsyncSession, series: NamedSeries, plays: Collection[int]) -> None:
-    """Those that have no series yet, with the watched titles that are a copy of them. The caller commits."""
+async def link_plays(db: AsyncSession, series: NamedSeries, plays: Collection[int], lengths: Mapping[int, int] | None = None) -> None:
+    """Those that have no series yet, with the watched titles that are a copy of them. ``lengths``: in ticks, for those of
+    an import. The caller commits."""
     series_id = named_id(series.tmdb_id, series.title)
     # First: another pass that links the same ones waits here, and neither waits for the other further on.
     await db.execute(
@@ -42,13 +44,13 @@ async def link_plays(db: AsyncSession, series: NamedSeries, plays: Collection[in
         .values(emby_item_id=series_id, media_type="tv", removed_at=datetime.now(UTC), **series._asdict())
         .on_conflict_do_nothing()
     )
-    ids = sorted(plays)
-    for start in range(0, len(ids), _CHUNK):
-        await db.execute(
-            update(PlaybackSession)
-            .where(PlaybackSession.id.in_(ids[start:start + _CHUNK]), PlaybackSession.series_id.is_(None))
-            .values(series_id=series_id).execution_options(synchronize_session=False)
-        )
+    await _write(db, plays, PlaybackSession.series_id.is_(None), series_id=series_id)
+    plays_of: dict[int, list[int]] = defaultdict(list)
+    for play, length in (lengths or {}).items():
+        plays_of[length].append(play)
+    ours = and_(PlaybackSession.series_id == series_id, PlaybackSession.runtime_ticks.is_(None))
+    for length, same in plays_of.items():
+        await _write(db, same, ours, runtime_ticks=length)
     await db.execute(
         update(PlaybackCompletion)
         .where(PlaybackCompletion.session_id.in_(select(PlaybackSession.id).where(PlaybackSession.series_id == series_id)))
@@ -57,14 +59,27 @@ async def link_plays(db: AsyncSession, series: NamedSeries, plays: Collection[in
     await _list_again(db, {series.tmdb_id})
 
 
+async def _write(db: AsyncSession, plays: Collection[int], where: ColumnElement[bool], **values: str | int) -> None:
+    ids = sorted(plays)
+    for start in range(0, len(ids), _CHUNK):
+        await db.execute(
+            update(PlaybackSession).where(PlaybackSession.id.in_(ids[start:start + _CHUNK]), where).values(values)
+            .execution_options(synchronize_session=False)
+        )
+
+
 async def unlink_all(db: AsyncSession) -> None:
     """Take back all that was ever linked, and nothing it gave: trophies and series finished have a way back of their own.
     The caller commits."""
     named = is_named(RemovedTitle.emby_item_id)
     await _list_again(db, set(await db.scalars(select(RemovedTitle.tmdb_id).where(named).distinct())))
-    for model in (PlaybackSession, PlaybackCompletion):
+    for model, given in (
+        # The media server says at once the series of an import and how long it lasts: without one, none had the other.
+        (PlaybackSession, {"series_id": None, "runtime_ticks": None}),
+        (PlaybackCompletion, {"series_id": None}),
+    ):
         await db.execute(
-            update(model).where(is_named(model.series_id)).values(series_id=None).execution_options(synchronize_session=False)
+            update(model).where(is_named(model.series_id)).values(given).execution_options(synchronize_session=False)
         )
     await db.execute(delete(RemovedTitle).where(named).execution_options(synchronize_session=False))
     # Or the search would not start again with the next recalculation.

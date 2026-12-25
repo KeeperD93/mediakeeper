@@ -29,6 +29,10 @@ class PlayedEpisode(NamedTuple):
     title: str
     # ``None`` for a special, or without a number.
     place: Place | None
+    # In ticks, what its file lasts at least: what the media server said, or as long as it was played.
+    lasts: int = 0
+    # An import only says how long it was played, not whether that was to its end.
+    without_length: bool = False
 
 
 class Group:

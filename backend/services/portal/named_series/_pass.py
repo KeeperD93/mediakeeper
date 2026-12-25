@@ -9,6 +9,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import NAMED_SERIES_ASKED_KEY, RECALC_AWAITED_KEY
+from constants.playback import TICKS_PER_SECOND
 from core.database import insert_into
 from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackSession
@@ -20,6 +21,7 @@ from services.portal.trophy_rules import (
     EPISODE,
     are_known,
     bears_its_series,
+    length_unknown,
     load_libraries,
 )
 from services.settings import get_setting, set_setting
@@ -32,6 +34,7 @@ from services.tmdb import (
 )
 from services.watchlist_scanner import TmdbSilent, ask_tmdb
 
+from ._lengths import lengths_of
 from ._links import NamedSeries, link_plays
 from ._proof import Group, PlayedEpisode
 from ._recognise import Found, recognise
@@ -78,7 +81,7 @@ async def name_gone_series(db: AsyncSession) -> None:
         silences = 0
         _unanswered.discard(key)
         for one in series:
-            await link_plays(db, _kept(group.name, one, known.values()), one.plays)
+            await link_plays(db, _kept(group.name, one, known.values()), one.plays, lengths_of(group, one))
         await _note(db, key)
         looked_for, found = looked_for + 1, found + bool(series)
     logger.info("[NAMED_SERIES] series gone, looked for by name: %s found out of %s, %s left", found, looked_for, len(names) - looked_for)
@@ -148,6 +151,7 @@ async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[st
             PlaybackSession.id, PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.user_id, PlaybackSession.user_name,
             PlaybackSession.item_id, PlaybackSession.item_name, PlaybackSession.series_id,
             PlaybackSession.season_number, PlaybackSession.episode_number,
+            PlaybackSession.duration_ticks, PlaybackSession.runtime_ticks, PlaybackSession.watched_seconds,
         ).where(_AN_EPISODE, PlaybackSession.series_name.in_(spellings))
     )).all()
     plays = [
@@ -155,6 +159,9 @@ async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[st
             play_id=row.id, witness=(row.user_id or row.user_name, bears_its_series(row) and row.item_id),
             item_id=row.item_id, title=row.item_name,
             place=(row.season_number, row.episode_number) if row.season_number and row.episode_number is not None else None,
+            lasts=max(row.duration_ticks or 0, row.runtime_ticks or 0, row.watched_seconds * TICKS_PER_SECOND),
+            # Played for no time at all, it says nothing of its title.
+            without_length=length_unknown(row) and row.watched_seconds > 0,
         ) for row in rows
     ]
     return Group(spellings[0], plays, {row.id for row in rows if row.series_id is None and row.item_id not in known})

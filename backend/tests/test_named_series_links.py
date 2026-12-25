@@ -33,7 +33,7 @@ async def _watched(db, *plays, **fields) -> list[int]:
     db.add_all(
         PlaybackCompletion(
             session_id=play.id, user_id=play.user_id, user_name=play.user_name, item_id=play.item_id, item_type="Episode", item_name=play.item_name,
-            series_name=play.series_name, series_id=play.series_id, runtime_seconds=2700, watched_seconds=2700, completed_at=play.completed_at,
+            series_name=play.series_name, series_id=play.series_id, runtime_seconds=2700, watched_seconds=2700, completed_at=play.ended_at,
         ) for play in sessions
     )
     await db.commit()
@@ -66,6 +66,15 @@ async def test_only_the_plays_found_that_have_no_series_are_linked(db_session):
     assert (kept.original_language, kept.genre_ids, kept.enriched_at is None) == ("en", [18], False)
 
 
+async def test_a_length_only_goes_to_the_plays_linked_that_miss_it(db_session):
+    """The media server can have said the series, or the length, while TMDB was asked."""
+    plays = await _watched(db_session, *watch("alice", SEA[:3]))
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.id == plays[1]).values(series_id="700"))
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.id == plays[2]).values(runtime_ticks=42))
+    await link_plays(db_session, _found(), plays, dict.fromkeys(plays, 60))
+    assert list(await db_session.scalars(select(PlaybackSession.runtime_ticks).order_by(PlaybackSession.id))) == [60, None, 42]
+
+
 async def test_more_plays_than_one_query_names(db_session, monkeypatch):
     monkeypatch.setattr("services.portal.named_series._links._CHUNK", 3)
     await link_plays(db_session, _found(), await _watched(db_session, *watch("alice", SEA)))
@@ -89,12 +98,12 @@ async def test_the_list_made_without_these_plays_is_asked_for_again(db_session, 
 
 async def test_all_of_it_can_be_undone(db_session):
     """Neither what the media server said of a series, nor what was kept of one that left, was ever ours."""
-    await _watched(db_session, *watch("bob", WOOD[:5], name="Left Later"), series_id="900")
+    await _watched(db_session, *watch("bob", WOOD[:5], name="Left Later", item_id="900"), series_id="900", runtime_ticks=42)
     db_session.add(RemovedTitle(emby_item_id="900", tmdb_id=9, media_type="tv", title="Left Later", production_year=1999))
     plays = await _watched(db_session, *watch("alice", SEA))
     replaced = await _watched(db_session, *watch("bob", WOOD[5:], name="Left Later", first=6))
     before = await _everything(db_session)
-    await link_plays(db_session, _found(), plays)
+    await link_plays(db_session, _found(), plays, dict.fromkeys(plays, 60))
     await link_plays(db_session, _found(9, "Left Later"), replaced)
     assert None not in await _series_ids(db_session)
     await unlink_all(db_session)

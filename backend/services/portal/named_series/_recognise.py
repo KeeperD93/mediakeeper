@@ -23,6 +23,8 @@ class Found(NamedTuple):
     details: dict
     # Those that had no series.
     plays: Collection[int]
+    # How long each episode lasts, as TMDB says it.
+    minutes: dict[Place, int]
 
 
 async def recognise(ask: Ask, group: Group, languages: Sequence[str], known: Collection[int] = ()) -> list[Found]:
@@ -48,14 +50,17 @@ async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, d
 
 
 async def _proved_among(ask: Ask, group: Group, languages: Sequence[str], series: dict[int, dict]) -> list[Found]:
-    candidates = {number: await _read(ask, number, group, languages) for number in series}
+    candidates, minutes = {}, {}
+    for number in series:
+        candidates[number], minutes[number] = await _read(ask, number, group, languages)
     return [
-        Found(number, series[number], theirs) for number, plays in plays_of(candidates).items() if (theirs := plays & group.without_series)
+        Found(number, series[number], theirs, minutes[number])
+        for number, plays in plays_of(candidates).items() if (theirs := plays & group.without_series)
     ]
 
 
-async def _read(ask: Ask, tmdb_id: int, group: Group, languages: Sequence[str]) -> Candidate:
-    """Every season played, and in another language those where a title remains to be known."""
+async def _read(ask: Ask, tmdb_id: int, group: Group, languages: Sequence[str]) -> tuple[Candidate, dict[Place, int]]:
+    """Every season played, and in another language those where a title remains to be known. Then how long each episode lasts."""
     listings: list[Listing] = []
     seasons = group.seasons
     candidate = Candidate(group, [])
@@ -67,4 +72,4 @@ async def _read(ask: Ask, tmdb_id: int, group: Group, languages: Sequence[str]) 
         listings.append(listing)
         candidate = Candidate(group, [{place: episode.get("name") for place, episode in known.items()} for known in listings])
         seasons = [season for season in seasons if candidate.is_unsure_of(season)]
-    return candidate
+    return candidate, {place: episode.get("runtime") or 0 for listing in listings for place, episode in listing.items()}

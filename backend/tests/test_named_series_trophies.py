@@ -50,12 +50,11 @@ ALL_OF_IT = _nothing_but(series_completed=1, season_binge=1, original_languages=
 
 @pytest.mark.parametrize("name", STORIES)
 async def test_nobody_finished_a_series_that_is_another_or_that_goes_on(db_session, tmdb_of_series, name):
-    """Alice never did. What was linked to her tells the language and the year of a series she did watch, unless an import
-    does not say how long it lasts."""
+    """Alice never did. What was linked to her tells the language and the year of a series she did watch."""
     story = STORIES[name]()
     tmdb_of_series.series = story.tmdb.series
     await set_setting(db_session, LIBRARY_LANGUAGES_SETTING, json.dumps({"shows": story.language}))
-    seen = int("alice" in story.linked and not story.watched[0].imported)
+    seen = int("alice" in story.linked)
     assert (await _counted(db_session, story.watched))["alice"] == _nothing_but(original_languages=seen, decades_watched=seen)
 
 

@@ -5,6 +5,7 @@ The name is only where to look: the titles of the episodes played decide, and in
   - ``_said``       what the title of an episode says
   - ``_proof``      whether the plays of a name are those of a series of TMDB, and which of them
   - ``_recognise``  the series of TMDB that bear the name
+  - ``_lengths``    how long its episodes last, for the plays of an import
   - ``_links``      its plays linked to its number, and how to undo it all
   - ``_pass``       all of them, one after the other, while a full recalculation is awaited
 """
