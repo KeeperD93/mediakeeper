@@ -7,7 +7,7 @@ won, the window waits for its winner to look at the portal. The bell sets it as 
 One choice of the member rules both: turned off, nothing shows, not even what waited, and
 turned back on, it brings nothing back.
 """
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED
@@ -22,6 +22,13 @@ def _due(user_id: int) -> tuple:
         UserAchievement.unlocked.is_(True),
         UserAchievement.window_due.is_(True),
     )
+
+
+def _in_order(*conditions) -> ColumnElement[bool]:
+    """These rows, locked in the order the check takes its marks one by one (``notify_unlocks``):
+    whoever wants the same ones waits, instead of deadlocking."""
+    rows = select(UserAchievement.id).where(*conditions).order_by(UserAchievement.id)
+    return UserAchievement.id.in_(rows.with_for_update())
 
 
 async def _is_on(db: AsyncSession, user_id: int) -> bool:
@@ -56,7 +63,7 @@ async def mark_shown(db: AsyncSession, user_id: int, trophies: list[str]) -> lis
         return []
     shown = await db.scalars(
         update(UserAchievement)
-        .where(*_due(user_id), UserAchievement.achievement_id.in_(trophies))
+        .where(_in_order(*_due(user_id), UserAchievement.achievement_id.in_(trophies)))
         .values(window_due=False)
         .returning(UserAchievement.achievement_id)
         .execution_options(synchronize_session=False)
@@ -72,11 +79,11 @@ async def forget_if_turned_on(db: AsyncSession, user_id: int, choices: dict[str,
     if choices.get(NOTIF_ACHIEVEMENT_UNLOCKED) and not await _is_on(db, user_id):
         await db.execute(
             update(UserAchievement)
-            .where(
+            .where(_in_order(
                 UserAchievement.user_id == user_id,
                 UserAchievement.unlocked.is_(True),
                 or_(UserAchievement.window_due.is_(True), UserAchievement.notified.is_(False)),
-            )
+            ))
             .values(notified=True, window_due=False)
             .execution_options(synchronize_session=False)
         )

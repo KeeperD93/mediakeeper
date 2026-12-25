@@ -67,8 +67,9 @@ async def notify_unlocks(
     instance keeps it on the bell.
     """
     told = 0
-    # In one order for everybody: two checks after the same marks queue up, never deadlock.
-    for achievement_id, row in sorted(ua_map.items()):
+    # In one order for everybody, ``unlock_window`` included: whoever wants the same rows queues
+    # up, never deadlocks. By number: names sort differently from one database to another.
+    for row in sorted(ua_map.values(), key=lambda ua: ua.id):
         if not row.unlocked or row.notified or not await _take_mark(db, row):
             continue
         with unattended_work():
@@ -76,7 +77,7 @@ async def notify_unlocks(
                 db,
                 user_id,
                 NOTIF_ACHIEVEMENT_UNLOCKED,
-                {"name_key": names[achievement_id]},
+                {"name_key": names[row.achievement_id]},
             )
         # One choice for both: whoever wants no news of trophies gets no window either.
         row.window_due = on_the_bell is not None
