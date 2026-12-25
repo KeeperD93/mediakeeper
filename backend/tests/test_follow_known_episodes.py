@@ -1,6 +1,12 @@
 """What a series already holds the day somebody follows it is no news to them."""
-import pytest
+from datetime import timedelta
 
+import pytest
+from sqlalchemy import update
+
+from models.library_title import LibraryTitle
+from models.playback_stats import LibraryCache
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.follows._episodes import (
     account_for,
     episodes_held,
@@ -8,6 +14,8 @@ from services.portal.follows._episodes import (
     unpacked,
 )
 from tests._follows_helpers import (
+    HOUR,
+    READ_AT,
     SHOW,
     episodes_land,
     in_library,
@@ -41,6 +49,42 @@ async def test_episodes_there_but_not_listed_yet_are_left_unknown(db_session):
     """The index sees a series within minutes, its episodes are listed within the hour."""
     await library_read(db_session)
     await in_library(db_session, SHOW, "tv")
+
+    assert await _followed(db_session) is None
+
+
+async def _there_since(db, long: timedelta) -> None:
+    """The index has shown the series for that long when its library is read in full."""
+    await library_read(db)
+    await in_library(db, SHOW, "tv")
+    await db.execute(update(LibraryCache).values(listed_at=READ_AT))
+    await db.execute(update(EmbyTmdbIndex).values(updated_at=READ_AT - long))
+    await db.commit()
+
+
+@pytest.mark.parametrize(("long", "known"), [(timedelta(minutes=5), None), (HOUR, {}), (timedelta(days=9), {})])
+async def test_a_series_whose_library_was_read_since_without_an_episode_holds_none(db_session, long, known):
+    """Its folder was made in advance, or its episodes were deleted: the next ones will be news."""
+    await _there_since(db_session, long)
+
+    assert await _followed(db_session) == known
+
+
+@pytest.mark.parametrize(("collection_type", "known"), [("movies", {}), ("tvshows", None), (None, None)])
+async def test_a_library_never_read_in_full_can_hold_its_episodes(db_session, collection_type, known):
+    """Unless it is one of films."""
+    await _there_since(db_session, HOUR)
+    db_session.add(LibraryCache(lib_id="other", name="Other", collection_type=collection_type))
+    await db_session.commit()
+
+    assert await _followed(db_session) == known
+
+
+async def test_episodes_listed_before_they_can_be_told_apart_are_left_unknown(db_session):
+    """The media server names their series in another way than the index does, for now."""
+    await _there_since(db_session, HOUR)
+    await episodes_land(db_session, None, 1, 1, 2)
+    await db_session.execute(update(LibraryTitle).values(series_id=f"tv-{SHOW}"))
 
     assert await _followed(db_session) is None
 

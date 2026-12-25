@@ -1,23 +1,28 @@
 """Which episodes of the followed series the library holds, and those already accounted for."""
 from collections import defaultdict
 from collections.abc import Collection
+from datetime import timedelta
 from typing import Final
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.libraries import SERIES_COLLECTION_TYPES
 from constants.tmdb_media import TMDB_MEDIA_TV
 from core.database import insert_into
+from core.datetimes import assume_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.follow import FollowedSeries
-from services.portal.emby_index import is_available_on_emby
 
 # The season, then the episode.
 type Episode = tuple[int, int]
 
 # More in one file than any holds: a year in its name, read as its last episode.
 _MOST_IN_A_FILE: Final[int] = 30
+# How long the episodes of a series can come after it, while the media server reads its folder.
+_TO_READ_ITS_FOLDER: Final[timedelta] = timedelta(minutes=30)
 
 
 def packed(episodes: Collection[Episode]) -> dict[str, list[int]]:
@@ -53,11 +58,25 @@ async def episodes_held(db: AsyncSession, series: Collection[int]) -> dict[int, 
 
 
 async def _never_listed(db: AsyncSession, tmdb_id: int) -> bool:
-    """Whether the library can hold episodes of the series nobody has listed yet: it came minutes
-    ago, or no library was ever read."""
-    if await is_available_on_emby(db, tmdb_id, TMDB_MEDIA_TV):
+    """Whether the library can hold episodes of the series that ``episodes_held`` does not know of:
+    it came as the last reading began, or later, or they cannot be told apart yet. A series read
+    since without any has none: its folder was made in advance, or they were watched, then deleted."""
+    index = (await db.execute(
+        select(EmbyTmdbIndex.emby_item_id, EmbyTmdbIndex.updated_at)
+        .where(EmbyTmdbIndex.tmdb_id == tmdb_id, EmbyTmdbIndex.media_type == TMDB_MEDIA_TV)
+    )).all()
+    if not index:
+        return await db.scalar(select(func.max(LibraryCache.updated_at))) is None
+    if await db.scalar(
+        select(LibraryTitle.id).where(LibraryTitle.series_id.in_([row.emby_item_id for row in index])).limit(1)
+    ):
         return True
-    return await db.scalar(select(func.max(LibraryCache.updated_at))) is None
+    libraries = await db.execute(select(LibraryCache.collection_type, LibraryCache.listed_at))
+    readings = [assume_utc(library.listed_at) for library in libraries if library.collection_type in SERIES_COLLECTION_TYPES]
+    came = [day for row in index if (day := assume_utc(row.updated_at))]
+    return not readings or any(
+        reading is None or any(day > reading - _TO_READ_ITS_FOLDER for day in came) for reading in readings
+    )
 
 
 async def first_look(db: AsyncSession, tmdb_id: int) -> dict[str, list[int]] | None:

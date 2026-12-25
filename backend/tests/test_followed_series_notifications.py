@@ -350,6 +350,24 @@ async def test_what_the_media_server_holds_reaches_the_bell(db_session, make_use
     assert await told(db_session, bob) == [_news(2)]
 
 
+async def test_the_season_that_lands_in_an_empty_series_is_told(db_session, make_user):
+    """The media server shows the series for days, without an episode, before the first ones land."""
+    bob = (await make_user("bob", role="viewer")).id
+    server = MediaServer(series=[episode(1, series="s2")])
+    due = await read(db_session, server)
+    db_session.add(EmbyTmdbIndex(
+        emby_item_id="s1", tmdb_id=SHOW, media_type="tv", title="Test Series s1", updated_at=due - timedelta(days=9),
+    ))
+    await account_for(db_session, SHOW)
+    await follows(db_session, bob, since=due - timedelta(minutes=30))
+
+    server.titles["series"] += [episode(1), episode(2)]
+    await read(db_session, server, due)
+
+    assert await announce_new_episodes(db_session) == 1
+    assert await told(db_session, bob) == [_news(2)]
+
+
 async def test_the_scheduled_task_tells_of_the_episodes_too(db_session, alice):
     await episodes_land(db_session, SHOW, 1, 1)
 
