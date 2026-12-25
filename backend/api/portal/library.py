@@ -14,6 +14,7 @@ from api.portal.deps import get_current_profile
 from services.portal import available as avail_svc
 from services.portal.achievements import safe_check_all_achievements_in_new_session
 from services.portal.available_localize import localize_emby_items
+from services.portal.surprise import get_surprise_pool
 from services.tmdb import get_media_detail
 
 router = APIRouter(prefix="/library", tags=["portal-available"])
@@ -70,7 +71,7 @@ async def by_genre(
 @router.get("/surprise")
 async def surprise_pool(
     background_tasks: BackgroundTasks,
-    kind: str = Query(..., pattern="^(movie|tv|manga|documentary)$"),
+    kind: str = Query(..., pattern="^(movie|animation|tv|manga|documentary)$"),
     limit: int = Query(50, ge=10, le=100),
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
@@ -89,7 +90,7 @@ async def surprise_pool(
     # the async session → greenlet_spawn.
     viewer_id = user.id
 
-    items = await avail_svc.get_surprise_pool(db, kind, limit)
+    items = await get_surprise_pool(db, kind, limit)
 
     # Trace each surprise click in the user ledger so the lucky_*
     # family can count usage. xp=0 — the reward is the achievement

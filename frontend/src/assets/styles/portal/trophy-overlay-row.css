@@ -203,6 +203,18 @@
   /* stylelint-disable-next-line declaration-property-value-keyword-no-deprecated -- non-standard but widely supported; behaviour differs from overflow-wrap: break-word on CJK */
   word-break: break-word;
 }
+.ta-row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  overflow-wrap: inherit;
+  cursor: inherit;
+  user-select: none;
+}
 .ta-row--locked .ta-row-name {
   color: rgb(255, 255, 255, 0.5);
 }

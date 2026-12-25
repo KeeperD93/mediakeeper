@@ -84,6 +84,8 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Language trophies — they count the language you listen to and the subtitles you turn on.
 - Home — the banner stays on its title for the whole trailer.
+- Surprise button — documentaries and animated titles sorted right, in every language; an "Animated movie" tab.
+- Surprise button — every card fits the screen, and the draw always comes from the open tab.
 - My lists — the "Public" tab shows the lists made public.
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Title page and calendar — the release date is no longer shown a day early in America.
@@ -99,6 +101,7 @@ This section intentionally has no date so it is not shown to users.
 - Settings — checkboxes keep their full size on a phone.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
+- Notifications — a requested title, also in a list or a favorite genre, is told only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
 - Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
@@ -190,6 +193,7 @@ This section intentionally has no date so it is not shown to users.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Trophies and calendar — their window works from the keyboard, and Escape closes it.
 - All trophies — the categories are in your language, "Curator" and "Librarian" have their icon.
+- All trophies — categories, trophies and pins reachable by keyboard and screen readers.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
 - Server restart — an open page reloads, and you stay signed in.

@@ -116,6 +116,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Suivi — les dates de sortie ne sont plus affichées un jour trop tôt en Amérique.
 - Suivi — la recherche d'un titre répond dans votre langue.
+- Tableau de bord — le fil d'activité nomme les titres, quelle que soit la langue d'Emby.
+- Recherches, exclusions et tris — une majuscule accentuée, grecque ou cyrillique ne gêne plus.
+- Utilisateurs — filtrer par une étiquette accentuée trouve ses membres.
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.

@@ -9,6 +9,8 @@ from typing import Final
 __all__ = [
     "TMDB_GENRE_ACTION",
     "TMDB_GENRE_ADVENTURE",
+    "TMDB_GENRE_ANIMATION",
+    "TMDB_GENRE_DOCUMENTARY",
     "TMDB_GENRE_FAMILY",
     "TMDB_GENRE_HORROR",
     "TMDB_GENRE_ROMANCE",
@@ -29,8 +31,10 @@ TMDB_MEDIA_TV: Final[str] = "tv"
 TMDB_MEDIA_TYPES: Final[frozenset[str]] = frozenset({TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV})
 
 TMDB_GENRE_ADVENTURE: Final[int] = 12
+TMDB_GENRE_ANIMATION: Final[int] = 16
 TMDB_GENRE_HORROR: Final[int] = 27
 TMDB_GENRE_ACTION: Final[int] = 28
+TMDB_GENRE_DOCUMENTARY: Final[int] = 99
 TMDB_GENRE_ROMANCE: Final[int] = 10749
 TMDB_GENRE_FAMILY: Final[int] = 10751
 

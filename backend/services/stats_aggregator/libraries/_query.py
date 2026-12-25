@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import TICKS_PER_SECOND
+from core.any_alphabet import alphabetical
 from models.playback_stats import LibraryCache, PlaybackSession
 
 from .._helpers import _apply_filters, _get_library_name_map, _normalize_library_name
@@ -16,7 +17,7 @@ async def get_libraries_stats(db: AsyncSession):
     Nothing is known of any yet: they are read first.
     """
     # One whose figures never came is left out: it would be shown empty.
-    known = select(LibraryCache).where(LibraryCache.updated_at.is_not(None)).order_by(LibraryCache.name)
+    known = select(LibraryCache).where(LibraryCache.updated_at.is_not(None)).order_by(alphabetical(LibraryCache.name))
     libs = (await db.scalars(known)).all()
     if not libs:
         await refresh_library_cache(db)
