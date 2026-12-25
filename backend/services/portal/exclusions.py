@@ -11,7 +11,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
-from core.any_alphabet import holds
+from core.any_alphabet import holds, lowered
 from models.playback_stats import PlaybackSession
 from services.settings import get_setting
 
@@ -43,7 +43,7 @@ def is_excluded(name: str | None, entries: list[dict]) -> bool:
         if not value:
             continue
         mode = exc.get("mode", "exact")
-        if (mode == "exact" and name == value) or (mode == "contains" and value.lower() in name.lower()):
+        if (mode == "exact" and name == value) or (mode == "contains" and lowered(value) in lowered(name)):
             return True
     return False
 

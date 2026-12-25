@@ -20,7 +20,7 @@ from services.stats_aggregator.exclusions import add_exclusion
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
 
-TITLES = ["Zebra", "Élite", "alpha", "Über Test", "Тестовый фильм", "Δοκιμή", "100% Test_Movie"]
+TITLES = ["Zebra", "Élite", "alpha", "Über Test", "Тестовый фильм", "Δοκιμή", "ΟΔΥΣΣΕΙΑ", "100% Test_Movie"]
 NOW = datetime(2026, 6, 1, 20, tzinfo=UTC)
 
 
@@ -38,7 +38,8 @@ async def _found(db, condition):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("typed", "expected"), [
     ("élite", "Élite"), ("ÉLI", "Élite"), ("über", "Über Test"), ("ТЕСТ", "Тестовый фильм"), ("тест", "Тестовый фильм"),
-    ("δοκι", "Δοκιμή"), ("ALPHA", "alpha"),
+    # A sigma is another letter at the end of a word, whatever the word goes on to be.
+    ("δοκι", "Δοκιμή"), ("ΟΔΥΣ", "ΟΔΥΣΣΕΙΑ"), ("οδυς", "ΟΔΥΣΣΕΙΑ"), ("ALPHA", "alpha"),
 ])
 async def test_a_search_ignores_case_in_every_alphabet(db_session, typed, expected):
     await _titles(db_session)
@@ -101,12 +102,14 @@ async def test_the_activity_is_searched_and_sorted(db_session):
 async def test_an_exclusion_excludes_the_same_titles_in_the_database_and_out_of_it(db_session):
     await _titles(db_session)
     await set_setting(db_session, "stats.exclusions", "[]")
-    entries = [{"mode": "contains", "value": "élite"}, {"mode": "contains", "value": "ТЕСТ"}]
+    entries = [{"mode": "contains", "value": value} for value in ("élite", "ТЕСТ", "ΟΔΥΣ")]
     for entry in entries:
         await add_exclusion(db_session, **entry)
 
     kept = set((await db_session.scalars(select(EmbyTmdbIndex.title).where(*title_filters(EmbyTmdbIndex.title, entries)))).all())
-    assert kept == {title for title in TITLES if not is_excluded(title, entries)} == {*TITLES} - {"Élite", "Тестовый фильм"}
+    assert kept == {title for title in TITLES if not is_excluded(title, entries)} == {*TITLES} - {
+        "Élite", "Тестовый фильм", "ΟΔΥΣΣΕΙΑ",
+    }
 
 
 @needs_postgres
@@ -141,5 +144,6 @@ async def test_the_tag_of_a_deleted_account_is_still_found_among_them(db_session
     profile.tags, profile.deleted_at = ["Élèves"], NOW
     await db_session.commit()
 
-    assert (await list_admin_users(db_session, tag="Élèves", include_deleted=True))["total"] == 1
-    assert (await list_admin_users(db_session, tag="Élèves"))["total"] == 0
+    for tag in ("Élèves", "élèves"):
+        assert (await list_admin_users(db_session, tag=tag, include_deleted=True))["total"] == 1
+        assert (await list_admin_users(db_session, tag=tag))["total"] == 0

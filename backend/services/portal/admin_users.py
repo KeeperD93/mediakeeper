@@ -112,10 +112,10 @@ def _apply_filters(
     return base_query
 
 
-async def _as_written(db: AsyncSession, tag: str) -> set[str]:
+async def _as_written(db: AsyncSession, tag: str, include_deleted: bool) -> set[str]:
     """``tag`` as it was typed, and as the members bear it in another case."""
     tag = tag.strip()
-    return {tag, *(one for one in (await list_distinct_tags(db))["tags"] if one.casefold() == tag.casefold())}
+    return {tag, *(one for one in (await list_distinct_tags(db, include_deleted=include_deleted))["tags"] if one.casefold() == tag.casefold())}
 
 
 async def list_admin_users(
@@ -146,7 +146,7 @@ async def list_admin_users(
     # filter so admins can power-search from a single input.
     if search and search.startswith("#") and len(search) > 1:
         tag, search = tag or search[1:], None
-    tags = await _as_written(db, tag) if tag else None
+    tags = await _as_written(db, tag, include_deleted) if tag else None
     base = (
         select(UserProfile, User)
         .join(User, User.id == UserProfile.user_id)

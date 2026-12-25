@@ -37,12 +37,12 @@ class Title(NamedTuple):
 
     @property
     def shown(self) -> str:
-        """As the sessions being played are: the series and the number of its episode."""
+        """The series, the number of its episode and its name."""
         if not self.series:
             return self.name
         if self.season is None or self.episode is None:
             return f"{self.series} - {self.name}"
-        return f"{self.series} S{self.season:02d}E{self.episode:02d}"
+        return f"{self.series} S{self.season:02d}E{self.episode:02d} - {self.name}"
 
 
 def reset_titles() -> None:
