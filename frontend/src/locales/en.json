@@ -1963,7 +1963,7 @@
     "cleanup_available_requests": "Archives available requests after the configured delay; they still count in statistics.",
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
     "gdpr_purge": "Permanently removes user accounts marked for GDPR purge.",
-    "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
+    "progress_notifications": "Checks hourly what progression has to announce: an XP boost that starts, the month's ranking, a run of days at stake, the year in review.",
     "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library, or an episode of a series they follow.",
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
     "notification_summary": "Sends their daily summary to the members who picked one, each at their own hour, and the grouped notifications a restart left waiting.",
