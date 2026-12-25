@@ -148,6 +148,7 @@ utilisateurs.
 - Demandes — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Événements — le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
+- Listes et événements publics — ceux d'un compte fermé ne se voient plus, sauf par qui y participe.
 - Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.

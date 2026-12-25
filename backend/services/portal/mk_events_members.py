@@ -20,6 +20,7 @@ from services.portal.mk_events_utils import (
     _has_conflict,
     _user_label,
     is_event_terminated,
+    is_for_everybody,
     is_invitable,
 )
 
@@ -230,7 +231,7 @@ async def respond(
     # SAVEPOINT keeps the outer session usable when a concurrent peer
     # wins the race on ``uq_mk_event_invitation``.
     if inv is None:
-        if event.kind != "public":
+        if not await is_for_everybody(db, event_id):
             return {"error": "not_invited"}
         try:
             async with db.begin_nested():
