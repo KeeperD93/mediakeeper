@@ -2,13 +2,15 @@
 import logging
 from collections.abc import Mapping
 from datetime import datetime
+from math import inf
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
-from services.settings import get_active_media_source
+from services.settings import get_active_media_source, get_setting
 from services.tmdb import _get_tmdb_key
 
 from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
@@ -110,6 +112,17 @@ async def _fetch_items(
     if recent_limit is None and not (whole := whole and len(items) >= announced):
         logger.warning("[EMBY_INDEX] %s of %s %s listed, none is told gone", len(items), announced, item_type)
     return list(items.values()), whole
+
+
+async def ask_about_all_watched(db: AsyncSession) -> None:
+    """Ask TMDB about every title somebody watched, then about every series that left, while a full recalculation is
+    awaited: it reads them all, and none waits for a library nobody has watched.
+
+    It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
+    runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
+    if await get_setting(db, RECALC_AWAITED_KEY) and (tmdb_key := await _get_tmdb_key(db)):
+        await enrich_index(db, tmdb_key, all_watched=True)
+        await outline_gone_series(db, inf)
 
 
 async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = None) -> dict:

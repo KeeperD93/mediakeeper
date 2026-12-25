@@ -15,7 +15,7 @@ from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
 REVISION = "108_members_answer_polls"
-PREVIOUS = "106_a_finished_series_stays_finished"
+PREVIOUS = "107_the_past_waits_to_be_recalculated"
 TABLES = ("polls", "poll_answers")
 POLL = {
     "id": 1, "question": "Test ?", "options": ["A", "B"], "free_text": False, "multiple": False, "anonymous": True,

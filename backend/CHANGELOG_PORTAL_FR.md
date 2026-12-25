@@ -86,6 +86,7 @@ utilisateurs.
 
 ### Fixed
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
+- Trophées de genres — les films d'un historique importé comptent aussi, et un genre nommé en deux langues n'en fait qu'un.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Bouton Surprise — documentaires et dessins animés bien rangés, dans toutes les langues ; onglet « Film d'animation ».
 - Bouton Surprise — toutes les cartes tiennent sur l'écran, et le tirage vient toujours de l'onglet ouvert.
@@ -227,6 +228,9 @@ utilisateurs.
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 - Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
 - Chat — le message que tu as signalé est supprimé par un administrateur : la cloche te le dit toujours.
+- Profil privé — ton pseudo ne s'affiche plus sur les titres que tu demandes, sauf pour un administrateur.
+- Titres demandés — demandes anonymes : « Demandé le… », plus de vide à la place du nom.
+- Trophées de fête — les années où tu les as gagnés s'affichent dans la fenêtre des trophées.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

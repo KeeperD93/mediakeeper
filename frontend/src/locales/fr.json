@@ -3061,6 +3061,7 @@
       },
       "tooltipRequestedBy": "Demandé par {user} le {date}",
       "tooltipRequestedByYou": "Demandé par vous le {date}",
+      "tooltipRequestedOn": "Demandé le {date}",
       "tooltipApprovedOn": "Approuvé le {date}",
       "tooltipRejectedOn": "Rejeté le {date}",
       "tooltipWatchedOn": "Vu le {date}",
@@ -3606,7 +3607,7 @@
         "publicHint": "Les autres membres peuvent ouvrir votre profil, et vous apparaissez dans le classement.",
         "recommended": "Par défaut",
         "private": "Privé",
-        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement privé.",
+        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement privé. Seuls les administrateurs voient votre pseudo sur les titres que vous demandez.",
         "privateXp": "Vos points d’expérience continuent de compter : si vous repassez en public, vous retrouvez votre place dans le classement.",
         "privateChat": "Votre pseudo reste visible là où vous écrivez, par exemple dans le chat."
       },
@@ -4437,7 +4438,7 @@
       "secretNightOwl": "Oiseau de Nuit",
       "secretNightOwl_desc": "Voir en entier 50 films ou épisodes lancés entre minuit et 5h du matin",
       "secretChristmas": "Esprit de Noël",
-      "secretChristmas_desc": "Voir un film de Noël en entier au mois de décembre",
+      "secretChristmas_desc": "Voir un film de Noël en entier le 25 décembre",
       "secretHalloween": "Trick or Treat",
       "secretHalloween_desc": "Voir un film d'horreur en entier le 31 octobre",
       "secretValentine": "Valentine",
@@ -4705,6 +4706,7 @@
       },
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
+      "trophyYears": "Années où il a été gagné",
       "pinnedBadges": "Trophées épinglés",
       "places": "places",
       "defaultUserName": "Utilisateur",
@@ -4834,7 +4836,7 @@
         "public": "Public",
         "publicHint": "Visible dans le classement et consultable par les autres utilisateurs.",
         "private": "Privé",
-        "privateHint": "Invisible du classement, profil non consultable, et non invitable aux événements privés.",
+        "privateHint": "Invisible du classement, profil non consultable, non invitable aux événements privés. Seuls les administrateurs voient votre pseudo sur les titres que vous demandez.",
         "publicLocked": "Visibilité forcée par un administrateur."
       },
       "account": {

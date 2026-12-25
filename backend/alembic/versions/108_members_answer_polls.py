@@ -7,14 +7,14 @@ member counts once and is paid once, with their answer when the poll is not anon
 Additions only. A downgrade drops the polls with their answers; the XP they paid stays.
 
 Revision ID: 108_members_answer_polls
-Revises: 106_a_finished_series_stays_finished
+Revises: 107_the_past_waits_to_be_recalculated
 Create Date: 2026-12-25
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "108_members_answer_polls"
-down_revision = "106_a_finished_series_stays_finished"
+down_revision = "107_the_past_waits_to_be_recalculated"
 branch_labels = None
 depends_on = None
 

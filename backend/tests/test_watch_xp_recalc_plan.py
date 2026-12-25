@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select, update
 
+from constants.full_recalc import XP_HISTORY_START_KEY
 from constants.watch_xp_recalc import (
     LOST_NO_END,
     LOST_NO_STATS,
@@ -23,7 +24,12 @@ from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.gdpr_erased import _identity_keys
-from services.portal.xp import level_from_xp
+from services.portal.watch_xp_recalc import build_context
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    achievement_xp_reference,
+    level_from_xp,
+)
 from services.settings import set_setting
 from services.stats_aggregator.users_admin import delete_user_stats, merge_user_stats
 from services.stats_collector.collect import pay_watch_xp
@@ -116,6 +122,40 @@ async def test_titles_watched_before_the_ledger_began_are_left_out(db_session):
 
     assert references(found.targets) == [f"MOVIE-2:c{late}"]
     assert found.skipped == {SKIP_BEFORE_LEDGER: 1}
+
+
+async def _with_a_trophy_older_than_the_ledger(db) -> int:
+    """A film watched before the ledger began, and a trophy given since at its real date, older still."""
+    alice = await account(db)
+    await _ledger_begins(db, alice)
+    await watched(db, at=T - 48 * HOUR)
+    await watched(db, item="MOVIE-2", at=T)
+    await give(db, alice, ACHIEVEMENT_XP_ACTION, achievement_xp_reference("movie_buff_1"), 20, T - 72 * HOUR)
+    return alice
+
+
+async def test_a_trophy_given_its_real_date_pays_no_older_title_at_the_next_run(db_session):
+    alice = await _with_a_trophy_older_than_the_ledger(db_session)
+    first = await plan(db_session)
+    assert len(player(first, alice).inserted) == 1
+    await apply(db_session, first)
+
+    second = await plan(db_session)
+
+    assert not any(p.changed for p in second.players)
+    assert second.skipped == {SKIP_BEFORE_LEDGER: 1}
+
+
+async def test_the_start_noted_once_wins_over_what_the_ledger_holds(db_session):
+    """Whatever row comes later with an older date."""
+    alice = await _with_a_trophy_older_than_the_ledger(db_session)
+    await set_setting(db_session, XP_HISTORY_START_KEY, (T - 24 * HOUR).isoformat())
+    await give(db_session, alice, "request_created", "movie:1", 5, T - 96 * HOUR)
+
+    found = await plan(db_session)
+
+    assert found.skipped == {SKIP_BEFORE_LEDGER: 1}
+    assert (await build_context(db_session)).ledger_start == T - 24 * HOUR
 
 
 async def test_a_title_watched_again_pays_once_per_24_hours(db_session):

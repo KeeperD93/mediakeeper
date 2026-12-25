@@ -179,15 +179,16 @@ def test_easter_sunday_matches_the_calendar(year, expected):
 @pytest.mark.parametrize(
     ("moment", "item_name", "in_utc", "in_paris"),
     [
-        (_at(2026, 11, 30, 23, 59), "A Test Christmas", 0, 1),  # 00:59 on December 1
-        (_at(2026, 12, 31, 22, 59), "Un Noël de test", 1, 1),  # 23:59 on December 31
-        (_at(2026, 12, 31, 23, 0), "Test Xmas", 1, 0),  # 00:00 on January 1
-        (_at(2026, 12, 15, 12, 0), "Santa Test", 1, 1),
-        (_at(2026, 12, 15, 12, 0), "Réveillon de test", 1, 1),
-        (_at(2026, 12, 15, 12, 0), "NOEL EN MAJUSCULES", 1, 1),
-        (_at(2026, 12, 15, 12, 0), "Test Movie", 0, 0),
-        (_at(2026, 12, 15, 12, 0), "Santaverde Test", 0, 0),  # a word that merely starts alike
-        (_at(2026, 7, 15, 12, 0), "A Test Christmas", 0, 0),  # right title, wrong month
+        (_at(2026, 12, 24, 23, 0), "A Test Christmas", 0, 1),  # 00:00 on December 25
+        (_at(2026, 12, 25, 22, 59), "Un Noël de test", 1, 1),  # 23:59 on December 25
+        (_at(2026, 12, 25, 23, 0), "Test Xmas", 1, 0),  # 00:00 on December 26
+        (_at(2026, 12, 25, 12, 0), "Santa Test", 1, 1),
+        (_at(2026, 12, 25, 12, 0), "Réveillon de test", 1, 1),
+        (_at(2026, 12, 25, 12, 0), "NOEL EN MAJUSCULES", 1, 1),
+        (_at(2026, 12, 25, 12, 0), "Test Movie", 0, 0),
+        (_at(2026, 12, 25, 12, 0), "Santaverde Test", 0, 0),  # a word that merely starts alike
+        (_at(2026, 12, 24, 20, 0), "A Test Christmas", 0, 0),  # the evening before
+        (_at(2026, 7, 25, 12, 0), "A Test Christmas", 0, 0),  # right title and day, wrong month
     ],
 )
 def test_christmas_reads_the_title(moment, item_name, in_utc, in_paris):
@@ -196,7 +197,7 @@ def test_christmas_reads_the_title(moment, item_name, in_utc, in_paris):
 
 
 def test_christmas_counts_movies_only():
-    moment = _at(2026, 12, 15, 12, 0)
+    moment = _at(2026, 12, 25, 12, 0)
     assert _values("secret_christmas", [a_play(moment, item_name="A Test Christmas")]) == (1, 1)
     for item_type in ("Episode", "Video"):
         row = a_play(moment, item_name="A Test Christmas", item_type=item_type)

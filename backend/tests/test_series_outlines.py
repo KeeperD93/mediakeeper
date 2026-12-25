@@ -1,5 +1,7 @@
 """The series that left the libraries: TMDB is asked for their episodes, and a member who saw them all finished it."""
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from itertools import zip_longest
 from types import SimpleNamespace
 
 import pytest
@@ -32,8 +34,10 @@ def _series(*counts: int, status: str = "Ended", specials: int = 2) -> dict:
     ]}
 
 
-def _season(*numbers: int) -> dict:
-    return {"episodes": [{"episode_number": number} for number in numbers]}
+def _season(*numbers: int, out: Sequence[int | None] = ()) -> dict:
+    """``out``: how many days ago each came out, none for one TMDB does not date."""
+    days = (day and (NOW - timedelta(days=day)).date().isoformat() for day in out)
+    return {"episodes": [{"episode_number": number, "air_date": day} for number, day in zip_longest(numbers, days)]}
 
 
 @pytest.fixture
@@ -68,7 +72,7 @@ async def _gone(db, tmdb_id: int, *numbers: int, season: int = 1, who: str = "al
     """A series removed since, and these episodes of it watched, an hour apart."""
     series_id = f"series-{tmdb_id}"
     if not await db.scalar(select(RemovedTitle.id).where(RemovedTitle.emby_item_id == series_id)):
-        db.add(RemovedTitle(emby_item_id=series_id, tmdb_id=tmdb_id, media_type="tv", title=name))
+        db.add(RemovedTitle(emby_item_id=series_id, tmdb_id=tmdb_id, media_type="tv", title=name, production_year=1999))
     for number in numbers:
         at = NOW - timedelta(days=60 - season, hours=-number)
         db.add(PlaybackSession(
@@ -99,15 +103,25 @@ async def test_a_series_that_ended_is_listed_season_by_season(db_session, tmdb):
     assert len(tmdb.asked) == 3  # Once.
 
 
+async def test_a_series_found_by_its_name_alone_is_not_listed(db_session, tmdb):
+    """Without a year, the media server had not recognised it: another one of that name may have fewer episodes."""
+    await _gone(db_session, 7, 1, 2, 3)
+    await db_session.execute(update(RemovedTitle).values(production_year=None))
+    await db_session.commit()
+    tmdb.answers |= {"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2, 3)}
+    assert await _outlines.outline_gone_series(db_session, 10) == 0
+    assert await _listed(db_session) == {}
+
+
 @pytest.mark.parametrize(("answers", "calls"), [
-    ({"/tv/7": _series(3, status="Returning Series")}, 1),
+    ({"/tv/7": _series(4, status="Returning Series")}, 1),
     ({}, 1),
     ({"/tv/7": _series(4)}, 1),
     ({"/tv/7": {"status": None, "seasons": None}}, 1),
     ({"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2)}, 2),
     ({"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2, None)}, 2),
     ({"/tv/7": _series(3)}, 2),
-], ids=["goes on", "unknown", "nobody saw it whole", "says nothing", "a list cut short", "an episode without a number", "no list"])
+], ids=["goes on, nobody saw it whole", "unknown", "nobody saw it whole", "says nothing", "a list cut short", "an episode without a number", "no list"])
 async def test_one_that_says_nothing_is_asked_about_again_a_month_later(db_session, tmdb, answers, calls):
     await _gone(db_session, 7, 1, 2, 3)
     tmdb.answers |= answers
@@ -119,6 +133,33 @@ async def test_one_that_says_nothing_is_asked_about_again_a_month_later(db_sessi
     await db_session.execute(update(SeriesOutline).values(asked_at=NOW - timedelta(days=31)))
     await db_session.commit()
     tmdb.answers |= {"/tv/7": _series(3), "/tv/7/season/1": _season(1, 2, 3)}
+    await _outlines.outline_gone_series(db_session, 10)
+    assert await _listed(db_session) == {7: {"1": [1, 2, 3]}}
+
+
+@pytest.mark.parametrize(("out", "over"), [
+    ((400, 390, 380), True),
+    ((400, None, 380), True),
+    ((30, 23, 16), True),
+    ((26, 19, 12), False),
+    ((40, 33, -2), False),
+    ((400, -20, 380), False),
+    ((400, 390, None), False),
+    ((None, None, None), False),
+], ids=[
+    "long ago", "it went on without a date", "two weeks ago", "less than two weeks ago", "one to come", "one to come before the last",
+    "the last has no date", "no date at all",
+])
+async def test_a_season_of_a_series_that_goes_on_is_listed_once_it_is_over(db_session, tmdb, out, over):
+    """Asked about again a month later: it may have ended."""
+    await _gone(db_session, 7, 1, 2, 3)
+    tmdb.answers |= {"/tv/7": _series(3, status="Returning Series"), "/tv/7/season/1": _season(1, 2, 3, out=out)}
+    await _outlines.outline_gone_series(db_session, 10)
+    assert await _listed(db_session) == {7: {"0": None, "1": [1, 2, 3]} if over else None}
+
+    await db_session.execute(update(SeriesOutline).values(asked_at=NOW - timedelta(days=31)))
+    await db_session.commit()
+    tmdb.answers["/tv/7"] = _series(3)
     await _outlines.outline_gone_series(db_session, 10)
     assert await _listed(db_session) == {7: {"1": [1, 2, 3]}}
 
@@ -283,7 +324,7 @@ async def test_a_series_the_media_server_lists_without_a_file_is_gone_too(db_ses
     await _gone(db_session, 7, 1, 2, 3)
     await db_session.execute(delete(RemovedTitle))
     db_session.add_all([
-        EmbyTmdbIndex(emby_item_id="series-7", tmdb_id=7, media_type="tv", title="Test Series"),
+        EmbyTmdbIndex(emby_item_id="series-7", tmdb_id=7, media_type="tv", title="Test Series", production_year=1999),
         # A film of the same number is another title.
         LibraryTitle(library_id="films", item_id="film", item_type="Movie", name="Test Movie", tmdb_id=7, arrived_at=NOW, missed_readings=0),
     ])
@@ -319,6 +360,21 @@ async def test_a_series_removed_as_soon_as_it_was_finished_counts(db_session, tm
         (ids["alice"], "tmdb:7", 0), (ids["alice"], "tmdb:7", 1), (ids["alice"], "tmdb:7", 2), (ids["bob"], "tmdb:7", 1),
     }
     assert to_utc(await db_session.scalar(select(SeriesOutline.asked_at))) >= NOW
+
+
+@pytest.mark.parametrize("status", ["Returning Series", "Ended"])
+async def test_a_season_of_a_series_that_goes_on_counts_and_the_series_does_not(db_session, tmdb, status):
+    """Alice saw all there is of it: only once it has ended is it all."""
+    alice = (await make_portal_user(db_session, username="alice"))[0].id
+    await _gone(db_session, 7, 1, 2, 3)
+    await _gone(db_session, 7, 1, 2, 3, season=2)
+    long_ago = _season(1, 2, 3, out=(400, 390, 380))
+    tmdb.answers |= {"/tv/7": _series(3, 3, status=status), "/tv/7/season/1": long_ago, "/tv/7/season/2": long_ago}
+    await _outlines.outline_gone_series(db_session, 10)
+
+    player = await load_player(db_session, alice, ["season_binge", "series_completed"])
+    assert RULES["season_binge"].read(player).value == 2
+    assert RULES["series_completed"].read(player).value == (status == "Ended")
 
 
 @pytest.mark.parametrize("shelf", [

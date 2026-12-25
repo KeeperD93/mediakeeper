@@ -129,7 +129,7 @@ async def test_each_dated_secret_gets_the_year_of_its_own_rule(
     _play(db_session, started=datetime(2026, 10, 31, 12, tzinfo=UTC), genres="Horror")
     _play(db_session, started=datetime(2027, 2, 14, 12, tzinfo=UTC), genres="Romance")
     _play(db_session, started=datetime(2026, 4, 5, 12, tzinfo=UTC), genres="Family")
-    _play(db_session, started=datetime(2027, 12, 15, 12, tzinfo=UTC),
+    _play(db_session, started=datetime(2027, 12, 25, 12, tzinfo=UTC),
           genres="Comedy", item_name="A Test Christmas")
     await db_session.commit()
 
@@ -145,7 +145,7 @@ async def test_each_dated_secret_gets_the_year_of_its_own_rule(
 # The day each rule says yes to, so it reads a play to the end instead of
 # stopping at the date: a rule asked on the wrong day touches no column at all.
 TRIGGERING_DAY = {
-    "secret_christmas": datetime(2026, 12, 15, 12, tzinfo=UTC),
+    "secret_christmas": datetime(2026, 12, 25, 12, tzinfo=UTC),
     "secret_halloween": datetime(2026, 10, 31, 12, tzinfo=UTC),
     "secret_valentine": datetime(2026, 2, 14, 12, tzinfo=UTC),
     "secret_easter": datetime(2026, 4, 5, 12, tzinfo=UTC),

@@ -9,7 +9,12 @@ from constants.playback import TICKS_PER_SECOND
 from models.playback_stats import PlaybackSession
 from services.instance_time import get_instance_zone, to_local
 
-from ._helpers import _get_library_name_map, _merge_by_name, _normalize_library_name
+from ._helpers import (
+    _get_library_name_map,
+    _merge_by_name,
+    _normalize_library_name,
+    top_genres,
+)
 from .exclusions import _get_exclusion_filters
 
 
@@ -107,13 +112,7 @@ async def get_user_profile(db: AsyncSession, user_id: str):
             ).where(*base_where, PlaybackSession.genres.isnot(None), PlaybackSession.genres != "",
             ).group_by(PlaybackSession.genres)
         )
-        genre_counts = {}
-        for row in genre_q.all():
-            for g in (row[0] or "").split(","):
-                g = g.strip()
-                if g:
-                    genre_counts[g] = genre_counts.get(g, 0) + row[1]
-        by_genre = sorted([{"name": k, "plays": v} for k, v in genre_counts.items()], key=lambda x: x["plays"], reverse=True)[:12]
+        by_genre = top_genres(genre_q, 12)
     except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
         pass
 

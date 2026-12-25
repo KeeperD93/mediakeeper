@@ -84,6 +84,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Language trophies — they count the language you listen to and the subtitles you turn on.
+- Genre trophies — the films of an imported history count too, and a genre named in two languages is one.
 - Home — the banner stays on its title for the whole trailer.
 - Surprise button — documentaries and animated titles sorted right, in every language; an "Animated movie" tab.
 - Surprise button — every card fits the screen, and the draw always comes from the open tab.
@@ -225,6 +226,9 @@ This section intentionally has no date so it is not shown to users.
 - Title page — always the right title, even when going back while another one loads.
 - Personal data — the export also works with a name written in Russian, Japanese or else.
 - Chat — an administrator deletes the message you reported: the bell always tells you.
+- Private profile — your username no longer shows on the titles you request, except to an administrator.
+- Requested titles — anonymous requests: "Requested on…", no more gap where the name was.
+- Holiday trophies — the years you earned them show in the trophy window.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

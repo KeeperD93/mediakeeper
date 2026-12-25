@@ -71,6 +71,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
 - Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
 - Statistiques — l'import n'invente plus de bibliothèque « Films », « Séries » ou « Musique ».
+- Statistiques — les films importés ont leurs genres, repris du serveur ou de TMDB.
+- Statistiques — un genre nommé en deux langues ne compte plus pour deux.
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
