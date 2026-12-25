@@ -7,6 +7,7 @@
  *   - No window.confirm(), no alert() — use useConfirm() + showToast().
  *   - No inline <svg>, use lucide-vue-next.
  *   - No direct fetch() in components (must go through useApi).
+ *   - No window without useFocusTrap(), no <select> with the native arrow.
  */
 
 import js from '@eslint/js'
@@ -15,6 +16,7 @@ import vue from 'eslint-plugin-vue'
 import vueParser from 'vue-eslint-parser'
 import prettierConfig from 'eslint-config-prettier'
 import tseslint from 'typescript-eslint'
+import houseRules from './scripts/eslint-rules.mjs'
 
 // Rules about the code itself, for JavaScript and TypeScript alike.
 const HOUSE_RULES = {
@@ -114,6 +116,16 @@ export default [
       'vue/first-attribute-linebreak': 'off',
       'vue/html-closing-bracket-newline': 'off',
       'vue/html-indent': ['warn', 2, { alignAttributesVertically: false }],
+    },
+  },
+
+  // Conventions of the templates that no plugin knows.
+  {
+    files: ['src/**/*.vue'],
+    plugins: { mediakeeper: houseRules },
+    rules: {
+      'mediakeeper/dialog-focus-trap': 'error',
+      'mediakeeper/select-chevron': 'error',
     },
   },
 
