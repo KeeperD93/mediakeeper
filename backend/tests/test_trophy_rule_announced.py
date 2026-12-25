@@ -11,7 +11,7 @@ from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.watchlist_scans import WatchlistScan
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.watchlist_scanner import _emby, _state, _tmdb, full_scan
+from services.watchlist_scanner import _emby, _state, _tmdb, full_scan, incremental_scan
 from tests._library_inventory_helpers import HOUR, MediaServer, episode, film, read
 from tests._portal_profile_helpers import make_portal_user
 from tests._stats_recreated_helpers import _client, _run
@@ -126,6 +126,15 @@ async def test_a_night_the_media_server_does_not_list_the_series_changes_nothing
     for _ in range(2):
         await _a_night(db_session)
         assert await _given(db_session) == set()
+
+
+async def test_an_episode_the_media_server_only_announces_is_not_there(db_session, outside):
+    """Set to do so, it lists those it lacks, without a file."""
+    outside.shows += [episode(n, LocationType="Virtual") for n in range(6, 11)]
+    for scan_series in (full_scan, incremental_scan):
+        found = (await scan_series(db_session))["series"]
+        assert await _given(db_session) == set()
+        assert [(one["upcoming_count"], one["seasons"][0]["episode_count_emby"]) for one in found] == [(5, 5)]
 
 
 async def test_a_scan_gone_from_the_database_says_nothing(db_session, outside):

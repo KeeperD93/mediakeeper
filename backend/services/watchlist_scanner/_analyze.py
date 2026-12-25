@@ -26,7 +26,7 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
     if not td:
         return None
 
-    emby_episodes = await _get_emby_episodes(db, series_id, strict=True)
+    emby_episodes = await _get_emby_episodes(db, series_id, present_only=True, strict=True)
     today = date.today().isoformat()
     pp = td.get("poster_path", "")
 

@@ -99,6 +99,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ou de TMDB ne vide plus la liste.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
+- Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.

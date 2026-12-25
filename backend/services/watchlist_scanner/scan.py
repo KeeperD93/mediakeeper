@@ -208,7 +208,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
                 continue
 
             series_id = emby_item.get("Id", "")
-            emby_episodes = await _get_emby_episodes(db, series_id, strict=True)
+            emby_episodes = await _get_emby_episodes(db, series_id, present_only=True, strict=True)
             m_count, u_count = _restamp_cached_seasons(cached, emby_episodes, today)
 
             cached["missing_count"] = m_count
