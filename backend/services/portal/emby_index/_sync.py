@@ -114,17 +114,15 @@ async def _fetch_items(
     return list(items.values()), whole
 
 
-async def _ask_tmdb_about_them(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
-    """The titles, then the series that left with the questions these did not need: they were waiting before."""
-    if not await get_setting(db, RECALC_AWAITED_KEY):
-        counts = await enrich_index(db, tmdb_key)
-        await outline_gone_series(db, MAX_TMDB_FETCHES_PER_SYNC - counts["enriched"] - counts["left_to_enrich"])
-        return counts
-    # A recalculation reads all that was watched, gone or not: none of it waits for a library nobody has watched.
-    watched = await enrich_index(db, tmdb_key, all_watched=True)
-    await outline_gone_series(db, inf)
-    counts = await enrich_index(db, tmdb_key)
-    return counts | {"enriched": watched["enriched"] + counts["enriched"]}
+async def ask_about_all_watched(db: AsyncSession) -> None:
+    """Ask TMDB about every title somebody watched, then about every series that left, while a full recalculation is
+    awaited: it reads them all, and none waits for a library nobody has watched.
+
+    It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
+    runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
+    if await get_setting(db, RECALC_AWAITED_KEY) and (tmdb_key := await _get_tmdb_key(db)):
+        await enrich_index(db, tmdb_key, all_watched=True)
+        await outline_gone_series(db, inf)
 
 
 async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = None) -> dict:
@@ -226,7 +224,10 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
             purged += await purge_removed(db, media_type, seen_by_type[media_type])
 
     if recent_limit is None and tmdb_key:
-        counters |= await _ask_tmdb_about_them(db, tmdb_key)
+        counters |= await enrich_index(db, tmdb_key)
+        # With the questions it left: the titles still to ask about were waiting before.
+        left = MAX_TMDB_FETCHES_PER_SYNC - counters["enriched"] - counters["left_to_enrich"]
+        await outline_gone_series(db, left)
 
     await db.commit()
     synced = counters["tmdb"] + counters["imdb"] + counters["search"]

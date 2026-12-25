@@ -16,6 +16,7 @@ from services.portal.emby_index import (
     _enrich,
     _sync,
     _upsert_index,
+    ask_about_all_watched,
     sync_emby_tmdb_index,
 )
 from services.settings import set_setting
@@ -226,7 +227,6 @@ async def test_no_connection_is_held_while_tmdb_is_asked(db_session, tmdb, monke
         return await ask(*args)
 
     monkeypatch.setattr(_enrich, "_ask_tmdb", note)
-    monkeypatch.setattr(_enrich, "_BATCH", 2)
     db_session.add_all([_title(f"film-{n}", n) for n in range(1, 6)])
 
     assert (await _enrich.enrich_index(db_session, "key"))["enriched"] == 5
@@ -363,14 +363,19 @@ async def test_a_full_scan_enriches_and_says_what_is_left(db_session, tmdb, emby
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("awaited", ["", "2026-12-25T12:00:00+00:00"], ids=["any day", "a recalculation awaited"])
 @pytest.mark.parametrize(("waiting", "left"), [(0, 5), (3, 2), (9, -4)])
-async def test_the_series_that_left_are_asked_about_with_what_is_left_of_the_questions(db_session, tmdb, emby, monkeypatch, waiting, left):
-    """Never more in a scan than before there were any to ask about, whatever was answered."""
+async def test_the_series_that_left_are_asked_about_with_what_is_left_of_the_questions(
+    db_session, tmdb, emby, monkeypatch, waiting, left, awaited,
+):
+    """Never more in a scan than before there were any to ask about, whatever was answered: other tasks wait for it to end."""
+    await set_setting(db_session, RECALC_AWAITED_KEY, awaited)
     asked = AsyncMock()
     monkeypatch.setattr(_sync, "MAX_TMDB_FETCHES_PER_SYNC", 5)
     monkeypatch.setattr(_enrich, "MAX_TMDB_FETCHES_PER_SYNC", 5)
     monkeypatch.setattr(_sync, "outline_gone_series", asked)
     db_session.add_all([_title(f"film-{n}", n) for n in range(1, waiting + 1)])
+    db_session.add_all([_play(f"film-{n}") for n in range(1, waiting + 1)])
     await db_session.commit()
     tmdb.answers[2] = 503
 
@@ -384,31 +389,32 @@ async def test_the_series_that_left_are_asked_about_with_what_is_left_of_the_que
 
 @pytest.fixture
 def one_after_the_other(tmdb, monkeypatch):
-    """Two questions in a scan. The series that left are asked about among them, when their turn comes."""
+    """The questions, those about the series that left among them."""
     async def outline(_db, calls):
         tmdb.asked.append(f"gone series, {calls}")
 
-    for module in (_sync, _enrich):
-        monkeypatch.setattr(module, "MAX_TMDB_FETCHES_PER_SYNC", 2)
+    monkeypatch.setattr(_enrich, "MAX_TMDB_FETCHES_PER_SYNC", 2)
     monkeypatch.setattr(_sync, "outline_gone_series", outline)
     return tmdb.asked
 
 
 @pytest.mark.asyncio
-async def test_all_that_was_watched_is_asked_about_at_once_while_a_recalculation_waits(db_session, tmdb, emby, one_after_the_other):
+async def test_all_that_was_watched_is_asked_about_at_once_while_a_recalculation_waits(db_session, emby, one_after_the_other, monkeypatch):
     """It reads them all: neither they nor the series that left wait for a library nobody has watched."""
     db_session.add_all([_title(f"film-{n}", n) for n in range(1, 10)])
     db_session.add_all([_play(f"film-{n}") for n in range(5, 9)])
     db_session.add_all([RemovedTitle(emby_item_id="gone-10", tmdb_id=10, media_type="movie"), _play("gone-10")])
     await db_session.commit()
+    await ask_about_all_watched(db_session)
+    assert one_after_the_other == []
+
     await set_setting(db_session, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
+    await ask_about_all_watched(db_session)
+    assert one_after_the_other == [*(f"movie/{n}" for n in (5, 6, 7, 8, 10)), "gone series, inf"]
 
-    found = await sync_emby_tmdb_index(db_session)
-
-    assert one_after_the_other == [
-        *(f"movie/{n}" for n in (5, 6, 7, 8, 10)), "gone series, inf", "movie/1", "movie/2",
-    ]
-    assert (found["enriched"], found["left_to_enrich"], found["left_watched"]) == (7, 3, 0)
+    monkeypatch.setattr(_sync, "_get_tmdb_key", AsyncMock(return_value=None))
+    await ask_about_all_watched(db_session)
+    assert len(one_after_the_other) == 6
 
 
 @pytest.mark.asyncio
@@ -419,8 +425,6 @@ async def test_tmdb_down_is_left_alone_while_a_recalculation_waits_too(db_sessio
     await db_session.commit()
     await set_setting(db_session, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
 
-    found = await sync_emby_tmdb_index(db_session)
+    await ask_about_all_watched(db_session)
 
-    assert one_after_the_other[:6] == [*(f"movie/{n}" for n in range(1, 6)), "gone series, inf"]
-    assert len(one_after_the_other) == 6 + 2
-    assert (found["enriched"], found["left_watched"]) == (0, 29)
+    assert one_after_the_other == [*(f"movie/{n}" for n in range(1, 6)), "gone series, inf"]

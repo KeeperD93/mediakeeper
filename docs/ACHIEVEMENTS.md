@@ -168,7 +168,8 @@ def classic(player: Player) -> Progress:
   last held by a library, which would then number them otherwise. Of one that
   goes on, only its seasons that ended two weeks ago are told so, never the
   whole of it. The full scan of the media server asks TMDB, with the questions
-  the titles leave it, and all of them while a recalculation is awaited.
+  the titles leave it. While a recalculation is awaited, a loop of its own asks
+  about all of them, after every title somebody watched.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.
