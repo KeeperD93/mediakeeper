@@ -16,8 +16,8 @@
     <div v-if="progress.completed && progress.completed.length" class="sub-batch-stat stat-ok">
       {{ progress.completed.length }} {{ $t('subtitles.downloaded').toLowerCase() }}
     </div>
-    <div v-if="progress.failed && progress.failed.length" class="sub-batch-stat stat-err">
-      {{ progress.failed.length }} {{ $t('common.error').toLowerCase() }}
+    <div v-for="[reason, count] in failures" :key="reason" class="sub-batch-stat stat-err">
+      {{ count }} × {{ reason }}
     </div>
     <div v-if="!progress.running && progress.total > 0" class="sub-batch-done">
       {{ $t('subtitles.batchComplete') }}
@@ -28,9 +28,11 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { DOWNLOAD_FAILED_TEXT, useSubtitles } from '@/composables/useSubtitles'
 
 defineEmits(['cancel'])
 const { apiGet } = useApi()
+const { translateError } = useSubtitles()
 
 const progress = ref({
   running: false,
@@ -46,6 +48,15 @@ let _timer = null
 const pct = computed(() => {
   if (!progress.value.total) return 0
   return Math.round((progress.value.current / progress.value.total) * 100)
+})
+
+const failures = computed(() => {
+  const counts = new Map()
+  for (const { error } of progress.value.failed) {
+    const reason = translateError(error, DOWNLOAD_FAILED_TEXT)
+    counts.set(reason, (counts.get(reason) || 0) + 1)
+  }
+  return [...counts]
 })
 
 async function poll() {

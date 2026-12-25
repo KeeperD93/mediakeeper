@@ -5,8 +5,21 @@ import asyncio
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.subtitle_errors import SUBTITLE_EXISTS
-from services.opensubtitles import search_subtitles, download_subtitle, short_lang
+from constants.subtitle_errors import (
+    DOWNLOAD_FAILED,
+    LOCAL_FILE_NOT_FOUND,
+    QUOTA_EXHAUSTED,
+    SUBTITLE_EXISTS,
+)
+from services.opensubtitles import (
+    _get_local_path_roots,
+    _resolve_local_path,
+    compute_file_hash,
+    download_subtitle,
+    search_subtitles,
+    short_lang,
+    subtitle_beside,
+)
 from services.subtitle_history import record_download
 
 logger = logging.getLogger("mediakeeper.subtitle_batch")
@@ -39,7 +52,7 @@ async def batch_download(
 ) -> dict:
     """Telecharge le meilleur sous-titre for each item according to le profil.
 
-    items: [{emby_item_id, file_path, media_name, type, imdb_id, tmdb_id,
+    items: [{emby_item_id, file_path, file_size, media_name, type, imdb_id, tmdb_id,
              series_name, season, episode, series_imdb_id}, ...]
     profile: profil de sous-titres (languages, min_score, exclude_ai, etc.)
 
@@ -61,6 +74,7 @@ async def batch_download(
     languages = profile.get("languages") or ["fre", "eng"]
     lang_param = ",".join(short_lang(lang) for lang in languages)
     min_score = profile.get("min_score", 3.0)
+    roots = await _get_local_path_roots(db)
 
     for i, item in enumerate(items):
         if _batch_state["cancel"]:
@@ -71,6 +85,22 @@ async def batch_download(
         _batch_state["label"] = item.get("media_name", "")
 
         try:
+            if not item.get("file_path"):
+                _batch_state["skipped"].append({
+                    "item_id": item.get("emby_item_id", ""),
+                    "media_name": item.get("media_name", ""),
+                    "reason": "no_file_path",
+                })
+                continue
+            video = await _resolve_local_path(db, item["file_path"], roots=roots, size=item.get("file_size") or 0)
+            if not video:
+                _batch_state["failed"].append({
+                    "item_id": item.get("emby_item_id", ""),
+                    "media_name": item.get("media_name", ""),
+                    "error": LOCAL_FILE_NOT_FOUND,
+                })
+                continue
+
             # Rechercher les sous-titres
             search_body = {
                 "query": item.get("series_name") or item.get("media_name", ""),
@@ -88,14 +118,20 @@ async def batch_download(
                     search_body["season"] = item["season"]
                 if item.get("episode"):
                     search_body["episode"] = item["episode"]
-            if item.get("file_path"):
-                from services.opensubtitles import compute_file_hash
-                fhash = compute_file_hash(item["file_path"])
-                if fhash:
-                    search_body["moviehash"] = fhash
+            fhash = await asyncio.to_thread(compute_file_hash, video)
+            if fhash:
+                search_body["moviehash"] = fhash
 
             results = await search_subtitles(db, **search_body)
             candidates = results.get("results", [])
+
+            if "error" in results:
+                _batch_state["failed"].append({
+                    "item_id": item.get("emby_item_id", ""),
+                    "media_name": item.get("media_name", ""),
+                    "error": results["error"],
+                })
+                continue
 
             if not candidates:
                 _batch_state["skipped"].append({
@@ -135,20 +171,8 @@ async def batch_download(
                 })
                 continue
 
-            # Calculer le path de destination
-            file_path = item.get("file_path", "")
-            if not file_path:
-                _batch_state["skipped"].append({
-                    "item_id": item.get("emby_item_id", ""),
-                    "media_name": item.get("media_name", ""),
-                    "reason": "no_file_path",
-                })
-                continue
-
             lang = best.get("language", "fr")
-            lang_short = short_lang(lang)
-            dot_idx = file_path.rfind(".")
-            dest = (file_path[:dot_idx] + f".{lang_short}.srt") if dot_idx > 0 else (file_path + f".{lang_short}.srt")
+            dest = subtitle_beside(video, lang)
 
             # Teleload
             dl = await download_subtitle(db, best["file_id"], dest)
@@ -190,15 +214,6 @@ async def batch_download(
                     )
                 except Exception as e:
                     logger.warning("[batch] History record error: %s", e)
-
-                # Verifier quota restant
-                if dl.get("remaining", 1) <= 0:
-                    logger.info("[batch] Quota exhausted, stopping")
-                    _batch_state["skipped"].extend([
-                        {"item_id": it.get("emby_item_id", ""), "media_name": it.get("media_name", ""), "reason": "quota_exhausted"}
-                        for it in items[i + 1:]
-                    ])
-                    break
             elif dl.get("error") == SUBTITLE_EXISTS:
                 _batch_state["skipped"].append({
                     "item_id": item.get("emby_item_id", ""),
@@ -212,12 +227,21 @@ async def batch_download(
                     "error": dl.get("error", "unknown"),
                 })
 
+            # Verifier quota restant
+            if dl.get("error") == QUOTA_EXHAUSTED or dl.get("remaining", 1) <= 0:
+                logger.info("[batch] Quota exhausted, stopping")
+                _batch_state["skipped"].extend([
+                    {"item_id": it.get("emby_item_id", ""), "media_name": it.get("media_name", ""), "reason": QUOTA_EXHAUSTED}
+                    for it in items[i + 1:]
+                ])
+                break
+
         except Exception as e:
             logger.error("[batch] Error for %s: %s", item.get('media_name', ''), e)
             _batch_state["failed"].append({
                 "item_id": item.get("emby_item_id", ""),
                 "media_name": item.get("media_name", ""),
-                "error": str(e)[:200],
+                "error": DOWNLOAD_FAILED,
             })
 
         # Rate limiting : 1.5s entre each teleloading

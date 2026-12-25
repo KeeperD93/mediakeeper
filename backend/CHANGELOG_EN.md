@@ -103,6 +103,9 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a film no longer lists the subtitle files of another title.
 - Subtitles — a download out of step shows its warning and correction again.
 - Subtitles — automatic download: a Dutch, Czech, Romanian or Greek subtitle already there is no longer fetched.
+- Subtitles — downloaded even when Emby sees the folders at another path, beside the right file only.
+- Subtitles — automatic download: everything that arrives is looked at for a week, the latest first.
+- Subtitles — no download lost when the folder cannot be written in; each failure says why.
 - Subtitles — the history filters by every language it holds.
 - Subtitles — the grid of a series of more than 500 episodes shows them all.
 - Scheduler — a failed task retries after a few minutes, its row says so.

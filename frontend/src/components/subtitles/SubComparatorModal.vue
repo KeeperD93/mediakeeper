@@ -103,6 +103,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
+import { DOWNLOAD_FAILED_TEXT, useSubtitles } from '@/composables/useSubtitles'
 import { formatBytes } from '@/utils/bytes'
 import { AlertCircle } from 'lucide-vue-next'
 
@@ -115,6 +116,7 @@ defineEmits(['close'])
 
 const { t } = useI18n()
 const { apiPost } = useApi()
+const { translateError } = useSubtitles()
 const loading = ref(false)
 const result = ref(null)
 const error = ref('')
@@ -130,7 +132,7 @@ async function doCompare() {
       file_id_b: props.fileB.file_id,
     })
     if (d && d.error) {
-      error.value = d.error
+      error.value = translateError(d.detail || d.error, DOWNLOAD_FAILED_TEXT)
     } else {
       result.value = d
     }
