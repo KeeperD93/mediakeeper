@@ -160,8 +160,8 @@ def install_log_redactor() -> None:
     logging.getLogger("uvicorn.access").addFilter(leaves_poll_answers_out)
 
 
-# An answer to a poll, or the reading of one's own.
-_POLL_ANSWER = re.compile(r"/api/portal/polls/[^/]+/(?:answer|mine)\b")
+# An answer to a poll, the reading of one's own, and the votes, which a page reads again right after.
+_POLL_ANSWER = re.compile(r"/api/portal/polls/[^/]+/(?:answers?|mine)\b|GET /api/portal/polls/?[?\s]")
 
 
 def leaves_poll_answers_out(record: logging.LogRecord) -> bool:

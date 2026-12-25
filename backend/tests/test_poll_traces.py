@@ -165,10 +165,14 @@ async def test_a_failure_of_the_database_says_nothing_of_the_answer(client, db_s
 
 @pytest.mark.parametrize(("line", "kept"), [
     ("POST /api/portal/polls/7/answer", False), ("POST /api/portal/polls/7/mine", False),
-    ("POST /api/portal/polls/7/close", True), ("GET /api/portal/polls", True), ("POST /api/portal/news/read/7", True),
+    ("GET /api/portal/polls", False), ("GET /api/portal/polls?locale=fr", False),
+    ("GET /api/portal/polls/7/answers?pick=0", False),
+    ("POST /api/portal/polls/7/close", True), ("POST /api/portal/polls", True), ("GET /api/portal/polls/admin", True),
+    ("POST /api/portal/news/read/7", True),
 ])
 async def test_the_web_server_does_not_list_the_votes(line, kept):
-    """uvicorn writes the address of the caller next to the path, and Docker the time."""
+    """uvicorn writes the address of the caller next to the path, and Docker the time. The list is read
+    again as soon as somebody answered."""
     method, path = line.split(" ")
     log = logging.getLogger("uvicorn.access")
     record = log.makeRecord(log.name, logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', ("client:5000", method, path, "1.1", 200), None)
