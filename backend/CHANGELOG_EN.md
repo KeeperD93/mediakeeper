@@ -119,6 +119,7 @@ This section intentionally has no date so it is not shown to users.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Automatic request quota — counts the days visited, even without signing in again.
+- Time zone — XP of the day, monthly quota and Top 20 follow it too.
 - Security — a visitor can no longer repeat the same request to the server endlessly.
 - Security — chat: the limit of 30 messages a minute can no longer be bypassed.
 - Sign-in — the browser fills in the saved username and password.

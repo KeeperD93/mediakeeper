@@ -81,6 +81,7 @@ utilisateurs.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
+- XP du jour, quota du mois et Top 20 — changent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.

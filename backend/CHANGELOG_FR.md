@@ -119,6 +119,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Quota de demandes automatique — compte les jours de visite, même sans se reconnecter.
+- Fuseau horaire — XP du jour, quota du mois et Top 20 le suivent aussi.
 - Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
 - Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.

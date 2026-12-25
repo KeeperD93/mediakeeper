@@ -77,7 +77,7 @@ async def test_the_first_visit_of_the_day_gives_its_xp_and_shows_it(client, db_s
 
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     assert first == again == XP_TABLE["daily_login"]
-    assert await _earned(db_session, alice.id) == (first, [today])
+    assert await _earned(db_session, alice.id) == (first, [f"{today}@UTC"])
     # The other visits only read.
     assert locked == []
 

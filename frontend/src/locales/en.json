@@ -1671,7 +1671,7 @@
     "updateCheckLabel": "Check for new versions",
     "updateCheckLocked": "Disabled by the server configuration (MK_DISABLE_UPDATE_CHECK).",
     "timezoneTitle": "Time zone",
-    "timezoneDesc": "Days, hours and months of trophies, the leaderboard and statistics are counted in this zone.",
+    "timezoneDesc": "Days, hours and months of trophies, XP, requests, the leaderboard and statistics are counted in this zone.",
     "timezoneNotSet": "No zone saved: everything is counted in universal time (UTC).",
     "timezoneClock": "In this zone, it is {time}.",
     "timezoneUtc": "Coordinated Universal Time",
