@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Text, Boolean, DateTime, ForeignKey, JSON,
+    Column, Integer, String, Text, Boolean, Date, DateTime, ForeignKey, JSON,
     UniqueConstraint, false,
 )
 from datetime import datetime, timezone
@@ -135,6 +135,8 @@ class UserRatingLike(Base):
 
 
 class ReleaseReminder(Base):
+    """A member waits for a film: they are told the day it comes out, then when it lands in the
+    library, which ends the reminder."""
     __tablename__ = "release_reminders"
     __table_args__ = (
         UniqueConstraint("user_id", "tmdb_id", "media_type",
@@ -146,5 +148,14 @@ class ReleaseReminder(Base):
                            nullable=False, index=True)
     tmdb_id       = Column(Integer, nullable=False)
     media_type    = Column(String(20), nullable=False)
+    # As TMDB gave them the day the reminder was made, in the language of the member.
+    title         = Column(String(500), nullable=True)
+    poster_url    = Column(String(500), nullable=True)
+    # Given as adult then: a member who hides these titles since neither sees nor hears of it.
+    is_adult      = Column(Boolean, default=False, server_default=false(), nullable=False)
+    # A day, at midnight UTC. Empty while nobody knows it.
     release_date  = Column(DateTime(timezone=True), nullable=True)
+    # The day TMDB was last asked for that date, which can move, on the clock of the instance.
+    checked_on    = Column(Date, nullable=True)
+    # Told that it came out.
     notified      = Column(Boolean, default=False, server_default=false(), nullable=False)

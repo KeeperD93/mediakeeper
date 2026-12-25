@@ -115,19 +115,26 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
 
 
 async def _handler_library_notifications(db: AsyncSession) -> dict:
-    """Tell the members about the titles that have just landed in the library.
+    """Tell the members about the titles that have just landed in the library, and the
+    followers of a series about its new episodes.
 
-    Reads the Emby <-> TMDB index the recent scan keeps up to date, so it asks
-    the media server nothing of its own and runs at the pace that index moves.
+    Reads the Emby <-> TMDB index the recent scan keeps up to date, and the list of
+    episodes the hourly pass over the libraries does: it asks the media server nothing
+    of its own.
     """
+    from services.portal.follows import announce_new_episodes
     from services.portal.library_notifications import announce_library_arrivals
-    return {"told": await announce_library_arrivals(db)}
+    return {
+        "told": await announce_library_arrivals(db),
+        "episodes": await announce_new_episodes(db),
+    }
 
 
 async def _handler_portal_announcements(db: AsyncSession) -> dict:
     """Tell the members what is owed to them at a date rather than on an action."""
     from api.portal_changelog import PORTAL_VERSION
     from services.portal.account_notifications import warn_of_ending_access
+    from services.portal.follows import announce_releases
     from services.portal.server_notifications import (
         announce_live_news,
         announce_new_version,
@@ -137,6 +144,7 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
         "news": await announce_live_news(db),
         "version": await announce_new_version(db, PORTAL_VERSION),
         "endings": await warn_of_ending_access(db),
+        "releases": await announce_releases(db),
     }
 
 

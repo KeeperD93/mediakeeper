@@ -7,6 +7,8 @@ from typing import Final
 QUIET_FROM: Final[time] = time(23)
 QUIET_UNTIL: Final[time] = time(7)
 SUMMARY_AT: Final[time] = time(9)
+# What falls due on a date is told from this hour on: nobody is woken up for a date.
+NOTICE_HOUR: Final[int] = 10
 
 # A message sent, the next ones of the same situation wait for the end of this window
 # and leave as one.

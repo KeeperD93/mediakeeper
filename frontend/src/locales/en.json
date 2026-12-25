@@ -1952,10 +1952,10 @@
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
     "gdpr_purge": "Permanently removes user accounts marked for GDPR purge.",
     "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
-    "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library.",
+    "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library, or an episode of a series they follow.",
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
     "notification_summary": "Sends their daily summary to the members who picked one, each at their own hour, and the grouped notifications a restart left waiting.",
-    "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day.",
+    "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day, an awaited film coming out.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
     "starting": "Starting…",
@@ -3772,6 +3772,7 @@
       "emptyOwn": "You have no lists yet.",
       "emptyPublic": "No public lists shared yet.",
       "tabMine": "My lists",
+      "tabFollowed": "Followed",
       "tabPublic": "Public",
       "tabAdmin": "Admin",
       "itemCount": "{count} title | {count} titles",
@@ -3900,6 +3901,8 @@
         "list_contributor_added": "You are added to a list",
         "chat_mention": "Someone writes your name in the chat",
         "list_item_available": "A title from your lists lands in the library",
+        "followed_series_episodes": "New episodes of a series you follow",
+        "awaited_film": "A movie you are waiting for comes out, then lands in the library",
         "favorite_genre_added": "New titles in your favorite genres",
         "achievement_unlocked": "You unlock a trophy",
         "level_up": "You gain a level",
@@ -3976,6 +3979,9 @@
         "requestSeasonAvailable": "Season {season} of \"{title}\" is now available",
         "listItemAvailable": "\"{title}\", from your lists, has landed in the library",
         "listItemsAvailable": "{n} titles from your lists have landed in the library",
+        "followedSeries": "\"{title}\": {n} new episode in the library | \"{title}\": {n} new episodes in the library",
+        "awaitedFilmOut": "\"{title}\", which you were waiting for, is out",
+        "awaitedFilmArrived": "\"{title}\", which you were waiting for, has landed in the library",
         "favoriteGenreAdded": "{n} new title in your favorite genres | {n} new titles in your favorite genres",
         "newDevice": "Sign-in to your account from a new device: {device}. If this was not you, tell the administrator.",
         "newDeviceUnknown": "Sign-in to your account from an unrecognised device. If this was not you, tell the administrator.",
@@ -5486,10 +5492,44 @@
         "Costume Design": "Costume design"
       }
     },
+    "follows": {
+      "loadFailed": "These titles could not be loaded.",
+      "muted": "Saved, but you turned these notifications off: turn them back on in Settings, Notifications tab.",
+      "tv": {
+        "follow": "Follow",
+        "followed": "Following",
+        "stop": "Stop following",
+        "stopNamed": "Stop following {title}",
+        "started": "You will be told about new episodes of {title}.",
+        "stopped": "You no longer follow {title}.",
+        "empty": "You follow no series yet. To be told about new episodes, open the page of a series and choose \"Follow\"."
+      },
+      "movie": {
+        "follow": "Tell me when it's out",
+        "followed": "Reminder on",
+        "stop": "Cancel the reminder",
+        "stopNamed": "Cancel the reminder for {title}",
+        "started": "You will be told when {title} comes out, then when it lands in the library.",
+        "startedFor": "You will be told on {date} that {title} is out, then when it lands in the library.",
+        "stopped": "The reminder for {title} is cancelled.",
+        "comesOut": "Out on {date}",
+        "cameOut": "Came out on {date}",
+        "noDate": "Release date unknown",
+        "empty": "No reminder. To set one, open the page of a movie that is not out yet and choose \"Tell me when it's out\"."
+      },
+      "errors": {
+        "failed": "This choice was not saved. Try again.",
+        "adult_content_hidden": "You hide adult titles: this one cannot be followed.",
+        "already_available": "This movie is already in the library.",
+        "already_released": "This movie is already out.",
+        "title_unavailable": "This title could not be checked. Try again in a moment.",
+        "too_many_reminders": "You already have 1,000 reminders, which is the most. Cancel one in the Calendar to add this one.",
+        "too_many_series": "You already follow 1,000 series, which is the most. Remove one from your Lists to follow this one."
+      }
+    },
     "calendar": {
       "title": "Release calendar",
-      "reminders": "My reminders",
-      "noReminders": "No reminders set"
+      "reminders": "My reminders"
     },
     "parties": {
       "title": "Watch parties",

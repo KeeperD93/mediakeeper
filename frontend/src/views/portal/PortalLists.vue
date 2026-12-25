@@ -22,6 +22,11 @@
     />
 
     <AdminListsTab v-if="activeTab === 'admin' && isAdmin" />
+    <FollowedTitles
+      v-else-if="activeTab === 'followed'"
+      class="arr-followed"
+      :media-type="MEDIA_TYPE.TV"
+    />
 
     <template v-else>
       <div v-if="loading" class="arr-loading"><MkSpinner size="md" /></div>
@@ -83,11 +88,13 @@ import { useI18n } from 'vue-i18n'
 import { usePortalLists } from '@/composables/portal/usePortalLists'
 import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
+import { MEDIA_TYPE } from '@/constants/media'
 import { TOAST_TYPE } from '@/constants/toast'
 import ListFormModal from '@/components/portal/lists/ListFormModal.vue'
 import ListRow from '@/components/portal/lists/ListRow.vue'
 import ListExpansion from '@/components/portal/lists/ListExpansion.vue'
 import AdminListsTab from '@/components/portal/lists/AdminListsTab.vue'
+import FollowedTitles from '@/components/portal/follows/FollowedTitles.vue'
 import TabStrip from '@/components/common/TabStrip.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
@@ -113,11 +120,10 @@ const activeTab = ref('mine')
 const listsTabs = computed(() => {
   const tabs = [
     { id: 'mine', label: t('portal.lists.tabMine') },
+    { id: 'followed', label: t('portal.lists.tabFollowed') },
     { id: 'public', label: t('portal.lists.tabPublic') },
   ]
-  if (isAdmin.value) {
-    tabs.push({ id: 'admin', label: t('portal.lists.tabAdmin') })
-  }
+  if (isAdmin.value) tabs.push({ id: 'admin', label: t('portal.lists.tabAdmin') })
   return tabs
 })
 const expandedId = ref(null)
@@ -169,7 +175,7 @@ async function switchTab(tab) {
   if (activeTab.value === tab) return
   activeTab.value = tab
   expandedId.value = null
-  if (tab === 'admin') return
+  if (tab === 'admin' || tab === 'followed') return // each loads its own
   await loadTab(tab)
 }
 
@@ -289,6 +295,11 @@ onMounted(() => loadTab('mine'))
 .arr-create-btn:active,
 .arr-empty-cta:active {
   transform: scale(0.97);
+}
+
+/* Scrolled to the end, its last button clears the "+" of the page. */
+.arr-followed {
+  margin-bottom: var(--portal-fab-space);
 }
 
 .arr-empty-text {

@@ -260,10 +260,10 @@ async def test_maintenance_turns_on_even_when_the_bell_breaks(db_session, people
 
 
 @pytest.mark.asyncio
-async def test_the_task_looks_for_all_three(db_session, people):
+async def test_the_task_looks_for_all_that_falls_due(db_session, people):
     await _publish(db_session, people["root-user"])
     await set_setting(db_session, ANNOUNCED_VERSION_SETTING, "0.0.1")
 
     result = await _handler_portal_announcements(db_session)
 
-    assert result == {"news": 1, "version": True, "endings": 0}
+    assert result == {"news": 1, "version": True, "endings": 0, "releases": 0}

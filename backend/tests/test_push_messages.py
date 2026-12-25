@@ -52,6 +52,7 @@ BELL_PAYLOAD = {
     "title": "Test Movie",
     "request_id": 7,
 }
+SHOW_PAYLOAD = BELL_PAYLOAD | {"media_type": "tv"}
 # The same for an event whose room has just opened.
 ROOM_PAYLOAD = {
     "event_id": 3,
@@ -84,6 +85,10 @@ PAYLOADS = {
     NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: {"count": 4},
     NOTIF_FAVORITE_GENRE_ADDED: {"count": 1},
     NOTIF_FAVORITE_GENRE_ADDED + OTHERWISE: {"count": 4},
+    kinds_of.NOTIF_FOLLOWED_SERIES: SHOW_PAYLOAD | {"count": 1},
+    kinds_of.NOTIF_FOLLOWED_SERIES + OTHERWISE: SHOW_PAYLOAD | {"count": 4},
+    kinds_of.NOTIF_AWAITED_FILM: BELL_PAYLOAD,
+    kinds_of.NOTIF_AWAITED_FILM + OTHERWISE: BELL_PAYLOAD | {"in_library": True},
     kinds_of.NOTIF_ACHIEVEMENT_UNLOCKED: {"name_key": "portal.achievements.requester"},
     kinds_of.NOTIF_LEVEL_UP: {"level": 12},
     NOTIF_XP_BOOST_STARTED: {"name": "Test Boost", "multiplier": 2.0, **ENDING},
@@ -164,6 +169,10 @@ def test_what_the_bell_holds_is_enough_to_write_the_message(way):
     [
         (NOTIF_LIST_ITEM_AVAILABLE, "Test Movie est dans la bibliothèque."),
         (NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE, "4 titres sont dans la bibliothèque."),
+        (kinds_of.NOTIF_FOLLOWED_SERIES, "Test Movie : un nouvel épisode est dans la bibliothèque."),
+        (kinds_of.NOTIF_FOLLOWED_SERIES + OTHERWISE, "Test Movie : 4 nouveaux épisodes sont dans la bibliothèque."),
+        (kinds_of.NOTIF_AWAITED_FILM, "Test Movie est sorti."),
+        (kinds_of.NOTIF_AWAITED_FILM + OTHERWISE, "Test Movie est dans la bibliothèque."),
         (NOTIF_XP_BOOST_STARTED, "Test Boost : votre XP est multipliée par 2."),
         (NOTIF_ACCESS_ENDING, "Il vous reste 7 jours d'accès au portail."),
         (NOTIF_ACCESS_ENDING + OTHERWISE, "Il prend fin dans moins de deux jours."),
@@ -202,8 +211,8 @@ def test_every_title_but_the_administration_s_own_can_be_left_out():
 @pytest.mark.parametrize("language", sorted(EXPECTED_LANGUAGES))
 @pytest.mark.parametrize("kind", sorted(WITHOUT_TITLE))
 def test_a_secret_title_is_left_out_and_the_rest_stays(kind, language):
-    said = payload_for(kind, language, PAYLOADS[kind])
-    unsaid = payload_for(kind, language, PAYLOADS[kind], secret_title=True)
+    said = _sent(kind, language)
+    unsaid = payload_for(kind.removesuffix(OTHERWISE), language, PAYLOADS[kind], secret_title=True)
 
     assert "Test Movie" in said["body"]
     assert "Test Movie" not in str(unsaid) and "{" not in unsaid["body"]

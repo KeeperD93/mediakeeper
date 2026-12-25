@@ -35,7 +35,7 @@
 .pt-bell-shade {
   position: fixed;
   inset: 0;
-  z-index: 8800;
+  z-index: calc(var(--portal-z-fab) + 1); /* a tap on the "+" closes the window first */
 }
 
 .pt-bell-popup {
@@ -49,7 +49,7 @@
   border-radius: var(--radius-card);
   box-shadow: 0 24px 60px rgb(0, 0, 0, 0.6);
   color: var(--portal-text-primary);
-  z-index: 8900;
+  z-index: calc(var(--portal-z-fab) + 2);
   display: flex;
   flex-direction: column;
   overflow: hidden;

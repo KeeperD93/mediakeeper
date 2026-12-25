@@ -190,7 +190,7 @@ async def _season_coverage(
     key, Emby unreachable — as opposed to "nothing is there": a caller that
     writes down what it saw must not take an outage for an empty library.
     """
-    wanted = _requested_episodes(req.requested_seasons)
+    wanted = requested_episodes(req.requested_seasons)
     series = await _tmdb_series(db, req.tmdb_id)
     if not series:
         return None
@@ -281,7 +281,7 @@ async def _announce_served_seasons(db: AsyncSession, req: Row, served: set[int])
     return told
 
 
-def _requested_episodes(raw: list | None) -> dict[int, set[int] | None] | None:
+def requested_episodes(raw: list | None) -> dict[int, set[int] | None] | None:
     """Map ``{season: episodes}`` from a request, ``None`` episodes meaning the
     whole season. ``None`` overall means the whole series.
 

@@ -29,6 +29,8 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED]: listsPage,
   // A title that landed opens its own page; a batch of them, the lists it came from.
   [NOTIF_TYPE.LIST_ITEM_AVAILABLE]: p => mediaPage(p) ?? listsPage(),
+  [NOTIF_TYPE.FOLLOWED_SERIES]: mediaPage,
+  [NOTIF_TYPE.AWAITED_FILM]: mediaPage,
   [NOTIF_TYPE.FAVORITE_GENRE_ADDED]: () => ({
     name: PORTAL_TAB.CATEGORY,
     params: { type: PORTAL_CATEGORY.RECENTLY_ADDED },

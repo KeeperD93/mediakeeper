@@ -15,6 +15,7 @@ from api.portal.daily_digest import router as daily_digest_router
 from api.portal.events import router as events_router
 from api.portal.featured import router as featured_router
 from api.portal.feedback import router as feedback_router
+from api.portal.follows import router as follows_router
 from api.portal.gdpr import router as gdpr_router
 from api.portal.help import (
     admin_router as help_admin_router,
@@ -62,6 +63,7 @@ router.include_router(news_router)
 router.include_router(achievements_router)
 router.include_router(chat_router)
 router.include_router(social_router)
+router.include_router(follows_router)
 router.include_router(lists_router)
 router.include_router(lists_admin_router)
 router.include_router(events_router)

@@ -64,6 +64,14 @@ vi.mock('@/components/portal/lists/AdminListsTab.vue', () => ({
   default: { name: 'AdminListsTab', template: '<div class="adm-lists-stub" />' },
 }))
 
+vi.mock('@/components/portal/follows/FollowedTitles.vue', () => ({
+  default: {
+    name: 'FollowedTitles',
+    props: ['mediaType'],
+    template: '<div class="followed-stub">{{ mediaType }}</div>',
+  },
+}))
+
 vi.mock('@/components/portal/lists/ListFormModal.vue', () => ({
   default: { name: 'ListFormModal', template: '<div />' },
 }))
@@ -159,6 +167,18 @@ describe('PortalLists.vue — switching tabs', () => {
     await tabButton(wrapper, 'portal.lists.tabMine').trigger('click')
     await flushPromises()
 
+    expect(fetchMyLists).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the followed series to load on their own', async () => {
+    const wrapper = await mountPage()
+
+    await tabButton(wrapper, 'portal.lists.tabFollowed').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.followed-stub').text()).toBe('tv')
+    expect(wrapper.find('.arr-empty').exists()).toBe(false)
+    expect(fetchPublicLists).not.toHaveBeenCalled()
     expect(fetchMyLists).toHaveBeenCalledTimes(1)
   })
 
