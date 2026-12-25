@@ -154,6 +154,11 @@ def classic(player: Player) -> Progress:
   off. The trophy is then neither given nor taken, and the progress shown
   stays. Two titles are one work when `_works.py` says so, and a play proves
   one when `_proofs.py` does: nowhere else.
+- A series finished, or a season within a day, counts for good: the check that
+  counts one keeps it (`finished_series.py`), by the plays that prove it. It
+  still counts once the library lets go of it or gets one more season, under
+  another name or TMDB id, but no longer once one of these plays is erased or
+  left out. Locking or resetting its trophy forgets it.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.

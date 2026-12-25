@@ -16,6 +16,7 @@ from models.portal.event import (
 )
 from models.portal.featured import FeaturedHero
 from models.portal.feedback_report import FeedbackReport
+from models.portal.finished_series import FinishedSeries
 from models.portal.help import HelpArticle, HelpArticleTranslation
 from models.portal.login_history import UserLoginHistory
 from models.portal.news import News, NewsRead
@@ -45,7 +46,7 @@ __all__ = [
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",
     "News", "NewsRead",
-    "Achievement", "UserAchievement",
+    "Achievement", "UserAchievement", "FinishedSeries",
     "ChatRoom", "ChatMessage", "ChatMute", "ChatReport",
     "UserList", "UserListItem", "UserListContributor", "UserListHistory",
     "UserRating", "UserRatingLike", "ReleaseReminder",

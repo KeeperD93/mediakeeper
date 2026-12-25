@@ -23,6 +23,7 @@ from services.title_evidence import (
     same_title,
 )
 
+from ._finished import Finished, key_of_number
 from ._play import EPISODE
 
 type Work = tuple[Hashable, ...]
@@ -83,6 +84,8 @@ class Inventory:
     index: Mapping[str, tuple[int, str | None]] = field(default_factory=dict)
     # ``(TMDB number, season)`` of those an episode is announced for, or just came out of. ``None``: nobody knows.
     awaited: Collection[tuple[int, int]] | None = frozenset()
+    # What this player was found to have finished, and kept since.
+    kept: Sequence[Finished] = ()
 
 
 def clues_of(title: Row) -> Clues:
@@ -188,6 +191,11 @@ class Works:
             if number := self._numbered.get((name, series_id)):
                 return _BY_NUMBER, number
         return (_BY_NAME, (name, self._rank.get((name, series_id), 0))) if name else ("id", series_id or title.id)
+
+    def key_of(self, title: Row) -> str:
+        """The series of ``title`` as ``Finished.series_key`` keeps it, empty for one nobody named."""
+        kind, series = self.series_of(title)
+        return key_of_number(series) if kind == _BY_NUMBER else title.series_key or ""
 
     def is_certain(self, series: Series) -> bool:
         """Whether nothing listed apart from it could be some more of it."""

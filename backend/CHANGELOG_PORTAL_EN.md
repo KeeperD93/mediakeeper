@@ -33,7 +33,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — locked screen: never the title of a public movie night nor an adult title.
 - Notifications — coming one after the other, they reach your phone as one.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
-- Personal data — the export includes your notification choices.
+- Personal data — the export includes your notification choices and the series you finished.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Title page — "Report as adult": the administrator reviews it before it is hidden, then you are told.
@@ -66,6 +66,7 @@ This section intentionally has no date so it is not shown to users.
 - "Completionist" trophy — every season of a series, watched to the end, two weeks after its last episode.
 - "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
 - "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
+- "Completionist" and "Season Binge" trophies — what you finished counts for good, even removed or followed by one more season.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.

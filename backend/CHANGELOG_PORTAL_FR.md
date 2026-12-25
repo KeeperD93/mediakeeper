@@ -35,7 +35,7 @@ utilisateurs.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
-- Données personnelles — l'export inclut tes choix de notifications.
+- Données personnelles — l'export inclut tes choix de notifications et les séries que tu as finies.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
@@ -68,6 +68,7 @@ utilisateurs.
 - Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
 - Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
+- Trophées « Complétiste » et « Une Saison d'un Trait » — ce que tu as fini compte pour de bon, même retiré ou suivi d'une saison de plus.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.

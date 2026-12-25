@@ -32,7 +32,7 @@ PROFILE_LEFT_OUT = {
 }
 TABLES_EXPORTED = {
     "user_profiles", "user_preferences", "user_lists", "user_list_items", "user_ratings",
-    "user_achievements", "release_reminders", "chat_messages", "media_requests", "watch_party_participants",
+    "user_achievements", "finished_series", "release_reminders", "chat_messages", "media_requests", "watch_party_participants",
     "account_sign_ins",
     "adult_mark_reports",
     "user_notification_settings",

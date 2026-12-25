@@ -12,10 +12,12 @@ from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.finished_series import FinishedSeries
 from services.portal.exclusions import title_filters
 from services.title_evidence import plain
 from services.watchlist_scanner import get_scan_results
 
+from ._finished import Finished
 from ._play import EPISODE, plain_name
 from ._player import Player
 from ._works import SETTLING, Inventory, Library
@@ -33,7 +35,9 @@ _ONE_IN = 101
 _SCAN_STANDS_FOR = timedelta(days=2)
 
 
-async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict], *, whole_libraries: bool) -> Player:
+async def with_inventory(
+    db: AsyncSession, user_id: int, player: Player, excluded: list[dict], *, whole_libraries: bool,
+) -> Player:
     """What the admin left out of the statistics is not asked for: its plays are not counted either."""
     libraries = [
         Library(row.lib_id, row.collection_type, to_utc(row.listed_at), row.complete_readings, row.quiet_readings)
@@ -53,9 +57,20 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
         )))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
         awaited=await _awaited(db, [title for title in titles if title.tmdb_id], player.now),
+        kept=await _kept(db, user_id),
     ))
     judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
     return await _with_libraries(db, player, judged, kept) if judged else player
+
+
+async def _kept(db: AsyncSession, user_id: int) -> list[Finished]:
+    rows = await db.execute(select(
+        FinishedSeries.series_key, FinishedSeries.season_number, FinishedSeries.series_name, FinishedSeries.plays,
+    ).where(FinishedSeries.user_id == user_id).order_by(FinishedSeries.id))
+    return [
+        Finished(key, season, name, frozenset(plays), frozenset(filter(None, [plain_name(name)])))
+        for key, season, name, plays in rows
+    ]
 
 
 async def _with_libraries(

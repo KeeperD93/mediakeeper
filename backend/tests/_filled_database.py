@@ -156,6 +156,9 @@ ROWS: dict[str, list[dict]] = {
             "item_name": "Test Movie", "item_type": "Movie", "pause_started_at": ago(39.97), "duration_seconds": 60,
         },
     ],
+    "finished_series": [
+        {"user_id": 105, "series_key": "tmdb:14", "season_number": 0, "series_name": "テスト", "plays": ["session-103"], "kept_at": ago(2)},
+    ],
     "xp_ledger": [
         {"user_id": member, "action": action, "reference": reference, "xp": 50, "created_at": ago(5)}
         for member in MEMBERS
@@ -287,6 +290,7 @@ KEPT = {
     "users": ["username", "hashed_password", "is_active"],
     "user_profiles": ["user_id", "bio", "emby_user_id", "role", "deleted_at"],
     "user_achievements": ["user_id", "achievement_id", "progress", "unlocked"],
+    "finished_series": ["user_id", "series_key", "season_number", "series_name", "plays"],
     "xp_ledger": ["user_id", "action", "reference", "xp"],
     "playback_sessions": ["user_id", "item_name", "started_at", "watched_seconds"],
     "playback_completions": ["user_id", "item_id", "completed_at", "watched_seconds"],

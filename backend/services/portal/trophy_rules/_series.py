@@ -4,14 +4,15 @@ A library that is filling up, a disk that is off, a series that goes on: what is
 all there is, and a trophy given stays given. A rule that cannot tell answers ``None``.
 """
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
-from datetime import timedelta
+from collections.abc import Callable, Iterable, Iterator
+from datetime import datetime, timedelta
 
 from sqlalchemy import Row
 
 from core.datetimes import to_utc
 from services.title_evidence import plain
 
+from ._finished import Finished, with_others
 from ._play import EPISODE, MOVIE, FinishedPlay
 from ._player import Need, Player, Rule
 from ._progress import Progress
@@ -24,24 +25,35 @@ _MIN_FILMS, _MIN_LIBRARY_EPISODES = 100, 1000
 _SERIES, _SEASON, _PLACE = 2, 3, 4
 
 
-def season_binges(player: Player) -> Progress | None:
+def seasons_in_a_day(player: Player) -> Iterator[Finished]:
     """Seasons held from the first episode on, none missing, and watched whole within a day. What nobody
     numbered is asked for as well, and makes no season: it can be a bonus."""
     in_a_season = [title for title in player.inventory.titles if title.item_type == EPISODE and title.season_number is not None]
-    return _count(player, (
-        _is_unbroken(season) and _within_a_day([player.proofs.seen[work] for work in works])
-        for works, season in _watched_whole(player, in_a_season, _SEASON)
-    ))
+    for works, season in _watched_whole(player, in_a_season, _SEASON):
+        if _is_unbroken(season) and (plays := _within_a_day([player.proofs.seen[work] for work in works])):
+            yield _finished(player, season, season[0].season_number, plays)
 
 
-def completed_series(player: Player) -> Progress | None:
+def whole_series(player: Player) -> Iterator[Finished]:
     """Series watched whole, specials aside."""
-    return _count(player, (True for _ in _watched_whole(player, player.inventory.titles, _SERIES)))
+    for works, series in _watched_whole(player, player.inventory.titles, _SERIES):
+        yield _finished(player, series, 0, [player.proofs.seen[work][0] for work in works])
 
 
-def _count(player: Player, held: Iterable[bool]) -> Progress | None:
-    """No date: nothing says what the libraries held on a day gone by."""
-    return None if _cannot_tell(player) else Progress((None,) * sum(held))
+def _finished(player: Player, on_shelf: list[Row], season: int, plays: Iterable[FinishedPlay]) -> Finished:
+    return Finished.of(player.proofs.works.key_of(on_shelf[0]), season, plays, {title.series_key for title in on_shelf})
+
+
+def _count(found: Callable[[Player], Iterable[Finished]], *, seasons: bool) -> Callable[[Player], Progress | None]:
+    """Those found today, then those kept since the libraries let go of them, as long as all their plays count.
+    No date: nothing says what the libraries held on a day gone by."""
+    def judge(player: Player) -> Progress | None:
+        if _cannot_tell(player):
+            return None
+        plays = {play.session_key for play in player.finished}
+        kept = [one for one in player.inventory.kept if bool(one.season_number) is seasons and one.plays <= plays]
+        return Progress((None,) * len(with_others(found(player), kept)))
+    return judge
 
 
 def _cannot_tell(player: Player) -> bool:
@@ -104,14 +116,15 @@ def _is_unbroken(season: Iterable[Row]) -> bool:
     return len({first for first, _ in numbered}) >= _MIN_EPISODES
 
 
-def _within_a_day(episodes: list[list[FinishedPlay]]) -> bool:
-    """In any order, from the start of the first to the end of the last."""
-    return any(
-        all(any(
-            play.started_at and play.completed_at <= end and end - play.started_at <= _BINGE_WINDOW for play in plays
-        ) for plays in episodes)
-        for end in {play.completed_at for plays in episodes for play in plays}
-    )
+def _within_a_day(episodes: list[list[FinishedPlay]]) -> list[FinishedPlay]:
+    """A play of each, in any order, from the start of the first to the end of the last. None when there are not."""
+    def until(end: datetime, plays: list[FinishedPlay]) -> Iterator[FinishedPlay]:
+        return (play for play in plays if play.started_at and play.completed_at <= end and end - play.started_at <= _BINGE_WINDOW)
+
+    for end in sorted({play.completed_at for plays in episodes for play in plays}):
+        if all(any(True for _ in until(end, plays)) for plays in episodes):
+            return [next(until(end, plays)) for plays in episodes]
+    return []
 
 
 def whole_library(player: Player) -> Progress | None:
@@ -140,8 +153,10 @@ def _films_at_least(here: list[tuple[Row, Work]]) -> int:
 
 
 _WITH_INVENTORY = frozenset({Need.PLAYS, Need.INVENTORY})
+# Rule -> what it finds today, that ``finished_series`` keeps.
+FINISHED = {"season_binge": seasons_in_a_day, "series_completed": whole_series}
 RULES = {
-    "season_binge": Rule(season_binges, _WITH_INVENTORY),
-    "series_completed": Rule(completed_series, _WITH_INVENTORY),
+    "season_binge": Rule(_count(seasons_in_a_day, seasons=True), _WITH_INVENTORY),
+    "series_completed": Rule(_count(whole_series, seasons=False), _WITH_INVENTORY),
     "secret_total": Rule(whole_library, _WITH_INVENTORY | {Need.TITLES, Need.WHOLE_LIBRARIES}, title_field="tmdb_id"),
 }

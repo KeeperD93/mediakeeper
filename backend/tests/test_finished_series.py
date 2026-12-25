@@ -1,0 +1,241 @@
+"""What a member finished is kept with their account, by the check that follows a play."""
+import asyncio
+from datetime import UTC, datetime
+
+import pytest
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants.libraries import SETTLED_READINGS
+from models.library_title import LibraryTitle
+from models.playback_stats import LibraryCache, PlaybackSession
+from models.portal.achievement import UserAchievement
+from models.portal.finished_series import FinishedSeries
+from models.portal.profile import UserProfile
+from models.user import User
+from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.admin_debug import (
+    admin_lock_achievement,
+    admin_reset_achievement_for_all,
+)
+from services.portal.finished_series import keep_finished
+from services.portal.gdpr import _collect_full_user_data
+from services.portal.trophy_rules import load_player
+from services.settings import set_setting
+from services.title_evidence import plain
+from tests._portal_profile_helpers import make_portal_user
+from tests._postgres_database import needs_postgres
+from tests._trophy_inventory_helpers import DAY, HOUR, held_episode, shelve
+
+TROPHY, SEASON_TROPHY = "completionist_2", "season_binge_2"
+RULES_OF_SERIES = ("series_completed", "season_binge")
+
+
+@pytest.fixture
+async def alice(db_session) -> int:
+    user, _ = await make_portal_user(db_session, username="alice")
+    await seed_achievements(db_session)
+    now = datetime.now(UTC)
+    db_session.add(LibraryCache(
+        lib_id="shows", name="Shows", collection_type="tvshows", listed_at=now, updated_at=now,
+        complete_readings=SETTLED_READINGS, quiet_readings=SETTLED_READINGS,
+    ))
+    # One nobody watched, listed for long: the shelves are never empty.
+    await shelve(db_session, held_episode(1, series="On The Shelf"))
+    await db_session.commit()
+    return user.id
+
+
+def _season(series: str, count: int = 3) -> list[LibraryTitle]:
+    return [held_episode(n, series=series) for n in range(1, count + 1)]
+
+
+async def _watches(db, titles: list[LibraryTitle], start: datetime, who: str = "alice") -> None:
+    """All of them in a row, an hour apart."""
+    for n, title in enumerate(titles):
+        at = start + n * HOUR
+        db.add(PlaybackSession(
+            session_key=f"{who}-{title.item_id}", user_id=f"emby-{who}", user_name=who, item_id=title.item_id, item_name=title.name,
+            item_type="Episode", series_id=title.series_id, series_name=title.series_key.title(), season_number=title.season_number,
+            episode_number=title.episode_number, duration_ticks=title.runtime_ticks, started_at=at, last_seen_at=at + HOUR / 2,
+            ended_at=at + HOUR / 2, completed_at=at + HOUR / 2, is_active=False,
+        ))
+    await db.commit()
+
+
+async def _is_removed(db, series: str) -> None:
+    """Gone for more than seven days."""
+    await db.execute(delete(LibraryTitle).where(LibraryTitle.series_key == plain(series)))
+    await db.commit()
+
+
+async def _progress(db, user_id: int, trophy: str = TROPHY) -> int:
+    await check_all_achievements(db, user_id)
+    return await db.scalar(select(UserAchievement.progress).where(
+        UserAchievement.user_id == user_id, UserAchievement.achievement_id == trophy,
+    ))
+
+
+async def _kept(db) -> dict[tuple[str, int], list[str]]:
+    rows = await db.execute(select(FinishedSeries.series_key, FinishedSeries.season_number, FinishedSeries.plays))
+    return {(key, season): plays for key, season, plays in rows}
+
+
+@pytest.mark.parametrize("trophy", [TROPHY, SEASON_TROPHY])
+async def test_series_finished_and_removed_one_after_the_other_add_up(db_session, alice, trophy):
+    """Five series in five months, each removed a month after: the tier of five is reached."""
+    now = datetime.now(UTC)
+    reached = []
+    for month in range(5):
+        series = f"Test Series {month}"
+        await shelve(db_session, *_season(series))
+        await _watches(db_session, _season(series), now - (300 - 30 * month) * DAY)
+        reached.append(await _progress(db_session, alice, trophy))
+        await _is_removed(db_session, series)
+    assert reached == [1, 2, 3, 4, 5]
+    held = select(UserAchievement.unlocked).where(UserAchievement.user_id == alice, UserAchievement.achievement_id == trophy)
+    assert await db_session.scalar(held) is True
+
+
+async def test_what_the_rule_does_not_count_is_not_kept(db_session, alice):
+    """One not finished, one that has just arrived, and any while a library is not known yet."""
+    now = datetime.now(UTC)
+    finished, started = _season("Finished"), _season("Started")
+    fresh = [held_episode(n, series="Fresh", arrived_at=now - DAY) for n in (1, 2, 3)]
+    await shelve(db_session, *finished, *started, *fresh)
+    await _watches(db_session, [*finished, *started[:2], *fresh], now - DAY)
+    await db_session.execute(update(LibraryCache).values(complete_readings=3))
+    await db_session.commit()
+    await check_all_achievements(db_session, alice)
+    assert await _kept(db_session) == {}
+
+    await db_session.execute(update(LibraryCache).values(complete_readings=SETTLED_READINGS))
+    await db_session.commit()
+    await check_all_achievements(db_session, alice)
+    assert (await _kept(db_session)).keys() == {("finished", 0), ("finished", 1)}
+
+
+async def test_it_is_written_once_and_again_only_when_its_plays_changed(db_session, alice):
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY)
+    await check_all_achievements(db_session, alice)
+    rows = select(FinishedSeries.id, FinishedSeries.kept_at, FinishedSeries.series_name).order_by(FinishedSeries.id)
+    first = (await db_session.execute(rows)).all()
+    assert [row.series_name for row in first] == ["Testseries", "Testseries"]
+    await check_all_achievements(db_session, alice)
+    assert (await db_session.execute(rows)).all() == first
+
+    # She watches the first one again, and an admin erases the play that proved it.
+    again = datetime.now(UTC) - 29 * DAY
+    db_session.add(PlaybackSession(
+        session_key="again", user_id="emby-alice", user_name="alice", item_id=titles[0].item_id, item_name=titles[0].name,
+        item_type="Episode", series_id="testseries", series_name="Testseries", season_number=1, episode_number=1,
+        started_at=again, last_seen_at=again, ended_at=again, completed_at=again, is_active=False,
+    ))
+    await db_session.execute(delete(PlaybackSession).where(PlaybackSession.session_key == "alice-testseries-1-1"))
+    await db_session.commit()
+    await check_all_achievements(db_session, alice)
+    assert "again" in (await _kept(db_session))["testseries", 0]
+    await _is_removed(db_session, "Test Series")
+    assert await _progress(db_session, alice) == 1
+
+
+async def test_what_is_left_of_a_series_stands_for_it_once_the_rest_is_erased(db_session, alice):
+    """Its second season is gone, and an admin erased a play of it: the first one is still finished."""
+    first, second = _season("Test Series"), [held_episode(n, 2) for n in (1, 2, 3)]
+    await shelve(db_session, *first, *second)
+    await _watches(db_session, [*first, *second], datetime.now(UTC) - 30 * DAY)
+    await check_all_achievements(db_session, alice)
+    assert len((await _kept(db_session))["testseries", 0]) == 6
+
+    await db_session.execute(delete(LibraryTitle).where(LibraryTitle.season_number == 2))
+    await db_session.execute(delete(PlaybackSession).where(PlaybackSession.session_key == "alice-testseries-2-1"))
+    await db_session.commit()
+    await check_all_achievements(db_session, alice)
+    assert len((await _kept(db_session))["testseries", 0]) == 3
+    await _is_removed(db_session, "Test Series")
+    assert await _progress(db_session, alice) == 1
+
+
+@pytest.mark.parametrize("withdrawn", ["erased", "left out", "of somebody else"])
+async def test_what_an_admin_takes_away_counts_no_more(db_session, alice, withdrawn):
+    """Without a word to say here: the plays that prove the series are asked for each time."""
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY)
+    assert await _progress(db_session, alice) == 1
+    await _is_removed(db_session, "Test Series")
+    assert await _progress(db_session, alice) == 1
+
+    if withdrawn == "erased":
+        await db_session.execute(delete(PlaybackSession).where(PlaybackSession.session_key == "alice-testseries-1-2"))
+    elif withdrawn == "left out":
+        await set_setting(db_session, "stats.exclusions", '[{"mode": "exact", "value": "Story 1 2"}]')
+    else:
+        await db_session.execute(update(UserProfile).where(UserProfile.user_id == alice).values(emby_user_id="emby-other"))
+        await make_portal_user(db_session, username="bob", emby_user_id="emby-alice")
+    await db_session.commit()
+    assert await _progress(db_session, alice) == 0
+    if withdrawn == "left out":  # Put back, they all count again.
+        await set_setting(db_session, "stats.exclusions", "[]")
+        assert await _progress(db_session, alice) == 1
+
+
+async def test_a_trophy_an_admin_takes_back_is_earned_from_scratch(db_session, alice):
+    """From her alone, then from everybody, one trophy at a time."""
+    bob = (await make_portal_user(db_session, username="bob"))[0].id
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    for who, user_id in (("alice", alice), ("bob", bob)):
+        await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY, who)
+        await check_all_achievements(db_session, user_id)
+    await _is_removed(db_session, "Test Series")
+
+    await admin_lock_achievement(db_session, alice, "completionist_1")
+    await admin_lock_achievement(db_session, alice, "movie_buff_1")
+    kept = select(FinishedSeries.user_id, FinishedSeries.season_number)
+    assert {tuple(row) for row in await db_session.execute(kept)} == {(alice, 1), (bob, 1), (bob, 0)}
+    assert await _progress(db_session, alice) == 0
+    assert await _progress(db_session, alice, SEASON_TROPHY) == 1
+
+    await admin_reset_achievement_for_all(db_session, "season_binge_1")
+    assert {tuple(row) for row in await db_session.execute(kept)} == {(bob, 0)}
+
+
+async def test_it_leaves_with_the_account_and_shows_in_the_export(db_session, alice):
+    titles = _season("Test Series", 4)
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY)
+    await check_all_achievements(db_session, alice)
+    user, profile = await db_session.get(User, alice), await db_session.scalar(select(UserProfile).where(UserProfile.user_id == alice))
+    exported = (await _collect_full_user_data(db_session, user, profile))["finished_series"]
+    assert {(one["series"], one["season"], one["episodes_watched"]) for one in exported} == {
+        ("Testseries", None, 4), ("Testseries", 1, 4),
+    }
+    assert all(datetime.fromisoformat(one["kept_at"]) for one in exported)
+
+    await db_session.delete(user)
+    await db_session.commit()
+    assert await _kept(db_session) == {}
+
+
+@needs_postgres
+async def test_two_checks_at_once_keep_a_series_once(db_session, alice):
+    """Each has read that nothing is kept before the other writes."""
+    for series in ("Test Series", "Another Test Series"):
+        await shelve(db_session, *_season(series))
+        await _watches(db_session, _season(series), datetime.now(UTC) - 30 * DAY)
+
+    async def check(ready: asyncio.Barrier) -> None:
+        async with AsyncSession(db_session.bind) as db:
+            player = await load_player(db, alice, RULES_OF_SERIES)
+            await ready.wait()
+            await keep_finished(db, alice, player, RULES_OF_SERIES)
+            await asyncio.sleep(0.05)
+            await db.commit()
+
+    ready = asyncio.Barrier(3)
+    await asyncio.wait_for(asyncio.gather(*(check(ready) for _ in range(3))), timeout=20)
+    assert len(await _kept(db_session)) == 4
+    assert await _progress(db_session, alice) == 2
