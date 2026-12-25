@@ -47,7 +47,7 @@
           <button
             type="button"
             class="pt-debug-btn pt-debug-btn--primary"
-            :disabled="!ready || isBusy || !xpInRange"
+            :disabled="!ready || isBusy || memberReading || !xpInRange"
             @click="applyXp"
           >
             {{ $t('portal.admin.debug.xpApply') }}
@@ -77,7 +77,7 @@
           <button
             type="button"
             class="pt-debug-btn pt-debug-btn--primary"
-            :disabled="!ready || isBusy || !levelInRange"
+            :disabled="!ready || isBusy || memberReading || !levelInRange"
             @click="applyLevel"
           >
             {{ $t('portal.admin.debug.levelApply') }}
@@ -93,7 +93,7 @@
         :trophies="trophies"
         :standings="standings"
         :revealed="revealed"
-        :disabled="!ready || isBusy"
+        :disabled="!ready || isBusy || memberReading"
         :acted-on="actedOn"
         @give="giveTrophy"
         @take="takeTrophy"
@@ -120,6 +120,8 @@ const props = defineProps({
   /** The XP and the level of the member chosen; null without one, or while it is read. */
   member: { type: Object, default: null },
   memberFailed: { type: Boolean, default: false },
+  /** Read again after an action: a question asked now would tell the former numbers. */
+  memberReading: { type: Boolean, default: false },
   /** How far they are on each trophy, by its id. */
   standings: { type: Map, default: null },
   revealed: { type: Set, required: true },

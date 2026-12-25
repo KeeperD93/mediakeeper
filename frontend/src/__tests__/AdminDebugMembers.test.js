@@ -75,12 +75,16 @@ const memberWith = (fields = {}) => ({
   ...fields,
 })
 
-async function openMember(id = 1) {
+function mountOptions() {
   const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr, en } })
-  const wrapper = mount(AdminDebug, {
+  return {
     attachTo: document.body,
     global: { plugins: [i18n], mocks: { $t: i18n.global.t } },
-  })
+  }
+}
+
+async function openMember(id = 1) {
+  const wrapper = mount(AdminDebug, mountOptions())
   await flushPromises()
   await wrapper.find('select').setValue(id)
   await flushPromises()
@@ -209,12 +213,56 @@ describe('AdminDebugMembers', () => {
           "Il s'ajoute à son profil, daté d'aujourd'hui.",
           "Il ne rapporte pas d'XP.",
           'Il ouvre le titre « Le Projectionniste ».',
-          'Le portail le lui annoncera à la prochaine vérification de ses trophées.',
+          "Le portail le lui annoncera à la prochaine vérification de ses trophées, s'il n'a pas coupé ces annonces.",
         ],
       }),
     )
     expect(api.unlockAchievement).toHaveBeenCalledExactlyOnceWith(1, 'movie_buff_5')
     expect(showToast).toHaveBeenCalledWith('« Cinéphile » (Palier 5) donné à Alice', TOAST_TYPE.OK)
+  })
+
+  it('says that a trophy was already there, given from elsewhere meanwhile', async () => {
+    api.unlockAchievement.mockResolvedValue({ unlocked: true, already: true })
+    const wrapper = await openMember()
+    await press(rowOf(wrapper, 'Palier 5'), 'Donner')
+    expect(showToast).toHaveBeenCalledWith(
+      "Alice a déjà « Cinéphile » (Palier 5) : rien n'a changé.",
+      TOAST_TYPE.OK,
+    )
+  })
+
+  it('says that a Master opens an avatar effect', async () => {
+    const master = trophyOf('meta_master_watching', 'metaMasterWatching', { category: 'mastery' })
+    api.getCatalogue.mockResolvedValue({ finished_means: {}, items: [master] })
+    const wrapper = await openMember()
+    await press(wrapper.find('.mtr-row'), 'Donner')
+    expect(confirm.mock.calls[0][0].items).toContain("Il ouvre un effet d'avatar.")
+  })
+
+  it('asks nothing more while the member is read again: it would tell the former numbers', async () => {
+    api.grantXp.mockResolvedValue({ xp: 1000, level: 4 })
+    const wrapper = await openMember()
+    let answer
+    api.getMember.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    await send(wrapper, 0, 600)
+    await cardOf(wrapper, 0).find('input').setValue(600)
+    expect(cardOf(wrapper, 0).find('button').attributes('disabled')).toBeDefined()
+
+    answer(memberWith({ xp: 1000, level: 4 }))
+    await flushPromises()
+    expect(cardOf(wrapper, 0).find('button').attributes('disabled')).toBeUndefined()
+  })
+
+  it.each(['listUsers', 'getCatalogue'])('offers to try again when %s fails', async asked => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    api[asked].mockRejectedValueOnce(new Error('http_500'))
+    const wrapper = mount(AdminDebug, mountOptions())
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Aucun trophée ne correspond')
+    await press(wrapper, 'Réessayer')
+    expect(wrapper.findAll('.mtr-row')).toHaveLength(TROPHIES.length)
+    expect(wrapper.findAll('option').length).toBeGreaterThan(USERS.length)
+    expect(buttonIn(wrapper, 'Réessayer')).toBeUndefined()
   })
 
   it('announces nothing to an account that does not earn, and keeps a secret', async () => {
@@ -241,6 +289,7 @@ describe('AdminDebugMembers', () => {
         items: [
           'Sa progression repart de zéro.',
           "L'XP déjà gagnée avec ce trophée reste acquise.",
+          "S'il l'affiche sur son profil (badge, titre ou effet d'avatar), il le perd.",
           'Si la condition est toujours remplie, il revient à la prochaine vérification.',
         ],
         variant: 'danger',
@@ -253,7 +302,7 @@ describe('AdminDebugMembers', () => {
       expect.objectContaining({
         message: 'Remettre à zéro la progression vers « Complétiste » (Palier 1) pour Alice ?',
         items: [
-          'Les séries finies qui ne sont plus dans la bibliothèque sont oubliées et ne reviennent pas.',
+          'Les séries finies qui ne sont plus dans la bibliothèque sont oubliées ; seules reviennent celles dont TMDB donne les épisodes.',
           "Elle est recalculée d'après son historique à la prochaine vérification.",
         ],
       }),

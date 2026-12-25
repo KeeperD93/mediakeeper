@@ -14,11 +14,14 @@ export function useDebugPage() {
   const debugApi = usePortalAdminDebug()
 
   const users = ref([])
+  const usersFailed = ref(false)
   const catalogue = ref(null)
   const catalogueFailed = ref(false)
   const userId = ref(null)
   const member = ref(null)
   const memberFailed = ref(false)
+  // What is on screen may no longer be what the server holds.
+  const memberReading = ref(false)
   // The secret trophies the administrator asked to reveal: hidden again once they leave.
   const revealed = ref(new Set())
 
@@ -44,9 +47,17 @@ export function useDebugPage() {
     }
   }
 
-  const loadUsers = reader('loadUsers', debugApi.listUsers, found => {
-    users.value = found
-  })
+  const loadUsers = reader(
+    'loadUsers',
+    debugApi.listUsers,
+    found => {
+      users.value = found
+      usersFailed.value = false
+    },
+    () => {
+      usersFailed.value = true
+    },
+  )
 
   const loadCatalogue = reader(
     'loadCatalogue',
@@ -62,12 +73,17 @@ export function useDebugPage() {
 
   const loadMember = reader(
     'loadMember',
-    async () => (userId.value === null ? null : debugApi.getMember(userId.value)),
+    async () => {
+      memberReading.value = true
+      return userId.value === null ? null : debugApi.getMember(userId.value)
+    },
     found => {
+      memberReading.value = false
       member.value = found
       memberFailed.value = false
     },
     () => {
+      memberReading.value = false
       // Never what they held before: it may just have changed.
       member.value = null
       memberFailed.value = true
@@ -95,11 +111,13 @@ export function useDebugPage() {
 
   return {
     users,
+    usersFailed,
     catalogue,
     catalogueFailed,
     userId,
     member,
     memberFailed,
+    memberReading,
     standings,
     revealed,
     reveal,

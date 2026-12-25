@@ -4,6 +4,7 @@ import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
 import { levelFloorXp, levelFromXp } from '@/composables/portal/useProfileXp'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
+import { TROPHY_CATEGORY } from '@/constants/achievements'
 import { TOAST_TYPE } from '@/constants/toast'
 import { localizedNumber } from '@/utils/localizedNumber'
 
@@ -106,13 +107,15 @@ export function useMemberActions(user, member, onDone) {
       effects: [
         text('giveDated'),
         text('giveNoXp'),
+        trophy.category === TROPHY_CATEGORY.MASTERY && text('giveAvatarEffect'),
         trophy.title_reward && !hidden && text('giveTitle', { title: t(trophy.title_reward) }),
         // Only the check of an account that earns speaks on the bell.
         member().earns && text('giveTold'),
       ].filter(Boolean),
       confirmLabel: text('achievementUnlock'),
       send: () => debugApi.unlockAchievement(id, trophy.id),
-      done: () => text('given', { trophy: nameOf(trophy), name }),
+      // Given meanwhile, from another tab or by the portal itself: its date stays.
+      done: body => text(body?.already ? 'alreadyHeld' : 'given', { trophy: nameOf(trophy), name }),
     })
   }
 
@@ -124,6 +127,7 @@ export function useMemberActions(user, member, onDone) {
       effects: [
         isHeld && text('takeRestarts'),
         isHeld && text('takeKeepsXp'),
+        isHeld && text('takeWorn'),
         trophy.forgets_series && text('takeForgetsSeries'),
         member().earns && text(isHeld ? 'takeComesBack' : 'restartComesBack'),
       ].filter(Boolean),

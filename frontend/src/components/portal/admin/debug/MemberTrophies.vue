@@ -8,7 +8,7 @@
     :tiers="tiers"
     :of-member="Boolean(standings)"
   />
-  <p class="pt-debug-sub" role="status">
+  <p v-if="trophies.length" class="pt-debug-sub" role="status">
     {{ $t('portal.admin.debug.trophiesFound', { n: found.length }, found.length) }}
   </p>
   <!-- With every button off, the list itself is what the keyboard scrolls. -->

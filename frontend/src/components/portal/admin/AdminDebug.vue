@@ -4,6 +4,8 @@
 
     <TabStrip v-model="tab" :tabs="tabs" />
 
+    <DebugLoadFailed v-if="listsFailed" @retry="refresh" />
+
     <!-- Kept alive: a tool that runs, or a simulation to apply, outlives a look at another tab. -->
     <KeepAlive>
       <AdminDebugMembers
@@ -13,6 +15,7 @@
         :trophies="trophies"
         :member="member"
         :member-failed="memberFailed"
+        :member-reading="memberReading"
         :standings="standings"
         :revealed="revealed"
         @changed="refresh"
@@ -35,8 +38,7 @@
       />
     </KeepAlive>
     <template v-if="tab === DEBUG_TAB.CATALOGUE && !catalogue">
-      <DebugLoadFailed v-if="catalogueFailed" @retry="loadCatalogue" />
-      <p v-else class="pt-debug-sub">{{ $t('common.loading') }}</p>
+      <p v-if="!catalogueFailed" class="pt-debug-sub">{{ $t('common.loading') }}</p>
     </template>
   </div>
 </template>
@@ -74,19 +76,22 @@ const tabs = computed(() =>
 
 const {
   users,
+  usersFailed,
   catalogue,
   catalogueFailed,
   userId,
   member,
   memberFailed,
+  memberReading,
   standings,
   revealed,
   reveal,
   refresh,
-  loadCatalogue,
   loadMember,
 } = useDebugPage()
 const trophies = computed(() => catalogue.value?.items ?? [])
+// Whatever tab is open: without them, an empty list would pass for the truth.
+const listsFailed = computed(() => usersFailed.value || (catalogueFailed.value && !catalogue.value))
 </script>
 
 <!-- Styles externalised to assets/styles/portal/admin-debug.css; the
