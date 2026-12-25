@@ -1,6 +1,6 @@
-"""Help Center starter articles: created once at boot, kept at their address, given
-the languages they lack while untouched, and stripped of their starter translations
-once the admin rewrites the French text."""
+"""Help Center starter articles: created once at boot, kept at their address, brought up
+to date while untouched, and stripped of their starter translations once the admin
+rewrites the French text."""
 from __future__ import annotations
 
 import json
@@ -18,10 +18,11 @@ from constants.portal_content import (
 from models.portal.help import HelpArticle, HelpArticleTranslation
 from models.settings import Setting
 from services.portal.help_content import HELP_SEED
+from services.portal.help_known_texts import FORMER_TITLES, KNOWN_TEXTS
 from services.portal.help_sanitize import (
+    fingerprint,
     resolve_unique_slug,
     sanitize_html,
-    seeded_as_is,
 )
 from services.settings import set_setting
 
@@ -29,19 +30,26 @@ logger = logging.getLogger("mediakeeper.portal.help")
 
 STARTER_SLUGS = frozenset(entry["slug"] for entry in HELP_SEED)
 
-_SEED_BY_STARTER_TITLE = {
-    (lang, entry[lang]["title"]): entry
-    for entry in HELP_SEED
-    for lang in HELP_LANGS
-    if lang != HELP_SOURCE_LANG and entry.get(lang)
-}
-
 
 def _is_starter(translation: HelpArticleTranslation, entry: dict) -> bool:
-    seed = entry.get(translation.lang)
-    return bool(seed) and translation.title == seed["title"] and seeded_as_is(
-        translation.body_html, seed["body_html"],
-    )
+    """Whether it is the text we wrote, of today or of a former version, without a word of the admin."""
+    known = KNOWN_TEXTS.get(entry["slug"], {}).get(str(translation.lang), ())
+    return fingerprint(translation.title, translation.body_html) in known
+
+
+def _bring_up_to_date(translation: HelpArticleTranslation, entry: dict) -> bool:
+    """Give a former starter text the words of today. Returns whether something changed."""
+    title, body = _starter_text(entry, translation.lang)
+    if not _is_starter(translation, entry) or (
+        fingerprint(translation.title, translation.body_html) == fingerprint(title, body)
+    ):
+        return False
+    translation.title, translation.body_html = title, body
+    return True
+
+
+def _starter_text(entry: dict, lang: str) -> tuple[str, str]:
+    return entry[lang]["title"][:300], sanitize_html(entry[lang]["body_html"])
 
 
 def _french(article: HelpArticle) -> HelpArticleTranslation | None:
@@ -56,7 +64,9 @@ async def _starter_copies(db: AsyncSession, entry: dict) -> list[HelpArticle]:
             HelpArticle.slug == entry["slug"],
             and_(
                 HelpArticleTranslation.lang == HELP_SOURCE_LANG,
-                HelpArticleTranslation.title == entry[HELP_SOURCE_LANG]["title"],
+                HelpArticleTranslation.title.in_(
+                    [entry[HELP_SOURCE_LANG]["title"], *FORMER_TITLES.get(entry["slug"], ())],
+                ),
             ),
         ))
     )
@@ -126,11 +136,11 @@ async def _given_starters(db: AsyncSession) -> set[str] | None:
 
 
 async def ensure_seed(db: AsyncSession) -> int:
-    """Create the starter articles this instance never had, and give each copy of a
-    starter article the languages it lacks while its French text is untouched. One the
-    admin removed for good stays removed. Never rewrites a translation: an article the
-    admin edited, or put in the trash, stays as it is. Returns the number of articles
-    created."""
+    """Create the starter articles this instance never had, and bring those there are up to
+    date while their French text is untouched: a former text becomes that of today, a missing
+    language is added. One the admin removed for good stays removed, and an article the admin
+    edited, or put in the trash, stays as it is: so does an English text of theirs. Returns
+    the number of articles created."""
     known = await _given_starters(db)
     given = known or set()
     created = 0
@@ -158,15 +168,13 @@ async def ensure_seed(db: AsyncSession) -> int:
                 article.deleted_at is not None or french is None or not _is_starter(french, entry)
             ):
                 continue
-            present = {t.lang for t in article.translations}
+            present = {t.lang: t for t in article.translations}
             for lang in HELP_LANGS:
                 if lang in present:
+                    changed |= _bring_up_to_date(present[lang], entry)
                     continue
-                article.translations.append(HelpArticleTranslation(
-                    lang=lang,
-                    title=entry[lang]["title"][:300],
-                    body_html=sanitize_html(entry[lang]["body_html"]),
-                ))
+                title, body = _starter_text(entry, lang)
+                article.translations.append(HelpArticleTranslation(lang=lang, title=title, body_html=body))
                 changed = True
     if not STARTER_SLUGS <= given:
         await set_setting(
@@ -189,6 +197,6 @@ def drop_stale_starter_translations(article: HelpArticle) -> None:
     for translation in list(article.translations):
         if translation.lang == HELP_SOURCE_LANG:
             continue
-        entry = _SEED_BY_STARTER_TITLE.get((translation.lang, translation.title))
-        if entry and _is_starter(translation, entry) and not _is_starter(french, entry):
+        entry = next((entry for entry in HELP_SEED if _is_starter(translation, entry)), None)
+        if entry and not _is_starter(french, entry):
             article.translations.remove(translation)

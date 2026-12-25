@@ -18,7 +18,7 @@ from services.portal.help_sanitize import sanitize_html
 from services.portal.help_seed import ensure_seed
 from services.portal.xp import DAILY_REQUEST_XP_CAP, XP_TABLE
 from services.portal.xp._watch import WATCH_XP_PER_HOUR
-from tests._migration_helpers import alembic_db_at, postgres_db_at
+from tests._migration_helpers import alembic_db_at, is_a_known_starter_text, postgres_db_at
 from tests._postgres_database import needs_postgres
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
@@ -155,7 +155,7 @@ def test_an_instance_without_the_articles_upgrades_anyway(alembic_db):
         assert _bodies(conn) == {}
 
 
-def test_the_articles_start_from_the_texts_written_last_and_end_as_the_seeded_ones():
+def test_the_articles_start_from_the_texts_written_last_and_end_as_those_the_start_knows():
     rewrite_071 = _load("071_help_seed_rewrite.py").REWRITES
     xp_074 = _load("074_help_xp_levels_rewrite.py").REWRITES[XP]
     written = {
@@ -166,11 +166,10 @@ def test_the_articles_start_from_the_texts_written_last_and_end_as_the_seeded_on
     for (slug, lang), text in written.items():
         assert migration.ARTICLES[slug][lang][1].strip() == text.strip(), (slug, lang)
     for slug in SLUGS:
-        seeded = next(entry for entry in HELP_SEED if entry["slug"] == slug)
         for lang in LANGS:
             title, body, before, after = migration.ARTICLES[slug][lang]
             assert body.count(before) == 1, (slug, lang)
-            assert (title, body.replace(before, after).strip()) == (seeded[lang]["title"], seeded[lang]["body_html"])
+            assert is_a_known_starter_text(slug, lang, title, body.replace(before, after))
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -181,13 +180,3 @@ def test_the_help_gives_the_amounts_the_server_pays(lang):
         assert f"<strong>+{amount} XP" in body, amount
     assert f"{DAILY_REQUEST_XP_CAP} XP" in body
 
-
-@pytest.mark.asyncio
-async def test_a_fresh_install_seeds_what_the_migration_writes(db_session):
-    await ensure_seed(db_session)
-
-    rows = await db_session.execute(
-        sa.select(ARTICLES.c.slug, TRANSLATIONS.c.lang, TRANSLATIONS.c.body_html)
-        .join(TRANSLATIONS, TRANSLATIONS.c.article_id == ARTICLES.c.id).where(ARTICLES.c.slug.in_(SLUGS))
-    )
-    assert {(slug, lang): body for slug, lang, body in rows} == _all(_new)

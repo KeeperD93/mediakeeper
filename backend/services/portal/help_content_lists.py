@@ -1,0 +1,46 @@
+"""Help Center seed — Lists category (lists, followed series, awaited films)."""
+
+HELP_LISTS: list[dict] = [
+    {
+        "slug": "creer-et-partager-une-liste",
+        "category": "lists",
+        "icon": "ListChecks",
+        "sort_order": 10,
+        "fr": {
+            "title": "Créer et partager une liste",
+            "body_html": """
+<p>Une <strong>liste</strong> garde des titres sous la main : ce que tu veux voir, tes films préférés, une idée de marathon. Elles sont dans <strong>« Listes »</strong>, dans le menu de ton avatar.</p>
+<ol>
+  <li>Touche <strong>« Nouvelle liste »</strong> et donne-lui un nom.</li>
+  <li>Choisis qui la voit : <strong>« Privée »</strong> (toi seul), <strong>« Publique (lecture) »</strong> (tout le monde la voit, toi seul la modifies) ou <strong>« Collaborative »</strong> (tout le monde peut y ajouter des titres).</li>
+  <li>Ajoute des titres avec le marque-page des affiches, ou <strong>« Ajouter à une liste »</strong> sur la page d'un titre.</li>
+</ol>
+<ul>
+  <li>L'onglet <strong>« Publiques »</strong> montre celles des autres membres. <strong>« Copier la liste »</strong> t'en donne une version à toi.</li>
+  <li>Quand un titre d'une de tes listes arrive dans la bibliothèque, la cloche te prévient.</li>
+  <li>Partager des listes publiques fait avancer le trophée <strong>« Curateur »</strong>.</li>
+</ul>
+""".strip(),
+        },
+    },
+    {
+        "slug": "suivre-une-serie-et-attendre-un-film",
+        "category": "lists",
+        "icon": "BellRing",
+        "sort_order": 20,
+        "fr": {
+            "title": "Suivre une série, attendre un film",
+            "body_html": """
+<p>Le portail peut surveiller pour toi les nouveaux épisodes d'une série et la sortie d'un film.</p>
+<p><strong>Une série :</strong> ouvre sa page et touche <strong>« Suivre »</strong>. Quand de nouveaux épisodes arrivent dans la bibliothèque, tu reçois <strong>une seule notification</strong> qui dit combien, même si toute une saison arrive d'un coup. Compte une heure environ après leur arrivée.</p>
+<p><strong>Un film pas encore sorti :</strong> ouvre sa page et touche <strong>« Me prévenir à la sortie »</strong>. Tu es prévenu le jour de la sortie, puis quand le film arrive dans la bibliothèque. Le rappel disparaît ensuite tout seul.</p>
+<ul>
+  <li>Tes séries sont dans <strong>« Listes »</strong>, onglet <strong>« Suivies »</strong>. Tes films sont dans le calendrier, partie <strong>« Mes rappels »</strong>.</li>
+  <li>Pour arrêter, touche <strong>« Ne plus suivre »</strong> ou <strong>« Annuler le rappel »</strong>, là ou sur la page du titre.</li>
+  <li>Suivre un titre n'est pas le demander : s'il n'est pas dans la bibliothèque, pense à <strong>« Demander »</strong>.</li>
+  <li>Rien n'arrive ? Vérifie <strong>Paramètres → Notifications</strong>, famille <strong>« La bibliothèque »</strong>.</li>
+</ul>
+""".strip(),
+        },
+    },
+]

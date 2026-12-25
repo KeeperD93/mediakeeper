@@ -34,31 +34,28 @@ HELP_EN: dict[str, dict[str, str]] = {
     "regarder-du-contenu-surprise": {
         "title": "Watch something at random (Surprise button)",
         "body_html": """
-<p>At the bottom right of the screen, the <strong>Surprise button</strong> (dice icon) picks <strong>a movie or an episode</strong> for you at random, among content that is:</p>
-<ul>
-  <li>Available on Emby.</li>
-  <li><strong>Not watched yet</strong> by you.</li>
-  <li>In line with your <strong>favorite genres</strong>.</li>
-  <li>Rated well by the community.</li>
-</ul>
-<p>Spin again as many times as you like; each click suggests a new title. If nothing tempts you, just close the window.</p>
-<p>It is the perfect tool when you spend 20 minutes browsing the library without starting anything.</p>
+<p>Not sure what to watch? Tap the round <strong>“+”</strong> button at the bottom right, then the <strong>“Surprise me!”</strong> dice: the portal draws a title of the library at random.</p>
+<ol>
+  <li>Choose what you fancy: <strong>“Movie”</strong>, <strong>“Animated movie”</strong>, <strong>“TV show”</strong>, <strong>“Anime”</strong> or <strong>“Documentary”</strong>.</li>
+  <li>Tap <strong>“Roll”</strong>. The draw stops on a title, with its poster, its synopsis and its rating.</li>
+  <li>Watch the <strong>trailer</strong>, open the title in <strong>Emby</strong>, or tap <strong>“Try again”</strong>.</li>
+</ol>
+<p>Every available title takes part, those you have already watched included. The small speaker mutes the draw.</p>
+<p>Using this button moves the <strong>“Lucky”</strong> trophy forward.</p>
 """.strip(),
     },
     "comment-creer-un-ticket-de-probleme": {
-        "title": "How do I open an issue ticket?",
+        "title": "Reporting an issue",
         "body_html": """
-<p>If something does not work (playback crashing, missing subtitles, a stuck request, a strange feature), you can open a <strong>ticket</strong> for the administrators to handle.</p>
+<p>A movie with no sound, missing subtitles, playback that stops? Report it on the <strong>“Issues”</strong> page: the administrators reply to you in the same place.</p>
 <ol>
-  <li>Open the avatar menu (top right) → <strong>My tickets</strong>.</li>
-  <li>Click <strong>“New ticket”</strong>.</li>
-  <li>Pick a <strong>category</strong>: playback, request, account, other.</li>
-  <li>Give it a <strong>short title</strong> (e.g. “No sound on episode 3 of XYZ”).</li>
-  <li>Describe the problem with <strong>as much detail as possible</strong>: which device, which browser or Emby app, when it happens, any error message shown.</li>
-  <li>You can attach a screenshot if it helps.</li>
-  <li>Submit. The administrator is notified right away.</li>
+  <li>Open <strong>“Issues”</strong>, then tap <strong>“Report an issue”</strong>.</li>
+  <li>Choose <strong>“From my library”</strong> and search for the movie or the series. For a series, you can narrow it down to seasons or episodes. For anything else, choose <strong>“Off-library”</strong> and write what it is about.</li>
+  <li>Choose the <strong>issue type</strong>: audio, subtitles, video, metadata, playback, file or other.</li>
+  <li>Describe what happens: on <strong>which device</strong>, with which app, at <strong>what point</strong> of the movie, and the message shown if there is one.</li>
+  <li>Tap <strong>“Save”</strong>. The administrators are told.</li>
 </ol>
-<p>You can follow the status of your tickets and add messages to them from <strong>My tickets</strong>. A reply from the admin sends you a notification.</p>
+<p><strong>Following an issue:</strong> open it in the list to read the replies and write one. Its status changes over time: <em>“Open”</em>, <em>“In progress”</em>, <em>“Resolved”</em>, then <em>“Closed”</em>, where nobody can reply any more. The bell tells you of each reply, and when it is resolved.</p>
 """.strip(),
     },
     "le-calendrier-et-les-evenements": {
@@ -138,15 +135,15 @@ HELP_EN: dict[str, dict[str, str]] = {
     "comment-fonctionnent-les-recommandations": {
         "title": "How do recommendations work?",
         "body_html": """
-<p>The <strong>My profile</strong> tab holds several sections of personal recommendations. Each one relies on a different signal:</p>
+<p>The home page and <strong>“My profile”</strong> suggest titles picked for you. Each row has its own way:</p>
 <ul>
-  <li><strong>Continue watching</strong> — your latest Emby content started but not finished.</li>
-  <li><strong>For you</strong> — based on your <em>favorite genres</em> (which you can change in <em>Settings → Preferences</em>) and on your average rating per genre.</li>
-  <li><strong>Because you liked X</strong> — titles TMDB finds similar to what you recently rated highly (8/10 or more).</li>
-  <li><strong>Community trends</strong> — what other MediaKeeper users are watching right now, filtered so it does not suggest what you have already seen.</li>
-  <li><strong>Don't miss</strong> — recent releases (theaters and streaming) that match your taste.</li>
+  <li><strong>“Continue watching”</strong>: what you started on Emby without finishing it.</li>
+  <li><strong>“Recommended for you”</strong>: movies and series in your favorite genres and in those you watch most at the moment. Titles already in the library are not in it: this is where you find ideas for requests.</li>
+  <li><strong>“Because you watched…”</strong>: titles close to the last movie, or the last series, you watched.</li>
+  <li><strong>“Based on your preferences”</strong>: the most popular titles of your favorite genres.</li>
+  <li><strong>“Unfinished series”</strong>: those you started, the one closest to its end first.</li>
 </ul>
-<p>The more you <strong>rate</strong> and <strong>watch</strong>, the sharper the recommendations get. If a suggestion seems off, lower the rating of the content in question — the algorithm learns from your corrections.</p>
+<p><strong>For better ideas:</strong> tick your genres in <strong>Settings → Preferences</strong>, under <strong>“My favorite genres”</strong>. The rest comes by itself, from what you watch on Emby. An empty row is not shown: with a new account, they appear as you watch.</p>
 """.strip(),
     },
     "choisir-son-pseudo": {
@@ -165,47 +162,44 @@ HELP_EN: dict[str, dict[str, str]] = {
 """.strip(),
     },
     "ajouter-un-avatar-perso": {
-        "title": "Adding a custom avatar",
+        "title": "Add a custom avatar",
         "body_html": """
-<p>By default, your avatar comes from Emby. You can <strong>replace</strong> it with an image of your choice from <strong>Settings → Identity → Avatar</strong>.</p>
+<p>At first, your avatar is the one from Emby. To use a picture of your choice, open <strong>Settings → Identity</strong> and tap <strong>“Choose an image”</strong>.</p>
 <ul>
-  <li><strong>Accepted formats</strong>: JPEG, PNG, WebP, GIF.</li>
-  <li><strong>Maximum size</strong>: 5 MB.</li>
-  <li><strong>Recommended</strong>: a square image, at least 256×256 pixels, so it looks sharp everywhere (profile card, leaderboard, comments).</li>
+  <li><strong>Accepted formats</strong>: JPG, PNG, WebP or GIF, <strong>5 MB</strong> at most.</li>
+  <li>Prefer a <strong>square</strong> picture, at least 256 pixels wide.</li>
+  <li>It is saved <strong>as soon as you choose it</strong>, without going through “Save”.</li>
 </ul>
-<p>Your custom avatar <strong>always takes precedence</strong> over the Emby avatar. To go back to the Emby avatar, simply delete your custom avatar with the dedicated button.</p>
-<p>Your avatar is stored on the server and never shared with a third party.</p>
+<p>Your picture replaces the Emby one everywhere on the portal. To go back to the Emby one, tap <strong>“Remove”</strong>.</p>
 """.strip(),
     },
     "visibilite-du-profil": {
         "title": "Profile visibility",
         "body_html": """
-<p>In <strong>Settings → Visibility</strong> you choose who can see your profile and your statistics:</p>
+<p>In <strong>Settings → Visibility</strong>, you choose who can open your profile:</p>
 <ul>
-  <li><strong>Public</strong> — any signed-in user can open your page <code>/portal/u/&lt;your id&gt;</code> and see your level, your trophies and your favorite genres. You appear on the leaderboard.</li>
-  <li><strong>Private</strong> — only you can see your page. Other users see a <em>“Private profile”</em> screen. You no longer appear on the public leaderboard.</li>
+  <li><strong>“Public”</strong>: you are on the leaderboard, and the other members can open your page. They see your level, your XP, your rank, your trophies, your genres and your bio there. You can be invited to a private movie night.</li>
+  <li><strong>“Private”</strong>: you disappear from the leaderboard, and your page shows <em>“This profile is private”</em>. You can no longer be invited to a private movie night. You still earn XP and trophies.</li>
 </ul>
-<p>You can also fine-tune:</p>
-<ul>
-  <li><strong>Hide my ratings</strong> — your scores are not shown on your public page.</li>
-  <li><strong>Hide my lists</strong> — only the lists you mark as public stay visible.</li>
-  <li><strong>Hide my viewing statistics</strong> — total time, top genres, movies and series watched.</li>
-</ul>
-<p>You can change these settings at any time, with no cooldown.</p>
+<p>The change takes effect as soon as you tap <strong>“Save”</strong>, and you can go back whenever you like. To see your page as the others do, tap <strong>“View my public profile”</strong>, at the top of the Settings.</p>
+<p>If the administrator set your visibility, the choice is greyed out. Your <strong>lists</strong> have a setting of their own, list by list.</p>
 """.strip(),
     },
     "parametrer-son-compte": {
         "title": "Setting up your account",
         "body_html": """
-<p>The <strong>Settings</strong> page gathers every setting of your account, in 5 tabs:</p>
-<ol>
-  <li><strong>Identity</strong> — username, bio, avatar.</li>
-  <li><strong>Appearance</strong> — theme (light / dark / auto), custom accents, animations.</li>
-  <li><strong>Preferences</strong> — language, favorite genres, adult content (allowed or not), default notifications.</li>
-  <li><strong>Visibility</strong> — who can see your profile, your ratings, your lists (see the dedicated article).</li>
-  <li><strong>Account</strong> — sign out everywhere, data deletion, export.</li>
-</ol>
-<p>All changes are <strong>saved in one go</strong> with the <em>Save</em> button at the bottom of the page. Until you click it, your changes are pending — a pulsing banner reminds you.</p>
+<p>Open the menu of your avatar, at the top right, then <strong>“Settings”</strong>. They are sorted by tab:</p>
+<ul>
+  <li><strong>“Identity”</strong>: your picture, your username and your bio.</li>
+  <li><strong>“Appearance”</strong>: the title shown on your card and the animated effect around your avatar, earned with trophies.</li>
+  <li><strong>“Preferences”</strong>: the language, your favorite genres, and the option to hide adult content.</li>
+  <li><strong>“Notifications”</strong>: what notifies you, when, and on which devices.</li>
+  <li><strong>“Visibility”</strong>: public or private profile.</li>
+  <li><strong>“Account”</strong>: your Emby username and the date your access ends, if there is one.</li>
+  <li><strong>“Privacy”</strong>, if the administrator turned it on: export your data or delete your account.</li>
+</ul>
+<p><strong>Saving:</strong> tap <strong>“Save”</strong>, at the bottom of the page, after your changes. Two things are saved by themselves: your picture and your notifications.</p>
+<p><strong>Password:</strong> it is the one of Emby, and is changed in Emby. Changing it does not sign out the devices where the portal is already open: to sign them out, ask the administrator.</p>
 """.strip(),
     },
     "comment-faire-une-demande": {
@@ -222,19 +216,17 @@ HELP_EN: dict[str, dict[str, str]] = {
 """.strip(),
     },
     "les-differents-tags": {
-        "title": "The different tags",
+        "title": "Where is your request?",
         "body_html": """
-<p>Each request shows one or more <strong>colored tags</strong> that sum up its progress at a glance:</p>
+<p>The poster of a requested title has a label, everywhere on the portal and in <strong>“My requests”</strong>, on <strong>“My profile”</strong>. It tells where the request is:</p>
 <ul>
-  <li><strong>Pending</strong> — the request was just created and is waiting for the administrator's approval.</li>
-  <li><strong>Approved</strong> — the administrator accepted the request, the download is scheduled.</li>
-  <li><strong>In progress</strong> — the content is being added to the library.</li>
-  <li><strong>Available</strong> — done, the content can be played on Emby. A notification was sent to you.</li>
-  <li><strong>Rejected</strong> — the request was not accepted. The reason appears in the comments.</li>
-  <li><strong>Unavailable</strong> — the content cannot be found in an acceptable quality, or is blocked for technical reasons.</li>
-  <li><strong>Duplicate</strong> — another user already requested the same title; vote on the existing request.</li>
+  <li><strong>“Requested”</strong>: the administrator has not dealt with it yet.</li>
+  <li><strong>“Approved”</strong>: it is accepted, the title is not in the library yet.</li>
+  <li><strong>“Available”</strong>: the title is here, you can play it. For a series, <strong>“Partially available”</strong> means that some episodes are still missing.</li>
+  <li><strong>“Rejected”</strong>: it was not accepted. You can ask for the title again later; that counts as a new request.</li>
 </ul>
-<p>You can <strong>filter</strong> requests by tag from the list, to quickly see “everything available” or “everything pending”.</p>
+<p><strong>The bell tells you</strong> when your request is accepted, when the title lands, and if it is rejected, with the reason when the administrator wrote one.</p>
+<p>If somebody else already asked for a title, its label is already there: no need to ask a second time.</p>
 """.strip(),
     },
     "les-quotas-de-demandes": {
@@ -253,7 +245,37 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>Your requests and their status are in <strong>“My requests”</strong>, on <strong>“My profile”</strong>.</li>
 </ul>
 <p>When the limit is reached, the portal shows <em>“You've reached your monthly request quota.”</em> Wait for the next month, or talk to the administrator.</p>
-<p>The administrator can also give you <strong>unlimited</strong> requests, or choose an <strong>automatic</strong> quota: it rises little by little while you are active (viewing, visits, requests, lists, tickets) and only drops after a long absence.</p>
+<p>The administrator can also give you <strong>unlimited</strong> requests, or choose an <strong>automatic</strong> quota: it rises little by little while you are active (viewing, visits, requests, lists, issues reported) and only drops after a long absence.</p>
+""".strip(),
+    },
+    "creer-et-partager-une-liste": {
+        "title": "Create and share a list",
+        "body_html": """
+<p>A <strong>list</strong> keeps titles at hand: what you want to watch, your favorite movies, an idea for a marathon. They are in <strong>“Lists”</strong>, in the menu of your avatar.</p>
+<ol>
+  <li>Tap <strong>“New list”</strong> and give it a name.</li>
+  <li>Choose who sees it: <strong>“Private”</strong> (only you), <strong>“Public (read-only)”</strong> (everyone sees it, only you change it) or <strong>“Collaborative”</strong> (everyone can add titles to it).</li>
+  <li>Add titles with the bookmark on the posters, or <strong>“Add to list”</strong> on the page of a title.</li>
+</ol>
+<ul>
+  <li>The <strong>“Public”</strong> tab shows those of the other members. <strong>“Copy list”</strong> gives you a version of your own.</li>
+  <li>When a title of one of your lists lands in the library, the bell tells you.</li>
+  <li>Sharing public lists moves the <strong>“Curator”</strong> trophy forward.</li>
+</ul>
+""".strip(),
+    },
+    "suivre-une-serie-et-attendre-un-film": {
+        "title": "Follow a series, wait for a movie",
+        "body_html": """
+<p>The portal can watch out for you for the new episodes of a series and the release of a movie.</p>
+<p><strong>A series:</strong> open its page and tap <strong>“Follow”</strong>. When new episodes land in the library, you get <strong>a single notification</strong> that says how many, even if a whole season comes at once. Allow about an hour after they land.</p>
+<p><strong>A movie not out yet:</strong> open its page and tap <strong>“Tell me when it's out”</strong>. You are told on the day it comes out, then when the movie lands in the library. The reminder then goes away by itself.</p>
+<ul>
+  <li>Your series are in <strong>“Lists”</strong>, under the <strong>“Followed”</strong> tab. Your movies are in the calendar, under <strong>“My reminders”</strong>.</li>
+  <li>To stop, tap <strong>“Stop following”</strong> or <strong>“Cancel the reminder”</strong>, there or on the page of the title.</li>
+  <li>Following a title is not asking for it: if it is not in the library, remember <strong>“Request”</strong>.</li>
+  <li>Nothing comes? Check <strong>Settings → Notifications</strong>, under <strong>“Library”</strong>.</li>
+</ul>
 """.strip(),
     },
 }

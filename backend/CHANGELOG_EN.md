@@ -123,6 +123,7 @@ This section intentionally has no date so it is not shown to users.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
+- Help — a starter article nobody edited is brought up to date at each version, even once opened in the editor.
 - Help — a starter article deleted for good no longer comes back at the next start.
 - Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.
