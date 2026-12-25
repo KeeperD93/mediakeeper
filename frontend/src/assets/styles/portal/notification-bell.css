@@ -49,7 +49,7 @@
   border-radius: var(--radius-card);
   box-shadow: 0 24px 60px rgb(0, 0, 0, 0.6);
   color: var(--portal-text-primary);
-  z-index: 8900;
+  z-index: calc(var(--portal-z-fab) + 1); /* a window: the "+" goes under it */
   display: flex;
   flex-direction: column;
   overflow: hidden;

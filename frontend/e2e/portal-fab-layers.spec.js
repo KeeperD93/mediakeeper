@@ -25,10 +25,11 @@ const chatHandlers = unread => [
   stub('chat-mark-read', url => url.pathname === '/api/portal/chat/mark-read', {}),
 ]
 
-async function openTickets(page, profile = {}, unread = 0) {
+async function openTickets(page, profile = {}, unread = 0, extraOverrides = []) {
   const tracker = await mockAuthenticatedPortal(page, {
     profile: { ...DEFAULT_VIEWER_PROFILE, ...profile },
     pageHandlers: [...portalTicketsHandlers(), ...chatHandlers(unread)],
+    extraOverrides,
   })
   await page.goto('/portal/tickets')
   await expect(page.getByRole('heading', { level: 1, name: 'Issues' })).toBeVisible()
@@ -43,7 +44,7 @@ const layerAt = (page, selector) =>
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
     if (hit?.closest('.pt-chat')) return 'chat'
     if (hit?.closest('.pt-fab')) return 'fab'
-    if (hit?.closest('.pt-popup-overlay')) return 'window'
+    if (hit?.closest('.pt-popup-overlay, .pt-bell-popup, .pt-cal-popup')) return 'window'
     return hit ? hit.tagName : 'nothing'
   }, selector)
 
@@ -72,6 +73,53 @@ test.describe('The floating "+" on a phone', () => {
     await expect.poll(() => layerAt(page, '.pt-fab-main')).toBe('window')
     expect(tracker.unexpected).toEqual([])
   })
+
+  // The two that open from the top bar, long enough to come down to the "+".
+  for (const [name, popup, open] of [
+    ['bell', '.pt-bell-popup', page => page.locator('.pt-bell').click()],
+    [
+      'calendar',
+      '.pt-cal-popup',
+      async page => {
+        await page.locator('.pt-avatar-trigger').click()
+        await page.locator('.pt-avatar-pop-item', { hasText: 'Calendar' }).click()
+      },
+    ],
+  ]) {
+    test(`goes under the ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 })
+      const ten = line => Array.from({ length: 10 }, (_, i) => line(i + 1))
+      const tracker = await openTickets(page, {}, 0, [
+        stub('bell-lines', url => url.pathname === '/api/portal/notifications', {
+          items: ten(id => ({
+            id,
+            type: 'awaited_film',
+            payload: { tmdb_id: id, media_type: 'movie', title: `Test Movie ${id}` },
+            read: true,
+            created_at: '2026-01-01T10:00:00Z',
+          })),
+          next_cursor: null,
+          has_more: false,
+        }),
+        stub('reminders', url => url.pathname === '/api/portal/follows/releases', {
+          items: ten(tmdb_id => ({
+            tmdb_id,
+            media_type: 'movie',
+            title: `Test Movie ${tmdb_id}`,
+            poster_url: null,
+            release_date: null,
+            is_out: false,
+          })),
+          next_cursor: null,
+        }),
+      ])
+      await open(page)
+      await expect(page.locator(popup).getByText('Test Movie 10', { exact: false })).toBeAttached()
+
+      await expect.poll(() => layerAt(page, '.pt-fab-main')).toBe('window')
+      expect(tracker.unexpected).toEqual([])
+    })
+  }
 
   test('opens its chat panel above itself', async ({ page }) => {
     const tracker = await openTickets(page, { chat_enabled: true })

@@ -97,6 +97,7 @@ This section intentionally has no date so it is not shown to users.
 - Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
 - Bell — from an open issue, it does lead to another one.
+- Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
 - Issues — ticket dates: colons placed right in English and French.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open tickets shown even at 0, no gap.
