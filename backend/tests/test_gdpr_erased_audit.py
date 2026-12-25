@@ -67,6 +67,7 @@ NOTHING_PERSONAL = {
     constants.ACTION_POLL_CORRECTED,
     constants.ACTION_POLL_CLOSED,
     constants.ACTION_POLL_DELETED,
+    constants.ACTION_POLL_ANSWER_REMOVED,
 }
 
 UNDO = {

@@ -34,6 +34,10 @@ def in_audience(role: str | None, audience: str) -> bool:
     return role in _ASKED[audience]
 
 
+def audiences_of(role: str | None) -> list[str]:
+    return [audience for audience in _ASKED if in_audience(role, audience)]
+
+
 def end_of(poll: Poll) -> datetime:
     return cast(datetime, assume_utc(poll.ends_at))  # the column is never empty
 

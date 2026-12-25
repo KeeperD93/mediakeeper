@@ -21,6 +21,7 @@ from services.portal.polls import (
     correct_poll,
     create_poll,
     delete_poll,
+    remove_text,
 )
 from tests._polls_helpers import add_poll, bundle, key_of, poll_body
 from tests._portal_profile_helpers import make_portal_user
@@ -129,6 +130,23 @@ async def test_an_answer_waits_for_what_the_administrator_is_doing(db_session, m
         await admin.commit()
         assert await waiting == refused
     assert await _paid(db_session, members[0]) == (0, 0)
+
+
+async def test_an_answer_given_while_a_text_is_removed_is_kept(db_session, members):
+    poll_id, engine = await add_poll(db_session, options=[], free_text=True), db_session.bind
+
+    async def write(member: int, text: str):
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            await answer_poll(db, member, poll_id, revision=1, picks=[0], text=text, key=key_of(str(member)))
+
+    await write(members[0], "Rude")
+    async with asyncio.timeout(30), AsyncSession(engine, expire_on_commit=False) as admin:
+        await remove_text(admin, poll_id, "Rude")
+        waiting = asyncio.create_task(write(members[1], "A western"))
+        await somebody_waits(engine)
+        await admin.commit()
+        await waiting
+    assert await bundle(db_session, poll_id) == [{"picks": [0], "text": "A western"}]
 
 
 async def test_an_account_deleted_while_it_answers_leaves_a_voice_or_none(db_session, at_once, members):

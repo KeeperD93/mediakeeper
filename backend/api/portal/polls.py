@@ -1,13 +1,13 @@
-"""Answering the polls of the portal. Nothing but a refusal tells one answer from another, and
-nothing of an answer is logged."""
+"""Reading and answering the polls of the portal. The reply to an answer is the same whatever it is,
+and nothing of an answer is logged."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal._poll_refusals import nothing_of_it_logged, told_to_the_client
-from api.portal.deps import get_current_profile
+from api.portal.deps import get_current_profile, get_request_lang
 from constants.adult_marks import MAX_DB_INT
 from constants.polls import ANSWER_MAX_CHARS, MAX_OPTIONS
 from core.database import get_db
@@ -40,6 +40,24 @@ class OwnAnswerBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     key: DeviceKey
+
+
+@router.get("")
+async def list_polls(up: Member, db: Db):
+    user, profile = up
+    return {"items": await polls.list_polls(db, user.id, profile.role)}
+
+
+@router.get("/{poll_id}/answers")
+@limiter.shared_limit("60/minute", scope="poll-read", key_func=portal_user_or_ip_key)
+async def read_answers(
+    poll_id: PollId, request: Request, up: Member, db: Db,
+    pick: Annotated[int, Query(ge=0, le=MAX_OPTIONS)],
+    page: Annotated[int, Query(ge=1, le=1000)] = 1,
+    lang: str = Depends(get_request_lang),
+):
+    async with told_to_the_client(db):
+        return await polls.read_answers(db, up[1].role, poll_id, pick, page=page, lang=lang)
 
 
 @router.post("/{poll_id}/answer")

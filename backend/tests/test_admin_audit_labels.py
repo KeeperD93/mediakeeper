@@ -27,6 +27,7 @@ _INSTANCE_WIDE_ACTIONS = {
     constants.ACTION_POLL_CORRECTED,
     constants.ACTION_POLL_CLOSED,
     constants.ACTION_POLL_DELETED,
+    constants.ACTION_POLL_ANSWER_REMOVED,
 }
 _ACTIONS_LISTED_PER_USER = sorted(
     value

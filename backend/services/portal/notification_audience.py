@@ -3,6 +3,7 @@
 ``but`` leaves out whoever did the thing: their own action is no news to them.
 """
 import asyncio
+from collections import Counter
 from collections.abc import Iterable
 
 from sqlalchemy import Row, select
@@ -50,6 +51,11 @@ async def backoffice_admins(db: AsyncSession, *, but: int | None = None) -> list
         row.user_id for row in admins
         if has_backoffice_access(row.username, row.hashed_password, is_active=True)
     ])
+
+
+async def open_accounts_by_role(db: AsyncSession) -> Counter[str]:
+    """How many accounts can open the portal, for each role."""
+    return Counter(row.role for row in await _open_accounts(db))
 
 
 async def _open_accounts(db: AsyncSession) -> list[Row]:

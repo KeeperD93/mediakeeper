@@ -4,15 +4,16 @@ Each change is traced with the number and the question of the poll, never with a
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
-from api.portal._poll_refusals import told_to_the_client
+from api.portal._poll_refusals import nothing_of_it_logged, told_to_the_client
 from api.portal.deps import require_admin
 from constants.adult_marks import MAX_DB_INT
 from constants.polls import (
+    ANSWER_MAX_CHARS,
     DESCRIPTION_MAX_CHARS,
     MAX_OPTIONS,
     OPTION_MAX_CHARS,
@@ -28,6 +29,7 @@ from models.user import User
 from services.portal import polls
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
+    ACTION_POLL_ANSWER_REMOVED,
     ACTION_POLL_CLOSED,
     ACTION_POLL_CORRECTED,
     ACTION_POLL_CREATED,
@@ -65,6 +67,12 @@ class PollCorrection(PollContent):
     revision: int
 
 
+class WrittenText(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=ANSWER_MAX_CHARS)
+
+
 async def _save(
     db: AsyncSession, request: Request, admin_user_id: int, action: str, poll_id: int, question: str,
     *, changed: bool = True,
@@ -77,6 +85,13 @@ async def _save(
             ip=client_ip(request), user_agent=client_ua(request), commit=False,
         )
     await db.commit()
+
+
+@router.get("/admin")
+async def list_polls_to_manage(
+    _: Admin, db: Db, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    return await polls.list_polls_to_manage(db, cursor, limit)
 
 
 @router.post("")
@@ -110,4 +125,12 @@ async def delete_poll(poll_id: PollId, request: Request, admin: Admin, db: Db):
     async with told_to_the_client(db):
         question = await polls.delete_poll(db, poll_id)
         await _save(db, request, admin[0].id, ACTION_POLL_DELETED, poll_id, question)
+    return {"success": True}
+
+
+@router.post("/{poll_id}/answers/remove")
+async def remove_text(poll_id: PollId, request: Request, body: WrittenText, admin: Admin, db: Db):
+    async with told_to_the_client(db), nothing_of_it_logged():
+        question = await polls.remove_text(db, poll_id, body.text)
+        await _save(db, request, admin[0].id, ACTION_POLL_ANSWER_REMOVED, poll_id, question)
     return {"success": True}

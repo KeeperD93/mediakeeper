@@ -15,6 +15,7 @@ from constants.polls import (
     POLL_HAS_ANSWERS,
     POLL_NOT_FOUND,
     POLL_OVER,
+    POLL_TEXT_NOT_FOUND,
     POLL_TOO_MANY_OPEN,
 )
 from services.portal.polls import PollRefused
@@ -23,6 +24,7 @@ logger = logging.getLogger("mediakeeper.portal.polls")
 
 _HTTP_STATUS_OF_CODE = {
     POLL_NOT_FOUND: 404,
+    POLL_TEXT_NOT_FOUND: 404,
     POLL_ALREADY_OPEN: 409,
     POLL_ANSWERED_ELSEWHERE: 409,
     POLL_CHANGED: 409,

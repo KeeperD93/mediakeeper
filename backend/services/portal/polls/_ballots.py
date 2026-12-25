@@ -8,6 +8,7 @@ The bundle is one value, sorted by a tag nobody chooses: neither its order nor t
 wrote it says who wrote what.
 """
 import hashlib
+from collections.abc import Callable
 
 from models.portal.poll import Poll
 
@@ -46,6 +47,17 @@ def ballot_of(poll: Poll, user_id: int, key: str) -> dict | None:
 def nameless_answers(poll: Poll) -> list[dict]:
     """Every answer, with nothing that leads back to its author."""
     return [_without_tag(ballot) for ballot in poll.ballots]
+
+
+def rewrite_ballots(poll: Poll, change: Callable[[dict], dict | None]) -> bool:
+    """Replace each answer by what ``change`` makes of it, or drop it. Returns whether any moved. The
+    caller holds the poll."""
+    kept = [
+        {**answer, _TAG: ballot[_TAG]} for ballot in poll.ballots if (answer := change(_without_tag(ballot))) is not None
+    ]
+    moved = kept != poll.ballots
+    poll.ballots = kept
+    return moved
 
 
 def _without_tag(ballot: dict) -> dict:

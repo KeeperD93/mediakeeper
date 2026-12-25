@@ -17,11 +17,12 @@ from constants.polls import (
     POLL_NOT_FOUND,
     POLL_OVER,
     POLL_TEXT_MISSING,
+    POLL_TEXT_NOT_FOUND,
 )
 from models.portal.poll import Poll, PollAnswer
 from services.portal.xp import grant_poll_xp, locked_profile
 
-from ._ballots import ballot_of, proof_of, put_ballot
+from ._ballots import ballot_of, proof_of, put_ballot, rewrite_ballots
 from ._rules import PollRefused, in_audience, is_open, locked_poll, place_to_write
 from ._text import clean_text
 
@@ -97,3 +98,29 @@ async def own_anonymous_answer(db: AsyncSession, user_id: int, role: str, poll_i
         raise PollRefused(POLL_INVALID_KEY)
     here = found.proof == proof_of(key, poll_id, user_id)
     return {"here": here, "answer": ballot_of(found.Poll, user_id, key) if here else None}
+
+
+async def remove_text(db: AsyncSession, poll_id: int, text: str) -> str:
+    """Take out what somebody wrote, wherever it is written the same: the author of an anonymous one
+    is not known. The other answers of the same members stay, and so does their XP. Returns the
+    question, for the trace; the caller commits."""
+    poll = await locked_poll(db, poll_id)
+
+    def without_it(answer: dict) -> dict | None:
+        if answer.get("text") != text:
+            return answer
+        others = [pick for pick in answer["picks"] if pick != place_to_write(poll)]
+        return {"picks": others} if others else None
+
+    if poll.anonymous:
+        removed = rewrite_ballots(poll, without_it)
+    else:
+        removed = False
+        answers = select(PollAnswer).where(PollAnswer.poll_id == poll_id, PollAnswer.value.is_not(None))
+        for row in await db.scalars(answers):
+            kept = without_it(row.value)
+            if kept != row.value:
+                row.value, removed = kept, True
+    if not removed:
+        raise PollRefused(POLL_TEXT_NOT_FOUND)
+    return poll.question

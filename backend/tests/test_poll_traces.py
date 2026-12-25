@@ -4,7 +4,7 @@ Two worlds that only differ by who voted for what must leave the same database a
 """
 import logging
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import delete, select, text, update
@@ -21,7 +21,7 @@ from tests._postgres_database import POSTGRES
 
 pytestmark = pytest.mark.asyncio
 
-COMEDY, DRAMA_AND_OTHER = {"picks": [0]}, {"picks": [1, 2], "text": "A western"}
+READERS = {"carol": "viewer", "momo": "moderator", "ada": "admin"}
 # What the drawn keys make, and the numbers the database gives in turn.
 _DRAWN = re.compile(r"\b[0-9a-f]{32}(?:[0-9a-f]{32})?\b")
 _NUMBERS = {"id", "poll_id"}
@@ -57,29 +57,50 @@ def logged(caplog):
     return lambda: [record.getMessage() for record in caplog.records if record.name.split(".")[0] in names]
 
 
-async def _world(client, db_session, votes: dict[str, dict]) -> dict:
+async def _everything_told(client, poll_id: int) -> str:
+    """Every reply about the poll, to each kind of reader."""
+    told = []
+    for name in READERS:
+        signed_in(client, name)
+        told += [(await client.get(POLLS)).text, (await client.get(f"{POLLS}/admin")).text]
+        for pick in range(4):
+            told.append((await client.get(f"{POLLS}/{poll_id}/answers", params={"pick": pick})).text)
+    return "\n".join(told).replace(f'"id":{poll_id},', "")
+
+
+async def _world(client, db_session, settings: dict, votes: dict[str, dict]) -> tuple[dict, str]:
     for model in (Poll, XpLedger, MKNotification):
         await db_session.execute(delete(model))
     # A hundred more reach the next level, which the bell tells.
     await db_session.execute(update(UserProfile).values(xp=xp_for_level(2) - 100, level=1))
     await db_session.commit()
-    poll_id = await add_poll(db_session, free_text=True, multiple=True)
+    poll_id = await add_poll(db_session, ends_at=datetime(2100, 1, 1, tzinfo=UTC), **settings)
     for name, vote in votes.items():
         assert (await answered(client, name, poll_id, **vote))[1] == {"ok": True, "xp": 100}
         await signed_in(client, name).post(f"{POLLS}/{poll_id}/mine", json={"key": key_of(name)})
-    return await _everything_stored(db_session)
+    return await _everything_stored(db_session), await _everything_told(client, poll_id)
 
 
-async def test_two_opposite_votes_leave_the_same_database_and_no_line_in_the_log(client, db_session, logged, caplog):
+@pytest.mark.parametrize(("settings", "one", "other", "witness"), [
+    ({}, {"picks": [0]}, {"picks": [1]}, "[1, 1]"),
+    ({"options": [], "free_text": True}, {"picks": [0], "text": "A western"}, {"picks": [0], "text": "A silent one"}, "A western"),
+    ({"free_text": True, "multiple": True}, {"picks": [0]}, {"picks": [1, 2], "text": "A western"}, "A western"),
+])
+async def test_two_opposite_votes_leave_the_same_database_the_same_replies_and_no_line_in_the_log(
+    client, db_session, logged, caplog, settings, one, other, witness,
+):
     for name in ("alice", "bob"):
         await make_portal_user(db_session, username=name)
+    for name, role in READERS.items():
+        await make_portal_user(db_session, username=name, role=role)
     caplog.clear()
-    one = await _world(client, db_session, {"alice": COMEDY, "bob": DRAMA_AND_OTHER})
-    other = await _world(client, db_session, {"bob": COMEDY, "alice": DRAMA_AND_OTHER})
+    stored, told = await _world(client, db_session, settings, {"alice": one, "bob": other})
+    assert (stored, told) == await _world(client, db_session, settings, {"bob": one, "alice": other})
 
-    assert one == other
-    assert {"polls", "poll_answers", "xp_ledger", "mk_notifications"} <= one.keys()
-    assert "A western" in one["polls"][0]  # the witness: the answers are in what is compared
+    # The witnesses: the answers are in what is compared, and so is everything they wrote.
+    assert {"polls", "poll_answers", "xp_ledger", "mk_notifications"} <= stored.keys()
+    assert witness.replace(" ", "") in told.replace(" ", "")
+    assert [word for word in ("alice", "bob", "user_id", "tag", "proof", key_of("alice")) if word in told.lower()] == []
     assert logged() == []
 
 

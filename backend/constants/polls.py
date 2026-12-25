@@ -11,8 +11,12 @@ POLL_AUDIENCES: Final[tuple[str, ...]] = get_args(PollAudience)
 # How long a poll stays open, in hours, and for how many days its result shows once it is over.
 PollHours = Literal[12, 24, 168, 360, 720]
 ResultDays = Literal[1, 3, 7, 15, 30]
+RESULT_DAYS: Final[tuple[int, ...]] = get_args(ResultDays)
 
 MAX_OPEN_POLLS: Final[int] = 3
+# Next to the open ones, the latest first.
+MAX_RESULTS_SHOWN: Final[int] = 3
+ANSWERS_PER_PAGE: Final[int] = 20
 
 QUESTION_MAX_CHARS: Final[int] = 200
 DESCRIPTION_MAX_CHARS: Final[int] = 1000
@@ -34,5 +38,6 @@ POLL_OVER: Final[str] = "poll_over"
 POLL_INVALID_CHOICE: Final[str] = "poll_invalid_choice"
 POLL_INVALID_KEY: Final[str] = "poll_invalid_key"
 POLL_TEXT_MISSING: Final[str] = "poll_text_missing"
+POLL_TEXT_NOT_FOUND: Final[str] = "poll_text_not_found"
 POLL_ANSWERED_ELSEWHERE: Final[str] = "poll_answered_elsewhere"
 POLL_ANSWER_FAILED: Final[str] = "poll_answer_failed"
