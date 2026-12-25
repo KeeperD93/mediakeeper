@@ -41,11 +41,11 @@
     <h3 class="pt-section-title">{{ $t('portal.calendar.reminders') }}</h3>
     <div v-for="r in reminders" :key="r.tmdb_id" class="pt-reminder-row">
       <span>{{ isMovie(r) ? '🎬' : '📺' }}</span>
-      <span class="pt-reminder-title">TMDB #{{ r.tmdb_id }}</span>
+      <span class="pt-reminder-title">{{ r.title }}</span>
       <span class="pt-reminder-date">
-        {{ r.release_date ? localizedDate(new Date(r.release_date)) : '—' }}
+        {{ r.release_date ? localizedDate(new Date(`${r.release_date}T00:00`)) : '—' }}
       </span>
-      <button class="pt-icon-btn" @click="removeRem(r.tmdb_id)"><i class="icon-x" /></button>
+      <button class="pt-icon-btn" @click="removeRem(r)"><i class="icon-x" /></button>
     </div>
     <div v-if="!reminders.length" class="pt-empty">{{ $t('portal.calendar.noReminders') }}</div>
   </div>
@@ -54,14 +54,15 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useApi } from '@/composables/useApi'
-import { usePortalSocial } from '@/composables/portal/usePortalSocial'
-import { isMovie } from '@/constants/media'
+import { useFollows } from '@/composables/portal/useFollows'
+import { MEDIA_TYPE, isMovie } from '@/constants/media'
 import { localizedDate } from '@/utils/datetime'
 
 defineEmits(['select'])
 
 const { apiGet } = useApi()
-const { reminders, fetchReminders, removeReminder } = usePortalSocial()
+const { fetchFollowed, unfollow } = useFollows()
+const reminders = ref([])
 
 const currentMonth = ref(new Date())
 const upcomingItems = ref([])
@@ -103,15 +104,18 @@ function nextMonth() {
   d.setMonth(d.getMonth() + 1)
   currentMonth.value = d
 }
-async function removeRem(tmdbId) {
-  await removeReminder(tmdbId)
-  await fetchReminders()
+async function loadReminders() {
+  reminders.value = await fetchFollowed(MEDIA_TYPE.MOVIE)
+}
+async function removeRem(reminder) {
+  await unfollow(reminder)
+  await loadReminders()
 }
 
 onMounted(async () => {
   const [res] = await Promise.all([
     apiGet('/api/portal/catalog/upcoming').catch(() => null),
-    fetchReminders(),
+    loadReminders(),
   ])
   if (res) {
     upcomingItems.value = (res.items || []).map(item => ({

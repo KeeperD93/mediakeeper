@@ -55,6 +55,7 @@ async def test_collect_returns_every_table_promised_in_kickoff(db_session):
         "user_ratings",
         "user_achievements",
         "release_reminders",
+        "series_follows",
         "chat_messages",
         "media_requests",
         "adult_mark_reports",
