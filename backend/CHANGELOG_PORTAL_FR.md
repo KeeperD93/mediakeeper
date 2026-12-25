@@ -161,6 +161,8 @@ utilisateurs.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
 - Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
+- Mon profil et « Dernières lectures » — deux titres du même nom ont chacun leur carte, un titre à peine ouvert n'en a plus.
+- Mon profil — séries : la bonne affiche, la bonne page, et « Le plus revu » compte aussi les séries.
 - Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.

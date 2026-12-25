@@ -146,3 +146,68 @@ async def test_what_somebody_else_watched_is_not_shown(services, alice, db_sessi
     holds(services, film(1, times=1))
     await remember(db_session, play(film(1), user_id="u2", user_name="bob"))
     assert await _shown(alice, "profile") == await _shown(alice, HISTORY) == []
+
+
+@both_pages
+async def test_two_titles_of_one_name_are_two(services, alice, db_session, page):
+    """A film and its remake, a film and a series: a title is known by its number."""
+    same = {"Name": "Same Name"}
+    films, shows = [film(1, times=1, **same), film(2, **same)], [series(1, **same), series(2, **same)]
+    stories = [episode(1, 1, times=1), episode(2, 1)]
+    holds(services, *films, *shows, episodes=stories)
+    await remember(
+        db_session, play(films[0]), play(films[1], ago=1, watched=0.5),
+        *(play(story, ago=2 + ago, series_name="Same Name", series_id=f"s{ago + 1}") for ago, story in enumerate(stories)),
+        play(films[0], ago=9),
+    )
+    assert await _shown(alice, page) == [("Same Name", "watched"), ("Same Name", "in_progress")] * 2
+
+
+@both_pages
+async def test_a_series_is_not_taken_for_the_one_whose_name_holds_its_own(services, alice, db_session, page):
+    story = episode(1, 1, times=1)
+    holds(services, series(5, Name="Test Show 1 Again"), series(1), episodes=[story])
+    await remember(db_session, play(story))
+    shown = (await open_page(alice))["recent_watches"] if page == "profile" else (await open_page(alice, page))["items"]
+    assert [(one["tmdb_id"], one["watch_status"]) for one in shown] == [(1, "watched")]
+
+
+@both_pages
+@pytest.mark.parametrize("held", ["tmdb:1", "gone", "s1"])
+async def test_a_series_is_found_by_the_id_its_play_bears_else_by_its_name(services, alice, db_session, page, held):
+    """Renamed since, its id still tells. Made again there, its name does."""
+    story = episode(1, 1, times=1)
+    holds(services, series(1, **({"Name": "Renamed Since"} if held == "s1" else {})), episodes=[story])
+    await remember(db_session, play(story, series_id=held))
+    assert await _shown(alice, page) == [("Test Show 1", "watched")]
+
+
+@both_pages
+async def test_what_the_admin_left_out_of_the_statistics_is_not_shown(services, alice, db_session, page):
+    db_session.add(Setting(key="stats.exclusions", value='[{"mode": "exact", "value": "Test Movie 1"}]'))
+    holds(services, film(1, times=1), film(2, times=1))
+    await remember(db_session, play(film(1)), play(film(2), ago=1))
+    assert await _shown(alice, page) == [("Test Movie 2", "watched")]
+
+
+@both_pages
+async def test_a_film_the_media_server_says_nothing_of_is_told_by_its_plays(services, alice, db_session, page):
+    films = [film(1), film(2)]
+    holds(services, *films)
+    services.gives[HER_ITEMS] = 404
+    await remember(db_session, play(films[0]), play(films[1], ago=1, watched=0.5))
+    assert await _shown(alice, page) == [("Test Movie 1", "watched"), ("Test Movie 2", "in_progress")]
+
+
+async def test_a_title_opened_by_mistake_is_not_among_the_last_ones(services, alice, db_session):
+    """Unless the media server says it was watched: marked as seen there, or finished elsewhere."""
+    films = [film(1), film(2, times=1), film(3)]
+    stories = [episode(1, 1), episode(2, 1, times=1)]
+    holds(services, *films, series(1), series(2), episodes=stories)
+    await remember(
+        db_session, *(play(one, ago=ago, watched=0) for ago, one in enumerate(films[:2])),
+        # Imported, that lasted a few seconds.
+        play(films[2], ago=3, watched=0.001, duration_ticks=0),
+        *(play(story, ago=4 + ago, watched=0) for ago, story in enumerate(stories)),
+    )
+    assert await _shown(alice, "profile") == [("Test Movie 2", "watched"), ("Test Show 2", "watched")]

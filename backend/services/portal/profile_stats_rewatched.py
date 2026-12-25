@@ -33,12 +33,12 @@ async def compute_most_rewatched(
     Falls back to the local ``complete_views`` accounting (live + legacy
     plugin sessions) when no Emby user id can be resolved.
     """
-    from services.portal.profile_stats_emby import (
-        _find_series_emby_id, resolve_emby_user_id,
-    )
     from services.portal.profile_stats_completion import (
-        aggregate_play_signal, complete_views, fetch_runtimes,
+        aggregate_play_signal,
+        complete_views,
+        fetch_runtimes,
     )
+    from services.portal.profile_stats_emby import find_series, resolve_emby_user_id
     from services.settings import get_active_media_source
 
     source = await get_active_media_source(db)
@@ -52,7 +52,7 @@ async def compute_most_rewatched(
         rows = (await db.execute(
             select(
                 PlaybackSession.item_type, PlaybackSession.item_id,
-                PlaybackSession.item_name, PlaybackSession.series_name,
+                PlaybackSession.item_name, PlaybackSession.series_name, PlaybackSession.series_id,
                 PlaybackSession.position_ticks, PlaybackSession.duration_ticks,
             ).where(user_filter, *excl_filters)
         )).all()
@@ -68,8 +68,10 @@ async def compute_most_rewatched(
     for r in movie_rows:
         movie_meta.setdefault(r.item_id, {"title": r.item_name})
     series_meta: dict[str, set] = {}
+    series_borne: dict[str, str | None] = {}
     for r in ep_rows:
         series_meta.setdefault(r.series_name, set()).add(r.item_id)
+        series_borne[r.series_name] = r.series_id or series_borne.get(r.series_name)
 
     movie_agg = aggregate_play_signal(movie_rows)
     ep_agg = aggregate_play_signal(ep_rows)
@@ -129,13 +131,12 @@ async def compute_most_rewatched(
         reverse=True,
     )[:8]
 
-    # Resolve series id + fetch episode list in parallel for all 8
-    # candidates — cuts ~16 sequential Emby HTTP calls down to 2
-    # concurrent rounds, saving ~1-1.5 s on the profile-full latency.
+    known = await find_series({(series_borne[sn], sn) for sn in series_candidates}, emby_url, emby_key)
+
+    # Fetch the episode lists in parallel for all 8 candidates, saving
+    # ~1 s on the profile-full latency.
     async def _series_min_views(sn: str):
-        if not emby_url:
-            return None
-        series_emby_id = await _find_series_emby_id(sn, emby_url, emby_key)
+        series_emby_id = known.get((series_borne[sn], sn))
         if not series_emby_id:
             return None
         params = {"Fields": "LocationType,ParentIndexNumber,RunTimeTicks,UserData"}
