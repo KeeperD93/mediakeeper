@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.playback_stats import PlaybackSession
 from services.portal._watch_threshold import session_meets_threshold
 from services.portal.personal import _infer_genres_from_history_full
-from services.portal.personal_utils import TMDB_GENRE_NAME_TO_ID
+from services.portal.personal_utils import FILM_GENRE_OF, TMDB_GENRE_NAME_TO_ID
+from services.portal.trophy_rules import load_titles, title_among
 
 logger = logging.getLogger("mediakeeper.portal.profile_stats")
 
@@ -21,10 +22,10 @@ async def compute_genre_stats(
 ) -> list[dict]:
     """Top 8 genres with percentage.
 
-    First tries an instant aggregation of PlaybackSession.genres across the
-    user's full history (Emby's CSV genre names → TMDB ids via
-    TMDB_GENRE_NAME_TO_ID). When that column is empty (old sessions before
-    genre collection) or unmapped, falls back to the sampled + TMDB-fetched
+    First tries an instant aggregation across the user's full history: the
+    genres TMDB numbers for each title, and the names Emby gave the play, read in
+    French and in English (TMDB_GENRE_NAME_TO_ID).
+    When neither tells anything, falls back to the sampled + TMDB-fetched
     inference so newer users and legacy users both get stats."""
     # Build a case-insensitive name → id lookup once per call
     name_to_id_ci = {k.lower(): v for k, v in TMDB_GENRE_NAME_TO_ID.items()}
@@ -38,20 +39,19 @@ async def compute_genre_stats(
         # unique (user × media) once the watch threshold is crossed.
         rows = await db.execute(
             select(
+                PlaybackSession.session_key,
                 PlaybackSession.item_id,
+                PlaybackSession.item_name,
                 PlaybackSession.item_type,
+                PlaybackSession.series_id,
                 PlaybackSession.series_name,
                 PlaybackSession.genres,
                 PlaybackSession.position_ticks,
                 PlaybackSession.duration_ticks,
             )
-            .where(
-                uf,
-                PlaybackSession.genres.isnot(None),
-                PlaybackSession.genres != "",
-                *excl,
-            )
+            .where(uf, *excl)
         )
+        titles = await load_titles(db, uf)
         seen_keys: set[tuple[str, str]] = set()
         counter: Counter[int] = Counter()
         for row in rows.all():
@@ -63,11 +63,14 @@ async def compute_genre_stats(
                 key = ("item", row.item_id or "")
             if not key[1] or key in seen_keys:
                 continue
-            seen_keys.add(key)
-            for raw in (row.genres or "").split(","):
-                gid = name_to_id_ci.get(raw.strip().lower())
-                if gid:
-                    counter[gid] += 1
+            title = title_among(titles, row, by_name=True)
+            names = (raw.strip().lower() for raw in (row.genres or "").split(","))
+            # Both, as the trophies: TMDB has no horror, thriller nor romance among the genres of the series.
+            numbers = {*(title and title.genre_ids or ()), *(name_to_id_ci[name] for name in names if name in name_to_id_ci)}
+            genres = {FILM_GENRE_OF.get(number, number) for number in numbers}
+            if genres:
+                seen_keys.add(key)
+                counter.update(genres)
         if counter:
             total = sum(counter.values()) or 1
             return [

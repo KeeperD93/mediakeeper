@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, SmallInteger, String, DateTime
+from sqlalchemy import JSON, Boolean, Column, Integer, SmallInteger, String, DateTime
 from datetime import datetime, timezone
 from models.base import Base
 
@@ -19,6 +19,10 @@ class EmbyTmdbIndex(Base):
     original_language  = Column(String(2), nullable=True)
     # The TMDB collection a film is part of, such as a trilogy; none for a series.
     collection_id      = Column(Integer, nullable=True)
+    # The numbers TMDB gives its genres, the same in every language; none until it was asked for them.
+    genre_ids          = Column(JSON(none_as_null=True), nullable=True)
+    # Whether TMDB gives a film its Christmas keyword; none for a series.
+    christmas          = Column(Boolean, nullable=True)
     # When TMDB answered about this title, whatever it had to say: a film of no
     # collection is not one still to ask about.
     enriched_at        = Column(DateTime(timezone=True), nullable=True)

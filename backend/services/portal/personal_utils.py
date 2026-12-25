@@ -72,6 +72,9 @@ TMDB_GENRE_NAME_TO_ID: dict[str, int] = {
     "Reality": 10764, "Soap": 10766, "Talk": 10767,
 }
 
+# The genres of the series the interface shows under the name of one of the films.
+FILM_GENRE_OF: dict[int, int] = {10759: 28, 10765: 878}
+
 
 def _playback_user_filter(user: User | None, profile: UserProfile | None):
     """WHERE filter mapping a Portal account to its ``PlaybackSession`` rows."""

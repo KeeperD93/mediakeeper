@@ -112,6 +112,7 @@ This section intentionally has no date so it is not shown to users.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
 - Genres — series count towards the profile's genres and the genre trophies.
+- My profile — your genres are right whatever the language your library's titles are described in.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
@@ -151,6 +152,7 @@ This section intentionally has no date so it is not shown to users.
 - Trailers — several playing at the same time no longer block the portal.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Secret trophies — a problem that affected earning them has been fixed: "Trick or Treat", "Christmas Spirit", "Valentine", "Easter", "Friday the 13th", "Happy New Year", "Summer Vibes", "Early Bird", "Night Owl", "Insomniac", "The Gourmet", "Sunday Funday", "Faithful", "The Nostalgic", "The Latecomer", "The Classic", "The Purist", "The Bilingual", "4K Addict", "Pilot", "The Butterfly", "The Zapper", "The Indecisive", "Double Feature", "Triple Feature", "The Ghost", "The Loner", "In Sync", "The King", "No Life", "Background Noise", "Ultimate All-Nighter", "Ultimate Marathoner", "The Ultimate Collector" and "The Whole Thing".
+- Secret trophies — earned whatever the language your library's titles are described in.
 - "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
@@ -196,6 +198,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.
+- Home — "Oscars & awards": the best rated movies, no longer Christmas ones.
 - Title page — runtime written properly: "2h08" instead of "2h8".
 - Title page — always the right title, even when going back while another one loads.
 

@@ -30,7 +30,7 @@ from ._play import (
     FinishedPlay,
     Play,
     Title,
-    plain_name,
+    title_among,
     with_start,
 )
 from ._progress import Moments, Progress
@@ -38,6 +38,8 @@ from ._proofs import Proofs
 from ._works import Inventory
 
 type Month = tuple[int, int]
+# What a rule once read in the play itself: another title that took its id since must not answer for it.
+_ONLY_BY_NAME = frozenset({"genre_ids", "christmas"})
 # A doubt that spares no date.
 ALWAYS = datetime.min.replace(tzinfo=UTC)
 
@@ -87,17 +89,8 @@ class Player:
         """``moment`` on the clock of the instance."""
         return to_local(moment, self.zone) or moment
 
-    def title_of(self, play: Play) -> Title | None:
-        """What is known of the film played, or of the series of the episode, gone since or not.
-
-        A media server installed again gives its ids to other titles: one that is gone only
-        answers for the plays that bear its name."""
-        title = self.titles.get(play.index_id) if play.index_id else None
-        if title is None or title.is_series != (play.item_type == EPISODE):
-            return None
-        if title.removed and plain_name(title.name) != plain_name(play.series_name if title.is_series else play.item_name):
-            return None
-        return title
+    def title_of(self, play: Play, *, by_name: bool = False) -> Title | None:
+        return title_among(self.titles, play, by_name=by_name)
 
     def apart(self, play: Play) -> Hashable:
         """What only differs between two titles for certain, to count different ones: watched here and
@@ -128,17 +121,20 @@ class Player:
                 titles[play.title_in_series].append(play)
         return titles
 
-    def unknown_title_at(self, field: str, films_only: bool) -> datetime | None:
+    def unknown_title_at(
+        self, field: str, films_only: bool, on_day: Callable[[datetime], bool] | None = None,
+    ) -> datetime | None:
         """When a title was first watched whose ``field`` is not known for certain: what the rules on
-        the titles now find in a later one, they may have found in that one."""
+        the titles now find in a later one, they may have found in that one, had it been ``on_day``."""
+        plays = self.finished if on_day is None else [play for play in with_start(self.finished) if on_day(play.local_start)]
         return next((
-            play.completed_at for play in self.finished
+            play.completed_at for play in plays
             if not (films_only and play.item_type == EPISODE) and not self._knows(play, field)
         ), None)
 
     def _knows(self, play: Play, field: str) -> bool:
         """Whether what the index says of ``field``, nothing included, is said of that title."""
-        title = self.title_of(play)
+        title = self.title_of(play, by_name=field in _ONLY_BY_NAME)
         if title is None:
             return False
         if field == "collection_id":
@@ -226,6 +222,8 @@ class Rule:
     title_field: str | None = None
     # Leaves the episodes aside: a series nobody knows leaves no doubt.
     films_only: bool = False
+    # The days it looks at: a title started on another one leaves no doubt either.
+    on_day: Callable[[datetime], bool] | None = None
     # Reads the clock of the instance: ``zone_correction`` judges it again once a zone is chosen.
     by_the_clock: bool = False
 
@@ -242,5 +240,5 @@ class Rule:
             yield ALWAYS
         if Need.OTHERS in self.needs and player.others.has_undated_plays:
             yield ALWAYS
-        if self.title_field and (moment := player.unknown_title_at(self.title_field, self.films_only)):
+        if self.title_field and (moment := player.unknown_title_at(self.title_field, self.films_only, self.on_day)):
             yield moment
