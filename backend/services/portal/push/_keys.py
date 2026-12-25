@@ -95,9 +95,9 @@ async def ensure_keys(db: AsyncSession) -> VapidKeys:
 
     Two first calls at once would each write a pair and the last one would win.
     The browser served by the losing call holds a public half whose private half
-    was overwritten: its push service refuses the first message, the device is
-    reported gone and subscribes again. The window is one request wide, on a
-    brand-new instance, so it is left as is rather than locked.
+    was overwritten: its push service refuses every message, until it opens the
+    portal again and subscribes anew (``resume`` of ``usePushDevice.js``). The window
+    is one request wide, on a brand-new instance, so it is left as is rather than locked.
     """
     existing = await read_keys(db)
     if existing is not None:

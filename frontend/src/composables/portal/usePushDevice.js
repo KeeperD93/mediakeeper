@@ -29,6 +29,18 @@ function keyToBytes(raw) {
 }
 
 /**
+ * Whether this box was opened with the key the portal signs with today: a push service refuses
+ * any other. A browser that does not say which key it used is taken to be right.
+ */
+function isOpenedWith(subscription, key) {
+  const used = subscription.options?.applicationServerKey
+  if (!used) return true
+  const bytes = new Uint8Array(used)
+  const wanted = keyToBytes(key)
+  return bytes.length === wanted.length && bytes.every((byte, index) => byte === wanted[index])
+}
+
+/**
  * What the portal subscribes this browser with. Null on a page served without a worker
  * (waiting for one to be `ready` would last forever), and on iPhone and iPad until the
  * portal is added to the home screen.
@@ -83,12 +95,15 @@ export function usePushDevice() {
 
       // A worker that was only just installed cannot subscribe yet.
       await navigator.serviceWorker.ready
-      const subscription =
-        (await manager.getSubscription()) ||
-        (await manager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyToBytes(key),
-        }))
+      let subscription = await manager.getSubscription()
+      if (subscription && !isOpenedWith(subscription, key)) {
+        await giveUp(subscription)
+        subscription = null
+      }
+      subscription ??= await manager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: keyToBytes(key),
+      })
 
       const box = subscription.toJSON()
       await apiPost('/api/portal/push/subscribe', {
@@ -113,19 +128,21 @@ export function usePushDevice() {
     return registerCurrentDevice()
   }
 
+  async function giveUp(subscription) {
+    try {
+      await apiPost('/api/portal/push/unsubscribe', { endpoint: subscription.endpoint })
+    } catch {
+      // Already gone on the portal's side: the browser still has to let go.
+    }
+    await subscription.unsubscribe()
+  }
+
   /** Take this browser's box back, on the portal's side and its own. */
   async function disable() {
     busy.value = true
     try {
       const subscription = await currentSubscription()
-      if (subscription) {
-        try {
-          await apiPost('/api/portal/push/unsubscribe', { endpoint: subscription.endpoint })
-        } catch {
-          // Already gone on the portal's side: the browser still has to let go.
-        }
-        await subscription.unsubscribe()
-      }
+      if (subscription) await giveUp(subscription)
       registered.value = false
     } finally {
       busy.value = false
@@ -149,14 +166,19 @@ export function usePushDevice() {
 
   /**
    * Somebody is signed in: what this browser still got for another account stops, and
-   * their own notifications start again where they had been stopped.
+   * their own notifications start again where they had been stopped, or where the portal
+   * changed keys since: a database put back from elsewhere brings others.
    */
   async function resume() {
     await sendAwayTheOneBefore()
+    if (state.value !== NOTIFY_STATE.GRANTED) return
     const marks = pausedMarks()
-    if (!marks.length || state.value !== NOTIFY_STATE.GRANTED) return
-    const { mark } = await readKey()
-    if (marks.includes(mark)) await registerCurrentDevice()
+    const subscription = await currentSubscription()
+    if (!marks.length && !subscription) return
+    const { key, mark } = await readKey()
+    const isDeaf = subscription && !isOpenedWith(subscription, key)
+    // Held for nobody, somebody took this browser off their list: it stays off.
+    if (marks.includes(mark) || (isDeaf && (await refresh()))) await registerCurrentDevice()
   }
 
   // Their session ran out here, nobody signed out: the portal alone knows whose box it is.

@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from constants import notifications as notification_constants
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
+from constants.push import VAPID_SUBJECT_SETTING
 from models.user import User
 from services import tmdb
 from services.backup import restore as restore_module
@@ -18,7 +19,7 @@ from services.backup.restore import SETTINGS_KEPT_ON_RESTORE, BackupRestoreError
 from services.emby import config as emby_config
 from services.feedback import KEY_RETENTION
 from services.heartbeat import LAST_ALIVE_KEY
-from services.portal import dns_cache
+from services.portal import dns_cache, push
 from services.portal.gdpr import purge_pending_deletions
 from services.portal.streak_pauses import STREAK_PAUSES_KEY
 from services.settings import (
@@ -83,6 +84,26 @@ async def test_what_belongs_to_the_installation_stays(db_session, workspace_tmp_
 
     assert await get_setting(db_session, key) == "now"
     assert await get_setting(db_session, "restore.key") == "after"
+
+
+@pytest.mark.asyncio
+async def test_the_phones_are_still_notified_with_the_keys_they_know(db_session, workspace_tmp_path, monkeypatch):
+    """The archive was made before anybody turned notifications on, or holds the keys of another server."""
+    monkeypatch.delenv("FRONTEND_ORIGIN", raising=False)
+    await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
+    before = await push.ensure_keys(db_session)
+    stranger = {"portal.push.vapid_public": "other", "portal.push.vapid_private.secret": "other"}
+
+    for settings in (ARCHIVE_SETTINGS, ARCHIVE_SETTINGS | stranger):
+        await _restore(db_session, _archive(workspace_tmp_path, settings))
+        assert await push.ready_keys(db_session) == before
+
+
+@pytest.mark.asyncio
+async def test_the_contact_of_the_archive_replaces_the_one_there_is(db_session, workspace_tmp_path):
+    await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
+    await _restore(db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | {VAPID_SUBJECT_SETTING: "mailto:bob@example.com"}))
+    assert await get_setting(db_session, VAPID_SUBJECT_SETTING) == "mailto:bob@example.com"
 
 
 @pytest.mark.asyncio

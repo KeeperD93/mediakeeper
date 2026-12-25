@@ -13,9 +13,15 @@ from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from constants.notifications import ANNOUNCEMENT_MARKS
 from constants.portal_content import HELP_STARTERS_GIVEN_SETTING
+from constants.push import (
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
+    VAPID_SUBJECT_SETTING,
+)
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
+from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
 from .restore_secrets import check_restored_secrets, is_unreadable_secret
@@ -29,8 +35,9 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # what today's one keeps.
 # The pause days and the last sign of life go with the watch history, which stays, and
 # the starter articles given go with the help articles, which stay too. What the trophies
-# lack is read of the libraries there are now. What the full recalculation starts from goes
-# with the XP and the trophies, which stay as well.
+# lack and the languages of the libraries are read of those there are now. What the full
+# recalculation starts from goes with the XP and the trophies, which stay as well. Every
+# phone subscribed with the pair of keys there is: with another one, none hears anything.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -43,10 +50,15 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "system.last_alive_at",
     HELP_STARTERS_GIVEN_SETTING,
     LACKING_KEY,
+    LIBRARY_LANGUAGES_SETTING,
     RECALC_AWAITED_KEY,
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
     XP_HISTORY_START_KEY,
     *ANNOUNCEMENT_MARKS,
 })
+# The archive replaces it but never takes it away: without a contact, no notification leaves.
+_NEVER_REMOVED = frozenset({VAPID_SUBJECT_SETTING})
 
 # Restore never writes the Fernet key automatically: an operator must extract
 # it consciously and place it where the next process will pick it up. The
@@ -97,13 +109,14 @@ async def _restore_settings(db: AsyncSession, data: dict) -> str:
 
 async def _replace_settings(db: AsyncSession, data: dict) -> str:
     """A ZIP holds the whole configuration of its moment: a setting it lacks was still
-    at its default, so it goes back there. An empty file says nothing and removes nothing.
+    at its default, so it goes back there, but for ``_NEVER_REMOVED``. An empty file says
+    nothing and removes nothing.
     People erased since the archive stay remembered."""
     await _restore_settings(db, data)
     if data:
         await db.execute(
             delete(Setting)
-            .where(Setting.key.not_in([*data, *SETTINGS_KEPT_ON_RESTORE]))
+            .where(Setting.key.not_in([*data, *SETTINGS_KEPT_ON_RESTORE, *_NEVER_REMOVED]))
             .where(Setting.key.not_like(f"{GDPR_ERASED_KEY_PREFIX}%"))
             .execution_options(synchronize_session="fetch")
         )
