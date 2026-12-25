@@ -115,6 +115,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
 - Sous-titres — la grille d'une série montre aussi les épisodes au-delà de 500, et compte une fois un épisode en deux fichiers.
 - Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la grille et la recherche.
+- Sous-titres — bibliothèque filtrée et recherche de pistes : le nombre de résultats et de pages est le vrai.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.

@@ -2221,6 +2221,7 @@
     "library": "Bibliothèque",
     "search": "Rechercher",
     "results": "résultats",
+    "resultsAtLeast": "au moins {n} résultat | au moins {n} résultats",
     "downloadsLeft": "téléchargements restants",
     "season": "Saison",
     "scanMissing": "Actualiser",

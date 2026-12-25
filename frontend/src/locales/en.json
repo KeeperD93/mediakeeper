@@ -2222,6 +2222,7 @@
     "library": "Library",
     "search": "Search",
     "results": "results",
+    "resultsAtLeast": "at least {n} result | at least {n} results",
     "downloadsLeft": "downloads remaining",
     "scanMissing": "Refresh",
     "scanning": "Scanning…",

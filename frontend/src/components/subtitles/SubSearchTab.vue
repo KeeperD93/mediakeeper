@@ -169,7 +169,13 @@
             <Trash2 :size="13" />
             {{ $t('subtitles.deleteSelected') }} ({{ selectedStreams.length }})
           </button>
-          <span class="ss-batch-total">{{ streamTotal }} {{ $t('subtitles.results') }}</span>
+          <span class="ss-batch-total">
+            {{
+              streamTotalAtLeast
+                ? $t('subtitles.resultsAtLeast', { n: streamTotal }, streamTotal)
+                : `${streamTotal} ${$t('subtitles.results')}`
+            }}
+          </span>
         </div>
 
         <!-- Items with matching streams -->
@@ -342,6 +348,7 @@ const {
   streamTypeFilter,
   streamResults,
   streamTotal,
+  streamTotalAtLeast,
   streamSearching,
   streamSearched,
   selectedStreams,
