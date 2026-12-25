@@ -23,7 +23,7 @@ from services.instance_time import get_instance_zone
 from services.portal._leaderboard_periods import period_bounds
 from services.portal._watch_threshold import watched_session_filter
 from services.portal.available_localize import localize_emby_items
-from services.tmdb import get_meta_cached
+from services.tmdb import get_meta_cached, release_before_tmdb
 from services.settings import (
     get_active_media_source,
     get_emby_public_url,
@@ -141,16 +141,12 @@ async def get_top20(
         emby_url = source.get("url", "").rstrip("/")
         emby_key = source.get("api_key", "")
     public_url = get_emby_public_url(source) if source else ""
-    server_id = await get_emby_server_id(source) if source else ""
-
-    def _watch_link(item_id: str | None) -> str:
-        return build_emby_deep_link(public_url, item_id, server_id)
 
     # Top movies — count = distinct viewers (1 user re-watching the
     # same film stays at 1). Sub-85% sessions are dropped so a movie
     # someone sampled for 5 minutes doesn't crowd the chart.
     watched = watched_session_filter()
-    movies_q = await db.execute(
+    movies = (await db.execute(
         select(
             PlaybackSession.item_name,
             PlaybackSession.item_id,
@@ -164,10 +160,38 @@ async def get_top20(
         .group_by(PlaybackSession.item_name, PlaybackSession.item_id)
         .order_by(desc("play_count"))
         .limit(20)
-    )
+    )).all()
+
+    # Top series — count = distinct viewers per series. Without the
+    # DISTINCT, a single user binging 100 episodes would push the show
+    # past every movie in the chart (which always count 1 per user).
+    # Episodes are filtered to the watch threshold first so a quick
+    # peek at the first 5 minutes doesn't qualify the series.
+    series = (await db.execute(
+        select(
+            PlaybackSession.series_name,
+            func.count(distinct(PlaybackSession.user_id)).label("play_count"),
+        )
+        .where(
+            PlaybackSession.item_type == "Episode",
+            PlaybackSession.series_name.isnot(None),
+            PlaybackSession.started_at >= month_start,
+            watched,
+        )
+        .group_by(PlaybackSession.series_name)
+        .order_by(desc("play_count"))
+        .limit(20)
+    )).all()
+
+    # Emby and TMDB are asked from here on: they can be slow, and everything is read.
+    await release_before_tmdb(db)
+    server_id = await get_emby_server_id(source) if source else ""
+
+    def _watch_link(item_id: str | None) -> str:
+        return build_emby_deep_link(public_url, item_id, server_id)
 
     items = []
-    for r in movies_q.all():
+    for r in movies:
         items.append({
             "id": r.item_id,
             "emby_item_id": r.item_id,
@@ -182,28 +206,7 @@ async def get_top20(
             "availability": "full",
         })
 
-    # Top series — count = distinct viewers per series. Without the
-    # DISTINCT, a single user binging 100 episodes would push the show
-    # past every movie in the chart (which always count 1 per user).
-    # Episodes are filtered to the watch threshold first so a quick
-    # peek at the first 5 minutes doesn't qualify the series.
-    series_q = await db.execute(
-        select(
-            PlaybackSession.series_name,
-            func.count(distinct(PlaybackSession.user_id)).label("play_count"),
-        )
-        .where(
-            PlaybackSession.item_type == "Episode",
-            PlaybackSession.series_name.isnot(None),
-            PlaybackSession.started_at >= month_start,
-            watched,
-        )
-        .group_by(PlaybackSession.series_name)
-        .order_by(desc("play_count"))
-        .limit(20)
-    )
-
-    for r in series_q.all():
+    for r in series:
         series_id = None
         if emby_url and emby_key:
             series_id = await _find_series_id(r.series_name, emby_url, emby_key)

@@ -138,6 +138,7 @@ utilisateurs.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
 - Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
+- Emby ou TMDB lents — l'accueil, le profil et les affiches ne font plus attendre les autres pages.
 - Jours d'affilée — un appareil éteint au début d'un titre non vu ne compte plus.
 - Jours d'affilée — un film fini après minuit compte aussi pour le nouveau jour.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
@@ -191,6 +192,7 @@ utilisateurs.
 - Soirées ciné — ouvrir la salle sans avoir accepté affiche la soirée, avec son bouton « Accepter ».
 - Soirées ciné — arrivé en avance, tu es assis à l'ouverture de la salle, si la page est devant toi.
 - Soirées ciné — un marathon reste ouvert six heures par film, au calendrier comme dans la salle.
+- Soirées ciné — portail dans une autre langue qu'Emby : toutes les bandes-annonces défilent, plus une seule.
 - Soirées ciné — « Film suivant » n'avance que d'un film à la fois, et dit quand il échoue.
 - Soirées ciné — une soirée se prévoit au plus deux ans à l'avance.
 - Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.

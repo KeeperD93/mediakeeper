@@ -12,6 +12,7 @@ from typing import NamedTuple
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.datetimes import assume_utc
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
@@ -109,6 +110,7 @@ async def _from_emby(db: AsyncSession, item_ids: set[str]) -> dict[str, Title]:
     missing = item_ids - _titles.keys()
     if missing and (config := await _get_emby_config(db)):
         url, api_key = config
+        await release_connection(db)
         try:
             answer = await get_internal_client().get(
                 f"{url}/Items", params={"Ids": ",".join(sorted(missing))}, headers={"X-Emby-Token": api_key},
