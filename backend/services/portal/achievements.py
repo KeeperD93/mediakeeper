@@ -211,7 +211,7 @@ async def safe_check_all_achievements(
     ``"playback_close"``, ``"chat_message"``,
     ``"request_created"``, ``"request_status_change"``, ``"ticket_created"``,
     ``"avatar_changed"``, ``"event_created"``, ``"list_created"``,
-    ``"list_privacy_changed"``, ``"list_items_added"``,
+    ``"list_privacy_changed"``, ``"list_items_added"``, ``"poll_answered"``,
     ``"manual_check"``, ``"admin_recheck"``.
     """
     started = time.perf_counter()

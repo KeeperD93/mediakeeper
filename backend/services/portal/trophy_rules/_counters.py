@@ -17,6 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.requests import ACCEPTED_REQUEST_STATUSES
+from constants.xp_actions import POLL_ANSWERED_XP_ACTION
 from core.datetimes import to_utc
 from models.portal.chat import ChatMessage
 from models.portal.event import EventStatus, MKEvent, MKEventInvitation
@@ -69,6 +70,11 @@ _STEPS: dict[str, Callable[[int], Select]] = {
     # The openings of the Surprise overlay, which its endpoint records in the ledger.
     "surprise_used": lambda user_id: select(XpLedger.created_at).where(
         XpLedger.user_id == user_id, XpLedger.action == "surprise_used",
+    ),
+    # What the polls paid, and not the answers: an anonymous poll forgets who gave them, and one that
+    # does not ask everyone pays nothing.
+    "polls_answered": lambda user_id: select(XpLedger.created_at).where(
+        XpLedger.user_id == user_id, XpLedger.action == POLL_ANSWERED_XP_ACTION,
     ),
     SHARED_LISTS: lambda user_id: select(UserList.id).where(
         UserList.user_id == user_id, UserList.is_deleted.is_(False), UserList.privacy.in_(SHARED),

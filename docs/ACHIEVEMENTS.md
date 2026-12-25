@@ -206,7 +206,8 @@ without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
 `achievements_required.py` leaves it out for a player the ranking shows nobody
 else beside: the Masters, the Ultimate Collector and the percentage read that
 one list, and would otherwise ask for what cannot be earned there. Out of reach
-anywhere, or nearly, a trophy goes in `NEVER_REQUIRED`.
+anywhere, or nearly, or earned only as often as the administrators allow, like
+the answers to their polls, a trophy goes in `NEVER_REQUIRED`.
 
 A trophy that takes something an installation can have nothing of, like a
 series or TMDB, goes in `NEEDS_SOME_OF`. `trophies_lacking.py` notes once an

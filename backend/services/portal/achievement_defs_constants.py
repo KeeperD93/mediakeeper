@@ -135,6 +135,8 @@ SECONDARY_CATEGORIES: dict[str, str] = {
 NEVER_REQUIRED: frozenset[str] = frozenset({
     "secret_total",       # a whole library: out of reach once it is large
     "longtime_member_4",  # ten years
+    # As many as the administrators ask, and no more.
+    "voter_1", "voter_2", "voter_3",
 })
 # Not asked for either where the ranking shows a single player: they take another one,
 # to rank against, to watch with or without, or to come to an evening.

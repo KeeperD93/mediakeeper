@@ -2,7 +2,7 @@
 and nothing of an answer is logged."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import polls
+from services.portal.achievements import safe_check_all_achievements_in_new_session
 from services.portal.daily_digest_cache import invalidate_cache
 
 router = APIRouter(prefix="/polls", tags=["portal-polls"])
@@ -65,14 +66,19 @@ async def read_answers(
 
 @router.post("/{poll_id}/answer")
 @limiter.shared_limit("30/minute", scope="poll-answer", key_func=portal_user_or_ip_key)
-async def answer_poll(poll_id: PollId, request: Request, body: PollAnswerBody, up: Member, db: Db):
+async def answer_poll(
+    poll_id: PollId, request: Request, body: PollAnswerBody, up: Member, db: Db, background_tasks: BackgroundTasks,
+):
     user_id = up[0].id
     async with told_to_the_client(db), nothing_of_it_logged():
         xp = await polls.answer_poll(
             db, user_id, poll_id, revision=body.revision, picks=body.picks, text=body.text, key=body.key,
         )
+    # Nothing is paid here when the names are kept from somebody: a trophy shows in the activity feed,
+    # with its time, and would name whoever just answered. It then comes with what they do next.
     if xp:
         invalidate_cache(user_id)  # the digest shows the level
+        background_tasks.add_task(safe_check_all_achievements_in_new_session, user_id, "poll_answered")
     return {"ok": True, "xp": xp}
 
 
