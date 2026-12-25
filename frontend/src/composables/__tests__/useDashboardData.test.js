@@ -28,7 +28,7 @@ describe('the duplicates of the dashboard', () => {
   it.each([
     ['fails', () => Promise.reject(new Error('500'))],
     ['has nothing to say', () => Promise.resolve(null)],
-    ['answers without the number', () => Promise.resolve({ error: 'busy' })],
+    ['answers without the number', () => Promise.resolve({ count: null })],
   ])('stay unknown when the server %s, then are asked again', async (_, failure) => {
     apiGet.mockImplementationOnce(failure).mockResolvedValue({ count: 3 })
     const { duplicatesCount, loadDuplicates } = await dashboard()
@@ -56,6 +56,16 @@ describe('the duplicates of the dashboard', () => {
   })
 })
 
+it('the 0 an earlier version kept in the tab is not trusted', async () => {
+  sessionStorage.setItem('mk_duplicates_cache', JSON.stringify({ loaded: true, count: '0' }))
+  apiGet.mockResolvedValue({ count: 12 })
+  const { duplicatesCount, loadDuplicates } = await dashboard()
+
+  await loadDuplicates()
+
+  expect(duplicatesCount.value).toBe('12')
+})
+
 describe('the last scan of the watchlist', () => {
   it.each([
     [20, 'dashboard.justNow'],
@@ -63,8 +73,8 @@ describe('the last scan of the watchlist', () => {
     [3 * 3600 + 5, 'dashboard.hoursAgo {"h":3}'],
   ])('%i seconds ago is said in the language of the reader', async (seconds, said) => {
     vi.useFakeTimers({ now: Date.UTC(2026, 0, 2, 12) })
-    const last_scan = new Date(Date.now() - seconds * 1000).toISOString()
-    apiGet.mockResolvedValue({ ready: true, total_missing: 1, last_scan })
+    const finished_at = new Date(Date.now() - seconds * 1000).toISOString()
+    apiGet.mockResolvedValue({ ready: true, total_missing: 1, finished_at })
     const { watchlistScanAgo, loadWatchlist } = await dashboard()
 
     await loadWatchlist()
