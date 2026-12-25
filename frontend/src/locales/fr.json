@@ -187,7 +187,7 @@
       "scheduler_not_initialized": "Planificateur non initialisé.",
       "profile_not_found": "Profil introuvable.",
       "invalid_issue_type": "Type de signalement invalide.",
-      "ticket_not_found": "Ticket introuvable.",
+      "ticket_not_found": "Problème introuvable.",
       "forbidden": "Accès interdit.",
       "batch_already_running": "Traitement déjà en cours.",
       "no_profile_available": "Aucun profil disponible.",
@@ -556,7 +556,7 @@
       "title": "Portail Utilisateurs — à traiter",
       "manage": "Gérer",
       "pending": "En attente",
-      "tickets": "Tickets ouverts",
+      "tickets": "Problèmes ouverts",
       "approvedWeek": "Approuvées 7j",
       "rejectedWeek": "Refusées 7j"
     },
@@ -3388,10 +3388,10 @@
         "rankCompact": "Classement sur {total}",
         "quota": "Demandes restantes",
         "quotaOf": "sur {total}",
-        "tickets": "Tickets ouverts",
+        "tickets": "Problèmes ouverts",
         "ticketsCaption": "à suivre",
         "ticketsCaptionNone": "aucun à suivre",
-        "ticketsCompact": "Ticket ouvert | Ticket ouvert | Tickets ouverts",
+        "ticketsCompact": "Problème ouvert | Problème ouvert | Problèmes ouverts",
         "streak": "Série",
         "streakDays": "jour consécutif | jour consécutif | jours consécutifs",
         "streakCompact": "Jour d'affilée | Jour d'affilée | Jours d'affilée"
@@ -4182,7 +4182,7 @@
         "modeLibrary": "Sur ma bibliothèque",
         "modeOther": "Hors bibliothèque",
         "placeholder": "Tape un titre de film ou de série…",
-        "otherPlaceholder": "Décris brièvement le sujet du ticket",
+        "otherPlaceholder": "Décris brièvement le sujet du problème",
         "minChars": "Tape au moins {n} caractères",
         "noResults": "Aucun résultat dans la bibliothèque",
         "clear": "Retirer la sélection",
@@ -4196,7 +4196,7 @@
         "empty": "Aucune saison disponible pour cette série",
         "episodes": "épisodes",
         "reset": "Réinitialiser",
-        "summaryWhole": "Ticket sur la série complète",
+        "summaryWhole": "Toute la série",
         "summarySeasons": "{n} saison sélectionnée | {n} saisons sélectionnées",
         "summaryEpisodes": "{n} épisode sélectionné | {n} épisodes sélectionnés",
         "summaryMixed": "{s} saison(s) + {e} épisode(s) ciblés",
@@ -4228,17 +4228,17 @@
         "title": "Conversation",
         "empty": "Aucun message pour le moment",
         "statusFooter": {
-          "resolved": "Ticket résolu",
-          "closed": "Ticket fermé — réponse désactivée"
+          "resolved": "Problème résolu",
+          "closed": "Problème fermé — réponse désactivée"
         },
         "reply": {
           "send": "Envoyer la réponse"
         }
       },
       "list": {
-        "count": "{n} ticket | {n} tickets",
+        "count": "{n} problème | {n} problèmes",
         "replyCount": "{n} réponse | {n} réponses",
-        "emptyTitle": "Aucun ticket pour le moment",
+        "emptyTitle": "Aucun problème pour le moment",
         "emptySub": "Quand un problème survient, signale-le pour qu'un admin puisse y répondre.",
         "filterTypeAll": "Tous les types",
         "sortLabel": "Trier",
@@ -4345,7 +4345,7 @@
         "ticket": {
           "s1": "Onglet Problèmes, puis « Signaler un problème ».",
           "s2": "Choisissez le titre dans votre bibliothèque, le type de problème, décrivez-le, puis « Enregistrer ».",
-          "s3": "Le ticket apparaît dans la liste avec son état ; l’équipe vous y répond."
+          "s3": "Le problème apparaît dans la liste avec son état ; l’équipe vous y répond."
         },
         "list": {
           "s1": "Dans Listes, touchez « Nouvelle liste ».",
@@ -4458,7 +4458,7 @@
       "titled": "Titré",
       "titled_desc": "Équiper un titre sur son profil",
       "reporter": "Signaleur",
-      "reporter_desc": "Créer des tickets de problème",
+      "reporter_desc": "Signaler des problèmes",
       "timeTraveler": "Voyageur temporel",
       "timeTraveler_desc": "Voir en entier des films ou des épisodes de séries de décennies différentes",
       "flightTime": "Temps de vol",
@@ -4894,7 +4894,7 @@
       "title": "Configuration Demandes",
       "totalUsers": "Utilisateurs",
       "pendingRequests": "Demandes en attente",
-      "openTickets": "Tickets ouverts",
+      "openTickets": "Problèmes ouverts",
       "tabs": {
         "requests": "Demandes",
         "blacklist": "Blacklist",
@@ -5253,7 +5253,7 @@
               "visit": "Jours de visite",
               "request": "Demandes",
               "list": "Listes créées",
-              "ticket": "Tickets"
+              "ticket": "Problèmes"
             }
           },
           "min": {
@@ -5557,9 +5557,9 @@
       "none": "Aucune soirée prévue"
     },
     "widget": {
-      "title": "Demandes & Tickets",
+      "title": "Demandes & Problèmes",
       "pendingRequests": "en attente",
-      "openTickets": "tickets ouverts",
+      "openTickets": "problèmes ouverts",
       "totalUsers": "utilisateurs"
     },
     "wrapped": {

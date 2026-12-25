@@ -23,6 +23,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — the server: maintenance, a news item coming out, a new portal version.
 - Notifications — someone writes your name in the chat; one of your reports was handled.
 - Help — starter articles also in English.
+- Help — two new articles: create and share a list; follow a series, wait for a movie.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
@@ -94,6 +95,7 @@ This section intentionally has no date so it is not shown to users.
 - Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
+- Help — seven more articles rewritten from the screens: surprise, issues, request status, recommendations, avatar, visibility, settings.
 - Help — an article the administrator edits no longer comes back as a double.
 - XP bar — same percentage in today's digest and the profile.
 - Notifications — bar lasts as long as the message, full message on small phones.
@@ -107,8 +109,10 @@ This section intentionally has no date so it is not shown to users.
 - Bell — from an open issue, it does lead to another one.
 - Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
 - Issues — ticket dates: colons placed right in English and French.
+- Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
+- Issues — the word "ticket" gives way to "issue" on every screen.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
-- Today's digest — streak and open tickets shown even at 0, no gap.
+- Today's digest — streak and open issues shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".

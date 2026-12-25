@@ -125,6 +125,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
+- Aide — un article de départ jamais modifié se met à jour tout seul à chaque version, même rouvert dans l'éditeur.
 - Aide — un article de départ supprimé définitivement ne revient plus au redémarrage.
 - Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
 - Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.

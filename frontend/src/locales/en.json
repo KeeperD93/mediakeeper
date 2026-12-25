@@ -187,7 +187,7 @@
       "scheduler_not_initialized": "Scheduler not initialized.",
       "profile_not_found": "Profile not found.",
       "invalid_issue_type": "Invalid issue type.",
-      "ticket_not_found": "Ticket not found.",
+      "ticket_not_found": "Issue not found.",
       "forbidden": "Forbidden.",
       "batch_already_running": "Batch already running.",
       "no_profile_available": "No profile available.",
@@ -556,7 +556,7 @@
       "title": "User Portal — action",
       "manage": "Manage",
       "pending": "Pending",
-      "tickets": "Open tickets",
+      "tickets": "Open issues",
       "approvedWeek": "Approved 7d",
       "rejectedWeek": "Rejected 7d"
     },
@@ -3388,10 +3388,10 @@
         "rankCompact": "Rank of {total}",
         "quota": "Requests left",
         "quotaOf": "of {total}",
-        "tickets": "Open tickets",
+        "tickets": "Open issues",
         "ticketsCaption": "to follow up",
         "ticketsCaptionNone": "none to follow up",
-        "ticketsCompact": "Open tickets | Open ticket | Open tickets",
+        "ticketsCompact": "Open issues | Open issue | Open issues",
         "streak": "Streak",
         "streakDays": "days in a row | day in a row | days in a row",
         "streakCompact": "Days in a row | Day in a row | Days in a row"
@@ -4182,7 +4182,7 @@
         "modeLibrary": "From my library",
         "modeOther": "Off-library",
         "placeholder": "Type a movie or TV show title…",
-        "otherPlaceholder": "Briefly describe what the ticket is about",
+        "otherPlaceholder": "Briefly describe what the issue is about",
         "minChars": "Type at least {n} characters",
         "noResults": "No match in the library",
         "clear": "Clear selection",
@@ -4196,7 +4196,7 @@
         "empty": "No seasons available for this series",
         "episodes": "episodes",
         "reset": "Reset",
-        "summaryWhole": "Ticket on the whole series",
+        "summaryWhole": "The whole series",
         "summarySeasons": "{n} season selected | {n} seasons selected",
         "summaryEpisodes": "{n} episode selected | {n} episodes selected",
         "summaryMixed": "{s} season(s) + {e} episode(s) targeted",
@@ -4228,17 +4228,17 @@
         "title": "Conversation",
         "empty": "No messages yet",
         "statusFooter": {
-          "resolved": "Ticket resolved",
-          "closed": "Ticket closed — replies disabled"
+          "resolved": "Issue resolved",
+          "closed": "Issue closed — replies disabled"
         },
         "reply": {
           "send": "Send reply"
         }
       },
       "list": {
-        "count": "{n} ticket | {n} tickets",
+        "count": "{n} issue | {n} issues",
         "replyCount": "{n} reply | {n} replies",
-        "emptyTitle": "No tickets yet",
+        "emptyTitle": "No issues yet",
         "emptySub": "If anything goes wrong, report it so an admin can step in.",
         "filterTypeAll": "All types",
         "sortLabel": "Sort",
@@ -4345,7 +4345,7 @@
         "ticket": {
           "s1": "Issues tab, then \"Report an issue\".",
           "s2": "Pick the title from your library, the type of issue, describe it, then \"Save\".",
-          "s3": "The ticket shows in the list with its status; the team replies to you there."
+          "s3": "The issue shows in the list with its status; the team replies to you there."
         },
         "list": {
           "s1": "In Lists, tap \"New list\".",
@@ -4458,7 +4458,7 @@
       "titled": "Titled",
       "titled_desc": "Equip a title on your profile",
       "reporter": "Reporter",
-      "reporter_desc": "Create issue tickets",
+      "reporter_desc": "Report issues",
       "timeTraveler": "Time Traveler",
       "timeTraveler_desc": "Finish movies or episodes of series from different decades",
       "flightTime": "Flight Time",
@@ -4894,7 +4894,7 @@
       "title": "Requests configuration",
       "totalUsers": "Users",
       "pendingRequests": "Pending requests",
-      "openTickets": "Open tickets",
+      "openTickets": "Open issues",
       "tabs": {
         "requests": "Requests",
         "blacklist": "Blacklist",
@@ -5253,7 +5253,7 @@
               "visit": "Days visited",
               "request": "Requests",
               "list": "Lists created",
-              "ticket": "Tickets"
+              "ticket": "Issues"
             }
           },
           "min": {
@@ -5557,9 +5557,9 @@
       "none": "No upcoming parties"
     },
     "widget": {
-      "title": "Requests & Tickets",
+      "title": "Requests & Issues",
       "pendingRequests": "pending",
-      "openTickets": "open tickets",
+      "openTickets": "open issues",
       "totalUsers": "users"
     },
     "wrapped": {

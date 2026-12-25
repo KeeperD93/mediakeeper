@@ -25,6 +25,7 @@ utilisateurs.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
 - Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
 - Aide — articles de départ aussi en anglais.
+- Aide — deux articles neufs : créer et partager une liste ; suivre une série, attendre un film.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
@@ -96,6 +97,7 @@ utilisateurs.
 - Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
+- Aide — sept autres articles réécrits d'après les écrans : surprise, problèmes, état d'une demande, recommandations, avatar, visibilité, paramètres.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
 - Notifications — barre à la bonne durée, message entier sur petits téléphones.
@@ -109,8 +111,10 @@ utilisateurs.
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
+- Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
+- Problèmes — le mot « ticket » laisse la place à « problème » sur tous les écrans.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
-- Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.
+- Quoi de neuf aujourd'hui ? — Série et Problèmes ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
