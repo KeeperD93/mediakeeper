@@ -205,6 +205,22 @@ async def test_nor_those_it_did_not_answer_about_while_it_was_down(db_session, a
     assert sum([await announce_releases(db_session) for _ in range(2)]) == 1
 
 
+async def test_no_connection_waits_for_tmdb(db_session, alice, tmdb, clock, monkeypatch):
+    held = []
+
+    async def asked(key: str, tmdb_id: int):
+        held.append(db_session.in_transaction())
+        return await release_day.ask_for_dates(key, tmdb_id)
+
+    monkeypatch.setattr(_film_news, "ask_for_dates", asked)
+    for film in (701, 702):
+        await waits_for(db_session, alice, film)
+
+    await announce_releases(db_session)
+
+    assert held == [False, False]
+
+
 async def test_a_silence_here_and_there_does_not_stop_the_pass(db_session, alice, tmdb, clock):
     for film in range(701, 707):
         tmdb.titles[f"movie/{film}"] = 500 if film % 2 else film_details(film, day="2027-03-10")
@@ -224,6 +240,22 @@ async def test_it_is_told_when_it_lands_and_the_reminder_ends(db_session, alice)
 
     assert await told(db_session, alice) == [_news(in_library=True)]
     assert await _reminders(db_session) == 0
+
+
+async def test_a_film_past_this_pass_waits_for_the_one_that_reaches_it(db_session, alice, monkeypatch):
+    """Told before its row is looked at, it would be told again then, by the list it is in."""
+    monkeypatch.setattr(library_notifications, "MAX_TITLES_PER_PASS", 1)
+    await _swept(db_session)
+    shelf = UserList(user_id=alice, name="Test list")
+    db_session.add(shelf)
+    await db_session.flush()
+    db_session.add(UserListItem(list_id=shelf.id, tmdb_id=FILM, media_type="movie", title="Test Movie", added_by_user_id=alice))
+    await waits_for(db_session, alice)
+    for film in (2, FILM):
+        await in_library(db_session, film)
+
+    assert [await announce_library_arrivals(db_session) for _ in range(2)] == [0, 1]
+    assert await told(db_session, alice) == [_news(in_library=True)]
 
 
 async def test_a_film_here_before_its_day_is_told_as_such_only(db_session, alice, tmdb, clock):

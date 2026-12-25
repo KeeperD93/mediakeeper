@@ -59,7 +59,7 @@ async def announce_new_episodes(db: AsyncSession) -> int:
     # The last reading that did not show them: whatever a member heard since can be about them.
     since = datetime.fromisoformat(mark) if mark else reading - timedelta(days=1)
     marked = await confirmed_marks(db)
-    # A series followed again starts anew: what landed meanwhile is no news.
+    # Forgotten once nobody follows it: followed again later on, it starts from what is there then.
     await db.execute(delete(FollowedSeries).where(FollowedSeries.tmdb_id.not_in(select(SeriesFollow.tmdb_id))))
     await db.commit()
     series = (await db.scalars(select(SeriesFollow.tmdb_id).distinct().order_by(SeriesFollow.tmdb_id))).all()

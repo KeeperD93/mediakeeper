@@ -142,6 +142,18 @@ async def test_an_episode_replaced_removed_or_listed_twice_is_not_new(db_session
     assert len(await told(db_session, alice)) == 1
 
 
+async def test_what_is_gone_stays_known_when_others_land(db_session, alice):
+    await episodes_land(db_session, SHOW, 1, 1, 2)
+    await announce_new_episodes(db_session)
+    await db_session.execute(delete(LibraryTitle).where(LibraryTitle.episode_number == 1))
+    await episodes_land(db_session, SHOW, 1, 3, at=READ_AT + HOUR)
+    await announce_new_episodes(db_session)
+    await episodes_land(db_session, SHOW, 1, 1, at=READ_AT + 2 * HOUR)
+
+    assert await announce_new_episodes(db_session) == 0
+    assert await known_episodes(db_session) == {"1": [1, 2, 3]}
+
+
 async def test_a_series_identified_late_is_told_then(db_session, alice):
     """Its episodes are listed before the index says which series it is."""
     await episodes_land(db_session, None, 1, 1, 2)
@@ -215,6 +227,13 @@ async def test_what_a_request_said_of_older_episodes_hides_nothing(db_session, a
     await announce_new_episodes(db_session)
 
     assert (await told(db_session, alice))[1:] == [_news(1)]
+
+
+async def test_the_first_pass_of_all_hears_what_a_request_said_the_day_before(db_session, alice):
+    await _asked(db_session, alice, NOTIF_REQUEST_AVAILABLE, at=READ_AT - 20 * HOUR)
+    await episodes_land(db_session, SHOW, 1, 1)
+
+    assert await announce_new_episodes(db_session) == 0
 
 
 async def test_a_member_who_turned_the_line_off_or_left_hears_nothing(db_session, make_user, alice):
