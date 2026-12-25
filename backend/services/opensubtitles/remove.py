@@ -6,6 +6,7 @@ orchestration: resolving the local file from Emby metadata, calling the safe
 remux, and refreshing Emby on success.
 """
 import asyncio
+import contextlib
 import os
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 from ._constants import logger
 from ._remux import _safe_remux
-from .paths import _resolve_local_path
+from .paths import _resolve_local_path, note_rewritten, sizes_for
 from .rollback_retention import DEFAULT_RETENTION_SECONDS
 from .streams import _extract_first_emby_item
 
@@ -57,13 +58,17 @@ async def _resolve_remove_target(db: AsyncSession, item_id: str) -> tuple[dict, 
         file_path = sources[0].get("Path", "")
         if not file_path:
             return {}, {"error": "no_file_path"}
-        local_path = await _resolve_local_path(db, file_path)
+        size = sources[0].get("Size") or 0
+        local_path = await _resolve_local_path(db, file_path, size=size)
         if not local_path or not Path(local_path).exists():
             return {}, {"error": LOCAL_FILE_NOT_FOUND}
 
         # The original, for a link to stay one.
         original = await asyncio.to_thread(os.path.realpath, local_path)
-        return {"url": url, "headers": headers, "client": client, "local_path": original}, None
+        return {
+            "url": url, "headers": headers, "client": client,
+            "local_path": original, "emby_path": file_path, "emby_size": size,
+        }, None
     except Exception:
         logger.exception("[opensubtitles] Resolve remove target failed")
         return {}, {"error": "resolve_target_failed"}
@@ -91,6 +96,10 @@ async def remove_streams(
         return err
     # A big film keeps ffmpeg busy for minutes.
     await release_connection(db)
+    # At the same path too: what is mounted there can be another library than that of the media server.
+    if ctx["emby_size"] and file_size not in sizes_for(ctx["emby_path"], ctx["emby_size"]):
+        logger.warning("[opensubtitles] Not the size of %s (%s), nothing removed", ctx["emby_path"], ctx["emby_size"])
+        return {"error": "file_changed"}
 
     local_path = ctx["local_path"]
     logger.info(
@@ -101,6 +110,8 @@ async def remove_streams(
     if failure is not None:
         return {"error": failure}
 
+    with contextlib.suppress(OSError):  # Moved since: nothing to find there any more.
+        note_rewritten(ctx["emby_path"], ctx["emby_size"], await asyncio.to_thread(os.path.getsize, local_path))
     await _refresh_emby(ctx["client"], ctx["url"], ctx["headers"], item_id)
 
     return {
