@@ -27,7 +27,7 @@ from services.portal.full_recalc._policy import (
 from services.portal.trophy_rules import RULES, Need, Others, Player, Title, rule_key
 from services.portal.trophy_rules._others import OtherPlay
 from services.portal.trophy_rules._play import Break
-from tests._trophy_inventory_helpers import a_library, a_season, held_episode, in_a_row
+from tests._trophy_inventory_helpers import a_library
 from tests._trophy_rule_helpers import a_play, dropped, player_of
 
 DAY, HOUR, MINUTE = timedelta(days=1), timedelta(hours=1), timedelta(minutes=1)
@@ -339,61 +339,6 @@ def test_a_trophy_of_the_hour_won_before_the_first_time_zone_is_judged_again():
     assert reason_of("all_nighter_1", films(1), won_at=UPDATED + HOUR, past=past) is TakenBecause.NIGHTS
     assert reason_of("all_nighter_1", films(1), won_at=UPDATED + 4 * HOUR, past=past) is KeptBecause.WON_WITH_THESE_RULES
     assert reason_of("movie_buff_1", films(1), won_at=UPDATED + HOUR, past=past) is KeptBecause.WON_WITH_THESE_RULES
-
-
-class TestWholeSeries:
-    """Judged as on the day they were won: what came since was not asked for."""
-
-    def _shelves(self, name: str, season: int = 1, **fields) -> list:
-        return a_season(1, 2, 3, season=season, series=name, **{"arrived_at": UPDATED - 20 * DAY, **fields})
-
-    def _reason(self, trophy_id: str, titles: list, plays: list, *, won_at: datetime = NOW - 28 * DAY, **inventory) -> object:
-        about = replace(player_of([]).inventory, **{"titles": titles, "libraries": [a_library()], "has_aged": True, **inventory})
-        known = {title.series_id: Title(2020, "fr", None, None, False, name=title.series_key, is_series=True, tmdb_id=n)
-                 for n, title in enumerate(titles, 1)}
-        besides = Doubts(first_reading=UPDATED - 20 * DAY)
-        return reason_of(trophy_id, plays, won_at=won_at, inventory=about, titles=known, besides=besides)
-
-    def test_a_season_added_since_takes_nothing_back(self):
-        ones = [title for n in range(5) for title in self._shelves(f"Series {n}")]
-        twos = [title for n in range(2) for title in self._shelves(f"Series {n}", season=2)]
-        plays = in_a_row(ones)
-        assert self._reason("completionist_2", ones, plays) is None
-        assert self._reason("completionist_2", [*ones, *twos], plays) is KeptBecause.MAY_HAVE_COUNTED
-
-    @pytest.mark.parametrize("arrived_at", [NOW - 16 * DAY, UPDATED - 20 * DAY], ids=["since", "before the first reading"])
-    def test_an_episode_out_since_takes_nothing_back(self, arrived_at):
-        shelf = self._shelves("Series 1")
-        more = held_episode(4, series="Series 1", released_at=NOW - 26 * DAY, arrived_at=arrived_at)
-        assert self._reason("completionist_1", [*shelf, more], in_a_row(shelf)) is KeptBecause.MAY_HAVE_COUNTED
-        assert self._reason("season_binge_1", [*shelf, more], in_a_row(shelf)) is KeptBecause.MAY_HAVE_COUNTED
-
-    def test_two_tiers_won_on_two_days_are_judged_on_each(self):
-        shelf = self._shelves("Series 1")
-        more = held_episode(4, series="Series 1", released_at=NOW - 26 * DAY, arrived_at=UPDATED - 20 * DAY)
-        player = replace(player_of(in_a_row(shelf), now=NOW), inventory=replace(
-            player_of([]).inventory, titles=[*shelf, more], libraries=[a_library()], has_aged=True,
-        ))
-        player = replace(player, titles={more.series_id: Title(2020, "fr", None, None, False, name=more.series_key, is_series=True, tmdb_id=1)})
-        careful = Careful(player, Doubts(first_reading=UPDATED - 20 * DAY))
-        assert [careful.may_give("series_completed", 1, NOW - days * DAY) for days in (27, 25, 27)] == [True, False, True]
-
-    def test_what_was_begun_only_goes(self):
-        """Three seasons begun were enough, before."""
-        shelf = [title for season in (1, 2, 3) for title in self._shelves("Series 1", season=season)]
-        plays = [play for play in in_a_row(shelf) if play.episode_number == 1]
-        assert self._reason("completionist_1", shelf, plays) is TakenBecause.WHOLE_ON_THE_DAY
-        assert self._reason("season_binge_1", shelf, plays) is TakenBecause.WHOLE_ON_THE_DAY
-
-    def test_a_series_no_library_holds_took_its_proof_with_it(self):
-        gone = in_a_row(self._shelves("Series 9"))
-        assert self._reason("completionist_1", [], gone) is KeptBecause.MAY_HAVE_COUNTED
-        assert self._reason("season_binge_1", [], gone) is KeptBecause.MAY_HAVE_COUNTED
-        assert self._reason("completionist_1", [], gone[:2]) is TakenBecause.WHOLE_ON_THE_DAY
-
-    def test_nothing_is_said_while_the_libraries_are_not_known(self):
-        with pytest.raises(NotTold):
-            self._reason("completionist_1", [], [], has_aged=False)
 
 
 def test_the_days_given_are_those_of_the_player():

@@ -127,9 +127,8 @@ def _title_of(play: Play) -> str | None:
 
 
 def _whole_on_the_day(key: str, player: Player, day: datetime, first_reading: datetime | None) -> int | None:
-    """What was whole that day: what came out, or came in, afterwards was not asked for. A series that no
-    library holds any more took its proof with it, and one nobody knows the number of may be held under
-    another name: they count as soon as enough of them was watched."""
+    """What was whole that day: what came out, or came in, afterwards was not asked for. What the libraries let
+    go of took its proof with it, one episode or all: that series counts as soon as enough of it was watched."""
     then = replace(player, inventory=replace(
         player.inventory, titles=_held_by(player, day, first_reading), awaited=frozenset(), outlines={},
     ))
@@ -138,7 +137,7 @@ def _whole_on_the_day(key: str, player: Player, day: datetime, first_reading: da
         return None
     whole = FINISHED[key](then)
     known = {(name, one.season_number) for one in whole for name in one.names}
-    return max(progress.value, len(whole) + len(_untold(player, a_season=key == _SEASONS) - known))
+    return max(progress.value, len(whole) + len(_untold(then, a_season=key == _SEASONS) - known))
 
 
 def _held_by(player: Player, day: datetime, first_reading: datetime | None) -> list:
@@ -162,18 +161,18 @@ def _held_by(player: Player, day: datetime, first_reading: datetime | None) -> l
     ]
 
 
-def _untold(player: Player, *, a_season: bool) -> set[tuple[str, int]]:
-    """The series, by name, or their seasons watched within a day, that nothing proves nor denies."""
-    held = {clue for title in player.inventory.titles for clue in (title.series_key, title.series_id, title.tmdb_id) if clue}
+def _untold(then: Player, *, a_season: bool) -> set[tuple[str, int]]:
+    """The series, by name, or their seasons watched within a day, that nothing proves nor denies: no title held
+    that day is one of the episodes watched. Specials aside, that nothing asks for."""
+    works, seen = then.proofs.works, then.proofs.seen
+    on_shelf = {play.session_key for title in then.inventory.titles if (work := works.of(title)) for play in seen.get(work, ())}
     watched: dict[tuple[str, int], list[FinishedPlay]] = defaultdict(list)
-    for play in player.finished:
-        name = plain_name(play.series_name) if play.item_type == EPISODE else ""
-        number = player.series_number(play)
-        if name and (number is None or held.isdisjoint((name, play.series_id, number))):
+    for play in then.finished:
+        if play.item_type == EPISODE and play.season_number != 0 and (name := plain_name(play.series_name)):
             watched[name, (play.season_number or 0) if a_season else 0].append(play)
     return {
-        series for series, plays in watched.items()
-        if any(len({player.apart(play) for play in some}) >= _SOME_EPISODES for some in (_days_of(plays) if a_season else [plays]))
+        series for series, plays in watched.items() if any(play.session_key not in on_shelf for play in plays)
+        and any(len({then.apart(play) for play in some}) >= _SOME_EPISODES for some in (_days_of(plays) if a_season else [plays]))
     }
 
 
