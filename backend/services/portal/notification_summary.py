@@ -18,6 +18,7 @@ from constants.notification_timing import SUMMARIES_AT_ONCE
 from constants.notifications import (
     CROSSING,
     FAMILY_ORDER,
+    NOTIF_POLL_OPENED,
     NOTIF_PORTAL_VERSION,
     NOTIF_REQUEST_APPROVED,
     NOTIF_REQUEST_AVAILABLE,
@@ -30,7 +31,13 @@ from models.portal.event import MKNotification
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from services.instance_time import get_instance_zone
-from services.portal._summary_texts import ENDING, NEWS, RELEASE, summary_text
+from services.portal._summary_texts import (
+    ENDING,
+    NEWS,
+    POLL,
+    RELEASE,
+    summary_text,
+)
 from services.portal.daily_digest import headlines
 from services.portal.notification_prefs import allows
 from services.portal.notification_timing import due_for_summary, settle_summaries
@@ -92,6 +99,10 @@ async def _write(
         item["kind"] for item in told["for_you"] if allows(_CHOICE_BEHIND[item["kind"]], choices)
     )
     counts[NEWS] = sum(item["is_new"] for item in told["news"])
+    # Read or not: the bell keeps a line for each poll left to answer, and for no other.
+    counts[POLL] = await db.scalar(select(func.count(MKNotification.id)).where(
+        MKNotification.user_id == user_id, MKNotification.type == NOTIF_POLL_OPENED,
+    )) or 0
     # From the bell, not from the digest, which repeats it until its page is opened.
     counts[RELEASE] = int(NOTIF_PORTAL_VERSION in fresh)
     if told["expiry"]:

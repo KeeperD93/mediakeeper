@@ -15,6 +15,7 @@ from constants.notifications import (
     NOTIF_LEVEL_UP,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_NEWS_PUBLISHED,
+    NOTIF_POLL_OPENED,
     NOTIF_PORTAL_VERSION,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_TICKET_REPLIED,
@@ -107,6 +108,9 @@ async def test_it_repeats_what_the_digest_tells_of_the_day(bench, alice, make_us
     profile.access_end_date = january(20, 12)
     await bench.db.commit()
     await bench.tell(alice, NOTIF_PORTAL_VERSION, {"version": "1.2.3"})
+    asked = [await bench.tell(alice, NOTIF_POLL_OPENED, {"poll_id": n, "title": "Which movie?"}) for n in (1, 2)]
+    await bell.mark_read(bench.db, alice, asked[0])  # read, and still to answer
+    await bench.db.commit()
 
     bench.now = january(15, 9)
     assert await bench.summaries() == 1
@@ -117,9 +121,10 @@ async def test_it_repeats_what_the_digest_tells_of_the_day(bench, alice, make_us
         "Une de vos demandes est acceptée",
         "Une réponse à un de vos problèmes",
         "6 actualités à lire",
+        "2 sondages attendent votre réponse",
         "Une nouvelle version du portail",
         "Votre accès se termine dans 5 jours",
-        "Non lues dans la cloche : le serveur (1)",
+        "Non lues dans la cloche : le serveur (2)",
     ]
 
 

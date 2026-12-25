@@ -1,4 +1,5 @@
 """The polls of the portal: asked by the administrators, answered by the members."""
+from ._announce import announce_polls as announce_polls
 from ._answer import answer_poll as answer_poll
 from ._answer import own_anonymous_answer as own_anonymous_answer
 from ._answer import remove_text as remove_text

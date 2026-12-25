@@ -3,13 +3,14 @@
 In-memory SQLite has one connection for everyone and takes no lock: only PostgreSQL tells.
 """
 import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.portal.event import MKNotification
 from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
@@ -17,6 +18,8 @@ from models.user import User
 from services.portal.gdpr_erased import prepare_erasure
 from services.portal.polls import (
     PollRefused,
+    _announce,
+    announce_polls,
     answer_poll,
     close_poll,
     correct_poll,
@@ -161,6 +164,19 @@ async def test_an_answer_still_on_its_way_at_the_end_is_paid_by_the_next_round(d
     assert [await _paid(db_session, member) for member in members[:2]] == [(100, 1)] * 2
 
 
+async def test_an_account_being_deleted_is_left_out_of_the_announcement_and_not_waited_for(db_session, members):
+    await add_poll(db_session)
+    async with asyncio.timeout(30), AsyncSession(db_session.bind, expire_on_commit=False) as leaving:
+        user = await leaving.get(User, members[0])
+        await prepare_erasure(leaving, user)
+        await leaving.delete(user)
+        await leaving.flush()
+        async with asyncio.timeout(5):
+            assert await announce_polls(db_session) == 1
+        await leaving.commit()
+    assert await _asked(db_session) == members[1:]
+
+
 async def test_an_account_deleted_while_it_is_paid_blocks_nobody(db_session, at_once, members):
     poll_id = await add_poll(db_session, ends_in=timedelta(seconds=-1))
     db_session.add_all([PollAnswer(poll_id=poll_id, user_id=member, proof="x" * 64, xp_due=True) for member in members])
@@ -209,6 +225,37 @@ async def test_an_answer_given_while_a_text_is_removed_is_kept(db_session, membe
         await admin.commit()
         await waiting
     assert await bundle(db_session, poll_id) == [{"picks": [0], "text": "A western"}]
+
+
+async def _asked(db_session) -> list[int]:
+    """Whose bell asks to answer a poll, once for each line."""
+    return list(await db_session.scalars(
+        select(MKNotification.user_id).where(MKNotification.type == "poll_opened").order_by(MKNotification.user_id)
+    ))
+
+
+async def test_two_rounds_at_once_tell_everybody_once(db_session, at_once, members):
+    poll_id = await add_poll(db_session)
+    assert sorted(await at_once(announce_polls, announce_polls, announce_polls)) == [0, 0, 1]
+    assert await _asked(db_session) == members
+    await at_once(partial(_answer, member=members[0], poll_id=poll_id, picks=[0], key=key_of("x")))
+    await db_session.execute(update(Poll).values(ends_at=datetime.now(UTC)))
+    await db_session.commit()
+    assert sorted(await at_once(announce_polls, announce_polls)) == [0, 1]
+    assert await _asked(db_session) == []
+    assert await db_session.scalar(select(func.count(MKNotification.id)).where(MKNotification.type == "poll_result")) == len(members)
+
+
+async def test_whoever_answers_as_the_reminder_goes_out_is_not_asked_again(db_session, at_once, members, monkeypatch):
+    monkeypatch.setattr(_announce, "REMINDER_HOUR", 0)
+    asked = datetime.now(UTC) - timedelta(days=2)
+    poll_id = await add_poll(db_session, created_at=asked, announced_at=asked, ends_in=timedelta(days=9))
+    db_session.add_all([MKNotification(user_id=member, type="poll_opened", payload={"poll_id": poll_id}) for member in members])
+    await db_session.commit()
+
+    answers = [partial(_answer, member=member, poll_id=poll_id, picks=[0], key=key_of("x")) for member in members[:10]]
+    assert await at_once(*answers[:5], announce_polls, *answers[5:]) == [0] * 5 + [1] + [0] * 5
+    assert await _asked(db_session) == members[10:]
 
 
 async def _erase(db, member: int):

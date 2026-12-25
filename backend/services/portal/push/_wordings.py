@@ -35,6 +35,8 @@ from constants.notifications import (
     NOTIF_NEW_REQUEST,
     NOTIF_NEWS_PUBLISHED,
     NOTIF_PASSWORD_CHANGED,
+    NOTIF_POLL_OPENED,
+    NOTIF_POLL_RESULT,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
     NOTIF_REQUEST_APPROVED,
@@ -69,6 +71,7 @@ SECOND_WAY: Final[dict[str, Callable[[dict], bool]]] = {
     NOTIF_AWAITED_FILM: lambda payload: bool(payload.get("in_library")),
     NOTIF_HEALTH_PROBLEM: _several,
     NOTIF_NEWS_PUBLISHED: _several,
+    NOTIF_POLL_OPENED: lambda payload: bool(payload.get("reminder")),
     # "Less than two days" stays true however late the phone takes it.
     NOTIF_ACCESS_ENDING: lambda payload: payload.get("days_left", 0) <= 1,
 }
@@ -238,6 +241,18 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_NEWS_PUBLISHED + OTHERWISE: {
         "fr": ("Nouvelles actualités", "{count} actualités à lire dans le portail."),
         "en": ("Latest news", "{count} news items to read on the portal."),
+    },
+    NOTIF_POLL_OPENED: {
+        "fr": ("Un nouveau sondage", "Votre avis compte : {title}"),
+        "en": ("A new poll", "Have your say: {title}"),
+    },
+    NOTIF_POLL_OPENED + OTHERWISE: {
+        "fr": ("Un sondage vous attend", "Vous n'avez pas encore répondu : {title}"),
+        "en": ("A poll is waiting", "You have not answered yet: {title}"),
+    },
+    NOTIF_POLL_RESULT: {
+        "fr": ("Résultat d'un sondage", "À lire dans le portail : {title}"),
+        "en": ("Poll result", "To read on the portal: {title}"),
     },
     NOTIF_PORTAL_VERSION: {
         "fr": ("Nouvelle version du portail", "Découvrez les nouveautés de la version {version}."),

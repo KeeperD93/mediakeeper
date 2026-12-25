@@ -38,6 +38,8 @@ export const NOTIF_TYPE = Object.freeze({
   MAINTENANCE_STARTED: 'maintenance_started',
   NEWS_PUBLISHED: 'news_published',
   PORTAL_VERSION: 'portal_version_released',
+  POLL_OPENED: 'poll_opened',
+  POLL_RESULT: 'poll_result',
   CHAT_MENTION: 'chat_mention',
   REPORT_HANDLED: 'report_handled',
   DUPLICATE_FOUND: 'duplicate_found',

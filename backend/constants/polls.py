@@ -18,6 +18,11 @@ MAX_OPEN_POLLS: Final[int] = 3
 MAX_RESULTS_SHOWN: Final[int] = 3
 ANSWERS_PER_PAGE: Final[int] = 20
 
+# Polls that last at least this long are recalled to whoever did not answer, once a day from that hour
+# on the clock of the instance.
+REMINDED_FROM_DAYS: Final[int] = 7
+REMINDER_HOUR: Final[int] = 10
+
 QUESTION_MAX_CHARS: Final[int] = 200
 DESCRIPTION_MAX_CHARS: Final[int] = 1000
 OPTION_MAX_CHARS: Final[int] = 100

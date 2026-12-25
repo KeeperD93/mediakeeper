@@ -135,6 +135,7 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
     from api.portal_changelog import PORTAL_VERSION
     from services.portal.account_notifications import warn_of_ending_access
     from services.portal.follows import announce_releases
+    from services.portal.polls import announce_polls
     from services.portal.server_notifications import (
         announce_live_news,
         announce_new_version,
@@ -145,6 +146,7 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
         "version": await announce_new_version(db, PORTAL_VERSION),
         "endings": await warn_of_ending_access(db),
         "releases": await announce_releases(db),
+        "polls": await announce_polls(db),
     }
 
 

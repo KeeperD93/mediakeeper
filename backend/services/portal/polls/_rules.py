@@ -1,8 +1,8 @@
-"""Who a poll asks, whether it is still open, and how anything it refuses is told."""
-from datetime import UTC, datetime
+"""Who a poll asks, whether it is still open, when its result shows, and how anything it refuses is told."""
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -12,6 +12,7 @@ from constants.polls import (
     AUDIENCE_MODERATORS,
     AUDIENCE_STAFF,
     POLL_NOT_FOUND,
+    RESULT_DAYS,
 )
 from core.datetimes import assume_utc
 from core.errors import CodedError
@@ -30,21 +31,37 @@ class PollRefused(CodedError):
     """``code`` is safe to send to the client."""
 
 
+def roles_asked(audience: str) -> tuple[str, ...]:
+    return _ASKED[audience]
+
+
 def in_audience(role: str | None, audience: str) -> bool:
-    return role in _ASKED[audience]
+    return role in roles_asked(audience)
 
 
 def audiences_of(role: str | None) -> list[str]:
     return [audience for audience in _ASKED if in_audience(role, audience)]
 
 
+# Neither column is ever empty.
+def asked_at(poll: Poll) -> datetime:
+    return cast(datetime, assume_utc(poll.created_at))
+
+
 def end_of(poll: Poll) -> datetime:
-    return cast(datetime, assume_utc(poll.ends_at))  # the column is never empty
+    return cast(datetime, assume_utc(poll.ends_at))
 
 
 def is_open(poll: Poll, now: datetime | None = None) -> bool:
     """Read from the time alone: a poll is over even if no task ran since."""
     return end_of(poll) > (now or datetime.now(UTC))
+
+
+def result_on_show(now: datetime) -> ColumnElement[bool]:
+    """The clause keeping the polls that are over and whose result the members can still see."""
+    return and_(Poll.ends_at <= now, Poll.results_visible, or_(*(
+        and_(Poll.result_days == days, Poll.ends_at > now - timedelta(days=days)) for days in RESULT_DAYS
+    )))
 
 
 def pays_xp(poll: Poll) -> bool:

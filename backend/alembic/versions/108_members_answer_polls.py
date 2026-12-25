@@ -49,7 +49,7 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("announced_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("reminded_on", sa.Date(), nullable=True),
-            sa.Column("result_announced_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("end_announced_at", sa.DateTime(timezone=True), nullable=True),
             sa.CheckConstraint("NOT (anonymous AND names_visible)", name="ck_poll_anonymous_hides_names"),
             sa.CheckConstraint(
                 "audience IN ('everyone', 'staff', 'admins', 'moderators')", name="ck_poll_audience",

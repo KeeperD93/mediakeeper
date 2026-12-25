@@ -18,10 +18,12 @@ from constants.polls import (
     POLL_TEXT_MISSING,
     POLL_TEXT_NOT_FOUND,
 )
+from models.portal.event import MKNotification
 from models.portal.poll import Poll, PollAnswer
 from services.portal.xp import grant_poll_xp, locked_profile
 
 from ._ballots import ballot_of, proof_of, put_ballot, rewrite_ballots
+from ._bell import lines_of, take_back
 from ._rules import (
     PollRefused,
     in_audience,
@@ -77,6 +79,7 @@ async def answer_poll(
     if first:
         row = PollAnswer(poll_id=poll_id, user_id=user_id, xp_due=pays_xp(poll) and not pays_at_once(poll))
         db.add(row)
+        await take_back(db, await lines_of(db, poll_id, MKNotification.user_id == user_id))
     if key is not None:
         proof = proof_of(key, poll_id, user_id)
         if first:

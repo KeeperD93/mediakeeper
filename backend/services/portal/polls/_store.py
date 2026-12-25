@@ -23,6 +23,7 @@ from constants.polls import (
 from core.database import lock_until_commit
 from models.portal.poll import Poll, PollAnswer
 
+from ._bell import lines_of, retitle, take_back
 from ._rules import PollRefused, is_open, locked_poll
 from ._settle import settle_polls
 from ._text import clean_line, clean_text
@@ -95,6 +96,8 @@ async def correct_poll(db: AsyncSession, poll_id: int, revision: int, asked: dic
         raise PollRefused(POLL_HAS_ANSWERS)
     if poll.revision != revision:
         raise PollRefused(POLL_CHANGED)
+    if poll.question != content["question"]:
+        await retitle(db, await lines_of(db, poll_id), content["question"])
     for key, value in content.items():
         setattr(poll, key, value)
     poll.revision += 1
@@ -108,6 +111,7 @@ async def close_poll(db: AsyncSession, poll_id: int) -> tuple[Poll, bool]:
     if not is_open(poll, now):
         return poll, False
     poll.ends_at = now
+    await take_back(db, await lines_of(db, poll_id))
     return poll, True
 
 
@@ -118,5 +122,6 @@ async def delete_poll(db: AsyncSession, poll_id: int) -> str:
     await db.commit()
     await settle_polls(db, poll_id)
     poll = await locked_poll(db, poll_id)
+    await take_back(db, await lines_of(db, poll_id))  # over already, some may still be there
     await db.delete(poll)
     return poll.question

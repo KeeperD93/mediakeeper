@@ -4,7 +4,7 @@ The numbers are counted from the answers at each reading: nothing to keep in ste
 never holds a name nor a text: those are asked for one answer at a time (``read_answers``).
 """
 from collections import Counter
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, tzinfo
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +14,6 @@ from constants.polls import (
     ANSWERS_PER_PAGE,
     MAX_RESULTS_SHOWN,
     POLL_NOT_FOUND,
-    RESULT_DAYS,
 )
 from constants.xp_actions import POLL_ANSWERED_XP_ACTION
 from core.any_alphabet import folded
@@ -34,14 +33,8 @@ from ._rules import (
     pays_at_once,
     pays_xp,
     place_to_write,
+    result_on_show,
 )
-
-
-def _result_on_show(now: datetime):
-    """The clause keeping the polls that are over and whose result the members can still see."""
-    return and_(Poll.ends_at <= now, Poll.results_visible, or_(*(
-        and_(Poll.result_days == days, Poll.ends_at > now - timedelta(days=days)) for days in RESULT_DAYS
-    )))
 
 
 async def answers_of(db: AsyncSession, polls: list[Poll]) -> dict[int, list[dict]]:
@@ -108,7 +101,7 @@ async def list_polls(db: AsyncSession, user_id: int, role: str) -> list[dict]:
     asked = select(Poll).where(Poll.audience.in_(audiences_of(role))).options(undefer(Poll.ballots))
     still_open = await db.scalars(asked.where(Poll.ends_at > now).order_by(Poll.ends_at, Poll.id))
     over = await db.scalars(
-        asked.where(_result_on_show(now)).order_by(Poll.ends_at.desc(), Poll.id.desc()).limit(MAX_RESULTS_SHOWN)
+        asked.where(result_on_show(now)).order_by(Poll.ends_at.desc(), Poll.id.desc()).limit(MAX_RESULTS_SHOWN)
     )
     polls = [*still_open, *over]
     if not polls:
@@ -148,7 +141,7 @@ async def read_answers(db: AsyncSession, role: str, poll_id: int, pick: int, *, 
     if not manages:
         readable = readable.where(
             Poll.audience.in_(audiences_of(role)),
-            or_(and_(Poll.ends_at > now, Poll.results_visible), _result_on_show(now)),
+            or_(and_(Poll.ends_at > now, Poll.results_visible), result_on_show(now)),
         )
     poll = await db.scalar(readable)
     if poll is None:

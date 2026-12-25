@@ -54,7 +54,8 @@ class Poll(Base):
     announced_at        = Column(DateTime(timezone=True), nullable=True)
     # The day of the last reminder, on the clock of the instance.
     reminded_on         = Column(Date, nullable=True)
-    result_announced_at = Column(DateTime(timezone=True), nullable=True)
+    # The end was seen to: nothing of it left on the bells, but its result if there is one to show.
+    end_announced_at    = Column(DateTime(timezone=True), nullable=True)
 
 
 class PollAnswer(Base):

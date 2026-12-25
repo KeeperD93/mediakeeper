@@ -4,7 +4,7 @@
 """
 import asyncio
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,11 @@ async def portal_members(db: AsyncSession, *, but: int | None = None) -> list[in
     and nobody let in yet has no bell to read.
     """
     return [row.user_id for row in await _open_accounts(db) if row.user_id != but]
+
+
+async def members_among(db: AsyncSession, roles: Collection[str], *, but: int | None = None) -> list[int]:
+    """The accounts that can open the portal and hold one of these roles."""
+    return [row.user_id for row in await _open_accounts(db) if row.role in roles and row.user_id != but]
 
 
 async def still_open(db: AsyncSession, user_ids: Iterable[int]) -> list[int]:

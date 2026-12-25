@@ -25,6 +25,7 @@ from constants.notifications import (
 from services.portal.push._messages import FALLBACK_LANGUAGE
 
 NEWS: Final[str] = "news"
+POLL: Final[str] = "poll"
 RELEASE: Final[str] = "release"
 ENDING: Final[str] = "ending"
 UNREAD: Final[str] = "unread"
@@ -51,6 +52,10 @@ LINES: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NEWS: {
         "fr": ("Une actualité à lire", "{n} actualités à lire"),
         "en": ("A news item to read", "{n} news items to read"),
+    },
+    POLL: {
+        "fr": ("Un sondage attend votre réponse", "{n} sondages attendent votre réponse"),
+        "en": ("A poll is waiting for your answer", "{n} polls are waiting for your answer"),
     },
     RELEASE: {
         "fr": ("Une nouvelle version du portail",) * 2,

@@ -61,6 +61,8 @@ __all__ = [
     "NOTIF_NEW_DEVICE",
     "NOTIF_NEW_REQUEST",
     "NOTIF_PASSWORD_CHANGED",
+    "NOTIF_POLL_OPENED",
+    "NOTIF_POLL_RESULT",
     "NOTIF_PORTAL_VERSION",
     "NOTIF_REPORT_HANDLED",
     "NOTIF_REQUEST_APPROVED",
@@ -117,6 +119,9 @@ NOTIF_ACCESS_ENDING: Final[str] = "access_ending"
 NOTIF_MAINTENANCE_STARTED: Final[str] = "maintenance_started"
 NOTIF_NEWS_PUBLISHED: Final[str] = "news_published"
 NOTIF_PORTAL_VERSION: Final[str] = "portal_version_released"
+# It opens, then the reminders to answer it: one line of the bell for both.
+NOTIF_POLL_OPENED: Final[str] = "poll_opened"
+NOTIF_POLL_RESULT: Final[str] = "poll_result"
 NOTIF_CHAT_MENTION: Final[str] = "chat_mention"
 NOTIF_REPORT_HANDLED: Final[str] = "report_handled"
 NOTIF_NEW_REQUEST: Final[str] = "new_request"
@@ -259,6 +264,8 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_ACCESS_ENDING: Situation(FAMILY_ACCOUNT, mandatory=True),
     NOTIF_MAINTENANCE_STARTED: Situation(FAMILY_SERVER, mandatory=True, crosses=True),
     NOTIF_NEWS_PUBLISHED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_POLL_OPENED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_POLL_RESULT: Situation(FAMILY_SERVER),
     NOTIF_PORTAL_VERSION: Situation(FAMILY_SERVER),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_NEW_REQUEST: Situation(FAMILY_STAFF, admin_only=True),
