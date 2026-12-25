@@ -4,8 +4,9 @@
   - ``_context``   what every player is judged with, read once
   - ``_careful``   their history with each doubt answered the other way
   - ``_judge``     what becomes of a trophy; ``_standing`` of those earned by holding others
-  - ``_outcome``   what is found for a player; ``_plan`` the whole of it, in order
+  - ``_outcome``   what is found for a player; ``_plan`` the whole of it, in order, ``_apart`` beside the server
 """
+from ._apart import plan_apart as plan_apart
 from ._outcome import Given as Given
 from ._outcome import Kept as Kept
 from ._outcome import PlayerPlan as PlayerPlan
