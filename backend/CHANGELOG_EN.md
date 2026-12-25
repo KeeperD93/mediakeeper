@@ -104,6 +104,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a download out of step shows its warning and correction again.
 - Subtitles — automatic download: a Dutch, Czech, Romanian or Greek subtitle already there is no longer fetched.
 - Subtitles — downloaded even when Emby sees the folders at another path, beside the right file only.
+- Subtitles — a track is no longer removed from another version of the film kept under the same name.
 - Subtitles — automatic download: everything that arrives is looked at for a week, the latest first.
 - Subtitles — no download lost when the folder cannot be written in; each failure says why.
 - Subtitles — the history filters by every language it holds.

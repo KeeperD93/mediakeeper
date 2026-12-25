@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock
 from _subtitle_fakes import _FakeProc, _FakeResponse
 
 from services import opensubtitles
-from services.opensubtitles import existing, remove
+from services.opensubtitles import existing, paths, remove
 
 TRACKS = ["video", "audio eng", "audio ger", "audio fre", "subtitle eng", "subtitle fre Full"]
 
@@ -144,12 +144,17 @@ class RemuxBench(SimpleNamespace):
     state: RemuxState
     movie: Path
     size: int
+    source: dict  # what the media server says of the movie
 
     async def remove(self, *indices: int, **kwargs) -> dict:
         """Ask for these tracks of the movie, as listed before anything happened to it."""
         return await opensubtitles.remove_streams(
             AsyncMock(), "item-1", kwargs.get("streams") or shown(*indices), kwargs.get("size", self.size),
         )
+
+    def read_again(self) -> None:
+        """The media server reads the movie as it is now: it keeps saying its old size until then."""
+        self.source["Size"] = self.movie.stat().st_size
 
     @property
     def rollbacks(self) -> list[Path]:
@@ -161,8 +166,9 @@ class RemuxBench(SimpleNamespace):
         assert self.state.refresh_calls == []
 
 
-def serve_movie(monkeypatch, media_root: Path, movie: Path, refresh_calls: list[str]) -> None:
-    """A media server that knows one movie, by a path of its own."""
+def serve_movie(monkeypatch, media_root: Path, movie: Path, refresh_calls: list[str]) -> dict:
+    """A media server that knows one movie, by a path of its own and the size it has now."""
+    source = {"Path": f"/media/{movie.relative_to(media_root).as_posix()}", "Size": movie.stat().st_size}
 
     async def fake_cfg(_db):
         return ("http://emby.test", "token")
@@ -172,7 +178,7 @@ def serve_movie(monkeypatch, media_root: Path, movie: Path, refresh_calls: list[
 
     class FakeClient:
         async def get(self, url, params=None, headers=None, timeout=None):
-            return _FakeResponse(200, {"MediaSources": [{"Path": f"/media/{movie.relative_to(media_root).as_posix()}"}]})
+            return _FakeResponse(200, {"MediaSources": [source]})
 
         async def post(self, url, headers=None, timeout=None):
             refresh_calls.append(url)
@@ -181,8 +187,10 @@ def serve_movie(monkeypatch, media_root: Path, movie: Path, refresh_calls: list[
     monkeypatch.delenv("MEDIAKEEPER_PATH_ROOTS", raising=False)
     monkeypatch.setattr("services.emby._get_emby_config", fake_cfg)
     monkeypatch.setattr("services.media_manager.get_categories", fake_get_categories)
+    monkeypatch.setattr(paths, "_rewritten", {})
     for module in (existing, remove):
         monkeypatch.setattr(module, "get_internal_client", lambda: FakeClient())
+    return source
 
 
 def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
@@ -191,7 +199,7 @@ def remux_bench(monkeypatch, tmp_path: Path) -> RemuxBench:
     movie.parent.mkdir(parents=True)
     _write_tracks(movie, TRACKS)
     state = RemuxState()
-    serve_movie(monkeypatch, media_root, movie, state.refresh_calls)
+    source = serve_movie(monkeypatch, media_root, movie, state.refresh_calls)
     install_subprocess_fakes(monkeypatch, state)
     wait_for_readers(monkeypatch)
-    return RemuxBench(state=state, movie=movie, size=movie.stat().st_size)
+    return RemuxBench(state=state, movie=movie, size=movie.stat().st_size, source=source)
