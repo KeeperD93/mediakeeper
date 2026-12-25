@@ -136,6 +136,25 @@ async def test_fifty_chat_messages_unlock_chatty_bronze(db_session):
     assert await ach_unlocked(db_session, user.id, "chatty_1")
 
 
+@pytest.mark.asyncio
+async def test_a_deleted_message_does_not_count_for_chatty(db_session):
+    """Whoever deleted it: nothing keeps who did."""
+    user, _ = await make_user_and_profile(db_session)
+    room = await _seed_chat_room(db_session)
+    await seed_achievements(db_session)
+    messages = [ChatMessage(room_id=room.id, user_id=user.id, content=f"msg {i}", deleted=i == 0) for i in range(50)]
+    db_session.add_all(messages)
+    await db_session.commit()
+
+    await check_all_achievements(db_session, user.id)
+    assert not await ach_unlocked(db_session, user.id, "chatty_1")
+
+    db_session.add(ChatMessage(room_id=room.id, user_id=user.id, content="one more"))
+    await db_session.commit()
+    await check_all_achievements(db_session, user.id)
+    assert await ach_unlocked(db_session, user.id, "chatty_1")
+
+
 # ── 6. Photogenic family ────────────────────────────────────────────────
 
 

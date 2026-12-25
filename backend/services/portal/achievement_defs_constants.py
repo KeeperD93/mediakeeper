@@ -77,7 +77,7 @@ TITLE_REWARDS = {
 
 # Tier display names (1=Bronze..6=Supreme). Tier 6 is reserved for the
 # rarest standard families (and the hardest secrets) that warrant the
-# top "mythic" rarity colour — see _rarity_label in achievements_profile.
+# top "mythic" rarity colour — see rarity_name in achievements_rarity.
 TIER_NAMES = {1: "bronze", 2: "silver", 3: "gold", 4: "platinum", 5: "mythic", 6: "supreme"}
 
 # Secondary category for secret achievements so they also show in their

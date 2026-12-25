@@ -107,6 +107,7 @@ import { TRAILER_SOURCE } from '@/constants/trailers'
 import { USER_ROLE } from '@/constants/auth'
 import { formatDate } from '@/utils/format'
 import { adultRefusal, canRequest } from '@/utils/portal/requestEligibility'
+import { requestedTooltip } from '@/utils/portal/requestedTooltip'
 
 import '@/assets/styles/portal/media-detail-premium.css'
 
@@ -179,11 +180,7 @@ const reqStatusTooltip = computed(() => {
   if (!date) return ''
   if (r.status === REQUEST_STATUS.APPROVED) return t('portal.card.tooltipApprovedOn', { date })
   if (r.status === REQUEST_STATUS.REJECTED) return t('portal.card.tooltipRejectedOn', { date })
-  if (r.status === REQUEST_STATUS.PENDING) {
-    if (r.requested_by_self) return t('portal.card.tooltipRequestedByYou', { date })
-    const user = r.requester_username || r.requester || r.requested_by || ''
-    return t('portal.card.tooltipRequestedBy', { user, date })
-  }
+  if (r.status === REQUEST_STATUS.PENDING) return requestedTooltip(t, r, date)
   if (r.status === POSTER_STATUS.BLACKLISTED) return t('portal.card.tooltipBlacklistedOn', { date })
   return ''
 })

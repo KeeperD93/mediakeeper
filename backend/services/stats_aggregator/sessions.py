@@ -3,6 +3,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from services.emby.streams import language_of_track, playing_audio, playing_subtitle
 from services.settings import get_active_media_source
@@ -17,6 +18,7 @@ async def get_detailed_sessions(db: AsyncSession):
     Calls Emby directly for real-time data.
     """
     source = await get_active_media_source(db)
+    await release_connection(db)
     if not source or source.get("source") not in ("emby", "jellyfin"):
         return []
 

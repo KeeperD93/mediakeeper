@@ -69,7 +69,8 @@ utilisateurs.
 - Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
 - Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
-- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours ; dernier palier à 100 jours, au lieu de 50.
+- Trophée « Bavard » — un message supprimé ne compte plus.
 - Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
 - Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
@@ -228,6 +229,9 @@ utilisateurs.
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 - Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
 - Chat — le message que tu as signalé est supprimé par un administrateur : la cloche te le dit toujours.
+- Profil privé — ton pseudo ne s'affiche plus sur les titres que tu demandes, sauf pour un administrateur.
+- Titres demandés — demandes anonymes : « Demandé le… », plus de vide à la place du nom.
+- Trophées de fête — les années où tu les as gagnés s'affichent dans la fenêtre des trophées.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

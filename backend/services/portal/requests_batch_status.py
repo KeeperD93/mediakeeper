@@ -11,6 +11,7 @@ from constants.requests import (
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from services.portal._display_name import public_display_name
+from services.portal._leaderboard_helpers import UNNAMED
 
 
 async def get_batch_status(
@@ -18,6 +19,7 @@ async def get_batch_status(
     tmdb_ids: list[int],
     *,
     anonymize: bool = False,
+    name_everyone: bool = False,
     lang: str = "fr",
 ) -> dict:
     """
@@ -42,6 +44,9 @@ async def get_batch_status(
     for non-admins when the Portal-wide ``anonymize_requests`` flag is
     on; admins always see the full payload to moderate.
 
+    A private profile and a closed or deleted account are not named either, unless ``name_everyone``:
+    ``requested_by`` is then empty, for all but the admins.
+
     Archived requests are left out, like in the Requests lists.
     """
     if not tmdb_ids:
@@ -54,6 +59,7 @@ async def get_batch_status(
             MediaRequest,
             UserProfile.display_name,
             UserProfile.display_name_must_set,
+            UNNAMED,
         )
         .join(UserProfile, UserProfile.user_id == MediaRequest.user_id, isouter=True)
         .where(
@@ -65,7 +71,7 @@ async def get_batch_status(
     )
 
     out: dict[str, dict] = {}
-    for req, display, must_set in rows.all():
+    for req, display, must_set, unnamed in rows.all():
         key = str(req.tmdb_id)
         existing = out.get(key)
         new_prio = PRIO.get(req.status, 0)
@@ -88,7 +94,7 @@ async def get_batch_status(
                 entry["requested_by"] = None
                 entry["requested_by_deleted"] = True
             else:
-                entry["requested_by"] = public_display_name(
+                entry["requested_by"] = None if unnamed and not name_everyone else public_display_name(
                     display, must_set, req.user_id, lang,
                 )
                 entry["requested_by_deleted"] = False

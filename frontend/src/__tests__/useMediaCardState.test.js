@@ -87,4 +87,10 @@ describe('useMediaCardState — "requested by" tooltip', () => {
     const { postitTooltip } = useMediaCardState({ item: { tmdb_id: 12345 } })
     expect(postitTooltip.value).toBe('portal.card.tooltipRequestedBy')
   })
+
+  it('says the date alone when the server gives no name', () => {
+    mockStatus.value = { status: 'pending', requested_at: '2026-11-13T10:00:00Z' }
+    const { postitTooltip } = useMediaCardState({ item: { tmdb_id: 12345 } })
+    expect(postitTooltip.value).toBe('portal.card.tooltipRequestedOn')
+  })
 })

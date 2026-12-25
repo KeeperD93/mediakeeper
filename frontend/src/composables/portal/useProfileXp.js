@@ -41,6 +41,13 @@ export function levelFloorXp(level) {
   return level <= MIN_LEVEL ? 0 : xpForLevel(level)
 }
 
+/** The level a total of XP reaches (server rule: level_from_xp). */
+export function levelFromXp(xp) {
+  let level = MIN_LEVEL
+  while (level < MAX_LEVEL && xpForLevel(level + 1) <= xp) level += 1
+  return level
+}
+
 /**
  * Level-bar fill in whole percent, halves rounded up (server rule: level_bar_percent).
  * Integer maths: a float ratio can fall just under a .5 and shift the bar by one point.
