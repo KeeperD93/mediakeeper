@@ -9,7 +9,7 @@ Direct grants:
 Watch XP (``watch_movie``, ``watch_episode``) follows the title's runtime and
 is paid when a title counts as watched (``_watch``), through the same ledger write.
 
-Series completion, request approvals, login streaks and event participation
+Series completion, request approvals, day streaks and event participation
 are rewarded through the achievement system (``completionist_*``,
 ``ambassador_*``, ``streak_days``, ``events_created``…) — they are NOT
 granted by ``grant_xp`` directly.

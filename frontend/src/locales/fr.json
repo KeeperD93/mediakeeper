@@ -1783,7 +1783,7 @@
       "Yerevan": "Erevan"
     },
     "timezoneConfirmTitle": "Changer de fuseau horaire ?",
-    "timezoneConfirmMessage": "Fuseau choisi : {zone}. À leur prochaine vérification, des joueurs peuvent gagner des trophées et des barres de progression peuvent reculer. Les trophées gagnés ainsi restent acquis.",
+    "timezoneConfirmMessage": "Fuseau choisi : {zone}. À leur prochaine vérification, des joueurs peuvent gagner des trophées et des barres de progression peuvent reculer. Les trophées gagnés ainsi restent acquis. Si un nouveau jour ou un nouveau mois y a déjà commencé, l'XP de la visite et le quota de demandes repartent aussitôt.",
     "timezoneSaved": "Fuseau horaire enregistré.",
     "timezoneSaveFailed": "Impossible d'enregistrer le fuseau horaire.",
     "timezoneLoadFailed": "Impossible de lire le fuseau horaire.",

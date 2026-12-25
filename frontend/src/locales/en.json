@@ -1783,7 +1783,7 @@
       "Yerevan": "Yerevan"
     },
     "timezoneConfirmTitle": "Change the time zone?",
-    "timezoneConfirmMessage": "Chosen zone: {zone}. At their next check, players may gain trophies and progress bars may go back. Trophies gained this way are kept.",
+    "timezoneConfirmMessage": "Chosen zone: {zone}. At their next check, players may gain trophies and progress bars may go back. Trophies gained this way are kept. If a new day or month has already begun there, the visit XP and the request quota start over at once.",
     "timezoneSaved": "Time zone saved.",
     "timezoneSaveFailed": "Could not save the time zone.",
     "timezoneLoadFailed": "Could not read the time zone.",
