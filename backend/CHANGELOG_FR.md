@@ -92,6 +92,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
+- Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Bonus d'XP — seules les actions qui rapportent sont proposées.
 - Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.

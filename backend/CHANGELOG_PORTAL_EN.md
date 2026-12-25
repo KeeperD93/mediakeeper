@@ -80,6 +80,7 @@ This section intentionally has no date so it is not shown to users.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Requesting a title — an automatic quota counts the days you visit, even without signing in again.
+- Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - Help — an article the administrator edits no longer comes back as a double.

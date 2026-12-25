@@ -92,6 +92,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — a download out of step shows its warning and correction again.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - Scheduler — a task can no longer stop halfway without saying so.
+- Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.
 - XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered.
 - XP bonus — a bonus that pays nothing is no longer announced to members.
