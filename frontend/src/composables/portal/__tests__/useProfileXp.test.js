@@ -9,6 +9,7 @@ vi.mock('vue-i18n', async importOriginal => ({
 import { applyLocaleEphemeral, getLocale } from '@/i18n'
 import {
   levelBarPercent,
+  levelFromXp,
   levelFloorXp,
   useProfileXp,
   xpForLevel,
@@ -71,6 +72,23 @@ describe('xpForLevel', () => {
     [50, 127_500],
   ])('level %i takes %i XP, as on the server', (level, xp) => {
     expect(xpForLevel(level)).toBe(xp)
+  })
+})
+
+describe('levelFromXp', () => {
+  it('follows the server at both sides of each step', () => {
+    for (const [xp, level] of [
+      [0, 1],
+      [299, 1],
+      [300, 2],
+      [999, 3],
+      [1000, 4],
+      [127499, 49],
+      [127500, 50],
+      [9000000, 50],
+    ]) {
+      expect(levelFromXp(xp), xp).toBe(level)
+    }
   })
 })
 

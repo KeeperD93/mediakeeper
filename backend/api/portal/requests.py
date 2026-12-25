@@ -146,7 +146,8 @@ async def batch_status(
     When the admin has enabled ``anonymize_requests`` in the Portal
     settings, the ``requested_by`` field is stripped from the response
     for non-admin users so nobody can tell who filed a given request.
-    Admins keep it so they can moderate.
+    Admins keep it so they can moderate. It is empty for a private profile and
+    for a closed or deleted account, admins aside.
 
     Response: { "<tmdb_id>": { "status": "pending"|"approved"|"rejected"|"available",
                                "requested_at": "...", "requested_by"?: "pseudo" } }
@@ -166,7 +167,7 @@ async def batch_status(
         anonymize = await get_portal_flag(db, "portal.anonymize_requests")
 
     return {"results": await req_svc.get_batch_status(
-        db, unique_ids, anonymize=anonymize, lang=lang,
+        db, unique_ids, anonymize=anonymize, name_everyone=is_admin, lang=lang,
     )}
 
 
