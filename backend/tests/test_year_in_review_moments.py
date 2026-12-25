@@ -106,12 +106,14 @@ async def test_a_month_tells_its_time_its_titles_and_its_favourite(db_session, a
         episode(db_session, utc(2025, 3, number), number=number)
     play(db_session, utc(2025, 3, 10), film=1, seconds=HOUR + 60)
     play(db_session, utc(2025, 3, 11), film=1, completed_at=None, seconds=120)
+    play(db_session, utc(2025, 3, 20), film=1, seconds=60)  # the same film again is no second one
     play(db_session, utc(2025, 5, 11), film=2, completed_at=None)
+    play(db_session, utc(2025, 6, 1), film=3, completed_at=None, seconds=0)  # opened, and nothing of it watched
 
     months = (await review_of(db_session, alice, 2025))["months"]
 
     told = {one["month"]: (one["minutes"], one["movies"], one["episodes"], one["title"] and one["title"]["title"]) for one in months}
-    assert told == dict.fromkeys(range(1, 13), (0, 0, 0, None)) | {3: (183, 1, 2, "Test Show 1"), 5: (60, 0, 0, "Test Movie 2")}
+    assert told == dict.fromkeys(range(1, 13), (0, 0, 0, None)) | {3: (184, 1, 2, "Test Show 1"), 5: (60, 0, 0, "Test Movie 2")}
 
 
 @pytest.mark.parametrize("seed", [3, 4])

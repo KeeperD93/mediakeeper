@@ -85,6 +85,15 @@ async def test_months_far_apart_make_no_rival(db_session, members):
     assert (await get_rival(db_session, *members["alice"], 2025))["months_together"] == 3
 
 
+async def test_only_whoever_ended_a_place_away_is_a_rival(db_session, members):
+    """Bob, an administrator, is ranked and is nobody's rival: Dave, beyond him, does not take his place."""
+    members["bob"][1].role = "admin"
+    for month in (1, 2, 3):
+        _month(db_session, month, **_xp(members, dave=90, bob=50, alice=10))
+
+    assert await _name_of_the_rival(db_session, members) is None
+
+
 async def test_the_month_under_way_and_the_other_years_do_not_count(db_session, members):
     play(db_session, utc(2026, 1, 2))
     for month in (4, 5, 6):  # June is not over
@@ -96,20 +105,20 @@ async def test_the_month_under_way_and_the_other_years_do_not_count(db_session, 
 
 
 async def test_the_first_place_then_the_gap_settle_a_tie(db_session, members):
-    """Bob and Carol, three months each at one place: Bob for the first one, then neither."""
+    """Bob and Dave, three months each at one place: Bob for the first one."""
     for month in (1, 2, 3):
         _month(db_session, month, **_xp(members, alice=50, bob=40, carol=30))
     for month in (4, 5, 6):
-        _month(db_session, month, **_xp(members, bob=90, dave=80, carol=41, alice=40))
+        _month(db_session, month, **_xp(members, bob=90, carol=80, dave=41, alice=40))
     assert await _name_of_the_rival(db_session, members) == "bob"
 
-    for month in (7, 8, 9):  # Dave as well, never for the first place
-        _month(db_session, month, **_xp(members, carol=90, bob=80, dave=60, alice=40))
+    for month in (7, 8, 9):  # Carol as well, never for the first place
+        _month(db_session, month, **_xp(members, dave=90, bob=80, carol=60, alice=40))
     assert await _name_of_the_rival(db_session, members) == "bob"
 
     (await db_session.get(UserProfile, members["bob"][1].id)).role = "admin"
-    # Three months each again, never for the first place: Carol by 1 XP a month, Dave by 20.
-    assert await _name_of_the_rival(db_session, members) == "carol"
+    # Three months each again, never for the first place: Dave by 1 XP a month, Carol by 20.
+    assert await _name_of_the_rival(db_session, members) == "dave"
 
 
 async def test_two_members_level_are_not_even_a_place_apart(db_session, members):

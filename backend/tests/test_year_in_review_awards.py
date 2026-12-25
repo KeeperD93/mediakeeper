@@ -110,10 +110,20 @@ async def test_a_member_still_at_the_first_level_gained_none(db_session, alice):
     assert (await review_of(db_session, alice, 2025))["levels"] == {"gained": 0, "reached": 1}
 
 
+async def test_the_best_place_is_told_with_the_first_month_it_was_held(db_session, alice):
+    bob = await make_portal_user(db_session, username="bob")
+    await _earn(db_session, alice, *((utc(2025, month, 9), xp) for month, xp in ((1, 10), (2, 90), (3, 90), (4, 50))))
+    await _earn(db_session, bob, *((utc(2025, month, 9), 40) for month in (1, 2, 3)))  # nobody in April: no contest
+
+    assert (await review_of(db_session, alice, 2025))["best_rank"] == {"rank": 1, "month": "2025-02"}
+    assert (await review_of(db_session, alice, 2024))["best_rank"] is None
+
+
 async def test_the_favourites_are_what_most_time_went_to(db_session, alice):
     for number in range(1, 8):
         play(db_session, utc(2025, number, 2), film=number + 10, seconds=HOUR + number)
         episode(db_session, utc(2025, number, 3), show=1, number=number)
+    episode(db_session, utc(2025, 8, 3), show=1, number=1)  # the first one again: no eighth episode
     episode(db_session, utc(2025, 9, 3), show=2, seconds=HOUR // 2)
     episode(db_session, utc(2024, 9, 3), show=2, seconds=30 * HOUR)
 
@@ -121,7 +131,7 @@ async def test_the_favourites_are_what_most_time_went_to(db_session, alice):
 
     assert [film["title"] for film in review["top_movies"]] == [f"Test Movie {number + 10}" for number in (7, 6, 5, 4, 3)]
     assert [(series["title"], series["minutes"], series["seen"]) for series in review["top_series"]] == [
-        ("Test Show 1", 420, 7), ("Test Show 2", 30, 1),
+        ("Test Show 1", 480, 7), ("Test Show 2", 30, 1),
     ]
 
 
