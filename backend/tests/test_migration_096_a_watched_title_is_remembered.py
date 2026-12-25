@@ -16,6 +16,8 @@ ADDED = {
     "playback_completions": {"series_id"},
     "emby_tmdb_index": {"collection_id", "enriched_at"},
 }
+# Columns of ``removed_titles`` a later migration brought.
+BROUGHT_LATER = {"genre_ids", "christmas"}
 
 
 @pytest.fixture
@@ -32,7 +34,10 @@ def _go_back(cfg) -> None:
 
 def _removed_titles(engine) -> tuple[dict, list]:
     inspector = sa.inspect(engine)
-    columns = {column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns("removed_titles")}
+    columns = {
+        column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns("removed_titles")
+        if column["name"] not in BROUGHT_LATER
+    }
     return columns, [(index["name"], index["unique"]) for index in inspector.get_indexes("removed_titles")]
 
 

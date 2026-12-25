@@ -119,3 +119,20 @@ async def test_what_the_former_rule_gives_on_the_saved_clock_stays(db_session, t
 ])
 async def test_what_the_former_rule_gave_in_utc_only_is_taken_back(db_session, trophy, plays):
     assert await _alice_holding(db_session, trophy, plays) == {"taken": [trophy], "elsewhere": [], "failed": 0}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("finished", [True, False])
+async def test_the_former_rule_only_knew_a_genre_by_its_name(db_session, finished):
+    """Finished on that Friday in Paris, a horror movie by its number earns it today; given up, it never did."""
+    for item_id in ("film-utc", "film-paris"):
+        db_session.add(EmbyTmdbIndex(
+            emby_item_id=item_id, tmdb_id=1, media_type="movie", title="Test Movie", enriched_at=at(2026, 1, 1), genre_ids=[27],
+        ))
+    in_paris = at(2026, 3, 13, 12)
+    plays = [
+        (at(2026, 3, 13, 23, 30), {"item_id": "film-utc", "genres": "ホラー"}),
+        (in_paris, {"item_id": "film-paris", "genres": "ホラー", "completed_at": in_paris if finished else None}),
+    ]
+    taken = [] if finished else ["secret_friday13"]
+    assert await _alice_holding(db_session, "secret_friday13", plays) == {"taken": taken, "elsewhere": [], "failed": 0}

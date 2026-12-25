@@ -114,6 +114,7 @@ utilisateurs.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
+- Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
@@ -153,6 +154,7 @@ utilisateurs.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime », « Le Collectionneur Ultime » et « La Totale ».
+- Trophées secrets — ils se gagnent quelle que soit la langue des fiches de la bibliothèque.
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
@@ -197,6 +199,7 @@ utilisateurs.
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
+- Accueil — « Oscars & primés » : les films les mieux notés, plus des films de Noël.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 

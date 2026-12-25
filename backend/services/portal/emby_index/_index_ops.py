@@ -30,7 +30,8 @@ async def _upsert_index(
             # Identified again, or an id a server installed again gave to another title: nothing
             # that was known is about this one.
             entry.production_year = entry.date_created = None
-            entry.original_language = entry.collection_id = entry.enriched_at = None
+            entry.original_language = entry.enriched_at = None
+            entry.collection_id = entry.genre_ids = entry.christmas = None
         entry.tmdb_id = tmdb_id
         entry.media_type = media_type
         entry.title = title
