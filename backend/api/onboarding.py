@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.i18n import get_request_locale
 from api.auth import get_current_user, resolve_valid_admin_session
 from models.user import User
 from constants.tools import TOOL_EMBY, TOOL_TMDB
@@ -17,6 +18,7 @@ logger = logging.getLogger("mediakeeper.onboarding")
 router = APIRouter(prefix="/api/onboarding", tags=["onboarding"])
 
 ONBOARDING_KEY = "setup.onboarding_done"
+PORTAL_LANGUAGE_KEY = "portal.default_language"
 
 
 # ── Status ────────────────────────────────────────────────────────────────────
@@ -75,6 +77,7 @@ async def _check_folders_configured(db: AsyncSession) -> bool:
 @router.post("/complete")
 async def complete_onboarding(
     db: AsyncSession = Depends(get_db),
+    locale: str      = Depends(get_request_locale),
     _:  User         = Depends(get_current_user),
 ):
     """Mark onboarding as completed.
@@ -86,7 +89,12 @@ async def complete_onboarding(
     every media volume commented out by default, and forcing folders
     here turned an expected post-pull configuration step into a hard
     dead-end at the end of the wizard.
+
+    The language the wizard was read in becomes the one of the instance, its
+    members included, unless an administrator already gave it another.
     """
+    if not await get_setting(db, PORTAL_LANGUAGE_KEY):
+        await set_setting(db, PORTAL_LANGUAGE_KEY, locale)
     await set_setting(db, ONBOARDING_KEY, "true")
     logger.info("[ONBOARDING] Onboarding marked as completed")
     return {"success": True}

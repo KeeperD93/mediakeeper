@@ -68,6 +68,8 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
 - Discord — announcements follow the default language of the instance until one is picked.
+- Setup wizard — the language picked is also the one of the portal and of the announcements.
+- Language — a browser neither in French nor in English opens MediaKeeper in English.
 - Discord — an announcement in English says "Season 3", no longer "Saison 3".
 - Media Manager — moving, extracting or merging never overwrites a file unasked.
 - Media Manager — an interrupted replacement or move no longer loses a file.

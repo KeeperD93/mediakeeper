@@ -70,6 +70,7 @@ This section intentionally has no date so it is not shown to users.
 - "The Whole Thing" trophy — hidden: nobody could earn it; it will be back with its real rule.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 - Sign-out — closes the session of this device; your other devices stay signed in.
+- Language — a browser neither in French nor in English opens the portal in English.
 - Settings — Account: the page says that a password changed in Emby signs out no device.
 - Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
