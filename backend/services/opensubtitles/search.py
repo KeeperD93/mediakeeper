@@ -4,9 +4,10 @@ import os
 import uuid
 from pathlib import Path
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.subtitle_errors import SUBTITLE_EXISTS
+from constants.subtitle_errors import QUOTA_EXHAUSTED, SUBTITLE_EXISTS
 from core.http_client import get_external_client
 from services.path_config import validate_path_in_roots
 
@@ -130,6 +131,16 @@ def _write_subtitle(dest: Path, content: bytes, overwrite: bool) -> None:
         raise
 
 
+def _why_refused(answer: httpx.Response) -> str:
+    """Once the downloads of the day are used up, the refusal says how many are left: none, or -1."""
+    try:
+        if answer.json()["remaining"] <= 0:
+            return QUOTA_EXHAUSTED
+    except (ValueError, KeyError, TypeError):  # Another refusal, or the page of a proxy.
+        logger.debug("[opensubtitles] Refused without a quota: %s", answer.status_code)
+    return f"download_request_failed_{answer.status_code}"
+
+
 async def download_subtitle(
     db: AsyncSession,
     file_id: int,
@@ -175,7 +186,7 @@ async def download_subtitle(
         )
 
         if res.status_code != 200:
-            return {"error": f"download_request_failed_{res.status_code}"}
+            return {"error": _why_refused(res)}
 
         data = res.json()
         download_link = data.get("link")

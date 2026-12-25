@@ -4,6 +4,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.subtitle_errors import PATH_OUTSIDE_ZONES
 from services.emby.paths import path_names
 from services.media_manager._paths import _entry_within_media_roots
 from services.path_config import get_configured_path_roots, get_existing_media_path_roots, is_path_within_backup_dir
@@ -186,7 +187,7 @@ def delete_external_subtitle(filepath: str) -> dict:
     # Not the folders of the media manager: a library may be in none of them.
     entry = _entry_within_media_roots(filepath, get_configured_path_roots())
     if entry is None:
-        return {"error": "path_outside_configured_zones"}
+        return {"error": PATH_OUTSIDE_ZONES}
     if entry.suffix.lower() not in _SUBTITLE_FILE_EXTENSIONS:
         return {"error": _normalize_path_validation_error("file_type_not_allowed")}
     try:

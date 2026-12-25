@@ -1,214 +1,207 @@
-"""
-Auto-download de sous-titres for les new medias.
-
-Verifie les items ajoutes in Emby from le last check,
-et telecharge automatically les sous-titres according to le profil par defaut.
-"""
+"""Automatic download of the subtitles that miss from what arrives in the libraries, by the default profile."""
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.settings import get_setting, set_setting
-from services.subtitle_profiles import get_default_profile
+from constants.subtitle_errors import (
+    LOCAL_FILE_NOT_FOUND,
+    PATH_OUTSIDE_ZONES,
+    QUOTA_EXHAUSTED,
+    SUBTITLE_EXISTS,
+)
+from core.database import release_connection
+from core.http_client import get_internal_client
+from services.emby import _get_emby_config
 from services.opensubtitles import (
-    search_subtitles,
-    download_subtitle,
-    compute_file_hash,
     _get_local_path_roots,
     _normalize_lang,
     _resolve_local_path,
+    compute_file_hash,
+    download_subtitle,
+    is_configured,
+    search_subtitles,
     short_lang,
     subtitle_beside,
 )
+from services.subtitle_arrivals import Look, load_progress, next_looks, save_progress
 from services.subtitle_history import record_download
+from services.subtitle_profiles import get_default_profile
 
 logger = logging.getLogger("mediakeeper.subtitle_auto")
 
 _IMAGE_CODECS = {"pgssub", "pgs", "vobsub", "dvdsub", "dvbsub", "hdmv_pgs_subtitle", "xsub"}
+# After a failure or the last download of the day: not a request every five minutes for nothing.
+WAITS_AFTER_A_STOP = timedelta(hours=1)
+_BETWEEN_SEARCHES_S = 2
+# About one title, and nothing was taken from the quota.
+_GOES_ON_AFTER = frozenset({LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES, SUBTITLE_EXISTS})
 
 
 async def check_and_download_new(db: AsyncSession) -> None:
-    """Verifie les new medias et telecharge les sous-titres missing."""
-    from services.emby import _get_emby_config
-    from core.http_client import get_internal_client
-
-    # 1. Verifier le profil par defaut
+    """Look at the next titles that arrived, and download the subtitle each one misses."""
     profile = await get_default_profile(db)
-    if not profile or not profile.get("auto_download"):
-        return
-
-    languages = [_normalize_lang(lang) for lang in profile.get("languages") or ["fre", "eng"]]
-    min_score = profile.get("min_score", 3.0)
-
-    # 2. Recuperer le last check
-    last_check = await get_setting(db, "subtitle_auto.last_check")
-    now = datetime.now(timezone.utc)
-
-    if not last_check:
-        # Premiere execution : ne pas scanner tout, juste marquer le timestamp
-        await set_setting(db, "subtitle_auto.last_check", now.isoformat())
-        logger.info("[subtitle_auto] First run, timestamp set. Will check new items next run.")
-        return
-
-    # 3. Recuperer les items ajoutes from last_check
     cfg = await _get_emby_config(db)
-    if not cfg:
+    if not profile or not profile.get("auto_download") or not cfg or not await is_configured(db):
+        return
+    progress = await load_progress(db)
+    if progress.waits_until and datetime.now(UTC) < progress.waits_until:
+        return
+    looks = await next_looks(db, progress)
+    progress.waits_until = None
+    await save_progress(db, progress)
+    if not looks:
         return
 
     url, api_key = cfg
-    headers = {"X-Emby-Token": api_key}
-    client = get_internal_client()
+    emby = _Emby(get_internal_client(), url, {"X-Emby-Token": api_key})
+    items = await emby.items([look.item_id for look in looks])
+    if items is None:
+        return
+    roots = await _get_local_path_roots(db)
+    downloaded = not_found = 0
+    for look in looks:
+        item = items.get(look.item_id)
+        answer = await _look_at(db, emby, item, look, profile, roots) if item else {}
+        error = answer.get("error")
+        downloaded += "success" in answer
+        not_found += error in (LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES)
+        stops = answer.get("remaining", 1) <= 0 or bool(error and error not in _GOES_ON_AFTER)
+        if stops:
+            progress.waits_until = datetime.now(UTC) + WAITS_AFTER_A_STOP
+        # Refused for want of quota, it is the first to be looked at next time.
+        if error != QUOTA_EXHAUSTED:
+            progress.done(look)
+        await save_progress(db, progress)
+        if stops:
+            logger.info("[subtitle_auto] Stopped until %s: %s", progress.waits_until, error or QUOTA_EXHAUSTED)
+            break
 
-    try:
-        res = await client.get(f"{url}/Items", params={
-            "MinDateCreated": last_check,
-            "IncludeItemTypes": "Movie,Episode",
-            "Recursive": "true",
-            "Fields": "MediaSources,MediaStreams,Path,ProviderIds",
-            "SortBy": "DateCreated",
-            "SortOrder": "Descending",
-            "Limit": "50",
-        }, headers=headers, timeout=30.0)
+    logger.info("[subtitle_auto] Looked at %s titles, downloaded %s subtitles", len(looks), downloaded)
+    if not_found:
+        logger.warning(
+            "[subtitle_auto] %s files are in none of the media folders: mount them at the same path as in Emby",
+            not_found,
+        )
 
-        if res.status_code != 200:
+
+class _Emby:
+    def __init__(self, client: httpx.AsyncClient, url: str, headers: dict[str, str]) -> None:
+        self._client, self._url, self._headers = client, url, headers
+
+    async def items(self, item_ids: list[str]) -> dict[str, dict] | None:
+        """By id, ``None`` when no answer comes."""
+        try:
+            res = await self._client.get(f"{self._url}/Items", params={
+                "Ids": ",".join(item_ids), "Fields": "MediaSources,MediaStreams,Path,ProviderIds",
+            }, headers=self._headers, timeout=30.0)
+            if res.status_code == 200:
+                return {str(item.get("Id")): item for item in res.json().get("Items") or []}
             logger.warning("[subtitle_auto] Emby returned %s", res.status_code)
-            return
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("[subtitle_auto] Emby does not answer: %s", type(exc).__name__)
+        return None
 
-        data = res.json()
-        items = data.get("Items", [])
+    async def refresh(self, item_id: str) -> None:
+        try:
+            await self._client.post(f"{self._url}/Items/{item_id}/Refresh", headers=self._headers, timeout=10.0)
+        except httpx.HTTPError as exc:  # Its next scan sees the file.
+            logger.debug("[subtitle_auto] Refresh of %s failed: %s", item_id, type(exc).__name__)
 
-        if not items:
-            await set_setting(db, "subtitle_auto.last_check", now.isoformat())
-            return
 
-        logger.info("[subtitle_auto] Found %s new items since %s", len(items), last_check)
+async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profile: dict, roots: list) -> dict:
+    """What came of the download, or an ``error``; empty when nothing misses or nothing fits."""
+    try:
+        source = (item.get("MediaSources") or [{}])[0]
+        streams = source.get("MediaStreams") or []
+        # Not opened yet by the media server, which does not know what it holds: tomorrow.
+        if look.is_first and not streams:
+            return {}
+        language = _missing_language(streams, profile)
+        if not language:
+            return {}
+        video = await _resolve_local_path(db, source.get("Path") or "", roots=roots)
+        if not video:
+            return {"error": LOCAL_FILE_NOT_FOUND}
 
-        downloaded = not_found = 0
-        roots = await _get_local_path_roots(db)
+        found = await _search(db, item, video, language)
+        if "error" in found:
+            return found
+        best = _best(found.get("results", []), profile)
+        if not best:
+            return {}
+        destination = subtitle_beside(video, language)
+        answer = await download_subtitle(db, best["file_id"], destination)
+        if answer.get("success"):
+            await _record(db, item, best, language, destination, answer.get("size"))
+            await emby.refresh(look.item_id)
+        return answer
+    except Exception:
+        logger.exception("[subtitle_auto] Failed on item %s", look.item_id)
+        await db.rollback()
+        return {"error": "failed"}
 
-        for item in items:
-            sources = item.get("MediaSources") or []
-            if not sources:
-                continue
 
-            # Verifier les sous-titres existants
-            sub_langs = set()
-            for s in sources[0].get("MediaStreams", []):
-                if s.get("Type") == "Subtitle":
-                    codec = (s.get("Codec") or "").lower()
-                    if codec in _IMAGE_CODECS:
-                        continue
-                    lang = (s.get("Language") or "").strip()
-                    if lang:
-                        sub_langs.add(_normalize_lang(lang))
+def _missing_language(streams: list[dict], profile: dict) -> str | None:
+    """The first one that misses: one a day, for the quota."""
+    held = {
+        _normalize_lang(stream["Language"]) for stream in streams
+        if stream.get("Type") == "Subtitle" and stream.get("Language")
+        and (stream.get("Codec") or "").lower() not in _IMAGE_CODECS
+    }
+    wanted = [_normalize_lang(language) for language in profile.get("languages") or ["fre", "eng"]]
+    return next((language for language in wanted if language not in held), None)
 
-            # Quelles langues manquent ?
-            missing = [lang for lang in languages if lang not in sub_langs]
-            if not missing:
-                continue
 
-            video = await _resolve_local_path(db, sources[0].get("Path", ""), roots=roots)
-            if not video:
-                not_found += 1
-                continue
+async def _search(db: AsyncSession, item: dict, video: str, language: str) -> dict:
+    wanted: dict = {"query": item.get("SeriesName") or item.get("Name", ""), "languages": short_lang(language)}
+    providers = item.get("ProviderIds") or {}
+    if item.get("Type") == "Movie":
+        wanted |= {"tmdb_id": providers.get("Tmdb") or "", "imdb_id": providers.get("Imdb") or ""}
+    else:
+        wanted |= {"season": item.get("ParentIndexNumber") or 0, "episode": item.get("IndexNumber") or 0}
+    wanted["moviehash"] = await asyncio.to_thread(compute_file_hash, video) or ""
+    await release_connection(db)
+    await asyncio.sleep(_BETWEEN_SEARCHES_S)
+    return await search_subtitles(db, **wanted)
 
-            # Rechercher et teleload for each langue missing
-            providers = item.get("ProviderIds") or {}
-            item_name = item.get("Name", "")
-            item_type = item.get("Type", "")
 
-            for lang in missing[:1]:  # Une langue a la fois pour limiter le quota
-                search_body = {
-                    "query": item.get("SeriesName") or item_name,
-                    "languages": short_lang(lang),
-                }
-                if item_type == "Movie":
-                    if providers.get("Tmdb"):
-                        search_body["tmdb_id"] = providers["Tmdb"]
-                    if providers.get("Imdb"):
-                        search_body["imdb_id"] = providers["Imdb"]
-                elif item_type == "Episode":
-                    if item.get("ParentIndexNumber"):
-                        search_body["season"] = item["ParentIndexNumber"]
-                    if item.get("IndexNumber"):
-                        search_body["episode"] = item["IndexNumber"]
+def _best(results: list[dict], profile: dict) -> dict | None:
+    """The first that the profile accepts, they come sorted by score."""
+    accepted = (
+        result for result in results
+        if not (profile.get("exclude_ai") and result.get("ai_translated"))
+        and not (profile.get("exclude_machine") and result.get("machine_translated"))
+    )
+    best = next(accepted, None)
+    return best if best and best.get("quality_score", 0) >= profile.get("min_score", 3.0) else None
 
-                fhash = await asyncio.to_thread(compute_file_hash, video)
-                if fhash:
-                    search_body["moviehash"] = fhash
 
-                results = await search_subtitles(db, **search_body)
-                candidates = results.get("results", [])
-
-                # Filtrer according to profil
-                if profile.get("exclude_ai"):
-                    candidates = [r for r in candidates if not r.get("ai_translated")]
-                if profile.get("exclude_machine"):
-                    candidates = [r for r in candidates if not r.get("machine_translated")]
-
-                if not candidates:
-                    continue
-
-                best = candidates[0]
-                if best.get("quality_score", 0) < min_score:
-                    continue
-
-                lang_short = short_lang(lang)
-                dest = subtitle_beside(video, lang)
-                dl = await download_subtitle(db, best["file_id"], dest)
-                if dl.get("success"):
-                    downloaded += 1
-                    try:
-                        await record_download(
-                            db,
-                            emby_item_id=item.get("Id", ""),
-                            media_name=item_name,
-                            media_type=item_type,
-                            series_name=item.get("SeriesName"),
-                            season=item.get("ParentIndexNumber"),
-                            episode=item.get("IndexNumber"),
-                            os_file_id=best["file_id"],
-                            os_subtitle_id=best.get("subtitle_id", ""),
-                            file_name=best.get("file_name", ""),
-                            language=lang_short,
-                            destination=dest,
-                            file_size=dl.get("size"),
-                            quality_score=best.get("quality_score"),
-                            hash_match=best.get("hash_match", False),
-                            hearing_impaired=best.get("hearing_impaired", False),
-                            from_trusted=best.get("from_trusted", False),
-                            ai_translated=best.get("ai_translated", False),
-                            source="auto",
-                        )
-                    except Exception as e:
-                        logger.warning("[subtitle_auto] History error: %s", e)
-
-                    # Refresh Emby item
-                    try:
-                        await client.post(
-                            f"{url}/Items/{item.get('Id')}/Refresh",
-                            headers=headers, timeout=10.0,
-                        )
-                    except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
-                        pass
-
-                    if dl.get("remaining", 1) <= 0:
-                        logger.info("[subtitle_auto] Quota exhausted, stopping")
-                        break
-
-            await asyncio.sleep(2)  # Rate limiting
-
-        logger.info("[subtitle_auto] Downloaded %s subtitles", downloaded)
-        if not_found:
-            logger.warning(
-                "[subtitle_auto] %s files are in none of the media folders: mount them at the same path as in Emby",
-                not_found,
-            )
-
-    except Exception as e:
-        logger.error("[subtitle_auto] Error: %s", e)
-
-    # Mettre a jour le timestamp
-    await set_setting(db, "subtitle_auto.last_check", now.isoformat())
+async def _record(db: AsyncSession, item: dict, best: dict, language: str, destination: str, size: int | None) -> None:
+    try:
+        await record_download(
+            db,
+            emby_item_id=item.get("Id", ""),
+            media_name=item.get("Name", ""),
+            media_type=item.get("Type", ""),
+            series_name=item.get("SeriesName"),
+            season=item.get("ParentIndexNumber"),
+            episode=item.get("IndexNumber"),
+            os_file_id=best["file_id"],
+            os_subtitle_id=best.get("subtitle_id", ""),
+            file_name=best.get("file_name", ""),
+            language=short_lang(language),
+            destination=destination,
+            file_size=size,
+            quality_score=best.get("quality_score"),
+            hash_match=best.get("hash_match", False),
+            hearing_impaired=best.get("hearing_impaired", False),
+            from_trusted=best.get("from_trusted", False),
+            ai_translated=best.get("ai_translated", False),
+            source="auto",
+        )
+    except Exception as exc:
+        logger.warning("[subtitle_auto] History error: %s", exc)
+        await db.rollback()

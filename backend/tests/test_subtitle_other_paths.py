@@ -1,14 +1,14 @@
 """Subtitles where the media server names the folders otherwise than this container does."""
-import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 
-from models.subtitle_profile import SubtitleProfile
 from services import subtitle_auto, subtitle_batch
 from services.opensubtitles import search as os_search
-from services.settings import set_setting
+from services.subtitle_history import get_history
+from tests._library_inventory_helpers import MediaServer, film
+from tests._subtitle_arrivals_bench import Automatic
 from tests._subtitle_fakes import _FakeResponse
 
 FOUND = {"results": [{"file_id": 7, "quality_score": 4.0, "language": "fr"}]}
@@ -66,16 +66,13 @@ def opensubtitles(monkeypatch):
 
 
 async def _by_itself(db, monkeypatch, path: str) -> None:
-    db.add(SubtitleProfile(name="Test", is_default=True, auto_download=True, languages=json.dumps(["fre"])))
-    await db.commit()
-    await set_setting(db, "subtitle_auto.last_check", "2026-01-01T00:00:00+00:00")
-    client = AsyncMock()
-    client.get.return_value = _FakeResponse(200, {"Items": [
-        {"Id": "12345", "Name": "Test Movie", "Type": "Movie", "MediaSources": [{"Path": path, "MediaStreams": []}]},
-    ]})
-    monkeypatch.setattr("services.emby._get_emby_config", AsyncMock(return_value=("http://emby.test", "k")))
-    monkeypatch.setattr("core.http_client.get_internal_client", lambda: client)
-    await subtitle_auto.check_and_download_new(db)
+    server = MediaServer(films=[film(1)])
+    automatic = Automatic(db, monkeypatch, server, played=False)
+    await automatic.settled()
+    server.titles["films"].append(film(2))
+    automatic.paths["Test Movie 2"] = path
+    await automatic.reads()
+    await automatic.passes()
 
 
 async def _in_a_batch(db, path: str) -> dict:
@@ -92,6 +89,8 @@ async def test_the_subtitle_goes_beside_the_file_wherever_the_media_server_sees_
     path = NAMED[named] or str(movie)
     if way == "by itself":
         await _by_itself(db_session, monkeypatch, path)
+        [kept] = (await get_history(db_session))["items"]
+        assert (kept["source"], kept["destination"]) == ("auto", str(movie.with_name("Test Movie.fr.srt").resolve()))
     else:
         result = await _in_a_batch(db_session, path)
         assert (len(result["completed"]), result["failed"]) == (1, [])

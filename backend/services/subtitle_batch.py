@@ -5,7 +5,12 @@ import asyncio
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.subtitle_errors import DOWNLOAD_FAILED, LOCAL_FILE_NOT_FOUND, SUBTITLE_EXISTS
+from constants.subtitle_errors import (
+    DOWNLOAD_FAILED,
+    LOCAL_FILE_NOT_FOUND,
+    QUOTA_EXHAUSTED,
+    SUBTITLE_EXISTS,
+)
 from services.opensubtitles import (
     _get_local_path_roots,
     _resolve_local_path,
@@ -201,15 +206,6 @@ async def batch_download(
                     )
                 except Exception as e:
                     logger.warning("[batch] History record error: %s", e)
-
-                # Verifier quota restant
-                if dl.get("remaining", 1) <= 0:
-                    logger.info("[batch] Quota exhausted, stopping")
-                    _batch_state["skipped"].extend([
-                        {"item_id": it.get("emby_item_id", ""), "media_name": it.get("media_name", ""), "reason": "quota_exhausted"}
-                        for it in items[i + 1:]
-                    ])
-                    break
             elif dl.get("error") == SUBTITLE_EXISTS:
                 _batch_state["skipped"].append({
                     "item_id": item.get("emby_item_id", ""),
@@ -222,6 +218,15 @@ async def batch_download(
                     "media_name": item.get("media_name", ""),
                     "error": dl.get("error", "unknown"),
                 })
+
+            # Verifier quota restant
+            if dl.get("error") == QUOTA_EXHAUSTED or dl.get("remaining", 1) <= 0:
+                logger.info("[batch] Quota exhausted, stopping")
+                _batch_state["skipped"].extend([
+                    {"item_id": it.get("emby_item_id", ""), "media_name": it.get("media_name", ""), "reason": QUOTA_EXHAUSTED}
+                    for it in items[i + 1:]
+                ])
+                break
 
         except Exception as e:
             logger.error("[batch] Error for %s: %s", item.get('media_name', ''), e)

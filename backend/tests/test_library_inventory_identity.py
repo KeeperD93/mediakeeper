@@ -193,6 +193,21 @@ async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_ses
     }
 
 
+@pytest.mark.parametrize("change", [{"Name": "Film d'essai"}, {"Id": "dealt anew"}])
+async def test_a_film_renamed_or_under_another_id_keeps_its_day(db_session, change):
+    """The earliest of two that last the same: nothing tells them apart."""
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+    server.titles["films"].append(film(2, RunTimeTicks=film(1)["RunTimeTicks"]))
+    at = await read(db_session, server, at)
+
+    server.titles["films"] = [film(1, **change), film(3)]
+    await read(db_session, server, at)
+
+    came = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert (came[change.get("Id", "f1")], came["f3"]) == (START, at)
+
+
 @pytest.mark.parametrize(("change", "is_new"), [
     # Two countries, two series of one name: neither the place nor a length that coincides is proof.
     ({"Name": "Another Story"}, True),
