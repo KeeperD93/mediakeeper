@@ -8,12 +8,15 @@ nothing from there on.
 Most of these traces are XP a watched title brought, and a recalculation of the watch XP erases
 them: it has to come after the doubts are read.
 """
-from collections.abc import Collection
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime, timedelta
+from itertools import batched
 from string import digits
 
 from sqlalchemy import (
     ColumnElement,
+    Row,
     String,
     and_,
     case,
@@ -36,12 +39,15 @@ from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal.achievements_utils import PlayerIdentity
 from services.portal.admin_users_constants import SOURCE_EMBY
 from services.portal.gdpr_erased import is_erased, load_erased_identities
-from services.portal.playback_owner import played_by
+from services.portal.playback_owner import load_bearers, played_by
 from services.portal.xp import ACTIVITY_XP_ACTIONS, COMPLETION_MARK, WATCH_XP_ACTIONS
 
 from ._player import ALWAYS, Need
+from ._shared import Shared
 
 _ON_THE_PLAYS = frozenset({Need.PLAYS, Need.BREAKS, Need.OTHERS})
+# As many parameters as a question may hold, and to spare.
+_AT_ONCE = 5000
 
 
 def _without_last(text: ColumnElement[str], count: int) -> ColumnElement[str]:
@@ -69,19 +75,23 @@ _OF_THE_PLAYBACK = and_(
 
 
 async def find_doubts(
-    db: AsyncSession, user_id: int, identity: PlayerIdentity, needs: Collection[Need],
+    shared: Shared, user_id: int, identity: PlayerIdentity, needs: Collection[Need],
 ) -> dict[Need, datetime]:
     """The moment each of ``needs`` stops being certain, for those that do."""
     doubts: dict[Need, datetime | None] = {}
     if not _ON_THE_PLAYS.isdisjoint(needs):
-        shared = await _shared_ids(db)
-        lost, lost_by_anybody, came = await _plays_gone(db, user_id, identity)
+        ids = await shared.once(_shared_ids)
+        names = (await shared.once(load_bearers)).get(user_id, frozenset())
+        alone = await shared.once(_gains_alone)
         # What came from somebody else brought plays that never paid, from any time.
-        mixed = came or identity.emby_user_id in shared or await _bears_an_erased_name(db, identity)
-        doubts[Need.PLAYS] = doubts[Need.BREAKS] = ALWAYS if mixed else lost
-        doubts[Need.OTHERS] = ALWAYS if shared else lost_by_anybody
+        mixed = (
+            identity.emby_user_id in ids or await _bears_an_erased_name(shared, names)
+            or await _hold_what_paid_another(shared, user_id, names)
+        )
+        doubts[Need.PLAYS] = doubts[Need.BREAKS] = ALWAYS if mixed else _begun_by(gain for gain in alone if gain.user_id == user_id)
+        doubts[Need.OTHERS] = ALWAYS if ids else _begun_by(alone)
     if Need.PODIUMS in needs:
-        doubts[Need.PODIUMS] = await _rival_gone_since(db)
+        doubts[Need.PODIUMS] = await shared.once(_rival_gone_since)
     return {need: moment for need, moment in doubts.items() if moment}
 
 
@@ -94,51 +104,63 @@ async def _shared_ids(db: AsyncSession) -> set[str]:
     )).scalars())
 
 
-async def _bears_an_erased_name(db: AsyncSession, identity: PlayerIdentity) -> bool:
-    if not (erased := await load_erased_identities(db)):
-        return False
-    names = await db.execute(
-        select(PlaybackSession.user_name).where(played_by(PlaybackSession, *identity)).distinct()
-    )
-    return any(is_erased(erased, None, name) for name in names.scalars())
+async def _bears_an_erased_name(shared: Shared, names: Collection[tuple[str, str]]) -> bool:
+    erased = await shared.once(load_erased_identities)
+    return any(is_erased(erased, None, name) for _, name in names)
 
 
-def _play_paid(whose: ColumnElement[bool]) -> ColumnElement[bool]:
-    """Whether the play a gain came from is still there, among those ``whose`` keeps."""
-    return (
+_PLAY_OF_THE_GAIN = and_(PlaybackSession.item_id == _ITEM_PAID, or_(_OF_THE_TITLE, _OF_THE_PLAYBACK))
+
+
+async def _gains_alone(db: AsyncSession) -> Sequence[Row]:
+    """The gains whose play is no longer with whoever earned them: erased, or somebody else's now. A gain
+    went to whoever watched the title, so the ledger and the plays have to agree."""
+    profile, account = aliased(UserProfile), aliased(User)
+    still_theirs = (
         select(PlaybackSession.id)
         .outerjoin(PlaybackCompletion, PlaybackCompletion.session_id == PlaybackSession.id)
-        .where(whose, PlaybackSession.item_id == _ITEM_PAID, or_(_OF_THE_TITLE, _OF_THE_PLAYBACK))
+        .where(played_by(PlaybackSession, profile.emby_user_id, account.username), _PLAY_OF_THE_GAIN)
         .exists()
     )
-
-
-async def _plays_gone(
-    db: AsyncSession, user_id: int, identity: PlayerIdentity,
-) -> tuple[datetime | None, datetime | None, bool]:
-    """From when plays of this player are gone, then plays of anybody, and whether some of another are
-    now theirs. A gain went to whoever watched the title, so the ledger and the plays have to agree."""
-    profile, account, own = aliased(UserProfile), aliased(User), aliased(XpLedger)
-    by_its_owner = played_by(PlaybackSession, profile.emby_user_id, account.username)
-    # Two members can watch a title the same day: a play that paid its player came from nobody.
-    paid_here = select(own.id).where(own.user_id == user_id, own.reference == XpLedger.reference).exists()
-    by_this_player = and_(played_by(PlaybackSession, *identity), PlaybackSession.completed_at.is_not(None))
-    mine, anybody, came = (await db.execute(
-        select(
-            func.min(case((XpLedger.user_id == user_id, XpLedger.created_at))),
-            func.min(XpLedger.created_at),
-            func.max(case((and_(~paid_here, _play_paid(by_this_player)), 1), else_=0)),
-        )
+    return (await db.execute(
+        select(XpLedger.id, XpLedger.user_id, XpLedger.created_at)
         .join(account, account.id == XpLedger.user_id)
         .outerjoin(profile, profile.user_id == XpLedger.user_id)
-        .where(_WATCH_XP, ~_play_paid(by_its_owner))
-    )).one()
-    return _begun_by(mine), _begun_by(anybody), bool(came)
+        .where(_WATCH_XP, ~still_theirs)
+    )).all()
 
 
-def _begun_by(paid_at: datetime | None) -> datetime | None:
+async def _plays_that_paid_another(db: AsyncSession, *alone: int) -> dict[tuple[str, str], set[str]]:
+    """Of these gains, those that a play watched to the end would have brought: who it bears now -> their
+    references."""
+    found: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for some in batched(alone, _AT_ONCE, strict=False):
+        for reference, emby_user_id, name in await db.execute(
+            select(XpLedger.reference, PlaybackSession.user_id, PlaybackSession.user_name)
+            .select_from(XpLedger).join(PlaybackSession, PlaybackSession.item_id == _ITEM_PAID)
+            .outerjoin(PlaybackCompletion, PlaybackCompletion.session_id == PlaybackSession.id)
+            .where(XpLedger.id.in_(some), PlaybackSession.completed_at.is_not(None), _PLAY_OF_THE_GAIN)
+        ):
+            found[emby_user_id, name].add(reference)
+    return found
+
+
+async def _hold_what_paid_another(shared: Shared, user_id: int, names: Collection[tuple[str, str]]) -> bool:
+    """Whether plays of another are now theirs. Two members can watch a title the same day: a play that
+    paid its player came from nobody."""
+    paid_another = await shared.once(_plays_that_paid_another, *(gain.id for gain in await shared.once(_gains_alone)))
+    references = set().union(*(paid_another.get(name, ()) for name in names))
+    if not references:
+        return False
+    paid_them = await shared.db.scalars(
+        select(XpLedger.reference).where(XpLedger.user_id == user_id, XpLedger.action.in_(tuple(WATCH_XP_ACTIONS.values())))
+    )
+    return not references <= set(paid_them)
+
+
+def _begun_by(gains: Iterable[Row]) -> datetime | None:
     """A title watched over several evenings pays at the end of the last one."""
-    moment = to_utc(paid_at)
+    moment = to_utc(min((gain.created_at for gain in gains), default=None))
     return moment and moment - COMPLETION_WINDOW
 
 

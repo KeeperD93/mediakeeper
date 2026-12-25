@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import ColumnElement, Row, or_, select
+from sqlalchemy import ColumnElement, Row, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
@@ -23,7 +23,7 @@ from services.portal.achievements_utils import (
 )
 from services.portal.exclusions import load_exclusion_entries, title_filters
 from services.portal.monthly_ranking import finished_month_rankings, podiums_of
-from services.portal.playback_owner import played_by
+from services.portal.playback_owner import load_bearers, played_by
 from services.portal.played_ids import played_ids
 from services.portal.streak_pauses import load_paused_days
 
@@ -33,29 +33,36 @@ from ._inventory import with_inventory
 from ._play import Break, Title, plain_name, same_name
 from ._player import Need, Player
 from ._registry import RULES
-from ._rows import PLAY_COLUMNS, load_others, play_of
+from ._rows import PLAY_COLUMNS, load_everybody, load_others, play_of
+from ._shared import Shared
 
 _SERIES = "tv"
 
 
 async def load_player(
     db: AsyncSession, user_id: int, keys: Collection[str], *,
-    now: datetime | None = None, dated: bool = False, every_title: bool = False,
+    now: datetime | None = None, dated: bool = False, every_title: bool = False, shared: Shared | None = None,
 ) -> Player | None:
     """What the rules ``keys`` need of this player, ``None`` when no play can be theirs.
 
     ``dated`` also reads the moments a check has no use for: when each request was made, each
     list shared, each level reached, and what tells that some are lost. ``every_title`` keeps those
-    the admin left out, which no rule counts any more. Trophies held and those required are the
-    caller's to add.
+    the admin left out, which no rule counts any more. ``shared``, when many are loaded: what is the same
+    for all is read once. Trophies held and those required are the caller's to add.
     """
     identity = await _player_identity(db, user_id)
     played = played_by(PlaybackSession, *identity)
     if played is None:
         return None
+    theirs = None
+    if shared:
+        theirs = (await shared.once(load_bearers)).get(user_id, frozenset())
+        played = tuple_(PlaybackSession.user_id, PlaybackSession.user_name).in_(sorted(theirs))
+    else:
+        shared = Shared(db)
     asked = _Asked(
-        db=db, user_id=user_id, identity=identity, keys=keys, dated=dated, played=played,
-        excluded=[] if every_title else await load_exclusion_entries(db), zone=await get_instance_zone(db),
+        shared=shared, user_id=user_id, identity=identity, keys=keys, dated=dated, played=played, theirs=theirs,
+        excluded=[] if every_title else await shared.once(load_exclusion_entries), zone=await shared.once(get_instance_zone),
     )
     needs = {need for key in keys for need in RULES[key].needs}
     fields: dict = {}
@@ -63,11 +70,11 @@ async def load_player(
         if need in needs:
             fields |= await read(asked)
     if dated:
-        fields["doubts"] = await find_doubts(db, user_id, identity, needs)
+        fields["doubts"] = await find_doubts(shared, user_id, identity, needs)
     player = Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
     if Need.INVENTORY in needs:
         # What to read of the libraries depends on what was played.
-        player = await with_inventory(db, user_id, player, asked.excluded, whole_libraries=Need.WHOLE_LIBRARIES in needs)
+        player = await with_inventory(shared, user_id, player, asked.excluded, whole_libraries=Need.WHOLE_LIBRARIES in needs)
     return player
 
 
@@ -75,14 +82,20 @@ async def load_player(
 class _Asked:
     """Who is read, and what every reader below needs to know of it."""
 
-    db: AsyncSession
+    shared: Shared
     user_id: int
     identity: PlayerIdentity
     keys: Collection[str]
     dated: bool
     played: ColumnElement[bool]
+    # Who their plays bear, when they are not the only one read.
+    theirs: Collection[tuple[str, str]] | None
     excluded: list[dict]
     zone: tzinfo
+
+    @property
+    def db(self) -> AsyncSession:
+        return self.shared.db
 
 
 async def _plays(asked: _Asked) -> dict:
@@ -139,12 +152,14 @@ def _lengths(held: Iterable[Row], name: str | None, tmdb_id: int) -> dict[str, i
 
 
 async def _others(asked: _Asked) -> dict:
+    if asked.theirs is not None:
+        return {"others": (await asked.shared.once(load_everybody)).but(asked.theirs)}
     titles = any(Need.THEIR_TITLES in RULES[key].needs for key in asked.keys)
     return {"others": await load_others(asked.db, asked.played, asked.excluded, titles=titles)}
 
 
 async def _paused_days(asked: _Asked) -> dict:
-    return {"paused_days": await load_paused_days(asked.db)}
+    return {"paused_days": await asked.shared.once(load_paused_days)}
 
 
 async def _breaks(asked: _Asked) -> dict:
@@ -169,20 +184,24 @@ async def _breaks(asked: _Asked) -> dict:
 
 
 async def _libraries(asked: _Asked) -> dict:
+    return {"libraries": await asked.shared.once(_with_titles_to_watch)}
+
+
+async def _with_titles_to_watch(db: AsyncSession) -> dict[str, str]:
     """Neither the music nor a library that holds nothing: no title could be watched there. Found empty
     is not enough: the media server says so of any until it has read it, and while its disk is not up. It
     takes seven days of complete readings, and no figure come since without the titles."""
     holds_titles = select(LibraryTitle.id).where(LibraryTitle.library_id == LibraryCache.lib_id).exists()
-    rows = await asked.db.execute(
+    rows = await db.execute(
         select(LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type)
         .where(or_(
             holds_titles, LibraryCache.complete_readings.is_(None), LibraryCache.complete_readings < SETTLED_READINGS,
             LibraryCache.updated_at != LibraryCache.listed_at,
         ))
     )
-    return {"libraries": {
+    return {
         row.lib_id: _normalize_library_name(row.name) for row in rows if row.collection_type in LISTED_COLLECTION_TYPES
-    }}
+    }
 
 
 async def _counters(asked: _Asked) -> dict:
@@ -191,7 +210,7 @@ async def _counters(asked: _Asked) -> dict:
 
 
 async def _podiums(asked: _Asked) -> dict:
-    return {"podiums": podiums_of(asked.user_id, await finished_month_rankings(asked.db))}
+    return {"podiums": podiums_of(asked.user_id, await asked.shared.once(finished_month_rankings))}
 
 
 async def _profile(asked: _Asked) -> dict:

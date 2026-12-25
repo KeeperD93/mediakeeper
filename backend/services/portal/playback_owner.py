@@ -1,10 +1,12 @@
 """Which rows of the playback tables belong to a player, and which belong to somebody else."""
+from collections import defaultdict
 from enum import Enum
 
 from sqlalchemy import Select, and_, false, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT
@@ -89,3 +91,19 @@ def played_by(
         # Any profile holding the id, live or not: a namesake never claims a linked id.
         clauses.append(and_(named, model.user_id.not_in(_linked_ids())))
     return or_(*clauses) if clauses else None
+
+
+async def load_bearers(db: AsyncSession) -> dict[int, frozenset[tuple[str, str]]]:
+    """Whose plays are whose, all at once: for each account, the ``(Emby id, name)`` its plays bear."""
+    borne = select(PlaybackSession.user_id, PlaybackSession.user_name).distinct().subquery().c
+    bearers: dict[int, set[tuple[str, str]]] = defaultdict(set)
+    for account, emby_user_id, name in await db.execute(
+        select(User.id, borne.user_id, borne.user_name)
+        .select_from(User).outerjoin(UserProfile, UserProfile.user_id == User.id)
+        .where(or_(
+            and_(ACTIVE_ACCOUNT, played_by(borne, UserProfile.emby_user_id, User.username)),
+            and_(~ACTIVE_ACCOUNT, played_by(borne, UserProfile.emby_user_id, User.username, live=False)),
+        ))
+    ):
+        bearers[account].add((emby_user_id, name))
+    return {account: frozenset(names) for account, names in bearers.items()}
