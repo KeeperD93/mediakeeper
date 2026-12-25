@@ -1,11 +1,14 @@
 """The "Trophy unlocked!" window: what it still owes a member, and to whom."""
 import asyncio
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import UserAchievement
+from models.portal.request import MediaRequest
+from models.portal.xp_boost import XpBoostEvent
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.unlock_window import mark_shown
@@ -35,11 +38,30 @@ async def test_a_trophy_just_won_waits_for_the_window(client, db_session, alice)
             "id": "requester_1",
             "name_key": DEFS["requester_1"]["name_key"],
             "icon": DEFS["requester_1"]["icon"],
-            "xp_reward": DEFS["requester_1"]["xp_reward"],
+            # Given without any: only what was paid is told.
+            "xp": 0,
         },
     ]
     # The bell's own call says there is something to show, so no page asks for it on top.
     assert (await client.get(COUNT)).json() == {"unread": 1, "unlocks": 1}
+
+
+@pytest.mark.parametrize("bonus", [1, 2], ids=["no bonus", "double XP"])
+async def test_the_window_tells_the_xp_the_trophy_really_paid(client, db_session, alice, bonus):
+    now = datetime.now(UTC)
+    window = {"starts_at": now - timedelta(hours=1), "ends_at": now + timedelta(hours=1)}
+    bob, _ = await make_portal_user(db_session, username="bob")
+    db_session.add_all([
+        XpBoostEvent(name="Test Bonus", multiplier=bonus, enabled=True, **window),
+        *(MediaRequest(user_id=who, tmdb_id=12345, media_type="movie", title="Test Movie") for who in (alice, bob.id)),
+    ])
+    await db_session.commit()
+
+    for who in (bob.id, alice):
+        await check_all_achievements(db_session, who)
+
+    paid = bonus * DEFS["requester_1"]["xp_reward"]
+    assert [(trophy["id"], trophy["xp"]) for trophy in await waiting(client)] == [("requester_1", paid)]
 
 
 async def test_a_secret_won_gives_its_name_to_its_winner(client, db_session, alice):

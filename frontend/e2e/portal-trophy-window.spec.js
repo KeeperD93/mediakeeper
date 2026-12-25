@@ -42,7 +42,7 @@ const won = n =>
     id: `movie_buff_${i + 1}`,
     name_key: 'portal.achievements.movieBuff',
     icon: 'Film',
-    xp_reward: 10 * (i + 1),
+    xp: 10 * (i + 1),
   }))
 
 /** A server that still has `n` trophies to show, and forgets each one a page takes. */

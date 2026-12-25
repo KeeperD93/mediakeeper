@@ -26,7 +26,7 @@ async function show(card, locale = 'fr') {
   await nextTick()
   return region
 }
-const NIGHT_OWL = { id: 'secret_night_owl', icon: 'Moon', xp_reward: 40 }
+const NIGHT_OWL = { id: 'secret_night_owl', icon: 'Moon', xp: 40 }
 
 describe('TrophyUnlockWindow.vue', () => {
   afterEach(() => {
@@ -46,6 +46,14 @@ describe('TrophyUnlockWindow.vue', () => {
     // The name of a secret too: its winner has it.
     expect(region.get('.tw-open').text()).toBe(`Trophée débloqué !${i18n.global.t(name_key)}+40 XP`)
     expect(region.find('.tw-confetti').attributes('aria-hidden')).toBe('true')
+  })
+
+  it('says nothing of XP for a trophy that paid none', async () => {
+    const name_key = 'portal.achievements.secretNightOwl'
+
+    const region = await show({ trophy: { ...NIGHT_OWL, name_key, xp: 0 } })
+
+    expect(region.get('.tw-open').text()).toBe(`Trophée débloqué !${i18n.global.t(name_key)}`)
   })
 
   it.each([

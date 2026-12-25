@@ -24,9 +24,8 @@
                   : $t('portal.trophyWindow.others', { n: card.others }, card.others)
               }}
             </span>
-            <span class="tw-more">
-              {{ card.trophy ? `+${card.trophy.xp_reward} XP` : $t('portal.trophyWindow.seeAll') }}
-            </span>
+            <span v-if="!card.trophy" class="tw-more">{{ $t('portal.trophyWindow.seeAll') }}</span>
+            <span v-else-if="card.trophy.xp" class="tw-more">+{{ card.trophy.xp }} XP</span>
           </span>
         </button>
         <button

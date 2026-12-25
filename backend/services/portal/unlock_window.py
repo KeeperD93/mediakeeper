@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED
 from models.portal.achievement import Achievement, UserAchievement
+from models.portal.xp_ledger import XpLedger
 from services.portal.notification_prefs import readers_of
+from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference
 
 
 def _due(user_id: int) -> tuple:
@@ -42,17 +44,31 @@ async def count_due(db: AsyncSession, user_id: int) -> int:
 
 
 async def list_due(db: AsyncSession, user_id: int) -> list[dict]:
-    """What the window has to show, the rarest first: past a few, it only counts the rest."""
+    """What the window has to show, the rarest first: past a few, it only counts the rest.
+
+    ``xp`` is what each trophy paid, not what the catalogue says: more during a bonus, nothing
+    for one an administrator gave."""
     if not await _is_on(db, user_id):
         return []
-    trophies = await db.scalars(
+    trophies = (await db.scalars(
         select(Achievement)
         .join(UserAchievement, UserAchievement.achievement_id == Achievement.id)
         .where(*_due(user_id))
         .order_by(Achievement.tier.desc(), UserAchievement.unlocked_at, Achievement.id)
-    )
+    )).all()
+    paid = await db.execute(select(XpLedger.reference, XpLedger.xp).where(
+        XpLedger.user_id == user_id,
+        XpLedger.action == ACHIEVEMENT_XP_ACTION,
+        XpLedger.reference.in_([achievement_xp_reference(trophy.id) for trophy in trophies]),
+    ))
+    xp_of = {reference: xp for reference, xp in paid}
     return [
-        {"id": trophy.id, "name_key": trophy.name_key, "icon": trophy.icon, "xp_reward": trophy.xp_reward}
+        {
+            "id": trophy.id,
+            "name_key": trophy.name_key,
+            "icon": trophy.icon,
+            "xp": xp_of.get(achievement_xp_reference(trophy.id), 0),
+        }
         for trophy in trophies
     ]
 
