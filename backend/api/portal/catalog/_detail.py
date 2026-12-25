@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
-from core.database import get_db, release_connection
+from core.database import get_db
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
@@ -15,7 +15,7 @@ from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_details import get_person_filmography, get_collection
 from services.portal.follows import is_followed
 from services.portal.tmdb_search import search_with_cache
-from services.tmdb import get_season_episodes, get_tv_seasons
+from services.tmdb import get_season_episodes, get_tv_seasons, release_before_tmdb
 
 router = APIRouter()
 
@@ -135,7 +135,7 @@ async def tv_seasons(
     db: AsyncSession = Depends(get_db),
     locale: str = Depends(get_request_locale),
 ):
-    await release_connection(db)
+    await release_before_tmdb(db)
     return await get_tv_seasons(tmdb_id, db, language=locale)
 
 
@@ -147,5 +147,5 @@ async def tv_season_episodes(
     db: AsyncSession = Depends(get_db),
     locale: str = Depends(get_request_locale),
 ):
-    await release_connection(db)
+    await release_before_tmdb(db)
     return await get_season_episodes(tmdb_id, season, db, language=locale)

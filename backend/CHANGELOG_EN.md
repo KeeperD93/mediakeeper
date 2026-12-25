@@ -157,6 +157,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
 - Sign-in — signing in while Emby is slow no longer keeps members already signed in waiting.
+- Slow Emby or TMDB — opening a page that asks them no longer holds up the others.
 - Statistics — watch time: playback cut off early in a title no longer counted to the end.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
 - Statistics — libraries: size and number of titles kept when Emby does not answer.

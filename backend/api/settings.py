@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, ConfigDict
 
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.http_client import get_internal_client, get_external_client
 from core.url_safety import safe_url
 from constants.tools import TOOL_EMBY, TOOL_OPENSUBTITLES, TOOL_TMDB
@@ -268,6 +268,7 @@ async def ping_tool(
         raise HTTPException(status_code=404, detail=f"Unknown tool '{tool_key}'")
 
     config = await get_tools_config(db)
+    await release_connection(db)
     cfg    = config.get(tool_key, {})
 
     if not cfg.get("enabled"):

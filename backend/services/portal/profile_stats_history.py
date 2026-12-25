@@ -8,6 +8,7 @@ import logging
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
@@ -17,6 +18,7 @@ from services.portal.profile_stats_recent import fetch_recent_watches  # re-expo
 from services.portal.profile_stats_emby import (
     _bulk_fetch_emby_info,
     _find_series_emby_id,
+    resolve_emby_user_id,
 )
 from services.settings import get_active_media_source
 
@@ -88,6 +90,8 @@ async def get_watch_history_paginated(
     if source and source.get("source") in ("emby", "jellyfin"):
         emby_url = source.get("url", "").rstrip("/")
         emby_key = source.get("api_key", "")
+    emby_uid = await resolve_emby_user_id(db, user_filter) if emby_url else None
+    await release_connection(db)
 
     seen = set()
     candidates: list[dict] = []
@@ -130,11 +134,9 @@ async def get_watch_history_paginated(
 
     # "Watched" vs "In progress" tag — uses Emby UserData.Played as
     # the authoritative signal (same as the profile carousel).
-    from services.portal.profile_stats_emby import resolve_emby_user_id
     from services.portal.profile_stats_recent import _series_watch_status
     from core.http_client import get_internal_client
 
-    emby_uid = await resolve_emby_user_id(db, user_filter) if emby_url else None
     movie_ids = [c["emby_item_id"] for c in candidates if c["media_type"] == "movie" and c["emby_item_id"]]
     movie_played: dict[str, bool] = {}
     if movie_ids and emby_url and emby_uid:
@@ -164,7 +166,7 @@ async def get_watch_history_paginated(
             cached = series_status_cache.get(sname)
             if cached is None:
                 cached = await _series_watch_status(
-                    db, user_filter, [], sname, c["emby_item_id"], emby_url, emby_key,
+                    db, user_filter, [], sname, c["emby_item_id"], emby_url, emby_key, emby_uid,
                 )
                 series_status_cache[sname] = cached
             status = cached
