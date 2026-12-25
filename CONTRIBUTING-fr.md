@@ -116,6 +116,7 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 
 - Un router = un domaine. La logique métier vit dans un service ; un router ne parle jamais directement à la base de données.
 - Migration DB → un nouveau fichier Alembic. **Ne pas** modifier une migration existante une fois qu'elle a été appliquée.
+- Un schéma de requête refuse les champs qu'il ne connaît pas : `model_config = ConfigDict(extra="forbid")`. `backend/tests/test_request_schemas.py` échoue sur un nouveau schéma qui ne l'a pas ; les plus anciens y sont listés, et la liste ne fait que raccourcir.
 - Les erreurs remontées à l'utilisateur sont des **codes i18n** (par ex. `errors.embyUnreachable`), pas des phrases complètes ; le frontend les traduit.
 - Levez `HTTPException` pour les chemins d'erreur. **Ne pas** retourner `200 OK + {"error": "..."}` depuis un router — ça casse l'observabilité et la vérif `!res.ok` côté frontend.
 - Utilisez le helper `core/async_utils.safe_create_task` pour les tâches d'arrière-plan fire-and-forget au lieu d'un `asyncio.create_task` brut — il logue les exceptions non gérées au lieu de les avaler.

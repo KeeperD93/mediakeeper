@@ -116,6 +116,7 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 
 - One router = one domain. Business logic lives in a service; a router never talks directly to the database.
 - DB migration → a new Alembic file. Do **not** modify an existing migration once it has been applied.
+- A request schema refuses the fields it does not know: `model_config = ConfigDict(extra="forbid")`. `backend/tests/test_request_schemas.py` fails on a new one without it; the older ones are listed there, and the list only shrinks.
 - Errors surfaced to the user are **i18n codes** (e.g. `errors.embyUnreachable`), not full sentences; the frontend translates them.
 - Raise `HTTPException` for error paths. Do **not** return `200 OK + {"error": "..."}` from a router — it breaks observability and the frontend's `!res.ok` check.
 - Use the `core/async_utils.safe_create_task` helper for fire-and-forget background tasks instead of raw `asyncio.create_task` — it logs unhandled exceptions instead of swallowing them.
