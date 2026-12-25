@@ -28,7 +28,6 @@ from .move import (
 from .naming import (
     build_episode_name,
     build_movie_name,
-    build_season_folder_name,
     build_series_folder_name,
     format_size,
     sanitize_filename,
@@ -46,7 +45,6 @@ __all__ = [
     "apply_rename_batch",
     "build_episode_name",
     "build_movie_name",
-    "build_season_folder_name",
     "build_series_folder_name",
     "check_move_conflicts",
     "clear_interrupted_copies",

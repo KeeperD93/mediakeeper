@@ -234,8 +234,11 @@ async def track_remove(
 # Search
 
 @router.get("/search")
-async def search(q: str = Query(..., min_length=2), db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    return await search_tmdb_multi(db, q)
+async def search(
+    q: str = Query(..., min_length=2), locale: str = Depends(get_request_locale),
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+):
+    return await search_tmdb_multi(db, q, tmdb_language(locale))
 
 
 # TMDB detail

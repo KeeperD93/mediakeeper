@@ -5,6 +5,7 @@ import {
   releaseTags,
 } from './mediaManagerState'
 import { DIFF_TYPE } from '@/constants/mediaManager'
+import { SEASON_WORDS } from '@/constants/tmdbLangs'
 
 export const baseName = path => path.slice(path.lastIndexOf('/') + 1)
 
@@ -94,12 +95,15 @@ export function getQualityColor(score) {
   return 'var(--color-error)'
 }
 
+const WHOLE_SEASON = new RegExp(`^(?:${SEASON_WORDS})\\s*(\\d{1,2})$`, 'i')
+const SEASON_IN_NAME = new RegExp(`(?:${SEASON_WORDS})\\s*(\\d{1,2})`, 'i')
+
 export function detectSeasonNum(name) {
-  for (const re of [/^(?:saison|season)\s*(\d{1,2})$/i, /^[Ss]\s*(\d{1,2})$/, /^(\d{1,2})$/]) {
+  for (const re of [WHOLE_SEASON, /^[Ss]\s*(\d{1,2})$/, /^(\d{1,2})$/]) {
     const m = name.match(re)
     if (m) return parseInt(m[1])
   }
-  for (const re of [/(?:saison|season)\s*(\d{1,2})/i, /\bs(\d{1,2})\b/i]) {
+  for (const re of [SEASON_IN_NAME, /\bs(\d{1,2})\b/i]) {
     const m = name.match(re)
     if (m) return parseInt(m[1])
   }

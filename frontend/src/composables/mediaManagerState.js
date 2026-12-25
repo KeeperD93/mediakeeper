@@ -1,4 +1,5 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
+import { getLocale } from '@/i18n'
 import { useApi } from './useApi'
 import { useToast } from './useToast'
 
@@ -166,6 +167,10 @@ function _loadAnomalyRules() {
   }
 }
 export const anomalyRules = ref(_loadAnomalyRules())
+/** The language titles are looked up in: the one chosen here, else that of the interface. */
+export const titleLang = computed(
+  () => anomalyRules.value._tmdbLang || (getLocale() === 'fr' ? 'fr-FR' : 'en-US'),
+)
 export const showAnomalyConfigModal = ref(false)
 
 // Analyse nommage

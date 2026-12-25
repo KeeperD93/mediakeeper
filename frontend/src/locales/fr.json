@@ -1317,6 +1317,7 @@
     "newPath": "Nouveau chemin",
     "existingFoldersCount": "{count} dossier | {count} dossiers",
     "seriesNamePlaceholder": "Ex : Hero Inside (2023)",
+    "folderRenameOnly": "seul le nom du dossier change",
     "seriesNameMissingShort": "Renseignez un nom de série",
     "createFolderHere": "Créer un dossier ici",
     "createFolderPlaceholder": "Nom du nouveau dossier...",

@@ -82,6 +82,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — a tab can be named in any alphabet.
+- Media Manager — titles and season folders in the language of the interface, until one is chosen.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
@@ -109,6 +110,7 @@ This section intentionally has no date so it is not shown to users.
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
 - Watchlist — release dates are no longer shown a day early in America.
+- Watchlist — searching for a title answers in your language.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.

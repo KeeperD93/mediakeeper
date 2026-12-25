@@ -46,11 +46,6 @@ def build_series_folder_name(title: str, year: str = "") -> str:
     return sanitize_filename(name)
 
 
-def build_season_folder_name(season_number: int) -> str:
-    """Build a season folder name: ``Saison NN`` (zero-padded to 2 digits)."""
-    return f"Saison {season_number:02d}"
-
-
 def build_episode_name(series: str, season: int, episode: int, title: str, ext: str = "") -> str:
     """Build an episode filename: ``Series - SssEee - Title.ext``.
 

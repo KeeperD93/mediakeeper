@@ -82,6 +82,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — un onglet peut porter un nom dans tous les alphabets.
+- Gestionnaire — titres et dossiers de saison dans la langue de l'interface, tant qu'aucune n'est choisie.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
@@ -109,6 +110,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Suivi — les dates de sortie ne sont plus affichées un jour trop tôt en Amérique.
+- Suivi — la recherche d'un titre répond dans votre langue.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
