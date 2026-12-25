@@ -63,7 +63,7 @@ utilisateurs.
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 - Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
 - Trophées — les épisodes comptent aussi pour les décennies.
-- Trophées — un titre retiré de la bibliothèque compte toujours, même venu d'un historique importé.
+- Trophées — un titre retiré de la bibliothèque compte toujours.
 - Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
 - Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
 - Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
