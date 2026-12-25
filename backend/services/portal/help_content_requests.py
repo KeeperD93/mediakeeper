@@ -64,7 +64,7 @@ HELP_REQUESTS: list[dict] = [
   <li>Tes demandes et leur état sont dans <strong>« Mes demandes »</strong>, sur <strong>« Mon profil »</strong>.</li>
 </ul>
 <p>Quand la limite est atteinte, le portail affiche <em>« Vous avez atteint votre quota de demandes pour ce mois. »</em> Attends le mois suivant, ou parles-en à l'administrateur.</p>
-<p>L'administrateur peut aussi te laisser des demandes <strong>illimitées</strong>, ou choisir un quota <strong>automatique</strong> : il monte peu à peu quand tu es actif (visionnages, connexions, demandes, listes, tickets) et ne baisse qu'après une longue absence.</p>
+<p>L'administrateur peut aussi te laisser des demandes <strong>illimitées</strong>, ou choisir un quota <strong>automatique</strong> : il monte peu à peu quand tu es actif (visionnages, visites, demandes, listes, tickets) et ne baisse qu'après une longue absence.</p>
 """.strip(),
         },
     },

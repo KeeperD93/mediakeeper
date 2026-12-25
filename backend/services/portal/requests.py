@@ -21,9 +21,6 @@ from services.portal.profile_serializers import _resolve_avatar_url
 from services.portal.requests_batch_status import get_batch_status  # noqa: F401
 from services.portal.requests_create import create_request  # noqa: F401
 from services.portal.requests_quota import (
-    current_month as _current_month,  # noqa: F401 — re-exported
-)
-from services.portal.requests_quota import (
     get_or_create_quota as _get_or_create_quota,  # noqa: F401 — re-exported
 )
 from services.portal.requests_quota import (

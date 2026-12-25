@@ -16,7 +16,7 @@ async def test_get_or_create_quota_creates_row_on_first_access(admin_user, db_se
     assert quota is not None
     assert quota.user_id == admin_user.id
     assert quota.used == 0
-    assert quota.month == current_month()
+    assert quota.month == await current_month(db_session)
 
 
 @pytest.mark.asyncio
@@ -30,7 +30,7 @@ async def test_get_user_quota_resets_used_on_new_month(admin_user, db_session):
     snapshot = await get_user_quota(db_session, admin_user.id)
 
     assert snapshot["used"] == 0
-    assert snapshot["month"] == current_month()
+    assert snapshot["month"] == await current_month(db_session)
 
 
 @pytest.mark.asyncio
