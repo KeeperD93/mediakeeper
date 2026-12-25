@@ -73,6 +73,10 @@ async def _deactivate_one(
     The caller is expected to commit so a batch run gets a single
     transaction per profile (we already commit inside the helper to
     keep partial progress on error)."""
+    # Read again: a pass closes several accounts, and Emby may take long over each.
+    await db.refresh(profile, attribute_names=["access_end_date", "emby_is_disabled"])
+    if not _is_over(profile):
+        return None
     emby_result: dict[str, Any] | None = None
     if profile.emby_user_id and profile.emby_is_disabled is not True and may_reach_outside():
         emby_result = await set_emby_user_enabled(
@@ -86,13 +90,14 @@ async def _deactivate_one(
     await db.refresh(
         profile, attribute_names=["account_active", "emby_is_disabled", "access_end_date"], with_for_update=True,
     )
+    just_disabled = emby_disabled and profile.emby_is_disabled is not True
     if not _is_over(profile):
-        await _open_again(db, profile, on_emby=emby_disabled)
+        # Only what this call closed: an administrator, or another pass, may have closed it too.
+        await _open_again(db, profile, on_emby=just_disabled and not emby_result.get("already"))
         return None
     await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
     was_open = just_closed or user.is_active
-    just_disabled = emby_disabled and profile.emby_is_disabled is not True
     if just_disabled:
         profile.emby_is_disabled = True
     if was_open:
@@ -141,10 +146,12 @@ async def _open_again(db: AsyncSession, profile: UserProfile, *, on_emby: bool) 
     """The administrator extended the access while the media server was asked to close it: ``on_emby``,
     it did. The caller holds the profile."""
     logger.info("[EXPIRE] user_id=%s extended meanwhile, left open", profile.user_id)
-    await db.commit()
-    if on_emby and not (await set_emby_user_enabled(db, profile.emby_user_id, enabled=True)).get("ok"):
-        # The screen then says it is closed there, and offers to open it.
+    if on_emby:
+        # Until it is open again: cut short here, the screen says it is closed there, and offers to open it.
         profile.emby_is_disabled = True
+    await db.commit()
+    if on_emby and (await set_emby_user_enabled(db, profile.emby_user_id, enabled=True)).get("ok"):
+        profile.emby_is_disabled = False
         await db.commit()
 
 
