@@ -62,7 +62,7 @@ async def name_gone_series(db: AsyncSession) -> None:
     every_known, languages = await _known_series(db), await _languages(db)
 
     async def ask(path: str, language: str, **params: str) -> dict:
-        return await ask_tmdb(db, path, language, strict=True, **params) or {}
+        return await ask_tmdb(db, path, language, strict=True, patient=True, **params) or {}
 
     looked_for = found = silences = 0
     for key in sorted(names, key=lambda key: (key in _unanswered, key)):

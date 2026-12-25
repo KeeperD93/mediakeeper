@@ -70,9 +70,9 @@ class FakeTmdb:
             } for n, episode in enumerate(series["seasons"][int(season) - 1], 1)
         ]}
 
-    async def ask_for(self, db, path: str, language: str = "fr-FR", *, strict: bool, **params: str) -> dict:
+    async def ask_for(self, db, path: str, language: str = "fr-FR", *, strict: bool, patient: bool, **params: str) -> dict:
         """In the place of ``ask_tmdb``."""
-        assert strict and not db.in_transaction()
+        assert strict and patient and not db.in_transaction()
         return await self.ask(path, language, **params)
 
     @property

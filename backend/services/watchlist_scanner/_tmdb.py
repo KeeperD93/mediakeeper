@@ -1,9 +1,10 @@
 """TMDB access for the watchlist (series + seasons) with TTL cache."""
+import asyncio
 import logging
 import time
 
 from core.http_client import get_external_client
-from services.tmdb import _get_tmdb_key
+from services.tmdb import _get_tmdb_key, seconds_to_wait
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -44,13 +45,20 @@ def _get_cached_tmdb_entry(cache: dict, key):
     return data
 
 
-async def ask_tmdb(db, path: str, lang: str = DEFAULT_TMDB_LANG, *, strict: bool, **params: str) -> dict | None:
-    """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``. What a question asks goes in
+async def ask_tmdb(
+    db, path: str, lang: str = DEFAULT_TMDB_LANG, *, strict: bool, patient: bool = False, **params: str,
+) -> dict | None:
+    """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``. ``patient``: asked too much at
+    once, TMDB is asked again after the wait it wants, which no page should have to stand. What a question asks goes in
     ``params``: written in the path, it would be lost."""
     ak = await _get_tmdb_key(db)
     if ak:
         try:
-            r = await get_external_client().get(f"{TMDB_BASE}{path}", params={"language": lang, **params}, headers=_h(ak), timeout=10.0)
+            for again in (patient, False):
+                r = await get_external_client().get(f"{TMDB_BASE}{path}", params={"language": lang, **params}, headers=_h(ak), timeout=10.0)
+                if r.status_code != 429 or not again:
+                    break
+                await asyncio.sleep(seconds_to_wait(r))
             if r.status_code == 200:
                 return r.json()
             if r.status_code == 404:

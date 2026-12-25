@@ -57,7 +57,7 @@ class _Tmdb:
         if self._calls <= 0:
             raise _OutOfCallsError
         self._calls -= 1
-        return await ask_tmdb(self._db, path, strict=True) or {}
+        return await ask_tmdb(self._db, path, strict=True, patient=True) or {}
 
 
 async def outline_gone_series(db: AsyncSession, calls: float) -> int:
