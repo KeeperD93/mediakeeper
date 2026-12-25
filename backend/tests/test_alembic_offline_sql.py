@@ -134,3 +134,9 @@ def test_offline_sql_renders_what_each_library_holds():
     assert "CREATE TABLE library_titles" in sql
     assert "CONSTRAINT uq_library_titles_library_item UNIQUE (library_id, item_id)" in sql
     assert "CREATE INDEX ix_library_titles_tmdb_id ON library_titles (tmdb_id)" in sql
+
+
+def test_offline_sql_renders_102_without_reading_the_articles():
+    sql = _render("101_what_each_library_holds:102_help_a_visit_is_what_counts")
+    assert "SET version_num='102_help_a_visit_is_what_counts'" in sql
+    assert "help_article_translations" not in sql

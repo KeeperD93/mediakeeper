@@ -40,7 +40,7 @@ async def test_get_or_create_quota_handles_concurrent_insert(
     session stays alive."""
     # Simulate the "winner" of the race by inserting the quota row
     # ahead of our call and committing it.
-    winner = RequestQuota(user_id=admin_user.id, month=current_month())
+    winner = RequestQuota(user_id=admin_user.id, month=await current_month(db_session))
     db_session.add(winner)
     await db_session.commit()
     await db_session.refresh(winner)
@@ -84,7 +84,7 @@ async def test_session_usable_after_quota_creation_conflict(
 ):
     """After the SAVEPOINT absorbs the conflict, the outer session must
     accept further writes and commits."""
-    winner = RequestQuota(user_id=admin_user.id, month=current_month())
+    winner = RequestQuota(user_id=admin_user.id, month=await current_month(db_session))
     db_session.add(winner)
     await db_session.commit()
 
