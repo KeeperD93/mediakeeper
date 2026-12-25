@@ -82,6 +82,10 @@ async def check_and_download_new(db: AsyncSession) -> None:
             break
 
     logger.info("[subtitle_auto] Looked at %s titles, downloaded %s subtitles", len(looks), downloaded)
+    _say_what_to_set(errors)
+
+
+def _say_what_to_set(errors: Counter[str | None]) -> None:
     if errors[FOLDER_NOT_WRITABLE]:
         logger.warning(
             "[subtitle_auto] %s files are in folders where nothing can be written: check the access rights and the disk space",
