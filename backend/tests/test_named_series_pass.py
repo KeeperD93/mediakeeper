@@ -178,7 +178,7 @@ async def test_five_silences_in_a_row_stop_the_pass_and_come_last_in_the_next(db
 async def test_one_not_found_is_looked_for_again_a_month_later(db_session, tmdb_of_series):
     """Not before, were the program started again. Nor never, had it been noted under a clock ahead."""
     async def noted(days_ago: int) -> int:
-        await set_setting(db_session, NAMED_SERIES_ASKED_KEY, json.dumps({"testseries": (NOW - timedelta(days=days_ago)).isoformat()}))
+        await set_setting(db_session, NAMED_SERIES_ASKED_KEY, json.dumps({"testseries": ((NOW - timedelta(days=days_ago)).isoformat(), len(SEA))}))
         tmdb_of_series.asked.clear()
         await name_gone_series(db_session)
         return len(tmdb_of_series.asked)

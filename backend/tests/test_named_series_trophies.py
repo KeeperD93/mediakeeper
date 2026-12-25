@@ -4,7 +4,6 @@ import json
 import pytest
 from sqlalchemy import select
 
-from constants.full_recalc import NAMED_SERIES_ASKED_KEY
 from models.portal.achievement import UserAchievement
 from models.portal.series_outline import SeriesOutline
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
@@ -103,7 +102,6 @@ async def test_what_is_imported_later_makes_the_list_longer(db_session, tmdb_of_
     """Alice had finished it as far as anybody knew. Bob's history brings an episode she never saw."""
     tmdb_of_series.add(7, "Test Series", SEA)
     assert (await _counted(db_session, watch("alice", SEA)))["alice"][WHOLE] == 1
-    await set_setting(db_session, NAMED_SERIES_ASKED_KEY, "{}")  # A month later.
     await _counted(db_session, watch("bob", [*SEA, "The Epilogue"], days_ago=200))
     player = await load_player(db_session, 1, [WHOLE])
     assert RULES[WHOLE].read(player).value == 0

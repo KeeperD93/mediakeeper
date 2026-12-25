@@ -1,11 +1,11 @@
 """Looks for the series that left the libraries before anything kept their number, one name after the other."""
 import json
 import logging
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import NAMED_SERIES_ASKED_KEY, RECALC_AWAITED_KEY
@@ -67,7 +67,7 @@ async def name_gone_series(db: AsyncSession) -> None:
     looked_for = found = silences = 0
     for key in sorted(names, key=lambda key: (key in _unanswered, key)):
         known = every_known.get(key, {})
-        group = await _read(db, names[key], known)
+        group, without_series = await _read(db, names[key], known)
         await release_before_tmdb(db)
         try:
             series = await recognise(ask, group, languages, dict.fromkeys(one.tmdb_id for one in known.values()))
@@ -82,7 +82,7 @@ async def name_gone_series(db: AsyncSession) -> None:
         _unanswered.discard(key)
         for one in series:
             await link_plays(db, _kept(group.name, one, known.values()), one.plays, lengths_of(group, one))
-        await _note(db, key)
+        await _note(db, key, without_series - len(set[int]().union(*(one.plays for one in series))))
         looked_for, found = looked_for + 1, found + bool(series)
     logger.info("[NAMED_SERIES] series gone, looked for by name: %s found out of %s, %s left", found, looked_for, len(names) - looked_for)
 
@@ -105,23 +105,22 @@ async def _is_begun(db: AsyncSession) -> bool:
 
 
 async def _names_to_find(db: AsyncSession) -> dict[str, list[str]] | None:
-    """The names no library holds and that some plays have nothing but, each as the history writes it. ``None`` as long as
-    the libraries are not known: every series would pass for gone."""
+    """The names no library holds and that some plays have nothing but, more of them than the last search left, each as the
+    history writes it. ``None`` as long as the libraries are not known: every series would pass for gone."""
     libraries = await load_libraries(db)
     if not libraries or not are_known(libraries):
         return None
     here = set(await db.scalars(select(LibraryTitle.series_key).where(LibraryTitle.series_key.is_not(None)).distinct()))
     here |= {plain(title) for title in await db.scalars(select(EmbyTmdbIndex.title).where(EmbyTmdbIndex.media_type == "tv"))}
-    asked = await _asked(db)
-    spellings, wanting = defaultdict(set), set()
+    left = {key: plays for key, (_, plays) in (await _asked(db)).items()}
+    spellings, wanting = defaultdict(set), Counter[str]()
     for name, without_series in await db.execute(
-        select(PlaybackSession.series_name, _WITHOUT_SERIES).where(_AN_EPISODE).distinct()
+        select(PlaybackSession.series_name, func.count().filter(_WITHOUT_SERIES)).where(_AN_EPISODE).group_by(PlaybackSession.series_name)
     ):
-        if (key := plain(name)) and key not in here and key not in asked:
+        if (key := plain(name)) and key not in here:
             spellings[key].add(name)
-            if without_series:
-                wanting.add(key)
-    return {key: sorted(spellings[key]) for key in wanting}
+            wanting[key] += without_series
+    return {key: sorted(spellings[key]) for key, plays in wanting.items() if plays > left.get(key, 0)}
 
 
 async def _known_series(db: AsyncSession) -> dict[str, dict[str, NamedSeries]]:
@@ -144,8 +143,9 @@ async def _languages(db: AsyncSession) -> list[str]:
     return list(dict.fromkeys([*(tmdb_language(code) for code in libraries.values() if code), LANGUAGE, "en-US"]))
 
 
-async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[str]) -> Group:
-    """Every play of a name. One imported under the id of its series has one when that id is ``known``."""
+async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[str]) -> tuple[Group, int]:
+    """Every play of a name, and how many have no series. One imported under the id of its series is not looked for when
+    that id is ``known``."""
     rows = (await db.execute(
         select(
             PlaybackSession.id, PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.user_id, PlaybackSession.user_name,
@@ -164,7 +164,8 @@ async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[st
             without_length=length_unknown(row) and row.watched_seconds > 0,
         ) for row in rows
     ]
-    return Group(spellings[0], plays, {row.id for row in rows if row.series_id is None and row.item_id not in known})
+    without_series = [row for row in rows if row.series_id is None]
+    return Group(spellings[0], plays, {row.id for row in without_series if row.item_id not in known}), len(without_series)
 
 
 def _kept(name: str, found: Found, known: Collection[NamedSeries]) -> NamedSeries:
@@ -179,15 +180,16 @@ def _kept(name: str, found: Found, known: Collection[NamedSeries]) -> NamedSerie
     )
 
 
-async def _asked(db: AsyncSession) -> Mapping[str, str]:
-    """When each name was looked for, found or not, of those it is too early to look for again."""
+async def _asked(db: AsyncSession) -> Mapping[str, tuple[str, int]]:
+    """When each name was looked for, found or not, and how many plays that left without a series: of those it is too early
+    to look for again, unless there are more."""
     now = datetime.now(UTC)
-    noted: dict[str, str] = json.loads(await get_setting(db, NAMED_SERIES_ASKED_KEY) or "{}")
+    noted: dict[str, tuple[str, int]] = json.loads(await get_setting(db, NAMED_SERIES_ASKED_KEY) or "{}")
     # Either way round: noted under a clock ahead, a name would wait until that day.
-    return {key: moment for key, moment in noted.items() if abs(now - datetime.fromisoformat(moment)) < _ASK_AGAIN_AFTER}
+    return {key: (moment, left) for key, (moment, left) in noted.items() if abs(now - datetime.fromisoformat(moment)) < _ASK_AGAIN_AFTER}
 
 
-async def _note(db: AsyncSession, key: str) -> None:
-    """Commits it with what was linked."""
-    asked = {**await _asked(db), key: datetime.now(UTC).isoformat(timespec="seconds")}
+async def _note(db: AsyncSession, key: str, left: int) -> None:
+    """Commits it with what was linked. ``left``: of the plays that were read, not of those that came meanwhile."""
+    asked = {**await _asked(db), key: (datetime.now(UTC).isoformat(timespec="seconds"), left)}
     await set_setting(db, NAMED_SERIES_ASKED_KEY, json.dumps(asked))
