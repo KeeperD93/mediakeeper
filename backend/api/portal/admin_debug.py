@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
+from core.any_alphabet import alphabetical
 from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
@@ -71,7 +72,7 @@ async def debug_list_users(
         .select_from(User)
         .join(UserProfile, UserProfile.user_id == User.id, isouter=True)
         .where(User.is_active.is_(True))
-        .order_by(UserProfile.role.asc(), User.username.asc())
+        .order_by(UserProfile.role.asc(), alphabetical(User.username))
     )).all()
     return {
         "items": [

@@ -14,13 +14,15 @@ drawer "Audit" tab is complete.
 """
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.any_alphabet import alphabetical, holds
 from models.user import User
 from models.portal.profile import UserProfile
 
@@ -38,6 +40,7 @@ from .admin_users_serialize import (
     serialize_admin_user_detail,
     serialize_admin_user_row,
 )
+from .admin_users_stats import list_distinct_tags
 
 
 def _apply_filters(
@@ -49,7 +52,7 @@ def _apply_filters(
     status: str | None,
     expires_within: int | None,
     include_deleted: bool,
-    tag: str | None,
+    tags: set[str] | None,
     pending_deletion: bool | None,
     ref,
 ):
@@ -60,32 +63,23 @@ def _apply_filters(
         base_query = base_query.where(User.pending_deletion_at.isnot(None))
 
     if search:
-        # ``#tag`` shorthand: treat the rest of the search as a tag
-        # filter so admins can power-search from a single input.
-        if search.startswith("#") and len(search) > 1:
-            tag = (tag or search[1:]).strip()
-        else:
-            # autoescape: %/_ in the search are matched literally (ESCAPE
-            # clause emitted so SQLite honours it, not only Postgres).
-            base_query = base_query.where(
-                or_(
-                    UserProfile.display_name.icontains(search, autoescape=True),
-                    User.username.icontains(search, autoescape=True),
-                    UserProfile.email.icontains(search, autoescape=True),
-                    UserProfile.first_name.icontains(search, autoescape=True),
-                    UserProfile.last_name.icontains(search, autoescape=True),
-                )
+        base_query = base_query.where(
+            or_(
+                holds(UserProfile.display_name, search),
+                holds(User.username, search),
+                holds(UserProfile.email, search),
+                holds(UserProfile.first_name, search),
+                holds(UserProfile.last_name, search),
             )
+        )
     if source:
         base_query = base_query.where(UserProfile.source == source)
     if role:
         base_query = base_query.where(UserProfile.role == role)
-    if tag:
-        # JSON arrays: cast both sides to text and look for the exact
-        # token. Quoted because the JSON serialiser wraps strings.
-        from sqlalchemy import cast, String
+    if tags:
+        # The column holds a JSON array: a tag is looked for as it is written there, its accents escaped.
         base_query = base_query.where(
-            cast(UserProfile.tags, String).icontains(f'"{tag}"', autoescape=True)
+            or_(*(cast(UserProfile.tags, String).contains(json.dumps(tag), autoescape=True) for tag in tags))
         )
 
     if status == "active":
@@ -118,6 +112,12 @@ def _apply_filters(
     return base_query
 
 
+async def _as_written(db: AsyncSession, tag: str) -> set[str]:
+    """``tag`` as it was typed, and as the members bear it in another case."""
+    tag = tag.strip()
+    return {tag, *(one for one in (await list_distinct_tags(db))["tags"] if one.casefold() == tag.casefold())}
+
+
 async def list_admin_users(
     db: AsyncSession,
     *,
@@ -142,6 +142,11 @@ async def list_admin_users(
     ``pending_deletion_at`` is set — used by the admin GDPR section.
     """
     ref = now_utc()
+    # ``#tag`` shorthand: treat the rest of the search as a tag
+    # filter so admins can power-search from a single input.
+    if search and search.startswith("#") and len(search) > 1:
+        tag, search = tag or search[1:], None
+    tags = await _as_written(db, tag) if tag else None
     base = (
         select(UserProfile, User)
         .join(User, User.id == UserProfile.user_id)
@@ -154,20 +159,20 @@ async def list_admin_users(
         status=status,
         expires_within=expires_within,
         include_deleted=include_deleted,
-        tag=tag,
+        tags=tags,
         pending_deletion=pending_deletion,
         ref=ref,
     )
 
     sort_col = {
-        "display_name": UserProfile.display_name,
-        "username": User.username,
+        "display_name": alphabetical(UserProfile.display_name),
+        "username": alphabetical(User.username),
         "level": UserProfile.level,
         "xp": UserProfile.xp,
         "last_seen_at": UserProfile.last_seen_at,
         "access_end_date": UserProfile.access_end_date,
         "created_at": UserProfile.created_at,
-    }.get(sort, UserProfile.display_name)
+    }.get(sort, alphabetical(UserProfile.display_name))
     base = base.order_by(sort_col.desc() if order == "desc" else sort_col.asc())
 
     total_q = (
@@ -183,7 +188,7 @@ async def list_admin_users(
         status=status,
         expires_within=expires_within,
         include_deleted=include_deleted,
-        tag=tag,
+        tags=tags,
         pending_deletion=pending_deletion,
         ref=ref,
     )

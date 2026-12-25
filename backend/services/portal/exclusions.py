@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from core.any_alphabet import holds
 from models.playback_stats import PlaybackSession
 from services.settings import get_setting
 
@@ -60,7 +61,7 @@ def title_filters(
         if mode == "exact":
             conditions.append(item_name != value)
         elif mode == "contains":
-            conditions.append(~item_name.icontains(value, autoescape=True))
+            conditions.append(~holds(item_name, value))
     return conditions
 
 
