@@ -192,5 +192,7 @@ async def compute_most_rewatched(
                     "poster_url": f"/api/emby/image/{series_emby_id}?type=Primary",
                 }
 
-    most_rewatched = most_rewatched_movie or most_rewatched_series
+    # As many times each: the film.
+    winners = [winner for winner in (most_rewatched_movie, most_rewatched_series) if winner]
+    most_rewatched = max(winners, key=lambda winner: winner["count"], default=None)
     return most_rewatched, most_rewatched_movie, most_rewatched_series

@@ -1,4 +1,6 @@
 """Mon profil: the film and the series seen the most, and how many times."""
+import pytest
+
 from tests._answering_services import (  # noqa: F401 -- fixture
     each_failure,
     services,
@@ -94,3 +96,11 @@ async def test_somebody_who_watched_nothing(services, alice):
     stats = (await open_page(alice))["stats"]
     assert (stats["most_rewatched"], stats["most_rewatched_movie"], stats["most_rewatched_series"]) == (None, None, None)
     assert (stats["total_plays"], stats["total_minutes"]) == (0, 0)
+
+
+@pytest.mark.parametrize(("film_seen", "series_seen", "wins"), [(2, 5, "Test Show 1"), (5, 2, "Test Movie 1"), (3, 3, "Test Movie 1")])
+async def test_the_one_seen_the_most_wins_whatever_it_is(services, alice, db_session, film_seen, series_seen, wins):
+    movie, story = film(1, times=film_seen), episode(1, 1, times=series_seen)
+    holds(services, movie, series(1), episodes=[story])
+    await remember(db_session, play(movie), play(story, ago=1))
+    assert (await open_page(alice))["stats"]["most_rewatched"]["title"] == wins
