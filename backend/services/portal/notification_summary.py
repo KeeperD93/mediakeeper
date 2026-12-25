@@ -19,10 +19,12 @@ from constants.notifications import (
     CROSSING,
     FAMILY_ORDER,
     NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
     NOTIF_PORTAL_VERSION,
     NOTIF_REQUEST_APPROVED,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_TICKET_REPLIED,
+    POLL_LINES,
     SITUATIONS,
 )
 from core.datetimes import assume_utc
@@ -99,10 +101,16 @@ async def _write(
         item["kind"] for item in told["for_you"] if allows(_CHOICE_BEHIND[item["kind"]], choices)
     )
     counts[NEWS] = sum(item["is_new"] for item in told["news"])
-    # Read or not: the bell keeps a line for each poll left to answer, and for no other.
-    counts[POLL] = await db.scalar(select(func.count(MKNotification.id)).where(
-        MKNotification.user_id == user_id, MKNotification.type == NOTIF_POLL_OPENED,
-    )) or 0
+    # Read or not: the bell keeps a line for each poll left to answer, and for no other. Told again
+    # every day, it is a reminder: whoever turned them off only hears of the new ones.
+    to_answer = select(func.count(MKNotification.id)).where(
+        MKNotification.user_id == user_id, MKNotification.type.in_(POLL_LINES),
+    )
+    if not allows(NOTIF_POLL_REMINDER, choices):
+        to_answer = to_answer.where(
+            MKNotification.type == NOTIF_POLL_OPENED, MKNotification.created_at >= since,
+        )
+    counts[POLL] = await db.scalar(to_answer) or 0
     # From the bell, not from the digest, which repeats it until its page is opened.
     counts[RELEASE] = int(NOTIF_PORTAL_VERSION in fresh)
     if told["expiry"]:

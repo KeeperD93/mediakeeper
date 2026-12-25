@@ -2,16 +2,16 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from core.datetimes import assume_utc
-from models.portal.poll import PollAnswer
+from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
-from services.portal.polls import _settle, settle_polls
-from services.portal.xp import ACTIVITY_XP_ACTIONS, _grants
+from services.portal.polls import _answer, _settle, settle_polls
+from services.portal.xp import ACTIVITY_XP_ACTIONS
 from services.scheduler import TASK_DEFINITIONS
 from services.settings import set_setting
 from tests._polls_helpers import (
@@ -79,10 +79,10 @@ async def test_a_payment_cut_short_goes_on_where_it_stopped(client, db_session, 
         await make_portal_user(db_session, username=name)
         await answered(client, name, poll_id, [0], **_key({"anonymous": anonymous}))
 
-    async def cut_at_the_second(db, profile):
+    async def cut_at_the_second(db, profile, at):
         if paid:
             raise RuntimeError("simulated")
-        paid.append(await pay(db, profile))
+        paid.append(await pay(db, profile, at))
         return paid[-1]
 
     monkeypatch.setattr(_settle, "grant_poll_xp", cut_at_the_second)
@@ -144,7 +144,7 @@ async def test_the_members_are_told_what_an_answer_still_brings_and_when(client,
 
 
 @pytest.mark.parametrize("settings", [NAMED, {}])
-async def test_a_bonus_running_on_everything_when_it_is_paid_counts(client, db_session, settings):
+async def test_a_bonus_running_on_everything_when_it_is_due_counts(client, db_session, settings):
     alice, _ = await make_portal_user(db_session, username="alice")
     now = datetime.now(UTC)
     for action, multiplier in ((None, 2.0), ("watch_movie", 5.0)):
@@ -160,6 +160,19 @@ async def test_a_bonus_running_on_everything_when_it_is_paid_counts(client, db_s
     await ended(db_session, poll_id)
     assert (await _xp(db_session))[alice.id] == 200
     assert "poll_answered" not in ACTIVITY_XP_ACTIONS  # the month is ranked by what the members watch
+
+
+@pytest.mark.parametrize(("runs", "xp"), [((-3, -1), 200), ((-1, 1), 100)])
+async def test_the_bonus_is_the_one_of_the_hour_the_poll_ended_however_late_it_pays(client, db_session, runs, xp):
+    alice, _ = await make_portal_user(db_session, username="alice")
+    now = datetime.now(UTC)
+    starts_at, ends_at = (now + timedelta(hours=hours) for hours in runs)
+    db_session.add(XpBoostEvent(name="Test Event", multiplier=2.0, enabled=True, starts_at=starts_at, ends_at=ends_at))
+    poll_id = await add_poll(db_session, ends_in=timedelta(hours=-2))
+    db_session.add(PollAnswer(poll_id=poll_id, user_id=alice.id, proof="x" * 64, xp_due=True))
+    await db_session.commit()
+    assert await settle_polls(db_session) == 1
+    assert (await _xp(db_session))[alice.id] == xp
 
 
 @pytest.mark.parametrize("settings", [NAMED, {}])
@@ -183,14 +196,16 @@ async def test_the_history_keeps_the_day_and_nothing_of_the_poll(client, db_sess
         def now(cls, tz=None):
             return moment
 
-    monkeypatch.setattr(_grants, "datetime", _Frozen)
+    monkeypatch.setattr(_answer, "datetime", _Frozen, raising=False)
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, zone)
     polls = [await add_poll(db_session, **settings), await add_poll(db_session, question="Another?", **settings)]
     for name in ("alice", "bob"):
         await make_portal_user(db_session, username=name)
         for poll_id in polls:
             assert (await answered(client, name, poll_id, [0], **({"key": None} if settings else {})))[0] == 200
-    await ended(db_session, *polls)
+    await db_session.execute(update(Poll).values(ends_at=moment))
+    await db_session.commit()
+    await settle_polls(db_session)  # long after
 
     rows = await _ledger(db_session)
     assert {assume_utc(row.created_at) for row in rows} == {day}

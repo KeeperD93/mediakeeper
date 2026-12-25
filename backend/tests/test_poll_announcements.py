@@ -94,13 +94,39 @@ async def test_a_long_poll_is_recalled_once_a_day_to_those_who_have_not_answered
     assert await announce_polls(db_session) == 0
     clock(ASKED + timedelta(hours=19))  # 10 o'clock
     assert [await announce_polls(db_session) for _ in range(2)] == [1, 0]
-    lines = await _told(db_session)
-    assert set(lines) == {people["alice"], people["momo"]}
-    assert [line.get("reminder") for line in lines[people["alice"]]] == [True]  # in place of the first
+    line = {"poll_id": poll_id, "title": "Which movie?", "ends_at": (ASKED + timedelta(days=30)).isoformat()}
+    assert await _told(db_session, "poll_reminder") == {people["alice"]: [line], people["momo"]: [line]}
+    assert await _told(db_session) == {}  # in place of the first
 
     clock(ASKED + timedelta(days=4))  # the server was off for three days
     assert [await announce_polls(db_session) for _ in range(2)] == [1, 0]
-    assert len((await _told(db_session))[people["alice"]]) == 1
+    assert len((await _told(db_session, "poll_reminder"))[people["alice"]]) == 1
+    assert (await answered(client, "alice", poll_id, [0]))[0] == 200
+    assert set(await _told(db_session, "poll_reminder")) == {people["momo"]}
+
+
+async def test_whoever_turned_the_reminders_off_keeps_the_line_that_announced_it(client, db_session, people, clock):
+    db_session.add(UserNotificationSettings(user_id=people["bob"], situations={"poll_reminder": False}))
+    poll_id = await _asked(db_session)
+    await announce_polls(db_session)
+    announced = (await _told(db_session))[people["bob"]]
+    for days in (1, 2):
+        clock(ASKED + timedelta(days=days))
+        assert await announce_polls(db_session) == 1
+        assert await _told(db_session) == {people["bob"]: announced}
+        assert set(await _told(db_session, "poll_reminder")) == {people["alice"], people["momo"], people["ada"]}
+    await answered(client, "bob", poll_id, [0])
+    assert await _told(db_session) == {}
+
+
+async def test_whoever_is_not_asked_any_more_is_not_recalled_and_keeps_no_line(db_session, people, clock):
+    await _asked(db_session, audience="staff")
+    await announce_polls(db_session)
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == people["momo"]).values(role="viewer"))
+    await db_session.commit()
+    clock(ASKED + timedelta(days=1))
+    await announce_polls(db_session)
+    assert (await _told(db_session), set(await _told(db_session, "poll_reminder"))) == ({}, {people["ada"]})
 
 
 async def test_a_short_poll_is_never_recalled(db_session, people, clock):
@@ -108,7 +134,7 @@ async def test_a_short_poll_is_never_recalled(db_session, people, clock):
     await announce_polls(db_session)
     clock(ASKED + timedelta(days=1))
     assert await announce_polls(db_session) == 0
-    assert not any(line.get("reminder") for lines in (await _told(db_session)).values() for line in lines)
+    assert await _told(db_session, "poll_reminder") == {}
 
 
 @pytest.mark.parametrize(("zone", "moment", "recalled"), [

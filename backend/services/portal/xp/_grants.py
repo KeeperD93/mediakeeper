@@ -246,21 +246,21 @@ async def grant_daily_login_xp(
     return await _credit_locked(db, profile, DAILY_VISIT_XP_ACTION, reference, xp, at=now)
 
 
-async def grant_poll_xp(db: AsyncSession, profile: UserProfile) -> int:
+async def grant_poll_xp(db: AsyncSession, profile: UserProfile, at: datetime) -> int:
     """The XP of an answer, for a ``profile`` the caller holds. Returns 0, without a commit, when the
-    account may not earn.
+    account may not earn. ``at``: when it is due, which the bonus and the day are those of, however
+    late it is paid.
 
     The poll may be anonymous: nothing here says that they answered this one. The row keeps the day
     only, a reference that names no poll, and nothing is logged.
     """
     if not await account_earns(db, profile.user_id):
         return 0
-    now = datetime.now(UTC)
     xp = boosted_xp(
-        XP_TABLE[POLL_ANSWERED_XP_ACTION], await get_active_multiplier(db, POLL_ANSWERED_XP_ACTION, now),
+        XP_TABLE[POLL_ANSWERED_XP_ACTION], await get_active_multiplier(db, POLL_ANSWERED_XP_ACTION, at),
     )
-    today = period_bounds(LeaderboardPeriod.TODAY, now.astimezone(await get_instance_zone(db))).start
-    await _credit_locked(db, profile, POLL_ANSWERED_XP_ACTION, uuid4().hex, xp, at=today, logged=False)
+    day = period_bounds(LeaderboardPeriod.TODAY, at.astimezone(await get_instance_zone(db))).start
+    await _credit_locked(db, profile, POLL_ANSWERED_XP_ACTION, uuid4().hex, xp, at=day, logged=False)
     return xp
 
 

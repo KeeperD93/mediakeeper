@@ -3,6 +3,8 @@
 Nothing here writes to the log. The numbers are on show as they move: a line with a time, a member and
 a poll would tell who voted for what.
 """
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -91,7 +93,7 @@ async def answer_poll(
 
     if first:  # nothing is asked of them any more
         await take_back(db, await lines_of(db, poll_id, MKNotification.user_id == user_id))
-    xp = await grant_poll_xp(db, profile) if first and pays_at_once(poll) else 0
+    xp = await grant_poll_xp(db, profile, datetime.now(UTC)) if first and pays_at_once(poll) else 0
     await db.commit()
     return xp
 

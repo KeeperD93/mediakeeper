@@ -53,6 +53,7 @@ const ROUTES = Object.freeze({
   // Neither the news nor the polls have a page: today's digest holds them.
   [NOTIF_TYPE.NEWS_PUBLISHED]: digest,
   [NOTIF_TYPE.POLL_OPENED]: digest,
+  [NOTIF_TYPE.POLL_REMINDER]: digest,
   [NOTIF_TYPE.POLL_RESULT]: digest,
   [NOTIF_TYPE.PORTAL_VERSION]: () => ({ name: PORTAL_TAB.CHANGELOG }),
   [NOTIF_TYPE.CHAT_MENTION]: chatPanel,

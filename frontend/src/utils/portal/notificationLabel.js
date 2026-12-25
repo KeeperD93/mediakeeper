@@ -57,7 +57,7 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.MAINTENANCE_STARTED) return Wrench
   if (type === NOTIF_TYPE.NEWS_PUBLISHED) return Newspaper
   if (type === NOTIF_TYPE.PORTAL_VERSION) return Rocket
-  if (type === NOTIF_TYPE.POLL_OPENED || type === NOTIF_TYPE.POLL_RESULT) return Vote
+  if (type.startsWith('poll_')) return Vote
   if (type === NOTIF_TYPE.CHAT_MENTION) return AtSign
   if (type === NOTIF_TYPE.REPORT_HANDLED) return ClipboardCheck
   if (type === NOTIF_TYPE.NEW_REQUEST) return Target
@@ -209,9 +209,9 @@ export function labelForNotification(n, t) {
     case NOTIF_TYPE.PORTAL_VERSION:
       return t('portal.notifications.tpl.portalVersion', { version: p.version ?? '?' })
     case NOTIF_TYPE.POLL_OPENED:
-      return p.reminder
-        ? t('portal.notifications.tpl.pollWaiting', { title: p.title || '' })
-        : t('portal.notifications.tpl.pollOpened', { title: p.title || '' })
+      return t('portal.notifications.tpl.pollOpened', { title: p.title || '' })
+    case NOTIF_TYPE.POLL_REMINDER:
+      return t('portal.notifications.tpl.pollWaiting', { title: p.title || '' })
     case NOTIF_TYPE.POLL_RESULT:
       return t('portal.notifications.tpl.pollResult', { title: p.title || '' })
     case NOTIF_TYPE.CHAT_MENTION:

@@ -28,6 +28,7 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.MAINTENANCE_STARTED, {}, { name: 'portal-home' }],
     [NOTIF_TYPE.NEWS_PUBLISHED, { news_id: 4, title: 'Test news' }, digest],
     [NOTIF_TYPE.POLL_OPENED, { poll_id: 7, title: 'Which movie?' }, digest],
+    [NOTIF_TYPE.POLL_REMINDER, { poll_id: 7, title: 'Which movie?' }, digest],
     [NOTIF_TYPE.POLL_RESULT, { poll_id: 7, title: 'Which movie?' }, digest],
     [NOTIF_TYPE.PORTAL_VERSION, { version: '1.2.3' }, { name: 'portal-changelog' }],
     [NOTIF_TYPE.CHAT_MENTION, { from: 'Alice' }, chat],

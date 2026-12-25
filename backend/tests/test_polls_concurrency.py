@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import POLL_LINES
 from models.portal.event import MKNotification
 from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
@@ -230,7 +231,7 @@ async def test_an_answer_given_while_a_text_is_removed_is_kept(db_session, membe
 async def _asked(db_session) -> list[int]:
     """Whose bell asks to answer a poll, once for each line."""
     return list(await db_session.scalars(
-        select(MKNotification.user_id).where(MKNotification.type == "poll_opened").order_by(MKNotification.user_id)
+        select(MKNotification.user_id).where(MKNotification.type.in_(POLL_LINES)).order_by(MKNotification.user_id)
     ))
 
 

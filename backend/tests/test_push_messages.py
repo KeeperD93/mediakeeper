@@ -106,7 +106,7 @@ PAYLOADS = {
     kinds_of.NOTIF_NEWS_PUBLISHED + OTHERWISE: {"count": 4},
     kinds_of.NOTIF_PORTAL_VERSION: {"version": "1.2.3"},
     kinds_of.NOTIF_POLL_OPENED: {"poll_id": 7, "title": "Which movie?", **ENDING},
-    kinds_of.NOTIF_POLL_OPENED + OTHERWISE: {"poll_id": 7, "title": "Which movie?", "reminder": True, **ENDING},
+    kinds_of.NOTIF_POLL_REMINDER: {"poll_id": 7, "title": "Which movie?", **ENDING},
     kinds_of.NOTIF_POLL_RESULT: {"poll_id": 7, "title": "Which movie?"},
     kinds_of.NOTIF_ADMIN_MESSAGE: {"title": "Test subject", "body": "Test text"},
     kinds_of.NOTIF_CHAT_MENTION: {"from": "Alice"},
@@ -204,7 +204,7 @@ def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(la
 def test_every_title_but_the_administration_s_own_can_be_left_out():
     from_the_administration = {
         kinds_of.NOTIF_NEWS_PUBLISHED, kinds_of.NOTIF_ADMIN_MESSAGE, kinds_of.NOTIF_POLL_OPENED,
-        kinds_of.NOTIF_POLL_OPENED + OTHERWISE, kinds_of.NOTIF_POLL_RESULT,
+        kinds_of.NOTIF_POLL_REMINDER, kinds_of.NOTIF_POLL_RESULT,
     }
     naming = {way for way, words in TEXTS.items() if "{title}" in words["fr"][1]}
 

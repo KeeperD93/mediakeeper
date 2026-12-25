@@ -31,6 +31,7 @@ from constants.notifications import (
     NOTIF_NEWS_PUBLISHED,
     NOTIF_PASSWORD_CHANGED,
     NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
     NOTIF_POLL_RESULT,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
@@ -95,6 +96,7 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_MAINTENANCE_STARTED: "/portal",
     NOTIF_NEWS_PUBLISHED: _DIGEST,
     NOTIF_POLL_OPENED: _DIGEST,
+    NOTIF_POLL_REMINDER: _DIGEST,
     NOTIF_POLL_RESULT: _DIGEST,
     NOTIF_PORTAL_VERSION: "/portal/changelog",
     NOTIF_ADMIN_MESSAGE: BELL_PAGE,
@@ -119,6 +121,7 @@ EXPIRES_AT: Final[dict[str, str]] = {
     NOTIF_STREAK_AT_RISK: "until",
     NOTIF_ACCESS_ENDING: "ends_at",
     NOTIF_POLL_OPENED: "ends_at",
+    NOTIF_POLL_REMINDER: "ends_at",
 }
 
 # The types taken back, or replaced by another, within moments, hence sent once that

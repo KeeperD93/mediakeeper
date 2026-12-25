@@ -36,6 +36,7 @@ from constants.notifications import (
     NOTIF_NEWS_PUBLISHED,
     NOTIF_PASSWORD_CHANGED,
     NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
     NOTIF_POLL_RESULT,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
@@ -71,7 +72,6 @@ SECOND_WAY: Final[dict[str, Callable[[dict], bool]]] = {
     NOTIF_AWAITED_FILM: lambda payload: bool(payload.get("in_library")),
     NOTIF_HEALTH_PROBLEM: _several,
     NOTIF_NEWS_PUBLISHED: _several,
-    NOTIF_POLL_OPENED: lambda payload: bool(payload.get("reminder")),
     # "Less than two days" stays true however late the phone takes it.
     NOTIF_ACCESS_ENDING: lambda payload: payload.get("days_left", 0) <= 1,
 }
@@ -246,7 +246,7 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "fr": ("Un nouveau sondage", "Votre avis compte : {title}"),
         "en": ("A new poll", "Have your say: {title}"),
     },
-    NOTIF_POLL_OPENED + OTHERWISE: {
+    NOTIF_POLL_REMINDER: {
         "fr": ("Un sondage vous attend", "Vous n'avez pas encore répondu : {title}"),
         "en": ("A poll is waiting", "You have not answered yet: {title}"),
     },

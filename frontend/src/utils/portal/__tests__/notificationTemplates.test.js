@@ -30,7 +30,7 @@ describe('the lines of the bell', () => {
     ['news_published', { count: 12 }, '12'],
     ['portal_version_released', { version: '1.2.3' }, '1.2.3'],
     ['poll_opened', { title: 'Which movie?' }, 'Which movie?'],
-    ['poll_opened', { title: 'Which movie?', reminder: true }, 'Which movie?'],
+    ['poll_reminder', { title: 'Which movie?' }, 'attend votre réponse : "Which movie?"'],
     ['poll_result', { title: 'Which movie?' }, 'Which movie?'],
     ['chat_mention', { from: 'Alice' }, 'Alice'],
     ['report_handled', { title: 'Test report' }, 'Test report'],

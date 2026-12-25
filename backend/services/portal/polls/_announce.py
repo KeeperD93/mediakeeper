@@ -9,14 +9,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from constants.leaderboard import LeaderboardPeriod
-from constants.notifications import NOTIF_POLL_OPENED, NOTIF_POLL_RESULT
+from constants.notifications import (
+    NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
+    NOTIF_POLL_RESULT,
+)
 from constants.polls import REMINDED_FROM_DAYS, REMINDER_HOUR
+from models.portal.event import MKNotification
 from models.portal.poll import Poll, PollAnswer
 from models.user import User
 from services.instance_time import get_instance_zone
 from services.portal import notifications as notifs
 from services.portal._leaderboard_periods import period_bounds
 from services.portal.notification_audience import members_among
+from services.portal.notification_prefs import readers_of
 
 from ._bell import lines_of, take_back
 from ._read import answers_of
@@ -67,7 +73,8 @@ async def _tell_new_ones(db: AsyncSession, now: datetime) -> int:
 
 async def _remind(db: AsyncSession, now: datetime) -> int:
     """Once a day, the long ones only, from the day after they were announced. The reminder takes the
-    place of the line before it: one line for each poll, however long nobody looks."""
+    place of the line before it: one line for each poll, however long nobody looks. Whoever turned the
+    reminders off keeps the line that announced it."""
     here = now.astimezone(await get_instance_zone(db))
     if here.hour < REMINDER_HOUR:
         return 0
@@ -78,12 +85,11 @@ async def _remind(db: AsyncSession, now: datetime) -> int:
     ):
         if end_of(poll) - asked_at(poll) >= timedelta(days=REMINDED_FROM_DAYS):
             answered = set(await db.scalars(select(PollAnswer.user_id).where(PollAnswer.poll_id == poll.id)))
-            readers = await _readers(db, poll, but=poll.author_id)
-            await take_back(db, await lines_of(db, poll.id))
-            await notifs.create_many(
-                db, [reader for reader in readers if reader not in answered], NOTIF_POLL_OPENED,
-                _to_answer(poll) | {"reminder": True},
-            )
+            expected = [r for r in await _readers(db, poll, but=poll.author_id) if r not in answered]
+            recalled = await readers_of(db, expected, NOTIF_POLL_REMINDER)
+            left_alone = set(expected) - set(recalled)
+            await take_back(db, await lines_of(db, poll.id, MKNotification.user_id.not_in(left_alone)))
+            await notifs.create_many(db, recalled, NOTIF_POLL_REMINDER, _to_answer(poll))
             told += 1
         poll.reminded_on = today
         await db.commit()

@@ -39,6 +39,7 @@ export const NOTIF_TYPE = Object.freeze({
   NEWS_PUBLISHED: 'news_published',
   PORTAL_VERSION: 'portal_version_released',
   POLL_OPENED: 'poll_opened',
+  POLL_REMINDER: 'poll_reminder',
   POLL_RESULT: 'poll_result',
   CHAT_MENTION: 'chat_mention',
   REPORT_HANDLED: 'report_handled',
