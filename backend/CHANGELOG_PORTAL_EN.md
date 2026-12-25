@@ -146,6 +146,8 @@ This section intentionally has no date so it is not shown to users.
 - Requests — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Events — the display name replaces the sign-in name (guests, host, notifications).
 - Events — replying to an invitation from a deleted host no longer fails.
+- Public lists and events — those of a closed account no longer show, except to who takes part.
+- Texts — "<3" no longer makes the rest of a message disappear.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
 - Usernames — "taken" spots accents, capitals, look-alikes and rare letters; an existing duplicate or refused username is chosen again.

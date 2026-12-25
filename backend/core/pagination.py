@@ -15,6 +15,8 @@ import base64
 import json
 import logging
 
+from constants.db_limits import MAX_DB_INT
+
 logger = logging.getLogger("mediakeeper.pagination")
 
 
@@ -29,8 +31,8 @@ def decode_cursor(cursor: str, int_fields: tuple[str, ...] = ("id",)) -> dict | 
 
     `int_fields` are coerced to int: a forged non-integer value (e.g. ``{"id": "x"}``)
     would otherwise reach a ``WHERE col < <value>`` comparison and raise on
-    PostgreSQL (``bigint < text``). SQLite coerces silently, so it must be rejected
-    here rather than relying on the database.
+    PostgreSQL (``bigint < text``), as would a number no column can hold. SQLite
+    coerces silently, so it must be rejected here rather than relying on the database.
     """
     if not cursor:
         return None
@@ -52,7 +54,9 @@ def decode_cursor(cursor: str, int_fields: tuple[str, ...] = ("id",)) -> dict | 
                 if isinstance(decoded[field], bool):
                     return None
                 decoded[field] = int(decoded[field])
-    except (TypeError, ValueError):
+                if abs(decoded[field]) > MAX_DB_INT:
+                    return None
+    except (TypeError, ValueError, OverflowError):  # the last one for an endless number
         logger.warning("Cursor with non-integer pagination field ignored")
         return None
     return decoded
