@@ -38,8 +38,10 @@ _IMAGE_CODECS = {"pgssub", "pgs", "vobsub", "dvdsub", "dvbsub", "hdmv_pgs_subtit
 # After a failure or the last download of the day: not a request every five minutes for nothing.
 WAITS_AFTER_A_STOP = timedelta(hours=1)
 _BETWEEN_SEARCHES_S = 2
+# A title is there some time before the hourly reading that notes its arrival.
+_THERE_BEFORE = timedelta(hours=2)
 # About one title, and nothing was taken from the quota.
-_GOES_ON_AFTER = frozenset({FOLDER_NOT_WRITABLE, LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES, SUBTITLE_EXISTS})
+_GOES_ON_AFTER = frozenset({FOLDER_NOT_WRITABLE, LOCAL_FILE_NOT_FOUND, PATH_OUTSIDE_ZONES})
 
 
 async def check_and_download_new(db: AsyncSession) -> None:
@@ -123,37 +125,41 @@ class _Emby:
 
 
 async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profile: dict, roots: list) -> dict:
-    """What came of the download, or an ``error``; empty when nothing misses or nothing fits."""
+    """What came of the download, or an ``error``; empty when nothing misses or nothing fits. One subtitle a
+    day, for the quota: that of the first language in which there is one."""
     try:
         source = (item.get("MediaSources") or [{}])[0]
         streams = source.get("MediaStreams") or []
         # Not opened yet by the media server, which does not know what it holds: tomorrow.
         if look.day == 0 and not streams:
             return {}
-        language = None
-        for missing in _missing_languages(streams, profile):
-            # One that was downloaded and is not there any more was thrown away.
-            if not await was_downloaded(db, look.item_id, short_lang(missing), look.arrived_at):
-                language = missing  # One a day, for the quota.
-                break
-        if not language:
+        # One that was downloaded and is not there any more was thrown away.
+        languages = [
+            language for language in _missing_languages(streams, profile)
+            if not await was_downloaded(db, look.item_id, short_lang(language), look.arrived_at - _THERE_BEFORE)
+        ]
+        if not languages:
             return {}
         video = await _resolve_local_path(db, source.get("Path") or "", roots=roots, size=source.get("Size") or 0)
         if not video:
             return {"error": LOCAL_FILE_NOT_FOUND}
 
-        found = await _search(db, item, video, language)
-        if "error" in found:
-            return found
-        best = _best(found.get("results", []), profile)
-        if not best:
-            return {}
-        destination = subtitle_beside(video, language)
-        answer = await download_subtitle(db, best["file_id"], destination)
-        if answer.get("success"):
-            await _record(db, item, best, language, destination, answer.get("size"))
-            await emby.refresh(look.item_id)
-        return answer
+        moviehash = await asyncio.to_thread(compute_file_hash, video) or ""
+        for language in languages:
+            found = await _search(db, item, moviehash, language)
+            if "error" in found:
+                return found
+            best = _best(found.get("results", []), profile)
+            if not best:
+                continue
+            destination = subtitle_beside(video, language)
+            answer = await download_subtitle(db, best["file_id"], destination)
+            if answer.get("success"):
+                await _record(db, item, best, language, destination, answer.get("size"))
+                await emby.refresh(look.item_id)
+            if answer.get("error") != SUBTITLE_EXISTS:
+                return answer
+        return {}
     except Exception:
         logger.exception("[subtitle_auto] Failed on item %s", look.item_id)
         await db.rollback()
@@ -170,14 +176,15 @@ def _missing_languages(streams: list[dict], profile: dict) -> list[str]:
     return [language for language in wanted if language not in held]
 
 
-async def _search(db: AsyncSession, item: dict, video: str, language: str) -> dict:
-    wanted: dict = {"query": item.get("SeriesName") or item.get("Name", ""), "languages": short_lang(language)}
+async def _search(db: AsyncSession, item: dict, moviehash: str, language: str) -> dict:
+    wanted: dict = {
+        "query": item.get("SeriesName") or item.get("Name", ""), "languages": short_lang(language), "moviehash": moviehash,
+    }
     providers = item.get("ProviderIds") or {}
     if item.get("Type") == "Movie":
         wanted |= {"tmdb_id": providers.get("Tmdb") or "", "imdb_id": providers.get("Imdb") or ""}
     else:
         wanted |= {"season": item.get("ParentIndexNumber") or 0, "episode": item.get("IndexNumber") or 0}
-    wanted["moviehash"] = await asyncio.to_thread(compute_file_hash, video) or ""
     await release_connection(db)
     await asyncio.sleep(_BETWEEN_SEARCHES_S)
     return await search_subtitles(db, **wanted)

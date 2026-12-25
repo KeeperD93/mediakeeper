@@ -339,6 +339,50 @@ async def test_one_language_a_day(automatic, server):
     assert automatic.gives.await_args.args[2].endswith(".en.srt")
 
 
+async def test_a_language_nobody_has_does_not_hold_the_next_one_back(automatic, server):
+    await automatic.settled("fre", "eng")
+    server.titles["films"].append(film(3))
+    automatic.finds.side_effect = lambda _query: FOUND if automatic.languages[-1] == "en" else {"results": []}
+    await automatic.reads()
+    await automatic.passes()
+
+    assert automatic.languages == ["fr", "en"]
+    assert automatic.gives.await_args.args[2].endswith(".en.srt")
+
+    # Once it is there, the first one is still looked for.
+    automatic.streams["Test Movie 3"] = [{"Type": "Subtitle", "Codec": "subrip", "Language": "eng"}]
+    automatic.at += DAY
+    await automatic.reads()
+    await automatic.passes()
+    assert automatic.languages == ["fr", "en", "fr"]
+
+
+async def test_a_subtitle_the_media_server_does_not_show_does_not_hold_the_next_one_back(automatic, server):
+    """The file is there, its name taken."""
+    await automatic.settled("fre", "eng")
+    server.titles["films"].append(film(3))
+    automatic.finds.return_value = FOUND
+    automatic.gives.side_effect = [{"error": "subtitle_exists"}, {"success": True, "remaining": 9}]
+    await automatic.reads()
+    await automatic.passes()
+
+    assert automatic.languages == ["fr", "en"]
+
+
+async def test_a_subtitle_deleted_before_the_arrival_is_noted_does_not_come_back(automatic, server, db_session):
+    """Downloaded by hand, then thrown away, before the hourly reading."""
+    await automatic.settled()
+    server.titles["films"].append(film(3))
+    db_session.add(SubtitleDownload(
+        emby_item_id="f3", media_name="Test Movie 3", os_file_id=1, language="fr", destination="/media/a.srt",
+        downloaded_at=automatic.at - timedelta(minutes=50),
+    ))
+    await db_session.commit()
+    await automatic.reads()
+
+    assert await automatic.passes() == []
+
+
 async def test_sixty_films_at_once_are_all_looked_at(automatic, server):
     await automatic.settled()
     server.titles["films"] += [film(number) for number in range(100, 160)]

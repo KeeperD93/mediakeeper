@@ -91,6 +91,26 @@ async def test_the_same_episodes_under_other_ids_are_no_better_copies(automatic,
     assert looks + await _days(automatic, 10) == []
 
 
+@pytest.mark.parametrize("other", [{"season": 2}, {"number": 9}, {"series": "s2"}])
+async def test_only_the_same_episode_says_that_a_copy_is_no_better(automatic, server, other):
+    """Another one that lasts as long, to the tick, does not."""
+    server.titles["series"].append(episode(**({"number": 1} | other), RunTimeTicks=BETTER))
+    await automatic.settled()
+
+    server.titles["series"][0] = episode(1, Id="better", RunTimeTicks=BETTER)
+
+    assert await _days(automatic, 1) == ["Test Series s1 1"]
+
+
+async def test_a_copy_that_may_be_the_one_never_opened_is_no_better(automatic, server):
+    server.titles["series"].append(episode(1, Id="4k", RunTimeTicks=None))
+    await automatic.settled()
+
+    server.titles["series"][-1] = episode(1, Id="again", RunTimeTicks=BETTER)
+
+    assert await _days(automatic, 2) == []
+
+
 async def test_a_new_library_of_better_copies_brings_no_arrival(automatic, server):
     """As any other: what its first readings bring was there before."""
     await automatic.settled()

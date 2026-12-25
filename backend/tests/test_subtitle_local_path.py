@@ -58,6 +58,13 @@ async def test_the_size_tells_apart_the_closest_files_and_no_other(tmp_path, siz
     assert (Path(resolved).relative_to(tmp_path).parts[0] if resolved else None) == found
 
 
+async def test_an_empty_file_is_not_that_of_a_size_nobody_says(tmp_path):
+    _library(tmp_path, "films/Test Movie/movie.mkv")
+    (tmp_path / "films/Test Movie/movie.mkv").write_bytes(b"")
+
+    assert await _resolve_local_path(None, "/data/films/Test Movie/movie.mkv", roots=[tmp_path / "films"], size=0) == ""
+
+
 async def test_one_file_seen_from_two_roots_is_one_file(tmp_path):
     _library(tmp_path, "media/films/Test Movie/movie.mkv")
     roots = [tmp_path / "media", tmp_path / "media" / "films"]
