@@ -19,6 +19,7 @@ LOST_NOT_DUE: Final[str] = "not_due"
 # Why an apply is refused. Nothing of the plan is written, but for an uncertain apply:
 # its commit failed to answer and may have written everything.
 PLAN_CHANGED: Final[str] = "plan_changed"
+SIMULATION_STALE: Final[str] = "simulation_stale"
 ALREADY_RUNNING: Final[str] = "already_running"
 BACKUP_INCOMPLETE: Final[str] = "backup_incomplete"
 APPLY_FAILED: Final[str] = "apply_failed"

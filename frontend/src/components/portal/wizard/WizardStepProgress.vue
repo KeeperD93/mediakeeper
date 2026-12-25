@@ -53,9 +53,8 @@ import { MAX_LEVEL, MIN_LEVEL, PORTAL_XP_RATES, RANK_TIER } from '@/constants/po
 import { localizedNumber } from '@/utils/localizedNumber'
 import WizardAvatar from './WizardAvatar.vue'
 
-// What pays XP, in the order the amounts matter: watching first, the sign-in last
-// (its own amount is not settled yet, so its line carries no figure).
-const GAINS = ['watch', 'request', 'trophy', 'login']
+// What pays XP: watching first, the visit of the day last.
+const GAINS = ['watch', 'request', 'trophy', 'visit']
 const BLOCKS = [
   { key: 'trophies', icon: Trophy, tone: 'purple' },
   { key: 'ranking', icon: Crown, tone: 'gold' },
@@ -67,6 +66,7 @@ const RATES = {
   example: PORTAL_XP_RATES.WATCH_PER_HOUR * 2,
   perRequest: PORTAL_XP_RATES.REQUEST,
   dailyCap: PORTAL_XP_RATES.REQUEST_DAILY_CAP,
+  perVisit: PORTAL_XP_RATES.DAILY_VISIT,
 }
 
 const { t } = useI18n()

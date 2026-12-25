@@ -5,8 +5,9 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_LIBRARIES
 from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
-from core.database import insert_into, release_connection
+from core.database import insert_into, lock_until_commit, release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import LibraryCache, PlaybackSession
 from services.settings import get_active_media_source
@@ -78,18 +79,23 @@ async def _let_go_of_former_libraries(db: AsyncSession, server: MediaServer, lib
     ]
     if not others:
         return
+    # A page can start a pass of its own: their plays and their lines, in any order, one pass at a time.
+    await lock_until_commit(db, LOCK_LIBRARIES)
     for lib_id in others:
         await db.execute(
             update(PlaybackSession).values(library_id=None)
             .where(PlaybackSession.library_id == lib_id, PlaybackSession.library_name.is_distinct_from(names[lib_id]))
         )
-    await db.execute(delete(LibraryCache).where(LibraryCache.lib_id.in_(others)))
+        if lib_id in known:
+            # Under its former name only: another pass may have written the new one down since.
+            await db.execute(delete(LibraryCache).where(LibraryCache.lib_id == lib_id, LibraryCache.name == known[lib_id]))
     _item_lib_cache.clear()  # Where the collector remembers a title is no more right.
     logger.info("[LIBRARIES] new, or under the id another had: %s", ", ".join(names[lib_id] for lib_id in others))
 
 
 async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
     """The libraries there are, before any is read: one that cannot be is known to exist."""
+    await lock_until_commit(db, LOCK_LIBRARIES)
     await follow_new_names(db, {lib_id: library.get("Name") or "" for lib_id, library in libraries.items()})
     upsert = insert_into(db, LibraryCache)
     await db.execute(

@@ -2,14 +2,14 @@
 Direct XP grants: who may earn, the ledger and the daily caps.
 
 Direct grants:
-  - daily_login:           2 XP  (first visit of a calendar day)
+  - daily_login:          10 XP  (first visit of a day)
   - request_created:       5 XP  (max 5/day)
   - achievement_unlocked: 20-100 (one-time per achievement, amount = ach.xp_reward)
 
 Watch XP (``watch_movie``, ``watch_episode``) follows the title's runtime and
 is paid when a title counts as watched (``_watch``), through the same ledger write.
 
-Series completion, request approvals, login streaks and event participation
+Series completion, request approvals, day streaks and event participation
 are rewarded through the achievement system (``completionist_*``,
 ``ambassador_*``, ``streak_days``, ``events_created``…) — they are NOT
 granted by ``grant_xp`` directly.
@@ -17,18 +17,23 @@ granted by ``grant_xp`` directly.
 Anti-abuse:
   - Unique constraint (user_id, action, reference) prevents double grants
   - Daily cap on request XP: 25 XP/day (5 requests)
+
+A day is one of the instance, on its clock (``services.instance_time``).
 """
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.leaderboard import LeaderboardPeriod
 from constants.xp_actions import DAILY_VISIT_XP_ACTION
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
+from services.instance_time import get_instance_zone
+from services.portal._leaderboard_periods import period_bounds
 from services.portal.account_state import ACTIVE_ACCOUNT
 from services.portal.admin_users_constants import SOURCE_EMBY
 from services.portal.xp_boost import boosted_xp, get_active_multiplier
@@ -43,7 +48,7 @@ DAILY_REQUEST_XP_CAP = 25
 # `achievement_unlocked` is omitted on purpose — its amount is supplied by
 # the caller via ``xp_override`` (each achievement carries its own reward).
 XP_TABLE = {
-    DAILY_VISIT_XP_ACTION: 2,
+    DAILY_VISIT_XP_ACTION: 10,
     "request_created": 5,
 }
 
@@ -157,8 +162,8 @@ async def grant_xp(
         return await _refused(db)
 
     if action == "request_created":
-        today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-        if await _daily_xp_sum(db, user_id, today_start, ("request_created",)) >= DAILY_REQUEST_XP_CAP:
+        here = datetime.now(UTC).astimezone(await get_instance_zone(db))
+        if await _daily_xp_sum(db, user_id, here, ("request_created",)) >= DAILY_REQUEST_XP_CAP:
             return await _refused(db)
 
     return await _credit_locked(db, profile, action, reference, xp_amount)
@@ -201,32 +206,54 @@ async def _credit_locked(
     return {"action": action, "xp": xp, "total_xp": total, "level": level, "leveled_up": leveled_up}
 
 
+def _written_on_the_day_of(here: datetime) -> ColumnElement[bool]:
+    """The ledger rows of the day of ``here``, a moment on the clock of the instance. The day ends
+    too: a row dated later, by a server once set ahead, closes no day but its own."""
+    today = period_bounds(LeaderboardPeriod.TODAY, here)
+    tomorrow = period_bounds(LeaderboardPeriod.TODAY, here + timedelta(days=1))
+    return and_(XpLedger.created_at >= today.start, XpLedger.created_at < tomorrow.start)
+
+
+async def _visit_paid(db: AsyncSession, user_id: int, here: datetime) -> bool:
+    """Whether the day of ``here`` already gave its XP, told by when the row was written: its
+    reference names a day of the clock then in use, another zone or UTC before the days were local."""
+    paid = select(XpLedger.id).where(
+        XpLedger.user_id == user_id, XpLedger.action == DAILY_VISIT_XP_ACTION, _written_on_the_day_of(here),
+    )
+    return await db.scalar(paid.limit(1)) is not None
+
+
 async def grant_daily_login_xp(
     db: AsyncSession, user_id: int
 ) -> dict | None:
-    """The XP of the first visit of a calendar day. Asked for at every one: the others stop
-    at one read. Of two first visits at once, the ledger keeps one."""
-    today = datetime.now(UTC).strftime("%Y-%m-%d")
-    already = select(XpLedger.id).where(
-        XpLedger.user_id == user_id, XpLedger.action == DAILY_VISIT_XP_ACTION, XpLedger.reference == today,
-    )
-    if await db.scalar(already) is not None:
+    """The XP of the first visit of a day of the instance. Asked for at every one: the others
+    only read. Of two first visits at once, the lock on the profile lets one through."""
+    now = datetime.now(UTC)
+    here = now.astimezone(await get_instance_zone(db))
+    if await _visit_paid(db, user_id, here) or not await account_earns(db, user_id):
         return None
-    return await grant_xp(db, user_id, DAILY_VISIT_XP_ACTION, today)
+    multiplier = await get_active_multiplier(db, DAILY_VISIT_XP_ACTION, now)
+    xp = boosted_xp(XP_TABLE[DAILY_VISIT_XP_ACTION], multiplier)
+
+    profile = await locked_profile(db, user_id)
+    if profile is None or await _visit_paid(db, user_id, here):
+        return await _refused(db)
+    reference = f"{here:%Y-%m-%d}@{here.tzinfo}"
+    return await _credit_locked(db, profile, DAILY_VISIT_XP_ACTION, reference, xp, at=now)
 
 
 async def _daily_xp_sum(
     db: AsyncSession,
     user_id: int,
-    today_start: datetime,
+    here: datetime,
     actions: tuple[str, ...],
 ) -> int:
-    """Sum XP granted today for the given action types."""
+    """Sum XP granted on the day of ``here`` for the given action types."""
     result = await db.execute(
         select(func.coalesce(func.sum(XpLedger.xp), 0)).where(
             XpLedger.user_id == user_id,
             XpLedger.action.in_(actions),
-            XpLedger.created_at >= today_start,
+            _written_on_the_day_of(here),
         )
     )
     return result.scalar() or 0

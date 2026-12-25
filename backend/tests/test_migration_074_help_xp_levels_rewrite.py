@@ -175,12 +175,12 @@ def test_leaves_other_articles_alone(alembic_db):
     assert _bodies(engine) == {(1, "fr"): _starter(XP, "fr")}
 
 
-@pytest.mark.parametrize("slug", [XP, LEVELS])
+# 102 rewrites the XP article again; its tests check it starts from this text.
 @pytest.mark.parametrize("lang", ["fr", "en"])
-def test_the_rewrite_is_the_current_starter_text(slug, lang):
-    seeded = next(entry for entry in HELP_SEED if entry["slug"] == slug)
-    assert migration.REWRITES[slug][lang][1].strip() == seeded[lang]["body_html"]
-    assert migration.TITLES[slug][lang] == seeded[lang]["title"]
+def test_the_rewrite_is_the_current_starter_text(lang):
+    seeded = next(entry for entry in HELP_SEED if entry["slug"] == LEVELS)
+    assert migration.REWRITES[LEVELS][lang][1].strip() == seeded[lang]["body_html"]
+    assert migration.TITLES[LEVELS][lang] == seeded[lang]["title"]
 
 
 def test_the_xp_article_starts_from_the_text_071_wrote():

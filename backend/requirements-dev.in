@@ -9,7 +9,7 @@ pytest-cov==7.1.0
 pytest-randomly==5.1.0
 pytest-xdist==3.9.0
 aiosqlite==0.22.1
-ruff==0.17.6
+ruff==0.17.8
 bandit==1.9.4
 basedpyright==1.40.2
 PyYAML==6.0.5
