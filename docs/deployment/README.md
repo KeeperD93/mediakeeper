@@ -59,7 +59,8 @@ Emby names each file by that path, and MediaKeeper looks for it there.
 
 - **Under another path**, no duplicate can be deleted: nothing says for
   certain that the file found is the one Emby means. A subtitle is still
-  downloaded when the file found has the same name and the same size.
+  downloaded, and a track removed, when the file found has the same name
+  and the same size.
 - **Emby reads them under `/data`**, which MediaKeeper keeps for itself:
   mount the folder of each library on its own
   (`/srv/media/movies:/data/movies`), never the whole on `/data`. The

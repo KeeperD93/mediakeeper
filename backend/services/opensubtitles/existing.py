@@ -72,7 +72,8 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
         logger.error("[opensubtitles] existing/%s: exception: %s", item_id, e)
         return _empty_existing_payload()
 
-    local_path = await _resolve_local_path(db, file_path)
+    size = (sources[0].get("Size") or 0) if sources else 0
+    local_path = await _resolve_local_path(db, file_path, size=size)
     await release_connection(db)  # ffprobe may take 30 s
     logger.info("[opensubtitles] existing: emby=%s local=%s", file_path, local_path)
 

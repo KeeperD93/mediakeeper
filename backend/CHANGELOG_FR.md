@@ -104,6 +104,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Sous-titres — téléchargement automatique : un sous-titre néerlandais, tchèque, roumain ou grec déjà là n'est plus repris.
 - Sous-titres — téléchargés même si Emby voit les dossiers sous un autre chemin, à côté du bon fichier seulement.
+- Sous-titres — la page d'un film ne montre et ne modifie plus un autre fichier du même nom.
 - Sous-titres — téléchargement automatique : tout ce qui arrive est regardé une semaine, les plus récents d'abord.
 - Sous-titres — aucun téléchargement perdu quand le dossier refuse l'écriture ; chaque échec dit sa raison.
 - Sous-titres — l'historique se filtre par toutes les langues qu'il contient.

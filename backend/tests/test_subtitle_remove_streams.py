@@ -96,6 +96,7 @@ async def test_a_number_that_is_not_the_track_shown_is_refused(bench, track):
 async def test_a_language_may_be_spelled_otherwise(bench, held, language):
     """The media server and ffprobe do not always write a language the same way."""
     bench.movie.write_text(f"video\naudio eng\nsubtitle {held} Full")
+    bench.read_again()
     track = {"index": 2, "type": "subtitle", "language": language, "title": " Full "}
 
     result = await bench.remove(streams=[track], size=bench.movie.stat().st_size)
@@ -110,6 +111,7 @@ async def test_a_language_may_be_spelled_otherwise(bench, held, language):
 async def test_only_the_title_cc_may_go_unlisted(bench, held, shown_title, leaves):
     """The media server lists that one track without its title."""
     bench.movie.write_text(f"video\naudio eng\nsubtitle eng {held}".rstrip())
+    bench.read_again()
     track = {"index": 2, "type": "subtitle", "language": "eng", "title": shown_title}
 
     result = await bench.remove(streams=[track], size=bench.movie.stat().st_size)
@@ -121,6 +123,7 @@ async def test_only_the_title_cc_may_go_unlisted(bench, held, shown_title, leave
 async def test_a_track_without_a_language_can_leave(monkeypatch, tmp_path, language):
     bench = remux_bench(monkeypatch, tmp_path)
     bench.movie.write_text("video\naudio\naudio eng")
+    bench.read_again()
 
     result = await bench.remove(
         streams=[{"index": 1, "type": "audio", "language": language, "title": ""}],
@@ -160,6 +163,7 @@ async def test_a_version_arrived_while_the_tracks_were_read(authed_client, bench
 
     listed = (await authed_client.get("/api/subtitles/existing/item-1")).json()
     bench.state.also_probed = lambda answer, remuxed: None
+    bench.read_again()
 
     assert [t["language"] for t in listed["audio_streams"]] == ["eng", "ger", "fre"]
     assert await bench.remove(1, size=listed["file_size"]) == {"error": "file_changed"}

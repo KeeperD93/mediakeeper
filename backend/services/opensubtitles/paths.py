@@ -13,6 +13,16 @@ from ._constants import logger, _SUBTITLE_FILE_EXTENSIONS
 from ._lang import short_lang
 
 
+# What removing tracks made of a file, by the path and the size the media server says:
+# it says the size of before until it has read the file again.
+_rewritten: dict[tuple[str, int], int] = {}
+
+
+def note_rewritten(emby_path: str, said: int, size: int) -> None:
+    """A file of the library was written again here, and has this size now."""
+    _rewritten[emby_path.strip(), said] = size
+
+
 async def _get_local_path_roots(db: AsyncSession | None) -> list[Path]:
     roots: list[Path] = []
     seen: set[str] = set()
@@ -72,7 +82,7 @@ def _place(path: Path) -> Path:
 
 
 async def _resolve_local_path(
-    db: AsyncSession | None, emby_path: str, roots: list[Path] | None = None, *, size: int | None = None,
+    db: AsyncSession | None, emby_path: str, roots: list[Path] | None = None, *, size: int,
 ) -> str:
     """Translate an Emby path to the local path accessible inside the container.
 
@@ -80,10 +90,10 @@ async def _resolve_local_path(
     the longest end of path with Emby's is taken, and none when two share as much.
     A link is given as itself: resolve it before replacing what it leads to.
 
-    ``size``: for who writes beside the file, what the media server says of it, 0
-    when it says nothing. Names are not enough then: the library in HD bears those
-    of the one in 4K, which may not be mounted here. Found at another path than
-    Emby's, the file must be of that size.
+    ``size``: what the media server says of the file, 0 when it says nothing. Names
+    are not enough to write in it, beside it, or to show its tracks: the library in
+    HD bears those of the one in 4K, which may not be mounted here. Found at another
+    path than Emby's, the file must be of that size.
 
     Returns an empty string when no candidate inside the configured media
     roots matches the Emby path. Callers must treat ``""`` as a refusal
@@ -98,7 +108,7 @@ async def _resolve_local_path(
     return await asyncio.to_thread(_find_locally, raw_path, roots, size)
 
 
-def _find_locally(raw_path: str, roots: list[Path], size: int | None) -> str:
+def _find_locally(raw_path: str, roots: list[Path], size: int) -> str:
     parts = path_names(raw_path)
     if ".." in parts:  # Would lead out of the media roots.
         logger.warning("[opensubtitles] Path refused: %r", raw_path)
@@ -150,13 +160,14 @@ def _find_locally(raw_path: str, roots: list[Path], size: int | None) -> str:
                 found[candidate], places[candidate] = shared, _place(named)
 
     closest = [path for path, shared in found.items() if shared == max(found.values())]
-    if closest and size is not None:
-        alike, closest = closest, [path for path in closest if size and path.stat().st_size == size]
+    if closest:
+        sizes = {size, _rewritten.get((raw_path, size))} if size else set()
+        alike, closest = closest, [path for path in closest if path.stat().st_size in sizes]
         if not closest:
             logger.warning("[opensubtitles] Not the size of %s (%s), none taken: %s", raw_path, size, alike)
             return ""
         # The library can bear another name here, and a copy of it the one Emby gives: the closest is then the copy.
-        closest = [path for path, shared in found.items() if path in closest or shared > 1 and path.stat().st_size == size]
+        closest = [path for path, shared in found.items() if path in closest or shared > 1 and path.stat().st_size in sizes]
     if len(closest) == 1:
         return str(places[closest[0]])
     if closest:

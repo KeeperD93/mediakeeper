@@ -159,6 +159,7 @@ def test_a_head_that_cannot_be_read_is_not_trusted(tmp_path, content):
 
 async def test_a_loss_known_beforehand_costs_no_copy(bench):
     _matroska(bench.movie, ("und", None), ("eng", "en"), ("fre", "fr-CA"))
+    bench.read_again()
     probed = {"streams": [{"index": i, "codec_type": t, "tags": {"language": "eng"}} for i, t in enumerate(("video", "audio", "audio"))]}
     bench.state.also_probed = lambda answer, remuxed: answer.update(probed)
     original = bench.movie.read_bytes()
