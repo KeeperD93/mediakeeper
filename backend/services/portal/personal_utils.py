@@ -67,13 +67,22 @@ TMDB_GENRE_NAME_TO_ID: dict[str, int] = {
     "Horror": 27, "Music": 10402, "Mystery": 9648,
     "TV Movie": 10770, "War": 10752,
     # TV-specific
-    "Action & Adventure": 10759, "Sci-Fi & Fantasy": 10765,
+    "Action & Adventure": 10759,
+    "Sci-Fi & Fantasy": 10765, "Science-Fiction & Fantastique": 10765,
     "War & Politics": 10768, "Kids": 10762, "News": 10763,
     "Reality": 10764, "Soap": 10766, "Talk": 10767,
 }
 
 # The same, whatever case the media server writes them in.
 GENRE_OF_LOWER_NAME: dict[str, int] = {name.lower(): number for name, number in TMDB_GENRE_NAME_TO_ID.items()}
+
+
+def genres_by_number(genres: str | None) -> dict[int | str, str]:
+    """The genres a play bears, each under its TMDB number: « Comedy » and « Comédie » are one. One TMDB does not number
+    goes under its own name, in lower case. With each, the word the play has for it."""
+    words = (word.strip() for word in (genres or "").split(","))
+    return {GENRE_OF_LOWER_NAME.get(word.lower(), word.lower()): word for word in words if word}
+
 
 # The genres of the series the interface shows under the name of one of the films.
 FILM_GENRE_OF: dict[int, int] = {10759: 28, 10765: 878}

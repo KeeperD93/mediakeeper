@@ -1,15 +1,16 @@
 """Give the imported films their genres: an import keeps none, so such a film counted for no trophy of genres.
 
 The media server says those of a film it holds, in the words the collector writes. It knows nothing of one that
-left the library. TMDB does, by number (``removed_titles``), and each number takes the word most plays already
-bear for it, French or English. One no play bears is left out, « Comedy » next to « Comédie » would make two
-genres of one, and is added the day a play bears it.
+left the library. TMDB does, by number (``removed_titles``), and each number takes the word most films already
+bear for it, French or English: the trophies count the two as one. One no film bears is left out, and added the
+day a film bears it: the media server may name it in another language, that nothing here reads, and it would make
+two genres of one.
 
 Runs with the periodic library-cache pass. An import says nothing of a film but its name: as for its length
 (``play_titles``), the title index has to know that film, and no other under the same name.
 """
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 
 from sqlalchemy import Row, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +19,7 @@ from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 from core.database import release_connection
 from models.playback_stats import PlaybackSession
 from models.portal.removed_title import RemovedTitle
-from services.portal.personal_utils import GENRE_OF_LOWER_NAME
+from services.portal.personal_utils import genres_by_number
 from services.settings import get_active_media_source
 
 from ._media_server import MediaServer
@@ -34,10 +35,6 @@ _IMPORTED_FILM = and_(
     or_(*(PlaybackSession.session_key.startswith(prefix, autoescape=True) for prefix in IMPORTED_SESSION_KEY_PREFIXES)),
 )
 _WITHOUT_GENRES = func.coalesce(PlaybackSession.genres, "") == ""
-
-
-def _split(genres: str | None) -> list[str]:
-    return [name.strip() for name in (genres or "").split(",") if name.strip()]
 
 
 async def _write(db: AsyncSession, play: Row, genres: str) -> None:
@@ -82,19 +79,16 @@ async def _from_the_media_server(db: AsyncSession) -> int:
     return len(found)
 
 
-async def _words(db: AsyncSession) -> dict[int, str]:
-    """The word most plays bear for each genre TMDB numbers."""
-    borne: Counter[str] = Counter()
+async def _words(db: AsyncSession) -> dict[int | str, str]:
+    """The word most films bear for each genre. Those of the series can come from another service, in another language."""
+    borne: dict[int | str, Counter[str]] = defaultdict(Counter)
     for said, plays in await db.execute(
-        select(PlaybackSession.genres, func.count()).where(~_WITHOUT_GENRES).group_by(PlaybackSession.genres)
+        select(PlaybackSession.genres, func.count())
+        .where(PlaybackSession.item_type == _MOVIE, ~_WITHOUT_GENRES).group_by(PlaybackSession.genres)
     ):
-        for word in _split(said):
-            borne[word] += plays
-    words: dict[int, str] = {}
-    for word in sorted(borne, key=lambda word: (-borne[word], word)):
-        if number := GENRE_OF_LOWER_NAME.get(word.lower()):
-            words.setdefault(number, word)
-    return words
+        for genre, word in genres_by_number(said).items():
+            borne[genre][word] += plays
+    return {genre: min(words, key=lambda word: (-words[word], word)) for genre, words in borne.items()}
 
 
 async def _from_tmdb(db: AsyncSession) -> int:
@@ -107,17 +101,18 @@ async def _from_tmdb(db: AsyncSession) -> int:
     )).all()
     if not plays:
         return 0
-    numbers = dict((await db.execute(select(RemovedTitle.emby_item_id, RemovedTitle.genre_ids).where(told))).tuples().all())
     words = await _words(db)
-    found = [
-        (play, known) for play in plays
-        if set(known := [words[number] for number in numbers[play.item_id] if number in words]) > set(_split(play.genres))
-    ]
+    known = {
+        item_id: {number: words[number] for number in numbers if number in words}
+        for item_id, numbers in await db.execute(select(RemovedTitle.emby_item_id, RemovedTitle.genre_ids).where(told))
+    }
+    # One a scan has just found back in the library is no longer among them.
+    found = [play for play in plays if known.get(play.item_id, {}).keys() > genres_by_number(play.genres).keys()]
     films = await films_by_name_alone(db, gone=True) if found else {}
     written = set()
-    for play, known in found:
+    for play in found:
         if same_name(play.item_name, films.get(play.item_id)):
-            await _write(db, play, ",".join(known))
+            await _write(db, play, ",".join(known[play.item_id].values()))
             written.add(play.item_id)
     await db.commit()
     return len(written)

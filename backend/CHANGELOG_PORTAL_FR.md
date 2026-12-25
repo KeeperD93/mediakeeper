@@ -86,7 +86,7 @@ utilisateurs.
 
 ### Fixed
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
-- Trophées de genres — les films d'un historique importé comptent aussi.
+- Trophées de genres — les films d'un historique importé comptent aussi, et un genre nommé en deux langues n'en fait qu'un.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Bouton Surprise — documentaires et dessins animés bien rangés, dans toutes les langues ; onglet « Film d'animation ».
 - Bouton Surprise — toutes les cartes tiennent sur l'écran, et le tirage vient toujours de l'onglet ouvert.

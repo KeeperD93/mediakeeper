@@ -114,7 +114,7 @@ async def test_only_imported_films_are_asked_about(db_session):
 @pytest.mark.parametrize(("borne", "given"), [
     ({"Comédie": 1, "Drame": 1}, "Drame,Comédie"),
     ({"Comedy": 1, "Drama": 1}, "Drama,Comedy"),
-    # The media server changed its language: the word of most plays.
+    # The media server changed its language: the word of most films.
     ({"Comédie,Drame": 1, "Comedy": 2}, "Drame,Comedy"),
     # No play bears the other: written in one language, it could be one more genre than there are.
     ({"comédie": 1, "Komödie": 5}, "comédie"),
@@ -129,17 +129,47 @@ async def test_the_genres_of_a_film_that_left_take_the_words_already_borne(db_se
     assert (await _genres(db_session))["gone"] == given
 
 
+async def test_the_words_are_those_of_the_films(db_session):
+    """The series can bear those of another service, in another language: neither the word of most plays, nor any for
+    a genre no film bears."""
+    db_session.add_all([_gone("MOVIE-1", DRAMA, COMEDY), _film("gone"), _played("film", "Drame")])
+    db_session.add_all(_played(f"episode-{n}", "Drama,Comedy", item_type="Episode") for n in range(5))
+    await db_session.commit()
+    await _repair(db_session)
+    assert (await _genres(db_session))["gone"] == "Drame"
+
+
+async def test_one_genre_in_two_languages_is_one_for_the_trophies(db_session):
+    """Two films of the same three genres on one day. The media server names those of the film it holds in the language it
+    speaks now, and most films were played when it spoke another."""
+    alice = (await make_portal_user(db_session, username="alice"))[0].id
+    db_session.add_all([
+        a_known_film("MOVIE-1", "Test Movie"), _film("here"),
+        _gone("MOVIE-2", ACTION, DRAMA, COMEDY, name="Another Movie", tmdb_id=2), _film("gone", "MOVIE-2", "Another Movie"),
+    ])
+    db_session.add_all(_played(f"words-{n}", "Action,Drama,Comedy", user_id="emby-bob", user_name="bob") for n in range(3))
+    await db_session.commit()
+
+    await _repair(db_session, a_server([_held("MOVIE-1", "Action", "Drame", "Comédie")]))
+
+    genres = await _genres(db_session)
+    assert (genres["here"], genres["gone"]) == ("Action,Drame,Comédie", "Action,Drama,Comedy")
+    player = await load_player(db_session, alice, RULES)
+    assert [RULES[rule].read(player).value for rule in ("genre_diversity", "secret_butterfly")] == [3, 0]
+
+
 async def test_a_genre_whose_word_comes_later_is_added(db_session):
-    """A history imported on the first day: hardly a film was played yet."""
+    """A history imported on the first day: hardly a film was played yet. In the meantime, the media server can have changed
+    its language."""
     db_session.add_all([_gone("MOVIE-1", DRAMA, COMEDY), _film("gone"), _played("first", "Drame")])
     await db_session.commit()
     assert await _repair(db_session) == {"here": 0, "gone": 1}
     assert (await _genres(db_session))["gone"] == "Drame"
 
-    db_session.add(_played("second", "Comédie"))
+    db_session.add_all(_played(f"second-{n}", "Drama,Comedy") for n in range(3))
     await db_session.commit()
     assert await _repair(db_session) == {"here": 0, "gone": 1}
-    assert (await _genres(db_session))["gone"] == "Drame,Comédie"
+    assert (await _genres(db_session))["gone"] == "Drama,Comedy"
     assert await _repair(db_session) == {"here": 0, "gone": 0}
 
 

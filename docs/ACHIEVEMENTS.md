@@ -145,6 +145,9 @@ def classic(player: Player) -> Progress:
 - To count different titles, tell them apart with `player.apart(play)`: an
   episode watched here and imported as well is one. To find the same title
   again, compare `play.title_key`.
+- To count different genres, ask `genres_of(play)`, which goes by the TMDB
+  numbers: a media server can change its language, and take the genres of a
+  series from another service. Never compare the words of a play.
 - What nobody knows gives nothing. An imported play whose title has no known
   length may have reached the end, or not (`length_unknown`).
 - A step whose date is not known for certain is `None`, never a close date:
