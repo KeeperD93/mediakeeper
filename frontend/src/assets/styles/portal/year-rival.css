@@ -1,0 +1,232 @@
+/* The duel with the rival of the year (SceneRival.vue): the flight of an avatar, the clash,
+   the score. Every class starts with sv-. */
+
+.sv {
+  /* In pixels, without the unit: the frame of an avatar is drawn after it. */
+  --pt-avf-size: 120;
+  --sv-size: calc(var(--pt-avf-size) * 1px);
+
+  position: relative;
+  height: calc(var(--sv-size) * 1.7);
+  margin-top: var(--portal-space-3);
+
+  --i: 2;
+}
+.sv-one {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--sv-size);
+  height: var(--sv-size);
+  margin: calc(var(--sv-size) / -2);
+  background: var(--portal-year-disc-mine);
+  border-radius: var(--portal-radius-circle);
+  box-shadow: var(--portal-shadow-popup);
+  transform: translateX(var(--sv-side));
+}
+.sv-one--them {
+  z-index: 1;
+  background: var(--portal-year-disc-theirs);
+}
+.sv-one--me {
+  --sv-side: -84%;
+}
+.sv-one--them {
+  --sv-side: 84%;
+}
+.sv-unknown {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: calc(var(--sv-size) * 0.45);
+  font-weight: var(--portal-font-black);
+  background: var(--portal-year-unknown);
+  border: 4px solid var(--portal-year-track);
+  border-radius: var(--portal-radius-circle);
+}
+.sv-versus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-family: var(--portal-font-display);
+  font-size: 40px;
+  font-style: italic;
+  font-weight: var(--portal-font-black);
+  text-shadow: 0 0 30px var(--portal-year-ink);
+  transform: scale(0);
+}
+.sv--met .sv-versus {
+  transform: none;
+}
+.sv--flying .sv-one--them {
+  animation: sv-fly 2.3s linear both;
+}
+.sv--flying .sv-one--me {
+  animation: sv-stand 2.3s linear both;
+}
+.sv--flying {
+  animation: sv-shake 0.45s linear 1.29s;
+}
+.sv--flying .sv-versus {
+  transform: none;
+  transition: transform var(--portal-dur-slower) cubic-bezier(0.3, 1.9, 0.5, 1) 1.42s;
+}
+/* From the corner of the screen, a swoop, the clash, a step back each. */
+@keyframes sv-fly {
+  0% {
+    transform: translate(70vw, -52vh) scale(0.6);
+  }
+  44% {
+    transform: translate(150%, -45%) rotate(-6deg);
+  }
+  56% {
+    transform: translate(46%, 0) scale(1.16) rotate(8deg);
+  }
+  70% {
+    transform: translate(110%, 0);
+  }
+  100% {
+    transform: translateX(var(--sv-side));
+  }
+}
+@keyframes sv-shake {
+  20% {
+    transform: translate(-12px, 6px);
+  }
+  40% {
+    transform: translate(10px, -7px);
+  }
+  60% {
+    transform: translate(-7px, 4px);
+  }
+  80% {
+    transform: translate(5px, -3px);
+  }
+}
+@keyframes sv-stand {
+  0%,
+  30% {
+    transform: translateX(var(--sv-side));
+  }
+  56% {
+    transform: translate(-46%, 0) scale(1.16) rotate(-8deg);
+  }
+  70% {
+    transform: translate(-110%, 0);
+  }
+  100% {
+    transform: translateX(var(--sv-side));
+  }
+}
+.sv-reveal {
+  min-height: 52px;
+  padding: 0 var(--portal-space-9);
+  margin-top: var(--portal-space-3);
+  font-size: var(--portal-text-lg);
+  font-weight: var(--portal-font-black);
+  color: var(--portal-year-ink-dark);
+  cursor: pointer;
+  background: var(--portal-year-ink);
+  border: 0;
+  border-radius: var(--portal-radius-pill);
+}
+.sv-reveal:disabled {
+  opacity: 0.6;
+}
+/* A call to press it: a halo that opens and fades. */
+.sv-reveal {
+  position: relative;
+}
+.sv-reveal::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+  border: 3px solid var(--portal-year-ink);
+  border-radius: inherit;
+  animation: sv-call 1.8s ease-out infinite;
+}
+@keyframes sv-call {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2, 1.6);
+  }
+}
+.sv-score {
+  width: min(620px, 100%);
+  padding: var(--portal-space-3) var(--portal-space-4);
+  margin: var(--portal-space-2) auto 0;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+.sv-score td {
+  width: 4.5rem;
+  padding: var(--portal-space-1-5) 0;
+  font-size: var(--portal-text-lg);
+  font-weight: var(--portal-font-black);
+}
+.sv-score th {
+  padding: var(--portal-space-1-5) 0;
+  font-size: var(--portal-text-sm);
+  font-weight: var(--portal-font-medium);
+}
+.sv-share {
+  position: relative;
+  display: block;
+  height: 12px;
+  margin-bottom: var(--portal-space-1);
+  overflow: hidden;
+  background: var(--portal-year-theirs);
+  border-radius: var(--portal-radius-pill);
+}
+.sv-share::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--portal-year-mine);
+  transform: scaleX(var(--mine));
+  transform-origin: 0 50%;
+}
+.sv-share::after {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--mine) * 100% - 1.5px);
+  width: 3px;
+  content: '';
+  background: var(--portal-year-ink);
+}
+.sv-name {
+  font-size: var(--portal-text-xl);
+  font-weight: var(--portal-font-black);
+  color: var(--portal-year-ink);
+}
+@media (min-width: 640px) {
+  .sv {
+    --pt-avf-size: 150;
+  }
+  .sv-one--me {
+    --sv-side: -112%;
+  }
+  .sv-one--them {
+    --sv-side: 112%;
+  }
+  .sv-versus {
+    font-size: 54px;
+  }
+}
+@media (max-height: 620px) {
+  .sv {
+    --pt-avf-size: 96;
+
+    height: calc(var(--sv-size) * 1.4);
+  }
+  .sv-score {
+    padding: var(--portal-space-1-5) var(--portal-space-4);
+  }
+}

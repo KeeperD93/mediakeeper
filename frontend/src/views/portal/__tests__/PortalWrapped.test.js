@@ -3,9 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 
-const h = vi.hoisted(() => ({ route: null, apiGet: vi.fn() }))
+const h = vi.hoisted(() => ({ route: null, apiGet: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRoute: () => h.route }))
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet: h.apiGet }) }))
+vi.mock('@/components/portal/wrapped/scenes/YearStage.vue', () => ({
+  default: {
+    name: 'YearStage',
+    props: ['review'],
+    emits: ['summary'],
+    template: '<div class="stage" />',
+  },
+}))
 vi.mock('@/composables/usePrefersReducedMotion', async () => {
   const { ref } = await import('vue')
   return { usePrefersReducedMotion: () => ref(true) }
@@ -55,12 +63,14 @@ const YEAR = {
 
 let wrapper
 
-async function visit(query = {}) {
+const SUMMARY = { view: 'summary' }
+
+async function visit(query = SUMMARY) {
   h.route = reactive({ name: 'portal-wrapped', query })
   wrapper = mount(PortalWrapped, {
     global: {
       plugins: [i18n],
-      mocks: { $t: i18n.global.t },
+      mocks: { $t: i18n.global.t, $router: { push: h.push } },
       stubs: { RouterLink: { props: ['to'], template: '<a><slot /></a>' } },
     },
   })
@@ -79,6 +89,7 @@ const years = () => wrapper.findAllComponents('.yr-year')
 beforeEach(async () => {
   await applyLocaleEphemeral('fr')
   h.apiGet.mockReset().mockResolvedValue(YEAR)
+  h.push.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -87,6 +98,22 @@ afterEach(() => {
 })
 
 describe('PortalWrapped', () => {
+  it('opens on the scenes, and goes to the summary and back without asking again', async () => {
+    await visit({ year: '2025' })
+    const stage = wrapper.getComponent({ name: 'YearStage' })
+    expect(stage.props('review')).toEqual(YEAR)
+    expect(wrapper.find('.yr').exists()).toBe(false)
+
+    stage.vm.$emit('summary')
+    expect(h.push).toHaveBeenCalledWith({ query: { year: 2025, ...SUMMARY } })
+    h.route.query = { year: '2025', ...SUMMARY }
+    await flushPromises()
+
+    expect(wrapper.find('.stage').exists()).toBe(false)
+    expect(wrapper.getComponent('.yr-open').props('to')).toEqual({ query: { year: 2025 } })
+    expect(h.apiGet).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the figures of the year, in words that agree with them', async () => {
     await visit()
 
@@ -144,15 +171,15 @@ describe('PortalWrapped', () => {
   })
 
   it('leads to each year, and reads the one its address names', async () => {
-    await visit({ year: '2025' })
+    await visit({ year: '2025', ...SUMMARY })
 
     expect(
       years().map(link => [link.text(), link.props('to'), link.attributes('aria-current')]),
     ).toEqual([
-      ['2026', { query: { year: 2026 } }, undefined],
-      ['2025', { query: { year: 2025 } }, 'page'],
+      ['2026', { query: { year: 2026, ...SUMMARY } }, undefined],
+      ['2025', { query: { year: 2025, ...SUMMARY } }, 'page'],
     ])
-    h.route.query = { year: '2026' }
+    h.route.query = { year: '2026', ...SUMMARY }
     await nextTick()
     await flushPromises()
 
@@ -185,7 +212,7 @@ describe('PortalWrapped', () => {
 
   it('offers another try when the server does not answer', async () => {
     h.apiGet.mockRejectedValueOnce(new Error('http_502'))
-    await visit({ year: '2025' })
+    await visit({ year: '2025', ...SUMMARY })
     expect(wrapper.get('[role="alert"]').text()).toContain('n’a pas pu être chargée')
 
     await wrapper.get('[role="alert"] button').trigger('click')

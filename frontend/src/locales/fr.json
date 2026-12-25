@@ -5592,6 +5592,126 @@
       "loadFailed": "Votre rétrospective n’a pas pu être chargée.",
       "backToProfile": "Retour à mon profil",
       "fromProfile": "Votre année en chiffres",
+      "scenes": {
+        "bar": "Les scènes de votre année",
+        "position": "Scène {n} sur {total} : {title}",
+        "next": "Scène suivante",
+        "play": "Lecture automatique",
+        "pause": "Mettre en pause",
+        "calm": "Sans animation",
+        "summary": "Voir le résumé",
+        "replay": "Revoir depuis le début",
+        "open": "Revoir en scènes",
+        "title": {
+          "days": "Chaque trait, un jour",
+          "hours": "Votre moment à vous",
+          "hoursOf": {
+            "night_owl": "Un vrai\noiseau de nuit",
+            "early_bird": "Debout avant\ntout le monde"
+          },
+          "months": "Vos mois, vos titres",
+          "twelveMonths": "Douze mois, douze titres",
+          "favorites": "Vos incontournables",
+          "records": "Vos records",
+          "rival": "Votre plus grand rival",
+          "genres": "Vos genres, à attraper",
+          "decades": "{n} décennie | {n} décennies",
+          "languages": "{n} langue | {n} langues",
+          "trophies": "{n} trophée | {n} trophées"
+        },
+        "count": {
+          "plays": "{n} lecture | {n} lectures",
+          "months": "{n} mois | {n} mois",
+          "movies": "{n} film | {n} films",
+          "episodes": "{n} épisode | {n} épisodes",
+          "titles": "{n} titre | {n} titres",
+          "times": "{n} fois | {n} fois",
+          "days": "{n} jour | {n} jours",
+          "evenings": "{n} soirée | {n} soirées",
+          "levels": "{n} niveau gagné | {n} niveaux gagnés"
+        },
+        "time": {
+          "minutes": "{m} min",
+          "hours": "{h} h",
+          "hoursMinutes": "{h} h {m}",
+          "hoursWord": "heure | heures",
+          "minutesWord": "minute | minutes"
+        },
+        "opening": {
+          "hello": "{name}, voici votre année",
+          "helloSoFar": "{name}, voici votre année, jusqu’ici",
+          "story": "{plays}, {months}, une histoire."
+        },
+        "days": {
+          "pick": "Jour de l’année",
+          "hint": "Glissez sur le cercle",
+          "day": "{day} : {time}",
+          "nothing": "{day} : rien"
+        },
+        "hours": {
+          "pick": "Heure de la semaine",
+          "best": "Votre moment à vous : le {day}, {hour}.",
+          "hour": "{day}, de {from} à {to} : {time}"
+        },
+        "months": {
+          "pick": "Mois de l’année",
+          "month": "{month} : {time}",
+          "nothing": "Rien ce mois-là.",
+          "favorite": "Votre titre du mois : {title}"
+        },
+        "favorites": {
+          "top_movies": "Films",
+          "top_series": "Séries"
+        },
+        "records": {
+          "longest": "votre plus longue séance",
+          "streak": "d’affilée, du {from} au {to}",
+          "seriesFinished": "série finie cette année | séries finies cette année",
+          "percent": "{n} %",
+          "more": "de temps regardé de plus qu’en {year}",
+          "less": "de temps regardé par rapport à {year}",
+          "same": "autant de temps regardé qu’en {year}",
+          "rewatched": "{title}, le film le plus revu",
+          "firstTitle": "{title} a ouvert l’année",
+          "requests": "demande exaucée | demandes exaucées",
+          "eveningsHeld": "ciné organisées avec les autres"
+        },
+        "rival": {
+          "hint": "Une personne vous a tenu tête, mois après mois.",
+          "reveal": "Révéler",
+          "retry": "Réessayer",
+          "failed": "Votre rival n’a pas pu être appelé.",
+          "gone": "Votre rival s’est éclipsé : il n’a plus de profil public.",
+          "months": "{name}, {n} mois sur {all} à une place l’un de l’autre. | {name}, {n} mois sur {all} à une place l’un de l’autre.",
+          "duel": {
+            "months_ahead": "Mois devant l’autre",
+            "trophies": "Trophées gagnés dans l’année",
+            "level": "Niveau aujourd’hui"
+          }
+        },
+        "genres": {
+          "hint": "Lancez une bulle.",
+          "genre": "{genre} : {share} % de vos genres, {titles}"
+        },
+        "roots": {
+          "pick": "Décennies de vos titres",
+          "decade": "Années {decade} : {titles}",
+          "oldest": "Le plus ancien : {title}, {year}."
+        },
+        "trophies": {
+          "word": "trophée | trophées",
+          "bestRank": "Meilleur classement : #{rank}, en {month}."
+        },
+        "card": {
+          "label": "Rétrospective {year}",
+          "time": "Temps regardé",
+          "month": "Mois fort",
+          "movies": "Films",
+          "episodes": "Épisodes",
+          "genre": "Genre",
+          "trophies": "Trophées"
+        }
+      },
       "viewer": {
         "night_owl": {
           "name": "Oiseau de nuit",

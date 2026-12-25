@@ -1,10 +1,13 @@
-// The year in review, from My profile to each of its years, at the two reference screen sizes.
+// The summary of a year in review, and the way to it from My profile, at the two reference
+// screen sizes. Its scenes are in portal-year-scenes.spec.js.
 
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { jsonResponse } from './_fixtures/api-mocks.js'
 import { DEFAULT_VIEWER_PROFILE, mockAuthenticatedPortal } from './_fixtures/portal-auth-mocks.js'
 import { YEAR, yearHandlers } from './_fixtures/portal-year-in-review.js'
+
+const SUMMARY = '/portal/wrapped?view=summary'
 
 async function openPortal(page, { language = 'en', ...options } = {}) {
   return mockAuthenticatedPortal(page, {
@@ -41,12 +44,16 @@ for (const [width, height] of [
 
       await expect(page).toHaveURL(/\/portal\/wrapped$/)
       await expect(page).toHaveTitle(/Year in review/)
+      // It opens on the scenes, the bar of the portal out of sight behind them.
+      await expect(page.getByRole('dialog', { name: 'Your 2026 in figures' })).toBeVisible()
+      await page.getByRole('button', { name: 'See the summary' }).click()
+      await expect(page).toHaveURL(/view=summary/)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Year in review')
       await expect(page.getByText('Your 2026 in figures')).toBeVisible()
       await expect(page.getByText('In progress', { exact: true })).toBeVisible()
 
       await page.getByRole('link', { name: '2025' }).click()
-      await expect(page).toHaveURL(/\?year=2025$/)
+      await expect(page).toHaveURL(/\?year=2025&view=summary$/)
       await expect(page.getByText('Your 2025 in figures')).toBeVisible()
       await expect(page.getByText('In progress', { exact: true })).toBeHidden()
 
@@ -54,7 +61,7 @@ for (const [width, height] of [
       await page.goBack()
       await expect(page.getByText('Your 2026 in figures')).toBeVisible()
       await page.goto('/portal/wrapped?year=2025')
-      await expect(page.getByText('Your 2025 in figures')).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Your 2025 in figures' })).toBeVisible()
       expect(tracker.unexpected).toEqual([])
     })
 
@@ -62,7 +69,7 @@ for (const [width, height] of [
       page,
     }) => {
       await openPortal(page, { language: 'fr' })
-      await page.goto('/portal/wrapped')
+      await page.goto(SUMMARY)
       await expect(page.locator('.yv-title').first()).toBeVisible()
 
       expect(await stickingOut(page)).toEqual([])
@@ -82,7 +89,7 @@ for (const [width, height] of [
 test('counts nothing up for whoever asked for less motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openPortal(page)
-  await page.goto('/portal/wrapped')
+  await page.goto(SUMMARY)
 
   const time = page.locator('.yf-tile--time dd')
   await expect(time).toBeVisible()
@@ -114,7 +121,7 @@ test('tries again after a failure', async ({ page }) => {
       },
     ],
   })
-  await page.goto('/portal/wrapped')
+  await page.goto(SUMMARY)
   await page.getByRole('alert').getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByText('Your 2026 in figures')).toBeVisible()
 })

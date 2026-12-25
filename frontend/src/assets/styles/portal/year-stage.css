@@ -1,0 +1,191 @@
+/* The year in review told in scenes: the stage, and what every scene shares. Every class
+   starts with yst-. Only transforms and opacity move, so that the browser never lays the page
+   out again on the way.
+   « Without animation » is a class and no media query: the device asks for it, or the button
+   of the page does, which can also bring the animations back. */
+
+.yst {
+  position: fixed;
+  inset: 0;
+  z-index: var(--portal-year-z);
+  overflow: clip;
+  color: var(--portal-year-ink);
+  /* A finger drags the scenes; two of them still zoom. */
+  touch-action: pinch-zoom;
+  user-select: none;
+  background: var(--portal-year-base);
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.yst-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--portal-year-veil);
+}
+.yst :focus-visible {
+  outline: 3px solid var(--portal-year-ink);
+  outline-offset: 4px;
+}
+
+/* A scene fills the stage, between the bar above and the buttons below. */
+.yst-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  /* No taller than the room: a scene that is stays in the middle, and is scaled from there. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 56px var(--portal-space-4) 88px;
+  transform: translate3d(0, var(--yst-drag), 0);
+  will-change: transform, opacity;
+}
+.yst-body {
+  position: relative;
+  width: min(1040px, 100%);
+  text-align: center;
+  scale: var(--yst-fit);
+}
+/* Drawn at the size of the page: a column would push what is wider than it to one side. */
+.yst-body--whole {
+  width: 100%;
+}
+@media (min-width: 640px) {
+  .yst-scene {
+    padding: 76px var(--portal-space-5) 84px;
+  }
+}
+@media (max-height: 620px) {
+  .yst-scene {
+    padding: 56px var(--portal-space-5) 74px;
+  }
+}
+
+/* From one scene to the next: --yst-way says which side it comes from. */
+.yst-scene-enter-active,
+.yst-scene-leave-active,
+.yst:not(.yst--held) .yst-scene {
+  transition:
+    transform var(--portal-year-scene-dur) var(--portal-ease-emphasis),
+    opacity var(--portal-dur-long) linear;
+}
+/* The one that leaves is gone a little before the other is there. */
+.yst-scene-leave-active,
+.yst:not(.yst--held) .yst-scene-leave-active {
+  transition:
+    transform var(--portal-year-scene-dur) var(--portal-ease-emphasis),
+    opacity var(--portal-dur-slower) linear;
+}
+.yst .yst-scene-enter-from {
+  opacity: 0;
+  transform: translate3d(0, calc(var(--yst-way) * 16%), 0) scale(1.05);
+}
+.yst .yst-scene-leave-to {
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, calc(var(--yst-way) * -12%), 0) scale(0.93);
+}
+
+.yst-title {
+  margin: 0;
+  font-family: var(--portal-font-display);
+  font-size: var(--portal-year-title-size);
+  font-weight: var(--portal-font-black);
+  line-height: 1.02;
+  letter-spacing: var(--portal-tracking-tight);
+  text-wrap: balance;
+}
+.yst-text {
+  max-width: 48ch;
+  margin: var(--portal-space-2-5) auto 0;
+  font-size: var(--portal-text-md);
+  color: var(--portal-year-ink-soft);
+}
+.yst-text strong {
+  color: var(--portal-year-ink);
+}
+.yst-glass {
+  background: var(--portal-year-glass);
+  border: var(--portal-border-width) solid var(--portal-year-glass-edge);
+  border-radius: var(--portal-radius-2xl);
+}
+.yst-number {
+  font-family: var(--portal-font-display);
+  font-weight: var(--portal-font-black);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+/* On arrival: a title comes out of its line, the rest rises. --i is the turn of each. */
+.yst-line {
+  display: block;
+  padding: 0.08em 0.06em 0.26em;
+  margin-bottom: -0.2em;
+  overflow: hidden;
+}
+.yst-line > span {
+  display: inline-block;
+  transform-origin: 0 100%;
+  animation: yst-line 0.95s var(--portal-ease-emphasis) calc(0.12s + var(--i, 0) * 0.09s) both;
+}
+.yst-rise {
+  animation: yst-rise 0.9s var(--portal-ease-emphasis) calc(0.2s + var(--i, 0) * 0.08s) both;
+}
+@keyframes yst-line {
+  from {
+    transform: translateY(115%) rotate(4deg);
+  }
+}
+@keyframes yst-rise {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+
+.yst-next {
+  position: absolute;
+  z-index: 1;
+  bottom: max(var(--portal-space-4), env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  color: var(--portal-year-ink);
+  cursor: pointer;
+  background: var(--portal-year-glass-strong);
+  border: 0;
+  border-radius: var(--portal-radius-circle);
+  translate: -50% 0;
+}
+.yst-next svg {
+  animation: yst-nod 1.7s ease-in-out infinite;
+}
+@keyframes yst-nod {
+  50% {
+    transform: translateY(4px);
+  }
+}
+@media (hover: hover) {
+  .yst-next:hover {
+    background: var(--portal-year-track);
+  }
+}
+
+/* Without animation: everything is where it ends. The frames of the avatars, that only show
+   while they move, stop on one image as they do for the device's own setting. */
+.yst--calm *:not(.pt-avf *),
+.yst--calm *:not(.pt-avf *)::before,
+.yst--calm *:not(.pt-avf *)::after {
+  transition: none !important;
+  animation: none !important;
+}
+.yst--calm .pt-avf * {
+  animation-play-state: paused !important;
+}
+.yst--calm .pt-avf .gc-fx-rhalo,
+.yst--calm .pt-avf .gc-fx-rstar {
+  animation-delay: -4s !important;
+}

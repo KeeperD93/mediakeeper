@@ -1,16 +1,27 @@
 <template>
-  <div class="yr mk-page-root">
+  <!-- One stage per year: another one starts again from its first scene. -->
+  <YearStage
+    v-if="review && !isSummary"
+    :key="review.year"
+    :review="review"
+    @summary="$router.push(summaryOf(review.year))"
+  />
+  <div v-else class="yr mk-page-root">
     <header class="yr-header">
       <h1>{{ $t('portal.wrapped.title') }}</h1>
       <p v-if="review" class="yr-subtitle">
         {{ $t('portal.wrapped.subtitle', { year: review.year }) }}
         <span v-if="review.in_progress" class="yr-pill">{{ $t('portal.wrapped.inProgress') }}</span>
       </p>
+      <router-link v-if="review" :to="{ query: { year: review.year } }" class="yr-action yr-open">
+        <Clapperboard :size="18" aria-hidden="true" />
+        {{ $t('portal.wrapped.scenes.open') }}
+      </router-link>
       <nav v-if="years.length > 1" :aria-label="$t('portal.wrapped.years')">
         <ul class="yr-years">
           <li v-for="year in years" :key="year">
             <router-link
-              :to="{ query: { year } }"
+              :to="summaryOf(year)"
               class="yr-year"
               :class="{ 'yr-year--on': year === review?.year }"
               :aria-current="year === review?.year ? 'page' : undefined"
@@ -64,17 +75,22 @@
 <script setup>
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CalendarDays } from 'lucide-vue-next'
+import { CalendarDays, Clapperboard } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import YearFavorites from '@/components/portal/wrapped/YearFavorites.vue'
 import YearFigures from '@/components/portal/wrapped/YearFigures.vue'
 import YearGenres from '@/components/portal/wrapped/YearGenres.vue'
 import YearTrophies from '@/components/portal/wrapped/YearTrophies.vue'
+import YearStage from '@/components/portal/wrapped/scenes/YearStage.vue'
 import { useYearInReview } from '@/composables/portal/useYearInReview'
 import { PORTAL_TAB } from '@/constants/portal'
+import { YEAR_VIEW } from '@/constants/yearInReview'
 
 const route = useRoute()
 const { review, years, loading, failed, missing, load } = useYearInReview()
+
+const isSummary = computed(() => route.query.view === YEAR_VIEW.SUMMARY)
+const summaryOf = year => ({ query: { year, view: YEAR_VIEW.SUMMARY } })
 
 // The address names the year, for the notification to lead to its own.
 const asked = computed(() => route.query.year)
@@ -147,6 +163,10 @@ watch(
   background: var(--portal-surface-3);
   border: var(--portal-border-width) solid var(--portal-border-default);
   border-radius: var(--portal-radius-pill);
+}
+.yr-open {
+  gap: var(--portal-space-2);
+  margin-top: var(--portal-space-3);
 }
 .yr-year--on {
   background: var(--portal-accent);

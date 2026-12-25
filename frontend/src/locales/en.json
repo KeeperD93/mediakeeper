@@ -5592,6 +5592,126 @@
       "loadFailed": "Your year in review could not be loaded.",
       "backToProfile": "Back to my profile",
       "fromProfile": "Your year in figures",
+      "scenes": {
+        "bar": "The scenes of your year",
+        "position": "Scene {n} of {total}: {title}",
+        "next": "Next scene",
+        "play": "Play by itself",
+        "pause": "Pause",
+        "calm": "Without animation",
+        "summary": "See the summary",
+        "replay": "See it again from the start",
+        "open": "See it again in scenes",
+        "title": {
+          "days": "Each line, one day",
+          "hours": "Your very own time",
+          "hoursOf": {
+            "night_owl": "A true\nnight owl",
+            "early_bird": "Up before\neverybody else"
+          },
+          "months": "Your months, your titles",
+          "twelveMonths": "Twelve months, twelve titles",
+          "favorites": "Your must-sees",
+          "records": "Your records",
+          "rival": "Your greatest rival",
+          "genres": "Your genres, up for grabs",
+          "decades": "{n} decade | {n} decades",
+          "languages": "{n} language | {n} languages",
+          "trophies": "{n} trophy | {n} trophies"
+        },
+        "count": {
+          "plays": "{n} play | {n} plays",
+          "months": "{n} month | {n} months",
+          "movies": "{n} movie | {n} movies",
+          "episodes": "{n} episode | {n} episodes",
+          "titles": "{n} title | {n} titles",
+          "times": "{n} time | {n} times",
+          "days": "{n} day | {n} days",
+          "evenings": "{n} evening | {n} evenings",
+          "levels": "{n} level gained | {n} levels gained"
+        },
+        "time": {
+          "minutes": "{m}m",
+          "hours": "{h}h",
+          "hoursMinutes": "{h}h {m}m",
+          "hoursWord": "hour | hours",
+          "minutesWord": "minute | minutes"
+        },
+        "opening": {
+          "hello": "{name}, here is your year",
+          "helloSoFar": "{name}, here is your year so far",
+          "story": "{plays}, {months}, one story."
+        },
+        "days": {
+          "pick": "Day of the year",
+          "hint": "Slide around the circle",
+          "day": "{day}: {time}",
+          "nothing": "{day}: nothing"
+        },
+        "hours": {
+          "pick": "Hour of the week",
+          "best": "Your very own time: {day}, {hour}.",
+          "hour": "{day}, from {from} to {to}: {time}"
+        },
+        "months": {
+          "pick": "Month of the year",
+          "month": "{month}: {time}",
+          "nothing": "Nothing that month.",
+          "favorite": "Your title of the month: {title}"
+        },
+        "favorites": {
+          "top_movies": "Movies",
+          "top_series": "Series"
+        },
+        "records": {
+          "longest": "your longest sitting",
+          "streak": "in a row, from {from} to {to}",
+          "seriesFinished": "series finished this year | series finished this year",
+          "percent": "{n}%",
+          "more": "more time watched than in {year}",
+          "less": "time watched, next to {year}",
+          "same": "as much time watched as in {year}",
+          "rewatched": "{title}, the movie you came back to the most",
+          "firstTitle": "{title} opened the year",
+          "requests": "request granted | requests granted",
+          "eveningsHeld": "you held with the others"
+        },
+        "rival": {
+          "hint": "One person kept up with you, month after month.",
+          "reveal": "Reveal",
+          "retry": "Try again",
+          "failed": "Your rival could not be called.",
+          "gone": "Your rival slipped away: their profile is public no more.",
+          "months": "{name}, {n} month out of {all} one place apart. | {name}, {n} months out of {all} one place apart.",
+          "duel": {
+            "months_ahead": "Months ahead of the other",
+            "trophies": "Trophies won in the year",
+            "level": "Level today"
+          }
+        },
+        "genres": {
+          "hint": "Throw a bubble.",
+          "genre": "{genre}: {share}% of your genres, {titles}"
+        },
+        "roots": {
+          "pick": "Decades of your titles",
+          "decade": "{decade}s: {titles}",
+          "oldest": "The oldest one: {title}, {year}."
+        },
+        "trophies": {
+          "word": "trophy | trophies",
+          "bestRank": "Best place in the ranking: #{rank}, in {month}."
+        },
+        "card": {
+          "label": "Year in review {year}",
+          "time": "Time watched",
+          "month": "Busiest month",
+          "movies": "Movies",
+          "episodes": "Episodes",
+          "genre": "Genre",
+          "trophies": "Trophies"
+        }
+      },
       "viewer": {
         "night_owl": {
           "name": "Night owl",
