@@ -10,7 +10,9 @@ from sqlalchemy import select
 
 from constants import notifications as notification_constants
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
-from constants.push import VAPID_SUBJECT_SETTING
+from constants.push import VAPID_PRIVATE_SETTING, VAPID_PUBLIC_SETTING, VAPID_SUBJECT_SETTING
+from core.encryption import ENCRYPTED_PREFIX
+from models.settings import Setting
 from models.user import User
 from services import tmdb
 from services.backup import restore as restore_module
@@ -19,10 +21,12 @@ from services.backup.restore import SETTINGS_KEPT_ON_RESTORE, BackupRestoreError
 from services.emby import config as emby_config
 from services.feedback import KEY_RETENTION
 from services.heartbeat import LAST_ALIVE_KEY
+from services.library_languages import LIBRARY_LANGUAGES_SETTING
 from services.portal import dns_cache, push
 from services.portal.gdpr import purge_pending_deletions
 from services.portal.streak_pauses import STREAK_PAUSES_KEY
 from services.settings import (
+    get_all_settings,
     get_setting,
     get_user_preferences,
     get_watchlist_data,
@@ -99,6 +103,52 @@ async def test_the_phones_are_still_notified_with_the_keys_they_know(db_session,
         assert await push.ready_keys(db_session) == before
 
 
+UNREADABLE = f"{ENCRYPTED_PREFIX}written-with-another-key"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lost", ["gone", "unreadable"])
+async def test_a_server_with_no_pair_it_can_read_takes_the_one_of_the_archive(db_session, workspace_tmp_path, lost):
+    before = await push.ensure_keys(db_session)
+    archive = _archive(workspace_tmp_path, await get_all_settings(db_session))
+    private = await db_session.scalar(select(Setting).where(Setting.key == VAPID_PRIVATE_SETTING))
+    if lost == "gone":
+        await db_session.delete(private)
+    else:
+        private.value = UNREADABLE
+    await db_session.commit()
+
+    await _restore(db_session, archive)
+
+    after = await push.read_keys(db_session)
+    assert (after.private_pem, after.public_raw) == (before.private_pem, before.public_raw)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("half", [
+    {VAPID_PUBLIC_SETTING: "other"},
+    {VAPID_PUBLIC_SETTING: "other", VAPID_PRIVATE_SETTING: UNREADABLE},
+])
+async def test_half_a_pair_is_not_taken(db_session, workspace_tmp_path, half):
+    await _restore(db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | half))
+    assert await get_setting(db_session, VAPID_PUBLIC_SETTING) == ""
+
+
+@pytest.mark.asyncio
+async def test_the_key_of_the_phones_alone_does_not_refuse_an_archive(db_session, workspace_tmp_path):
+    results = await _restore(
+        db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | {VAPID_PRIVATE_SETTING: UNREADABLE}),
+    )
+    assert (results["settings"], await get_setting(db_session, "restore.key")) == ("ok", "after")
+
+
+@pytest.mark.asyncio
+async def test_an_archive_with_an_empty_contact_leaves_the_one_there_is(db_session, workspace_tmp_path):
+    await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
+    await _restore(db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | {VAPID_SUBJECT_SETTING: ""}))
+    assert await get_setting(db_session, VAPID_SUBJECT_SETTING) == "mailto:alice@example.com"
+
+
 @pytest.mark.asyncio
 async def test_the_contact_of_the_archive_replaces_the_one_there_is(db_session, workspace_tmp_path):
     await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
@@ -119,6 +169,10 @@ async def test_a_single_json_file_leaves_what_belongs_to_the_installation(db_ses
 
 def test_how_long_things_are_kept_stays_out_of_a_restore():
     assert {RETENTION_DAYS_KEY, KEY_RETENTION, "chat.retention_days"} <= SETTINGS_KEPT_ON_RESTORE
+
+
+def test_the_languages_of_the_libraries_are_read_of_those_there_are_now():
+    assert LIBRARY_LANGUAGES_SETTING in SETTINGS_KEPT_ON_RESTORE
 
 
 def test_the_pause_days_stay_with_the_watch_history():

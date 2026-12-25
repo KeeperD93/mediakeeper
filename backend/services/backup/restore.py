@@ -57,6 +57,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     XP_HISTORY_START_KEY,
     *ANNOUNCEMENT_MARKS,
 })
+_PUSH_KEYS = frozenset({VAPID_PRIVATE_SETTING, VAPID_PUBLIC_SETTING})
 # The archive replaces it but never takes it away: without a contact, no notification leaves.
 _NEVER_REMOVED = frozenset({VAPID_SUBJECT_SETTING})
 
@@ -93,13 +94,16 @@ class BackupRestoreError(Exception):
 
 
 async def _restore_settings(db: AsyncSession, data: dict) -> str:
-    from services.portal import gdpr
+    from services.portal import gdpr, push
     from services.settings import set_settings_map
 
     gdpr_was_off = not await gdpr.is_gdpr_enabled(db)
-    restored = {
-        k: v for k, v in data.items() if k not in SETTINGS_KEPT_ON_RESTORE and not is_unreadable_secret(v)
-    }
+    readable = {k: v for k, v in data.items() if not is_unreadable_secret(v)}
+    kept = SETTINGS_KEPT_ON_RESTORE
+    # A server with no pair it can read takes the one of the archive, whole or not at all.
+    if all(readable.get(k) for k in _PUSH_KEYS) and await push.read_keys(db) is None:
+        kept -= _PUSH_KEYS
+    restored = {k: v for k, v in readable.items() if k not in kept and (v or k not in _NEVER_REMOVED)}
     await set_settings_map(db, restored, commit=False)
     # As on the GDPR screen: a deletion frozen while GDPR was off gets a fresh delay.
     if gdpr_was_off and await gdpr.is_gdpr_enabled(db):

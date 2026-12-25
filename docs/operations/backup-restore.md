@@ -39,7 +39,9 @@ archive holds:
 
 The contact given to the notification services is replaced by the one of
 the archive, and stays when the archive holds none: without it, nothing
-is sent.
+is sent, unless `FRONTEND_ORIGIN` is set and stands in for it. The keys
+the phones are notified with come back from the archive in one case only:
+when the server has none it can read.
 
 Fingerprints of people erased at their request are never removed, so a
 restore cannot give them an account back.
