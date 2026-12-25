@@ -1,4 +1,5 @@
-"""How many players hold each trophy: one count for the wall of a member and for the admin's catalogue.
+"""How rare a trophy is: how many players hold it, and the name of its tier. One answer for the wall of a
+member and for the pages of the administration.
 
 Both sides of the share follow the earning rule, so it never tops 100 %: deactivated, local and
 unlinked accounts keep their trophies but count on neither side.
@@ -13,6 +14,13 @@ from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.xp import EARNING_ACCOUNT
+
+# By tier, not by how many hold it: on a small instance, that share would leave every trophy common.
+_NAMES = {1: "common", 2: "uncommon", 3: "rare", 4: "epic", 5: "legendary", 6: "mythic"}
+
+
+def rarity_name(tier: int) -> str:
+    return _NAMES.get(tier, "common")
 
 
 class Rarity(NamedTuple):

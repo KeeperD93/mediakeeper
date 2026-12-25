@@ -17,7 +17,7 @@ from services.portal.achievement_defs import (
     TITLE_REWARDS,
 )
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
-from services.portal.achievements_rarity import load_rarity
+from services.portal.achievements_rarity import load_rarity, rarity_name
 from services.portal.achievements_required import (
     load_required_trophies,
     master_thresholds,
@@ -102,7 +102,7 @@ async def get_achievements_for_profile(
             "status": status,
             "unlocked_at": ua.unlocked_at.isoformat() if ua and ua.unlocked_at else None,
             "rarity_pct": rarity.percent(ach.id),
-            "rarity": _rarity_label(ach.tier),
+            "rarity": rarity_name(ach.tier),
             "secret": ach.secret,
             "stars": ach.tier,
             "next_tier_id": ach.next_tier_id,
@@ -147,18 +147,3 @@ def _status(is_unlocked: bool, secret: bool, progress: int) -> str:
     if secret:
         return TROPHY_STATUS_SECRET
     return TROPHY_STATUS_PROGRESS if progress > 0 else TROPHY_STATUS_LOCKED
-
-
-def _rarity_label(tier: int) -> str:
-    """Tier-based rarity color (tier 1..6 → common..mythic).
-    Decoupled from the statistical % so colors stay meaningful even
-    on a small user base — relying on player count to derive rarity
-    means tiny instances only ever see common/gray badges."""
-    return {
-        1: "common",
-        2: "uncommon",
-        3: "rare",
-        4: "epic",
-        5: "legendary",
-        6: "mythic",
-    }.get(tier, "common")

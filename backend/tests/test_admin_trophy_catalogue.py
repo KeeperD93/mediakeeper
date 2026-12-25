@@ -89,7 +89,7 @@ async def test_the_catalogue_tells_everything_of_every_trophy(client, db_session
     assert items[FILM_FAN] == {
         "id": FILM_FAN, "name_key": "portal.achievements.movieBuff",
         "description_key": "portal.achievements.movieBuff_desc", "icon": "Film", "category": "watching",
-        "secondary_category": None, "tier": 2, "secret": False, "threshold": 30, "xp_reward": 50,
+        "secondary_category": None, "tier": 2, "rarity": "uncommon", "secret": False, "threshold": 30, "xp_reward": 50,
         "title_reward": None, "holders": 1, "rarity_pct": 25,
         "how_to": {"rule": "watch_movies", "values": {}},
     }

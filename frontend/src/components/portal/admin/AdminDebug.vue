@@ -8,65 +8,77 @@
     <KeepAlive>
       <AdminDebugMembers
         v-if="tab === DEBUG_TAB.MEMBERS"
+        v-model:user-id="userId"
         :users="users"
-        :achievements="achievements"
-        @changed="loadUsers"
+        :achievements="trophies"
+        @changed="refresh"
       />
-      <AdminDebugMaintenance v-else :achievements="achievements" @changed="loadUsers" />
+      <AdminDebugCatalogue
+        v-else-if="tab === DEBUG_TAB.CATALOGUE && catalogue"
+        v-model:user-id="userId"
+        :trophies="trophies"
+        :finished-means="catalogue.finished_means"
+        :users="users"
+        :standings="standings"
+        :revealed="revealed"
+        @reveal="reveal"
+      />
+      <AdminDebugMaintenance
+        v-else-if="tab === DEBUG_TAB.MAINTENANCE"
+        :achievements="trophies"
+        @changed="refresh"
+      />
     </KeepAlive>
+    <template v-if="tab === DEBUG_TAB.CATALOGUE && !catalogue">
+      <DebugLoadFailed v-if="catalogueFailed" @retry="loadCatalogue" />
+      <p v-else class="pt-debug-sub">{{ $t('common.loading') }}</p>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Users, Wrench } from 'lucide-vue-next'
+import { Trophy, Users, Wrench } from 'lucide-vue-next'
 
 import TabStrip from '@/components/common/TabStrip.vue'
+import AdminDebugCatalogue from '@/components/portal/admin/AdminDebugCatalogue.vue'
 import AdminDebugMaintenance from '@/components/portal/admin/AdminDebugMaintenance.vue'
 import AdminDebugMembers from '@/components/portal/admin/AdminDebugMembers.vue'
-import { useToast } from '@/composables/useToast'
-import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
+import DebugLoadFailed from '@/components/portal/admin/debug/DebugLoadFailed.vue'
+import { useDebugPage } from '@/composables/portal/useDebugPage'
 import { DEBUG_TAB } from '@/constants/adminDebug'
-import { TOAST_TYPE } from '@/constants/toast'
 
 import '@/assets/styles/portal/admin-debug.css'
 
-const { showToast } = useToast()
 const { t } = useI18n()
-const debugApi = usePortalAdminDebug()
 
+const ICONS = {
+  [DEBUG_TAB.MEMBERS]: Users,
+  [DEBUG_TAB.CATALOGUE]: Trophy,
+  [DEBUG_TAB.MAINTENANCE]: Wrench,
+}
 const tab = ref(DEBUG_TAB.MEMBERS)
-const tabs = computed(() => [
-  { id: DEBUG_TAB.MEMBERS, label: t('portal.admin.debug.tabs.members'), icon: Users },
-  { id: DEBUG_TAB.MAINTENANCE, label: t('portal.admin.debug.tabs.maintenance'), icon: Wrench },
-])
+const tabs = computed(() =>
+  Object.values(DEBUG_TAB).map(id => ({
+    id,
+    label: t(`portal.admin.debug.tabs.${id}`),
+    icon: ICONS[id],
+  })),
+)
 
-const users = ref([])
-const achievements = ref([])
-
-async function loadUsers() {
-  try {
-    users.value = await debugApi.listUsers()
-  } catch (err) {
-    console.error('[AdminDebug.loadUsers]', err)
-    showToast(t('portal.admin.debug.errorGeneric'), TOAST_TYPE.ERR)
-  }
-}
-
-async function loadAchievements() {
-  try {
-    achievements.value = await debugApi.listAchievements()
-  } catch (err) {
-    console.error('[AdminDebug.loadAchievements]', err)
-    showToast(t('portal.admin.debug.errorGeneric'), TOAST_TYPE.ERR)
-  }
-}
-
-onMounted(() => {
-  loadUsers()
-  loadAchievements()
-})
+const {
+  users,
+  catalogue,
+  catalogueFailed,
+  userId,
+  standings,
+  revealed,
+  reveal,
+  refresh,
+  loadCatalogue,
+} = useDebugPage()
+const trophies = computed(() => catalogue.value?.items ?? [])
 </script>
 
 <!-- Styles externalised to assets/styles/portal/admin-debug.css; the

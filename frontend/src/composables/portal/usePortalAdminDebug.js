@@ -8,7 +8,12 @@ export function usePortalAdminDebug() {
 
   return {
     listUsers: async () => (await apiGet(`${BASE}/users`))?.items || [],
-    listAchievements: async () => (await apiGet(`${BASE}/achievements`))?.items || [],
+    // Every trophy, with how many hold it and the numbers its texts need.
+    getCatalogue: () => apiGet(`${BASE}/achievements`),
+    listHolders: async achievementId =>
+      (await apiGet(`${BASE}/achievements/${achievementId}/holders`))?.items || [],
+    // How far one member is on every trophy, with their XP and level.
+    getMember: userId => apiGet(`${BASE}/users/${userId}/achievements`),
     grantXp: (userId, amount, note) =>
       apiPost(`${BASE}/grant-xp`, { user_id: userId, amount, note }),
     setLevel: (userId, level) => apiPost(`${BASE}/set-level`, { user_id: userId, level }),

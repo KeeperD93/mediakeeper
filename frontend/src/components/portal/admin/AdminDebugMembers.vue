@@ -146,7 +146,7 @@ const { showToast } = useToast()
 const { t } = useI18n()
 const debugApi = usePortalAdminDebug()
 
-const selectedUserId = ref(null)
+const selectedUserId = defineModel('userId', { type: Number, default: null })
 const xpAmount = ref(null)
 const xpNote = ref('')
 const levelTarget = ref(null)

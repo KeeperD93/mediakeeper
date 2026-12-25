@@ -103,6 +103,14 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.pt-debug .pt-debug-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
 /* The dropdown menu is rendered by the browser, not by us — without
    an explicit option style, options inherit the system's white
    background, which collides with our white text. */

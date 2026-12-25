@@ -6,7 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 const listUsers = vi.fn()
-const listAchievements = vi.fn()
+const getCatalogue = vi.fn()
+const getMember = vi.fn()
 const setLevel = vi.fn()
 const grantXp = vi.fn()
 const unlockAchievement = vi.fn()
@@ -17,7 +18,8 @@ const showToast = vi.fn()
 vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
   usePortalAdminDebug: () => ({
     listUsers,
-    listAchievements,
+    getCatalogue,
+    getMember,
     setLevel,
     grantXp,
     unlockAchievement,
@@ -72,7 +74,8 @@ async function mountLevelTool() {
 describe('AdminDebug', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    listAchievements.mockResolvedValue([])
+    getCatalogue.mockResolvedValue({ finished_means: {}, items: [] })
+    getMember.mockResolvedValue({ xp: 0, level: 1, earns: true, items: [] })
   })
 
   it('labels each player with translated level and XP, and marks the admins', async () => {
@@ -123,9 +126,10 @@ describe('AdminDebug', () => {
     for (const call of [grantXp, unlockAchievement, lockAchievement]) {
       call.mockRejectedValue(failure)
     }
-    listAchievements.mockResolvedValue([
-      { id: 'test_trophy', name_key: 'test.trophy', category: 'watch', tier: 1 },
-    ])
+    getCatalogue.mockResolvedValue({
+      finished_means: {},
+      items: [{ id: 'test_trophy', name_key: 'test.trophy', category: 'watch', tier: 1 }],
+    })
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const wrapper = await mountWithBob()
     await wrapper.find('input[placeholder="portal.admin.debug.xpAmount"]').setValue('10')

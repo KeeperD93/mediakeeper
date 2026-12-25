@@ -17,7 +17,7 @@ from services.portal.achievement_defs import (
     SECONDARY_CATEGORIES,
     TITLE_REWARDS,
 )
-from services.portal.achievements_rarity import load_rarity
+from services.portal.achievements_rarity import load_rarity, rarity_name
 from services.portal.achievements_required import (
     load_required_trophies,
     master_thresholds,
@@ -49,6 +49,7 @@ async def list_trophies(db: AsyncSession) -> dict:
                 "category": d["category"],
                 "secondary_category": SECONDARY_CATEGORIES.get(d["id"]),
                 "tier": d["tier"],
+                "rarity": rarity_name(d["tier"]),
                 "secret": d["secret"],
                 "threshold": _threshold(d, masters),
                 "xp_reward": d["xp_reward"],
