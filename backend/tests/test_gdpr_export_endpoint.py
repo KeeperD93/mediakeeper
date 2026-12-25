@@ -10,6 +10,7 @@ Covers:
 import io
 import json
 import zipfile
+from urllib.parse import unquote
 
 import pytest
 
@@ -74,7 +75,7 @@ async def test_export_returns_zip_with_readme_and_json_tables(client, db_session
     disposition = resp.headers["content-disposition"]
     assert "attachment" in disposition
     assert "mediakeeper-export-zip-shape-" in disposition
-    assert disposition.endswith('.zip"')
+    assert '.zip"' in disposition
 
     with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
         names = set(zf.namelist())
@@ -132,6 +133,20 @@ async def test_export_filename_carries_username_and_yyyymmdd(client, db_session)
     match = re.search(r"datestamp-(\d{8})\.zip", disposition)
     assert match is not None
     assert len(match.group(1)) == 8
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("username", ["Дмитрий", "さくら", "Élodie"])
+async def test_a_name_in_any_alphabet_gets_its_archive(client, db_session, username):
+    await _enable_gdpr(db_session)
+    await _seed_user(client, db_session, username=username)
+
+    resp = await client.get("/api/portal/me/export")
+
+    assert resp.status_code == 200
+    assert zipfile.is_zipfile(io.BytesIO(resp.content))
+    whole_name = resp.headers["content-disposition"].partition("filename*=UTF-8''")[2]
+    assert unquote(whole_name).startswith(f"mediakeeper-export-{username}-")
 
 
 # ---------------------------------------------------------------------------
