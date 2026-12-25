@@ -41,7 +41,8 @@ def test_an_episode_of_the_season_that_nobody_numbered_is_asked_for_too():
     season = [*a_season(1, 2, 3), held_episode(None)]
     assert _count("season_binge", season, _in_a_row(season[:3])) == 0
     assert _count("season_binge", season, _in_a_row(season)) == 1
-    # Nothing says that it starts at the first.
+    # It makes no season of two episodes, and alone says nothing of where the season starts.
+    assert _count("season_binge", [*season[:2], season[3]], _in_a_row([*season[:2], season[3]])) == 0
     unnumbered = [held_episode(None, item_id=f"x{n}", name=f"Story {n}") for n in range(3)]
     assert _count("season_binge", unnumbered, _in_a_row(unnumbered)) == 0
 

@@ -25,7 +25,8 @@ _SERIES, _SEASON, _PLACE = 2, 3, 4
 
 
 def season_binges(player: Player) -> Progress | None:
-    """Seasons held from the first episode on, none missing, and watched whole within a day."""
+    """Seasons held from the first episode on, none missing, and watched whole within a day. What nobody
+    numbered is asked for as well, and makes no season: it can be a bonus."""
     in_a_season = [title for title in player.inventory.titles if title.item_type == EPISODE and title.season_number is not None]
     return _count(player, (
         _is_unbroken(season) and _within_a_day([player.proofs.seen[work] for work in works])
@@ -92,14 +93,15 @@ def _is_moving(player: Player, title: Row) -> bool:
 
 
 def _is_unbroken(season: Iterable[Row]) -> bool:
-    reached = 0
-    for first, last in sorted(
+    numbered = sorted({
         (title.episode_number, title.last_episode_number or 0) for title in season if title.episode_number is not None
-    ):
+    })
+    reached = 0
+    for first, last in numbered:
         if first > reached + 1:
             return False
         reached = max(reached, first, last)
-    return reached > 0
+    return len({first for first, _ in numbered}) >= _MIN_EPISODES
 
 
 def _within_a_day(episodes: list[list[FinishedPlay]]) -> bool:
