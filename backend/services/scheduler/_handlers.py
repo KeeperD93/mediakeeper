@@ -18,7 +18,7 @@ async def _handler_duplicates(db: AsyncSession) -> dict:
     from services.emby import scan_duplicates
     from services.portal.staff_notifications import tell_new_duplicates
     found = await scan_duplicates(
-        db, progress_cb=lambda c, t, label: update_progress("duplicates_scan", c, t, label),
+        db, progress_cb=lambda c, t, _: update_progress("duplicates_scan", c, t),
     )
     return {"new": await tell_new_duplicates(db, found)}
 
@@ -70,7 +70,7 @@ async def _handler_backup(db: AsyncSession) -> None:
         db,
         components=components,
         label="auto",
-        progress_cb=lambda c, t, label: update_progress("backup_auto", c, t, label),
+        progress_cb=lambda c, t, _: update_progress("backup_auto", c, t),
     )
     if not result.complete:
         # The task ends in error (and alerts) and the complete backups stay:

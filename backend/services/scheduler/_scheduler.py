@@ -16,7 +16,7 @@ from core.instance_role import (
 from models.scheduler_task import SchedulerTask, TaskStatus
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
-from ._progress import clear_progress, update_progress
+from ._progress import progress_shown
 from ._tasks import TASK_DEFINITIONS, held_back
 
 logger = logging.getLogger("mediakeeper.scheduler")
@@ -94,12 +94,11 @@ class Scheduler:
     async def _exec_task(self, key: str, defn: dict) -> None:
         """Actual execution of a task."""
         logger.info("[scheduler] Starting task : %s", key)
-        update_progress(key, 0, 0, "starting")
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_running(db, key)
         error = None
         try:
-            async with AsyncSession(self._engine, expire_on_commit=False) as db:
+            async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
                 await defn["handler"](db)
         except Exception as e:
             # The admin screen and the alert name the exception class only; its
@@ -115,7 +114,6 @@ class Scheduler:
                 )
             except Exception:
                 logger.exception("[scheduler] Failed to push monitoring alert")
-        clear_progress(key)
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_done(db, key, error)
         self._apply_run_outcome(key, error)

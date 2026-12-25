@@ -7,9 +7,13 @@ collector provisioned and nobody activated yet does count: it earns XP and troph
 before its first sign-in (``stats_collector._closure``), so its plays are its own.
 Select ``User``, or join it, before using the clause.
 
-And which of them the media server may open.
+Which ones still show what they share, that leaves with them. And which of them the
+media server may open.
 """
 from datetime import UTC, datetime
+
+from sqlalchemy import ColumnElement, exists
+from sqlalchemy.orm import InstrumentedAttribute
 
 from core.datetimes import assume_utc
 from core.security import is_backoffice_admin
@@ -21,6 +25,14 @@ from services.portal.admin_users_constants import ROLE_ADMIN, SOURCE_LOCAL
 # waiting for its first activation earns from its plays, and dropping it would hand
 # those plays to a profile sharing its media-server id, counting them twice.
 ACTIVE_ACCOUNT = User.is_active.is_(True)
+
+
+def is_open(user_id: InstrumentedAttribute | int | None) -> ColumnElement[bool]:
+    """Whether what this account shares with everybody is still shown: neither deactivated nor deleted."""
+    return exists().where(
+        User.id == user_id, UserProfile.user_id == user_id,
+        ACTIVE_ACCOUNT, UserProfile.account_active.is_(True), UserProfile.deleted_at.is_(None),
+    )
 
 
 def in_service(profile: UserProfile, user: User) -> bool:

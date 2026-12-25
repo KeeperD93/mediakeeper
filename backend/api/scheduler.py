@@ -13,7 +13,7 @@ from api.auth import get_current_user, require_csrf
 from core.database import get_db
 from models.user import User
 from models.scheduler_task import SchedulerTask, TaskStatus
-from services.scheduler import TASK_DEFINITIONS, get_progress, held_back
+from services.scheduler import TASK_DEFINITIONS, held_back, load_progress
 
 logger = logging.getLogger("mediakeeper.scheduler_api")
 router = APIRouter(prefix="/api/scheduler", tags=["scheduler"])
@@ -46,11 +46,11 @@ async def list_tasks(
 ):
     result = await db.execute(select(SchedulerTask).order_by(SchedulerTask.key))
     rows = result.scalars().all()
+    progress = await load_progress(db)
 
     tasks = []
     for row in rows:
         defn = TASK_DEFINITIONS.get(row.key, {})
-        prog = get_progress(row.key)
         tasks.append({
             "key":          row.key,
             "label":        row.label,
@@ -63,7 +63,7 @@ async def list_tasks(
             "last_status":  row.last_status,
             "last_error":   row.last_error,
             "run_count":    row.run_count or 0,
-            "progress":     prog,
+            "progress":     progress.get(row.key) if row.last_status == TaskStatus.RUNNING.value else None,
             "held_back":    held_back(row.key),
         })
     return tasks
