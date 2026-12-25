@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, Row, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import LISTED_COLLECTION_TYPES
+from constants.tmdb_status import TMDB_TERMINAL_STATUSES
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
@@ -121,5 +122,10 @@ async def _awaited(db: AsyncSession, numbers: Collection[int], now: datetime) ->
         for series in (*scan.get("series", ()), *scan.get("away", ())) if series.get("tmdb_id") in numbers
         for season in series.get("seasons", ())
         for episode in season.get("episodes", ())
-        if episode.get("status") != "present" and (episode.get("air_date") or "") > day
+        if episode.get("status") != "present" and _is_new(episode.get("air_date"), day, series.get("status"))
     }
+
+
+def _is_new(air_date: str | None, day: str, series_status: str | None) -> bool:
+    """Whether an episode is to come, or came out after ``day``. One without a date may be, until its series ends."""
+    return air_date > day if air_date else (series_status or "").lower() not in TMDB_TERMINAL_STATUSES

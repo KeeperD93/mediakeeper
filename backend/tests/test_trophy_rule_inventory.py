@@ -102,8 +102,8 @@ async def test_a_season_with_an_episode_to_come_does_not_count(db_session, alice
     await as_known_for_long(db_session)
     await _watches(db_session, _show("a"))
 
-    def scanned(season: int, air_date: str | None, status: str = "upcoming") -> None:
-        scan.set_cache({"series": [{"tmdb_id": 1, "seasons": [{"season": season, "episodes": [
+    def scanned(season: int, air_date: str | None, status: str = "upcoming", series: str = "Returning Series") -> None:
+        scan.set_cache({"series": [{"tmdb_id": 1, "status": series, "seasons": [{"season": season, "episodes": [
             {"episode": 5, "air_date": air_date, "status": status},
         ]}]}]})
 
@@ -113,8 +113,11 @@ async def test_a_season_with_an_episode_to_come_does_not_count(db_session, alice
     ):
         scanned(season, f"{day:%Y-%m-%d}")
         assert await _count(db_session, alice, at, key) == counts, day
-    scanned(1, None, "missing")
-    assert await _count(db_session, alice, at, key) == 1
+    # Announced without a date, until the series ends: it never came then.
+    for state, counts in (("Returning Series", 0), ("", 0), ("Ended", 1), ("Canceled", 1)):
+        for undated in (None, ""):
+            scanned(1, undated, "missing", state)
+            assert await _count(db_session, alice, at, key) == counts, state
     scanned(1, f"{at + DAY:%Y-%m-%d}", "present")
     assert await _count(db_session, alice, at, key) == 1
 
