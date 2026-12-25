@@ -68,7 +68,8 @@ async def _fetch_items(
     """The items of this type, page after page or the newest ones alone, then whether they are the whole library.
 
     A page that does not come, or an item added or removed between two of them, leaves some out: what came is
-    kept, and nothing may be told gone.
+    kept, and nothing may be told gone. Each page starts again on the last item of the one before, and the total
+    announced ends nothing: found elsewhere, something moved in between, whatever the server counts.
     """
     params = {
         "IncludeItemTypes": item_type,
@@ -81,6 +82,7 @@ async def _fetch_items(
     }
     items: dict[str, dict] = {}
     start = announced = 0
+    last, whole = None, recent_limit is None
     while True:
         problem: int | str
         try:
@@ -96,15 +98,17 @@ async def _fetch_items(
         page = payload.get("Items") or []
         known = len(items)
         items.update({item["Id"]: item for item in page if item.get("Id")})
-        start += len(page)
         announced = max(announced, payload.get("TotalRecordCount") or 0)
-        if recent_limit:
-            return list(items.values()), False
-        # Some versions announce no total: the last page is then the one that brings nothing new.
-        if 0 < announced <= start or len(items) == known:
-            if len(items) < announced:
-                logger.warning("[EMBY_INDEX] %s of %s %s listed, none is told gone", len(items), announced, item_type)
-            return list(items.values()), len(items) >= announced
+        if last and last != (page[0].get("Id") if page else None):
+            whole = False
+        if recent_limit or len(items) == known:
+            break
+        last = page[-1].get("Id")
+        start += len(page) - 1
+
+    if recent_limit is None and not (whole := whole and len(items) >= announced):
+        logger.warning("[EMBY_INDEX] %s of %s %s listed, none is told gone", len(items), announced, item_type)
+    return list(items.values()), whole
 
 
 async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = None) -> dict:

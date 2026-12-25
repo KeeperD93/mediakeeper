@@ -183,7 +183,7 @@ def _no_answer():
     status_code=200, json=lambda: _no_json(),
 )])
 async def test_a_page_that_does_not_come_tells_no_title_gone(db_session, library, problem):
-    library.turn = lambda start: problem() if start == 2 else None
+    library.turn = lambda start: problem() if start else None
     await _upsert_index(db_session, "film-5", 5, "movie", "Test Movie 5")
     await db_session.commit()
 
@@ -212,6 +212,55 @@ async def test_a_title_removed_between_two_pages_tells_no_other_gone(db_session,
 
     assert result["purged"] == 0
     assert "film-3" in await _indexed(db_session)
+
+
+def _no_item():
+    return SimpleNamespace(status_code=200, json=lambda: {"Items": []})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("says_total", [True, False])
+@pytest.mark.parametrize("trouble", ["replaced", "empty page"])
+async def test_a_reading_that_was_disturbed_tells_no_title_gone(db_session, library, trouble, says_total):
+    """One title left and another came: there are as many as announced, and yet one is missing."""
+    library.says_total = says_total
+
+    def turn(start):
+        library.turn = lambda start: None if start == 0 else after(start)
+
+    def after(_start):
+        library.turn = lambda start: None
+        if trouble == "empty page":
+            return _no_item()
+        library.films = [*library.films[1:], _film(6)]
+
+    library.turn = turn
+    for number in range(1, 6):
+        await _upsert_index(db_session, f"film-{number}", number, "movie", f"Test Movie {number}")
+    await db_session.commit()
+
+    result = await sync_emby_tmdb_index(db_session)
+
+    assert result["purged"] == 0
+    assert {f"film-{number}" for number in range(1, 6)} <= await _indexed(db_session)
+
+
+@pytest.mark.asyncio
+async def test_a_total_that_only_counts_the_page_hides_no_title(db_session, library, monkeypatch):
+    whole = _sync.get_internal_client().get
+
+    async def get(url, params, headers):
+        answer = (await whole(url, params, headers)).json()
+        return SimpleNamespace(status_code=200, json=lambda: {**answer, "TotalRecordCount": len(answer["Items"])})
+
+    monkeypatch.setattr(_sync, "get_internal_client", lambda: SimpleNamespace(get=get))
+    await _upsert_index(db_session, "gone", 999, "movie", "Old Movie")
+    await db_session.commit()
+
+    result = await sync_emby_tmdb_index(db_session)
+
+    assert result["purged"] == 1
+    assert await _indexed(db_session) == {f"film-{number}" for number in range(1, 6)}
 
 
 def test_emby_scan_tasks_registered_with_expected_defaults():
