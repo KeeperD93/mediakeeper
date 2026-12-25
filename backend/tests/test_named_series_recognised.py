@@ -108,6 +108,16 @@ async def test_each_member_brings_two_titles_out_of_three(tmdb):
     assert await _linked(tmdb, watched) == {7: {"bob": SEA, "alice": enough}}
 
 
+async def test_a_title_of_no_worth_is_nobodys_proof(tmdb):
+    """« Auditions 5 » and « Эпизод 10 » say nothing next to those that only differ by their number, wherever these are: in the
+    history of a member, or on TMDB alone."""
+    untitled = {"en": "Эпизод 9"}, {"en": "Эпизод 10"}
+    tmdb.add(7, "Test Series", [*SEA[:4], "Auditions 5", *SEA[5:8], *untitled])
+    seen = (*SEA[:4], "Auditions 5", *SEA[5:8])
+    watched = [*watch("bob", seen), *watch("alice", [f"Auditions {n}" for n in range(1, 9)]), *watch("carol", ["Эпизод 10"], first=10)]
+    assert await _linked(tmdb, watched, ["en-US"]) == {7: {"bob": seen}}
+
+
 async def test_what_no_title_tells_goes_with_the_rest(tmdb):
     """An episode TMDB does not list, one without a title, a special, and a season translated otherwise."""
     tmdb.add(7, "Test Series", SEA, [f"Ice {word}" for word in ("Road", "Bridge", "Palace")])
