@@ -17,13 +17,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth import get_current_user, grant_portal_admin_session, require_csrf
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_SCOPE
 from constants.security import LOGIN_BLOCKED
 from core.database import get_db
 from core.proxy import get_client_ip
 from models.user import User
-from api.auth import get_current_user, grant_portal_admin_session, require_csrf
 from services.auth_sessions import load_portal_session, read_session
+from services.portal.chat_reports import delete_as_admin
 from services.portal.report_notifications import tell_chat_reports_handled
 
 router = APIRouter(prefix="/api/portal/admin/requests", tags=["portal-admin-requests"])
@@ -72,7 +73,7 @@ async def list_chat_reports(
     default) filters out reports that have already been dismissed
     or actioned, so the bell only surfaces what needs attention.
     """
-    from models.portal.chat import ChatReport, ChatMessage
+    from models.portal.chat import ChatMessage, ChatReport
     from models.portal.profile import UserProfile
 
     stmt = (
@@ -141,21 +142,9 @@ async def admin_delete_chat_message(
     Soft-delete a chat message (admin override, no time limit) and
     mark every report pointing at it as handled in one pass.
     """
-    from models.portal.chat import ChatMessage, ChatReport
-    msg = (
-        await db.execute(select(ChatMessage).where(ChatMessage.id == message_id))
-    ).scalar_one_or_none()
+    from models.portal.chat import ChatMessage
+    msg = await db.get(ChatMessage, message_id)
     if not msg:
         raise HTTPException(status_code=404, detail="message_not_found")
-    msg.deleted = True
-    db.add(msg)
-    # Auto-dismiss any pending reports on that message.
-    reporter_ids = (await db.scalars(
-        ChatReport.__table__.update()
-        .where(ChatReport.message_id == message_id, ChatReport.handled.is_(False))
-        .values(handled=True)
-        .returning(ChatReport.__table__.c.reporter_id)
-    )).all()
-    await tell_chat_reports_handled(db, reporter_ids, handled_by=current.id)
-    await db.commit()
+    await delete_as_admin(db, msg, current.id)
     return {"ok": True}

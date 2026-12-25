@@ -1,21 +1,19 @@
-"""Chat system: rooms, messages, reports."""
+"""Chat system: rooms and messages."""
 import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.notifications import NOTIF_CHAT_MESSAGE_REPORTED
 from core.datetimes import assume_utc
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.profile import UserProfile
 from services.portal import notifications as notifs
 from services.portal import strip_tags_and_trim
-from services.portal._reader_names import readers_by_name
-from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 from services.portal.chat_mentions import mark_mentions_read, tell_the_named
 from services.portal.chat_presenters import ChatAuthor, chat_authors, serialize_message
+from services.portal.chat_reports import delete_as_admin
 
 logger = logging.getLogger("mediakeeper.portal.chat")
 
@@ -251,7 +249,7 @@ async def delete_message(
     Soft-delete a message.
 
     Rules:
-    - Admins can delete any message at any time.
+    - Admins can delete any message at any time, which settles its reports.
     - Regular users can only delete their own messages, and only within
       a 60-second window after posting. This matches the UX contract
       shown in the FAB chat (countdown on the delete button).
@@ -260,9 +258,7 @@ async def delete_message(
     if not msg:
         return {"error": "not_found"}
     if is_admin:
-        msg.deleted = True
-        db.add(msg)
-        await db.commit()
+        await delete_as_admin(db, msg, user_id)
         return {"success": True}
     if msg.user_id != user_id:
         return {"error": "forbidden"}
@@ -275,70 +271,3 @@ async def delete_message(
     db.add(msg)
     await db.commit()
     return {"success": True}
-
-
-async def report_message(
-    db: AsyncSession, message_id: int, reporter_id: int, reason: str | None = None
-) -> dict:
-    """
-    Flag a chat message for moderator attention.
-
-    - Silently idempotent: if the same user already reported this
-      message, we don't create a second row (avoid spam).
-    - Fires a notification to MediaKeeper admins through the shared
-      notifications table (the bell on the dashboard).
-    """
-    from models.portal.chat import ChatReport
-
-    msg = await db.get(ChatMessage, message_id)
-    if not msg:
-        return {"error": "not_found"}
-
-    existing = (
-        await db.execute(
-            select(ChatReport).where(
-                ChatReport.message_id == message_id,
-                ChatReport.reporter_id == reporter_id,
-                ChatReport.handled.is_(False),
-            )
-        )
-    ).scalar_one_or_none()
-    if existing:
-        return {"success": True, "already_reported": True}
-
-    report = ChatReport(
-        message_id=message_id,
-        reporter_id=reporter_id,
-        reason=reason,
-    )
-    db.add(report)
-    await db.flush()
-
-    # Push a Portal-bell notification to every admin and moderator so
-    # the report shows up next to event/request notifs without forcing
-    # them to open the MediaKeeper admin dashboard. The MK admin bell
-    # still polls ``/chat/reports`` for a global moderation queue —
-    # this addition mirrors the alert into the Portal bell only.
-    mod_ids_q = await db.execute(
-        select(UserProfile.user_id).where(
-            UserProfile.role.in_((ROLE_ADMIN, ROLE_MODERATOR)),
-            UserProfile.account_active.is_(True),
-        )
-    )
-    mod_ids = [uid for (uid,) in mod_ids_q.all() if uid != reporter_id]
-    # The name in storage may still be the reporter's sign-in name: never that one.
-    for reporter_name, readers in (await readers_by_name(db, reporter_id, mod_ids)).items():
-        await notifs.create_many(
-            db,
-            readers,
-            NOTIF_CHAT_MESSAGE_REPORTED,
-            payload={
-                "report_id": report.id,
-                "message_id": message_id,
-                "reporter_name": reporter_name,
-                "excerpt": (msg.content or "")[:120],
-            },
-        )
-
-    await db.commit()
-    return {"success": True, "report_id": report.id}
