@@ -230,7 +230,7 @@ The application runs database migrations automatically at boot.
 **Good to know:**
 
 - **Storage for `/data`:** keep `/data` on a Docker volume or a local disk: network shares (NFS, SMB) and host folders under Docker Desktop (`./data:/data`) ignore ownership changes, and PostgreSQL then refuses to start. Media folders can stay on a share.
-- **Media folders:** mount them at the same path as in Emby, the one shown for the folders of its libraries. Under another path, deleting a duplicate or downloading a subtitle can be refused: MediaKeeper is not sure to find the right file.
+- **Media folders:** mount them at the same path as in Emby, the one shown for the folders of its libraries. Under another path, no duplicate can be deleted and a subtitle can be refused. Emby on Windows, or reading them under `/data`: see [Media folders](docs/deployment/README.md#media-folders).
 - **Backups:** they need a destination outside the `mk_data` volume, i.e. a folder mounted from the host: set it in `BACKUP_PATH` (see [`docker-compose.override.example.yml`](docker-compose.override.example.yml)). Without a destination, backups fail.
 
 Updating an existing install? See [`docs/operations/updating.md`](docs/operations/updating.md).

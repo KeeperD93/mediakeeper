@@ -43,15 +43,31 @@ If your stack is not listed, the contract is identical to the others:
 Whatever the stack, keep `/data` on a Docker volume or a local disk:
 network shares (NFS, SMB) and host folders under Docker Desktop ignore
 ownership changes, and PostgreSQL then refuses to start. Media folders
-can stay on a share. Mount them at the same path as in Emby: under
-another one, deleting a duplicate or downloading a subtitle can be
-refused.
+can stay on a share.
 
 MediaKeeper checks member passwords against Emby, so each wrong try it
 lets through also counts on Emby. MediaKeeper blocks a name for 10
 minutes after 3 failures in 5 minutes. Emby also locks an account by
 itself after a few failures, for about a minute: during that time even
 the right password is refused. No setting needs changing.
+
+## Media folders
+
+Mount each media folder at the path Emby reads it at, the one shown for
+the folders of its libraries, and list it in `MEDIAKEEPER_PATH_ROOTS`.
+Emby names each file by that path, and MediaKeeper looks for it there.
+
+- **Under another path**, no duplicate can be deleted: nothing says for
+  certain that the file found is the one Emby means. A subtitle is still
+  downloaded when the file found has the same name and the same size.
+- **Emby reads them under `/data`**, which MediaKeeper keeps for itself:
+  mount the folder of each library on its own
+  (`/srv/media/movies:/data/movies`), never the whole on `/data`. The
+  names `avatars`, `backups`, `cache`, `logs` and `pg` are taken there.
+- **Emby runs on Windows, or reads a share** (`D:\Movies`,
+  `\\nas\movies`): no folder can bear that path here. Subtitles work as
+  under another path; delete the duplicates in Emby or in the Media
+  Manager.
 
 ## A second instance to try things on
 

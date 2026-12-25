@@ -14,8 +14,9 @@ services:
       # share stops PostgreSQL from starting.
       # ── Media / backups: mount here every path MediaKeeper must see ──
       # Media: use the path Emby reads them at, the folders of its libraries.
-      # Under another path, deleting a duplicate or downloading a subtitle
-      # can be refused: MediaKeeper is not sure to find the right file.
+      # Under another path, no duplicate can be deleted and a subtitle can be
+      # refused. Emby on Windows, or reading them under /data: see
+      # "Media folders" in docs/deployment/README.md.
       # Tip: keep the same path on the host and inside the container.
       #   Synology  : /volume1/medias:/volume1/medias
       #   Linux/NAS : /mnt/medias:/mnt/medias

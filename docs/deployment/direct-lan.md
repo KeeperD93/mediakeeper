@@ -31,7 +31,7 @@ docker run -d \
 ```
 
 Replace `/media` with the path Emby reads the same folder at, and list
-it in `MEDIAKEEPER_PATH_ROOTS`.
+it in `MEDIAKEEPER_PATH_ROOTS` ([media folders](README.md#media-folders)).
 
 `/etc/mediakeeper.env` carries your settings. It must exist but can stay
 empty: the container generates its secrets on first start and keeps

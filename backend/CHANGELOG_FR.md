@@ -99,8 +99,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Sous-titres — téléchargement automatique : un sous-titre néerlandais, tchèque, roumain ou grec déjà là n'est plus repris.
-- Sous-titres — téléchargés seuls ou en lot même si Emby voit les dossiers sous un autre chemin ; un fichier introuvable le dit.
-- Sous-titres — téléchargement automatique : tout ce qui arrive est regardé, puis chaque jour pendant une semaine ; quota épuisé, il s'arrête.
+- Sous-titres — téléchargés même si Emby voit les dossiers sous un autre chemin, à côté du bon fichier seulement.
+- Sous-titres — téléchargement automatique : tout ce qui arrive est regardé une semaine, les plus récents d'abord.
+- Sous-titres — aucun téléchargement perdu quand le dossier refuse l'écriture ; chaque échec dit sa raison.
 - Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
 - Sous-titres — la grille d'une série de plus de 500 épisodes les montre tous.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
