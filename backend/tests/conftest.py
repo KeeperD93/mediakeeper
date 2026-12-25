@@ -220,11 +220,12 @@ def _isolate_confirmed_marks(monkeypatch):
     from core.ttl_cache import TTLCache
     from services.portal import adult_marks_cache as _marks
     from services.portal import discover_lists as _lists
+    from services.portal import platforms as _platforms
     monkeypatch.setattr(_marks, "AsyncSessionLocal", _TestSession)
     monkeypatch.setattr(_marks, "_first_read", asyncio.Lock())
     monkeypatch.setattr(_lists, "AsyncSessionLocal", _TestSession)
     kept_lists = [
-        fn._cache for fn in vars(_lists).values()
+        fn._cache for fn in [*vars(_lists).values(), *vars(_platforms).values()]
         if isinstance(getattr(fn, "_cache", None), TTLCache)
     ]
 

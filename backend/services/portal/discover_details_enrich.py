@@ -29,46 +29,31 @@ KEY_CREW_JOBS = [
 ALLOWED_VIDEO_TYPES = {"Trailer", "Teaser", "Clip", "Featurette", "Behind the Scenes"}
 
 
-def pick_certification(d: dict, media_type: str) -> str:
-    """Pull a single age rating string out of TMDB's release_dates /
-    content_ratings payload.
-
-    Preference order: FR → US → first non-empty. Returns "" when no
-    certification is found.
-    """
-    candidates: list[tuple[str, str]] = []
+def pick_certification(d: dict, media_type: str, country: str) -> str:
+    """The age rating of ``country``, "" when TMDB has none: a rating means nothing abroad."""
     if media_type == "movie":
-        for entry in (d.get("release_dates", {}) or {}).get("results", []):
-            region = entry.get("iso_3166_1", "")
-            for rd in entry.get("release_dates", []) or []:
-                cert = (rd.get("certification") or "").strip()
-                if cert:
-                    candidates.append((region, cert))
-                    break
+        ratings = [
+            release.get("certification")
+            for entry in (d.get("release_dates") or {}).get("results", [])
+            if entry.get("iso_3166_1") == country
+            for release in entry.get("release_dates") or []
+        ]
     else:
-        for entry in (d.get("content_ratings", {}) or {}).get("results", []):
-            region = entry.get("iso_3166_1", "")
-            cert = (entry.get("rating") or "").strip()
-            if cert:
-                candidates.append((region, cert))
-    for preferred in ("FR", "US"):
-        for region, cert in candidates:
-            if region == preferred:
-                return cert
-    return candidates[0][1] if candidates else ""
+        ratings = [
+            entry.get("rating")
+            for entry in (d.get("content_ratings") or {}).get("results", [])
+            if entry.get("iso_3166_1") == country
+        ]
+    return next((rating.strip() for rating in ratings if rating and rating.strip()), "")
 
 
-def pick_watch_providers(d: dict) -> dict:
-    """Flatten TMDB /watch/providers into a compact FR-first dict.
+def pick_watch_providers(d: dict, country: str) -> dict:
+    """Flatten TMDB /watch/providers into what is offered in ``country``, {} for nothing.
 
     Returns ``{"flatrate": [...], "rent": [...], "buy": [...], "link": str}``
-    where each list contains ``{name, logo}`` entries. Non-FR regions are
-    used as a fallback when no FR data is available.
+    where each list contains ``{name, logo}`` entries.
     """
-    data = (d.get("watch/providers", {}) or {}).get("results", {})
-    if not data:
-        return {}
-    region = data.get("FR") or next(iter(data.values()), {})
+    region = ((d.get("watch/providers") or {}).get("results") or {}).get(country)
     if not region:
         return {}
     def _fmt(items):

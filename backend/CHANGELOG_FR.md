@@ -15,6 +15,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
 - Connexion — tout le monde se reconnecte une fois après cette mise à jour.
 - Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
+- Portail — pays à choisir dans ses paramètres, sauf si sa langue est le français (France d'office).
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
@@ -154,6 +155,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.
 - Portail — Crédits : le point suit directement le lien.
+- Portail — âge conseillé, « où regarder » et plateformes du pays choisi, plus ceux de la France ou d'un autre.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
 - Utilisateurs — historique XP : rangé par date, retraits en « -20 XP », l'XP vraiment retirée, aucune ligne si l'XP ne bouge pas.
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.

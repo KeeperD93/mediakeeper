@@ -109,10 +109,11 @@
         @request="handleRequest"
       />
 
-      <!-- 10. Platforms (international + FR merged) -->
+      <!-- 10. Platforms of the country of the instance -->
       <CategoryCards
+        v-if="shownPlatforms.length || !answered.platforms"
         :title="$t('portal.sections.platforms')"
-        :items="allPlatforms"
+        :items="shownPlatforms"
         @select="goPlatform"
       />
 
@@ -173,7 +174,7 @@ import CategoryCards from '@/components/portal/CategoryCards.vue'
 import PortalHomeRow from '@/components/portal/PortalHomeRow.vue'
 import PortalRowSkeleton from '@/components/portal/PortalRowSkeleton.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
-import { buildGenres, buildPlatforms, PROVIDER_ID_TO_SLUG } from '@/constants/portal-home'
+import { buildGenres, PLATFORMS } from '@/constants/portal-home'
 import { MEDIA_TYPE, isTv } from '@/constants/media'
 import { USER_ROLE } from '@/constants/auth'
 
@@ -201,6 +202,7 @@ const {
   family,
   animation,
   becauseYouWatched,
+  platforms,
   answered,
   heroItems,
   heroExpected,
@@ -223,7 +225,7 @@ const becauseYouWatchedItems = computed(() =>
 )
 
 const genres = computed(() => buildGenres(t))
-const allPlatforms = computed(() => buildPlatforms())
+const shownPlatforms = computed(() => PLATFORMS.filter(({ key }) => platforms.value.includes(key)))
 
 function showDetail(item) {
   const type = item.media_type || MEDIA_TYPE.MOVIE
@@ -239,8 +241,7 @@ function goGenre(g) {
 }
 
 function goPlatform(plat) {
-  const slug = PROVIDER_ID_TO_SLUG[plat.providerId] || plat.key || 'netflix'
-  router.push({ name: 'portal-provider', params: { slug } })
+  router.push({ name: 'portal-provider', params: { slug: plat.key } })
 }
 
 function onRequestDone(payload) {

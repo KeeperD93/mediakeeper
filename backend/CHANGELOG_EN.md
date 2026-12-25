@@ -15,6 +15,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — an administrator enters with their MediaKeeper password.
 - Sign-in — everyone signs in once more after this update.
 - Sign-in — `JWT_EXPIRE_MINUTES` now only sets the unticked box: put 60 back if you had raised it.
+- Portal — country to pick in its settings, unless its language is French (France by default).
 
 ### Added
 - News — pin a news item, flagged in the list.
@@ -154,6 +155,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
 - Portal — Credits: the full stop follows the link directly.
+- Portal — age rating, "where to watch" and platforms of the country picked, no longer those of France or another.
 - Report form — description counter shows its real limit (1,500), sending stops before any cut.
 - Users — XP history: in date order, removals shown as "-20 XP", the XP actually taken, no line when XP stays the same.
 - Bonus events — XP rounded to the nearest, halves up.

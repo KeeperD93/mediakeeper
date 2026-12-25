@@ -185,6 +185,7 @@ async def get_upcoming(
 async def get_by_provider(
     db: AsyncSession,
     provider_id: int,
+    country: str,
     media_type: str = "movie",
     page: int = 1,
     *,
@@ -192,11 +193,11 @@ async def get_by_provider(
     include_adult: bool = False,
     hide_genreless: bool = True,
 ) -> list[dict]:
-    """Discover by watch provider (Netflix=8, Prime=9, Disney+=337, HBO=384, Hulu=15, Apple=350)."""
+    """Discover by watch provider, as offered in ``country``."""
     return await _fetch_page(f"/discover/{media_type}", page, {
         "sort_by": "popularity.desc",
         "with_watch_providers": str(provider_id),
-        "watch_region": "FR",
+        "watch_region": country,
     }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
 
 

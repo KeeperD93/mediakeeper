@@ -34,6 +34,7 @@ async def get_full_details(
     same canonical helper the rest of the per-viewer i18n path uses.
     """
     api_key = await _get_tmdb_key(db)
+    country = await get_instance_country(db)
     await release_connection(db)
     lang = tmdb_language(language)
     try:
@@ -160,13 +161,13 @@ async def get_full_details(
             "tagline": d.get("tagline", ""),
             "keywords": keywords,
             "reviews": reviews,
-            "watch_providers": pick_watch_providers(d),
+            "watch_providers": pick_watch_providers(d, country),
             "studios": studios,
             "country_codes": country_codes,
             "original_language": d.get("original_language", ""),
             "homepage": d.get("homepage", ""),
             "imdb_id": external.get("imdb_id", ""),
-            "certification": pick_certification(d, media_type),
+            "certification": pick_certification(d, media_type, country),
         }
 
         collection = d.get("belongs_to_collection")
@@ -184,7 +185,7 @@ async def get_full_details(
             result["revenue"] = d.get("revenue", 0)
             result["release_date"] = d.get("release_date", "")
             result["status"] = d.get("status", "")
-            day = release_day(d, await get_instance_country(db))
+            day = release_day(d, country)
             result["release_day"] = day.isoformat() if day else None
             result["to_come"] = is_to_come(d, day, await instance_today(db))
         else:

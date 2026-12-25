@@ -5,7 +5,7 @@ import { useRequestStatus } from './useRequestStatus'
 
 /**
  * Generic infinite scroll loader for the paginated /discover/category
- * and /discover/browse-provider endpoints.
+ * and /discover/browse-platform endpoints.
  *
  * Usage:
  *   const { items, loading, hasMore, sort, setSort, loadMore, observe } =
