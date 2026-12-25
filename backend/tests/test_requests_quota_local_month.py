@@ -2,6 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.request import RequestQuota
 from services.instance_time import INSTANCE_TIMEZONE_KEY
@@ -111,3 +112,21 @@ async def test_a_month_begun_nowhere_yet_blocks_nobody(db_session, alice, clock)
 
     clock(_utc(2027, 1, 15))
     assert await _seen(db_session, alice) == ("2027-01", 0)
+
+
+async def test_a_request_sent_while_the_quota_is_read_stays_counted(db_session, alice, clock, monkeypatch):
+    """Both see the month over: the page must not set back to zero what the request just counted."""
+    await _quota(db_session, alice, "2026-12", used=5)
+    clock(_utc(2027, 1, 15))
+    zone_of, sent = requests_quota.get_instance_zone, []
+
+    async def sent_meanwhile(db):
+        if not sent:
+            sent.append(True)
+            async with AsyncSession(db.bind, expire_on_commit=False) as other:
+                assert (await _asks(other, alice, 1))["quota"] == {"used": 1, "max": 5}
+        return await zone_of(db)
+
+    monkeypatch.setattr(requests_quota, "get_instance_zone", sent_meanwhile)
+
+    assert await _seen(db_session, alice) == ("2027-01", 1)

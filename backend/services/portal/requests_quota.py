@@ -30,8 +30,8 @@ async def current_month(db: AsyncSession) -> str:
     return _month_at(datetime.now(UTC), await get_instance_zone(db))
 
 
-async def begin_month(db: AsyncSession, quota: RequestQuota) -> bool:
-    """Set ``quota`` back to zero when a new month has begun, and say whether it did.
+async def _month_to_begin(db: AsyncSession, quota: RequestQuota) -> str | None:
+    """The month ``quota`` has yet to begin, None while the one it counts in lasts.
 
     A month already begun stays spent when the clock steps back before it: the zone was
     moved, or the former version began it at midnight UTC. One that has begun nowhere
@@ -39,10 +39,13 @@ async def begin_month(db: AsyncSession, quota: RequestQuota) -> bool:
     """
     now = datetime.now(UTC)
     month = _month_at(now, await get_instance_zone(db))
-    if month <= quota.month <= _month_at(now, _FIRST_CLOCK):
-        return False
-    quota.month, quota.used = month, 0
-    return True
+    return None if month <= quota.month <= _month_at(now, _FIRST_CLOCK) else month
+
+
+async def begin_month(db: AsyncSession, quota: RequestQuota) -> None:
+    """Set ``quota``, whose row the caller holds, back to zero when a new month has begun."""
+    if month := await _month_to_begin(db, quota):
+        quota.month, quota.used = month, 0
 
 
 async def _load_quota(
@@ -62,6 +65,8 @@ async def _load_quota(
         bind = db.get_bind()
         if bind is not None and bind.dialect.name != "sqlite":
             stmt = stmt.with_for_update()
+        # The session may hold the row from before the lock: read what it says now.
+        stmt = stmt.execution_options(populate_existing=True)
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
 
@@ -124,7 +129,10 @@ async def get_user_quota(db: AsyncSession, user_id: int) -> dict:
     the snapshot, so the frontend never sees last month's leftover.
     """
     quota = await get_or_create_quota(db, user_id)
-    if await begin_month(db, quota):
+    if await _month_to_begin(db, quota):
+        # A request sent meanwhile may have begun the month, and counted in it.
+        quota = await get_or_create_quota(db, user_id, commit=False, lock_row=True)
+        await begin_month(db, quota)
         await db.commit()
     return {
         "used": quota.used,

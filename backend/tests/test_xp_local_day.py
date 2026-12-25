@@ -11,7 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
-from services.portal.xp import DAILY_REQUEST_XP_CAP, _grants, grant_daily_login_xp, grant_xp
+from services.portal.xp import (
+    DAILY_REQUEST_XP_CAP,
+    _grants,
+    grant_daily_login_xp,
+    grant_xp,
+)
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user
 
