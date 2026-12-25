@@ -41,6 +41,30 @@ async def test_the_other_copy_is_neither_shown_nor_touched(authed_client, bench,
     bench.assert_only(TRACKS)
 
 
+@pytest.mark.parametrize(("said", "answer"), [
+    (900_000_000, {"error": "file_changed"}),  # another film is mounted here at the path of that one
+    (None, None), (0, None),  # nothing to compare with: the path alone tells
+])
+async def test_at_the_same_path_a_track_leaves_only_a_file_of_that_size(bench, said, answer):
+    bench.source.update(Path=str(bench.movie), Size=said)
+
+    result = await bench.remove(1)
+
+    if answer:
+        assert result == answer
+        bench.assert_only(TRACKS)
+    else:
+        assert result["success"] is True
+
+
+async def test_at_the_same_path_a_second_track_leaves_before_the_media_server_reads_the_film_again(bench):
+    bench.source["Path"] = str(bench.movie)
+    assert (await bench.remove(1))["success"] is True
+
+    again = shown(1, tracks=read_tracks(bench.movie))
+    assert (await bench.remove(streams=again, size=bench.movie.stat().st_size))["success"] is True
+
+
 async def test_a_film_that_lost_a_track_is_found_before_the_media_server_reads_it_again(authed_client, bench):
     assert (await bench.remove(1))["success"] is True
     assert bench.source["Size"] == bench.size != bench.movie.stat().st_size

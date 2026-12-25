@@ -1,4 +1,5 @@
 """The file a media server path stands for, when both name their folders differently."""
+import os
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,6 @@ import pytest
 from services.emby.paths import path_names
 from services.opensubtitles.paths import _resolve_local_path
 from tests._media_helpers import link_folder, needs_symlinks
-
 
 SIZE = 7
 
@@ -145,6 +145,20 @@ async def test_a_file_played_as_a_link_is_given_as_itself(tmp_path, monkeypatch)
     resolved = await _resolve_local_path(None, "/data/films/Test Movie/movie.mkv", roots=roots, size=SIZE)
 
     assert Path(resolved) == link
+
+
+@pytest.mark.parametrize("roots", [("films", "movies"), ("movies", "films")])
+async def test_two_hard_links_are_one_file(tmp_path, roots):
+    """As the torrent client and the library often share a file: neither is a copy of the other."""
+    _library(tmp_path, "films/Test Movie/movie.mkv")
+    (tmp_path / "movies" / "Test Movie").mkdir(parents=True)
+    os.link(tmp_path / "films/Test Movie/movie.mkv", tmp_path / "movies/Test Movie/movie.mkv")
+
+    resolved = await _resolve_local_path(
+        None, "/data/movies/Test Movie/movie.mkv", roots=[tmp_path / root for root in roots], size=SIZE,
+    )
+
+    assert Path(resolved).relative_to(tmp_path).parts[0] in roots
 
 
 async def test_a_copy_that_bears_the_name_of_the_library_is_a_doubt(tmp_path):

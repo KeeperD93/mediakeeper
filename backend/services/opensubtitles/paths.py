@@ -23,6 +23,11 @@ def note_rewritten(emby_path: str, said: int, size: int) -> None:
     _rewritten[emby_path.strip(), said] = size
 
 
+def sizes_for(emby_path: str, said: int) -> set[int]:
+    """The sizes the file may have here when the media server says ``said``, none when it says nothing."""
+    return {said, _rewritten.get((emby_path.strip(), said), said)} if said else set()
+
+
 async def _get_local_path_roots(db: AsyncSession | None) -> list[Path]:
     roots: list[Path] = []
     seen: set[str] = set()
@@ -161,13 +166,16 @@ def _find_locally(raw_path: str, roots: list[Path], size: int) -> str:
 
     closest = [path for path, shared in found.items() if shared == max(found.values())]
     if closest:
-        sizes = {size, _rewritten.get((raw_path, size))} if size else set()
+        sizes = sizes_for(raw_path, size)
         alike, closest = closest, [path for path in closest if path.stat().st_size in sizes]
         if not closest:
             logger.warning("[opensubtitles] Not the size of %s (%s), none taken: %s", raw_path, size, alike)
             return ""
         # The library can bear another name here, and a copy of it the one Emby gives: the closest is then the copy.
         closest = [path for path, shared in found.items() if path in closest or shared > 1 and path.stat().st_size in sizes]
+        # Two hard links are one file: it is given under the name nearest to Emby's.
+        if len({(path.stat().st_dev, path.stat().st_ino) for path in closest}) == 1:
+            closest = [max(closest, key=found.__getitem__)]
     if len(closest) == 1:
         return str(places[closest[0]])
     if closest:

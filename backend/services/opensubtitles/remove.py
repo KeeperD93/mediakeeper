@@ -18,7 +18,7 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 from ._constants import logger
 from ._remux import _safe_remux
-from .paths import _resolve_local_path, note_rewritten
+from .paths import _resolve_local_path, note_rewritten, sizes_for
 from .rollback_retention import DEFAULT_RETENTION_SECONDS
 from .streams import _extract_first_emby_item
 
@@ -96,6 +96,10 @@ async def remove_streams(
         return err
     # A big film keeps ffmpeg busy for minutes.
     await release_connection(db)
+    # At the same path too: what is mounted there can be another library than that of the media server.
+    if ctx["emby_size"] and file_size not in sizes_for(ctx["emby_path"], ctx["emby_size"]):
+        logger.warning("[opensubtitles] Not the size of %s (%s), nothing removed", ctx["emby_path"], ctx["emby_size"])
+        return {"error": "file_changed"}
 
     local_path = ctx["local_path"]
     logger.info(
