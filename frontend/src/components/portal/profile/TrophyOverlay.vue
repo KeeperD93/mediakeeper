@@ -147,6 +147,20 @@
                   {{ trophyDesc(ach) }}
                 </div>
                 <div v-else class="ta-row-desc">{{ $t('portal.profile.secretDescription') }}</div>
+                <ul
+                  v-if="ach.seasonal_years?.length"
+                  class="ta-row-years"
+                  :aria-label="$t('portal.profile.trophyYears')"
+                >
+                  <li
+                    v-for="year in ach.seasonal_years"
+                    :key="year"
+                    class="ta-year-badge"
+                    :class="`ta-year-badge--${ach.secret_theme}`"
+                  >
+                    {{ year }}
+                  </li>
+                </ul>
                 <div
                   v-if="ach.status !== TROPHY_STATUS.SECRET && ach.threshold"
                   class="ta-row-prog"
