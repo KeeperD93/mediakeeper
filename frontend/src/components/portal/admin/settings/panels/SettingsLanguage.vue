@@ -9,7 +9,11 @@
       :description="$t('portal.admin.settings.defaultLanguage.desc')"
       :control-id="langId"
     >
-      <select :id="langId" v-model="draft['default_language']" class="set-select">
+      <select
+        :id="langId"
+        v-model="draft['default_language']"
+        class="set-select mk-select-chevron mk-touch-mobile"
+      >
         <option value="">{{ $t('portal.admin.settings.defaultLanguage.auto') }}</option>
         <option v-for="loc in AVAILABLE_LOCALES" :key="loc.code" :value="loc.code">
           {{ loc.label }}
