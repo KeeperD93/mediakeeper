@@ -4,6 +4,8 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
+from constants.playback import TICKS_PER_SECOND
+from models.playback_stats import PlaybackSession
 from services.portal.named_series import Group, PlayedEpisode
 from services.title_evidence import plain
 from services.watchlist_scanner import TmdbSilent
@@ -109,3 +111,18 @@ def as_group(watched: Sequence[Watched]) -> Group:
         PlayedEpisode(n, (play.who, play.item_id if play.imported else None), play.item_id, play.title, play.place if all(play.place) else None)
         for n, play in enumerate(watched)
     ])
+
+
+def as_sessions(watched: Iterable[Watched], **fields) -> list[PlaybackSession]:
+    """As the history keeps them: those imported only say how long they were played."""
+    def session(play: Watched) -> PlaybackSession:
+        ended_at = play.started_at + timedelta(minutes=45)
+        key = f"{play.who}-{plain(play.name)}-{play.item_id}-{play.place}-{play.started_at:%m%d%H%M}"
+        return PlaybackSession(**{
+            "session_key": f"js_{key}" if play.imported else key, "user_id": f"emby-{play.who}", "user_name": play.who, "item_id": play.item_id,
+            "item_name": play.title, "item_type": "Episode", "series_name": play.name, "season_number": play.place[0], "episode_number": play.place[1],
+            "started_at": play.started_at, "last_seen_at": ended_at, "ended_at": ended_at, "completed_at": None if play.imported else ended_at,
+            "duration_ticks": 0 if play.imported else 45 * 60 * TICKS_PER_SECOND, "watched_seconds": 45 * 60, "exclusive_seconds": 45 * 60, "is_active": False,
+            **fields,
+        })
+    return [session(play) for play in watched]

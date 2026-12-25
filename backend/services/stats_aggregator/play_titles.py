@@ -35,6 +35,7 @@ from core.database import release_connection
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
+from services.portal.named_ids import is_named
 from services.settings import get_active_media_source
 from services.title_evidence import Clues, plain, same_runtime, same_title
 
@@ -54,7 +55,10 @@ _TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
 # Titles written between two commits, so nobody waits long for a row.
 _WRITTEN_AT_ONCE = 200
 
-_WITHOUT_SERIES = and_(PlaybackSession.item_type == _EPISODE, PlaybackSession.series_id.is_(None))
+# Nor one its name alone gave: what the media server says of an episode is worth more, once it is back.
+_WITHOUT_SERIES = and_(
+    PlaybackSession.item_type == _EPISODE, or_(PlaybackSession.series_id.is_(None), is_named(PlaybackSession.series_id)),
+)
 # A play of no time at all says nothing about its title: its length would only mislead.
 _WITHOUT_LENGTH = and_(
     PlaybackSession.runtime_ticks.is_(None),
@@ -213,7 +217,11 @@ async def _align_completions(db: AsyncSession) -> None:
     await db.execute(
         update(PlaybackCompletion)
         .where(
-            PlaybackCompletion.item_type == _EPISODE, PlaybackCompletion.series_id.is_(None), series_id.is_not(None),
+            PlaybackCompletion.item_type == _EPISODE, series_id.is_not(None),
+            or_(
+                PlaybackCompletion.series_id.is_(None),
+                and_(is_named(PlaybackCompletion.series_id), series_id != PlaybackCompletion.series_id),
+            ),
         )
         .values(series_id=series_id)
         .execution_options(synchronize_session=False)
