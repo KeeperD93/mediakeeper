@@ -115,7 +115,7 @@ This section intentionally has no date so it is not shown to users.
 - Watchlist — release dates are no longer shown a day early in America.
 - Watchlist — searching for a title answers in your language.
 - Dashboard — the activity feed names the titles, whatever the language of Emby.
-- Searches, exclusions and sorting — capitals and accents handled in every alphabet.
+- Searches, exclusions and sorting — a capital with an accent, in Greek or Cyrillic no longer gets in the way.
 - Users — filtering by a tag with an accent finds its members.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.

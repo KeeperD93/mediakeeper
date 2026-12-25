@@ -142,17 +142,19 @@ test.describe('Portal home while it loads', () => {
     // routes to its category page, and going back returns without reloading.
     await page.locator('.pt-carousel-title--link').first().click()
     await expect(page.locator('.pt-home-body')).toHaveCount(0)
+    // From here on no row gets an answer: those that show have waited for none.
+    await page.route(/\/api\/portal\/(catalog|library|top20|featured)/, () => {})
     await page.goBack()
     await expect(page.locator('.pt-home-body')).toBeVisible()
 
-    // At least as many rows as the reader left with, and right now: not one of
-    // them waits on the server a second time. It can be more — with every row
+    // At least as many rows as the reader left with: not one of them waits on
+    // the server a second time. It can be more — with every row
     // already in hand, each one within reach is built at once, where the first
     // visit built them as their answers came. Rows still below the fold keep
     // their frame, as on any visit: they are built when they come up.
-    expect(await page.locator('.pt-carousel:not(.pt-rowskel)').count()).toBeGreaterThanOrEqual(
-      rowsSeen,
-    )
+    await expect
+      .poll(() => page.locator('.pt-carousel:not(.pt-rowskel)').count())
+      .toBeGreaterThanOrEqual(rowsSeen)
   })
 
   test('gives the place back when both banner sources come back empty', async ({ page }) => {

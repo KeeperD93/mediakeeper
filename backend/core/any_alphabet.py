@@ -38,12 +38,18 @@ def _on_sqlite(element, compiler, **kw) -> str:
 
 @compiles(_Lowered, "postgresql")
 def _lowered(element, compiler, **kw) -> str:
-    return f"lower({compiler.process(element.clauses, **kw)} COLLATE {_COLLATION})"
+    # The sigma that ends a word is a letter of its own: "ΟΔΥΣ" would not be found in "ΟΔΥΣΣΕΙΑ".
+    return f"replace(lower({compiler.process(element.clauses, **kw)} COLLATE {_COLLATION}), 'ς', 'σ')"
 
 
 @compiles(_Alphabetical, "postgresql")
 def _alphabetical(element, compiler, **kw) -> str:
     return f"({compiler.process(element.clauses, **kw)} COLLATE {_COLLATION})"
+
+
+def lowered(text: str) -> str:
+    """``text`` as the database compares it."""
+    return text.lower().replace("ς", "σ")
 
 
 def _lower_for(text: str) -> Callable[..., ColumnElement[Any]]:

@@ -63,8 +63,8 @@ async def test_the_title_is_found_by_its_id(db_session, emby):
 
     assert await _feed(db_session) == [
         {"media": "Test Movie", "title": "Test Movie", "device": ""},
-        {"media": "Test Show S02E03", "title": "Test Show", "device": ""},
-        {"media": "Test Show S02E03", "title": "Test Show", "device": ""},
+        {"media": "Test Show S02E03 - Test Episode", "title": "Test Show", "device": ""},
+        {"media": "Test Show S02E03 - Test Episode", "title": "Test Show", "device": ""},
     ]
 
 
@@ -88,7 +88,9 @@ async def test_a_title_gone_since_keeps_the_name_it_was_played_under(db_session,
     emby.items = []
     emby.entries = [_entry("episode", at=NOW + timedelta(minutes=1)), _entry("film")]
 
-    assert await _feed(db_session) == [{"media": "Test Show S02E03", "title": "Test Show", "device": "Test TV"}, {}]
+    assert await _feed(db_session) == [
+        {"media": "Test Show S02E03 - Test Episode", "title": "Test Show", "device": "Test TV"}, {},
+    ]
 
 
 @pytest.mark.asyncio
