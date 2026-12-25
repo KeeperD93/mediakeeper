@@ -15,7 +15,7 @@ from services.portal import available as avail_svc
 from services.portal.achievements import safe_check_all_achievements_in_new_session
 from services.portal.available_localize import localize_emby_items
 from services.portal.surprise import get_surprise_pool
-from services.tmdb import get_media_detail
+from services.tmdb import get_media_detail, release_before_tmdb
 
 router = APIRouter(prefix="/library", tags=["portal-available"])
 
@@ -129,5 +129,6 @@ async def localized_meta(
     """Title + synopsis for one TMDB id, resolved to the viewer locale. The
     Surprise overlay calls this on reveal so the drawn pick shows in the
     viewer's language (the Emby pool serves them in the library's language)."""
+    await release_before_tmdb(db)
     detail = await get_media_detail(media_type, tmdb_id, db, locale)
     return {"title": detail.get("title") or "", "overview": detail.get("overview") or ""}

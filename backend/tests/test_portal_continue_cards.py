@@ -33,7 +33,7 @@ async def _cards(raw, series=()):
          patch(f"{MODULE}.get_emby_server_id", AsyncMock(return_value="SRV-1")), \
          patch("services.portal.available._get_config",
                AsyncMock(return_value=("http://emby.test", "k"))):
-        return await get_continue_watching(None, emby_user_id="EMBY-1")
+        return await get_continue_watching(AsyncMock(), emby_user_id="EMBY-1")
 
 
 def _movie(item_id="MOVIE-1", *, image_tags=None, backdrops=None, tmdb="12345",

@@ -15,13 +15,15 @@ import logging
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
-from services.settings import get_active_media_source
+from services.settings import get_active_media_source, get_emby_public_url, get_emby_server_id
 from services.portal._watch_threshold import WATCHED_THRESHOLD
 from services.portal.profile_stats_emby import (
     _bulk_fetch_emby_info,
     _find_series_emby_id,  # noqa: F401 — re-exported for profile_stats_next
+    resolve_emby_user_id,
 )
 from services.portal.profile_stats_recent_helpers import (
     _session_ratio,
@@ -49,7 +51,7 @@ async def fetch_recent_watches(
     (watched at >= 85%, else in_progress) for the UI tag."""
     recent_watches: list[dict] = []
     try:
-        result = await db.execute(
+        rows = (await db.execute(
             select(
                 PlaybackSession.item_name, PlaybackSession.item_id,
                 PlaybackSession.item_type, PlaybackSession.series_name,
@@ -59,17 +61,17 @@ async def fetch_recent_watches(
             .where(user_filter, *excl_filters)
             .order_by(desc(PlaybackSession.started_at))
             .limit(120)
-        )
+        )).all()
 
         emby_url = emby_key = public_url = server_id = ""
         source = await get_active_media_source(db)
         if source and source.get("source") in ("emby", "jellyfin"):
             emby_url = source.get("url", "").rstrip("/")
             emby_key = source.get("api_key", "")
-            from services.settings import (
-                get_emby_public_url, get_emby_server_id,
-            )
             public_url = get_emby_public_url(source)
+        emby_uid = await resolve_emby_user_id(db, user_filter) if emby_url else None
+        await release_connection(db)
+        if emby_url:
             server_id = await get_emby_server_id(source)
 
         # First pass — build raw candidates and collect unique series
@@ -77,7 +79,7 @@ async def fetch_recent_watches(
         seen_titles: set[str] = set()
         raw: list[dict] = []
         unique_series: list[str] = []
-        for r in result.all():
+        for r in rows:
             if r.item_type not in ("Movie", "Episode"):
                 continue
             is_episode = r.item_type == "Episode"
@@ -144,8 +146,6 @@ async def fetch_recent_watches(
         # is the authoritative "watched" signal: it covers both real
         # plays and Mark-as-played actions, and survives library re-
         # scans that change item ids in the playback table.
-        from services.portal.profile_stats_emby import resolve_emby_user_id
-        emby_uid = await resolve_emby_user_id(db, user_filter) if emby_url else None
         movie_ids_for_userdata = [
             c["emby_item_id"] for c in candidates
             if c["media_type"] == "movie" and c["emby_item_id"]
@@ -180,6 +180,7 @@ async def fetch_recent_watches(
         max_ratio_by_series = await _max_ratio_per_series(
             db, user_filter, excl_filters, series_names,
         )
+        await release_connection(db)
 
         # Resolve watch status for every unique TV series. With an
         # ``emby_uid`` available we can fire the Emby /Episodes calls
