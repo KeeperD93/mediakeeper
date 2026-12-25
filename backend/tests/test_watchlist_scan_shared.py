@@ -2,10 +2,11 @@
 import json
 
 import pytest
+from sqlalchemy import delete
 
 from constants.watchlist import SCAN_RESULTS_KEY
+from models.watchlist_scans import WatchlistScan
 from services.settings import set_watchlist_data
-from services.stats_aggregator.recreated._stores import _drop_watchlist_caches
 from services.watchlist_scanner import _state, get_scan_results
 
 
@@ -33,11 +34,12 @@ async def test_a_scan_the_worker_has_just_made_is_served(db_session):
     assert await get_scan_results(db_session) is await get_scan_results(db_session)
 
 
-async def test_a_scan_dropped_elsewhere_is_no_longer_served(db_session):
+async def test_a_scan_gone_from_the_database_is_no_longer_served(db_session):
+    """A backup made before the first one, restored by the other process."""
     await _scanned_elsewhere(db_session, 1)
     await get_scan_results(db_session)
 
-    await _drop_watchlist_caches(db_session)
+    await db_session.execute(delete(WatchlistScan))
     await db_session.commit()
 
     assert (await get_scan_results(db_session))["series"] == []

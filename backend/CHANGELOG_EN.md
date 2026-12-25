@@ -99,7 +99,7 @@ This section intentionally has no date so it is not shown to users.
 - Player sheet — the XP history can no longer show a negative total.
 - Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
-- Watchlist — the page shows the latest automatic scan, without waiting for a restart.
+- Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
