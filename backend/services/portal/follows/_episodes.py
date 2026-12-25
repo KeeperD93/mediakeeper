@@ -60,12 +60,15 @@ async def _never_listed(db: AsyncSession, tmdb_id: int) -> bool:
     return await db.scalar(select(func.max(LibraryCache.updated_at))) is None
 
 
-async def account_for(db: AsyncSession, tmdb_id: int) -> None:
-    """Take what the library holds of a series as known, the first time anybody follows it. The
-    caller commits."""
+async def first_look(db: AsyncSession, tmdb_id: int) -> dict[str, list[int]] | None:
+    """What to take as known of a series nobody was told about yet: all that is there."""
     held = (await episodes_held(db, [tmdb_id]))[tmdb_id]
-    known = packed(held) if held or not await _never_listed(db, tmdb_id) else None
+    return packed(held) if held or not await _never_listed(db, tmdb_id) else None
+
+
+async def account_for(db: AsyncSession, tmdb_id: int) -> None:
+    """Keep what is known of a series from now on, unless it is already. The caller commits."""
     await db.execute(
-        insert_into(db, FollowedSeries).values(tmdb_id=tmdb_id, known_episodes=known)
+        insert_into(db, FollowedSeries).values(tmdb_id=tmdb_id, known_episodes=await first_look(db, tmdb_id))
         .on_conflict_do_nothing(index_elements=["tmdb_id"])
     )

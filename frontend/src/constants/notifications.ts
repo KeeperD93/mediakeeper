@@ -22,6 +22,8 @@ export const NOTIF_TYPE = Object.freeze({
   LIST_CONTRIBUTOR_ADDED: 'list_contributor_added',
   LIST_ITEM_AVAILABLE: 'list_item_available',
   FAVORITE_GENRE_ADDED: 'favorite_genre_added',
+  FOLLOWED_SERIES: 'followed_series_episodes',
+  AWAITED_FILM: 'awaited_film',
   ACHIEVEMENT_UNLOCKED: 'achievement_unlocked',
   LEVEL_UP: 'level_up',
   XP_BOOST_STARTED: 'xp_boost_started',

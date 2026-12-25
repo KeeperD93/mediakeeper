@@ -372,4 +372,5 @@ async def test_the_scheduled_task_reports_what_it_told(monkeypatch):
         return 4
 
     monkeypatch.setattr(lib, "announce_library_arrivals", fake_sweep)
-    assert await _handler_library_notifications(None) == {"told": 4}
+    monkeypatch.setattr("services.portal.follows.announce_new_episodes", fake_sweep)
+    assert await _handler_library_notifications(None) == {"told": 4, "episodes": 4}

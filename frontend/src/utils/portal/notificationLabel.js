@@ -1,6 +1,7 @@
 import {
   AtSign,
   Bell,
+  CalendarCheck,
   CalendarClock,
   ClipboardCheck,
   Copy,
@@ -22,6 +23,7 @@ import {
   TicketCheck,
   TrendingUp,
   Trophy,
+  Tv,
   UserPen,
   UserX,
   Wrench,
@@ -44,6 +46,8 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
   if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
+  if (type === NOTIF_TYPE.FOLLOWED_SERIES) return Tv
+  if (type === NOTIF_TYPE.AWAITED_FILM) return CalendarCheck
   if (type === NOTIF_TYPE.NEW_DEVICE) return MonitorSmartphone
   if (type === NOTIF_TYPE.SIGN_IN_REFUSED) return ShieldAlert
   if (type === NOTIF_TYPE.PASSWORD_CHANGED) return KeyRound
@@ -127,6 +131,17 @@ export function labelForNotification(n, t) {
         { n: localizedNumber(p.count ?? 0) },
         p.count ?? 0,
       )
+    case NOTIF_TYPE.FOLLOWED_SERIES:
+      return t(
+        'portal.notifications.tpl.followedSeries',
+        { title: p.title || '', n: localizedNumber(p.count ?? 0) },
+        p.count ?? 0,
+      )
+    // The same reminder speaks twice: the day it comes out, then once it is here.
+    case NOTIF_TYPE.AWAITED_FILM:
+      return p.in_library
+        ? t('portal.notifications.tpl.awaitedFilmArrived', { title: p.title || '' })
+        : t('portal.notifications.tpl.awaitedFilmOut', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_CREATED:
       return t('portal.notifications.tpl.ticketCreated', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_ANSWERED:
