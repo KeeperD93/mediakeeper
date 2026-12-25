@@ -221,6 +221,7 @@ This section intentionally has no date so it is not shown to users.
 - Titles and synopses — in your language, even when Emby keeps them in another.
 - Title page — runtime written properly: "2h08" instead of "2h8".
 - Title page — always the right title, even when going back while another one loads.
+- Personal data — the export also works with a name written in Russian, Japanese or else.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

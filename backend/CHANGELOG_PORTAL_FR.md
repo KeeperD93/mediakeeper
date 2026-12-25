@@ -223,6 +223,7 @@ utilisateurs.
 - Titres et résumés — dans ta langue, même quand Emby les range dans une autre.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
+- Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

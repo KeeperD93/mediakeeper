@@ -1,18 +1,20 @@
 """Portal user-lists API."""
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.portal.deps import get_request_lang, require_permission
 from constants.notifications import NOTIF_LIST_CONTRIBUTOR_ADDED, NOTIF_LIST_COPIED
+from core.content_disposition import content_disposition
 from core.database import get_db
 from core.i18n import get_request_locale
-from models.user import User
 from models.portal.profile import UserProfile
-from api.portal.deps import get_request_lang, require_permission
+from models.user import User
 from services.portal import lists as svc
-from services.portal import lists_items as svc_items
 from services.portal import lists_admin as svc_admin
+from services.portal import lists_items as svc_items
 from services.portal import lists_query as svc_query
 from services.portal import notifications as notif_svc
 
@@ -267,7 +269,7 @@ async def export_list(
     return Response(
         content=result["content"],
         media_type=result["mime"],
-        headers={"Content-Disposition": svc_admin.content_disposition(
+        headers={"Content-Disposition": content_disposition(
             result["filename"], fallback_stem=f"list-{list_id}",
         )},
     )
