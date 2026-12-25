@@ -13,8 +13,8 @@ STREAMS = [{"Type": "Video"}]
 
 class Automatic:
     """``asked``: the titles looked for on OpenSubtitles, in order, and ``languages`` in which. ``finds``: what a
-    search answers. ``gives``: what a download answers. ``streams`` and ``paths``: by title, when it is not a
-    video alone, or matters. ``played``: no file is there, nor OpenSubtitles."""
+    search answers. ``gives``: what a download answers. ``streams``, ``paths`` and ``sizes``: by title, when it is
+    not a video alone, or matters. ``played``: no file is there, nor OpenSubtitles."""
 
     def __init__(self, db, monkeypatch, server: MediaServer, *, played: bool = True) -> None:
         self.db, self.server, self.at = db, server, START
@@ -22,6 +22,7 @@ class Automatic:
         self.languages: list[str] = []
         self.streams: dict[str, list[dict]] = {}
         self.paths: dict[str, str] = {}
+        self.sizes: dict[str, int | None] = {}
         self.finds = AsyncMock(return_value={"results": []})
         self.gives = AsyncMock(return_value={"success": True, "remaining": 9})
         self.answers = True
@@ -34,7 +35,7 @@ class Automatic:
         monkeypatch.setattr(subtitle_auto, "search_subtitles", self._search)
         monkeypatch.setattr(subtitle_auto, "download_subtitle", self.gives)
         monkeypatch.setattr(subtitle_auto, "compute_file_hash", lambda path: None)
-        monkeypatch.setattr(subtitle_auto, "_resolve_local_path", AsyncMock(side_effect=lambda db, path, roots: path))
+        monkeypatch.setattr(subtitle_auto, "_resolve_local_path", AsyncMock(side_effect=lambda db, path, **_: path))
 
     async def wanted(self, *languages: str) -> None:
         self.db.add(SubtitleProfile(name="Test", is_default=True, auto_download=True, languages=json.dumps(languages or ["fre"])))
@@ -54,6 +55,7 @@ class Automatic:
         return _FakeResponse(200, {"Items": [
             {**item, "MediaSources": [{
                 "Path": self.paths.get(item["Name"], f"/media/{item['Id']}.mkv"),
+                "Size": self.sizes.get(item["Name"]),
                 "MediaStreams": self.streams.get(item["Name"], STREAMS),
             }]}
             for item in items

@@ -52,7 +52,7 @@ async def batch_download(
 ) -> dict:
     """Telecharge le meilleur sous-titre for each item according to le profil.
 
-    items: [{emby_item_id, file_path, media_name, type, imdb_id, tmdb_id,
+    items: [{emby_item_id, file_path, file_size, media_name, type, imdb_id, tmdb_id,
              series_name, season, episode, series_imdb_id}, ...]
     profile: profil de sous-titres (languages, min_score, exclude_ai, etc.)
 
@@ -92,7 +92,7 @@ async def batch_download(
                     "reason": "no_file_path",
                 })
                 continue
-            video = await _resolve_local_path(db, item["file_path"], roots=roots)
+            video = await _resolve_local_path(db, item["file_path"], roots=roots, size=item.get("file_size") or 0)
             if not video:
                 _batch_state["failed"].append({
                     "item_id": item.get("emby_item_id", ""),

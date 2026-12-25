@@ -45,6 +45,19 @@ async def test_two_files_as_close_as_each_other_are_both_refused(tmp_path):
     assert await _resolve_local_path(None, "/films/Test Movie/movie.mkv", roots=roots) == ""
 
 
+@pytest.mark.parametrize(("size", "found"), [(3, "disk1"), (5, "disk2"), (4, None), (9, None), (0, None)])
+async def test_the_size_tells_apart_the_closest_files_and_no_other(tmp_path, size, found):
+    """``downloads`` holds what the library no longer does: a subtitle beside it would be lost."""
+    _library(tmp_path, "disk1/Test Movie/movie.mkv", "disk2/Test Movie/movie.mkv", "downloads/movie.mkv")
+    for folder, length in (("disk1/Test Movie", 3), ("disk2/Test Movie", 5), ("downloads", 9)):
+        (tmp_path / folder / "movie.mkv").write_bytes(b"0" * length)
+    roots = [tmp_path / name for name in ("disk1", "disk2", "downloads")]
+
+    resolved = await _resolve_local_path(None, "/films/Test Movie/movie.mkv", roots=roots, size=size)
+
+    assert (Path(resolved).relative_to(tmp_path).parts[0] if resolved else None) == found
+
+
 async def test_one_file_seen_from_two_roots_is_one_file(tmp_path):
     _library(tmp_path, "media/films/Test Movie/movie.mkv")
     roots = [tmp_path / "media", tmp_path / "media" / "films"]

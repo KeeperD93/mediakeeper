@@ -72,13 +72,18 @@ def _place(path: Path) -> Path:
 
 
 async def _resolve_local_path(
-    db: AsyncSession | None, emby_path: str, roots: list[Path] | None = None
+    db: AsyncSession | None, emby_path: str, roots: list[Path] | None = None, *, size: int | None = None,
 ) -> str:
     """Translate an Emby path to the local path accessible inside the container.
 
     Two libraries may hold the same folder and file names: the file that shares
     the longest end of path with Emby's is taken, and none when two share as much.
     A link is given as itself: resolve it before replacing what it leads to.
+
+    ``size``: for who writes beside the file, what the media server says of it, 0
+    when it says nothing. Names are not enough then: the library in HD bears those
+    of the one in 4K, which may not be mounted here. Found at another path than
+    Emby's, the file must be of that size.
 
     Returns an empty string when no candidate inside the configured media
     roots matches the Emby path. Callers must treat ``""`` as a refusal
@@ -90,10 +95,10 @@ async def _resolve_local_path(
         return ""
     if roots is None:
         roots = await _get_local_path_roots(db)
-    return await asyncio.to_thread(_find_locally, raw_path, roots)
+    return await asyncio.to_thread(_find_locally, raw_path, roots, size)
 
 
-def _find_locally(raw_path: str, roots: list[Path]) -> str:
+def _find_locally(raw_path: str, roots: list[Path], size: int | None) -> str:
     parts = path_names(raw_path)
     if ".." in parts:  # Would lead out of the media roots.
         logger.warning("[opensubtitles] Path refused: %r", raw_path)
@@ -145,6 +150,11 @@ def _find_locally(raw_path: str, roots: list[Path]) -> str:
                 found[candidate], places[candidate] = shared, _place(named)
 
     closest = [path for path, shared in found.items() if shared == max(found.values())]
+    if closest and size is not None:
+        alike, closest = closest, [path for path in closest if size and path.stat().st_size == size]
+        if not closest:
+            logger.warning("[opensubtitles] Not the size of %s (%s), none taken: %s", raw_path, size, alike)
+            return ""
     if len(closest) == 1:
         return str(places[closest[0]])
     if closest:

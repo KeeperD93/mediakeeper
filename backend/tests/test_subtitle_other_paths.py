@@ -4,7 +4,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from api.subtitles._schemas import BatchDownloadItem
 from services import subtitle_auto, subtitle_batch
+from services.opensubtitles import browse_library
 from services.opensubtitles import search as os_search
 from services.subtitle_history import get_history
 from tests._library_inventory_helpers import MediaServer, film
@@ -19,6 +21,7 @@ NAMED = {
     "from a share": "\\\\server\\films\\Test Movie (2020)\\Test Movie.mkv",
 }
 NOWHERE = "/data/library/films/Another Movie (2021)/Another Movie.mkv"
+SIZE = 200_000
 
 
 @pytest.fixture
@@ -26,7 +29,7 @@ def movie(monkeypatch, tmp_path) -> Path:
     media = tmp_path / "media"
     path = media / "films" / "Test Movie (2020)" / "Test Movie.mkv"
     path.parent.mkdir(parents=True)
-    path.write_bytes(b"0" * 200_000)
+    path.write_bytes(b"0" * SIZE)
     monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(media))
     monkeypatch.setenv("BACKUP_PATH", str(tmp_path / "backups"))
     return path
@@ -65,20 +68,19 @@ def opensubtitles(monkeypatch):
     return site
 
 
-async def _by_itself(db, monkeypatch, path: str) -> None:
+async def _by_itself(db, monkeypatch, path: str, size: int | None = SIZE) -> None:
     server = MediaServer(films=[film(1)])
     automatic = Automatic(db, monkeypatch, server, played=False)
     await automatic.settled()
     server.titles["films"].append(film(2))
-    automatic.paths["Test Movie 2"] = path
+    automatic.paths["Test Movie 2"], automatic.sizes["Test Movie 2"] = path, size
     await automatic.reads()
     await automatic.passes()
 
 
-async def _in_a_batch(db, path: str) -> dict:
-    return await subtitle_batch.batch_download(
-        db, [{"file_path": path, "media_name": "Test Movie", "type": "Movie"}], {"languages": ["fre"], "min_score": 1},
-    )
+async def _in_a_batch(db, path: str, size: int | None = SIZE) -> dict:
+    item = {"file_path": path, "file_size": size, "media_name": "Test Movie", "type": "Movie"}
+    return await subtitle_batch.batch_download(db, [item], {"languages": ["fre"], "min_score": 1})
 
 
 @pytest.mark.parametrize("way", ["by itself", "in a batch"])
@@ -114,6 +116,52 @@ async def test_a_file_not_found_here_costs_nothing_and_is_said(
     opensubtitles.search.assert_not_awaited()
     opensubtitles.requests.assert_not_awaited()
     assert [file.name for file in movie.parents[1].rglob("*") if file.is_file()] == [movie.name]
+
+
+@pytest.mark.parametrize("way", ["by itself", "in a batch"])
+@pytest.mark.parametrize("size", [900_000, 0, None])
+async def test_a_file_that_may_be_another_gets_no_subtitle(
+    db_session, monkeypatch, caplog, movie, opensubtitles, size, way,
+):
+    """The library in 4K is not mounted here, that in HD bears the same names. Of an unknown size, it is a doubt."""
+    if way == "by itself":
+        await _by_itself(db_session, monkeypatch, NAMED["otherwise"], size)
+        assert "same path" in caplog.text
+    else:
+        result = await _in_a_batch(db_session, NAMED["otherwise"], size)
+        assert [failure["error"] for failure in result["failed"]] == ["local_file_not_found"]
+
+    opensubtitles.search.assert_not_awaited()
+    opensubtitles.requests.assert_not_awaited()
+    assert [file.name for file in movie.parent.iterdir()] == [movie.name]
+
+
+@pytest.mark.parametrize("way", ["by itself", "in a batch"])
+@pytest.mark.parametrize("size", [900_000, None])
+async def test_at_the_same_path_it_is_that_file_whatever_its_size(
+    db_session, monkeypatch, movie, opensubtitles, size, way,
+):
+    """Replaced a moment ago, say, or read by the media server while it was being copied."""
+    if way == "by itself":
+        await _by_itself(db_session, monkeypatch, str(movie), size)
+    else:
+        await _in_a_batch(db_session, str(movie), size)
+
+    assert movie.with_name("Test Movie.fr.srt").exists()
+
+
+async def test_what_the_library_lists_tells_a_batch_which_file_it_is(db_session, monkeypatch, movie, opensubtitles):
+    listed = film(2, MediaSources=[{"Path": NAMED["from Windows"], "Size": SIZE}])
+    emby = AsyncMock()
+    emby.get.return_value = _FakeResponse(200, {"Items": [listed], "TotalRecordCount": 1})
+    monkeypatch.setattr("services.emby._get_emby_config", AsyncMock(return_value=("http://emby.test", "k")))
+    monkeypatch.setattr("services.opensubtitles.library.get_internal_client", lambda: emby)
+    [item] = (await browse_library(db_session, languages=["fre"]))["items"]
+
+    sent = BatchDownloadItem(file_path=item["file_path"], file_size=item["file_size"], media_name=item["name"], type=item["type"])
+    result = await subtitle_batch.batch_download(db_session, [sent.model_dump()], {"languages": ["fre"], "min_score": 1})
+
+    assert (len(result["completed"]), result["failed"]) == (1, [])
 
 
 async def test_a_search_by_hand_says_the_file_is_not_found(authed_client, monkeypatch, movie):

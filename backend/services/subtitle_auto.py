@@ -127,7 +127,7 @@ async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profil
                 break
         if not language:
             return {}
-        video = await _resolve_local_path(db, source.get("Path") or "", roots=roots)
+        video = await _resolve_local_path(db, source.get("Path") or "", roots=roots, size=source.get("Size") or 0)
         if not video:
             return {"error": LOCAL_FILE_NOT_FOUND}
 

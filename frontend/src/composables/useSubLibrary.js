@@ -199,6 +199,7 @@ export function useSubLibrary(emit) {
     selectedItems.value.push({
       emby_item_id: item.item_id,
       file_path: item.file_path,
+      file_size: item.file_size,
       media_name: item.series_name ? `${item.series_name} — ${item.name}` : item.name,
       type: item.type,
       imdb_id: item.imdb_id || '',
