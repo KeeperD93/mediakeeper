@@ -51,6 +51,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
+- Planificateur — « Scan de la watchlist » : sans lui, les trophées de saison ou de série entière ne se gagnent plus.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
