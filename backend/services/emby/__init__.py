@@ -12,6 +12,7 @@ from .config import (
     _get_emby_config,
     invalidate_emby_config_cache,
 )
+from .folders import get_library_folders
 from .images import proxy_image, proxy_user_image
 from .library import (
     fetch_item_by_id,
@@ -31,6 +32,7 @@ __all__ = [
     "get_alerts",
     "get_duplicates",
     "get_latest_items",
+    "get_library_folders",
     "get_raw_sessions",
     "get_sessions",
     "get_streams_count",

@@ -197,6 +197,7 @@ def _reset_duplicates(monkeypatch):
     a lock stays bound to the first event loop that waited on it."""
     from services import duplicates
     monkeypatch.setattr(duplicates, "_cache", {"items": None, "at": 0.0})
+    monkeypatch.setattr(duplicates, "_elsewhere", None)
     monkeypatch.setattr(duplicates, "_deletion_lock", asyncio.Lock())
 
 

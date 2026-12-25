@@ -939,13 +939,14 @@
     "errors": {
       "failed": "Réessayez dans un instant.",
       "no_other_copy": "Aucune autre version n'existe sur le disque : relancez la détection.",
-      "copy_not_verified": "MediaKeeper n'a pas pu vérifier sur le disque qu'une autre version existe.",
+      "copy_not_verified": "MediaKeeper n'a pas pu vérifier sur le disque qu'une autre version existe. Si Emby voit vos médias sous un autre chemin, donnez-leur le même.",
       "copy_changed": "La version à garder n'a plus la taille affichée : relancez la détection une fois la bibliothèque analysée.",
       "copy_recent": "La version à garder vient d'être modifiée, elle est peut-être encore en cours de copie : réessayez dans quelques minutes.",
       "different_version": "Ce n'est pas une copie de la version à garder.",
       "item_busy": "Une autre opération est en cours sur ce fichier ou sur la version à garder : réessayez dans un instant.",
       "kept_elsewhere": "Ce fichier est gardé pour un autre titre.",
       "not_found": "Plus présent sur le disque : relancez la détection.",
+      "file_uncertain": "Emby voit ce fichier sous un autre chemin, et MediaKeeper n'est pas certain de trouver le bon : montez vos médias au même chemin que dans Emby.",
       "path_not_allowed": "Introuvable dans les dossiers de médias de MediaKeeper : montez-les au même chemin que dans Emby.",
       "delete_failed": "Vérifiez les droits d'accès."
     }

@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants import duplicate_errors as errs
 from constants.video_files import VIDEO_SUFFIXES
 from services.duplicate_versions import sort_versions, why_not_copies
-from services.emby import get_duplicates
+from services.emby import get_duplicates, get_library_folders
+from services.local_files import SEARCH_S, FileUncertain, LocalFiles, named_otherwise
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
 from services.media_manager._paths import _entry_within_media_roots
@@ -26,6 +27,8 @@ _cache: dict = {"items": None, "at": 0.0}
 # Counts the deletions: a list asked before one must not be kept after it.
 _deletions = 0
 _deletion_lock = asyncio.Lock()
+# Set while the media server names the media folders otherwise than this container.
+_elsewhere: LocalFiles | None = None
 
 # A volume that no longer answers blocks the thread reading it for good: these
 # have their own, so that the rest of the server keeps its threads.
@@ -50,26 +53,39 @@ class _Copy(NamedTuple):
     gone: bool = False
 
 
-async def _on_disk[T](read: Callable[..., T], *args) -> T:
+async def _on_disk[T](read: Callable[..., T], *args, longer_s: int = 0) -> T:
     """Read the disk without ever waiting long for it: raises ``TimeoutError``."""
     reading = asyncio.get_running_loop().run_in_executor(_disk_threads, read, *args)
-    return await asyncio.wait_for(reading, DISK_TIMEOUT_S)
+    return await asyncio.wait_for(reading, DISK_TIMEOUT_S + longer_s)
 
 
 async def list_duplicates(db: AsyncSession, force: bool = False) -> list:
     """The titles with several copies, as the media server last named them."""
     if not force and _cache["items"] is not None and time.monotonic() - _cache["at"] < LIST_TTL_S:
         return _cache["items"]
+    global _elsewhere
     deletions = _deletions
     named = await get_duplicates(db)
     try:
         items = await _on_disk(_with_real_copies, named)
+        _elsewhere = await _files_elsewhere(db, named)
     except TimeoutError:
         logger.warning("[DUPLICATES] The disk does not answer, list given without looking at the files")
         items = _with_real_copies(named, look_up=lambda _path: _Copy(None))
+        _elsewhere = None
     if deletions == _deletions:
         _cache.update(items=items, at=time.monotonic())
     return items
+
+
+async def _files_elsewhere(db: AsyncSession, named: list) -> LocalFiles | None:
+    sizes = {source["path"]: source["size_bytes"] for item in named for source in item["sources"]}
+    if not sizes or not await _on_disk(named_otherwise, sizes):
+        return None
+    libraries = await get_library_folders(db)
+    if not await _on_disk(named_otherwise, libraries):
+        return None
+    return LocalFiles(sizes, libraries, _elsewhere.deleted if _elsewhere else ())
 
 
 def _forget_list() -> None:
@@ -95,11 +111,19 @@ async def delete_copy(target: dict, kept: list[dict], despite_difference: bool =
         logger.warning("[DUPLICATES] Not deleted (%s): %r", result["error"], target["path"])
     else:
         logger.info("[DUPLICATES] Deleted: %r", target["path"])
+        if _elsewhere:
+            _elsewhere.deleted.add(target["path"])
     return result
 
 
 async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool) -> dict:
     """Check then delete, while no move, rename or track removal works on any of these files."""
+    if _elsewhere:
+        try:
+            target, kept = await _on_disk(_elsewhere.as_here, target, kept, longer_s=SEARCH_S)
+        except FileUncertain as exc:
+            logger.warning("[DUPLICATES] Not certain which file is %r: %s", target["path"], exc)
+            return {"error": errs.FILE_UNCERTAIN}
     copy, versions = await _on_disk(_places, target, kept)
     if copy is None:
         return {"error": errs.PATH_NOT_ALLOWED}
