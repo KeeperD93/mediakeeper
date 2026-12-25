@@ -71,6 +71,35 @@ describe('TrophyUnlockWindow.vue', () => {
     expect(logic.open).toHaveBeenCalledOnce()
   })
 
+  it.each(['.tw-open', '.tw-close'])(
+    'hands the keyboard over to the page as %s takes the card away',
+    async button => {
+      const main = document.body.appendChild(document.createElement('main'))
+      Object.assign(main, { id: 'main-content', tabIndex: -1 })
+      const region = await show({ others: 2 })
+      region.get(button).element.focus()
+
+      await region.get(button).trigger('click')
+
+      expect(document.activeElement).toBe(main)
+      main.remove()
+    },
+  )
+
+  it('moves no focus when the tap gave its button none, as in Safari', async () => {
+    const field = document.body.appendChild(document.createElement('input'))
+    const main = document.body.appendChild(document.createElement('main'))
+    Object.assign(main, { id: 'main-content', tabIndex: -1 })
+    const region = await show({ others: 2 })
+    field.focus()
+
+    await region.get('.tw-close').trigger('click')
+
+    expect(document.activeElement).toBe(field)
+    field.remove()
+    main.remove()
+  })
+
   it('stays as long as the pointer or the keyboard is on it', async () => {
     const region = await show({ others: 2 })
     const card = region.get('.tw-card')

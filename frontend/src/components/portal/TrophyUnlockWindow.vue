@@ -13,7 +13,7 @@
         <span class="tw-confetti" aria-hidden="true">
           <span v-for="(bit, i) in CONFETTI" :key="i" class="tw-bit" :style="bit" />
         </span>
-        <button type="button" class="tw-open" @click="open">
+        <button type="button" class="tw-open" @click="leave(open)">
           <component :is="icon" :size="28" class="tw-icon" aria-hidden="true" />
           <span class="tw-text">
             <span class="tw-title">{{ $t('portal.trophyWindow.title') }}</span>
@@ -29,7 +29,12 @@
             </span>
           </span>
         </button>
-        <button type="button" class="tw-close" :aria-label="$t('common.close')" @click="close">
+        <button
+          type="button"
+          class="tw-close"
+          :aria-label="$t('common.close')"
+          @click="leave(close)"
+        >
           <X :size="18" aria-hidden="true" />
         </button>
       </div>
@@ -56,6 +61,16 @@ const CONFETTI = Array.from({ length: 20 }, (_, i) => ({
 
 const { card, held, open, close } = useTrophyWindow(toRef(props, 'ready'))
 const icon = computed(() => ICON_MAP[card.value?.trophy?.icon] || Trophy)
+
+// The button goes with the card: the keyboard goes on from the page, and comes back there once
+// the wall closes, instead of starting over from the top bar. Only if the button holds it: in
+// Safari a tap gives it no focus, and there is nothing to hand over.
+function leave(action) {
+  if (document.activeElement?.closest('.tw-card')) {
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  action()
+}
 
 // Right under the top bar and the strips below it, whose heights change with the page.
 const top = ref(0)

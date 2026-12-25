@@ -133,7 +133,9 @@ useFocusTrap({ active: open, containerRef: panelRef, onEscape: close })
 
 // Exposed so PortalNav's avatar menu can open the calendar on mobile —
 // the visible trigger is hidden there to free up space in the top bar.
-async function openFromMenu() {
+let menuTrigger = null
+async function openFromMenu(trigger) {
+  menuTrigger = trigger
   if (!open.value) await toggle()
 }
 defineExpose({ open: openFromMenu })
@@ -147,9 +149,11 @@ function openDetail(ev) {
 async function onDetailClose() {
   detailEventId.value = null
   fetchAll()
-  // The line that opened the event is gone: the keyboard goes back to the calendar.
+  // The line that opened the event is gone: the keyboard goes back to the calendar, or to
+  // the menu that opened it where the button, hidden, takes no focus.
   await nextTick()
   btnRef.value?.focus()
+  if (document.activeElement !== btnRef.value) menuTrigger?.focus()
 }
 
 // Every event whose room is still open or to come, the server telling which ones are over.
