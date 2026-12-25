@@ -32,8 +32,11 @@ _SILENCES_BEFORE_STOPPING = 5
 _BATCH = 25
 
 _Index = type[EmbyTmdbIndex | RemovedTitle]
-# Titles TMDB did not answer for the last time: asked last, or five of them would stop every scan.
-_unanswered: set[tuple[_Index, int]] = set()
+type _Asked = tuple[_Index, Row]
+# Titles TMDB did not answer for the last time, the one asked longest ago first.
+_unanswered: dict[tuple[_Index, int], None] = {}
+# How many of them, watched, are asked about again before the rest of the library. Fewer than what stops a scan.
+_SECOND_TURNS = _SILENCES_BEFORE_STOPPING - 1
 
 
 async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None:
@@ -66,6 +69,22 @@ async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
         # Then those whose language is missing: a trophy already reads it.
         .order_by(desc("watched"), model.original_language.is_not(None), model.id)
     )).all()
+
+
+def _in_turn(waiting: list[_Asked]) -> list[_Asked]:
+    """The watched titles first, then the library. Those TMDB said nothing of come last, or five of them would
+    stop every scan: but for a few that somebody watched, and each in its turn."""
+    last_asked = {title: rank for rank, title in enumerate(_unanswered)}
+    again = sorted(
+        (asked for asked in waiting if (asked[0], asked[1].id) in last_asked),
+        key=lambda asked: last_asked[asked[0], asked[1].id],
+    )
+    second = [asked for asked in again if asked[1].watched][:_SECOND_TURNS]
+    fresh = [asked for asked in waiting if (asked[0], asked[1].id) not in last_asked]
+    return [
+        *(asked for asked in fresh if asked[1].watched), *second,
+        *(asked for asked in fresh if not asked[1].watched), *(asked for asked in again if asked not in second),
+    ]
 
 
 async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> list[Row]:
@@ -104,21 +123,20 @@ async def enrich_index(db: AsyncSession, tmdb_key: str) -> dict[str, int]:
     """
     # A watched title can leave the library before its turn comes. Once its folder is renamed the
     # plays are of its new id, and nobody reads what is remembered of the old one: that comes last.
-    waiting = [(model, title) for model in (EmbyTmdbIndex, RemovedTitle) for title in await _waiting(db, model)]
-    waiting.sort(key=lambda asked: ((asked[0], asked[1].id) in _unanswered, not asked[1].watched))
+    waiting = _in_turn([(model, title) for model in (EmbyTmdbIndex, RemovedTitle) for title in await _waiting(db, model)])
     await release_connection(db)
 
     enriched, answers, silences = [], [], 0
     for model, title in waiting[:MAX_TMDB_FETCHES_PER_SYNC]:
         details = await _ask_tmdb(tmdb_key, title.tmdb_id, title.media_type)
+        _unanswered.pop((model, title.id), None)
         if details is None:
-            _unanswered.add((model, title.id))
+            _unanswered[model, title.id] = None
             silences += 1
             if silences == _SILENCES_BEFORE_STOPPING:
                 logger.warning("[EMBY_INDEX] TMDB enrichment stopped: %s titles in a row without an answer", silences)
                 break
             continue
-        _unanswered.discard((model, title.id))
         silences = 0
         answers.append((model, title, details))
         if len(answers) == _BATCH:
