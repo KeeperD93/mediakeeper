@@ -184,6 +184,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — resetting a display name no longer erases text being typed in the panel.
 - Users — deleting an account no longer fails when a trophy is announced at the same moment.
 - "Copy" buttons — they work over http too, or say that the copy failed.
+- Users — an access extended as it closes stays open.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Administrators — a username reset before this update has to be picked again.
