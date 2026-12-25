@@ -263,7 +263,7 @@ import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { STREAM_TYPE } from '@/constants/subtitles'
-import { useSubtitles } from '@/composables/useSubtitles'
+import { DOWNLOAD_FAILED_TEXT, useSubtitles } from '@/composables/useSubtitles'
 import SubBackupNotice from './SubBackupNotice.vue'
 import SubOsResultRow from './SubOsResultRow.vue'
 import SubDownloadModal from './SubDownloadModal.vue'
@@ -440,7 +440,8 @@ async function confirmDownload(dest) {
     if (d && d.success) {
       showToast(t('subtitles.downloaded'), TOAST_TYPE.OK)
       loadQuota()
-    } else if (d && d.error) showToast(translateError(d.error), TOAST_TYPE.ERR)
+    } else if (d && d.error)
+      showToast(translateError(d.error, DOWNLOAD_FAILED_TEXT), TOAST_TYPE.ERR)
   } catch {
     showToast(t('common.error'), TOAST_TYPE.ERR)
   }

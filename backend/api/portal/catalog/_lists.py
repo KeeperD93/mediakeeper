@@ -7,6 +7,7 @@ from core.database import get_db
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
+from services.instance_country import get_instance_country
 from services.portal import discover as disc_svc
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
 
@@ -135,7 +136,7 @@ async def by_provider(
     _, profile = up
     return {
         "items": await disc_svc.get_by_provider(
-            db, provider_id, media_type, page, language=locale,
+            db, provider_id, await get_instance_country(db), media_type, page, language=locale,
             include_adult=not bool(profile.hide_adult),
             hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
         ),

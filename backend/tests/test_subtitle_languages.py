@@ -1,16 +1,11 @@
 """One language bears several codes: the profile, the file and OpenSubtitles each have theirs."""
-import json
-from unittest.mock import AsyncMock
-
 import pytest
 
 from models.subtitle_history import SubtitleDownload
-from models.subtitle_profile import SubtitleProfile
-from services import subtitle_auto
 from services.opensubtitles import short_lang, suggest_subtitle_path
-from services.settings import set_setting
 from services.subtitle_history import get_history
-from tests._subtitle_fakes import _FakeResponse
+from tests._library_inventory_helpers import MediaServer, film
+from tests._subtitle_arrivals_bench import Automatic
 
 
 @pytest.mark.parametrize("codes, short", [
@@ -26,36 +21,22 @@ def test_a_subtitle_is_named_after_two_letters(language, name):
     assert suggest_subtitle_path("/media/Test Movie.mkv", language).endswith(name)
 
 
-@pytest.fixture
-def searches(monkeypatch):
-    """What the automatic download asks OpenSubtitles, for one film that has subtitles in ``present``."""
-    async def run(db, wanted: str, present: str) -> list[str]:
-        db.add(SubtitleProfile(name="Test", is_default=True, auto_download=True, languages=json.dumps([wanted])))
-        await db.commit()
-        await set_setting(db, "subtitle_auto.last_check", "2026-01-01T00:00:00+00:00")
-        film = {"Id": "12345", "Name": "Test Movie", "Type": "Movie", "MediaSources": [{
-            "Path": "/media/Test Movie.mkv", "MediaStreams": [{"Type": "Subtitle", "Codec": "subrip", "Language": present}],
-        }]}
-        client = AsyncMock()
-        client.get.return_value = _FakeResponse(200, {"Items": [film]})
-        search = AsyncMock(return_value={"results": []})
-        monkeypatch.setattr("services.emby._get_emby_config", AsyncMock(return_value=("http://emby.test", "k")))
-        monkeypatch.setattr("core.http_client.get_internal_client", lambda: client)
-        monkeypatch.setattr(subtitle_auto, "search_subtitles", search)
-        monkeypatch.setattr(subtitle_auto, "compute_file_hash", lambda path: "")
-        monkeypatch.setattr("asyncio.sleep", AsyncMock())
-        await subtitle_auto.check_and_download_new(db)
-        return [call.kwargs["languages"] for call in search.await_args_list]
-    return run
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("wanted, present, asked", [
     ("fre", "fra", []), ("nld", "dut", []), ("nld", "nld", []), ("ces", "cze", []), ("ron", "rum", []), ("ell", "gre", []),
     ("nld", "eng", ["nl"]), ("ell", "eng", ["el"]),
 ])
-async def test_a_subtitle_the_file_has_is_not_looked_for(db_session, searches, wanted, present, asked):
-    assert await searches(db_session, wanted, present) == asked
+async def test_a_subtitle_the_file_has_is_not_looked_for(db_session, monkeypatch, wanted, present, asked):
+    server = MediaServer(films=[film(1)])
+    automatic = Automatic(db_session, monkeypatch, server)
+    await automatic.settled(wanted)
+    server.titles["films"].append(film(2))
+    automatic.streams["Test Movie 2"] = [{"Type": "Subtitle", "Codec": "subrip", "Language": present}]
+    await automatic.reads()
+
+    await automatic.passes()
+
+    assert automatic.languages == asked
 
 
 @pytest.mark.asyncio

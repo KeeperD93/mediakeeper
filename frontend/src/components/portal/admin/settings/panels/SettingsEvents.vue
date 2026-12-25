@@ -9,7 +9,11 @@
       :description="$t('portal.admin.settings.eventCapacityMin.desc')"
       :control-id="minId"
     >
-      <select :id="minId" v-model.number="draft['events.max_participants_min']" class="set-select">
+      <select
+        :id="minId"
+        v-model.number="draft['events.max_participants_min']"
+        class="set-select mk-select-chevron mk-touch-mobile"
+      >
         <option v-for="v in CAPACITY_OPTIONS" :key="`min-${v}`" :value="v">{{ v }}</option>
       </select>
     </SettingRow>
@@ -19,7 +23,11 @@
       :description="$t('portal.admin.settings.eventCapacityMax.desc')"
       :control-id="maxId"
     >
-      <select :id="maxId" v-model.number="draft['events.max_participants_max']" class="set-select">
+      <select
+        :id="maxId"
+        v-model.number="draft['events.max_participants_max']"
+        class="set-select mk-select-chevron mk-touch-mobile"
+      >
         <option v-for="v in CAPACITY_OPTIONS" :key="`max-${v}`" :value="v">{{ v }}</option>
       </select>
     </SettingRow>

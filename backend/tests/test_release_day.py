@@ -4,12 +4,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from services.portal import release_day as days
-from services.portal.release_day import (
-    instance_region,
-    instance_today,
-    is_to_come,
-    release_day,
-)
+from services.portal.release_day import instance_today, is_to_come, release_day
 from services.settings import set_setting
 
 TODAY = date(2027, 3, 10)
@@ -54,11 +49,10 @@ def test_a_film_is_to_come_until_its_day(day, status, to_come):
     assert is_to_come({"status": status}, day, TODAY) is to_come
 
 
-@pytest.mark.parametrize(("language", "region"), [("", "FR"), ("en", "US"), ("sv", "SE"), ("uk", "UK")])
-async def test_the_region_follows_the_language_of_the_portal(db_session, language, region):
-    await set_setting(db_session, "portal.default_language", language)
+def test_a_country_still_to_choose_goes_by_the_first_day_anywhere():
+    film = _film(("FR", 3, "2027-03-20"), ("US", 3, "2027-02-01"), release_date="2027-02-01")
 
-    assert await instance_region(db_session) == region
+    assert release_day(film, "") == date(2027, 2, 1)
 
 
 async def test_the_day_is_that_of_the_clock_of_the_instance(db_session, monkeypatch):

@@ -37,5 +37,5 @@
     "display_name_is_sign_in_name": false
   },
   "unread_news_count": 0,
-  "ui": { "show_requests_tab": false, "hero_trend_count": 10 }
+  "ui": { "show_requests_tab": false, "hero_trend_count": 10, "missing_setup": [] }
 }

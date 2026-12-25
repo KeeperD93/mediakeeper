@@ -107,6 +107,7 @@ async def browse_library(
                 "episode": raw.get("IndexNumber"),
                 "year": raw.get("ProductionYear"),
                 "file_path": file_path,
+                "file_size": (sources[0].get("Size") or 0) if sources else 0,
                 "tmdb_id": providers.get("Tmdb", ""),
                 "imdb_id": imdb_id,
                 "series_imdb_id": series_imdb_id,

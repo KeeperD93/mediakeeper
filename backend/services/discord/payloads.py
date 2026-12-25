@@ -2,7 +2,8 @@
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.tmdb import get_media_detail, tmdb_language, LANGUAGE
+from services.library_languages import named_in
+from services.tmdb import get_media_detail
 from services.tmdb_episode import get_episode_detail, get_season_detail
 
 from ._defaults import DEFAULT_COLORS, get_default_templates
@@ -46,9 +47,12 @@ async def _localized_media_text(
         "series": item.get("SeriesName", ""),
         "overview": item.get("Overview", ""),
     }
-    # Default language: Emby already serves the text, so keep it and skip the
-    # TMDB round-trip — same short-circuit as localize_emby_items.
-    if not tmdb_id or tmdb_language(lang) == LANGUAGE:
+    if not tmdb_id:
+        return out
+    # Emby already names it in that language: keep its text and skip the TMDB
+    # round-trip — same short-circuit as localize_emby_items.
+    emby_id = item.get("SeriesId") or item.get("Id")
+    if (await named_in(db, lang, [emby_id])).has(emby_id):
         return out
     try:
         tid = int(tmdb_id)

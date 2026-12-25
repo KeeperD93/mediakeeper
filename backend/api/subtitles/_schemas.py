@@ -110,6 +110,7 @@ class BatchDownloadItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     emby_item_id: str = ""
     file_path: str = ""
+    file_size: int = Field(default=0, ge=0)  # as the media server says, 0 when it does not
     media_name: str = ""
     type: str = ""
     imdb_id: str = ""

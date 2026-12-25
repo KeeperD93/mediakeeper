@@ -15,6 +15,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
 - Connexion — tout le monde se reconnecte une fois après cette mise à jour.
 - Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
+- Portail — pays à choisir dans ses paramètres, sauf si sa langue est le français (France d'office).
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
@@ -26,6 +27,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
 - Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
+- Pays de l'installation — choisi dans l'assistant, qui devine le vôtre, ou dans les paramètres du portail.
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
@@ -101,6 +103,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
 - Sous-titres — téléchargement automatique : un sous-titre néerlandais, tchèque, roumain ou grec déjà là n'est plus repris.
+- Sous-titres — téléchargés même si Emby voit les dossiers sous un autre chemin, à côté du bon fichier seulement.
+- Sous-titres — une piste n'est plus retirée d'une autre version du film rangée sous le même nom.
+- Sous-titres — téléchargement automatique : tout ce qui arrive est regardé une semaine, les plus récents d'abord.
+- Sous-titres — aucun téléchargement perdu quand le dossier refuse l'écriture ; chaque échec dit sa raison.
 - Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
 - Sous-titres — la grille d'une série de plus de 500 épisodes les montre tous.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
@@ -125,6 +131,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
+- Aide — un article de départ jamais modifié se met à jour tout seul à chaque version, même rouvert dans l'éditeur.
 - Aide — un article de départ supprimé définitivement ne revient plus au redémarrage.
 - Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
 - Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.
@@ -158,6 +165,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.
 - Portail — Crédits : le point suit directement le lien.
+- Portail — âge conseillé, « où regarder » et plateformes du pays choisi, plus ceux de la France ou d'un autre.
+- Portail — clé TMDB manquante ou pays à choisir : signalés dans la cloche et sur son accueil.
+- Portail et Discord — titres traduits d'après la langue réelle de chaque bibliothèque d'Emby.
+- Assistant d'installation — TMDB : sans cette clé, le portail reste vide, et c'est dit.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
 - Utilisateurs — historique XP : rangé par date, retraits en « -20 XP », l'XP vraiment retirée, aucune ligne si l'XP ne bouge pas.
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.

@@ -1,6 +1,8 @@
 """New episodes of a followed series are told once, in one line that says how many."""
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
+from unittest.mock import ANY
 
 import pytest
 from sqlalchemy import delete, event, func, select, update
@@ -40,7 +42,7 @@ from tests._follows_helpers import (
     library_read,
     told,
 )
-from tests._library_inventory_helpers import MediaServer, dealt_anew, episode, read
+from tests._library_inventory_helpers import MediaServer, dealt_anew, episode, film, read
 from tests._postgres_database import needs_postgres
 
 
@@ -211,7 +213,7 @@ async def test_what_a_request_already_said_is_not_said_again(db_session, make_us
     await _asked(db_session, alice, kind, seasons=seasons, at=READ_AT - timedelta(minutes=20), **more)
     await episodes_land(db_session, SHOW, 1, 1, 2, 3)
     await episodes_land(db_session, SHOW, 2, 1)
-    await set_setting(db_session, FOLLOWED_SERIES_READING_SETTING, (READ_AT - HOUR).isoformat())
+    await set_setting(db_session, FOLLOWED_SERIES_READING_SETTING, json.dumps({"series": (READ_AT - HOUR).isoformat()}))
 
     await announce_new_episodes(db_session)
 
@@ -222,7 +224,7 @@ async def test_what_a_request_already_said_is_not_said_again(db_session, make_us
 async def test_what_a_request_said_of_older_episodes_hides_nothing(db_session, alice):
     await _asked(db_session, alice, NOTIF_REQUEST_AVAILABLE, at=READ_AT - 2 * HOUR)
     await episodes_land(db_session, SHOW, 1, 11)
-    await set_setting(db_session, FOLLOWED_SERIES_READING_SETTING, (READ_AT - HOUR).isoformat())
+    await set_setting(db_session, FOLLOWED_SERIES_READING_SETTING, json.dumps({"series": (READ_AT - HOUR).isoformat()}))
 
     await announce_new_episodes(db_session)
 
@@ -383,6 +385,33 @@ async def test_what_the_media_server_holds_reaches_the_bell(db_session, make_use
     assert await announce_new_episodes(db_session) == 0
 
     assert await told(db_session, bob) == [_news(2)]
+
+
+@pytest.mark.parametrize("hours", [1, 3])
+async def test_a_library_that_does_not_answer_for_hours_makes_no_second_line(db_session, make_user, hours):
+    """Its season was announced through the request, before the films were read without it."""
+    bob = (await make_user("bob", role="viewer")).id
+    server = MediaServer(films=[film(1)], series=[], series4k=[])
+    due = await read(db_session, server)
+    await account_for(db_session, SHOW)
+    await follows(db_session, bob, since=due - timedelta(minutes=30))
+    due = await read(db_session, server, due)
+    await announce_new_episodes(db_session)
+    db_session.add(EmbyTmdbIndex(emby_item_id="s1", tmdb_id=SHOW, media_type="tv", title="Test Series s1"))
+    server.titles["series"] = [episode(number) for number in range(1, 11)]
+    await _asked(db_session, bob, NOTIF_REQUEST_AVAILABLE, at=due - timedelta(minutes=2))
+
+    server.refuses = lambda params: params.get("ParentId") == "series"
+    for _ in range(hours):
+        due = await read(db_session, server, due)
+        assert await announce_new_episodes(db_session) == 0
+    server.refuses = lambda params: False
+    server.titles["series4k"] = [episode(11)]
+    due = await read(db_session, server, due)
+
+    # The one that lands since in a library read every hour is news.
+    assert await announce_new_episodes(db_session) == 1
+    assert await told(db_session, bob) == [ANY, _news(1)]
 
 
 async def test_the_season_that_lands_in_an_empty_series_is_told(db_session, make_user):

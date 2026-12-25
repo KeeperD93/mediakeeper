@@ -3,9 +3,11 @@
  * Centralize shared state: config, quota, profiles, history, Emby libraries.
  */
 import { ref, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
 import { getLocale } from '@/i18n'
+
+/** Said of a download whose error nothing words. */
+export const DOWNLOAD_FAILED_TEXT = 'common.apiError.download_failed'
 
 // ── State singleton (survit au mount/unmount) ──────────────────────────────
 const configured = ref(false)
@@ -104,14 +106,10 @@ const quotaColor = computed(() => {
 
 export function useSubtitles() {
   const { apiGet, apiPost, apiPut, apiDelete } = useApi()
-  const { t } = useI18n()
 
-  /** Translated un code d'error backend via i18n with fallback au code brut */
-  function translateError(code) {
-    if (!code) return t('common.error')
-    const key = `common.apiError.${code}`
-    const translated = t(key)
-    return translated === key ? code : translated
+  /** What to say of an error code: the text of ``fallback`` when nothing words it, never the code itself. */
+  function translateError(code, fallback = 'common.error') {
+    return resolveApiError(code, fallback)
   }
 
   // --- Config & Status ---

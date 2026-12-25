@@ -91,6 +91,7 @@
                 <ObLocaleStep
                   v-else-if="currentStepId === STEP.LOCALE"
                   key="locale"
+                  v-model:country="country"
                   v-model:zone-key="zoneKey"
                   :zone-rows="zoneRows"
                   :zone-row="zoneRow"
@@ -181,6 +182,7 @@
                   v-else-if="currentStepId === STEP.DONE"
                   key="done"
                   :zone-saved="zoneSaved"
+                  :country-saved="countrySaved"
                   :emby="emby"
                   :tmdb="tmdb"
                   :open-subs="openSubs"
@@ -253,6 +255,8 @@ const {
   zoneKey,
   zoneRow,
   zoneSaved,
+  country,
+  countrySaved,
   emby,
   tmdb,
   openSubs,

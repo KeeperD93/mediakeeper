@@ -2,6 +2,8 @@
   <section class="pt-catcards">
     <h3 v-if="title" class="pt-catcards-title">{{ title }}</h3>
     <div ref="trackRef" class="pt-catcards-grid" @scroll="onScroll">
+      <!-- Nothing to show yet: an unseen card holds the place of the row. -->
+      <div v-if="!items.length" class="pt-catcard pt-catcard--empty" />
       <div
         v-for="cat in items"
         :key="cat.key || cat.label"

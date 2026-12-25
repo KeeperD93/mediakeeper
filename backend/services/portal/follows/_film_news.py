@@ -16,16 +16,13 @@ from constants.tmdb_media import TMDB_MEDIA_MOVIE
 from core.database import release_connection
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.social import ReleaseReminder
+from services.instance_country import get_instance_country
 from services.instance_time import get_instance_zone, to_local
 from services.portal import notifications as notifs
 from services.portal.adult_filter import MarkedTitles
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.notification_prefs import readers_of
-from services.portal.release_day import (
-    ask_for_dates,
-    instance_region,
-    release_day,
-)
+from services.portal.release_day import ask_for_dates, release_day
 from services.portal.requests_heard import told_by_their_request
 from services.tmdb import _get_tmdb_key
 
@@ -117,7 +114,7 @@ async def _ask_again(db: AsyncSession, today: date) -> None:
     key = await _get_tmdb_key(db)
     if not films or not key:
         return
-    region = await instance_region(db)
+    country = await get_instance_country(db)
     silences = 0
     for tmdb_id in sorted(films, key=lambda film: _last_silence.get(film, 0))[:_FILMS_PER_PASS]:
         await release_connection(db)
@@ -133,7 +130,7 @@ async def _ask_again(db: AsyncSession, today: date) -> None:
         _last_silence.pop(tmdb_id, None)
         await db.execute(
             update(ReleaseReminder).where(FILMS, ReleaseReminder.tmdb_id == tmdb_id, ReleaseReminder.notified.is_(False))
-            .values(release_date=stored_day(release_day(film, region)), checked_on=today)
+            .values(release_date=stored_day(release_day(film, country)), checked_on=today)
             .execution_options(synchronize_session=False)
         )
     await db.commit()
