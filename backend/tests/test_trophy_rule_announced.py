@@ -5,16 +5,17 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from sqlalchemy import delete
 
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.watchlist_scans import WatchlistScan
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.watchlist_scanner import _emby, _state, _tmdb, full_scan
 from tests._library_inventory_helpers import HOUR, MediaServer, episode, film, read
 from tests._portal_profile_helpers import make_portal_user
 from tests._stats_recreated_helpers import _client, _run
 from tests._trophy_inventory_helpers import DAY, as_known_for_long
-
 
 CUT_OFF = -1
 
@@ -125,6 +126,13 @@ async def test_a_night_the_media_server_does_not_list_the_series_changes_nothing
     for _ in range(2):
         await _a_night(db_session)
         assert await _given(db_session) == set()
+
+
+async def test_a_scan_gone_from_the_database_says_nothing(db_session, outside):
+    """A backup made before the first one, restored: until the next night, nobody knows."""
+    await db_session.execute(delete(WatchlistScan))
+    await db_session.commit()
+    assert await _given(db_session) == set()
 
 
 async def test_the_second_half_called_off_gives_the_season(db_session, outside):

@@ -1933,7 +1933,7 @@
       "portal_announcements": "Portal announcements",
       "clear_image_cache": "Clear image cache"
     },
-    "watchlist_check": "Checks for missing episodes and updates the watchlist.",
+    "watchlist_check": "Checks for missing episodes and updates the watchlist. Without it, the trophies for whole seasons and series can no longer be earned.",
     "log_rotation": "Log rotation and Emby log collection.",
     "notifications": "Checks and sends scheduled notifications (Discord…).",
     "duplicates": "Detects duplicate files in the Emby media library.",

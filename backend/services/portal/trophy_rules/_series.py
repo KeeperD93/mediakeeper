@@ -47,8 +47,10 @@ def _count(player: Player, held: Iterable[bool]) -> Progress | None:
 
 def _cannot_tell(player: Player) -> bool:
     libraries = player.inventory.libraries
+    if not player.inventory.has_aged or player.inventory.awaited is None:
+        return True
     # What a library lacks until it is settled is written nowhere: it could be of any series.
-    if not player.inventory.has_aged or not all(library.is_settled for library in libraries if library.may_hold_series):
+    if not all(library.is_settled for library in libraries if library.may_hold_series):
         return True
     late = {library.lib_id for library in libraries if not library.is_fresh(player.now)}
     return any(title.library_id in late for title in player.inventory.titles)
@@ -86,7 +88,7 @@ def _is_moving(player: Player, title: Row) -> bool:
     """Whether its season has an episode to come, or one that came out or arrived less than two weeks ago."""
     days = (to_utc(title.released_at), to_utc(title.arrived_at))
     _, number = player.proofs.works.series_of(title)  # A copy may have no number of its own.
-    return (number, title.season_number) in player.inventory.awaited or any(
+    return (number, title.season_number) in (player.inventory.awaited or ()) or any(
         day and player.now - day < SETTLING for day in days
     )
 

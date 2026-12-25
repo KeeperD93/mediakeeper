@@ -73,8 +73,8 @@ class Inventory:
     has_aged: bool = False
     # What the title index says of the series, by id: its TMDB number and its name.
     index: Mapping[str, tuple[int, str | None]] = field(default_factory=dict)
-    # ``(TMDB number, season)`` of those an episode is announced for, or just came out of.
-    awaited: Collection[tuple[int, int]] = frozenset()
+    # ``(TMDB number, season)`` of those an episode is announced for, or just came out of. ``None``: nobody knows.
+    awaited: Collection[tuple[int, int]] | None = frozenset()
 
 
 def clues_of(title: Row) -> Clues:

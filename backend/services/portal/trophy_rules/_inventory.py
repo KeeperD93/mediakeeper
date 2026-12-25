@@ -1,7 +1,7 @@
 """Reads what the libraries hold of the series one player watched, and the libraries they may have seen whole."""
 from collections.abc import Collection, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import ColumnElement, Row, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +28,8 @@ _TITLE_COLUMNS = (
 # One title in so many, wherever it stands in a library: one never watched tells that the library was
 # not seen whole, without reading the rest of it.
 _ONE_IN = 101
+# The scan of the series is daily: past that, it did not run, or TMDB did not answer it.
+_SCAN_STANDS_FOR = timedelta(days=2)
 
 
 async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict], *, whole_libraries: bool) -> Player:
@@ -47,7 +49,7 @@ async def with_inventory(db: AsyncSession, player: Player, excluded: list[dict],
         titles=titles,
         has_aged=bool(await db.scalar(select(exists().where(LibraryTitle.arrived_at <= player.now - SETTLING)))),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
-        awaited=await _awaited(db, {title.tmdb_id for title in titles if title.tmdb_id}, player.now - SETTLING),
+        awaited=await _awaited(db, {title.tmdb_id for title in titles if title.tmdb_id}, player.now),
     ))
     judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
     return await _with_libraries(db, player, judged, kept) if judged else player
@@ -101,10 +103,19 @@ async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, 
     return {item_id: (tmdb_id, plain(name) or None) for item_id, tmdb_id, name in rows}
 
 
-async def _awaited(db: AsyncSession, numbers: Collection[int], since: datetime) -> set[tuple[int, int]]:
-    """From the daily scan of the series: the seasons with an episode the library lacks, to come or out
-    after ``since``. The media server may have stopped listing one, its disk off, that is still asked for."""
-    day, scan = since.date().isoformat(), await get_scan_results(db)
+async def _awaited(db: AsyncSession, numbers: Collection[int], now: datetime) -> set[tuple[int, int]] | None:
+    """From the daily scan of the series: the seasons with an episode the library lacks, to come or out for
+    less than two weeks. The media server may have stopped listing one, its disk off, that is still asked for.
+
+    ``None`` without a scan of these days, which is not that nothing is to come. Either way round: made under a
+    clock ahead, it would stand until that day.
+    """
+    if not numbers:
+        return set()
+    scan = await get_scan_results(db)
+    if abs(now.timestamp() - (scan.get("told_at") or 0)) > _SCAN_STANDS_FOR.total_seconds():
+        return None
+    day = (now - SETTLING).date().isoformat()
     return {
         (series["tmdb_id"], season.get("season"))
         for series in (*scan.get("series", ()), *scan.get("away", ())) if series.get("tmdb_id") in numbers

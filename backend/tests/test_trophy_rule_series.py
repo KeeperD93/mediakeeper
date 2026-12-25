@@ -132,9 +132,10 @@ def test_a_library_not_well_known_makes_both_rules_silent(key, libraries, tells)
 
 
 @pytest.mark.parametrize("key", ["season_binge", "series_completed"])
-def test_both_rules_are_silent_while_the_list_itself_is_new(key):
+@pytest.mark.parametrize("unknown", [{"has_aged": False}, {"awaited": None}], ids=str)
+def test_both_rules_are_silent_while_what_came_or_is_to_come_is_unknown(key, unknown):
     season = a_season(1, 2, 3)
-    assert _count(key, season, _in_a_row(season), has_aged=False) is None
+    assert _count(key, season, _in_a_row(season), **unknown) is None
 
 
 @pytest.mark.parametrize("key", ["season_binge", "series_completed"])

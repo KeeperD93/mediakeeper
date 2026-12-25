@@ -28,8 +28,10 @@ async def alice(db_session) -> int:
 
 
 @pytest.fixture(autouse=True)
-def _no_scan(monkeypatch):
-    monkeypatch.setattr(scan, "_cache", None)
+def _nothing_to_come(monkeypatch):
+    """Says the daily scan of the series, as fresh as each question."""
+    monkeypatch.setattr(scan, "_cache", {"series": []})
+    monkeypatch.setattr(scan, "_written_at", None)
 
 
 def _show(series: str, count: int = 4, story: str = "", **more) -> list[dict]:
@@ -62,6 +64,7 @@ async def _index(db, **series: tuple[int, str]) -> None:
 async def _count(db, user_id: int, at: datetime, key: str = WHOLE_SERIES) -> int | None:
     """Half an hour after the reading before ``at``."""
     db.expire_all()
+    scan._cache["told_at"] = at.timestamp()
     progress = RULES[key].read(await load_player(db, user_id, [key], now=at - HOUR / 2))
     return progress and progress.value
 
@@ -122,6 +125,38 @@ async def test_a_series_the_scan_could_not_number_holds_back_no_other(db_session
     await _watches(db_session, _show("a"))
     scan.set_cache({"series": [{"tmdb_id": None, "seasons": [{"season": 1, "episodes": [{"episode": 5, "air_date": "2040-01-01", "status": "upcoming"}]}]}]})
     assert await _count(db_session, alice, at) == 1
+
+
+@pytest.mark.parametrize("key", [WHOLE_SERIES, WHOLE_SEASONS])
+async def test_without_a_scan_of_these_days_nobody_knows_what_is_to_come(db_session, alice, key):
+    await _index(db_session, a=(1, "Test Series a"))
+    at = await read(db_session, MediaServer(series=[*_show("a"), *_show("b")]))
+    await as_known_for_long(db_session)
+    await _watches(db_session, _show("a"))
+    now = at - HOUR / 2
+
+    async def says(**told: float | None) -> int | None:
+        scan.set_cache({"series": [], **told})
+        progress = RULES[key].read(await load_player(db_session, alice, [key], now=now))
+        return progress and progress.value
+
+    # It found nothing to come, or nothing answered it: an empty one looks the same.
+    assert await says(told_at=(now - 47 * HOUR).timestamp()) == 1
+    for told_at in (None, 0, (now - 49 * HOUR).timestamp(), (now + 49 * HOUR).timestamp()):
+        assert await says(told_at=told_at) is None, told_at
+    assert await says() is None
+
+    scan.set_cache(None)
+    assert RULES[key].read(await load_player(db_session, alice, [key], now=now)) is None
+
+
+async def test_a_series_without_a_number_waits_for_no_scan(db_session, alice):
+    """It never says anything of one."""
+    at = await read(db_session, MediaServer(series=_show("a")))
+    await as_known_for_long(db_session)
+    await _watches(db_session, _show("a"))
+    scan.set_cache(None)
+    assert RULES[WHOLE_SERIES].read(await load_player(db_session, alice, [WHOLE_SERIES], now=at)).value == 1
 
 
 @pytest.mark.parametrize("ahead", [timedelta(), 60 * DAY], ids=["on time", "ahead for one reading"])
