@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
@@ -11,6 +11,7 @@ from models.portal.profile import UserProfile
 from services.portal.admin_users_constants import ACTION_USER_PLAYS_ERASED
 from services.portal.admin_users_emby import import_selected_emby_users
 from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
+from services.portal.erased_plays import load_measured_since, note_erased_plays
 from services.stats import (
     delete_user_stats,
     merge_user_stats,
@@ -142,6 +143,27 @@ async def test_an_account_that_takes_over_a_former_one_takes_its_plays(db_sessio
         assert (await import_selected_emby_users(db_session, emby_user_ids=["emby-renamed"], admin_user_id=99))["created"] == 1
 
     assert await _noted(db_session) == {members["bob"]: (99, {"plays": 1})}
+
+
+async def test_the_first_play_that_was_measured_is_remembered_once_erased(db_session, members):
+    """What was won before it was won on estimates: without it, the ones after would pass for such."""
+    assert await load_measured_since(db_session) is None
+    await _play(db_session, "alice", 9, emby_id="emby-former")  # hers by its name, and an estimate
+    for n in (5, 4, 3):
+        await db_session.execute(update(PlaybackSession).where(PlaybackSession.id == await _play(db_session, "alice", n)).values(measured=True))
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.id == await _play(db_session, "bob", 2)).values(measured=True))
+    await db_session.commit()
+    assert await load_measured_since(db_session) == NOW - timedelta(days=5)
+
+    hers = PlaybackSession.user_name == "alice"
+    await note_erased_plays(db_session, hers, admin_user_id=None)
+    await db_session.execute(delete(PlaybackSession).where(hers))
+    await db_session.commit()
+
+    assert await _noted(db_session) == {members["alice"]: (None, {"plays": 4, "measured_since": (NOW - timedelta(days=5)).isoformat()})}
+    assert await load_measured_since(db_session) == NOW - timedelta(days=5)
+    await delete_user_stats(db_session, "emby-bob")  # the last one, and a later day
+    assert await load_measured_since(db_session) == NOW - timedelta(days=5)
 
 
 async def test_nothing_is_noted_when_nothing_was_erased(db_session, members, monkeypatch):

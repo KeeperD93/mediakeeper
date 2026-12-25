@@ -84,7 +84,7 @@ def _rows_about(name: str, guid: str) -> list[tuple[str, dict | None]]:
         (ACTION_USER_CREATED, {"username": name, "source": "local", "role": "admin"}),
         (ACTION_USER_EMBY_LINK_CHANGED, {"emby_user_id": guid, "emby_username": name, "replaced": True}),
         (ACTION_USER_TAGS_UPDATED, {"tags": [f"{name} family"]}),
-        (ACTION_USER_PLAYS_ERASED, {"plays": 12}),
+        (ACTION_USER_PLAYS_ERASED, {"plays": 12, "measured_since": "2026-01-10T13:00:00+00:00"}),
         (ACTION_USER_NOTIFICATION_SENT, {"title": f"Hello {name}", "len": 12}),
         (ACTION_DEBUG_XP_GRANTED, {"delta": 50, "note": f"bonus for {name}", "xp": 50, "level": 2}),
         (ACTION_DEBUG_ZONE_CORRECTION_PLAYER, {

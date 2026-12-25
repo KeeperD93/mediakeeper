@@ -5,8 +5,9 @@ A trophy won before that may have rested on them. Those that had paid XP leave a
 """
 from collections.abc import Collection, Mapping
 from datetime import datetime
+from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, func, select, tuple_
+from sqlalchemy import ColumnElement, case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import AUDIO_ITEM_TYPES
@@ -21,25 +22,35 @@ from services.portal.playback_owner import load_bearers
 type _Bearer = tuple[str, str]
 
 
-async def _count(db: AsyncSession, some: ColumnElement[bool]) -> dict[_Bearer, int]:
+class _Lost(NamedTuple):
+    plays: int
+    # The start of the first of them whose time was measured.
+    measured_since: datetime | None
+
+
+async def _count(db: AsyncSession, some: ColumnElement[bool]) -> dict[_Bearer, _Lost]:
     """Music aside."""
     rows = await db.execute(
-        select(PlaybackSession.user_id, PlaybackSession.user_name, func.count())
+        select(
+            PlaybackSession.user_id, PlaybackSession.user_name, func.count(),
+            func.min(case((PlaybackSession.measured.is_(True), PlaybackSession.started_at))),
+        )
         .where(some, PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES))
         .group_by(PlaybackSession.user_id, PlaybackSession.user_name)
     )
-    return {(emby_user_id, name): plays for emby_user_id, name, plays in rows}
+    return {(emby_user_id, name): _Lost(plays, to_utc(first)) for emby_user_id, name, plays, first in rows}
 
 
 async def _note(
-    db: AsyncSession, lost: Mapping[_Bearer, int], theirs: Mapping[int, Collection[_Bearer]], *, admin_user_id: int | None,
+    db: AsyncSession, lost: Mapping[_Bearer, _Lost], theirs: Mapping[int, Collection[_Bearer]], *, admin_user_id: int | None,
 ) -> None:
     """One line for each account that loses some."""
     for account, bearers in sorted(theirs.items()):
-        if plays := sum(lost.get(bearer, 0) for bearer in bearers):
+        if some := [lost[bearer] for bearer in bearers if bearer in lost]:
+            measured_since = min((one.measured_since for one in some if one.measured_since), default=None)
             await record_audit(
-                db, admin_user_id=admin_user_id, target_user_id=account, action=ACTION_USER_PLAYS_ERASED,
-                payload={"plays": plays}, commit=False,
+                db, admin_user_id=admin_user_id, target_user_id=account, action=ACTION_USER_PLAYS_ERASED, commit=False,
+                payload={"plays": sum(one.plays for one in some)} | ({"measured_since": measured_since.isoformat()} if measured_since else {}),
             )
 
 
@@ -67,3 +78,11 @@ async def load_erasures(db: AsyncSession) -> dict[int, datetime]:
         .where(AdminAuditLog.action == ACTION_USER_PLAYS_ERASED).group_by(AdminAuditLog.target_user_id)
     )
     return {account: at for account, moment in rows if (at := to_utc(moment))}
+
+
+async def load_measured_since(db: AsyncSession) -> datetime | None:
+    """When the time watched began to be measured: the start of the first play that was, erased or not."""
+    first = to_utc(await db.scalar(select(func.min(PlaybackSession.started_at)).where(PlaybackSession.measured.is_(True))))
+    erased = await db.scalars(select(AdminAuditLog.payload).where(AdminAuditLog.action == ACTION_USER_PLAYS_ERASED))
+    told = [datetime.fromisoformat(moment) for payload in erased if (moment := (payload or {}).get("measured_since"))]
+    return min([*told, *([first] if first else [])], default=None)

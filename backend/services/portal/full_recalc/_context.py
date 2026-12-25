@@ -10,13 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
-from models.playback_stats import PlaybackPauseEvent, PlaybackSession
+from models.playback_stats import PlaybackPauseEvent
 from models.portal.achievement import Achievement
 from services.portal import watch_xp_recalc
 from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_required import load_lacking, load_ranked_players
-from services.portal.erased_plays import load_erasures
+from services.portal.erased_plays import load_erasures, load_measured_since
 from services.portal.trophy_rules import RULES, Shared, rule_key
 from services.portal.watch_xp_recalc import Rankings
 from services.portal.xp import ACTIVITY_XP_ACTIONS, WATCH_XP_ACTIONS
@@ -100,7 +100,7 @@ async def _load_past(db: AsyncSession, erased_at: datetime | None) -> Past:
         zone_saved_at=await load_zone_saved_at(db),
         zone_moved_at=await load_zone_moved_at(db),
         first_pause=to_utc(await db.scalar(select(func.min(PlaybackPauseEvent.pause_started_at)))),
-        first_measure=to_utc(await db.scalar(select(func.min(PlaybackSession.started_at)).where(PlaybackSession.measured.is_(True)))),
+        first_measure=await load_measured_since(db),
         first_reading=to_utc(await db.scalar(select(func.min(LibraryTitle.arrived_at)))),
         erased_at=erased_at,
     )

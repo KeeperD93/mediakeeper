@@ -72,8 +72,6 @@ async def test_what_was_watched_together_stays_when_either_loses_their_plays(db_
 
     await delete_user_stats(db_session, whose)
 
-    # What is left was measured all the same.
-    await watch(db_session, await user_of(db_session, "bob"), -50)
     assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.PLAYS_ERASED
 
 
