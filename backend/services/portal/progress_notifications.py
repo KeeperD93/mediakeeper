@@ -7,8 +7,9 @@ notification looks like.
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from constants.leaderboard import LeaderboardPeriod
 from constants.notifications import (
@@ -56,7 +57,8 @@ async def notify_unlocks(
     Read from the rows, not from what the run just granted: a run that breaks
     after an unlock would otherwise leave that trophy announced to nobody, the
     next run no longer seeing it as new. ``notified`` is what the bell has
-    already said, so the catch-up happens on its own and nothing is said twice.
+    already said, so the catch-up happens on its own and nothing is said twice:
+    the mark is taken before speaking, so of two checks that cross only one speaks.
 
     ``names`` holds the i18n key of every trophy in the catalogue: a row cannot
     point at one that left it, the database deleting those rows along with it.
@@ -65,8 +67,9 @@ async def notify_unlocks(
     instance keeps it on the bell.
     """
     told = 0
-    for achievement_id, row in ua_map.items():
-        if not row.unlocked or row.notified:
+    # In one order for everybody: two checks after the same marks queue up, never deadlock.
+    for achievement_id, row in sorted(ua_map.items()):
+        if not row.unlocked or row.notified or not await _take_mark(db, row):
             continue
         with unattended_work():
             await notifs.create(
@@ -75,9 +78,27 @@ async def notify_unlocks(
                 NOTIF_ACHIEVEMENT_UNLOCKED,
                 {"name_key": names[achievement_id]},
             )
-        row.notified = True
         told += 1
     return told
+
+
+async def _take_mark(db: AsyncSession, row: UserAchievement) -> bool:
+    """``False`` when, since the row was read, another check told of this trophy or an admin
+    took it back."""
+    taken = await db.execute(
+        update(UserAchievement)
+        .where(
+            UserAchievement.id == row.id,
+            UserAchievement.unlocked.is_(True),
+            UserAchievement.notified.is_(False),
+        )
+        .values(notified=True)
+        .execution_options(synchronize_session=False)
+    )
+    if not taken.rowcount:
+        return False
+    set_committed_value(row, "notified", True)
+    return True
 
 
 async def notify_level_up(db: AsyncSession, user_id: int, level: int) -> None:
