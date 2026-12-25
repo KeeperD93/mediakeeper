@@ -565,6 +565,8 @@
     },
     "portalEngagement": {
       "title": "Portail Utilisateurs — activité",
+      "day": "24h",
+      "week": "7j",
       "newLists": "Nouvelles listes",
       "achievements": "Trophées",
       "chatMessages": "Messages chat",

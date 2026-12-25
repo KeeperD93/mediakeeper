@@ -142,7 +142,7 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler and alerts — errors summed up by their type, details stay in the logs.
 - Statistics — Tools: removing an exclusion removes the one shown.
 - Statistics — a failed load is reported, the playback cards offer to try again.
-- Dashboard — the portal cards no longer show 0 when they fail to load.
+- Dashboard — the portal cards and "Duplicates" no longer show 0 when they fail to load.
 - Debug tools — "Run recheck" also counts trophies granted before an error.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.

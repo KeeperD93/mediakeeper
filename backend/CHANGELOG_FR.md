@@ -142,7 +142,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur et alertes — erreurs résumées par leur type, le détail reste dans les journaux.
 - Statistiques — Outils : supprimer une exclusion retire bien celle affichée.
 - Statistiques — un chargement raté est signalé, les cartes de lecture proposent de réessayer.
-- Tableau de bord — les cartes du portail n'affichent plus 0 quand leur chargement échoue.
+- Tableau de bord — les cartes du portail et « Doublons » n'affichent plus 0 quand leur chargement échoue.
 - Outils de debug — « Lancer la vérification » compte aussi les trophées accordés avant une erreur.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
