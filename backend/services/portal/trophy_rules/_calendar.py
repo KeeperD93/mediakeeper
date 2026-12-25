@@ -24,12 +24,10 @@ from ._progress import Progress, first_times, once
 from ._titles import genres_of
 
 _FRIDAY, _SATURDAY, _SUNDAY = 4, 5, 6
-# By their TMDB numbers, and by the names the media server may give them in French or in English: those
-# answer for a film TMDB was not asked about, or whose genres somebody chose on the media server.
-_HORROR = frozenset({TMDB_GENRE_HORROR, "horror", "horreur"})
-_ROMANCE = frozenset({TMDB_GENRE_ROMANCE, "romance"})
-_FAMILY = frozenset({TMDB_GENRE_FAMILY, "family", "familial", "famille"})
-_SUMMER = frozenset({TMDB_GENRE_ADVENTURE, TMDB_GENRE_ACTION, "adventure", "aventure", "action"})
+_HORROR = frozenset({TMDB_GENRE_HORROR})
+_ROMANCE = frozenset({TMDB_GENRE_ROMANCE})
+_FAMILY = frozenset({TMDB_GENRE_FAMILY})
+_SUMMER = frozenset({TMDB_GENRE_ADVENTURE, TMDB_GENRE_ACTION})
 _SUMMER_BEGINS, _SUMMER_ENDS = (6, 21), (9, 22)
 _HALLOWEEN = (10, 31)
 _VALENTINE = (2, 14)
@@ -91,10 +89,11 @@ def _movie_on(on_day: Callable[[datetime], bool], title_field: str, counts: Call
     return Rule(judge, _WITH_TITLES, title_field=title_field, films_only=True, on_day=on_day, by_the_clock=True)
 
 
-def _movie_of_genre(genres: frozenset[int | str], on_day: Callable[[datetime], bool]) -> Rule:
+def _movie_of_genre(genres: frozenset[int], on_day: Callable[[datetime], bool]) -> Rule:
+    """Those the media server names answer for a film TMDB was not asked about, or whose genres somebody chose there."""
     def counts(player: Player, play: Play) -> bool:
         title = player.title_of(play)
-        return not genres.isdisjoint({*(title and title.genre_ids or ()), *(name.lower() for name in genres_of(play))})
+        return not genres.isdisjoint({*(title and title.genre_ids or ()), *genres_of(play)})
 
     return _movie_on(on_day, "genre_ids", counts)
 

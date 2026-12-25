@@ -12,7 +12,8 @@ class SeriesOutline(Base):
 
     tmdb_id  = Column(Integer, primary_key=True, autoincrement=False)
     # ``{"1": [1, 2, 3], "2": null}``: the numbers of its episodes by season, nothing for a season of which too
-    # few were played here for anybody to have finished it. Empty when the series goes on, or is unknown.
+    # few were played here for anybody to have finished it, or that is not over. One that goes on also has a season
+    # "0", of nothing: the whole of it is yet to come. Empty when nobody can have finished any.
     seasons  = Column(JSON(none_as_null=True), nullable=True)
     # The episodes the libraries held of it, by season as well: their titles leave a week after the series.
     held     = Column(JSON(none_as_null=True), nullable=True)

@@ -153,8 +153,8 @@ async def _decades(db, user_id: int) -> int:
     ("Le film de test", "Le film de test", LASTS, 1),
     ("Le film de test", "Le film de test", LASTS + 9 * SECOND, 0),
     ("Le film de test", None, None, 0),
-    # The libraries are read every hour and the index every few minutes: the one still holds the film
-    # she watched when the other already names the film that took its id, or the other way round.
+    # The libraries are read every hour, the whole index every two and its newest titles every five minutes: the one
+    # still holds the film she watched when the other already names the film that took its id, or the other way round.
     ("Another Title", "Test Movie", LASTS, 0),
     ("Another Title", "Le film de test", LASTS, 0),
 ])

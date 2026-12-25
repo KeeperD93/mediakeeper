@@ -15,10 +15,9 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 
 # Rows deleted at once, to stay clear of the limits on a SQL IN clause.
 _CHUNK = 500
-_KEPT = (
-    "tmdb_id", "media_type", "title", "production_year", "original_language",
-    "collection_id", "genre_ids", "christmas", "enriched_at", "date_created",
-)
+# What TMDB said of a title.
+_SAID = ("collection_id", "genre_ids", "christmas", "runtime_minutes", "enriched_at")
+_KEPT = ("tmdb_id", "media_type", "title", "production_year", "original_language", "date_created", *_SAID)
 
 
 async def purge_removed(db: AsyncSession, media_type: str, seen: set[str]) -> int:
@@ -85,7 +84,7 @@ async def recall_returned(db: AsyncSession) -> None:
         if title.original_language is None:
             title.original_language = kept.original_language
         if title.enriched_at is None:
-            for field in ("collection_id", "genre_ids", "christmas", "enriched_at"):
+            for field in _SAID:
                 setattr(title, field, getattr(kept, field))
     back = [kept.id for _, kept in returned]
     for start in range(0, len(back), _CHUNK):

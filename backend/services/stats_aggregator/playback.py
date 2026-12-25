@@ -11,7 +11,7 @@ from services.emby.users import emby_avatar_url
 from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import avatar_public_url
 
-from ._helpers import _get_library_name_map, _normalize_library_name, _merge_by_name, _lang_display
+from ._helpers import _get_library_name_map, _normalize_library_name, _merge_by_name, _lang_display, top_genres
 from ._titles import title_rankings
 from .exclusions import _get_exclusion_filters
 
@@ -247,13 +247,7 @@ async def get_playback_stats(db: AsyncSession, days: int = 30):
             ).where(_since_filter(), PlaybackSession.genres.isnot(None), PlaybackSession.genres != "",
             ).group_by(PlaybackSession.genres)
         ))
-        genre_counts = {}
-        for row in genre_q.all():
-            for g in (row[0] or "").split(","):
-                g = g.strip()
-                if g:
-                    genre_counts[g] = genre_counts.get(g, 0) + row[1]
-        by_genre = sorted([{"name": k, "plays": v} for k, v in genre_counts.items()], key=lambda x: x["plays"], reverse=True)[:15]
+        by_genre = top_genres(genre_q, 15)
     except Exception:
         try:
             await db.rollback()
