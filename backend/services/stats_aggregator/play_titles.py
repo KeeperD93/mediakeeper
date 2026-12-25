@@ -23,7 +23,17 @@ import logging
 from collections import defaultdict
 from collections.abc import Mapping
 
-from sqlalchemy import ColumnElement, Row, and_, bindparam, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    and_,
+    bindparam,
+    case,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import (
@@ -59,9 +69,10 @@ _WRITTEN_AT_ONCE = 200
 _WITHOUT_SERIES = and_(
     PlaybackSession.item_type == _EPISODE, or_(PlaybackSession.series_id.is_(None), is_named(PlaybackSession.series_id)),
 )
-# A play of no time at all says nothing about its title: its length would only mislead.
+# A play of no time at all says nothing about its title: its length would only mislead. That of a series found by its
+# name comes from TMDB, and is worth no more than its id.
 _WITHOUT_LENGTH = and_(
-    PlaybackSession.runtime_ticks.is_(None),
+    or_(PlaybackSession.runtime_ticks.is_(None), is_named(PlaybackSession.series_id)),
     # Not an IN: the updates sent together cannot carry its list.
     or_(*(PlaybackSession.item_type == kind for kind in sorted(WATCH_ITEM_TYPES))),
     PlaybackSession.watched_seconds > 0,
@@ -171,8 +182,8 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
     return (str(title.get("SeriesId") or ""), _length(title)) if known else ("", 0)
 
 
-async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]]) -> None:
-    """Write ``column`` on the plays that say the same of their title and still miss it."""
+async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]], **also: ColumnElement) -> None:
+    """Write ``column`` on the plays that say the same of their title and still miss it, and ``also`` with it."""
     def is_said(said) -> ColumnElement[bool]:
         value = bindparam(f"said_{said.key}", type_=said.type)
         # Only a plain equality can use an index, and it would miss the columns left empty.
@@ -181,7 +192,7 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
     stmt = (
         update(PlaybackSession.__table__)
         .where(missing, *map(is_said, _SAID))
-        .values({column.key: bindparam("found", type_=column.type)})
+        .values({column.key: bindparam("found", type_=column.type), **also})
     )
     for start in range(0, len(found), _WRITTEN_AT_ONCE):
         await db.execute(stmt, [
@@ -263,7 +274,11 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             lengths.append((play, length)) if length else still_missing.add(play.item_id)
     for item_id in titles:
         space_out(_TASK, item_id, settled=item_id not in still_missing)
-    await _fill(db, PlaybackSession.series_id, _WITHOUT_SERIES, series)
+    # The length that came with an id of ours goes with it, even when the media server does not know that of the file yet.
+    await _fill(
+        db, PlaybackSession.series_id, _WITHOUT_SERIES, series,
+        runtime_ticks=case((is_named(PlaybackSession.series_id), null()), else_=PlaybackSession.runtime_ticks),
+    )
     await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, lengths)
     await _align_completions(db)
     result = {
