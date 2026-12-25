@@ -253,11 +253,13 @@ under `portal.achievements`:
 ### 2.6 pytest test
 
 Ask the rule itself first, without a database: `_trophy_rule_helpers.py`
-makes the plays and the player.
+makes the plays and the player. A title only answers for the plays that bear
+its name, or that last as long: an id alone proves nothing once the media
+server was installed again.
 
 ```python
 def test_an_old_film_is_a_classic():
-    titles = {"item-1": Title(1950, "en", None, None, removed=False)}
+    titles = {"item-1": Title(1950, "en", None, None, removed=False, name="Test Movie")}
     assert value_of("secret_classic", [a_play(NOON)], titles=titles) == 1
 ```
 

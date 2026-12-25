@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants import duplicate_errors as errs
 from constants.video_files import VIDEO_SUFFIXES
 from services.duplicate_versions import sort_versions, why_not_copies
-from services.emby import get_duplicates
+from services.emby import scan_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
 from services.media_manager._paths import _entry_within_media_roots
@@ -56,12 +56,15 @@ async def _on_disk[T](read: Callable[..., T], *args) -> T:
     return await asyncio.wait_for(reading, DISK_TIMEOUT_S)
 
 
-async def list_duplicates(db: AsyncSession, force: bool = False) -> list:
-    """The titles with several copies, as the media server last named them."""
+async def list_duplicates(db: AsyncSession, force: bool = False) -> list | None:
+    """The titles with several copies, as the media server last named them. ``None`` when it
+    named nothing: not kept, the next call asks again."""
     if not force and _cache["items"] is not None and time.monotonic() - _cache["at"] < LIST_TTL_S:
         return _cache["items"]
     deletions = _deletions
-    named = await get_duplicates(db)
+    named = await scan_duplicates(db)
+    if named is None:
+        return None
     try:
         items = await _on_disk(_with_real_copies, named)
     except TimeoutError:

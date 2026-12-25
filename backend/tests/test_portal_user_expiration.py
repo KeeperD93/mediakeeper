@@ -183,6 +183,52 @@ async def test_an_account_closed_meanwhile_is_not_closed_again(db_session, monke
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("reopens", [True, False], ids=["Emby opens it again", "Emby does not"])
+async def test_an_access_extended_while_it_closes_stays_open(db_session, monkeypatch, reopens):
+    """The administrator extends it while the media server is asked to close it."""
+    user, profile = await _make(db_session, username="alice", end_days=-1)
+    asked = []
+
+    async def emby(db, _emby_id, *, enabled):
+        asked.append(enabled)
+        if not enabled:
+            await db.execute(
+                update(UserProfile).values(access_end_date=_utc(30)).execution_options(synchronize_session=False)
+            )
+            await db.commit()
+        return {"ok": True} if not enabled or reopens else {"error": "network"}
+
+    monkeypatch.setattr(admin_users_expiration, "set_emby_user_enabled", emby)
+
+    assert await admin_users_expiration.expire_profile_if_due(db_session, profile, user) is False
+
+    assert asked == [False, True]
+    await db_session.refresh(profile)
+    await db_session.refresh(user)
+    assert (profile.account_active, user.is_active, user.tokens_invalidated_at) == (True, True, None)
+    # Left closed there, the screen says so and the administrator can open it again.
+    assert profile.emby_is_disabled is not reopens
+    assert await _lines(db_session, user) == []
+
+
+@pytest.mark.asyncio
+async def test_the_timer_does_not_count_an_access_extended_meanwhile(db_session, monkeypatch):
+    await _make(db_session, username="alice", end_days=-1, emby_id=None)
+    refresh = db_session.refresh
+
+    async def extended_first(row, *args, **kwargs):
+        if isinstance(row, UserProfile):
+            await db_session.execute(
+                update(UserProfile).values(access_end_date=None).execution_options(synchronize_session=False)
+            )
+        await refresh(row, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "refresh", extended_first)
+
+    assert await admin_users_expiration.expire_due_users(db_session) == {"processed": 0, "emby_disabled": 0, "errors": []}
+
+
+@pytest.mark.asyncio
 async def test_expire_emby_failure_still_disables_mk(db_session, monkeypatch):
     """Emby unreachable should not block the MediaKeeper-side deactivation."""
     user, profile = await _make(db_session, username="alice", end_days=-1)

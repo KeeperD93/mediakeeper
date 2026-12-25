@@ -46,6 +46,7 @@ async def compute_genre_stats(
                 PlaybackSession.genres,
                 PlaybackSession.position_ticks,
                 PlaybackSession.duration_ticks,
+                func.coalesce(func.nullif(PlaybackSession.duration_ticks, 0), PlaybackSession.runtime_ticks).label("length_ticks"),
             )
             .where(uf, *excl)
         )
@@ -61,7 +62,7 @@ async def compute_genre_stats(
                 key = ("item", row.item_id or "")
             if not key[1] or key in seen_keys:
                 continue
-            title = title_among(titles, row, by_name=True)
+            title = title_among(titles, row)
             names = (raw.strip().lower() for raw in (row.genres or "").split(","))
             # Both, as the trophies: TMDB has no horror, thriller nor romance among the genres of the series.
             numbers = {*(title and title.genre_ids or ()), *(GENRE_OF_LOWER_NAME[name] for name in names if name in GENRE_OF_LOWER_NAME)}

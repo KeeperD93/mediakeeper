@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.dml import Delete
 
 from constants.libraries import SETTLED_READINGS
 from models.library_title import LibraryTitle
@@ -27,7 +28,7 @@ from services.stats_aggregator.users_admin import delete_user_stats, merge_user_
 from services.title_evidence import plain
 from services.watchlist_scanner import _state as scan
 from tests._portal_profile_helpers import make_portal_user
-from tests._postgres_database import needs_postgres
+from tests._postgres_database import needs_postgres, somebody_waits
 from tests._trophy_inventory_helpers import DAY, HOUR, SECOND, held_episode, shelve
 
 TROPHY, SEASON_TROPHY = "completionist_2", "season_binge_2"
@@ -385,6 +386,40 @@ async def test_merged_twice_at_once_it_is_not_lost(db_session, alice):
             return await merge_user_stats(db, "emby-alice", "emby-bob")
     assert sorted(await asyncio.wait_for(asyncio.gather(merge(), merge()), timeout=20)) == [0, 3]
     assert list(await db_session.scalars(select(FinishedSeries.user_id))) == [bob] * kept
+
+
+@needs_postgres
+async def test_an_account_erased_while_a_series_is_kept_under_another_number(db_session, alice):
+    """The former row goes, then the new one names the account: whoever comes second waits."""
+    titles = [held_episode(n, series="Test Series", tmdb_id=7) for n in (1, 2, 3)]
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY)
+    await keep_finished(db_session, alice, await load_player(db_session, alice, RULES_OF_SERIES), RULES_OF_SERIES)
+    await db_session.execute(update(LibraryTitle).where(LibraryTitle.series_key == "testseries").values(tmdb_id=8))
+    await db_session.commit()
+    is_replaced = asyncio.Event()
+
+    class Slow(AsyncSession):
+        async def execute(self, statement, *more, **options):
+            answer = await super().execute(statement, *more, **options)
+            if isinstance(statement, Delete):
+                is_replaced.set()
+                await somebody_waits(db_session.bind)
+            return answer
+
+    async def keep() -> None:
+        async with Slow(db_session.bind) as db:
+            await keep_finished(db, alice, await load_player(db, alice, RULES_OF_SERIES), RULES_OF_SERIES)
+            await db.commit()
+
+    async def erase() -> None:
+        await is_replaced.wait()
+        async with AsyncSession(db_session.bind) as db:
+            await db.execute(delete(User).where(User.id == alice))
+            await db.commit()
+
+    await asyncio.wait_for(asyncio.gather(keep(), erase()), timeout=20)
+    assert await _kept(db_session) == {}
 
 
 @needs_postgres

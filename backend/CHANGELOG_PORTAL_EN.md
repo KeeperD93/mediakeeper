@@ -171,6 +171,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
 - Trophies — 100 % no longer asks for what the library has none of, such as series; those you have still count.
 - Trophies — a movie identified again in Emby counts with its real year and language.
+- Trophies — after Emby is reinstalled, a title never watched no longer counts in place of another.
 - Trophies and XP — an old disabled profile no longer takes your plays.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.
 - Watch XP — on a shared Emby account, credited to the member named on the play, and to nobody otherwise.

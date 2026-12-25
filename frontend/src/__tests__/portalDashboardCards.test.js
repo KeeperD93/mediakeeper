@@ -69,6 +69,30 @@ describe('dashboard cards about the portal', () => {
     expect(numbers(card)).toEqual(NO_NUMBERS)
   })
 
+  it('show the numbers of the button pressed last, whichever comes last', async () => {
+    let ofTheDay
+    fetchApiResponse
+      .mockImplementationOnce(() => new Promise(resolve => (ofTheDay = resolve)))
+      .mockImplementation(answers({ ...ACTIVITY, new_lists: 40 }))
+    const card = await open(PortalEngagementCard)
+
+    await card.findAll('.wg-eng-toggle-btn')[1].trigger('click')
+    ofTheDay(await answers(ACTIVITY)())
+    await flushPromises()
+
+    expect(numbers(card)).toEqual(['40', '0', '5', '6'])
+  })
+
+  it('names its two buttons in the language of the reader', async () => {
+    fetchApiResponse.mockImplementation(answers(ACTIVITY))
+    const card = await open(PortalEngagementCard)
+
+    expect(card.findAll('.wg-eng-toggle-btn').map(button => button.text())).toEqual([
+      'dashboard.portalEngagement.day',
+      'dashboard.portalEngagement.week',
+    ])
+  })
+
   it('say no event is scheduled when the server says so', async () => {
     fetchApiResponse.mockImplementation(answers({ items: [] }))
     const card = await open(PortalUpcomingEventsCard)

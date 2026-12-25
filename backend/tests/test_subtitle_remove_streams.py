@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import shutil
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -14,11 +15,27 @@ from _remux_fakes import TRACKS, read_tracks, remux_bench, shown
 
 from services import opensubtitles
 from services.opensubtitles import _remux as remux_mod
+from services.opensubtitles import remove as remove_mod
 
 
 @pytest.fixture
 def bench(monkeypatch, tmp_path):
     return remux_bench(monkeypatch, tmp_path)
+
+
+@contextmanager
+def _found_together(monkeypatch):
+    """Each removal looks for its file on a thread of its own: both have it before either goes on."""
+    find, both = remove_mod._resolve_remove_target, asyncio.Barrier(2)
+
+    async def and_wait(db, item_id):
+        target = await find(db, item_id)
+        await both.wait()
+        return target
+
+    with monkeypatch.context() as patched:
+        patched.setattr(remove_mod, "_resolve_remove_target", and_wait)
+        yield
 
 
 def _without(*indices: int) -> list[str]:
@@ -79,6 +96,7 @@ async def test_a_number_that_is_not_the_track_shown_is_refused(bench, track):
 async def test_a_language_may_be_spelled_otherwise(bench, held, language):
     """The media server and ffprobe do not always write a language the same way."""
     bench.movie.write_text(f"video\naudio eng\nsubtitle {held} Full")
+    bench.read_again()
     track = {"index": 2, "type": "subtitle", "language": language, "title": " Full "}
 
     result = await bench.remove(streams=[track], size=bench.movie.stat().st_size)
@@ -93,6 +111,7 @@ async def test_a_language_may_be_spelled_otherwise(bench, held, language):
 async def test_only_the_title_cc_may_go_unlisted(bench, held, shown_title, leaves):
     """The media server lists that one track without its title."""
     bench.movie.write_text(f"video\naudio eng\nsubtitle eng {held}".rstrip())
+    bench.read_again()
     track = {"index": 2, "type": "subtitle", "language": "eng", "title": shown_title}
 
     result = await bench.remove(streams=[track], size=bench.movie.stat().st_size)
@@ -104,6 +123,7 @@ async def test_only_the_title_cc_may_go_unlisted(bench, held, shown_title, leave
 async def test_a_track_without_a_language_can_leave(monkeypatch, tmp_path, language):
     bench = remux_bench(monkeypatch, tmp_path)
     bench.movie.write_text("video\naudio\naudio eng")
+    bench.read_again()
 
     result = await bench.remove(
         streams=[{"index": 1, "type": "audio", "language": language, "title": ""}],
@@ -143,6 +163,7 @@ async def test_a_version_arrived_while_the_tracks_were_read(authed_client, bench
 
     listed = (await authed_client.get("/api/subtitles/existing/item-1")).json()
     bench.state.also_probed = lambda answer, remuxed: None
+    bench.read_again()
 
     assert [t["language"] for t in listed["audio_streams"]] == ["eng", "ger", "fre"]
     assert await bench.remove(1, size=listed["file_size"]) == {"error": "file_changed"}
@@ -173,14 +194,16 @@ async def test_a_track_lost_on_the_way_cancels_the_removal(bench, monkeypatch):
     bench.assert_only(TRACKS)
 
 
-async def test_two_removals_at_once_on_one_file(bench):
-    async with asyncio.timeout(5):  # a removal that never ends must fail here, not freeze the run
-        results = await asyncio.gather(bench.remove(1), bench.remove(2))
+async def test_two_removals_at_once_on_one_file(bench, monkeypatch):
+    with _found_together(monkeypatch):
+        async with asyncio.timeout(5):  # a removal that never ends must fail here, not freeze the run
+            results = await asyncio.gather(bench.remove(1), bench.remove(2))
 
-    assert [r.get("error") for r in results] == [None, "file_busy"]
-    assert read_tracks(bench.movie) == _without(1)
+    [taken] = [n for n, result in enumerate(results, start=1) if result.get("success")]
+    assert results[2 - taken] == {"error": "file_busy"}
+    assert read_tracks(bench.movie) == _without(taken)
     # The refusal did not leave the file marked as busy.
-    assert await bench.remove(2) == {"error": "file_changed"}
+    assert await bench.remove(3 - taken) == {"error": "file_changed"}
 
 
 @pytest.mark.parametrize("tool", ["ffmpeg", "ffprobe"])
@@ -270,22 +293,24 @@ async def test_the_screens_give_back_what_they_were_shown(authed_client, bench):
     assert read_tracks(bench.movie) == _without(1, 2)
 
 
-async def test_several_files_give_one_result_each(authed_client, bench):
-    """Two entries of the library on one file: the second cannot use the numbers of the first."""
+async def test_several_files_give_one_result_each(authed_client, bench, monkeypatch):
+    """Two entries of the library on one file, whichever comes first: the other cannot use its numbers."""
     operations = [
         {"item_id": item_id, "file_size": bench.size, "streams": shown(index)}
         for item_id, index in (("item-1", 1), ("item-2", 2))
     ]
 
-    response = await authed_client.post(
-        "/api/subtitles/batch-remove-streams", json={"operations": operations},
-    )
+    with _found_together(monkeypatch):
+        response = await authed_client.post(
+            "/api/subtitles/batch-remove-streams", json={"operations": operations},
+        )
 
-    first, second = response.json()["results"]
-    assert (first["item_id"], first["success"]) == ("item-1", True)
-    assert first["backup"]["file_name"] == bench.rollbacks[0].name
-    assert second == {"item_id": "item-2", "error": "file_busy"}
-    assert read_tracks(bench.movie) == _without(1)
+    results = response.json()["results"]
+    assert [result["item_id"] for result in results] == ["item-1", "item-2"]
+    [taken] = [n for n, result in enumerate(results, start=1) if result.get("success")]
+    assert results[taken - 1]["backup"]["file_name"] == bench.rollbacks[0].name
+    assert results[2 - taken]["error"] == "file_busy"
+    assert read_tracks(bench.movie) == _without(taken)
 
 
 async def test_a_removal_says_what_it_was_shown(authed_client, bench):

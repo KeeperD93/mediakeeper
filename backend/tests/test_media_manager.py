@@ -121,7 +121,9 @@ async def test_resolve_local_path_does_not_traverse_into_backup_zone(monkeypatch
         monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", f"{backup_root};{media_root}")
         monkeypatch.setenv("BACKUP_PATH", str(backup_root))
 
-        resolved = await _resolve_local_path(None, "/emby/Films/movie.mkv")
+        # The size of the decoy finds nothing either: it is not one of the candidates.
+        assert await _resolve_local_path(None, "/emby/Films/movie.mkv", size=len(b"backup-decoy")) == ""
+        resolved = await _resolve_local_path(None, "/emby/Films/movie.mkv", size=len(b"media"))
 
         assert resolved == str(media_movie.resolve())
         assert "backups" not in resolved
@@ -151,7 +153,7 @@ async def test_resolve_local_path_returns_existing_path_inside_roots(monkeypatch
 
         # Emby reports the same absolute path that exists inside our
         # container (shared mount tree, the most common case).
-        resolved = await _resolve_local_path(None, str(legit))
+        resolved = await _resolve_local_path(None, str(legit), size=0)
 
         assert resolved == str(legit.resolve())
     finally:
@@ -173,7 +175,7 @@ async def test_resolve_local_path_handles_nul_byte_without_crashing(monkeypatch)
         media_root.mkdir()
         monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(media_root))
 
-        resolved = await _resolve_local_path(None, "/emby/Films/movie\x00.mkv")
+        resolved = await _resolve_local_path(None, "/emby/Films/movie\x00.mkv", size=5)
 
         assert resolved == ""
     finally:
@@ -200,7 +202,7 @@ async def test_resolve_local_path_refuses_existing_file_outside_roots(monkeypatc
 
         monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(media_root))
 
-        resolved = await _resolve_local_path(None, str(outside))
+        resolved = await _resolve_local_path(None, str(outside), size=outside.stat().st_size)
 
         # Refusal contract: empty string when no root matches. Callers
         # (search / existing / remove) must treat this as a rejection.

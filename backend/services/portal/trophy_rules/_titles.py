@@ -10,7 +10,7 @@ from constants.playback import RESOLUTION_4K
 from services.portal.achievements_utils import _normalize_library_name
 from services.portal.iso_lang_map import audio_matches_original, language_of
 
-from ._play import MOVIE, FinishedPlay, Play
+from ._play import MOVIE, FinishedPlay, Play, same_film
 from ._player import Need, Player, Rule
 from ._progress import Progress, first_times, in_order, nth_different, nth_times, once
 
@@ -18,7 +18,6 @@ _CLASSIC_BEFORE = 1980
 _LATE_AFTER = timedelta(days=365)
 _MASTERED_TITLES = 100
 _BUTTERFLY_GENRES = 5
-_BILINGUAL_AUDIO = 2
 _TRILOGY = 3
 _WITH_TITLES = frozenset({Need.PLAYS, Need.TITLES})
 
@@ -57,13 +56,13 @@ def original_languages(player: Player) -> Progress:
 def bilingual(player: Player) -> Progress:
     """One film heard in two languages. The one of a play recorded before its file was kept may never
     have been: next to one that was, it would make two."""
-    heard: dict[str, set[str]] = defaultdict(set)
+    heard: dict[str, list[tuple[str, FinishedPlay]]] = defaultdict(list)
     for play in player.finished:
         language = language_of(play.audio_language)
         if play.item_type == MOVIE and language and play.file_name:
-            heard[play.item_id].add(language)
-            if len(heard[play.item_id]) >= _BILINGUAL_AUDIO:
+            if any(spoken != language and same_film(before, play) for spoken, before in heard[play.item_id]):
                 return once([play.completed_at])
+            heard[play.item_id].append((language, play))
     return Progress()
 
 

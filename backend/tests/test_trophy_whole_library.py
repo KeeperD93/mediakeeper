@@ -94,6 +94,7 @@ def test_copies_that_nobody_numbered_make_no_library_larger():
 
 ONE = held_film(0)
 UNNUMBERED = held_film(0, tmdb_id=None)
+NAMELESS = held_film(0, tmdb_id=None, name="")
 
 
 @pytest.mark.parametrize(("played", "now", "same"), [
@@ -103,6 +104,8 @@ UNNUMBERED = held_film(0, tmdb_id=None)
     pytest.param(ONE, held_film(0, item_id="new", runtime_ticks=SECOND), False, id="a remake, maybe"),
     pytest.param(ONE, held_film(0, name="Another", runtime_ticks=SECOND, tmdb_id=1), False, id="its id given to another film"),
     pytest.param(UNNUMBERED, UNNUMBERED, True, id="nobody identified it"),
+    pytest.param(UNNUMBERED, held_film(0, tmdb_id=None, runtime_ticks=SECOND), True, id="nor its better copy"),
+    pytest.param(NAMELESS, held_film(0, name="", tmdb_id=None, runtime_ticks=SECOND), False, id="nor named it"),
 ])
 def test_a_film_is_told_by_two_clues(played, now, same):
     assert _given([*FILMS[1:], now], [*FILMS[1:], played]) is (True if same else None)

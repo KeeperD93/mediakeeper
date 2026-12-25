@@ -252,8 +252,8 @@ async def test_trophies_count_a_removed_title_and_the_series_of_an_episode(db_se
     alice, _ = await make_portal_user(db_session, username="alice")
     await seed_achievements(db_session)
     db_session.add_all([
-        _title("seen", 1), _title("show", 4, "tv"), _title("back", 5),
-        _play("seen"), _play("episode-1", series_id="show"), _play("back"),
+        _title("seen", 1), _title("show", 4, "tv", title="Test Show"), _title("back", 5),
+        _play("seen"), _play("episode-1", series_id="show", series_name="Test Show"), _play("back"),
     ])
     await db_session.commit()
     await purge_removed(db_session, "movie", {"another"})

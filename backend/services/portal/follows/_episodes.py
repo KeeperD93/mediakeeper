@@ -37,23 +37,24 @@ def unpacked(seasons: dict[str, list[int]]) -> set[Episode]:
     return {(int(season), episode) for season, episodes in seasons.items() for episode in episodes}
 
 
-async def episodes_held(db: AsyncSession, series: Collection[int]) -> dict[int, set[Episode]]:
-    """By TMDB id, whatever the number of libraries that hold the series. Told by their numbers: an
-    episode without any is a file the media server has not read yet, and a film has none."""
-    held = defaultdict(set)
+async def episodes_held(db: AsyncSession, series: Collection[int]) -> dict[int, dict[Episode, set[str]]]:
+    """By TMDB id, with the libraries that hold each. Told by their numbers: an episode without any
+    is a file the media server has not read yet, and a film has none."""
+    held: dict[int, dict[Episode, set[str]]] = defaultdict(lambda: defaultdict(set))
     rows = await db.execute(
         select(
-            LibraryTitle.tmdb_id, LibraryTitle.season_number,
+            LibraryTitle.tmdb_id, LibraryTitle.library_id, LibraryTitle.season_number,
             LibraryTitle.episode_number, LibraryTitle.last_episode_number,
         ).where(
             LibraryTitle.tmdb_id.in_(series),
             LibraryTitle.season_number.is_not(None), LibraryTitle.episode_number.is_not(None),
         )
     )
-    for tmdb_id, season, first, last in rows:
+    for tmdb_id, library_id, season, first, last in rows:
         together = (last or first) - first
         count = together + 1 if 0 < together < MOST_EPISODES_IN_A_FILE else 1
-        held[tmdb_id].update((season, first + n) for n in range(count))
+        for n in range(count):
+            held[tmdb_id][season, first + n].add(library_id)
     return held
 
 

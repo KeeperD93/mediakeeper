@@ -51,6 +51,27 @@ minutes after 3 failures in 5 minutes. Emby also locks an account by
 itself after a few failures, for about a minute: during that time even
 the right password is refused. No setting needs changing.
 
+## Media folders
+
+Mount each media folder at the path Emby reads it at, the one shown for
+the folders of its libraries, and list it in `MEDIAKEEPER_PATH_ROOTS`.
+Emby names each file by that path, and MediaKeeper looks for it there.
+
+- **Under another path**, no duplicate can be deleted: nothing says for
+  certain that the file found is the one Emby means. A subtitle is still
+  downloaded, and a track removed, when a single file found has the same
+  name and the size Emby says. With two of them, or a film replaced since
+  Emby last read it, nothing is written. When the library is not mounted
+  here, a copy of that name and size is taken for the film.
+- **Emby reads them under `/data`**, which MediaKeeper keeps for itself:
+  mount the folder of each library on its own
+  (`/srv/media/movies:/data/movies`), never the whole on `/data`. The
+  names `avatars`, `backups`, `cache`, `logs` and `pg` are taken there.
+- **Emby runs on Windows, or reads a share** (`D:\Movies`,
+  `\\nas\movies`): no folder can bear that path here. Subtitles work as
+  under another path; delete the duplicates in Emby or in the Media
+  Manager.
+
 ## A second instance to try things on
 
 A dev or preprod instance usually starts from a copy of the main one's

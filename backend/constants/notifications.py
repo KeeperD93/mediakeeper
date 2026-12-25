@@ -140,9 +140,9 @@ LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 # pour its whole library into every bell.
 LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
 
-# The last reading of the libraries whose new episodes were told, as its date. Empty until
-# a first one was looked at.
-FOLLOWED_SERIES_READING_SETTING: Final[str] = "portal.library.followed_reading"
+# When each library was last read, as of the last time new episodes were told: a JSON object,
+# by library. Empty until a first reading was looked at.
+FOLLOWED_SERIES_READING_SETTING: Final[str] = "portal.library.followed_readings"
 
 # The last portal version the members were told about. A migration sets it on an
 # instance that already had accounts; empty, the instance is new, and the version

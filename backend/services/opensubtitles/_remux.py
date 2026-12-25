@@ -10,6 +10,7 @@ import shutil
 import uuid
 from pathlib import Path
 
+from constants.subtitle_errors import LOCAL_FILE_NOT_FOUND
 from services.media_manager._claims import claim, in_use
 
 from ._constants import logger
@@ -144,7 +145,7 @@ async def _safe_remux(
 async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:
     version = _version(source)
     if version is None:
-        raise RemuxError("local_file_not_found")
+        raise RemuxError(LOCAL_FILE_NOT_FOUND)
     _, size, _ = version
     # Numbers read on another version of the file may now be those of other tracks.
     if size != file_size:
