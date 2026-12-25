@@ -97,6 +97,8 @@ export function usePushDevice() {
       await navigator.serviceWorker.ready
       let subscription = await manager.getSubscription()
       if (subscription && !isOpenedWith(subscription, key)) {
+        // Kept until the new box is held: cut short, this starts again at the next opening.
+        addPausedMark(mark)
         await giveUp(subscription)
         subscription = null
       }
@@ -134,6 +136,8 @@ export function usePushDevice() {
     } catch {
       // Already gone on the portal's side: the browser still has to let go.
     }
+    // After the answer: one to `refresh`, asked just before, would say it is still held.
+    registered.value = false
     await subscription.unsubscribe()
   }
 
@@ -170,6 +174,14 @@ export function usePushDevice() {
    * changed keys since: a database put back from elsewhere brings others.
    */
   async function resume() {
+    if (!navigator.locks) return resumeAlone()
+    // Tabs opened together would each give up the box another just got. One is enough, and
+    // none waits: a tab put to sleep in the middle would hold up all the others.
+    const alone = { ifAvailable: true }
+    return navigator.locks.request('mk-push-resume', alone, lock => lock && resumeAlone())
+  }
+
+  async function resumeAlone() {
     await sendAwayTheOneBefore()
     if (state.value !== NOTIFY_STATE.GRANTED) return
     const marks = pausedMarks()
@@ -178,7 +190,10 @@ export function usePushDevice() {
     const { key, mark } = await readKey()
     const isDeaf = subscription && !isOpenedWith(subscription, key)
     // Held for nobody, somebody took this browser off their list: it stays off.
-    if (marks.includes(mark) || (isDeaf && (await refresh()))) await registerCurrentDevice()
+    if (!marks.includes(mark) && !(isDeaf && (await refresh()))) return
+    await registerCurrentDevice()
+    // A list on screen still shows the box given up, and could no longer take it off.
+    if (isDeaf) await loadDevices()
   }
 
   // Their session ran out here, nobody signed out: the portal alone knows whose box it is.
