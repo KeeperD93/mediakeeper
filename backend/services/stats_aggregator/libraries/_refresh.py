@@ -10,6 +10,7 @@ from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
 from core.database import insert_into, lock_until_commit, release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import LibraryCache, PlaybackSession
+from services.library_languages import ask_library_languages, keep_library_languages
 from services.settings import get_active_media_source
 from services.stats_collector._cache import _item_lib_cache
 
@@ -50,8 +51,11 @@ async def refresh_library_cache(db: AsyncSession):
             return
 
         libraries = {library["ItemId"]: library for library in res.json() if library.get("ItemId")}
+        languages = await ask_library_languages(server.client, url, server.headers, libraries)
         reading = await start_reading(db, datetime.now(UTC))
         if libraries:
+            if languages is not None:
+                await keep_library_languages(db, languages)
             await _let_go_of_former_libraries(db, server, libraries)
             await _keep_libraries(db, libraries)
         for lib_id in libraries:

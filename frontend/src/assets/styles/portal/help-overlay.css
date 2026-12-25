@@ -39,7 +39,7 @@
   -webkit-backdrop-filter: var(--portal-blur-md);
   backdrop-filter: var(--portal-blur-md);
 }
-@media (max-width: 767px) {
+@media (max-width: 860px) {
   .pt-help-overlay {
     padding: 0;
     align-items: stretch;
@@ -232,7 +232,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: clamp(1.25rem, 2.4vw, 2rem);
+  /* The close button stays while the text scrolls: it has the right margin to itself. */
+  padding: clamp(1.25rem, 2.4vw, 2rem) 76px clamp(1.25rem, 2.4vw, 2rem) clamp(1.25rem, 2.4vw, 2rem);
   overflow-y: auto;
 }
 
@@ -277,9 +278,35 @@
     border: none;
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
+  /* Every category at a glance, under the title and beside nothing that scrolls. */
   .pt-help-side {
+    gap: 0.75rem;
     border-right: none;
     border-bottom: 1px solid var(--portal-border-default);
-    max-height: 38vh;
+    /* The administrator's buttons, or a phone on its side, leave half the screen to the text. */
+    max-height: 50vh;
+  }
+  .pt-help-side-head {
+    min-height: 40px;
+    padding-right: 56px;
+  }
+  .pt-help-cats {
+    flex-flow: row wrap;
+    gap: 0.35rem;
+  }
+  .pt-help-cat {
+    min-height: 44px;
+    gap: 0.4rem;
+    padding: 0.4rem 0.65rem;
+    background: var(--portal-surface-3);
+  }
+  .pt-help-cat-count {
+    display: none;
+  }
+  .pt-help-cat--active {
+    box-shadow: inset 0 -3px 0 var(--pt-help-c1);
+  }
+  .pt-help-content {
+    padding-right: clamp(1.25rem, 2.4vw, 2rem);
   }
 }

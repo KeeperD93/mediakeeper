@@ -4,7 +4,6 @@ Smaller buckets bundled here so each category file stays close in size to
 the others (300-line file-size convention)."""
 from __future__ import annotations
 
-
 HELP_GENERAL: list[dict] = [
     {
         "slug": "les-notifications",
@@ -47,15 +46,14 @@ HELP_GENERAL: list[dict] = [
         "fr": {
             "title": "Regarder du contenu surprise (bouton Surprise)",
             "body_html": """
-<p>En bas à droite de l'écran, le <strong>bouton Surprise</strong> (icône de dés) te propose au hasard <strong>un film ou un épisode</strong> à regarder, sélectionné parmi les contenus :</p>
-<ul>
-  <li>Disponibles sur Emby.</li>
-  <li>Que tu n'as <strong>pas encore vus</strong>.</li>
-  <li>Compatibles avec tes <strong>genres préférés</strong>.</li>
-  <li>Notés positivement par la communauté.</li>
-</ul>
-<p>Tu peux relancer la roulette autant de fois que tu veux ; chaque clic propose un nouveau titre. Si rien ne te tente, ferme simplement la fenêtre.</p>
-<p>C'est l'outil parfait quand tu hésites devant la bibliothèque pendant 20 minutes sans rien lancer.</p>
+<p>Tu ne sais pas quoi regarder ? Touche le bouton rond <strong>« + »</strong>, en bas à droite, puis les dés <strong>« Surprise ! »</strong> : le portail tire au sort un titre de la bibliothèque.</p>
+<ol>
+  <li>Choisis ce qui te tente : <strong>« Film »</strong>, <strong>« Film d'animation »</strong>, <strong>« Série »</strong>, <strong>« Manga »</strong> ou <strong>« Documentaire »</strong>.</li>
+  <li>Touche <strong>« Lancer »</strong>. Le tirage s'arrête sur un titre, avec son affiche, son résumé et sa note.</li>
+  <li>Regarde la <strong>bande annonce</strong>, ouvre le titre dans <strong>Emby</strong>, ou touche <strong>« Je retente ma chance »</strong>.</li>
+</ol>
+<p>Tous les titres disponibles participent, ceux que tu as déjà vus compris. Le petit haut-parleur coupe le son du tirage.</p>
+<p>Utiliser ce bouton fait avancer le trophée <strong>« Chanceux »</strong>.</p>
 """.strip(),
         },
     },
@@ -69,19 +67,17 @@ HELP_ISSUES: list[dict] = [
         "icon": "LifeBuoy",
         "sort_order": 10,
         "fr": {
-            "title": "Comment créer un ticket de problème ?",
+            "title": "Signaler un problème",
             "body_html": """
-<p>Si quelque chose ne fonctionne pas (lecture qui plante, sous-titres absents, demande bloquée, fonctionnalité étrange), tu peux ouvrir un <strong>ticket</strong> que les administrateurs traiteront.</p>
+<p>Un film sans son, des sous-titres absents, une lecture qui s'arrête ? Signale-le sur la page <strong>« Problèmes »</strong> : les administrateurs te répondent au même endroit.</p>
 <ol>
-  <li>Ouvre le menu avatar (en haut à droite) → <strong>Mes tickets</strong>.</li>
-  <li>Clique sur <strong>« Nouveau ticket »</strong>.</li>
-  <li>Choisis une <strong>catégorie</strong> : lecture, demande, compte, autre.</li>
-  <li>Donne un <strong>titre court</strong> (ex. « Pas de son sur l'épisode 3 de XYZ »).</li>
-  <li>Décris le problème avec un <strong>maximum de détails</strong> : quel appareil, quel navigateur ou app Emby, à quel moment, message d'erreur visible.</li>
-  <li>Tu peux joindre une capture d'écran si elle aide.</li>
-  <li>Valide. L'administrateur reçoit une notification immédiate.</li>
+  <li>Ouvre <strong>« Problèmes »</strong>, puis touche <strong>« Signaler un problème »</strong>.</li>
+  <li>Choisis <strong>« Sur ma bibliothèque »</strong> et cherche le film ou la série. Pour une série, tu peux préciser les saisons ou les épisodes. Pour tout le reste, choisis <strong>« Hors bibliothèque »</strong> et écris le sujet.</li>
+  <li>Choisis le <strong>type de problème</strong> : audio, sous-titres, vidéo, métadonnées, lecture, fichier ou autre.</li>
+  <li>Décris ce qui se passe : sur <strong>quel appareil</strong>, avec quelle application, à <strong>quel moment</strong> du film, et le message affiché s'il y en a un.</li>
+  <li>Touche <strong>« Enregistrer »</strong>. Les administrateurs sont prévenus.</li>
 </ol>
-<p>Tu peux suivre l'état de tes tickets et y ajouter des messages depuis <strong>Mes tickets</strong>. Une réponse de l'admin déclenche une notification.</p>
+<p><strong>Suivre un problème :</strong> ouvre-le dans la liste pour lire les réponses et en écrire une. Son état change au fil du temps : <em>« Ouvert »</em>, <em>« En cours »</em>, <em>« Résolu »</em>, puis <em>« Fermé »</em>, où on ne peut plus répondre. La cloche te prévient de chaque réponse, et quand il est résolu.</p>
 """.strip(),
         },
     },

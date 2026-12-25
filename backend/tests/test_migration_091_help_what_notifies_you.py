@@ -16,9 +16,8 @@ import sqlalchemy as sa
 from alembic import command
 
 from models.base import Base
-from services.portal.help_content import HELP_SEED
 from services.portal.help_sanitize import sanitize_html
-from tests._migration_helpers import alembic_db_at
+from tests._migration_helpers import alembic_db_at, is_a_known_starter_text
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 REVISION = "091_help_what_notifies_you"
@@ -162,9 +161,7 @@ def test_each_article_starts_from_the_text_written_last():
 
 
 @pytest.mark.parametrize("lang", ["fr", "en"])
-def test_the_events_rewrite_is_the_current_starter_text(lang):
+def test_the_events_rewrite_is_a_text_the_start_knows(lang):
     slug = "le-calendrier-et-les-evenements"
-    seeded = next(entry for entry in HELP_SEED if entry["slug"] == slug)
     title, _old, new = TEXTS[slug][lang]
-    assert title == seeded[lang]["title"]
-    assert new.strip() == seeded[lang]["body_html"]
+    assert is_a_known_starter_text(slug, lang, title, new)

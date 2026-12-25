@@ -1,6 +1,6 @@
 /**
- * Setup wizard: language and time zone come first, a zone is saved on « Next », and each
- * tool step still saves what belongs to it.
+ * Setup wizard: language, country and time zone come first, the last two are saved on « Next »,
+ * and each tool step still saves what belongs to it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -11,6 +11,7 @@ const apiFetch = vi.fn()
 const confirm = vi.fn()
 const showToast = vi.fn()
 const setLocale = vi.fn()
+const browserCountry = vi.fn()
 vi.mock('@/composables/useApi', () => ({
   useApi: () => ({ apiGet, apiPut, apiFetch }),
   resolveApiError: (_message, fallback) => fallback,
@@ -37,6 +38,10 @@ vi.mock('@/utils/instanceTimezone', async importOriginal => ({
   ...(await importOriginal()),
   browserZone: () => 'Asia/Tokyo',
 }))
+vi.mock('@/utils/instanceCountry', async importOriginal => ({
+  ...(await importOriginal()),
+  browserCountry: () => browserCountry(),
+}))
 
 import OnboardingWizard from '@/components/OnboardingWizard.vue'
 
@@ -48,14 +53,23 @@ const GROUPS = [
 const NOT_SAVED = { timezone: null, effective: 'UTC', groups: GROUPS }
 const SAVED = { timezone: 'Asia/Tokyo', effective: 'Asia/Tokyo', groups: GROUPS }
 const ZONE_URL = '/api/system/timezone'
+const COUNTRY_URL = '/api/system/country'
+const [LANGUAGE, COUNTRY, ZONE] = [0, 1, 2]
 const TIME_ZONE_STEP = 'onboarding.stepLocale'
 
-function serve({ zone = NOT_SAVED, onboardingDone = false, tools = {} } = {}) {
+// Saved by default: what is said of the zone is then said of it alone.
+function serve({
+  zone = NOT_SAVED,
+  country = { country: 'JP' },
+  onboardingDone = false,
+  tools = {},
+} = {}) {
   const routes = {
     '/api/settings/tools': tools,
     '/api/settings/media-folders': [],
     '/api/onboarding/status': { authenticated: true, onboarding_done: onboardingDone },
     [ZONE_URL]: zone,
+    [COUNTRY_URL]: country,
   }
   apiGet.mockImplementation(async url => {
     if (routes[url] === null) throw new Error('Test error')
@@ -89,17 +103,20 @@ describe('OnboardingWizard', () => {
   beforeEach(() => {
     apiGet.mockReset()
     apiFetch.mockReset().mockResolvedValue({})
-    apiPut.mockReset().mockImplementation(async (_url, { timezone }) => ({
-      timezone,
-      effective: timezone,
-      groups: GROUPS,
-    }))
+    apiPut
+      .mockReset()
+      .mockImplementation(async (url, body) =>
+        url === COUNTRY_URL
+          ? body
+          : { timezone: body.timezone, effective: body.timezone, groups: GROUPS },
+      )
+    browserCountry.mockReset().mockReturnValue('DE')
     confirm.mockReset().mockResolvedValue(true)
     showToast.mockClear()
     setLocale.mockReset().mockResolvedValue(true)
   })
 
-  it('asks for the language and the time zone before anything else to configure', async () => {
+  it('asks for the language, the country and the time zone before anything else to configure', async () => {
     const w = await open()
     expect(w.findAll('.ob-nav-label').map(label => label.text())).toEqual([
       'onboarding.stepWelcome',
@@ -113,15 +130,15 @@ describe('OnboardingWizard', () => {
     ])
     await next(w)
     expect(activeStep(w)).toBe(TIME_ZONE_STEP)
-    expect(menus(w)).toHaveLength(2)
+    expect(menus(w)).toHaveLength(3)
   })
 
-  it('uses the shared menu arrow on both menus', async () => {
+  it('uses the shared menu arrow on every menu', async () => {
     const w = await openOnZoneStep()
     menus(w).forEach(menu => expect(menu.classes()).toContain('mk-select-chevron'))
   })
 
-  it('names both menus for screen readers', async () => {
+  it('names every menu for screen readers', async () => {
     const w = await openOnZoneStep()
     menus(w).forEach(menu => {
       const label = w.find(`label[for="${menu.attributes('id')}"]`)
@@ -131,7 +148,7 @@ describe('OnboardingWizard', () => {
 
   it('changes the language at once, staying on the step', async () => {
     const w = await openOnZoneStep()
-    await menus(w)[0].setValue('en')
+    await menus(w)[LANGUAGE].setValue('en')
     await flushPromises()
     expect(setLocale).toHaveBeenCalledWith('en')
     expect(activeStep(w)).toBe(TIME_ZONE_STEP)
@@ -139,7 +156,7 @@ describe('OnboardingWizard', () => {
 
   it('offers the zone of the browser and saves a first choice without asking', async () => {
     const w = await openOnZoneStep()
-    expect(menus(w)[1].element.selectedOptions[0].text).toBe('(UTC+09:00) Tokyo')
+    expect(menus(w)[ZONE].element.selectedOptions[0].text).toBe('(UTC+09:00) Tokyo')
     await next(w)
     expect(confirm).not.toHaveBeenCalled()
     expect(apiPut).toHaveBeenCalledExactlyOnceWith(ZONE_URL, { timezone: 'Asia/Tokyo' })
@@ -148,7 +165,7 @@ describe('OnboardingWizard', () => {
 
   it('saves another row picked in the list', async () => {
     const w = await openOnZoneStep()
-    await menus(w)[1].setValue('Amsterdam')
+    await menus(w)[ZONE].setValue('Amsterdam')
     await next(w)
     expect(apiPut).toHaveBeenCalledExactlyOnceWith(ZONE_URL, { timezone: 'Europe/Berlin' })
   })
@@ -163,7 +180,7 @@ describe('OnboardingWizard', () => {
 
   it('asks before changing a saved zone, then saves it', async () => {
     const w = await openOnZoneStep({ zone: SAVED })
-    await menus(w)[1].setValue('Amsterdam')
+    await menus(w)[ZONE].setValue('Amsterdam')
     await next(w)
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -178,7 +195,7 @@ describe('OnboardingWizard', () => {
   it('stays on the step when the change of a saved zone is refused', async () => {
     confirm.mockResolvedValue(false)
     const w = await openOnZoneStep({ zone: SAVED })
-    await menus(w)[1].setValue('Amsterdam')
+    await menus(w)[ZONE].setValue('Amsterdam')
     await next(w)
     expect(apiPut).not.toHaveBeenCalled()
     expect(activeStep(w)).toBe(TIME_ZONE_STEP)
@@ -219,16 +236,74 @@ describe('OnboardingWizard', () => {
 
   it('keeps the language and moves on when the zones cannot be read', async () => {
     const w = await openOnZoneStep({ zone: null })
-    expect(menus(w)).toHaveLength(1)
+    expect(menus(w)).toHaveLength(2)
     expect(showToast).toHaveBeenCalledTimes(1)
     await next(w)
     expect(apiPut).not.toHaveBeenCalled()
     expect(activeStep(w)).toBe('Emby')
   })
 
-  it('does not read the zones while the wizard stays hidden', async () => {
+  it('does not read the zones nor the country while the wizard stays hidden', async () => {
     await open({ onboardingDone: true })
     expect(apiGet).not.toHaveBeenCalledWith(ZONE_URL)
+    expect(apiGet).not.toHaveBeenCalledWith(COUNTRY_URL)
+  })
+
+  describe('country', () => {
+    const TO_CHOOSE = { zone: SAVED, country: { country: null } }
+    const country = w => menus(w)[COUNTRY].element.selectedOptions[0].text
+    const countryRow = w => w.findAll('.ob-done-item')[1]
+
+    it('offers the one of the browser, saved on « Next »', async () => {
+      const w = await openOnZoneStep(TO_CHOOSE)
+      expect(country(w)).toBe('Allemagne')
+      await next(w)
+      expect(apiPut).toHaveBeenCalledExactlyOnceWith(COUNTRY_URL, { country: 'DE' })
+      expect(activeStep(w)).toBe('Emby')
+    })
+
+    it('saves another one, and shows it as configured', async () => {
+      const w = await openOnZoneStep(TO_CHOOSE)
+      await menus(w)[COUNTRY].setValue('US')
+      await next(w)
+      expect(apiPut).toHaveBeenCalledExactlyOnceWith(COUNTRY_URL, { country: 'US' })
+      for (let step = 0; step < 5; step += 1) await skip(w)
+      expect(countryRow(w).text()).toContain('settings.countryTitle')
+      expect(countryRow(w).classes()).toContain('ok')
+    })
+
+    it('keeps the one saved, whatever the browser says', async () => {
+      const w = await openOnZoneStep({ zone: SAVED })
+      expect(country(w)).toBe('Japon')
+      await next(w)
+      expect(apiPut).not.toHaveBeenCalled()
+    })
+
+    it('is left to choose when nothing tells where the browser is', async () => {
+      browserCountry.mockReturnValue('')
+      const w = await openOnZoneStep(TO_CHOOSE)
+      expect(country(w)).toBe('settings.countryToChoose')
+      await next(w)
+      expect(apiPut).not.toHaveBeenCalled()
+      for (let step = 0; step < 5; step += 1) await skip(w)
+      expect(countryRow(w).classes()).toContain('skip')
+    })
+
+    it('stays on the step and says so when the server refuses it', async () => {
+      apiPut.mockRejectedValue(new Error('invalid_country'))
+      const w = await openOnZoneStep(TO_CHOOSE)
+      await next(w)
+      expect(activeStep(w)).toBe(TIME_ZONE_STEP)
+      expect(showToast).toHaveBeenCalledTimes(1)
+    })
+
+    it('has no menu when it cannot be read, and holds nobody up', async () => {
+      const w = await openOnZoneStep({ zone: SAVED, country: null })
+      expect(menus(w)).toHaveLength(2)
+      expect(showToast).toHaveBeenCalledTimes(1)
+      await next(w)
+      expect(activeStep(w)).toBe('Emby')
+    })
   })
 
   it('saves each tool on its own step', async () => {

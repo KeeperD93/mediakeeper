@@ -74,6 +74,19 @@ describe('usePortalHomeData', () => {
     vi.unstubAllGlobals()
   })
 
+  it('knows the platforms once the server named them, and keeps them if it no longer answers', async () => {
+    ROWS['/api/portal/catalog/platforms'] = { items: ['netflix', 'prime'] }
+    const { home } = mountHome()
+    expect([home.platforms.value, home.answered.platforms]).toEqual([[], undefined])
+
+    await home.loadAllData()
+    expect([home.platforms.value, home.answered.platforms]).toEqual([['netflix', 'prime'], true])
+
+    mocks.apiGet.mockRejectedValue(new Error('Test error'))
+    await home.loadAllData()
+    expect(home.platforms.value).toEqual(['netflix', 'prime'])
+  })
+
   it('shows a hero title only once its availability is stamped', async () => {
     let release
     mocks.checkAvailability.mockReturnValue(
