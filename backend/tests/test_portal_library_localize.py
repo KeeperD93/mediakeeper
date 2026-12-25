@@ -158,7 +158,7 @@ async def test_recent_endpoint_localizes(client, db_session, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_silent_tmdb_does_not_hold_the_home(monkeypatch):
+async def test_a_silent_tmdb_does_not_hold_the_home(db_session, monkeypatch):
     async def _never(*_args, **_kwargs):
         await asyncio.Event().wait()
 
@@ -167,4 +167,4 @@ async def test_a_silent_tmdb_does_not_hold_the_home(monkeypatch):
     items = [{**_items()[0], "tmdb_id": number} for number in range(1, 51)]
 
     async with asyncio.timeout(5):
-        assert await al.localize_emby_items(None, items, "en") == items
+        assert await al.localize_emby_items(db_session, items, "en") == items
