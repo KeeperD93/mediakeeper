@@ -185,6 +185,7 @@ utilisateurs.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.
+- Tous les trophées — les catégories sont dans ta langue, « Curateur » et « Bibliothécaire » ont leur icône.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
 - Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.

@@ -183,6 +183,7 @@ This section intentionally has no date so it is not shown to users.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Trophies and calendar — their window works from the keyboard, and Escape closes it.
+- All trophies — the categories are in your language, "Curator" and "Librarian" have their icon.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
 - Server restart — an open page reloads, and you stay signed in.
