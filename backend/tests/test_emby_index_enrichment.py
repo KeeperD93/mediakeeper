@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
@@ -250,6 +250,28 @@ async def test_an_answer_is_not_given_to_a_title_identified_again_meanwhile(db_s
     assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 1
     title = (await _index(db_session))["film-1"]
     assert (title.tmdb_id, title.media_type, title.collection_id, title.enriched_at) == (*now, None, None)
+
+
+@pytest.mark.asyncio
+async def test_what_tmdb_said_of_the_former_title_while_a_scan_wrote_the_new_one_is_forgotten(db_session):
+    """The loop answers after the scan has read the title, and before it writes another number: nothing would ask again."""
+    db_session.add(_title("film-1", 1))
+    await db_session.commit()
+    read = await _index(db_session)
+    said = {
+        "original_language": "it", "collection_id": 77, "genre_ids": [27], "christmas": True, "runtime_minutes": 85,
+        "enriched_at": datetime.now(UTC),
+    }
+    # From another session: that of the scan goes on with what it has read.
+    await db_session.execute(update(EmbyTmdbIndex).values(said).execution_options(synchronize_session=False))
+
+    await _upsert_index(db_session, "film-1", 2, "movie", "Test Movie", production_year=2019)
+    await db_session.commit()
+
+    await _index(db_session)
+    title = read["film-1"]
+    assert (title.tmdb_id, title.production_year) == (2, 2019)
+    assert {field: getattr(title, field) for field in said} == dict.fromkeys(said)
 
 
 @pytest.mark.asyncio
