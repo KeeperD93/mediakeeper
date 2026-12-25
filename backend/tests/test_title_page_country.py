@@ -1,7 +1,10 @@
 """The age rating and the platforms of a title are those of one country, never of another."""
 import pytest
 
-from services.portal.discover_details_enrich import pick_certification, pick_watch_providers
+from services.portal.discover_details_enrich import (
+    pick_certification,
+    pick_watch_providers,
+)
 
 FILM = {"release_dates": {"results": [
     {"iso_3166_1": "AD", "release_dates": [{"certification": "18"}]},
