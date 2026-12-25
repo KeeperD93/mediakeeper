@@ -107,7 +107,7 @@ def _bob_first(**fields) -> Player:
             completed_at=evening + hour,
         )],
         others=Others([bob._replace(**fields)]),
-        titles={"show-1": Title(2026, "fr", evening - timedelta(days=5), None, removed=False, is_series=True)},
+        titles={"show-1": Title(2026, "fr", evening - timedelta(days=5), None, removed=False, name="Test Show", is_series=True)},
     )
 
 

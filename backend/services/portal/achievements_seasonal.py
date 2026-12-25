@@ -56,6 +56,7 @@ SEASONAL_COLUMNS = (
     PlaybackSession.item_name,
     PlaybackSession.session_key,
     PlaybackSession.runtime_ticks,
+    PlaybackSession.duration_ticks,
     PlaybackSession.watched_seconds,
 )
 
@@ -70,6 +71,7 @@ class SeasonalPlay(NamedTuple):
     item_type: str
     genres: str | None
     item_name: str
+    length_ticks: int | None
     local_start: datetime
 
 
@@ -111,7 +113,8 @@ async def _compute_seasonal_years(
     zone = await get_instance_zone(db)
     plays = [
         SeasonalPlay(
-            started, to_utc(row.ended_at), finished, row.item_id, row.item_type, row.genres, row.item_name, local_start,
+            started, to_utc(row.ended_at), finished, row.item_id, row.item_type, row.genres, row.item_name,
+            row.duration_ticks or row.runtime_ticks, local_start,
         )
         for row in rows
         if (finished := finished_at(row)) and (started := to_utc(row.started_at))

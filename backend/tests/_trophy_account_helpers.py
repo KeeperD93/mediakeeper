@@ -145,7 +145,7 @@ async def make_champion(db, user_id: int, rival_id: int, name: str = "alice") ->
             })
             if is_movie and n < 1900:
                 titles.append({
-                    "emby_item_id": item_id, "tmdb_id": 500_000 + n, "media_type": "movie", "title": "Test Movie",
+                    "emby_item_id": item_id, "tmdb_id": 500_000 + n, "media_type": "movie", "title": plays[-1]["item_name"],
                     "production_year": 1950 + n % 70,
                     # Twenty languages kept for private use, and French two days out of three.
                     "original_language": "fr" if day % 80 >= 20 else f"q{chr(ord('a') + day % 20)}", "date_created": FIRST_DAY,

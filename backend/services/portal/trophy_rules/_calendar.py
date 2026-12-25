@@ -93,14 +93,14 @@ def _movie_on(on_day: Callable[[datetime], bool], title_field: str, counts: Call
 
 def _movie_of_genre(genres: frozenset[int | str], on_day: Callable[[datetime], bool]) -> Rule:
     def counts(player: Player, play: Play) -> bool:
-        title = player.title_of(play, by_name=True)
+        title = player.title_of(play)
         return not genres.isdisjoint({*(title and title.genre_ids or ()), *(name.lower() for name in genres_of(play))})
 
     return _movie_on(on_day, "genre_ids", counts)
 
 
 def _is_christmas_movie(player: Player, play: Play) -> bool:
-    title = player.title_of(play, by_name=True)
+    title = player.title_of(play)
     return bool(title and title.christmas) or not _CHRISTMAS_WORDS.isdisjoint(_title_words(play.item_name))
 
 

@@ -172,11 +172,14 @@ def test_a_seasonal_rule_reads_no_column_beyond_the_ones_loaded(achievement_id, 
     enough of, then of one only its title tells about.
     """
     only_for_finished_at = {"session_key", "runtime_ticks", "watched_seconds"}
-    assert {column.key for column in SEASONAL_COLUMNS} - only_for_finished_at | {"local_start"} == set(SeasonalPlay._fields)
+    asked = {column.key for column in SEASONAL_COLUMNS} - only_for_finished_at
+    # How long the title lasts is told by either column.
+    assert asked - {"duration_ticks"} | {"length_ticks", "local_start"} == set(SeasonalPlay._fields)
     day = TRIGGERING_DAY[achievement_id]
     play = SeasonalPlay(
         started_at=day, ended_at=day, completed_at=day, local_start=day, item_id="film-1", item_type="Movie",
         genres=GENRES[achievement_id] if named else "ホラー", item_name="A Test Christmas" if named else "テスト",
+        length_ticks=None,
     )
     title = Title(
         2001, "en", day, None, removed=True, name=play.item_name,

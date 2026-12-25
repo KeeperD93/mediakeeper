@@ -172,6 +172,7 @@ utilisateurs.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
 - Trophées — le 100 % ne demande plus ce que la bibliothèque n'a pas du tout, comme des séries ; ceux que tu as comptent toujours.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
+- Trophées — après une réinstallation d'Emby, un titre jamais vu ne compte plus à la place d'un autre.
 - Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
 - Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
 - Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.

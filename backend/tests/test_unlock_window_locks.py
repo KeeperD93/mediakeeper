@@ -3,7 +3,7 @@ comes second waits, and the database kills neither."""
 import asyncio
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED
@@ -18,7 +18,7 @@ from services.portal.progress_notifications import notify_unlocks
 from services.portal.unlock_window import forget_if_turned_on, mark_shown
 from services.portal.zone_correction._run import _trophies_before
 from tests._portal_profile_helpers import make_portal_user
-from tests._postgres_database import needs_postgres
+from tests._postgres_database import needs_postgres, somebody_waits
 from tests._unlock_window_helpers import due, owe
 
 NAMES = {trophy["id"]: trophy["name_key"] for trophy in ACHIEVEMENT_DEFS}
@@ -33,18 +33,6 @@ async def alice(db_session) -> int:
     return user.id
 
 
-async def _somebody_waits(engine) -> None:
-    waiting = text(
-        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
-    blocked = 0
-    while not blocked:
-        await asyncio.sleep(0.01)
-        # A new transaction each time: this view does not move within one.
-        async with engine.connect() as connection:
-            blocked = await connection.scalar(waiting)
-
-
 async def _during_the_announcement(db, user_id: int, monkeypatch, reach):
     """The check has told of its first trophy when ``reach`` comes for them all."""
     # Numbered against the order they lie in: only an explicit order takes them the same way.
@@ -57,7 +45,7 @@ async def _during_the_announcement(db, user_id: int, monkeypatch, reach):
         told = await create(session, *args)
         if not begun.is_set():
             begun.set()
-            await _somebody_waits(db.bind)
+            await somebody_waits(db.bind)
         return told
 
     monkeypatch.setattr(notifs, "create", tell)

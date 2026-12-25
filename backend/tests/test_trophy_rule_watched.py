@@ -189,7 +189,7 @@ def test_the_lines_of_an_import_are_told_from_each_other():
 @pytest.mark.parametrize("imported_as", _NAMES)
 @pytest.mark.parametrize("key", ["secret_4k", "secret_purist"])
 def test_an_episode_under_two_ids_is_counted_once(key, imported_as):
-    titles = {"show-1": Title(2000, "fr", None, None, removed=False, is_series=True)}
+    titles = {"show-1": Title(2000, "fr", None, None, removed=False, name="Test Show", is_series=True)}
     plays = _here_and_imported(3, imported_as, series_id="show-1")
     assert value_of(key, plays, titles=titles) == 3
     # Not numbered by one of the tools: under its own id, it is still the same.

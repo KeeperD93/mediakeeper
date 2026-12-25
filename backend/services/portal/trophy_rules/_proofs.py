@@ -17,7 +17,15 @@ from services.title_evidence import (
     same_title,
 )
 
-from ._play import EPISODE, MOVIE, FinishedPlay, Title, plain_name
+from ._play import (
+    EPISODE,
+    MOVIE,
+    FinishedPlay,
+    Title,
+    plain_name,
+    same_name,
+    title_among,
+)
 from ._works import Inventory, Work, Works, clues_of, is_another
 
 
@@ -84,13 +92,12 @@ class Proofs:
         """By two of these: its id, its name and its length to the second."""
         name, played = plain_name(play.item_name), _clues(play)
         for title in same_id:
-            if plain(title.name) == name or same_runtime(played, clues_of(title)):
+            if same_name(title.name, play.item_name) or same_runtime(played, clues_of(title)):
                 yield self.works.of(title)
         for title in self._films.get(name, ()):
             if same_runtime(played, clues_of(title)):
                 yield self.works.of(title)
-        known = self._known.get(play.item_id)
-        if known and known.tmdb_id and not known.is_series and plain_name(known.name) == name:
+        if (known := title_among(self._known, play)) and known.tmdb_id:
             yield "film", known.tmdb_id
 
     def _episode(self, play: FinishedPlay, same_id: list[Row]) -> Iterator[Work | None]:
