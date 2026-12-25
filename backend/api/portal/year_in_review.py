@@ -1,4 +1,4 @@
-"""The signed-in member's own year in figures. Nothing in the request can name anybody else."""
+"""The signed-in member's own year in figures, and their rival of it. Nothing in the request can name anybody else."""
 from datetime import MAXYEAR
 from typing import Annotated
 
@@ -10,7 +10,11 @@ from core.database import get_db
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.year_in_review import EARLIEST_YEAR, get_year_in_review
+from services.portal.year_in_review import (
+    EARLIEST_YEAR,
+    get_rival,
+    get_year_in_review,
+)
 
 router = APIRouter(prefix="/year-in-review", tags=["portal-year-in-review"])
 
@@ -28,3 +32,18 @@ async def year_in_review(
     if review is None:
         raise HTTPException(status_code=404, detail="year_not_found")
     return review
+
+
+@router.get("/rival")
+async def year_rival(
+    up: Annotated[tuple[User, UserProfile], Depends(get_current_profile)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    locale: Annotated[str, Depends(get_request_locale)],
+    year: Annotated[int, Query(ge=EARLIEST_YEAR, lt=MAXYEAR)],
+):
+    """404 when nobody was, or when nobody whose profile can still be opened was: the same answer."""
+    user, profile = up
+    rival = await get_rival(db, user, profile, year, lang=locale)
+    if rival is None:
+        raise HTTPException(status_code=404, detail="rival_not_found")
+    return rival

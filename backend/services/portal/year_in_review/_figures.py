@@ -26,6 +26,7 @@ from services.stats_aggregator._titles import title_rankings
 from ._awards import best_rank, levels_gained, trophies_won, year_rankings
 from ._moments import months_of, seconds_per_day, seconds_per_hour
 from ._records import records_of
+from ._rival import find_rival
 from ._roots import roots_of
 from ._titles import TitleKey, Titles
 from ._viewer import Habits, viewer_kind
@@ -63,6 +64,7 @@ async def get_year_in_review(
     # Without the account: when no title says its genres, the whole history would answer for the year.
     genres = await compute_genre_stats(db, None, None, asked.plays, excluded)
     ratio = await compute_media_type_ratio(db, asked.plays, excluded)
+    months_ranked = await year_rankings(db, year, now, zone)
     review = {
         "years": years,
         "year": year,
@@ -80,7 +82,9 @@ async def get_year_in_review(
         "records": await records_of(db, asked, years, player, titles),
         "trophies": await trophies_won(db, user.id, asked.start, asked.end),
         "levels": await levels_gained(db, user.id, asked.start, asked.end),
-        "best_rank": best_rank(user.id, await year_rankings(db, year, now, zone)),
+        "best_rank": best_rank(user.id, months_ranked),
+        # Who it is, the page only asks once the member wants to know.
+        "has_rival": await find_rival(db, user.id, months_ranked) is not None,
         "viewer": viewer_kind(Habits(
             minutes=minutes, hours=hours, long_days=_value(_LONG_DAYS, player), roots=roots,
             movie_minutes=ratio["movie_minutes"], series_minutes=ratio["series_minutes"],

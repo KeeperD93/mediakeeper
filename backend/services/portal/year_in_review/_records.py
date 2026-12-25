@@ -1,7 +1,7 @@
 """What stands out in a year, each asked of whoever already answers for it."""
 from collections import Counter
 from collections.abc import Collection, Iterable
-from datetime import date
+from datetime import UTC, date
 from itertools import batched
 from operator import attrgetter
 from typing import Final
@@ -96,7 +96,7 @@ async def _evenings_held(db: AsyncSession, asked: Asked) -> int:
     """Theirs that somebody came to, as the trophy counts them."""
     return await db.scalar(select(func.count(MKEvent.id)).where(
         MKEvent.creator_user_id == asked.user_id, _took_place(asked.user_id),
-        MKEvent.scheduled_at >= asked.start, MKEvent.scheduled_at < min(asked.end, asked.now),
+        MKEvent.scheduled_at >= asked.start, MKEvent.scheduled_at < min(asked.end, asked.now.astimezone(UTC)),
     )) or 0
 
 
