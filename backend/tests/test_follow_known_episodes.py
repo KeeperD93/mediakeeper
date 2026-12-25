@@ -1,5 +1,5 @@
 """What a series already holds the day somebody follows it is no news to them."""
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -87,6 +87,25 @@ async def test_episodes_listed_before_they_can_be_told_apart_are_left_unknown(db
     await db_session.execute(update(LibraryTitle).values(series_id=f"tv-{SHOW}"))
 
     assert await _followed(db_session) is None
+
+
+@pytest.mark.parametrize(("scanned", "known"), [(None, None), (READ_AT, {})])
+async def test_a_series_the_index_has_not_got_to_can_be_there(db_session, scanned, known):
+    """A new installation lists its episodes an hour or two before the first full scan of its titles."""
+    await episodes_land(db_session, None, 1, 1, 2)
+    await in_library(db_session, SHOW + 1, "tv")
+    await db_session.execute(update(EmbyTmdbIndex).values(enriched_at=scanned))
+
+    assert await _followed(db_session) == known
+
+
+@pytest.mark.parametrize(("ago", "known"), [(HOUR, None), (timedelta(days=2), {"1": [1, 2]})])
+async def test_a_library_read_by_halves_is_waited_for_a_while(db_session, ago, known):
+    """The rest of its old episodes comes with the next reading, or never: one page can stay silent."""
+    await episodes_land(db_session, SHOW, 1, 1, 2, at=datetime.now(UTC) - ago)
+    await db_session.execute(update(LibraryCache).values(complete_readings=None))
+
+    assert await _followed(db_session) == known
 
 
 async def test_nothing_is_known_before_the_first_reading_of_the_libraries(db_session):

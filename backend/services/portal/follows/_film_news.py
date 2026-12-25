@@ -4,6 +4,7 @@ import time
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
+from operator import attrgetter
 from typing import Final, cast
 
 from sqlalchemy import Row, Select, delete, func, or_, select, update
@@ -43,7 +44,9 @@ _SILENCES_BEFORE_STOPPING: Final[int] = 3
 _last_silence: Final[dict[int, float]] = {}
 
 # What ``_tell`` reads of one.
-_OF_A_REMINDER = (ReleaseReminder.user_id, ReleaseReminder.tmdb_id, ReleaseReminder.title, ReleaseReminder.is_adult)
+_OF_A_REMINDER = (
+    ReleaseReminder.id, ReleaseReminder.user_id, ReleaseReminder.tmdb_id, ReleaseReminder.title, ReleaseReminder.is_adult,
+)
 
 
 def _films_here(upto: int | None = None) -> Select:
@@ -87,10 +90,11 @@ async def _tell(
     waiting = defaultdict(list)
     for reminder in reminders:
         waiting[reminder.tmdb_id, reminder.title or ""].append(reminder.user_id)
-    adult = {reminder.tmdb_id for reminder in reminders if reminder.is_adult}
+    # As TMDB gave each of them last: one it had no genre for yet counted as adult.
+    adult = {reminder.tmdb_id: reminder.is_adult for reminder in sorted(reminders, key=attrgetter("id"))}
     told = set()
     for (tmdb_id, title), user_ids in waiting.items():
-        user_ids = await readers_among(db, user_ids, adult=tmdb_id in adult or (tmdb_id, TMDB_MEDIA_MOVIE) in marked)
+        user_ids = await readers_among(db, user_ids, adult=adult[tmdb_id] or (tmdb_id, TMDB_MEDIA_MOVIE) in marked)
         user_ids = await readers_of(db, user_ids, NOTIF_AWAITED_FILM)
         await notifs.create_many(db, user_ids, NOTIF_AWAITED_FILM, {
             "tmdb_id": tmdb_id, "media_type": TMDB_MEDIA_MOVIE, "title": title, **more,

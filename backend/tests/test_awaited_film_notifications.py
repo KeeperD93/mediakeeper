@@ -161,7 +161,9 @@ async def test_tmdb_is_asked_once_a_day_for_each_film_the_soonest_first(db_sessi
         for user_id in (alice, bob):
             await waits_for(db_session, user_id, film, day=day)
 
-    for _ in range(3):
+    await announce_releases(db_session)
+    assert tmdb.asked == ["movie/703", "movie/702"]
+    for _ in range(2):
         await announce_releases(db_session)
 
     assert tmdb.asked == ["movie/703", "movie/702", "movie/701"]
@@ -203,6 +205,22 @@ async def test_nor_those_it_did_not_answer_about_while_it_was_down(db_session, a
     tmdb.titles[f"movie/{FILM}"] = film_details(day="2027-03-10")
 
     assert sum([await announce_releases(db_session) for _ in range(2)]) == 1
+
+
+async def test_a_film_it_answers_about_again_takes_its_place_back(db_session, alice, tmdb, clock):
+    for film, days in ((701, 5), (702, 9)):
+        tmdb.titles[f"movie/{film}"] = film_details(film, day="2027-04-01")
+        await waits_for(db_session, alice, film, day=DAY + timedelta(days=days))
+    answer, tmdb.titles["movie/701"] = tmdb.titles["movie/701"], None
+    await announce_releases(db_session)
+    tmdb.titles["movie/701"] = answer
+    await announce_releases(db_session)
+    tmdb.asked.clear()
+
+    clock(NOON + timedelta(days=1))
+    await announce_releases(db_session)
+
+    assert tmdb.asked == ["movie/701", "movie/702"]
 
 
 async def test_no_connection_waits_for_tmdb(db_session, alice, tmdb, clock, monkeypatch):
@@ -355,6 +373,18 @@ async def test_nobody_hears_who_left_or_who_hides_adult_titles(db_session, make_
         await waits_for(db_session, user_id, day=DAY, is_adult=known_from == "TMDB")
 
     assert await announce_releases(db_session) == 1
+    assert await told(db_session, bob) == [_news()]
+
+
+async def test_a_film_tmdb_had_no_genre_for_yet_is_told_to_whoever_awaited_it_since(db_session, make_user, alice, tmdb, clock):
+    """It counted as adult then: only a member who shows these could wait for it."""
+    await db_session.execute(update(UserProfile).values(hide_adult=False))
+    bob = (await make_user("bob", role="viewer")).id
+    tmdb.titles[f"movie/{FILM}"] = film_details(day="2027-03-10")
+    await waits_for(db_session, alice, day=DAY, is_adult=True)
+    await waits_for(db_session, bob, day=DAY)
+
+    assert await announce_releases(db_session) == 2
     assert await told(db_session, bob) == [_news()]
 
 

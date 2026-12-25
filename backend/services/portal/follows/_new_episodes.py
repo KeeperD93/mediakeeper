@@ -111,10 +111,11 @@ async def _tell(
     # Whoever followed it after that reading found these episodes on its page.
     follows = (await db.execute(
         select(SeriesFollow.user_id, SeriesFollow.title, SeriesFollow.is_adult)
-        .where(SeriesFollow.tmdb_id == tmdb_id, SeriesFollow.created_at < reading)
+        .where(SeriesFollow.tmdb_id == tmdb_id, SeriesFollow.created_at < reading).order_by(SeriesFollow.id)
     )).all()
     titles = {follow.user_id: follow.title for follow in follows}
-    adult = (tmdb_id, TMDB_MEDIA_TV) in marked or any(follow.is_adult for follow in follows)
+    # As TMDB gave it last: one it had no genre for yet counted as adult.
+    adult = (tmdb_id, TMDB_MEDIA_TV) in marked or any(follow.is_adult for follow in follows[-1:])
     readers = await readers_among(db, titles, adult=adult)
     heard = await heard_from_requests(db, readers, tmdb_id, since)
     alike: dict[tuple[str, int], list[int]] = {}

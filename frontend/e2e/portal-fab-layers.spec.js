@@ -45,6 +45,7 @@ const layerAt = (page, selector) =>
     if (hit?.closest('.pt-chat')) return 'chat'
     if (hit?.closest('.pt-fab')) return 'fab'
     if (hit?.closest('.pt-popup-overlay, .pt-bell-popup, .pt-cal-popup')) return 'window'
+    if (hit?.closest('.pt-bell-shade')) return 'shade'
     return hit ? hit.tagName : 'nothing'
   }, selector)
 
@@ -120,6 +121,21 @@ test.describe('The floating "+" on a phone', () => {
       expect(tracker.unexpected).toEqual([])
     })
   }
+
+  test('closes a short bell before it opens anything over it', async ({ page }) => {
+    const tracker = await openTickets(page, {}, 0, [
+      stub('bell-lines', url => url.pathname === '/api/portal/notifications', {
+        items: [],
+        next_cursor: null,
+        has_more: false,
+      }),
+    ])
+    await page.locator('.pt-bell').click()
+    await expect(page.locator('.pt-bell-popup')).toBeVisible()
+
+    expect(await layerAt(page, '.pt-fab-main')).toBe('shade')
+    expect(tracker.unexpected).toEqual([])
+  })
 
   test('opens its chat panel above itself', async ({ page }) => {
     const tracker = await openTickets(page, { chat_enabled: true })

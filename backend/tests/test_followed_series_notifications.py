@@ -263,6 +263,18 @@ async def test_an_adult_title_is_told_to_nobody_who_hides_them(db_session, make_
     assert await told(db_session, bob) == [_news(1)]
 
 
+async def test_a_series_tmdb_had_no_genre_for_yet_is_told_to_whoever_followed_it_since(db_session, make_user, alice):
+    """It counted as adult then: only a member who shows these could follow it."""
+    await db_session.execute(update(UserProfile).values(hide_adult=False))
+    await db_session.execute(update(SeriesFollow).values(is_adult=True))
+    bob = (await make_user("bob", role="viewer")).id
+    await follows(db_session, bob)
+    await episodes_land(db_session, SHOW, 1, 1)
+
+    assert await announce_new_episodes(db_session) == 2
+    assert await told(db_session, bob) == [_news(1)]
+
+
 async def test_a_series_nobody_follows_any_more_is_forgotten(db_session, alice):
     await db_session.execute(delete(SeriesFollow))
     await episodes_land(db_session, SHOW, 1, 1)
