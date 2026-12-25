@@ -25,6 +25,10 @@ from tests._postgres_database import POSTGRES  # noqa: E402
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-pytest-only-012345"
 os.environ["JWT_EXPIRE_MINUTES"] = "60"
 os.environ["DATABASE_URL"] = POSTGRES.url if POSTGRES else "sqlite+aiosqlite:///:memory:"
+# The code takes a ``/data`` folder for the volume of its container, and the machine may have one.
+_WRITTEN = BACKEND_ROOT / ".pytest-temp"
+for _name, _folder in (("LOG_DIR", "logs"), ("MK_IMAGE_CACHE_DIR", "images"), ("BACKUP_PATH", "backups")):
+    os.environ[_name] = str(_WRITTEN / _folder)
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import event as _sa_event  # noqa: E402

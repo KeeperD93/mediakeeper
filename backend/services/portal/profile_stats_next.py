@@ -10,6 +10,7 @@ import logging
 from sqlalchemy import select, desc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import PlaybackSession
 from services.settings import (
@@ -44,12 +45,10 @@ async def fetch_next_to_finish(
     emby_url = ""
     emby_key = ""
     public_url = ""
-    server_id = ""
     if source and source.get("source") in ("emby", "jellyfin"):
         emby_url = source.get("url", "").rstrip("/")
         emby_key = source.get("api_key", "")
         public_url = get_emby_public_url(source)
-        server_id = await get_emby_server_id(source)
 
     if not emby_url or not emby_key:
         return []
@@ -77,6 +76,8 @@ async def fetch_next_to_finish(
     # per-series worker below doesn't re-run the same DB aggregate 40×.
     from services.portal.profile_stats_emby import resolve_emby_user_id
     emby_uid = await resolve_emby_user_id(db, user_filter)
+    await release_connection(db)
+    server_id = await get_emby_server_id(source)
 
     # Step 1: parallel-resolve every series Emby id.
     valid_rows = [r for r in rows if r.series_name]
@@ -141,6 +142,7 @@ async def fetch_next_to_finish(
     # Resolve TMDB ids in one bulk Emby call so card clicks open the
     # right detail page instead of falling back to the Emby id.
     series_ids = [s["series_emby_id"] for s in trimmed if s.get("series_emby_id")]
+    await release_connection(db)  # the last series may have been counted from the plays
     info = await _bulk_fetch_emby_info(series_ids, emby_url, emby_key)
     for s in trimmed:
         tmdb_id = (info.get(s.get("series_emby_id")) or {}).get("tmdb_id")
@@ -172,6 +174,7 @@ async def _series_progress(
 
     if emby_uid is None:
         emby_uid = await resolve_emby_user_id(db, user_filter)
+        await release_connection(db)
     params = {"Fields": "LocationType,ParentIndexNumber,RunTimeTicks,UserData"}
     if emby_uid:
         params["UserId"] = emby_uid

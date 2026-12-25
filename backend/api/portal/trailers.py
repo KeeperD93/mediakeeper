@@ -23,7 +23,12 @@ from models.user import User
 from models.portal.profile import UserProfile
 from api.portal.deps import get_current_profile
 from services.portal.available_localize import localize_emby_items
-from services.portal.trailers import resolve_trailer, resolve_trailers, stream_emby_trailer
+from services.portal.trailers import (
+    resolve_trailer,
+    resolve_trailers,
+    stream_emby_trailer,
+    trailer_sources,
+)
 
 router = APIRouter(prefix="/trailers", tags=["portal-trailers"])
 logger = logging.getLogger("mediakeeper.portal.trailers")
@@ -78,11 +83,12 @@ async def random_trailers(
     # still only return the first ``limit`` successful keys, in the
     # original order of ``items``.
     candidates = [it for it in items if it.get("tmdb_id")]
+    sources = await trailer_sources(db)
 
     async def _resolve_one(it):
         try:
             return await resolve_trailer(
-                db, it.get("media_type", "movie"), int(it["tmdb_id"]),
+                sources, it.get("media_type", "movie"), int(it["tmdb_id"]),
                 locale, emby_item_id=it.get("emby_item_id"),
             )
         except Exception:
@@ -126,7 +132,7 @@ async def resolve(
     """
     try:
         candidates = await resolve_trailers(
-            db, media_type, tmdb_id, locale, emby_item_id=emby_item_id
+            await trailer_sources(db), media_type, tmdb_id, locale, emby_item_id=emby_item_id
         )
     except Exception as e:
         logger.warning("[TRAILERS] resolve failed: %s", e)

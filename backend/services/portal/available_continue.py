@@ -6,6 +6,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from services.settings import (
     get_active_media_source,
@@ -70,6 +71,7 @@ async def get_continue_watching(
         return []
     url, api_key = cfg
     source = await get_active_media_source(db)
+    await release_connection(db)
     public_url = get_emby_public_url(source) if source else ""
     server_id = await get_emby_server_id(source) if source else ""
     client = get_internal_client()
