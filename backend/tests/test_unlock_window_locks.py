@@ -12,9 +12,11 @@ from services.portal import notifications as notifs
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import seed_achievements
 from services.portal.achievements_utils import _load_user_achievement_map
+from services.portal.gdpr_erased import _lock_trophies
 from services.portal.notification_prefs import save_choices
 from services.portal.progress_notifications import notify_unlocks
 from services.portal.unlock_window import forget_if_turned_on, mark_shown
+from services.portal.zone_correction._run import _trophies_before
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
 from tests._unlock_window_helpers import due, owe
@@ -79,6 +81,20 @@ async def _untold(db, user_id: int) -> list[str]:
     return (await db.scalars(select(UserAchievement.achievement_id).where(
         UserAchievement.user_id == user_id, UserAchievement.notified.is_(False),
     ))).all()
+
+
+@needs_postgres
+@pytest.mark.parametrize("reach", [_lock_trophies, lambda db, user_id: _trophies_before(db, user_id, WON)], ids=["purge", "correction"])
+async def test_a_purge_and_a_time_zone_correction_wait_for_the_announcement(db_session, alice, monkeypatch, reach):
+    await owe(db_session, alice, *WON)
+
+    async def admin(session):
+        await reach(session, alice)
+        await session.rollback()
+
+    await _during_the_announcement(db_session, alice, monkeypatch, admin)
+
+    assert await _untold(db_session, alice) == []
 
 
 @needs_postgres
