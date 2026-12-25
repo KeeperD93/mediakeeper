@@ -65,6 +65,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.
 - Statistics — the import also takes backups in the .jsonl format.
+- Statistics — the import no longer makes up a library ("Films", "Séries", "Musique").
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
@@ -161,6 +162,7 @@ This section intentionally has no date so it is not shown to users.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
 - Debug tools — a trophy earned again after being locked is properly recorded.
 - Debug tools — trophies counted in UTC: failed backup and uncertain result reported, trophy earned again announced.
+- Portal — secret trophies: earned whatever the language of the Emby metadata (needs a TMDB key).
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
 - Portal — Events: replying to an invitation from a deleted host no longer fails.
@@ -168,6 +170,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Users — resetting a display name no longer erases text being typed in the panel.
+- Users — deleting an account no longer fails when a trophy is announced at the same moment.
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.

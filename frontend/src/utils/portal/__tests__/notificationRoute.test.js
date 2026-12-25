@@ -7,6 +7,7 @@ import { routeForNotification } from '@/utils/portal/notificationRoute'
 const ticket = { name: 'portal-ticket-detail', params: { id: 9 } }
 const chat = { name: 'portal-home', query: { open: 'chat' } }
 const account = { name: 'portal-settings', hash: '#account' }
+const page = (type, id) => ({ name: 'portal-media-detail', params: { type, id } })
 
 describe('routeForNotification', () => {
   it.each([
@@ -16,6 +17,8 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.TICKET_RESOLVED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.LIST_COPIED, {}, { name: 'portal-lists' }],
     [NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED, {}, { name: 'portal-lists' }],
+    [NOTIF_TYPE.FOLLOWED_SERIES, { tmdb_id: 5, media_type: 'tv', count: 2 }, page('tv', 5)],
+    [NOTIF_TYPE.AWAITED_FILM, { tmdb_id: 6, media_type: 'movie' }, page('movie', 6)],
     [NOTIF_TYPE.NEW_DEVICE, { device: 'Firefox · Linux' }, account],
     [NOTIF_TYPE.SIGN_IN_REFUSED, {}, account],
     [NOTIF_TYPE.PASSWORD_CHANGED, {}, account],

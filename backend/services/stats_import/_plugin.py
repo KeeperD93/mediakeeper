@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import AUDIO_ITEM_TYPES
 from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
@@ -106,12 +105,7 @@ async def _import_plugin_reporting(
                 series_name=series_name,
                 season_number=season_number,
                 episode_number=episode_number,
-                library_name=item_to_library.get(entry.get("ItemId", "")) or (
-                    "Séries" if series_name
-                    else "Films" if item_type == "Movie"
-                    else "Musique" if item_type in AUDIO_ITEM_TYPES
-                    else None
-                ),
+                library_name=item_to_library.get(entry.get("ItemId", "")),
                 client_name=entry.get("ClientName", ""),
                 device_name=entry.get("DeviceName", ""),
                 ip_address=None,

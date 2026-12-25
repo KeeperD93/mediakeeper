@@ -7,33 +7,43 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import date, datetime, time, timedelta
 
+from constants.tmdb_media import (
+    TMDB_GENRE_ACTION,
+    TMDB_GENRE_ADVENTURE,
+    TMDB_GENRE_FAMILY,
+    TMDB_GENRE_HORROR,
+    TMDB_GENRE_ROMANCE,
+)
 from services.instance_time import zone_is_chosen
 from services.portal.play_streak import current_run, record_days
 from services.portal.watch_days import watch_days
 
-from ._play import MOVIE, with_start
+from ._play import MOVIE, Play, with_start
 from ._player import Need, Player, Rule
 from ._progress import Progress, first_times, once
 from ._titles import genres_of
 
 _FRIDAY, _SATURDAY, _SUNDAY = 4, 5, 6
-_HORROR_GENRES = frozenset({"horror", "horreur"})
-_ROMANCE_GENRES = frozenset({"romance"})
-_FAMILY_GENRES = frozenset({"family", "familial", "famille"})
-_SUMMER_GENRES = frozenset({"adventure", "aventure", "action"})
+# By their TMDB numbers, and by the names the media server may give them in French or in English: those
+# answer for a film TMDB was not asked about, or whose genres somebody chose on the media server.
+_HORROR = frozenset({TMDB_GENRE_HORROR, "horror", "horreur"})
+_ROMANCE = frozenset({TMDB_GENRE_ROMANCE, "romance"})
+_FAMILY = frozenset({TMDB_GENRE_FAMILY, "family", "familial", "famille"})
+_SUMMER = frozenset({TMDB_GENRE_ADVENTURE, TMDB_GENRE_ACTION, "adventure", "aventure", "action"})
 _SUMMER_BEGINS, _SUMMER_ENDS = (6, 21), (9, 22)
 _HALLOWEEN = (10, 31)
 _VALENTINE = (2, 14)
 _CHRISTMAS_MONTH = 12
-# No genre names a Christmas movie, neither here nor at the metadata source, so
-# the title is what tells: in both languages, since the media server may give
-# either. Matched on whole words, so a longer word starting the same is left out.
+# TMDB has no Christmas genre but a keyword for it. A title may say as much, in French or in English:
+# matched on whole words, so a longer word starting the same is left out.
 _CHRISTMAS_WORDS = frozenset({"noel", "reveillon", "christmas", "xmas", "santa"})
 _WORD = re.compile(r"[a-z0-9]+")
 _COUNTDOWN_MINUTES = ((23, 59), (0, 0), (0, 1))
 _NIGHT_ENDS = 5
 _NOON = 12
 _GOURMET_DAYS = 7
+_WITH_TITLES = frozenset({Need.PLAYS, Need.TITLES})
+_WITH_PAUSED_DAYS = frozenset({Need.PLAYS, Need.PAUSED_DAYS})
 
 
 def _finished(player: Player, on: Callable[[datetime], bool]) -> Iterable[datetime]:
@@ -66,46 +76,32 @@ def countdown(player: Player) -> Progress:
     )
 
 
-def _movie_of_genre(player: Player, genres: frozenset[str], on_day: Callable[[datetime], bool]) -> Progress:
-    """A movie of one of ``genres`` watched to the end, started on a day ``on_day`` accepts.
+def _movie_on(on_day: Callable[[datetime], bool], title_field: str, counts: Callable[[Player, Play], bool]) -> Rule:
+    """A movie ``counts`` accepts watched to the end, started on a day ``on_day`` accepts.
 
     Their descriptions all name a movie, so an episode of the right genre on the
     right day counts for nothing.
     """
-    return once(
-        play.completed_at for play in with_start(player.finished)
-        if on_day(play.local_start) and play.item_type == MOVIE
-        and any(name.lower() in genres for name in genres_of(play))
-    )
+    def judge(player: Player) -> Progress:
+        return once(
+            play.completed_at for play in with_start(player.finished)
+            if on_day(play.local_start) and play.item_type == MOVIE and counts(player, play)
+        )
+
+    return Rule(judge, _WITH_TITLES, title_field=title_field, films_only=True, on_day=on_day, by_the_clock=True)
 
 
-def friday_13(player: Player) -> Progress:
-    return _movie_of_genre(player, _HORROR_GENRES, lambda at: at.day == 13 and at.weekday() == _FRIDAY)
+def _movie_of_genre(genres: frozenset[int | str], on_day: Callable[[datetime], bool]) -> Rule:
+    def counts(player: Player, play: Play) -> bool:
+        title = player.title_of(play, by_name=True)
+        return not genres.isdisjoint({*(title and title.genre_ids or ()), *(name.lower() for name in genres_of(play))})
+
+    return _movie_on(on_day, "genre_ids", counts)
 
 
-def halloween(player: Player) -> Progress:
-    return _movie_of_genre(player, _HORROR_GENRES, lambda at: (at.month, at.day) == _HALLOWEEN)
-
-
-def valentine(player: Player) -> Progress:
-    return _movie_of_genre(player, _ROMANCE_GENRES, lambda at: (at.month, at.day) == _VALENTINE)
-
-
-def easter(player: Player) -> Progress:
-    return _movie_of_genre(player, _FAMILY_GENRES, lambda at: at.date() == easter_sunday(at.year))
-
-
-def summer(player: Player) -> Progress:
-    return _movie_of_genre(player, _SUMMER_GENRES, lambda at: _SUMMER_BEGINS <= (at.month, at.day) <= _SUMMER_ENDS)
-
-
-def christmas(player: Player) -> Progress:
-    """A movie whose title names Christmas, watched in December."""
-    return once(
-        play.completed_at for play in with_start(player.finished)
-        if play.local_start.month == _CHRISTMAS_MONTH and play.item_type == MOVIE
-        and not _CHRISTMAS_WORDS.isdisjoint(_title_words(play.item_name))
-    )
+def _is_christmas_movie(player: Player, play: Play) -> bool:
+    title = player.title_of(play, by_name=True)
+    return bool(title and title.christmas) or not _CHRISTMAS_WORDS.isdisjoint(_title_words(play.item_name))
 
 
 def _title_words(title: str | None) -> set[str]:
@@ -186,18 +182,17 @@ def gourmet(player: Player) -> Progress:
     return once((noons[day] for day in seventh_days), steps=_GOURMET_DAYS)
 
 
-_WITH_PAUSED_DAYS = frozenset({Need.PLAYS, Need.PAUSED_DAYS})
 RULES = {
     "night_watch": Rule(night_watch, by_the_clock=True),
     "weekend_plays": Rule(weekend_plays, by_the_clock=True),
     "secret_early_bird": Rule(early_bird, by_the_clock=True),
     "secret_newyear": Rule(new_year, by_the_clock=True),
-    "secret_friday13": Rule(friday_13, by_the_clock=True),
-    "secret_halloween": Rule(halloween, by_the_clock=True),
-    "secret_valentine": Rule(valentine, by_the_clock=True),
-    "secret_easter": Rule(easter, by_the_clock=True),
-    "secret_christmas": Rule(christmas, by_the_clock=True),
-    "secret_summer": Rule(summer, by_the_clock=True),
+    "secret_friday13": _movie_of_genre(_HORROR, lambda at: at.day == 13 and at.weekday() == _FRIDAY),
+    "secret_halloween": _movie_of_genre(_HORROR, lambda at: (at.month, at.day) == _HALLOWEEN),
+    "secret_valentine": _movie_of_genre(_ROMANCE, lambda at: (at.month, at.day) == _VALENTINE),
+    "secret_easter": _movie_of_genre(_FAMILY, lambda at: at.date() == easter_sunday(at.year)),
+    "secret_christmas": _movie_on(lambda at: at.month == _CHRISTMAS_MONTH, "christmas", _is_christmas_movie),
+    "secret_summer": _movie_of_genre(_SUMMER, lambda at: _SUMMER_BEGINS <= (at.month, at.day) <= _SUMMER_ENDS),
     "secret_countdown": Rule(countdown, by_the_clock=True),
     "secret_gourmet": Rule(gourmet, _WITH_PAUSED_DAYS, by_the_clock=True),
     "streak_days": Rule(watched_days, _WITH_PAUSED_DAYS, by_the_clock=True),

@@ -14,6 +14,13 @@ const mockEvents = ref([])
 vi.mock('@/composables/portal/useRooms', () => ({
   useRooms: () => ({ events: mockEvents, loading: ref(false), fetchAll: vi.fn() }),
 }))
+vi.mock('@/components/portal/follows/FollowedTitles.vue', () => ({
+  default: {
+    props: ['mediaType'],
+    emits: ['open'],
+    template: '<a class="reminders" @click="$emit(\'open\')">{{ mediaType }}</a>',
+  },
+}))
 
 const HOUR_MS = 3_600_000
 const evening = (id, title, startedHoursAgo, more = {}) => ({
@@ -56,6 +63,24 @@ describe('CalendarButton', () => {
     expect(
       under.map(tag => tag.closest('.pt-cal-item').querySelector('.pt-cal-title').textContent),
     ).toEqual(['Marathon under way'])
+    wrapper.unmount()
+  })
+
+  it('holds the films waited for, and closes once one of them is opened', async () => {
+    mockEvents.value = []
+    const wrapper = mount(CalendarButton, {
+      attachTo: document.body,
+      global: { plugins: [i18n], stubs: { EventDetailModal: true } },
+    })
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    const reminders = document.querySelector('.pt-cal-popup .reminders')
+    expect(reminders.textContent).toBe('movie')
+    reminders.click()
+    await flushPromises()
+
+    expect(document.querySelector('.pt-cal-popup')).toBeNull()
     wrapper.unmount()
   })
 

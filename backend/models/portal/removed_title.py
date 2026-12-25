@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, Integer, SmallInteger, String
+from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, SmallInteger, String
 
 from models.base import Base
 
@@ -21,6 +21,8 @@ class RemovedTitle(Base):
     production_year   = Column(SmallInteger, nullable=True)
     original_language = Column(String(2), nullable=True)
     collection_id     = Column(Integer, nullable=True)
+    genre_ids         = Column(JSON(none_as_null=True), nullable=True)
+    christmas         = Column(Boolean, nullable=True)
     enriched_at       = Column(DateTime(timezone=True), nullable=True)
     date_created      = Column(DateTime(timezone=True), nullable=True)
     removed_at        = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))

@@ -1,6 +1,7 @@
-"""Ratings, reviews, release reminders.
+"""Ratings and reviews.
 
-User-lists logic has been moved to ``services.portal.lists``.
+User-lists logic has been moved to ``services.portal.lists``, the release reminders to
+``services.portal.follows``.
 """
 import logging
 from sqlalchemy import delete, select
@@ -8,9 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
-from models.portal.social import (
-    UserRating, UserRatingLike, ReleaseReminder,
-)
+from models.portal.social import UserRating, UserRatingLike
 from models.user import User
 from services.portal import strip_tags_and_trim
 
@@ -157,56 +156,6 @@ async def toggle_rating_like(
         )
     await db.commit()
     return {"success": True, "action": "added"}
-
-
-# ── Release reminders ──
-
-async def add_reminder(
-    db: AsyncSession, user_id: int, tmdb_id: int, media_type: str, release_date=None
-) -> dict:
-    existing = await db.execute(
-        select(ReleaseReminder).where(
-            ReleaseReminder.user_id == user_id,
-            ReleaseReminder.tmdb_id == tmdb_id,
-        )
-    )
-    if existing.scalar_one_or_none():
-        return {"error": "already_exists"}
-    reminder = ReleaseReminder(
-        user_id=user_id, tmdb_id=tmdb_id,
-        media_type=media_type, release_date=release_date,
-    )
-    db.add(reminder)
-    await db.commit()
-    return {"success": True}
-
-
-async def remove_reminder(
-    db: AsyncSession, user_id: int, tmdb_id: int
-) -> dict:
-    result = await db.execute(
-        select(ReleaseReminder).where(
-            ReleaseReminder.user_id == user_id,
-            ReleaseReminder.tmdb_id == tmdb_id,
-        )
-    )
-    reminder = result.scalar_one_or_none()
-    if reminder:
-        await db.delete(reminder)
-        await db.commit()
-    return {"success": True}
-
-
-async def get_user_reminders(db: AsyncSession, user_id: int) -> list[dict]:
-    result = await db.execute(
-        select(ReleaseReminder)
-        .where(ReleaseReminder.user_id == user_id, ReleaseReminder.notified == False)  # noqa: E712
-        .order_by(ReleaseReminder.release_date)
-    )
-    return [{
-        "tmdb_id": r.tmdb_id, "media_type": r.media_type,
-        "release_date": r.release_date.isoformat() if r.release_date else None,
-    } for r in result.scalars().all()]
 
 
 def _serialize_rating(r: UserRating) -> dict:

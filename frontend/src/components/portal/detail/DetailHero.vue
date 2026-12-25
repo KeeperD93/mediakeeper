@@ -104,6 +104,8 @@
             {{ requestBlockedReason }}
           </p>
 
+          <FollowButton :media="media" :in-library="!!availInfo?.emby_url" />
+
           <button v-if="trailerKey" class="vmd2-btn vmd2-btn--ghost" @click="$emit('open-trailer')">
             <Video :size="16" />
             {{ $t('portal.detail.watchTrailer') }}
@@ -135,6 +137,7 @@ import { AVAILABILITY, POSTER_STATUS_RIBBON } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
+import FollowButton from '@/components/portal/detail/FollowButton.vue'
 import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
 import TitleViewers from '@/components/portal/detail/viewers/TitleViewers.vue'
 import { formatRuntime } from '@/utils/format'

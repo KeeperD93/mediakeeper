@@ -85,7 +85,8 @@ async def _trophies_before(db: AsyncSession, user_id: int, trophies: list[str]) 
         UserAchievement.achievement_id, UserAchievement.unlocked_at, UserAchievement.progress, UserAchievement.notified,
     ).where(UserAchievement.user_id == user_id, UserAchievement.achievement_id.in_(trophies))
     if _is_postgres(db):
-        stmt = stmt.with_for_update()
+        # In the order a check announces them one by one (``notify_unlocks``), instead of deadlocking.
+        stmt = stmt.order_by(UserAchievement.id).with_for_update()
     return {
         row.achievement_id: {"unlocked_at": _iso(row.unlocked_at), "progress": row.progress, "notified": row.notified}
         for row in await db.execute(stmt)

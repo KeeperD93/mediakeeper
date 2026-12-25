@@ -6,6 +6,8 @@ WATCHABLE_COLLECTION_TYPES = ("movies", "tvshows")
 MIXED_COLLECTION_TYPES = ("mixed", "unknown", "", None)
 # Neither the music nor the collections, which show the titles of the others.
 LISTED_COLLECTION_TYPES = frozenset({*WATCHABLE_COLLECTION_TYPES, *MIXED_COLLECTION_TYPES})
+# Those an episode can be in.
+SERIES_COLLECTION_TYPES = LISTED_COLLECTION_TYPES - {"movies"}
 
 # Seven days of hourly readings, counted and not dated: neither a clock that starts wrong nor a
 # week switched off makes them pass. A title stays asked for that long once it is gone, and a new

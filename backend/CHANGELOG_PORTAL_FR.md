@@ -19,7 +19,7 @@ utilisateurs.
 ### Added
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
-- Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
+- Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres, séries suivies, films attendus.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
@@ -36,9 +36,12 @@ utilisateurs.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
-- Données personnelles — l'export inclut tes choix de notifications.
+- Données personnelles — l'export inclut tes choix de notifications et tes séries suivies.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
+- Fiche d'une série — « Suivre » : prévenu une seule fois quand plusieurs épisodes arrivent ensemble.
+- Fiche d'un film à venir — « Me prévenir à la sortie », puis à son arrivée dans la bibliothèque.
+- Listes et Calendrier — tes séries suivies et tes rappels de sortie, avec leur affiche.
 - Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
 - Connexion — « Se souvenir de moi », cochée d'avance, te garde connecté 90 jours après ta dernière visite.
 
@@ -101,6 +104,7 @@ utilisateurs.
 - Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
 - Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
+- Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.
@@ -114,6 +118,7 @@ utilisateurs.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
+- Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
@@ -153,6 +158,7 @@ utilisateurs.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
 - Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime », « Le Collectionneur Ultime » et « La Totale ».
+- Trophées secrets — ils se gagnent quelle que soit la langue des fiches de la bibliothèque.
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
@@ -183,6 +189,7 @@ utilisateurs.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.
+- Tous les trophées — les catégories sont dans ta langue, « Curateur » et « Bibliothécaire » ont leur icône.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
 - Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.
@@ -197,6 +204,7 @@ utilisateurs.
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
+- Accueil — « Oscars & primés » : les films les mieux notés, plus des films de Noël.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 

@@ -27,6 +27,7 @@ __all__ = [
     "FAMILY_SERVER",
     "FAMILY_STAFF",
     "FAMILY_TICKETS",
+    "FOLLOWED_SERIES_READING_SETTING",
     "HEALTH_BASELINE_SETTING",
     "LEADERBOARD_RECAP_MONTH_SETTING",
     "LIBRARY_SEEN_INDEX_SETTING",
@@ -34,6 +35,7 @@ __all__ = [
     "NOTIF_ACCOUNT_EXPIRED",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
+    "NOTIF_AWAITED_FILM",
     "NOTIF_CHAT_MENTION",
     "NOTIF_CHAT_MESSAGE_REPORTED",
     "NOTIF_DISPLAY_NAME_RESET",
@@ -46,6 +48,7 @@ __all__ = [
     "NOTIF_EVENT_REMOVED",
     "NOTIF_EVENT_ROOM_OPEN",
     "NOTIF_FAVORITE_GENRE_ADDED",
+    "NOTIF_FOLLOWED_SERIES",
     "NOTIF_HEALTH_PROBLEM",
     "NOTIF_LEADERBOARD_MONTH",
     "NOTIF_LEADERBOARD_TOP3",
@@ -103,6 +106,9 @@ NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
 NOTIF_REQUEST_SEASON_AVAILABLE: Final[str] = "request_season_available"
 NOTIF_LIST_ITEM_AVAILABLE: Final[str] = "list_item_available"
 NOTIF_FAVORITE_GENRE_ADDED: Final[str] = "favorite_genre_added"
+NOTIF_FOLLOWED_SERIES: Final[str] = "followed_series_episodes"
+# It came out, then it is in the library: one choice for both.
+NOTIF_AWAITED_FILM: Final[str] = "awaited_film"
 NOTIF_NEW_DEVICE: Final[str] = "new_device_sign_in"
 NOTIF_SIGN_IN_REFUSED: Final[str] = "sign_in_refused"
 NOTIF_PASSWORD_CHANGED: Final[str] = "password_changed"  # noqa: S105 -- notification slug, not a credential value
@@ -134,6 +140,10 @@ LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 # pour its whole library into every bell.
 LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
 
+# The last reading of the libraries whose new episodes were told, as its date. Empty until
+# a first one was looked at.
+FOLLOWED_SERIES_READING_SETTING: Final[str] = "portal.library.followed_reading"
+
 # The last portal version the members were told about. A migration sets it on an
 # instance that already had accounts; empty, the instance is new, and the version
 # it starts on is news to nobody.
@@ -152,6 +162,7 @@ HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
 ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
     LEADERBOARD_RECAP_MONTH_SETTING,
     LIBRARY_SEEN_INDEX_SETTING,
+    FOLLOWED_SERIES_READING_SETTING,
     ANNOUNCED_VERSION_SETTING,
     DUPLICATES_KNOWN_SETTING,
     HEALTH_BASELINE_SETTING,
@@ -233,6 +244,8 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
     # Off by default: a run of days is a game, not everybody's.
     NOTIF_STREAK_AT_RISK: Situation(FAMILY_PROGRESS, default_on=False),
+    NOTIF_FOLLOWED_SERIES: Situation(FAMILY_LIBRARY),
+    NOTIF_AWAITED_FILM: Situation(FAMILY_LIBRARY),
     NOTIF_LIST_ITEM_AVAILABLE: Situation(FAMILY_LIBRARY),
     # Off by default: a genre matches far more titles than a list does, so the
     # member opts in to hearing about the library filling up.

@@ -18,6 +18,7 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
+from models.portal.follow import SeriesFollow
 from models.portal.login_history import UserLoginHistory
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
@@ -169,10 +170,23 @@ async def collect_full_user_data(
             "id": r.id,
             "tmdb_id": r.tmdb_id,
             "media_type": r.media_type,
+            "title": r.title,
             "release_date": iso(r.release_date),
             "notified": bool(r.notified),
         }
         for r in reminders
+    ]
+
+    out["series_follows"] = [
+        {
+            "id": follow.id,
+            "tmdb_id": follow.tmdb_id,
+            "title": follow.title,
+            "created_at": iso(follow.created_at),
+        }
+        for follow in await db.scalars(
+            select(SeriesFollow).where(SeriesFollow.user_id == uid).order_by(SeriesFollow.id)
+        )
     ]
 
     msgs = (await db.execute(
