@@ -1,12 +1,12 @@
 """Quota management for media requests.
 
 Each user has a monthly quota row (``RequestQuota``) — created lazily on
-first request, reset to ``used = 0`` whenever the calendar month changes.
+first request, reset to ``used = 0`` whenever the month of the instance changes.
 ``unlimited = True`` skips the cap entirely. Admin accounts bypass the
 quota at the route layer (``is_admin`` flag in :func:`create_request`),
 so the DB row is left untouched for them.
 """
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -14,12 +14,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.profile import UserProfile
 from models.portal.request import RequestQuota
+from services.instance_time import get_instance_zone
 from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR
 
+# Ahead of every other clock: a month it has not begun has begun nowhere.
+_FIRST_CLOCK = timezone(timedelta(hours=14))
 
-def current_month() -> str:
-    """Current calendar month as ``YYYY-MM`` (UTC)."""
-    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+def _month_at(moment: datetime, zone: tzinfo) -> str:
+    return f"{moment.astimezone(zone):%Y-%m}"
+
+
+async def current_month(db: AsyncSession) -> str:
+    """Current month of the instance as ``YYYY-MM``, on its clock."""
+    return _month_at(datetime.now(UTC), await get_instance_zone(db))
+
+
+async def _month_to_begin(db: AsyncSession, quota: RequestQuota) -> str | None:
+    """The month ``quota`` has yet to begin, None while the one it counts in lasts.
+
+    A month already begun stays spent when the clock steps back before it: the zone was
+    moved, or the former version began it at midnight UTC. One that has begun nowhere
+    was written by a server set ahead, and is not waited for.
+    """
+    now = datetime.now(UTC)
+    month = _month_at(now, await get_instance_zone(db))
+    return None if month <= quota.month <= _month_at(now, _FIRST_CLOCK) else month
+
+
+async def begin_month(db: AsyncSession, quota: RequestQuota) -> None:
+    """Set ``quota``, whose row the caller holds, back to zero when a new month has begun."""
+    if month := await _month_to_begin(db, quota):
+        quota.month, quota.used = month, 0
 
 
 async def _load_quota(
@@ -39,6 +65,8 @@ async def _load_quota(
         bind = db.get_bind()
         if bind is not None and bind.dialect.name != "sqlite":
             stmt = stmt.with_for_update()
+        # The session may hold the row from before the lock: read what it says now.
+        stmt = stmt.execution_options(populate_existing=True)
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
 
@@ -70,7 +98,7 @@ async def get_or_create_quota(
     if quota is not None:
         return quota
 
-    new_quota = RequestQuota(user_id=user_id, month=current_month())
+    new_quota = RequestQuota(user_id=user_id, month=await current_month(db))
     # Admins and moderators start unlimited by default (an admin can still
     # untick it per user later); degrade to the column default on an
     # unresolved role.
@@ -101,11 +129,10 @@ async def get_user_quota(db: AsyncSession, user_id: int) -> dict:
     the snapshot, so the frontend never sees last month's leftover.
     """
     quota = await get_or_create_quota(db, user_id)
-    month_now = current_month()
-    if quota.month != month_now:
-        quota.month = month_now
-        quota.used = 0
-        db.add(quota)
+    if await _month_to_begin(db, quota):
+        # A request sent meanwhile may have begun the month, and counted in it.
+        quota = await get_or_create_quota(db, user_id, commit=False, lock_row=True)
+        await begin_month(db, quota)
         await db.commit()
     return {
         "used": quota.used,

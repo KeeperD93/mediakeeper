@@ -48,8 +48,9 @@ utilisateurs.
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
+- Aide et classement — ils parlent de tes visites, plus de tes connexions.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
-- XP du jour — donnée à ta première visite de la journée, sans avoir à te reconnecter.
+- XP du jour — 10 XP au lieu de 2, à ta première visite de la journée, sans avoir à te reconnecter.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
@@ -67,11 +68,13 @@ utilisateurs.
 - Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
 - Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
+- Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
+- Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
 - Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
-- Trophée « La Totale » — caché : personne ne pouvait le gagner ; il reviendra avec sa vraie règle.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
@@ -84,6 +87,7 @@ utilisateurs.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
+- XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
 - Aide — un article que l'administrateur modifie ne réapparaît plus en double.
 - Barre d'XP — même pourcentage dans le résumé du jour et le profil.
@@ -146,7 +150,7 @@ utilisateurs.
 - Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
 - Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
 - Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
-- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime » et « Le Collectionneur Ultime ».
+- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime », « Le Collectionneur Ultime » et « La Totale ».
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
 - Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.

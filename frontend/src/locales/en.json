@@ -1671,7 +1671,7 @@
     "updateCheckLabel": "Check for new versions",
     "updateCheckLocked": "Disabled by the server configuration (MK_DISABLE_UPDATE_CHECK).",
     "timezoneTitle": "Time zone",
-    "timezoneDesc": "Days, hours and months of trophies, the leaderboard and statistics are counted in this zone.",
+    "timezoneDesc": "Days, hours and months of trophies, XP, requests, the leaderboard and statistics are counted in this zone.",
     "timezoneNotSet": "No zone saved: everything is counted in universal time (UTC).",
     "timezoneClock": "In this zone, it is {time}.",
     "timezoneUtc": "Coordinated Universal Time",
@@ -1783,7 +1783,7 @@
       "Yerevan": "Yerevan"
     },
     "timezoneConfirmTitle": "Change the time zone?",
-    "timezoneConfirmMessage": "Chosen zone: {zone}. At their next check, players may gain trophies and progress bars may go back. Trophies gained this way are kept.",
+    "timezoneConfirmMessage": "Chosen zone: {zone}. At their next check, players may gain trophies and progress bars may go back. Trophies gained this way are kept. If a new day or month has already begun there, the visit XP and the request quota start over at once.",
     "timezoneSaved": "Time zone saved.",
     "timezoneSaveFailed": "Could not save the time zone.",
     "timezoneLoadFailed": "Could not read the time zone.",
@@ -1933,7 +1933,7 @@
       "portal_announcements": "Portal announcements",
       "clear_image_cache": "Clear image cache"
     },
-    "watchlist_check": "Checks for missing episodes and updates the watchlist.",
+    "watchlist_check": "Checks for missing episodes and updates the watchlist. Without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.",
     "log_rotation": "Log rotation and Emby log collection.",
     "notifications": "Checks and sends scheduled notifications (Discord…).",
     "duplicates": "Detects duplicate files in the Emby media library.",
@@ -2906,10 +2906,10 @@
       "periodsLabel": "Ranking period",
       "subtitle": "Top {n} player · live updates | Top {n} players · live updates",
       "scoringNote": {
-        "today": "Only today's activity counts: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your rank.",
-        "week": "Only this week's activity counts: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your rank.",
-        "month": "Only this month's activity counts: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your rank.",
-        "all": "Only activity counts, since the beginning: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not this ranking."
+        "today": "Only today's activity counts: movies and episodes watched, visits and requests. Trophy XP raises your level, not your rank.",
+        "week": "Only this week's activity counts: movies and episodes watched, visits and requests. Trophy XP raises your level, not your rank.",
+        "month": "Only this month's activity counts: movies and episodes watched, visits and requests. Trophy XP raises your level, not your rank.",
+        "all": "Only activity counts, since the beginning: movies and episodes watched, visits and requests. Trophy XP raises your level, not this ranking."
       },
       "emptyState": {
         "today": "No ranked players today.",
@@ -3654,7 +3654,7 @@
             "watch": "+{perHour} XP per hour of a movie or an episode watched through: a 2-hour film pays {example} XP.",
             "request": "+{perRequest} XP per request, up to {dailyCap} XP a day.",
             "trophy": "XP for every trophy unlocked, depending on how rare it is.",
-            "login": "XP for your first visit of the day."
+            "visit": "+{perVisit} XP for your first visit of the day."
           }
         },
         "trophies": {
@@ -4401,7 +4401,7 @@
       "weekendWarrior": "Weekend Warrior",
       "weekendWarrior_desc": "Movies and episodes finished in a single weekend",
       "seasonBinge": "Season Binge",
-      "seasonBinge_desc": "Finish a whole season in 24h",
+      "seasonBinge_desc": "Watch every episode of a season within 24 hours (at least 3). Counts two weeks after its last episode came out or was added",
       "explorer": "Explorer",
       "explorer_desc": "Finish a movie or an episode in every movie and series library",
       "chatty": "Chatty",
@@ -4449,7 +4449,7 @@
       "ambassador": "Ambassador",
       "ambassador_desc": "Have your requests approved",
       "completionist": "Completionist",
-      "completionist_desc": "Finish all seasons of a series",
+      "completionist_desc": "Watch every season of a series to the end (at least 3 episodes, specials aside). Counts two weeks after its last episode came out or was added",
       "speedRunner": "Speed Runner",
       "speedRunner_desc": "Finish 5 different movies in a single day",
       "worldPalette": "World Palette",
@@ -4493,7 +4493,7 @@
       "secretEaster": "Easter",
       "secretEaster_desc": "Finish a family movie on Easter day",
       "secretTotal": "The Whole Thing",
-      "secretTotal_desc": "Watch everything in a library",
+      "secretTotal_desc": "Watch every title of a library to the end (at least 100 movies or 1,000 episodes)",
       "secretLonely": "The Loner",
       "secretLonely_desc": "Finish a movie or an episode started between 8pm and 2am on Christmas Eve or New Year's Eve, while nobody else is watching",
       "secretTriple": "Triple Feature",
@@ -4977,7 +4977,7 @@
           "apply_uncertain": "Uncertain result: simulate again to see what is left to fix."
         },
         "watchXpSection": "Recalculate watch XP",
-        "watchXpHint": "Redoes the XP earned by watching, watched title by watched title, with the current rule: 20 XP per hour of the title, on the date it was watched. Sign-ins, requests, trophies and admin grants do not move. A backup is made just before.",
+        "watchXpHint": "Redoes the XP earned by watching, watched title by watched title, with the current rule: 20 XP per hour of the title, on the date it was watched. Visits, requests, trophies and admin grants do not move. A backup is made just before.",
         "watchXpSimulate": "Simulate",
         "watchXpSimulating": "Simulating…",
         "watchXpPlayers": "{players} player affected out of {total}: watch XP {before} → {after} | {players} players affected out of {total}: watch XP {before} → {after}",

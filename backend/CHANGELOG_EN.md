@@ -49,8 +49,10 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
 - Portal — Globe-Trotter: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
-- XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
+- XP of the day — 10 XP instead of 2, at the first visit to the portal ("First visit of the day" in the XP history).
+- Help — XP, leaderboard and quota articles, if nobody edited them: "visit" replaces "sign-in".
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
+- Scheduler — "Watchlist scan": without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
@@ -97,8 +99,11 @@ This section intentionally has no date so it is not shown to users.
 - XP bonus, Featured, Configuration — a failed save is announced, the screen goes back as it was.
 - News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.
-- Watchlist — a scan run during an Emby outage no longer empties the list, and says why.
+- Watchlist — a scan run during an Emby or a TMDB outage no longer empties the list.
 - Watchlist — the release calendar no longer loses series in silence when Emby is not answering.
+- Watchlist — an episode Emby announces without its file no longer counts as present.
+- Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
+- Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
@@ -119,6 +124,7 @@ This section intentionally has no date so it is not shown to users.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Automatic request quota — counts the days visited, even without signing in again.
+- Time zone — XP of the day, monthly quota and Top 20 follow it too.
 - Security — a visitor can no longer repeat the same request to the server endlessly.
 - Security — chat: the limit of 30 messages a minute can no longer be bypassed.
 - Sign-in — the browser fills in the saved username and password.

@@ -49,8 +49,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
 - Portail — Globe-Trotter : une lecture d'avant compte si son titre est un seul fichier en une seule langue.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
-- XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
+- XP du jour — 10 XP au lieu de 2, à la première visite du portail (« Première visite du jour » dans l'historique XP).
+- Aide — articles XP, classement et quotas, si personne ne les a modifiés : « visite » remplace « connexion ».
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
+- Planificateur — « Scan de la watchlist » : sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
@@ -97,8 +99,11 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
 - Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
-- Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
+- Suivi — une analyse lancée pendant une coupure d'Emby ou de TMDB ne vide plus la liste.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
+- Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
+- Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
+- Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
@@ -119,6 +124,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Quota de demandes automatique — compte les jours de visite, même sans se reconnecter.
+- Fuseau horaire — XP du jour, quota du mois et Top 20 le suivent aussi.
 - Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
 - Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.

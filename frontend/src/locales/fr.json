@@ -1671,7 +1671,7 @@
     "updateCheckLabel": "Vérifier les nouvelles versions",
     "updateCheckLocked": "Désactivé par la configuration du serveur (MK_DISABLE_UPDATE_CHECK).",
     "timezoneTitle": "Fuseau horaire",
-    "timezoneDesc": "Les journées, les heures et les mois des trophées, du classement et des statistiques sont comptés dans ce fuseau.",
+    "timezoneDesc": "Les journées, les heures et les mois des trophées, de l'XP, des demandes, du classement et des statistiques sont comptés dans ce fuseau.",
     "timezoneNotSet": "Aucun fuseau enregistré : tout est compté en heure universelle (UTC).",
     "timezoneClock": "Dans ce fuseau, il est {time}.",
     "timezoneUtc": "Temps universel coordonné",
@@ -1783,7 +1783,7 @@
       "Yerevan": "Erevan"
     },
     "timezoneConfirmTitle": "Changer de fuseau horaire ?",
-    "timezoneConfirmMessage": "Fuseau choisi : {zone}. À leur prochaine vérification, des joueurs peuvent gagner des trophées et des barres de progression peuvent reculer. Les trophées gagnés ainsi restent acquis.",
+    "timezoneConfirmMessage": "Fuseau choisi : {zone}. À leur prochaine vérification, des joueurs peuvent gagner des trophées et des barres de progression peuvent reculer. Les trophées gagnés ainsi restent acquis. Si un nouveau jour ou un nouveau mois y a déjà commencé, l'XP de la visite et le quota de demandes repartent aussitôt.",
     "timezoneSaved": "Fuseau horaire enregistré.",
     "timezoneSaveFailed": "Impossible d'enregistrer le fuseau horaire.",
     "timezoneLoadFailed": "Impossible de lire le fuseau horaire.",
@@ -1933,7 +1933,7 @@
       "portal_announcements": "Annonces du portail",
       "clear_image_cache": "Vider le cache d'images"
     },
-    "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist.",
+    "watchlist_check": "Vérifie les épisodes manquants et met à jour la watchlist. Sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.",
     "log_rotation": "Rotation des logs et collecte des logs Emby.",
     "notifications": "Vérifie et envoie les notifications programmées (Discord…).",
     "duplicates": "Détecte les fichiers en double dans la médiathèque Emby.",
@@ -2906,10 +2906,10 @@
       "periodsLabel": "Période du classement",
       "subtitle": "Top {n} joueur · mis à jour en continu | Top {n} joueurs · mis à jour en continu",
       "scoringNote": {
-        "today": "Seule l'activité du jour compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "week": "Seule l'activité de la semaine compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "month": "Seule l'activité du mois compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "all": "Seule l'activité compte, depuis le début : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ce classement."
+        "today": "Seule l'activité du jour compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "week": "Seule l'activité de la semaine compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "month": "Seule l'activité du mois compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "all": "Seule l'activité compte, depuis le début : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ce classement."
       },
       "emptyState": {
         "today": "Aucun joueur classé aujourd'hui.",
@@ -3654,7 +3654,7 @@
             "watch": "+{perHour} XP par heure de film ou d’épisode vu en entier : un film de 2 h rapporte {example} XP.",
             "request": "+{perRequest} XP par demande, jusqu’à {dailyCap} XP par jour.",
             "trophy": "De l’XP à chaque trophée débloqué, selon sa rareté.",
-            "login": "De l’XP à votre première visite de la journée."
+            "visit": "+{perVisit} XP à votre première visite de la journée."
           }
         },
         "trophies": {
@@ -4401,7 +4401,7 @@
       "weekendWarrior": "Weekend Warrior",
       "weekendWarrior_desc": "Films et épisodes vus en entier en un seul week-end",
       "seasonBinge": "Une Saison d'un Trait",
-      "seasonBinge_desc": "Finir toute une saison en 24h",
+      "seasonBinge_desc": "Voir tous les épisodes d'une saison en 24 h (3 au moins). Compte deux semaines après la sortie ou l'ajout du dernier épisode",
       "explorer": "Explorateur",
       "explorer_desc": "Voir un film ou un épisode en entier dans chaque bibliothèque de films et de séries",
       "chatty": "Bavard",
@@ -4449,7 +4449,7 @@
       "ambassador": "Ambassadeur",
       "ambassador_desc": "Avoir ses demandes approuvées",
       "completionist": "Complétiste",
-      "completionist_desc": "Finir toutes les saisons d'une série",
+      "completionist_desc": "Voir en entier toutes les saisons d'une série (3 épisodes au moins, hors spéciaux). Compte deux semaines après la sortie ou l'ajout du dernier épisode",
       "speedRunner": "Speed Runner",
       "speedRunner_desc": "Voir 5 films différents en entier dans la même journée",
       "worldPalette": "Palette Mondiale",
@@ -4493,7 +4493,7 @@
       "secretEaster": "Pâques",
       "secretEaster_desc": "Voir un film familial en entier le jour de Pâques",
       "secretTotal": "La Totale",
-      "secretTotal_desc": "Tout regarder dans une bibliothèque",
+      "secretTotal_desc": "Voir en entier tous les titres d'une bibliothèque (100 films ou 1 000 épisodes au moins)",
       "secretLonely": "Le Solitaire",
       "secretLonely_desc": "Voir en entier un film ou un épisode lancé entre 20h et 2h, un soir de réveillon (24 ou 31 décembre), pendant que personne d'autre ne regarde",
       "secretTriple": "Triplé",
@@ -4977,7 +4977,7 @@
           "apply_uncertain": "Résultat incertain : relancez la simulation pour voir ce qui reste à corriger."
         },
         "watchXpSection": "Recalculer l'XP de visionnage",
-        "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Connexions, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
+        "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Visites, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
         "watchXpSimulate": "Simuler",
         "watchXpSimulating": "Simulation…",
         "watchXpPlayers": "{players} joueur concerné sur {total} : XP de visionnage {before} → {after} | {players} joueurs concernés sur {total} : XP de visionnage {before} → {after}",

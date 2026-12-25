@@ -10,14 +10,14 @@ shows, the title and its poster, and the day TMDB was last asked for the date, w
 Additions only: a reminder made before this keeps what it holds.
 
 Revision ID: 104_a_member_follows_a_series
-Revises: 101_what_each_library_holds
+Revises: 102_help_a_visit_is_what_counts
 Create Date: 2026-12-25
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "104_a_member_follows_a_series"
-down_revision = "101_what_each_library_holds"
+down_revision = "102_help_a_visit_is_what_counts"
 branch_labels = None
 depends_on = None
 

@@ -95,6 +95,7 @@ def play_of(row, zone: tzinfo) -> Play:
         counted_seconds=_session_duration_seconds(row),
         measured=row.measured,
         runtime_ticks=row.runtime_ticks,
+        length_ticks=row.duration_ticks or row.runtime_ticks,
         file_name=row.file_name,
         language_certain=row.language_certain,
         local_start=to_local(started, zone),

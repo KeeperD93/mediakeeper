@@ -30,7 +30,7 @@ _ORDER = (
     "secret_first_play", "secret_classic", "secret_nostalgia", "secret_double", "secret_4k",
     "secret_bilingual", "secret_bgNoise", "secret_ultramarathon", "secret_zapper",
     "secret_ultimate_collector", "secret_purist", "secret_sync", "secret_allnight",
-    "secret_no_life", "secret_king", "secret_pilot", "secret_pipi", "secret_late",
+    "secret_no_life", "secret_king", "secret_pilot", "secret_pipi", "secret_late", "secret_total",
 )
 
 RULES: dict[str, Rule] = {

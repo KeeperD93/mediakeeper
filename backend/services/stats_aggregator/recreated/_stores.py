@@ -6,10 +6,13 @@ title it has already paid for and pays it a second time the same day, the health
 screen and the subtitle history point at nothing, and a duplicate set aside
 comes back on the pile.
 
-Two watchlist rows only cache what the media server and TMDB already hold, so a
-stale series id in them is not worth rewriting: they are dropped and rebuilt on
-the next read. The two rows holding the user's own choices are keyed by TMDB id
-and a rename never touches them.
+The months of the watchlist calendar only cache what the media server and TMDB
+already hold, so a stale series id in them is not worth rewriting: they are
+dropped and rebuilt on the next read. The daily scan of the series stays: nothing
+rebuilds it before the next one, and until then the watchlist page would be empty
+and the trophies would not know of the episodes to come. A stale series id in it
+only costs a poster. The two rows holding the user's own choices are keyed by TMDB
+id and a rename never touches them.
 
 Every store is counted before and after the rewrite, up to the highest id it
 held when the rewrite began: none of those rows may appear or vanish, while a
@@ -23,14 +26,14 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.watchlist import CALENDAR_KEY_PREFIX, SCAN_RESULTS_KEY
+from constants.watchlist import CALENDAR_KEY_PREFIX
 from models.healthcheck import HealthCheckResult
 from models.ignored_duplicate import IgnoredDoublon
 from models.portal.xp_ledger import XpLedger
 from models.subtitle_history import SubtitleDownload
 from models.watchlist_scans import WatchlistScan
 from services.portal.xp import WATCH_XP_ACTIONS
-from services.watchlist_scanner._state import invalidate_calendar_cache, set_cache
+from services.watchlist_scanner._state import invalidate_calendar_cache
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -198,30 +201,24 @@ async def _move_subtitles(db: AsyncSession, pairs: dict[str, str]) -> int:
     return moved
 
 
-async def _drop_watchlist_caches(db: AsyncSession) -> int:
-    """Drop the watchlist rows that only cache the server, stale series ids and
-    all. The next read of a month, and the next scan, build them again."""
+async def _drop_calendar(db: AsyncSession) -> int:
+    """Drop the months of the calendar, stale series ids and all: the next read
+    of one builds it again."""
     res = await db.execute(
         delete(WatchlistScan)
-        .where(
-            or_(
-                WatchlistScan.scan_key == SCAN_RESULTS_KEY,
-                WatchlistScan.scan_key.startswith(CALENDAR_KEY_PREFIX, autoescape=True),
-            )
-        )
+        .where(WatchlistScan.scan_key.startswith(CALENDAR_KEY_PREFIX, autoescape=True))
         .execution_options(synchronize_session="fetch")
     )
     return res.rowcount or 0
 
 
-def forget_watchlist_caches() -> None:
-    """Empty the in-memory mirrors of the rows just dropped.
+def forget_calendar() -> None:
+    """Empty the in-memory mirror of the rows just dropped.
 
     Called once the rewrite is committed: a rollback must not leave the process
     without the data the database kept.
     """
     invalidate_calendar_cache()
-    set_cache(None)
 
 
 async def rewrite_stores(
@@ -241,7 +238,7 @@ async def rewrite_stores(
     items, series = await _move_healthcheck(db, pairs, series_ids)
     duplicates, duplicates_clashed = await _move_ignored_duplicates(db, pairs)
     subtitles = await _move_subtitles(db, pairs)
-    dropped_caches = await _drop_watchlist_caches(db)
+    dropped_months = await _drop_calendar(db)
 
     counts = {
         "xp_ledger": xp_moved,
@@ -266,6 +263,6 @@ async def rewrite_stores(
             "[RECREATED] left on their old id: %s xp row(s), %s duplicate key(s)",
             xp_clashed, duplicates_clashed,
         )
-    if dropped_caches:
-        logger.info("[RECREATED] dropped %s watchlist cache row(s)", dropped_caches)
+    if dropped_months:
+        logger.info("[RECREATED] dropped %s month(s) of the calendar", dropped_months)
     return counts, None

@@ -136,8 +136,14 @@ def test_offline_sql_renders_what_each_library_holds():
     assert "CREATE INDEX ix_library_titles_tmdb_id ON library_titles (tmdb_id)" in sql
 
 
+def test_offline_sql_renders_102_without_reading_the_articles():
+    sql = _render("101_what_each_library_holds:102_help_a_visit_is_what_counts")
+    assert "SET version_num='102_help_a_visit_is_what_counts'" in sql
+    assert "help_article_translations" not in sql
+
+
 def test_offline_sql_renders_the_series_a_member_follows():
-    sql = _render("101_what_each_library_holds:104_a_member_follows_a_series")
+    sql = _render("102_help_a_visit_is_what_counts:104_a_member_follows_a_series")
     assert "ALTER TABLE release_reminders ADD COLUMN checked_on DATE;" in sql
     assert "CREATE TABLE series_follows" in sql
     assert "CONSTRAINT uq_series_follow UNIQUE (user_id, tmdb_id)" in sql
