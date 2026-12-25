@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED
 from constants.watchlist import CALENDAR_KEY_PREFIX
+from core.database import release_connection
 from services.settings import get_watchlist_data, set_watchlist_data
 
 from ._emby import EmbyUnavailable, _get_all_emby_series
@@ -85,6 +86,7 @@ async def _build_calendar(db: AsyncSession, year: int, month: int) -> list[dict]
             tmdb_series.append({"tmdb_id": t["tmdb_id"], "name": t.get("name", ""), "series_id": "", "source": "tracked"})
             seen.add(t["tmdb_id"])
 
+    await release_connection(db)
     items = []
 
     for s in tmdb_series:

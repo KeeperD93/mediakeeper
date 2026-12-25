@@ -65,6 +65,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sécurité — un nom bloqué sur le portail le ferme aussi à un administrateur, qui garde son tableau de bord.
 - Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
 - Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
+- Doublons — la recherche prend beaucoup moins de mémoire sur une grande bibliothèque.
 
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
@@ -156,6 +157,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
 - Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
+- Emby ou TMDB lents — ouvrir une page qui les interroge ne fait plus attendre les autres.
 - Statistiques — temps de visionnage : lecture coupée en début de titre plus comptée jusqu'au bout.
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
 - Statistiques — médiathèques : taille et nombre de titres gardés quand Emby ne répond pas.

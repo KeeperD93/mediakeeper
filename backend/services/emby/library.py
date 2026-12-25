@@ -3,6 +3,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
@@ -10,11 +11,18 @@ from .config import _get_emby_config
 logger = logging.getLogger("mediakeeper.emby")
 
 _TICKS_PER_SECOND = 10_000_000
+# Titles asked for at once by the search for duplicates: the server describes every track of each.
+DUPLICATES_PAGE = 500
+# What an entry of the list shows of its title.
+_SHOWN = (
+    "Id", "Name", "Type", "ProductionYear", "PremiereDate", "SeriesId", "SeriesName", "ParentIndexNumber", "IndexNumber",
+)
 
 
 async def refresh_library(db: AsyncSession) -> dict:
     """Start a full scan of the Emby/Jellyfin library."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         return {"error": "no_active_media_source"}
 
@@ -145,50 +153,43 @@ def _loose_id(item: dict) -> str | None:
     return str(item.get("Id")) if by_name_alone else None
 
 
-def _collect_sources(group: list) -> dict:
-    """Deduplicate a group's sources by path and enrich metadata."""
-    all_sources: dict = {}
-    for item in group:
-        for src in item.get("MediaSources", []):
-            path = src.get("Path")
-            if not path or path in all_sources:
-                continue
+def _add_sources(sources: dict[str, dict], item: dict) -> None:
+    """The files of ``item``, by path: one named twice is one."""
+    for src in item.get("MediaSources", []):
+        path = src.get("Path")
+        if not path or path in sources:
+            continue
 
-            size_bytes = src.get("Size", 0)
-            video_stream = next(
-                (s for s in src.get("MediaStreams", []) if s.get("Type") == "Video"),
-                {},
-            )
-            height = video_stream.get("Height", 0)
-            resolution = (
-                "4K" if height >= 2100
-                else "1080p" if height >= 1000
-                else "720p" if height >= 700
-                else "SD" if height > 0 else "N/A"
-            )
+        video_stream = next(
+            (s for s in src.get("MediaStreams", []) if s.get("Type") == "Video"),
+            {},
+        )
+        height = video_stream.get("Height", 0)
+        resolution = (
+            "4K" if height >= 2100
+            else "1080p" if height >= 1000
+            else "720p" if height >= 700
+            else "SD" if height > 0 else "N/A"
+        )
 
-            all_sources[path] = {
-                "path": path,
-                "name": path.replace("\\", "/").split("/")[-1],
-                "resolution": resolution,
-                "codec": video_stream.get("Codec", "N/A").upper(),
-                "size_bytes": size_bytes or 0,
-                "height": height,
-                "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
-                "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
-                "listed_episodes": _listed_episodes(item),
-                "loose_id": _loose_id(item),
-            }
-    return all_sources
+        sources[path] = {
+            "path": path,
+            "name": path.replace("\\", "/").split("/")[-1],
+            "resolution": resolution,
+            "codec": video_stream.get("Codec", "N/A").upper(),
+            "size_bytes": src.get("Size", 0) or 0,
+            "height": height,
+            "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
+            "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
+            "listed_episodes": _listed_episodes(item),
+            "loose_id": _loose_id(item),
+        }
 
 
-def _build_duplicate_entry(key: str, group: list, all_sources: dict) -> dict:
-    main_item = group[0]
+def _build_duplicate_entry(key: str, main_item: dict, all_sources: dict) -> dict:
     title = main_item.get("Name") or "Unknown"
 
-    year = main_item.get("ProductionYear")
-    if not year and main_item.get("PremiereDate"):
-        year = main_item.get("PremiereDate")[:4]
+    year = main_item.get("ProductionYear") or (main_item.get("PremiereDate") or "")[:4]
 
     if main_item.get("Type") == "Episode":
         s_num = main_item.get("ParentIndexNumber")
@@ -209,66 +210,63 @@ def _build_duplicate_entry(key: str, group: list, all_sources: dict) -> dict:
     }
 
 
-async def get_duplicates(db: AsyncSession, progress_cb=None) -> list:
-    """Duplicate media (movies or episodes) on Emby, none when it cannot be read."""
-    return await scan_duplicates(db, progress_cb) or []
-
-
 async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
-    """The same, telling a library without duplicates from one nothing was read
-    of, for which it answers ``None``."""
+    """Duplicate media (movies or episodes) on Emby. ``None`` when it cannot be read, or gives nothing:
+    that is not a library without duplicates.
+
+    Page after page, each title reduced to what the list shows of it: a large library at once takes
+    hundreds of megabytes. A title added or removed meanwhile can hide another, until the next search."""
     cfg = await _get_emby_config(db)
     if not cfg:
         return None
 
     url, api_key = cfg
-    headers = {"X-Emby-Token": api_key}
-
+    await release_connection(db)
+    # By title: how it is shown, then its files.
+    titles: dict[str, tuple[dict, dict[str, dict]]] = {}
+    start = 0
     try:
         client = get_internal_client()
-        res = await client.get(
-            f"{url}/Items",
-            params={
-                "Recursive": "true",
-                "IncludeItemTypes": "Movie,Episode",
-                "Fields": "MediaSources,ProviderIds,Path,PremiereDate",
-            },
-            headers=headers,
-            timeout=30.0
-        )
-        if res.status_code != 200:
-            return None
-
-        items = res.json().get("Items", [])
-        if not items:
-            return None
-        total_items = len(items)
-        grouped: dict[str, list] = {}
-
-        for idx, item in enumerate(items):
-            if progress_cb and idx % 100 == 0:
-                progress_cb(idx, total_items, "Analyzing media...")
-            key = _item_group_key(item)
-            grouped.setdefault(key, []).append(item)
-
-        duplicates = []
-        total_groups = len(grouped)
-        for gi, (key, group) in enumerate(grouped.items()):
-            if progress_cb and gi % 200 == 0:
-                progress_cb(total_items + gi, total_items + total_groups, "Detecting duplicates...")
-            all_sources = _collect_sources(group)
-            if len(all_sources) > 1:
-                duplicates.append(_build_duplicate_entry(key, group, all_sources))
-
-        return duplicates
+        while True:
+            res = await client.get(
+                f"{url}/Items",
+                params={
+                    "Recursive": "true",
+                    "IncludeItemTypes": "Movie,Episode",
+                    "Fields": "MediaSources,ProviderIds,Path,PremiereDate",
+                    "EnableTotalRecordCount": "true",
+                    "Limit": DUPLICATES_PAGE,
+                    "StartIndex": start,
+                },
+                headers={"X-Emby-Token": api_key},
+                timeout=30.0,
+            )
+            if res.status_code != 200:
+                logger.warning("[EMBY] Duplicates: HTTP %s from title %s on", res.status_code, start)
+                return None
+            page = res.json()
+            items, total = page.get("Items") or [], page.get("TotalRecordCount") or 0
+            for item in items:
+                shown = {field: item[field] for field in _SHOWN if field in item}
+                _, sources = titles.setdefault(_item_group_key(item), (shown, {}))
+                _add_sources(sources, item)
+            start += len(items)
+            if progress_cb:
+                progress_cb(start, total, "Analyzing media...")
+            if not items or start >= total:
+                break
     except Exception:
         logger.exception("Error scan_duplicates")
         return None
+    if not titles:
+        return None
+    return [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]
 
 
 async def search_series_id(db: AsyncSession, series_name: str) -> str | None:
     """Find the Emby ID of a series by its exact name."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg or not series_name:
         return None
 

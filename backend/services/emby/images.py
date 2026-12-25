@@ -5,6 +5,7 @@ from collections import OrderedDict
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 
 from ._cache import _CACHE_MISS, _get_cached_blob, _store_cached_blob
@@ -35,6 +36,7 @@ async def proxy_image(db: AsyncSession, item_id: str, image_type: str = "Primary
     Return (bytes, content_type) ou None.
     """
     cfg = await _get_emby_config(db)
+    await release_connection(db)  # Emby is slow, and so may be whoever receives the picture
     if not cfg or not item_id:
         return None
 
@@ -110,6 +112,7 @@ async def proxy_image(db: AsyncSession, item_id: str, image_type: str = "Primary
 async def proxy_user_image(db: AsyncSession, user_id: str) -> tuple[bytes, str] | None:
     """Download l'image de profil d'un user Emby/Jellyfin."""
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg or not user_id:
         return None
 

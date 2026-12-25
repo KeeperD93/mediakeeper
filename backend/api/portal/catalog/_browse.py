@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, require_admin
 from constants.platforms import PLATFORMS
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
@@ -112,6 +112,7 @@ async def watch_providers(
 
     api_key = await _get_tmdb_key(db)
     region = region or await get_instance_country(db)
+    await release_connection(db)
     try:
         client = get_external_client()
         res = await client.get(

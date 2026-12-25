@@ -5,6 +5,7 @@ import time
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV, TMDB_MEDIA_TYPES
+from core.database import release_connection
 from core.http_client import get_external_client
 
 logger = logging.getLogger("mediakeeper.tmdb")
@@ -63,6 +64,14 @@ async def _get_tmdb_key(db: AsyncSession | None = None) -> str:
     if key:
         _cached_key = key
     return key
+
+
+async def release_before_tmdb(db: AsyncSession) -> str:
+    """Give the connection back before TMDB is asked (``release_connection``). The key is read
+    first and stays in memory: nothing takes a connection again while TMDB answers."""
+    api_key = await _get_tmdb_key(db)
+    await release_connection(db)
+    return api_key
 
 
 def _tmdb_headers_sync(api_key: str) -> dict:

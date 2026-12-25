@@ -19,7 +19,7 @@ from core.encryption import get_persistent_fernet_key
 from core.http_client import get_internal_client
 from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
-from core.database import engine, get_db
+from core.database import engine, get_db, release_connection
 from models.settings import Setting
 from models.user import User
 from services.auth_sessions import (
@@ -98,6 +98,7 @@ def register_health_route(app, version: str, is_db_ready_fn) -> None:
                             status["status"] = "degraded"
                             status["media_source_status"] = "misconfigured"
                         else:
+                            await release_connection(session)
                             try:
                                 response = await get_internal_client().get(
                                     f"{url}/System/Info",

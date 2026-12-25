@@ -9,6 +9,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watchlist import IGNORED_KEY, TRACKED_KEY
+from core.database import release_connection
 from core.http_client import get_external_client
 from services.settings import get_watchlist_data, set_watchlist_data
 from services.tmdb import _get_tmdb_key
@@ -61,6 +62,7 @@ async def remove_tracked(db: AsyncSession, tmdb_id: int, media_type: str):
 
 async def search_tmdb_multi(db: AsyncSession, query: str, language: str) -> list[dict]:
     ak = await _get_tmdb_key(db)
+    await release_connection(db)
     if not ak or not query.strip():
         return []
     try:

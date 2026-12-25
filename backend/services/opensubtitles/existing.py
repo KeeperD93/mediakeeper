@@ -24,6 +24,7 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
     from services.emby import _get_emby_config
 
     cfg = await _get_emby_config(db)
+    await release_connection(db)
     if not cfg:
         logger.warning("[opensubtitles] existing/%s: Emby not configured", item_id)
         return _empty_existing_payload()
