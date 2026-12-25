@@ -142,6 +142,11 @@ def test_offline_sql_renders_102_without_reading_the_articles():
     assert "help_article_translations" not in sql
 
 
+def test_offline_sql_renders_the_trophies_that_wait_for_their_window():
+    sql = _render("102_help_a_visit_is_what_counts:103_a_trophy_waits_for_its_window")
+    assert "ALTER TABLE user_achievements ADD COLUMN window_due BOOLEAN DEFAULT false NOT NULL;" in sql
+
+
 def test_offline_sql_renders_what_a_title_knows_of_tmdb():
     sql = _render("103_a_trophy_waits_for_its_window:104_a_title_knows_its_genres")
     for table in ("emby_tmdb_index", "removed_titles"):

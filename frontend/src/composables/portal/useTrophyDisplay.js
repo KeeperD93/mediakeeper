@@ -4,7 +4,7 @@
  * Stacks tiered families (movie_buff_1..5 → only show next active tier),
  * sorts by status + rarity, computes overlay categories, handles pinning.
  */
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
@@ -32,7 +32,12 @@ export function useTrophyDisplay(trophies, profileData) {
   const showAllTrophies = ref(false)
   const selectedCategory = ref('all')
   const selectedTrophy = ref(null)
-  const unlockToast = ref(null)
+  // The trophy the wall was opened on: it stands there for its family, whose next tier
+  // to win would be shown instead.
+  const openedTrophy = ref(null)
+  watch(showAllTrophies, open => {
+    if (!open) openedTrophy.value = null
+  })
 
   // Group standard trophies by family (name_key); show next un-unlocked tier or
   // the highest tier when all are unlocked. Secrets aren't stacked.
@@ -104,7 +109,10 @@ export function useTrophyDisplay(trophies, profileData) {
   })
 
   const filteredTrophies = computed(() => {
-    const items = displayTrophies.value
+    const opened = openedTrophy.value
+    const items = displayTrophies.value.map(a =>
+      opened && !opened.secret && a.name_key === opened.name_key ? opened : a,
+    )
     if (selectedCategory.value === 'all') return items
     return items.filter(a => trophyInCategory(a, selectedCategory.value))
   })
@@ -146,7 +154,7 @@ export function useTrophyDisplay(trophies, profileData) {
     showAllTrophies,
     selectedCategory,
     selectedTrophy,
-    unlockToast,
+    openedTrophy,
     displayTrophies,
     countedTrophiesTotal,
     countedTrophiesUnlocked,

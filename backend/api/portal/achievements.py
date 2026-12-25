@@ -1,6 +1,8 @@
 """Portal achievement and leaderboard endpoints."""
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +14,8 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import achievements as ach_svc
+from services.portal import unlock_window
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.profile_stats_ranking import (
     LEADERBOARD_FULL_DEFAULT,
@@ -39,6 +43,40 @@ async def my_achievements(
     """Get current user's achievement progress (profile page format)."""
     user, _ = up
     return await ach_svc.get_achievements_for_profile(db, user.id)
+
+
+@router.get("/unlocks")
+async def unlocks_to_show(
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """The trophies the "Trophy unlocked!" window still has to show the caller."""
+    user, _ = up
+    return {"items": await unlock_window.list_due(db, user.id)}
+
+
+class ShownUnlocks(BaseModel):
+    """The trophies a page is about to show. No more than there are."""
+
+    model_config = ConfigDict(extra="forbid")
+    # Spelled as the catalogue does: the database refuses some characters, a null one first.
+    achievement_ids: list[Annotated[str, Field(pattern=r"^\w{1,50}$")]] = Field(
+        ..., min_length=1, max_length=len(ACHIEVEMENT_DEFS),
+    )
+
+
+@router.post("/unlocks/shown")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def unlocks_shown(
+    request: Request,
+    body: ShownUnlocks,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Asked before showing: the page shows the trophies answered, and those alone. The others
+    were shown on another page, or are not the caller's."""
+    user, _ = up
+    return {"shown": await unlock_window.mark_shown(db, user.id, body.achievement_ids)}
 
 
 @router.get("/user/{user_id}")

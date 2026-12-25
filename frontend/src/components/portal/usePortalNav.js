@@ -5,6 +5,12 @@ import { useSignOut } from '@/composables/useSignOut'
 import { PORTAL_TAB } from '@/constants/portal'
 import { useSearchHotkey } from '@/composables/portal/useSearchHotkey'
 
+// The avatar's menu and the search of a narrow screen hang over the top of the page: what
+// shows there waits for them (useTrophyWindow).
+const menuOpen = ref(false)
+const searchDrawerOpen = ref(false)
+export const isTopBarOpen = computed(() => menuOpen.value || searchDrawerOpen.value)
+
 export function usePortalNav(props, emit) {
   const { t } = useI18n()
   const router = useRouter()
@@ -12,9 +18,7 @@ export function usePortalNav(props, emit) {
 
   const navRef = ref(null)
   const menuRef = ref(null)
-  const menuOpen = ref(false)
   const scrolled = ref(false)
-  const searchDrawerOpen = ref(false)
 
   function toggleSearchDrawer() {
     searchDrawerOpen.value = !searchDrawerOpen.value
@@ -188,6 +192,8 @@ export function usePortalNav(props, emit) {
   })
 
   onUnmounted(() => {
+    menuOpen.value = false
+    searchDrawerOpen.value = false
     document.removeEventListener('mousedown', handleDocumentClick)
     window.removeEventListener('scroll', onScroll)
     if (heroWatchTimer) clearInterval(heroWatchTimer)

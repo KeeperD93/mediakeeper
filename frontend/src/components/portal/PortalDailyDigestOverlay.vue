@@ -73,7 +73,8 @@ const props = defineProps({
   // backdrop is already there, only the window rises into place.
   chained: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close'])
+// `settled`: opened by itself or not, the window has had its turn on this visit.
+const emit = defineEmits(['close', 'settled'])
 
 const {
   digest,
@@ -101,6 +102,7 @@ const ready = computed(
 async function openAuto() {
   const ok = await load()
   if (ok && !dismissed.value && digest.value && !digest.value.empty) visible.value = true
+  emit('settled')
 }
 
 // From the avatar menu: open at once, then fill.
@@ -136,4 +138,5 @@ useFocusTrap({
 })
 
 if (props.auto) openAuto()
+else emit('settled')
 </script>
