@@ -17,11 +17,14 @@ import stylelint from 'stylelint'
 const FRONTEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BASELINE = 'stylelint-suppressions.json'
 
-/** The smaller of the two counts, for each file and rule. `current` holds no entry at zero. */
-export function lowerBaseline(baseline, current) {
+// A fixed order keeps the entries of two branches apart when they are merged.
+const sorted = table => Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1))
+
+/** The smaller of the two counts, for each file and rule. */
+function lowerBaseline(baseline, current) {
   const lowered = {}
-  for (const [file, rules] of Object.entries(baseline)) {
-    const left = Object.entries(rules).flatMap(([rule, { count }]) => {
+  for (const [file, rules] of sorted(baseline)) {
+    const left = sorted(rules).flatMap(([rule, { count }]) => {
       const found = current[file]?.[rule] ?? 0
       return found ? [[rule, { count: Math.min(count, found) }]] : []
     })
@@ -30,8 +33,8 @@ export function lowerBaseline(baseline, current) {
   return lowered
 }
 
-/** The files whose count of a rule can go down, with a line to say so. */
-export function findLowered(baseline, current) {
+/** One line for each count that can go down. */
+function findStale(baseline, current) {
   return Object.entries(baseline).flatMap(([file, rules]) =>
     Object.entries(rules).flatMap(([rule, { count }]) => {
       const found = current[file]?.[rule] ?? 0
@@ -77,10 +80,10 @@ export async function main(args, root = FRONTEND) {
     console.log('[style-baseline] lowered to what is left.')
     return 0
   }
-  const lowered = findLowered(frozen, current)
-  if (!lowered.length) return 0
+  const stale = findStale(frozen, current)
+  if (!stale.length) return 0
   console.error('[style-baseline] FAIL - fewer problems than frozen: they could come back.')
-  for (const line of lowered) console.error(`  ${line}`)
+  for (const line of stale) console.error(`  ${line}`)
   console.error(`  Run "npm run lint:baseline" from frontend/ and commit ${BASELINE}.`)
   return 1
 }

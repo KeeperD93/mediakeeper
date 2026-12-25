@@ -3,6 +3,9 @@
   "plugins": ["./scripts/stylelint-rules.mjs"],
   "rules": {
     "mediakeeper/hover-gated": true,
+    "mediakeeper/known-breakpoints": true,
+    "mediakeeper/no-raw-color": true,
+    "mediakeeper/no-token-fallback": true,
     "mediakeeper/no-transition-all": true,
     "selector-class-pattern": null,
     "custom-property-pattern": null,
@@ -47,6 +50,15 @@
         "src/views/MediaManagerView.vue"
       ],
       "rules": { "mediakeeper/hover-gated": null }
+    },
+    {
+      "files": [
+        "src/styles/tokens/*.css",
+        "src/styles/portal/tokens/*.css",
+        "src/assets/styles/portal/cinema-room-{screen,seats,stage}.css",
+        "src/assets/styles/portal/trophy-*-fx*.css"
+      ],
+      "rules": { "mediakeeper/no-raw-color": null }
     }
   ],
   "ignoreFiles": ["node_modules/**", "dist/**", "coverage/**", "public/**"]

@@ -68,3 +68,117 @@ describe('no-transition-all', () => {
     expect(await broken(css('transition: none'))).toEqual([])
   })
 })
+
+describe('no-raw-color', () => {
+  const REFUSED = ['mediakeeper/no-raw-color']
+
+  it('refuses a colour written outside the token sheets', async () => {
+    for (const value of [
+      'color: #fff',
+      'color: white',
+      'background: rgb(255, 255, 255, 0.06)',
+      'border: 1px solid rgb(99 102 241 / 20%)',
+      'background: color-mix(in srgb, #ef4444 20%, transparent)',
+      'background: var(--card-tint, #818cf8)',
+      '--card-tint: #818cf8',
+      'background: linear-gradient(90deg, #fff, transparent), #818cf8',
+      'border-color: rgb(0, 0, 1)',
+    ]) {
+      expect(await broken(css(value)), value).toEqual(REFUSED)
+    }
+    expect(await broken(css('color: #fff'), 'src/styles/main.css')).toEqual(REFUSED)
+  })
+
+  it('accepts a token, a keyword and what is not a colour', async () => {
+    for (const value of [
+      'color: var(--text-primary)',
+      'background: rgb(var(--accent-rgb), 0.12)',
+      'border-color: transparent',
+      'color: currentcolor',
+      'fill: url("#fade")',
+      'background-image: url("data:image/svg+xml,%3Csvg fill=%27#fff%27/%3E")',
+      'content: "#fff"',
+      'animation: gold 2s',
+      'transition: background var(--duration-fast)',
+    ]) {
+      expect(await broken(css(value)), value).toEqual([])
+    }
+  })
+
+  it('leaves alone shadows, gradients, masks, veils and drawn effects', async () => {
+    for (const value of [
+      'box-shadow: 0 1px 2px rgb(99, 102, 241, 0.3)',
+      'filter: drop-shadow(0 0 4px #fbbf24)',
+      'background: linear-gradient(90deg, #fff, rgb(255, 255, 255, 0.1)), var(--surface-1)',
+      'mask-image: linear-gradient(#fff, transparent)',
+      'background: #000',
+      'background: rgb(0, 0, 0, 0.55)',
+      'background: rgb(0 0 0 / 55%)',
+      'background: rgb(0, 0, 0, var(--veil))',
+    ]) {
+      expect(await broken(css(value)), value).toEqual([])
+    }
+    const registered = '@property --example {\n  initial-value: #818cf8;\n}\n'
+    expect(await broken(registered)).toEqual([])
+    for (const drawing of ['trophy-example-fx', 'cinema-room-stage']) {
+      const sheet = `src/assets/styles/portal/${drawing}.css`
+      expect(await broken(css('background: #38bdf8'), sheet), sheet).toEqual([])
+    }
+  })
+
+  it('accepts it where the tokens are declared', async () => {
+    const token = ':root {\n  --example: #818cf8;\n}\n'
+    expect(await broken(token, 'src/styles/tokens/_colors.css')).toEqual([])
+    expect(await broken(token, 'src/styles/portal/tokens/_colors.css')).toEqual([])
+    expect(await broken(token, 'src/styles/main.css')).toEqual([])
+  })
+})
+
+describe('no-token-fallback', () => {
+  const REFUSED = ['mediakeeper/no-token-fallback']
+
+  it('refuses a value copied behind a token, and counts its colour once', async () => {
+    expect(await broken(css('border-radius: var(--radius-btn, 8px)'))).toEqual(REFUSED)
+    expect(await broken(css('color: var(--portal-accent, #4338ca)'))).toEqual(REFUSED)
+    expect(await broken(css('color: rgb(var(--accent-rgb, 99, 102, 241), 0.4)'))).toEqual(REFUSED)
+    expect(await broken(css('color: var(--card-tint, var(--accent-500, #6366f1))'))).toEqual(
+      REFUSED,
+    )
+  })
+
+  it('accepts the default of a local property, and another token', async () => {
+    expect(await broken(css('min-width: var(--card-min, 180px)'))).toEqual([])
+    expect(await broken(css('color: var(--card-tint, var(--accent-500))'))).toEqual([])
+    expect(await broken(css('color: var(--accent-400, var(--accent-500))'))).toEqual([])
+  })
+})
+
+describe('known-breakpoints', () => {
+  const at = query => broken(`@media ${query} {\n${css('opacity: 1')}}\n`)
+
+  it('refuses an invented width', async () => {
+    const refused = ['mediakeeper/known-breakpoints']
+    expect(await at('(max-width: 900px)')).toEqual(refused)
+    expect(await at('(min-width: 641px)')).toEqual(refused)
+    expect(await at('(min-width: 767px)')).toEqual(refused)
+    expect(await at('(width >= 900px)')).toEqual(refused)
+    expect(await at('(min-width: 48em)')).toEqual(refused)
+    expect(await at('(min-width: 768px) and (max-width: 860px)')).toEqual(refused)
+  })
+
+  it('accepts those of the project, and the pixel before', async () => {
+    expect(await at('(min-width: 480px)')).toEqual([])
+    expect(await at('(max-width: 767px)')).toEqual([])
+    expect(await at('(max-width: 767.98px)')).toEqual([])
+    expect(await at('(768px <= width < 1024px)')).toEqual([])
+    expect(await at('(min-width: 1px) and (max-width: 767px)')).toEqual([])
+  })
+
+  it('leaves alone what is no page width', async () => {
+    expect(await at('(max-height: 820px)')).toEqual([])
+    expect(await at('(min-aspect-ratio: 21/9)')).toEqual([])
+    expect(await broken(`@container card (min-width: 800px) {\n${css('opacity: 1')}}\n`)).toEqual(
+      [],
+    )
+  })
+})

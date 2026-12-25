@@ -63,13 +63,16 @@ it('tolerates the frozen problems of a file, not one more, and none elsewhere', 
 })
 
 it('only ever goes down', async () => {
-  freeze({ [FILE]: 3, 'src/grown.css': 1, 'src/clean.css': 2, 'src/gone.css': 2 })
+  freeze({ 'src/grown.css': 1, [FILE]: 3, 'src/clean.css': 2, 'src/gone.css': 2 })
   write(FILE, 1)
   write('src/grown.css', 2)
   write('src/clean.css', 0)
   write('src/new.css', 5)
   expect(await main([], root)).toBe(0)
-  expect(frozen()).toEqual({ [FILE]: 1, 'src/grown.css': 1 })
+  expect(Object.entries(frozen())).toEqual([
+    [FILE, 1],
+    ['src/grown.css', 1],
+  ])
 })
 
 it('stops a commit that leaves a count above what is left', async () => {

@@ -1,33 +1,18 @@
 {
   "src/assets/mediamanager.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 68
+    },
     "mediakeeper/no-transition-all": {
       "count": 18
     }
   },
-  "src/components/WhatsNewModal.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 3
+  "src/assets/styles/app-shell.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 6
     },
-    "mediakeeper/no-transition-all": {
-      "count": 5
-    }
-  },
-  "src/styles/main.css": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    }
-  },
-  "src/views/ChangelogView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/views/NotFoundView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
+    "mediakeeper/no-token-fallback": {
+      "count": 4
     }
   },
   "src/assets/styles/app-sidebar.css": {
@@ -45,272 +30,13 @@
       "count": 3
     }
   },
-  "src/assets/styles/folder-modal.css": {
-    "mediakeeper/no-transition-all": {
-      "count": 5
-    }
-  },
-  "src/assets/styles/healthcheck-view.css": {
-    "mediakeeper/no-transition-all": {
-      "count": 6
-    }
-  },
-  "src/assets/styles/login-view.css": {
-    "mediakeeper/hover-gated": {
-      "count": 3
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 3
-    }
-  },
-  "src/assets/styles/logs-view.css": {
-    "mediakeeper/hover-gated": {
-      "count": 4
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/assets/styles/move-modal.css": {
-    "mediakeeper/no-transition-all": {
-      "count": 7
-    }
-  },
-  "src/assets/styles/notifications-view.css": {
-    "mediakeeper/hover-gated": {
-      "count": 13
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 12
-    }
-  },
-  "src/assets/styles/onboarding-wizard.css": {
-    "mediakeeper/hover-gated": {
-      "count": 16
-    }
-  },
-  "src/assets/styles/params-appearance.css": {
-    "mediakeeper/hover-gated": {
-      "count": 4
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/assets/styles/params-view.css": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/assets/styles/rename-folder-modal.css": {
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/assets/styles/requests-users.css": {
-    "mediakeeper/hover-gated": {
-      "count": 3
-    }
-  },
-  "src/assets/styles/search-modal.css": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 4
-    }
-  },
-  "src/assets/styles/stats-view.css": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/healthcheck/HealthCheckConfig.vue": {
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/components/duplicates/DupIgnoredView.vue": {
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/components/layout/SidebarLink.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/portal/AchievementBadge.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/portal/DeletionPendingBanner.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/settings/FeedbackConfigSection.vue": {
-    "mediakeeper/no-transition-all": {
-      "count": 3
-    }
-  },
-  "src/components/settings/ToolCard.vue": {
-    "mediakeeper/no-transition-all": {
-      "count": 3
-    }
-  },
-  "src/components/stats/StatsActivityMinimap.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/stats/StatsChartsTab.vue": {
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/stats/StatsLibrariesSection.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/components/stats/StatsMergeModal.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/components/stats/StatsTotalsRow.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    }
-  },
-  "src/components/stats/StatsUserProfilePopover.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/subtitles/SubBatchPanel.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    }
-  },
-  "src/components/subtitles/SubBatchProgress.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/subtitles/SubComparatorModal.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/subtitles/SubDownloadModal.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/subtitles/SubHeader.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    }
-  },
-  "src/components/subtitles/SubHistoryTab.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/subtitles/SubOsResultRow.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    }
-  },
-  "src/components/subtitles/SubProfileModal.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 4
-    }
-  },
-  "src/components/subtitles/SubSeriesMatrix.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/watchlist/WlCalendarView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/watchlist/WlIgnoredView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/components/watchlist/WlMediaCard.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/watchlist/WlSeriesCard.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 7
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/components/watchlist/WlSeriesView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
-  "src/components/watchlist/WlSuiviView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 2
-    }
-  },
-  "src/views/portal/PortalChangelogView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
   "src/assets/styles/dashboard/upcoming-episodes.css": {
     "mediakeeper/hover-gated": {
+      "count": 2
+    }
+  },
+  "src/assets/styles/donation-overlay.css": {
+    "mediakeeper/no-raw-color": {
       "count": 2
     }
   },
@@ -329,30 +55,84 @@
       "count": 1
     }
   },
-  "src/assets/styles/subtitles/item-overlay.css": {
-    "mediakeeper/hover-gated": {
+  "src/assets/styles/folder-modal.css": {
+    "mediakeeper/no-transition-all": {
+      "count": 5
+    }
+  },
+  "src/assets/styles/healthcheck-poster-grid.css": {
+    "mediakeeper/no-raw-color": {
       "count": 2
     }
   },
-  "src/assets/styles/subtitles/library-item.css": {
-    "mediakeeper/hover-gated": {
-      "count": 2
+  "src/assets/styles/healthcheck-view.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
     },
     "mediakeeper/no-transition-all": {
       "count": 6
     }
   },
-  "src/assets/styles/subtitles/search-tab.css": {
+  "src/assets/styles/login-view.css": {
+    "mediakeeper/hover-gated": {
+      "count": 3
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 3
+    }
+  },
+  "src/assets/styles/logs-view.css": {
     "mediakeeper/hover-gated": {
       "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 11
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
     },
     "mediakeeper/no-transition-all": {
       "count": 1
     }
   },
-  "src/assets/styles/subtitles/series-overlay.css": {
+  "src/assets/styles/move-modal.css": {
+    "mediakeeper/no-transition-all": {
+      "count": 7
+    }
+  },
+  "src/assets/styles/notifications-view.css": {
     "mediakeeper/hover-gated": {
-      "count": 5
+      "count": 13
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 33
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 12
+    }
+  },
+  "src/assets/styles/onboarding-wizard.css": {
+    "mediakeeper/hover-gated": {
+      "count": 16
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 12
+    }
+  },
+  "src/assets/styles/params-appearance.css": {
+    "mediakeeper/hover-gated": {
+      "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 6
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/params-view.css": {
+    "mediakeeper/hover-gated": {
+      "count": 2
     },
     "mediakeeper/no-transition-all": {
       "count": 1
@@ -361,82 +141,256 @@
   "src/assets/styles/portal/admin-gdpr.css": {
     "mediakeeper/hover-gated": {
       "count": 3
+    },
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/admin-rich-row-actions.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 9
+    }
+  },
+  "src/assets/styles/portal/admin-rich-row-header.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    }
+  },
+  "src/assets/styles/portal/admin-rich-row-info.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    }
+  },
+  "src/assets/styles/portal/admin-rich-row-stats.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/assets/styles/portal/admin-rich-row.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
     }
   },
   "src/assets/styles/portal/admin-users-drawer.css": {
     "mediakeeper/hover-gated": {
       "count": 3
     },
+    "mediakeeper/known-breakpoints": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    },
     "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/admin-users-feed.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 18
+    }
+  },
+  "src/assets/styles/portal/admin-users-forms.css": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/assets/styles/portal/admin-users-modals.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/admin-users-toolbar.css": {
+    "mediakeeper/no-token-fallback": {
       "count": 1
     }
   },
   "src/assets/styles/portal/admin-users.css": {
     "mediakeeper/hover-gated": {
       "count": 6
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 14
     }
   },
   "src/assets/styles/portal/calendar-button.css": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 9
     }
   },
   "src/assets/styles/portal/category-cards.css": {
     "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
       "count": 2
     }
   },
   "src/assets/styles/portal/chat-panel.css": {
     "mediakeeper/hover-gated": {
       "count": 8
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 23
     }
   },
   "src/assets/styles/portal/cinema-room-hud.css": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
+  "src/assets/styles/portal/emby-recent-hero-hero.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/emby-recent-hero-row.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 4
     }
   },
   "src/assets/styles/portal/event-create-modal.css": {
     "mediakeeper/hover-gated": {
       "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 17
     }
   },
   "src/assets/styles/portal/event-detail-modal.css": {
     "mediakeeper/hover-gated": {
       "count": 5
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 11
+    }
+  },
+  "src/assets/styles/portal/help-overlay-admin.css": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 7
+    }
+  },
+  "src/assets/styles/portal/help-overlay-content.css": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 3
     }
   },
   "src/assets/styles/portal/help-overlay-editor.css": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
     }
   },
   "src/assets/styles/portal/help-overlay.css": {
+    "mediakeeper/known-breakpoints": {
+      "count": 2
+    },
     "mediakeeper/no-transition-all": {
       "count": 1
     }
   },
+  "src/assets/styles/portal/hero-banner.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/kpis.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    }
+  },
   "src/assets/styles/portal/leaderboard-card.css": {
     "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 8
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/leaderboard-page.css": {
+    "mediakeeper/no-raw-color": {
       "count": 2
     }
   },
   "src/assets/styles/portal/media-carousel.css": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/media-detail-premium-content.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    }
+  },
+  "src/assets/styles/portal/media-detail-premium-hero.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    }
+  },
+  "src/assets/styles/portal/media-detail-premium-people.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/assets/styles/portal/nav-avatar.css": {
+    "mediakeeper/known-breakpoints": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 7
     }
   },
   "src/assets/styles/portal/nav-base.css": {
     "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/nav-bottom.css": {
+    "mediakeeper/no-raw-color": {
       "count": 1
     }
   },
   "src/assets/styles/portal/notification-bell.css": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
     }
   },
   "src/assets/styles/portal/poster-card.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
     "mediakeeper/no-transition-all": {
       "count": 1
     }
@@ -444,16 +398,28 @@
   "src/assets/styles/portal/profile-edit.css": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
     }
   },
   "src/assets/styles/portal/profile-page.css": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 16
     }
   },
   "src/assets/styles/portal/rank-card.css": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 37
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 3
     },
     "mediakeeper/no-transition-all": {
       "count": 1
@@ -462,34 +428,85 @@
   "src/assets/styles/portal/request-modal.css": {
     "mediakeeper/hover-gated": {
       "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 31
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 3
+    }
+  },
+  "src/assets/styles/portal/search-box.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 12
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 9
     }
   },
   "src/assets/styles/portal/search-results.css": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/portal/settings-premium.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 14
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 9
     }
   },
   "src/assets/styles/portal/stats-card.css": {
     "mediakeeper/hover-gated": {
       "count": 5
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 19
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 6
     }
   },
   "src/assets/styles/portal/surprise-overlay.css": {
     "mediakeeper/hover-gated": {
       "count": 6
     },
+    "mediakeeper/no-raw-color": {
+      "count": 18
+    },
     "mediakeeper/no-transition-all": {
       "count": 2
+    }
+  },
+  "src/assets/styles/portal/ticket-detail.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
     }
   },
   "src/assets/styles/portal/top20-carousel.css": {
     "mediakeeper/hover-gated": {
       "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 6
     }
   },
   "src/assets/styles/portal/trophy-grid.css": {
     "mediakeeper/hover-gated": {
       "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 106
     },
     "mediakeeper/no-transition-all": {
       "count": 3
@@ -499,6 +516,12 @@
     "mediakeeper/hover-gated": {
       "count": 2
     },
+    "mediakeeper/no-raw-color": {
+      "count": 6
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 4
+    },
     "mediakeeper/no-transition-all": {
       "count": 1
     }
@@ -506,6 +529,9 @@
   "src/assets/styles/portal/trophy-overlay-categories.css": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 4
     },
     "mediakeeper/no-transition-all": {
       "count": 1
@@ -515,11 +541,17 @@
     "mediakeeper/hover-gated": {
       "count": 1
     },
+    "mediakeeper/no-raw-color": {
+      "count": 49
+    },
     "mediakeeper/no-transition-all": {
       "count": 1
     }
   },
   "src/assets/styles/portal/trophy-overlay-row.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 31
+    },
     "mediakeeper/no-transition-all": {
       "count": 1
     }
@@ -528,8 +560,131 @@
     "mediakeeper/hover-gated": {
       "count": 3
     },
+    "mediakeeper/no-raw-color": {
+      "count": 35
+    },
     "mediakeeper/no-transition-all": {
       "count": 2
+    }
+  },
+  "src/assets/styles/portal/user-profile.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 14
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 10
+    }
+  },
+  "src/assets/styles/rename-folder-modal.css": {
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/assets/styles/requests-users.css": {
+    "mediakeeper/hover-gated": {
+      "count": 3
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 8
+    }
+  },
+  "src/assets/styles/search-modal.css": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 10
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 4
+    }
+  },
+  "src/assets/styles/stats-tables.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 14
+    }
+  },
+  "src/assets/styles/stats-view.css": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/subtitles/item-overlay.css": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 11
+    }
+  },
+  "src/assets/styles/subtitles/library-item.css": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 14
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 6
+    }
+  },
+  "src/assets/styles/subtitles/search-tab.css": {
+    "mediakeeper/hover-gated": {
+      "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 15
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/assets/styles/subtitles/series-overlay.css": {
+    "mediakeeper/hover-gated": {
+      "count": 5
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 14
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/components/ForcePasswordModal.vue": {
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/components/WhatsNewModal.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 3
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 5
+    }
+  },
+  "src/components/common/TabStrip.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
+  "src/components/dashboard/ActivityTimeline.vue": {
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/components/dashboard/ActivityTimelinePopover.vue": {
+    "mediakeeper/no-token-fallback": {
+      "count": 1
     }
   },
   "src/components/dashboard/hero/HeroConnectedDropdown.vue": {
@@ -542,14 +697,89 @@
       "count": 1
     }
   },
+  "src/components/dashboard/widgets/PortalEngagementCard.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
   "src/components/dashboard/widgets/QuickLink.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
     }
   },
   "src/components/dashboard/widgets/StatCard.vue": {
     "mediakeeper/hover-gated": {
       "count": 3
+    }
+  },
+  "src/components/duplicates/DupIgnoredView.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 9
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/components/healthcheck/HealthCheckConfig.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/components/healthcheck/HealthCheckIssueOverlay.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
+  "src/components/layout/DeploymentBanner.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/components/layout/SidebarLink.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    }
+  },
+  "src/components/portal/AchievementBadge.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    }
+  },
+  "src/components/portal/DeletionPendingBanner.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 7
+    }
+  },
+  "src/components/portal/EventBanner.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/portal/EventRoomChat.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 10
+    }
+  },
+  "src/components/portal/HomeFab.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/portal/TrailerLightbox.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 2
     }
   },
   "src/components/portal/admin/AdminBlacklist.vue": {
@@ -562,29 +792,128 @@
       "count": 1
     }
   },
+  "src/components/portal/admin/users/RuStatsBanner.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
+  "src/components/portal/cinema/CinemaRoomMobile.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/portal/cinema/MarathonProgressPanel.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
   "src/components/portal/lists/AddToListOverlay.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 7
+    },
     "mediakeeper/no-transition-all": {
       "count": 2
     }
   },
+  "src/components/portal/lists/ListExpansion.vue": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    }
+  },
+  "src/components/portal/lists/ListExpansion/ListContributors.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
+  "src/components/portal/lists/ListExpansion/ListHistory.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 10
+    }
+  },
+  "src/components/portal/lists/ListExpansion/ListItemRow.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 6
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
   "src/components/portal/lists/ListFormModal.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    },
     "mediakeeper/no-transition-all": {
       "count": 3
+    }
+  },
+  "src/components/portal/lists/ListRow.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 2
     }
   },
   "src/components/portal/settings/DeleteConfirmModal.vue": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 11
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 5
     }
   },
   "src/components/portal/settings/PrivacyTab.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/components/settings/FeedbackConfigSection.vue": {
+    "mediakeeper/no-transition-all": {
+      "count": 3
+    }
+  },
+  "src/components/settings/ParamsNetworkTab.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/settings/SchedulerTaskRowMenu.vue": {
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/components/settings/ToolCard.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 3
     }
   },
   "src/components/settings/backup/BackupActions.vue": {
     "mediakeeper/hover-gated": {
       "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
     },
     "mediakeeper/no-transition-all": {
       "count": 1
@@ -611,32 +940,229 @@
       "count": 1
     }
   },
+  "src/components/stats/StatsActivityMinimap.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/stats/StatsChartsTab.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
   "src/components/stats/StatsChartsTab/ChartsHeatmap.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/components/stats/StatsHoverPreview.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    }
+  },
+  "src/components/stats/StatsLibrariesSection.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 13
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/components/stats/StatsMergeModal.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/components/stats/StatsPlaybackCards.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/stats/StatsPlaybackCards/PlaybackCardDonut.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    }
+  },
+  "src/components/stats/StatsPlaybackCards/PlaybackCardRadar.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
     }
   },
   "src/components/stats/StatsPlaybackCards/PlaybackCardRank.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/components/stats/StatsSessionsSection.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
     }
   },
   "src/components/stats/StatsSessionsSection/SessionCard.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 8
     }
   },
-  "src/components/watchlist/WlCalendarView/WlCalDayModal.vue": {
+  "src/components/stats/StatsTotalsRow.vue": {
     "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 10
+    }
+  },
+  "src/components/stats/StatsUserProfilePopover.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/components/stats/StatsUserProfilePopover/UpFluxRadar.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    }
+  },
+  "src/components/stats/StatsUserProfilePopover/UpHeader.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/stats/StatsUserProfilePopover/UpRanks.vue": {
+    "mediakeeper/no-raw-color": {
       "count": 2
     }
   },
-  "src/components/watchlist/WlCalendarView/WlCalGrid.vue": {
+  "src/components/subtitles/SubAuditPanel.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 7
+    }
+  },
+  "src/components/subtitles/SubBatchPanel.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    }
+  },
+  "src/components/subtitles/SubBatchProgress.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    }
+  },
+  "src/components/subtitles/SubComparatorModal.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/components/subtitles/SubDownloadModal.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
     }
   },
-  "src/components/watchlist/WlCalendarView/WlCalItemPopup.vue": {
+  "src/components/subtitles/SubHeader.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/subtitles/SubHistoryTab.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/components/subtitles/SubOsResultRow.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 7
+    }
+  },
+  "src/components/subtitles/SubProfileModal.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 4
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/components/subtitles/SubSeriesMatrix.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 4
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/components/subtitles/SubStatisticsTab.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/components/subtitles/library/SubLibraryFilterBar.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 8
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 3
+    }
+  },
+  "src/components/subtitles/library/SubLibraryPagination.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/components/watchlist/WlCalendarView.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
     },
@@ -644,13 +1170,71 @@
       "count": 1
     }
   },
-  "src/components/subtitles/library/SubLibraryFilterBar.vue": {
-    "mediakeeper/no-transition-all": {
+  "src/components/watchlist/WlCalendarView/WlCalDayModal.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
       "count": 3
     }
   },
-  "src/components/subtitles/library/SubLibraryPagination.vue": {
+  "src/components/watchlist/WlCalendarView/WlCalGrid.vue": {
     "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    }
+  },
+  "src/components/watchlist/WlCalendarView/WlCalItemPopup.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/components/watchlist/WlIgnoredView.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 9
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/components/watchlist/WlMediaCard.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/components/watchlist/WlSeriesCard.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 7
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 10
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
+    }
+  },
+  "src/components/watchlist/WlSeriesView.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
       "count": 1
     },
     "mediakeeper/no-transition-all": {
@@ -660,19 +1244,39 @@
   "src/components/watchlist/WlSeriesView/WlsKpis.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
     }
   },
   "src/components/watchlist/WlSeriesView/WlsToolbar.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
     },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
     "mediakeeper/no-transition-all": {
       "count": 1
+    }
+  },
+  "src/components/watchlist/WlSuiviView.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 5
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 2
     }
   },
   "src/components/watchlist/WlSuiviView/WlSuiviAddModal.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 4
     },
     "mediakeeper/no-transition-all": {
       "count": 1
@@ -682,6 +1286,9 @@
     "mediakeeper/hover-gated": {
       "count": 2
     },
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    },
     "mediakeeper/no-transition-all": {
       "count": 2
     }
@@ -689,6 +1296,9 @@
   "src/components/watchlist/WlSuiviView/WlSuiviResultCard.vue": {
     "mediakeeper/hover-gated": {
       "count": 3
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
     },
     "mediakeeper/no-transition-all": {
       "count": 1
@@ -698,26 +1308,98 @@
     "mediakeeper/hover-gated": {
       "count": 4
     },
+    "mediakeeper/no-raw-color": {
+      "count": 7
+    },
     "mediakeeper/no-transition-all": {
       "count": 2
     }
   },
-  "src/components/portal/admin/users/RuStatsBanner.vue": {
-    "mediakeeper/hover-gated": {
+  "src/components/watchlist/WlTimelineView/TlRow.vue": {
+    "mediakeeper/no-raw-color": {
       "count": 1
     }
   },
-  "src/components/portal/lists/ListExpansion/ListContributors.vue": {
+  "src/styles/main.css": {
     "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 2
+    },
+    "mediakeeper/no-token-fallback": {
       "count": 1
     }
   },
-  "src/components/portal/lists/ListExpansion/ListItemRow.vue": {
+  "src/styles/mobile-helpers.css": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
+    }
+  },
+  "src/views/ChangelogView.vue": {
     "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
       "count": 2
     },
     "mediakeeper/no-transition-all": {
       "count": 1
+    }
+  },
+  "src/views/NotFoundView.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
+    "mediakeeper/no-token-fallback": {
+      "count": 3
+    }
+  },
+  "src/views/portal/PortalChangelogView.vue": {
+    "mediakeeper/hover-gated": {
+      "count": 2
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    },
+    "mediakeeper/no-transition-all": {
+      "count": 1
+    }
+  },
+  "src/views/portal/PortalCollection.vue": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    },
+    "mediakeeper/no-raw-color": {
+      "count": 1
+    }
+  },
+  "src/views/portal/PortalCreditsView.vue": {
+    "mediakeeper/no-token-fallback": {
+      "count": 6
+    }
+  },
+  "src/views/portal/PortalDiscoverPage.vue": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    }
+  },
+  "src/views/portal/PortalPerson.vue": {
+    "mediakeeper/known-breakpoints": {
+      "count": 1
+    }
+  },
+  "src/views/portal/PortalSettings.vue": {
+    "mediakeeper/no-token-fallback": {
+      "count": 1
+    }
+  },
+  "src/views/portal/PortalWrapped.vue": {
+    "mediakeeper/no-raw-color": {
+      "count": 3
     }
   }
 }
