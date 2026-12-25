@@ -1,5 +1,10 @@
 <template>
-  <PortalDiscoverPage :key="$route.params.type" :title="title" :endpoint="endpoint" />
+  <PortalDiscoverPage
+    :key="$route.params.type"
+    :title="title"
+    :endpoint="endpoint"
+    :from-catalog="!OWN_LISTS.has(slug)"
+  />
 </template>
 
 <script setup>
@@ -72,6 +77,9 @@ const SPECIAL_ENDPOINTS = {
   'recommended-full': '/api/portal/catalog/recommended-full',
   'preferences-based': '/api/portal/catalog/preferences-based',
 }
+
+// From Emby or from the member's own past, not from TMDB.
+const OWN_LISTS = new Set(['recently-added', 'watch-history', 'my-requests'])
 
 const endpoint = computed(
   () => SPECIAL_ENDPOINTS[slug.value] || `/api/portal/catalog/category/${slug.value}`,

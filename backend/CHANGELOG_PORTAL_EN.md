@@ -204,6 +204,8 @@ This section intentionally has no date so it is not shown to users.
 - Home — during a TMDB outage, most rows keep their last list.
 - Home — "Oscars & awards": the best rated movies, no longer Christmas ones.
 - Home — "Platforms": those that exist in the country of your server.
+- Home — without the banner, the first row is no longer hidden under the top bar.
+- Catalog not ready yet — a sentence says so, instead of an empty home and empty searches.
 - Title page — age rating and "where to watch" of the country of your server, never of another.
 - Title page — runtime written properly: "2h08" instead of "2h8".
 - Title page — always the right title, even when going back while another one loads.

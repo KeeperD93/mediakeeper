@@ -17,6 +17,7 @@ from services.instance_country import get_saved_country
 from services.instance_time import INSTANCE_TIMEZONE_KEY, get_timezone_status, is_known_zone
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
+from services.portal.missing_setup import missing_setup
 from services.settings import get_setting, set_setting
 from services.update_check import get_update_status, set_update_check_enabled
 
@@ -101,6 +102,15 @@ async def put_timezone(
         )
         await db.commit()
     return await get_timezone_status(db)
+
+
+@router.get("/missing-setup")
+async def get_missing_setup(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """What the portal still lacks, for the bell of the administrators."""
+    return {"missing": await missing_setup(db, is_admin=True)}
 
 
 @router.get("/country")

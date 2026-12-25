@@ -21,6 +21,8 @@
     <div v-else-if="heroExpected" class="pt-hero" aria-hidden="true" />
 
     <div class="pt-home-body">
+      <PortalSetupNotice />
+
       <!-- Every row that has not answered yet holds its own place, so each
            one lands without pushing the others down. A row the server
            answered with nothing simply leaves, once. -->
@@ -74,7 +76,12 @@
       />
 
       <!-- 6. Genre categories — plain heading, clickable cards -->
-      <CategoryCards :title="$t('portal.sections.genres')" :items="genres" @select="goGenre" />
+      <CategoryCards
+        v-if="!catalogMissing"
+        :title="$t('portal.sections.genres')"
+        :items="genres"
+        @select="goGenre"
+      />
 
       <!-- 7. Recently added to Emby — scroll-triggered hero. Poster clicks
              are handled internally (they move the hero strip), so the hero
@@ -165,6 +172,7 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalHomeData } from '@/composables/portal/usePortalHomeData'
+import { usePortalSetup } from '@/composables/portal/usePortalSetup'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePortalRequestFeedback } from '@/composables/portal/usePortalRequestFeedback'
 import HeroBanner from '@/components/portal/HeroBanner.vue'
@@ -173,6 +181,7 @@ import EmbyRecentHero from '@/components/portal/EmbyRecentHero.vue'
 import CategoryCards from '@/components/portal/CategoryCards.vue'
 import PortalHomeRow from '@/components/portal/PortalHomeRow.vue'
 import PortalRowSkeleton from '@/components/portal/PortalRowSkeleton.vue'
+import PortalSetupNotice from '@/components/portal/PortalSetupNotice.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { buildGenres, PLATFORMS } from '@/constants/portal-home'
 import { MEDIA_TYPE, isTv } from '@/constants/media'
@@ -184,6 +193,7 @@ const router = useRouter()
 const { t } = useI18n()
 const { apiPost } = useApi()
 const { profile } = usePortalAuth()
+const { catalogMissing } = usePortalSetup()
 
 const { markRequested } = useRequestStatus()
 const { presentRequestResult } = usePortalRequestFeedback()

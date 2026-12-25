@@ -9,8 +9,9 @@ const home = {}
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }))
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiPost: vi.fn() }) }))
+const ui = ref({})
 vi.mock('@/composables/portal/usePortalAuth', () => ({
-  usePortalAuth: () => ({ profile: ref({ role: 'viewer' }), ui: ref({}) }),
+  usePortalAuth: () => ({ profile: ref({ role: 'viewer' }), ui }),
 }))
 vi.mock('@/composables/portal/useRequestStatus', () => ({ useRequestStatus: () => ({}) }))
 vi.mock('@/composables/portal/usePortalRequestFeedback', () => ({
@@ -23,7 +24,7 @@ import PortalDiscoverPage from '@/views/portal/PortalDiscoverPage.vue'
 import PortalHome from '@/views/portal/PortalHome.vue'
 import PortalProviderPage from '@/views/portal/PortalProviderPage.vue'
 
-function openHome({ platforms, answered = {} }) {
+function openHome({ platforms, answered = {}, section = 'platforms' }) {
   const none = ref([])
   const rows = ['top20', 'popularMovies', 'popularTv', 'recentEmby', 'upcoming', 'topRatedYear']
   const others = ['recommended', 'oscars', 'family', 'animation', 'heroItems']
@@ -40,7 +41,7 @@ function openHome({ platforms, answered = {} }) {
   const wrapper = shallowMount(PortalHome)
   return wrapper
     .findAllComponents(CategoryCards)
-    .find(row => row.props('title') === 'portal.sections.platforms')
+    .find(row => row.props('title') === `portal.sections.${section}`)
 }
 
 describe('the platforms of the home', () => {
@@ -60,6 +61,16 @@ describe('the platforms of the home', () => {
   it('holds the place of the row until the server answers, then leaves it when there is none', () => {
     expect(openHome({ platforms: [] }).props('items')).toEqual([])
     expect(openHome({ platforms: [], answered: { platforms: true } })).toBeUndefined()
+  })
+})
+
+describe('the genres of the home', () => {
+  it('leave with the key of the catalog: each would open an empty page', () => {
+    const genres = { platforms: [], section: 'genres' }
+    expect(openHome(genres).props('items')).toHaveLength(12)
+    ui.value = { missing_setup: ['tmdb_key'] }
+    expect(openHome(genres)).toBeUndefined()
+    ui.value = {}
   })
 })
 

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.platforms import FOREIGN_CATALOGS, PLATFORMS
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV
 from core.http_client import get_external_client
-from core.ttl_cache import SourceUnavailable, cached_tmdb_list
+from core.ttl_cache import SourceNotSet, SourceUnavailable, cached_tmdb_list
 from services.instance_country import get_instance_country
 from services.portal.discover_categories import discover_paginated
 from services.portal.discover_lists import _tmdb_key
@@ -34,6 +34,8 @@ async def _providers_in(_db: AsyncSession, country: str) -> list[int]:
         if any(answer.status_code != 200 for answer in answers):
             raise SourceUnavailable(f"tmdb_status_{[answer.status_code for answer in answers]}")
         return [provider["provider_id"] for answer in answers for provider in answer.json()["results"]]
+    except SourceNotSet:
+        raise
     except Exception as exc:
         logger.warning("[PLATFORMS] nothing known of %s: %r", country, exc)
         raise SourceUnavailable("watch_providers") from exc

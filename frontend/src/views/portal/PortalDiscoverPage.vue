@@ -43,7 +43,11 @@
       {{ $t('common.loading') }}
     </div>
 
-    <div v-if="isEmpty" class="dmd-empty">{{ $t('portal.discover.empty') }}</div>
+    <div v-if="isEmpty" class="dmd-empty">
+      {{
+        fromCatalog && catalogMissing ? $t('portal.setup.catalogSoon') : $t('portal.discover.empty')
+      }}
+    </div>
 
     <!-- Sentinel element observed by IntersectionObserver. -->
     <div v-if="hasMore" ref="sentinelRef" class="dmd-sentinel" />
@@ -65,6 +69,7 @@ import { useRouter } from 'vue-router'
 import MediaCard from '@/components/portal/MediaCard.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { useInfiniteDiscover } from '@/composables/portal/useInfiniteDiscover'
+import { usePortalSetup } from '@/composables/portal/usePortalSetup'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { ChevronLeft } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
@@ -81,12 +86,15 @@ const props = defineProps({
    * if a future page explicitly needs sort controls.
    */
   hideSort: { type: Boolean, default: true },
+  /** False for what does not come from TMDB: empty, it is not waiting for its key. */
+  fromCatalog: { type: Boolean, default: true },
 })
 
 const router = useRouter()
 const sentinelRef = ref(null)
 const requestItem = ref(null)
 const { markRequested } = useRequestStatus()
+const { catalogMissing } = usePortalSetup()
 
 const SORT_OPTIONS = [
   { key: 'popularity', label: 'portal.discover.sort.popularity' },

@@ -349,6 +349,7 @@
     "app": "MediaKeeper"
   },
   "topbar": {
+    "setupPill": "To do",
     "logout": "Log out",
     "theme": "Theme",
     "accent": "Accent color",
@@ -1998,7 +1999,7 @@
     "embyKeyPlaceholder": "Dashboard → Advanced → Security → API Key",
     "embyKeyHelp": "How to get an API key",
     "tmdbTitle": "TMDB API",
-    "tmdbDesc": "TMDB is used to retrieve metadata (posters, descriptions, seasons) when renaming files.",
+    "tmdbDesc": "The whole portal relies on TMDB: search, posters, title pages, trends and upcoming releases. Without this free key it stays empty. It also helps to rename files.",
     "tmdbKey": "Bearer Token",
     "tmdbKeyPlaceholder": "eyJhbGciOiJIUzI1NiJ9...",
     "tmdbKeyHelp": "Get a key on themoviedb.org",
@@ -3164,6 +3165,13 @@
       "feuilleton": "Soap",
       "talkShow": "Talk Show",
       "guerrePolitique": "War & Politics"
+    },
+    "setup": {
+      "catalogSoon": "The catalog is not ready yet: movies and series will show here once the administrator has finished the setup.",
+      "tmdbKey": "The TMDB key is missing, and it is free: without it, the search, the home and the title pages of the portal stay empty.",
+      "addTmdbKey": "Add the key",
+      "country": "The country of the portal is still to choose: without it, no age ratings and no platforms.",
+      "pickCountry": "Choose the country"
     },
     "discover": {
       "empty": "No results",
