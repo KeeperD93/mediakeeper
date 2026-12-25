@@ -12,16 +12,16 @@ import { ICON_MAP, Trophy } from '@/utils/portal/iconMap'
 import { TROPHY_STATUS } from '@/constants/achievements'
 
 const CATEGORIES = [
-  { id: 'all', label: 'All', icon: 'Trophy' },
-  { id: 'watching', label: 'Watching', icon: 'Film' },
-  { id: 'dedication', label: 'Dedication', icon: 'Flame' },
-  { id: 'diversity', label: 'Diversity', icon: 'Globe' },
-  { id: 'special', label: 'Special', icon: 'Zap' },
-  { id: 'community', label: 'Community', icon: 'MessageCircle' },
-  { id: 'ranking', label: 'Ranking', icon: 'Trophy' },
-  { id: 'meta', label: 'Profile', icon: 'TrendingUp' },
-  { id: 'mastery', label: 'Mastery', icon: 'Crown' },
-  { id: 'secret', label: 'Secrets', icon: 'HelpCircle' },
+  { id: 'all', icon: 'Trophy' },
+  { id: 'watching', icon: 'Film' },
+  { id: 'dedication', icon: 'Flame' },
+  { id: 'diversity', icon: 'Globe' },
+  { id: 'special', icon: 'Zap' },
+  { id: 'community', icon: 'MessageCircle' },
+  { id: 'ranking', icon: 'Trophy' },
+  { id: 'meta', icon: 'TrendingUp' },
+  { id: 'mastery', icon: 'Crown' },
+  { id: 'secret', icon: 'HelpCircle' },
 ]
 
 export function useTrophyDisplay(trophies, profileData) {

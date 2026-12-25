@@ -4665,6 +4665,18 @@
       "noTrophiesInCategory": "No trophies in this category",
       "ofPlayers": "of players",
       "unlockedOn": "Unlocked on",
+      "trophyCategories": {
+        "all": "All",
+        "watching": "Watching",
+        "dedication": "Dedication",
+        "diversity": "Diversity",
+        "special": "Special",
+        "community": "Community",
+        "ranking": "Ranking",
+        "meta": "Profile",
+        "mastery": "Mastery",
+        "secret": "Secrets"
+      },
       "pinBadge": "Pin to profile",
       "unpinBadge": "Unpin from profile",
       "pinnedBadges": "Pinned trophies",

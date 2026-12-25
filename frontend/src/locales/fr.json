@@ -4665,6 +4665,18 @@
       "noTrophiesInCategory": "Aucun trophée dans cette catégorie",
       "ofPlayers": "des joueurs",
       "unlockedOn": "Débloqué le",
+      "trophyCategories": {
+        "all": "Tous",
+        "watching": "Visionnage",
+        "dedication": "Assiduité",
+        "diversity": "Diversité",
+        "special": "Spéciaux",
+        "community": "Communauté",
+        "ranking": "Classement",
+        "meta": "Profil",
+        "mastery": "Maîtres",
+        "secret": "Secrets"
+      },
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
       "pinnedBadges": "Trophées épinglés",
