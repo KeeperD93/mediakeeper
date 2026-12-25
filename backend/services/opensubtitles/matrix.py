@@ -20,7 +20,8 @@ _EPISODES_A_PAGE = 500
 
 async def _episodes_of(client: httpx.AsyncClient, url: str, headers: Mapping[str, str], series_id: str) -> list[dict] | None:
     """All of them, page after page: the longest series have thousands. ``None`` when a page does not come."""
-    episodes: list[dict] = []
+    episodes: dict[str, dict] = {}
+    start = 0
     while True:
         res = await client.get(f"{url}/Items", params={
             "ParentId": series_id,
@@ -29,7 +30,7 @@ async def _episodes_of(client: httpx.AsyncClient, url: str, headers: Mapping[str
             "Fields": "MediaSources,MediaStreams,ParentIndexNumber,IndexNumber",
             "SortBy": "ParentIndexNumber,IndexNumber",
             "SortOrder": "Ascending",
-            "StartIndex": str(len(episodes)),
+            "StartIndex": str(start),
             "Limit": str(_EPISODES_A_PAGE),
             "EnableTotalRecordCount": "true",
         }, headers=headers, timeout=30.0)
@@ -37,9 +38,12 @@ async def _episodes_of(client: httpx.AsyncClient, url: str, headers: Mapping[str
             return None
         answer = res.json()
         page = answer.get("Items") or []
-        episodes += page
-        if not page or len(episodes) >= (answer.get("TotalRecordCount") or 0):
-            return episodes
+        known = len(episodes)
+        episodes.update({episode["Id"]: episode for episode in page})
+        start += len(page)
+        # Some versions announce no total: the last page is then the one that brings nothing new.
+        if len(episodes) == known or 0 < (answer.get("TotalRecordCount") or 0) <= start:
+            return list(episodes.values())
 
 
 async def get_series_matrix(

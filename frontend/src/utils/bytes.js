@@ -17,7 +17,8 @@ export function formatBytes(bytes) {
   return new Intl.NumberFormat(getLocale(), {
     style: 'unit',
     unit: UNITS[unit],
-    unitDisplay: 'short',
+    // Abbreviated, bytes have no plural in English: "512 byte".
+    unitDisplay: unit > 0 ? 'short' : 'long',
     maximumFractionDigits: unit > 0 ? 1 : 0,
   }).format(value)
 }

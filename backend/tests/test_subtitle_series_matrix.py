@@ -20,7 +20,7 @@ EPISODES = [
 @pytest.fixture
 def series(monkeypatch):
     """A media server that holds one very long series, and refuses the page from ``refused`` on."""
-    server = SimpleNamespace(refused=None)
+    server = SimpleNamespace(refused=None, total=len(EPISODES))
 
     async def get(url, params=None, **_):
         if params is None:
@@ -29,7 +29,7 @@ def series(monkeypatch):
         if start == server.refused:
             return _FakeResponse(503, {})
         return _FakeResponse(200, {
-            "Items": EPISODES[start:start + int(params["Limit"])], "TotalRecordCount": len(EPISODES),
+            "Items": EPISODES[start:start + int(params["Limit"])], "TotalRecordCount": server.total,
         })
 
     monkeypatch.setattr(matrix, "get_internal_client", lambda: SimpleNamespace(get=get))
@@ -38,7 +38,10 @@ def series(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_very_long_series_is_shown_whole(series):
+@pytest.mark.parametrize("total", [len(EPISODES), 0, None])
+async def test_a_very_long_series_is_shown_whole(series, total):
+    """Whether the server announces how many there are or not."""
+    series.total = total
     grid = await get_series_matrix(None, "12345", ["fre"])
     assert (grid["total_episodes"], len(grid["seasons"])) == (SEASONS * A_SEASON, SEASONS)
     assert grid["coverage"] == {"fre": 23.1}

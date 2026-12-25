@@ -1979,7 +1979,7 @@
     "stepWelcome": "Welcome",
     "stepLocale": "Language and time zone",
     "localeTitle": "Language and time zone",
-    "localeDesc": "Choose the interface language and the time zone of your instance. You can change both at any time in Settings, General tab.",
+    "localeDesc": "Choose the language of your instance, the members' portal included, and its time zone. You can later change yours and the time zone in Settings, General tab, and that of the portal in its own settings.",
     "stepFolders": "Folders",
     "stepTour": "Tour",
     "stepDone": "Done",

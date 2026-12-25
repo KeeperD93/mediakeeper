@@ -70,7 +70,7 @@
               <td class="cmp-file" :title="src.name">{{ src.name }}</td>
               <td>{{ src.resolution }}</td>
               <td>{{ src.codec }}</td>
-              <td>{{ formatBytes(src.size_bytes) }}</td>
+              <td>{{ fmtSize(src.size_bytes) }}</td>
               <td>
                 <span class="cmp-score" :style="{ color: scoreColor(srcScore(src)) }">
                   {{ srcScore(src) }}
@@ -102,7 +102,7 @@
             <div class="doub-tags">
               <span class="doub-tag">{{ src.resolution || 'N/A' }}</span>
               <span class="doub-tag">{{ src.codec || 'N/A' }}</span>
-              <span class="doub-tag">{{ formatBytes(src.size_bytes) }}</span>
+              <span class="doub-tag">{{ fmtSize(src.size_bytes) }}</span>
               <span v-if="item.differs_by && apart(src)" class="doub-tag doub-tag-apart">
                 {{ apart(src) }}
               </span>
@@ -134,7 +134,7 @@
 
 <script setup>
 import { EyeOff, Files, Film, Zap } from 'lucide-vue-next'
-import { formatBytes } from '@/utils/bytes'
+import { fmtSize } from '@/utils/statsFormat'
 import {
   bestSource,
   formatDuration,

@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import LibraryCache, PlaybackSession
 from services.stats_collector._cache import _normalize_library_name as library_key
+from services.stats_collector._cache import libraries_by_name
 
 
 async def _get_library_name_map(db: AsyncSession) -> dict[str, str]:
@@ -12,17 +13,7 @@ async def _get_library_name_map(db: AsyncSession) -> dict[str, str]:
     Merge folder names (e.g. 'mangasetanimes') with
     the real Emby names (e.g. 'Mangas & Animes') via LibraryCache.
     """
-    result = await db.execute(select(LibraryCache))
-    libs = result.scalars().all()
-    mapping = {}
-    for lib in libs:
-        canonical = lib.name
-        if not canonical:
-            continue
-        mapping[canonical] = canonical
-        if key := library_key(canonical):
-            mapping[key] = canonical
-    return mapping
+    return libraries_by_name((await db.scalars(select(LibraryCache.name))).all())
 
 
 def _normalize_library_name(name: str, lib_map: dict[str, str]) -> str:

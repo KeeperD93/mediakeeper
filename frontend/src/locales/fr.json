@@ -1979,7 +1979,7 @@
     "stepWelcome": "Bienvenue",
     "stepLocale": "Langue et fuseau",
     "localeTitle": "Langue et fuseau horaire",
-    "localeDesc": "Choisissez la langue de l'interface et le fuseau de votre instance. Vous pourrez les changer à tout moment dans Paramètres, onglet Général.",
+    "localeDesc": "Choisissez la langue de votre instance, portail des membres compris, et son fuseau. Vous pourrez ensuite changer la vôtre et le fuseau dans Paramètres, onglet Général, et celle du portail dans ses paramètres.",
     "stepFolders": "Dossiers",
     "stepTour": "Tour",
     "stepDone": "Terminé",
