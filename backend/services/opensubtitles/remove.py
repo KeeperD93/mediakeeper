@@ -5,11 +5,14 @@ atomic replacement) lives in :mod:`._remux`. This module owns the
 orchestration: resolving the local file from Emby metadata, calling the safe
 remux, and refreshing Emby on success.
 """
+import asyncio
+import os
 from pathlib import Path
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.subtitle_errors import LOCAL_FILE_NOT_FOUND
 from core.database import release_connection
 from core.http_client import get_internal_client
 from ._constants import logger
@@ -56,9 +59,11 @@ async def _resolve_remove_target(db: AsyncSession, item_id: str) -> tuple[dict, 
             return {}, {"error": "no_file_path"}
         local_path = await _resolve_local_path(db, file_path)
         if not local_path or not Path(local_path).exists():
-            return {}, {"error": "local_file_not_found"}
+            return {}, {"error": LOCAL_FILE_NOT_FOUND}
 
-        return {"url": url, "headers": headers, "client": client, "local_path": local_path}, None
+        # The original, for a link to stay one.
+        original = await asyncio.to_thread(os.path.realpath, local_path)
+        return {"url": url, "headers": headers, "client": client, "local_path": original}, None
     except Exception:
         logger.exception("[opensubtitles] Resolve remove target failed")
         return {}, {"error": "resolve_target_failed"}

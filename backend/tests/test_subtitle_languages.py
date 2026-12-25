@@ -42,6 +42,7 @@ def searches(monkeypatch):
         monkeypatch.setattr("services.emby._get_emby_config", AsyncMock(return_value=("http://emby.test", "k")))
         monkeypatch.setattr("core.http_client.get_internal_client", lambda: client)
         monkeypatch.setattr(subtitle_auto, "search_subtitles", search)
+        monkeypatch.setattr(subtitle_auto, "_resolve_local_path", AsyncMock(return_value="/media/Test Movie.mkv"))
         monkeypatch.setattr(subtitle_auto, "compute_file_hash", lambda path: "")
         monkeypatch.setattr("asyncio.sleep", AsyncMock())
         await subtitle_auto.check_and_download_new(db)

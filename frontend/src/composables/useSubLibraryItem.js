@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useSubtitles } from '@/composables/useSubtitles'
@@ -70,8 +70,8 @@ export function useSubLibraryItem(state) {
       const d = await apiPost('/api/subtitles/search', body)
       if (d && d.results) itemResults.value = d.results
       if (!itemResults.value.length) showToast(t('common.noResults'), TOAST_TYPE.INFO)
-    } catch {
-      showToast(t('common.error'), TOAST_TYPE.ERR)
+    } catch (e) {
+      showToast(resolveApiError(e.message, 'common.error'), TOAST_TYPE.ERR)
     }
     itemSearching.value = false
   }

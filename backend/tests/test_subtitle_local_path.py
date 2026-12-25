@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from services.emby.paths import path_names
 from services.opensubtitles.paths import _resolve_local_path
+from tests._media_helpers import link_folder, needs_symlinks
 
 
 def _library(tmp_path: Path, *files: str) -> None:
@@ -50,3 +52,68 @@ async def test_one_file_seen_from_two_roots_is_one_file(tmp_path):
     resolved = await _resolve_local_path(None, "/data/films/Test Movie/movie.mkv", roots=roots)
 
     assert Path(resolved) == (tmp_path / "media/films/Test Movie/movie.mkv").resolve()
+
+
+async def test_two_shares_that_hold_the_same_folders_are_told_apart(tmp_path):
+    """The media server runs on Windows, this one does not: a share is a name of the path too."""
+    _library(tmp_path, "films/Test Movie/movie.mkv", "films4k/Test Movie/movie.mkv")
+    roots = [tmp_path / "films", tmp_path / "films4k"]
+
+    resolved = await _resolve_local_path(None, r"\\server\films4k\Test Movie\movie.mkv", roots=roots)
+
+    assert Path(resolved) == (tmp_path / "films4k/Test Movie/movie.mkv").resolve()
+
+
+@pytest.mark.parametrize("named", [
+    r"D:\films\Test Movie\movie.mkv", "D:/films/Test Movie/movie.mkv", r"\\server\films\Test Movie\movie.mkv",
+    "//server/films/Test Movie/movie.mkv", "/data/films/Test Movie/movie.mkv",
+])
+def test_a_path_is_cut_into_names_on_any_system(named):
+    assert path_names(named)[-3:] == ("films", "Test Movie", "movie.mkv")
+
+
+def test_a_backslash_is_a_letter_as_any_other_where_folders_are_told_by_a_slash():
+    assert path_names(r"/data/films/AC\DC/movie.mkv")[-2:] == (r"AC\DC", "movie.mkv")
+
+
+async def test_a_path_that_climbs_leads_nowhere(tmp_path):
+    _library(tmp_path, "media/films/movie.mkv", "secret/movie.mkv")
+
+    assert await _resolve_local_path(None, "/data/films/../../secret/movie.mkv", roots=[tmp_path / "media/films"]) == ""
+
+
+async def test_a_linked_folder_leads_to_the_file(tmp_path):
+    _library(tmp_path, "disk/Test Movie/movie.mkv")
+    (tmp_path / "media").mkdir()
+    link_folder(tmp_path / "media" / "films", tmp_path / "disk")
+
+    resolved = await _resolve_local_path(None, "/data/films/Test Movie/movie.mkv", roots=[tmp_path / "media", tmp_path / "disk"])
+
+    assert Path(resolved) == (tmp_path / "disk/Test Movie/movie.mkv").resolve()
+
+
+@pytest.mark.parametrize("named", ["the same way", "otherwise"])
+@needs_symlinks
+async def test_a_linked_file_is_given_as_itself(tmp_path, named):
+    """Its subtitles are beside the link, where the media server looks for them."""
+    _library(tmp_path, "store/abcdef.mkv")
+    link = tmp_path / "films" / "Test Movie" / "movie.mkv"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(tmp_path / "store" / "abcdef.mkv")
+
+    path = str(link) if named == "the same way" else "/data/films/Test Movie/movie.mkv"
+    resolved = await _resolve_local_path(None, path, roots=[tmp_path / "films", tmp_path / "store"])
+
+    assert Path(resolved) == link.parent.resolve() / "movie.mkv"
+
+
+async def test_a_file_played_as_a_link_is_given_as_itself(tmp_path, monkeypatch):
+    """The same, on a system that refuses links."""
+    _library(tmp_path, "store/abcdef.mkv", "films/Test Movie/movie.mkv")
+    link, original = tmp_path / "films/Test Movie/movie.mkv", tmp_path / "store/abcdef.mkv"
+    resolve = Path.resolve
+    monkeypatch.setattr(Path, "resolve", lambda self, strict=False: resolve(original if self == link else self, strict))
+
+    resolved = await _resolve_local_path(None, "/data/films/Test Movie/movie.mkv", roots=[tmp_path / "films", tmp_path / "store"])
+
+    assert Path(resolved) == link

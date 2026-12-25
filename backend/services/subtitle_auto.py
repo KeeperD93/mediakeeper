@@ -4,6 +4,7 @@ Auto-download de sous-titres for les new medias.
 Verifie les items ajoutes in Emby from le last check,
 et telecharge automatically les sous-titres according to le profil par defaut.
 """
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -15,8 +16,11 @@ from services.opensubtitles import (
     search_subtitles,
     download_subtitle,
     compute_file_hash,
+    _get_local_path_roots,
     _normalize_lang,
+    _resolve_local_path,
     short_lang,
+    subtitle_beside,
 )
 from services.subtitle_history import record_download
 
@@ -81,7 +85,8 @@ async def check_and_download_new(db: AsyncSession) -> None:
 
         logger.info("[subtitle_auto] Found %s new items since %s", len(items), last_check)
 
-        downloaded = 0
+        downloaded = not_found = 0
+        roots = await _get_local_path_roots(db)
 
         for item in items:
             sources = item.get("MediaSources") or []
@@ -104,8 +109,12 @@ async def check_and_download_new(db: AsyncSession) -> None:
             if not missing:
                 continue
 
+            video = await _resolve_local_path(db, sources[0].get("Path", ""), roots=roots)
+            if not video:
+                not_found += 1
+                continue
+
             # Rechercher et teleload for each langue missing
-            file_path = sources[0].get("Path", "")
             providers = item.get("ProviderIds") or {}
             item_name = item.get("Name", "")
             item_type = item.get("Type", "")
@@ -126,10 +135,9 @@ async def check_and_download_new(db: AsyncSession) -> None:
                     if item.get("IndexNumber"):
                         search_body["episode"] = item["IndexNumber"]
 
-                if file_path:
-                    fhash = compute_file_hash(file_path)
-                    if fhash:
-                        search_body["moviehash"] = fhash
+                fhash = await asyncio.to_thread(compute_file_hash, video)
+                if fhash:
+                    search_body["moviehash"] = fhash
 
                 results = await search_subtitles(db, **search_body)
                 candidates = results.get("results", [])
@@ -147,13 +155,8 @@ async def check_and_download_new(db: AsyncSession) -> None:
                 if best.get("quality_score", 0) < min_score:
                     continue
 
-                # Destination
-                if not file_path:
-                    continue
                 lang_short = short_lang(lang)
-                dot_idx = file_path.rfind(".")
-                dest = (file_path[:dot_idx] + f".{lang_short}.srt") if dot_idx > 0 else (file_path + f".{lang_short}.srt")
-
+                dest = subtitle_beside(video, lang)
                 dl = await download_subtitle(db, best["file_id"], dest)
                 if dl.get("success"):
                     downloaded += 1
@@ -195,10 +198,14 @@ async def check_and_download_new(db: AsyncSession) -> None:
                         logger.info("[subtitle_auto] Quota exhausted, stopping")
                         break
 
-            import asyncio
             await asyncio.sleep(2)  # Rate limiting
 
         logger.info("[subtitle_auto] Downloaded %s subtitles", downloaded)
+        if not_found:
+            logger.warning(
+                "[subtitle_auto] %s files are in none of the media folders: mount them at the same path as in Emby",
+                not_found,
+            )
 
     except Exception as e:
         logger.error("[subtitle_auto] Error: %s", e)
