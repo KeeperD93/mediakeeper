@@ -15,6 +15,7 @@ from services.scheduler import forget_interrupted_runs, init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
 from services.stats_aggregator import (
     repair_episode_genres,
+    repair_film_genres,
     repair_play_titles,
     settle_certain_languages,
 )
@@ -123,9 +124,9 @@ class BackgroundTaskManager:
     async def _library_cache_pass(self):
         """Refresh the library cache, then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
-        titles, the genres of episodes stored without any, and the plays whose
-        language is certain. What the libraries hold nothing of is noted for the
-        trophies.
+        titles, the genres of the episodes and the imported films stored without
+        any, and the plays whose language is certain. What the libraries hold
+        nothing of is noted for the trophies.
 
         The relink runs first: once the rows point at ids the server still
         knows, the next ones can read those titles from it."""
@@ -135,6 +136,7 @@ class BackgroundTaskManager:
             await repair_recreated_items(session, apply=True)
             await repair_play_titles(session)
             await repair_episode_genres(session)
+            await repair_film_genres(session)
             await settle_certain_languages(session)
 
     async def _periodic_library_cache(self):

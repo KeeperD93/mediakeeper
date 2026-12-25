@@ -90,7 +90,7 @@ class _Server(MediaServer):
         return self._episodes[series_id].get(plain(title), [])
 
 
-def _same_name(said: str | None, held: str | None) -> bool:
+def same_name(said: str | None, held: str | None) -> bool:
     """Two empty names are no match."""
     return plain(said) != "" and plain(said) == plain(held)
 
@@ -121,7 +121,7 @@ def _length(title: Mapping) -> int:
     return 0 if title.get("LocationType") == "Virtual" else title.get("RunTimeTicks") or 0
 
 
-async def _films_by_name_alone(db: AsyncSession, *, gone: bool = False) -> dict[str, str]:
+async def films_by_name_alone(db: AsyncSession, *, gone: bool = False) -> dict[str, str]:
     """The films of the library, or those ``gone`` from it, whose name is enough to tell them, by id: no
     other bears it, there or gone."""
     names: dict[str, str] = {}
@@ -141,24 +141,24 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
     the server holds under that id today."""
     if play.item_type != _EPISODE:
         known = (
-            title.get("Type") == play.item_type and _same_name(play.item_name, title.get("Name"))
+            title.get("Type") == play.item_type and same_name(play.item_name, title.get("Name"))
             and films.get(play.item_id) == plain(play.item_name)
         )
         return "", _length(title) if known else 0
     if title.get("Type") == _SERIES:
         # An import can name the series in place of its episode, which the series then has to hold.
         # A collected play, which has a length, never did: the ids have moved, and all has to agree.
-        same_name = _same_name(play.series_name, title.get("Name"))
+        named = same_name(play.series_name, title.get("Name"))
         numbers = _numbers(play)
         episodes = [
-            episode for episode in (await server.episodes(play.item_id, play.item_name) if same_name else [])
+            episode for episode in (await server.episodes(play.item_id, play.item_name) if named else [])
             if (numbers is None or _has_numbers(numbers, episode))
             and _is_the_episode(play, episode, same_series=not play.duration_ticks)
         ]
         # Two episodes that cannot be told apart are of the same series, and may not last the same.
         return play.item_id if episodes else "", _length(episodes[0]) if len(episodes) == 1 else 0
     known = title.get("Type") == _EPISODE and _is_the_episode(
-        play, title, same_series=_same_name(play.series_name, title.get("SeriesName")),
+        play, title, same_series=same_name(play.series_name, title.get("SeriesName")),
     )
     return (str(title.get("SeriesId") or ""), _length(title)) if known else ("", 0)
 
@@ -190,9 +190,9 @@ async def give_lengths_of_gone_films(db: AsyncSession, minutes: Mapping[str, int
     plays = (await db.execute(
         select(PlaybackSession.item_id, PlaybackSession.item_name).where(missing, PlaybackSession.item_id.in_(minutes)).distinct()
     )).all()
-    films = await _films_by_name_alone(db, gone=True) if plays else {}
+    films = await films_by_name_alone(db, gone=True) if plays else {}
     for item_id, name in plays:
-        if _same_name(name, films.get(item_id)):
+        if same_name(name, films.get(item_id)):
             await db.execute(
                 update(PlaybackSession).where(missing, PlaybackSession.item_id == item_id, PlaybackSession.item_name == name)
                 .values(runtime_ticks=minutes[item_id] * _TICKS_PER_MINUTE).execution_options(synchronize_session=False)
@@ -232,7 +232,7 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             *_SAID, _WITHOUT_SERIES.label("no_series"), _WITHOUT_LENGTH.label("no_length"),
         ).where(or_(_WITHOUT_SERIES, _WITHOUT_LENGTH)).distinct()
     )).all()
-    films = await _films_by_name_alone(db) if any(play.no_length for play in plays) else {}
+    films = await films_by_name_alone(db) if any(play.no_length for play in plays) else {}
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     server = _Server(url, api_key)

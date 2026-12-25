@@ -72,6 +72,9 @@ TMDB_GENRE_NAME_TO_ID: dict[str, int] = {
     "Reality": 10764, "Soap": 10766, "Talk": 10767,
 }
 
+# The same, whatever case the media server writes them in.
+GENRE_OF_LOWER_NAME: dict[str, int] = {name.lower(): number for name, number in TMDB_GENRE_NAME_TO_ID.items()}
+
 # The genres of the series the interface shows under the name of one of the films.
 FILM_GENRE_OF: dict[int, int] = {10759: 28, 10765: 878}
 

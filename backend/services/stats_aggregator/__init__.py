@@ -15,6 +15,7 @@ from .certain_languages import settle_certain_languages
 from .charts import get_daily_chart_data, get_weekly_heatmap
 from .episode_genres import repair_episode_genres
 from .exclusions import add_exclusion, get_exclusions, remove_exclusion
+from .film_genres import repair_film_genres
 from .libraries import get_libraries_stats, refresh_library_cache
 from .play_titles import repair_play_titles
 from .playback import get_playback_stats
@@ -52,6 +53,7 @@ __all__ = [
     "refresh_library_cache",
     "remove_exclusion",
     "repair_episode_genres",
+    "repair_film_genres",
     "repair_play_titles",
     "settle_certain_languages",
     "unhide_user",
