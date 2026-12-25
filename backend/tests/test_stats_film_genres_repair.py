@@ -77,7 +77,9 @@ async def test_imported_films_count_for_the_trophies_of_genres(db_session):
     assert await counted() == [2, 3]
 
 
-@pytest.mark.parametrize("told", ["another name", "another film of that name", "a series", "not in the index", "no genre", "gone"])
+@pytest.mark.parametrize("told", [
+    "another name", "another film of that name", "a series", "not in the index", "no genre", "gone", "given to another since",
+])
 async def test_a_film_in_doubt_keeps_none(db_session, told):
     """The id can be that of another title, on a server installed again."""
     if told != "not in the index":
@@ -88,7 +90,7 @@ async def test_a_film_in_doubt_keeps_none(db_session, told):
     await db_session.commit()
     genres = [] if told == "no genre" else ["Action"]
     server = a_server([] if told == "gone" else [_held(
-        "MOVIE-1", *genres, name="Renamed" if told == "another name" else "Test Movie", kind="Series" if told == "a series" else "Movie",
+        "MOVIE-1", *genres, name="Renamed" if told in ("another name", "given to another since") else "Test Movie", kind="Series" if told == "a series" else "Movie",
     )])
     assert await _repair(db_session, server) == {"here": 0, "gone": 0}
     assert await _genres(db_session) == {"play": None}
