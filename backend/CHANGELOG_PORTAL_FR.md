@@ -85,6 +85,8 @@ utilisateurs.
 ### Fixed
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
+- Bouton Surprise — documentaires et dessins animés bien rangés, dans toutes les langues ; onglet « Film d'animation ».
+- Bouton Surprise — toutes les cartes tiennent sur l'écran, et le tirage vient toujours de l'onglet ouvert.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.

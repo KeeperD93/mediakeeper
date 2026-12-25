@@ -83,6 +83,8 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Language trophies — they count the language you listen to and the subtitles you turn on.
 - Home — the banner stays on its title for the whole trailer.
+- Surprise button — documentaries and animated titles sorted right, in every language; an "Animated movie" tab.
+- Surprise button — every card fits the screen, and the draw always comes from the open tab.
 - My lists — the "Public" tab shows the lists made public.
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Title page and calendar — the release date is no longer shown a day early in America.
