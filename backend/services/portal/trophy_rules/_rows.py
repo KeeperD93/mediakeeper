@@ -19,7 +19,7 @@ from services.portal.achievements_utils import _session_duration_seconds
 from services.portal.exclusions import load_exclusion_entries, title_filters
 
 from ._others import Everybody, OtherPlay, Others
-from ._play import Play, length_unknown
+from ._play import Play, is_playing, length_unknown
 from ._player import ALWAYS
 
 PLAY_COLUMNS = (
@@ -142,18 +142,25 @@ async def load_others(
     return Others([_other_play(row) for row in rows])
 
 
-async def load_everybody(db: AsyncSession) -> Everybody:
-    """The same for whoever comes: every play once, with who bears it (``playback_owner.load_bearers``)."""
+async def load_everybody(db: AsyncSession, now: datetime) -> Everybody:
+    """The same for whoever comes: every play once, with who bears it (``playback_owner.load_bearers``). Read
+    again about the same ``now``, it is the same whatever was watched meanwhile."""
     excluded = await load_exclusion_entries(db)
     rows = await db.execute(
-        select(PlaybackSession.user_id, PlaybackSession.user_name, PlaybackSession.started_at, _UNTIL, *_THEIR_TITLES)
+        select(
+            PlaybackSession.user_id, PlaybackSession.user_name, PlaybackSession.started_at, _UNTIL, PlaybackSession.ended_at.label("closed_at"),
+            *_THEIR_TITLES,
+        )
         .where(PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES), *title_filters(PlaybackSession.item_name, excluded))
         .order_by(PlaybackSession.started_at)
     )
     known: dict[tuple[str, str], tuple[str, str]] = {}
     plays, bearers = [], []
     for row in rows:
-        bearer = (row.user_id, row.user_name)
+        bearer, play = (row.user_id, row.user_name), _other_play(row)
+        if play.started_at and play.started_at > now:
+            continue
         bearers.append(known.setdefault(bearer, bearer))
-        plays.append(_other_play(row))
+        # Of one that went on then, nothing tells how much had been watched.
+        plays.append(play._replace(watched_seconds=0) if is_playing(play.started_at, to_utc(row.closed_at), now) else play)
     return Everybody(plays, bearers)

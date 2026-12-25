@@ -8,18 +8,23 @@ from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
-from services.portal.full_recalc import Plan, PlayerPlan
+from models.user import User
+from services.portal.achievements import seed_achievements
+from services.portal.full_recalc import Plan, PlayerPlan, plan_all
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     achievement_xp_reference,
     level_from_xp,
 )
 from services.settings import set_setting
+from tests._portal_profile_helpers import make_portal_user
 
-DAY, HOUR = timedelta(days=1), timedelta(hours=1)
+DAY, HOUR, MINUTE = timedelta(days=1), timedelta(hours=1), timedelta(minutes=1)
 # When the installations of these tests were updated: their past was won by the former rules.
 UPDATED = datetime(2026, 6, 1, 12, tzinfo=UTC)
 LONG_BEFORE = UPDATED - 400 * DAY
+# When their trophies were won, and when they are recalculated.
+WON, NOW = UPDATED - 30 * DAY, datetime(2026, 6, 15, 12, tzinfo=UTC)
 
 
 async def updated(db, at: datetime = UPDATED, history: datetime = LONG_BEFORE) -> None:
@@ -28,8 +33,31 @@ async def updated(db, at: datetime = UPDATED, history: datetime = LONG_BEFORE) -
     await set_setting(db, XP_HISTORY_START_KEY, history.isoformat())
 
 
+async def two_players(db) -> dict[str, int]:
+    """Alice and Bob, on an installation whose past waits to be recalculated."""
+    await seed_achievements(db)
+    ids = {name: (await make_portal_user(db, username=name))[0].id for name in ("alice", "bob")}
+    await updated(db)
+    return ids
+
+
+async def user_of(db, name: str) -> User:
+    return await db.scalar(select(User).where(User.username == name))
+
+
+async def plan_of(db, user_id: int, as_of: datetime = NOW, **options) -> PlayerPlan:
+    plan = await plan_all(db, as_of, **options)
+    assert plan.failed == ()
+    return next(one for one in plan.players if one.user_id == user_id)
+
+
+def said_of(plan: PlayerPlan, trophy_id: str):
+    """What the plan says of one trophy."""
+    return next((one for one in (*plan.given, *plan.redated, *plan.taken, *plan.kept) if one.achievement_id == trophy_id), None)
+
+
 async def hold(
-    db, user_id: int, trophy_id: str, won_at: datetime | None = UPDATED - 30 * DAY, *, xp: int | None = None, paid: bool = True,
+    db, user_id: int, trophy_id: str, won_at: datetime | None = WON, *, xp: int | None = None, paid: bool = True,
 ) -> None:
     """A trophy won, with what it brought: the XP of the catalogue, unless told otherwise."""
     trophy = await db.get(Achievement, trophy_id)

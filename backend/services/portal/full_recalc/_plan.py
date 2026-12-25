@@ -9,7 +9,7 @@ import hashlib
 import logging
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +24,7 @@ from services.portal.monthly_ranking import podiums_of
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.trophy_rules import EPISODE, RULES, Play, Player, load_player
 from services.portal.trophy_rules._counters import EVENINGS, load_evenings_in_doubt
-from services.portal.trophy_rules._play import plain_name
+from services.portal.trophy_rules._play import is_playing, plain_name
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     MIN_LEVEL,
@@ -39,8 +39,6 @@ from ._standing import Before, standing
 
 logger = logging.getLogger("mediakeeper.portal.full_recalc")
 
-# Begun since, and not closed: longer ago, nothing will close it, and it counts for what it is.
-_STILL_PLAYING = timedelta(days=1)
 # Theirs falls on its own: a run is over, the chat erases its old messages.
 _FALLS_BACK = frozenset({"streak_days", "secret_gourmet", "chat_messages"})
 
@@ -118,19 +116,21 @@ async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPla
 
 def _as_it_stood(player: Player, as_of: datetime) -> Player:
     """What began since is not there yet, and what ended since is running: asked again about one moment,
-    the plan is the same."""
+    the plan is the same. The others are read so (``trophy_rules._rows.load_everybody``)."""
     def then(play: Play) -> Play:
         if play.ended_at is None or play.ended_at <= as_of:
             return play
         return play._replace(ended_at=None, completed_at=play.completed_at if play.completed_at and play.completed_at <= as_of else None)
 
-    return replace(player, plays=[then(play) for play in player.plays if play.started_at is None or play.started_at <= as_of])
+    return replace(
+        player, plays=[then(play) for play in player.plays if play.started_at is None or play.started_at <= as_of],
+        breaks=[one for one in player.breaks if one.resumed_at <= as_of],
+    )
 
 
 def _without_what_plays(player: Player) -> Player:
     """It gives nothing yet, and the check that follows its end will see to it."""
-    since = player.now - _STILL_PLAYING
-    return replace(player, plays=[play for play in player.plays if play.ended_at or not play.started_at or play.started_at <= since])
+    return replace(player, plays=[play for play in player.plays if not is_playing(play.started_at, play.ended_at, player.now)])
 
 
 @dataclass
@@ -198,17 +198,19 @@ def _before(ctx: Context, holder: Holder, plan: PlayerPlan, ledger: Collection) 
     } | {trophy_id: one.at for trophy_id, one in given.items()}
     moved = {achievement_xp_reference(trophy_id) for trophy_id in taken | standing_ones | redated.keys()}
     deleted = {row.id for row in plan.watch.deleted} if plan.watch else set()
-    gains = [
+    left = [
         (at, row.xp) for row in ledger
         if row.id not in deleted and not (row.action == ACHIEVEMENT_XP_ACTION and row.reference in moved) and (at := to_utc(row.created_at))
-    ]
-    gains += [(row.at, row.xp) for row in (plan.watch.inserted if plan.watch else ())]
+    ] + [(row.at, row.xp) for row in (plan.watch.inserted if plan.watch else ())]
+    # What was earned since the moment asked about stays theirs, and makes no level of that moment.
+    since = sum(xp for at, xp in left if at > ctx.as_of)
+    gains = [(at, xp) for at, xp in left if at <= ctx.as_of]
     gains += [(one.at or ctx.as_of, one.xp) for one in plan.given]
     gains += [
         (one.at or ctx.as_of, holder.paid[one.achievement_id] + one.xp_moves) for one in plan.redated if one.achievement_id in holder.paid
     ]
     return Before(
-        held=held, xp=plan.total_xp - sum(holder.paid.get(trophy_id, 0) for trophy_id in standing_ones), gains=gains,
+        held=held, xp=plan.total_xp - since - sum(holder.paid.get(trophy_id, 0) for trophy_id in standing_ones), gains=gains,
         asks=lambda owned: required_of(holder.user_id, ctx.ranked, ctx.lacking, frozenset(owned)),
     )
 

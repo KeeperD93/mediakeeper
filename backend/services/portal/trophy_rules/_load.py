@@ -54,14 +54,14 @@ async def load_player(
     played = played_by(PlaybackSession, *identity)
     if played is None:
         return None
-    theirs = None
+    theirs, now = None, now or datetime.now(UTC)
     if shared:
         theirs = (await shared.once(load_bearers)).get(user_id, frozenset())
         played = tuple_(PlaybackSession.user_id, PlaybackSession.user_name).in_(sorted(theirs))
     else:
         shared = Shared(db)
     asked = _Asked(
-        shared=shared, user_id=user_id, identity=identity, keys=keys, dated=dated, played=played, theirs=theirs,
+        shared=shared, user_id=user_id, identity=identity, keys=keys, dated=dated, now=now, played=played, theirs=theirs,
         excluded=[] if every_title else await shared.once(load_exclusion_entries), zone=await shared.once(get_instance_zone),
     )
     needs = {need for key in keys for need in RULES[key].needs}
@@ -71,7 +71,7 @@ async def load_player(
             fields |= await read(asked)
     if dated:
         fields["doubts"] = await find_doubts(shared, user_id, identity, needs)
-    player = Player(now=now or datetime.now(UTC), zone=asked.zone, **fields)
+    player = Player(now=now, zone=asked.zone, **fields)
     if Need.INVENTORY in needs:
         # What to read of the libraries depends on what was played.
         player = await with_inventory(shared, user_id, player, asked.excluded, whole_libraries=Need.WHOLE_LIBRARIES in needs)
@@ -87,6 +87,7 @@ class _Asked:
     identity: PlayerIdentity
     keys: Collection[str]
     dated: bool
+    now: datetime
     played: ColumnElement[bool]
     # Who their plays bear, when they are not the only one read.
     theirs: Collection[tuple[str, str]] | None
@@ -153,7 +154,7 @@ def _lengths(held: Iterable[Row], name: str | None, tmdb_id: int) -> dict[str, i
 
 async def _others(asked: _Asked) -> dict:
     if asked.theirs is not None:
-        return {"others": (await asked.shared.once(load_everybody)).but(asked.theirs)}
+        return {"others": (await asked.shared.once(load_everybody, asked.now)).but(asked.theirs)}
     titles = any(Need.THEIR_TITLES in RULES[key].needs for key in asked.keys)
     return {"others": await load_others(asked.db, asked.played, asked.excluded, titles=titles)}
 

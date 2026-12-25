@@ -17,13 +17,12 @@ from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal import full_recalc
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
-from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.achievements import check_all_achievements
 from services.portal.admin_debug import admin_lock_achievement, admin_unlock_achievement
 from services.portal.admin_users_constants import ACTION_DEBUG_WATCH_XP_RECALC_PLAYER
 from services.portal.full_recalc import (
     Given,
     Kept,
-    PlayerPlan,
     Redated,
     Taken,
     plan_all,
@@ -32,37 +31,34 @@ from services.portal.gdpr_erased import _identity_keys
 from services.portal.xp import achievement_xp_reference, level_floor_xp
 from services.settings import set_setting
 from services.stats import delete_user_stats, purge_jellystats_import
-from tests._full_recalc_helpers import DAY, HOUR, UPDATED, earn, hold, updated, write
+from tests._full_recalc_helpers import (
+    DAY,
+    HOUR,
+    NOW,
+    UPDATED,
+    WON,
+    earn,
+    hold,
+    plan_of,
+    two_players,
+    updated,
+    user_of,
+    write,
+)
+from tests._full_recalc_helpers import said_of as _of
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import POSTGRES
 from tests._trophy_loss_helpers import watch
 from tests._zone_correction_helpers import save_zone
 
-NOW = datetime(2026, 6, 15, 12, tzinfo=UTC)
-WON = UPDATED - 30 * DAY
-
 
 @pytest.fixture
 async def players(db_session) -> dict[str, int]:
-    await seed_achievements(db_session)
-    ids = {name: (await make_portal_user(db_session, username=name))[0].id for name in ("alice", "bob")}
-    await updated(db_session)
-    return ids
-
-
-async def plan_of(db, user_id: int, **options) -> PlayerPlan:
-    plan = await plan_all(db, NOW, **options)
-    assert plan.failed == ()
-    return next(one for one in plan.players if one.user_id == user_id)
-
-
-def _of(plan: PlayerPlan, trophy_id: str):
-    """What the plan says of one trophy."""
-    return next((one for one in (*plan.given, *plan.redated, *plan.taken, *plan.kept) if one.achievement_id == trophy_id), None)
+    return await two_players(db_session)
 
 
 async def _alice(db) -> User:
-    return await db.scalar(select(User).where(User.username == "alice"))
+    return await user_of(db, "alice")
 
 
 async def _of_a_known_length(db) -> None:

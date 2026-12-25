@@ -9,28 +9,35 @@ from constants.full_recalc import KeptBecause, TakenBecause
 from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
-from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.zone_correction import load_zone_moved_at, load_zone_saved_at
 from services.settings import set_setting
 from services.stats import delete_user_stats
-from tests._full_recalc_helpers import DAY, HOUR, hold
+from tests._full_recalc_helpers import (
+    DAY,
+    HOUR,
+    WON,
+    hold,
+    plan_of,
+    two_players,
+    user_of,
+)
+from tests._full_recalc_helpers import said_of as _of
 from tests._trophy_loss_helpers import NOON, watch
 from tests._zone_correction_helpers import save_zone
-from tests.test_full_recalc_stories import (  # noqa: F401 -- a fixture
-    WON,
-    _of,
-    plan_of,
-    players,
-)
+
+
+@pytest.fixture
+async def players(db_session) -> dict[str, int]:
+    return await two_players(db_session)
 
 
 async def test_a_member_linked_to_another_account_keeps_what_the_former_one_gave(db_session, players, monkeypatch):
     """Ten films of an import, that no XP tells of, under a name that is not the one of the account."""
     alice = players["alice"]
-    await watch(db_session, await db_session.scalar(select(User).where(User.username == "alice")), *range(10), to_the_end=False)
+    await watch(db_session, await user_of(db_session, "alice"), *range(10), to_the_end=False)
     await db_session.execute(update(PlaybackSession).values(
         user_name="Alice D.", session_key="js_" + PlaybackSession.session_key, runtime_ticks=36_000_000_000, duration_ticks=36_000_000_000,
     ))
@@ -65,7 +72,7 @@ async def test_what_was_watched_together_stays_when_either_loses_their_plays(db_
     await delete_user_stats(db_session, whose)
 
     # What is left was measured all the same.
-    await watch(db_session, await db_session.scalar(select(User).where(User.username == "bob")), -50)
+    await watch(db_session, await user_of(db_session, "bob"), -50)
     assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.PLAYS_ERASED
 
 
@@ -81,7 +88,7 @@ async def test_an_exploit_won_before_anything_was_measured_goes_all_the_same(db_
 async def test_a_zone_changed_twice_takes_nothing_back(db_session, players):
     """A film begun at two in the morning in Los Angeles is one of ten in the morning in Madrid."""
     alice = players["alice"]
-    await watch(db_session, await db_session.scalar(select(User).where(User.username == "alice")), 0)
+    await watch(db_session, await user_of(db_session, "alice"), 0)
     await save_zone(db_session, "America/Los_Angeles", saved_at=NOON - 90 * DAY)
     await db_session.execute(update(PlaybackSession).values(started_at=NOON - 3 * HOUR, completed_at=NOON))
     await hold(db_session, alice, "all_nighter_1", WON)
