@@ -19,7 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.requests import ACCEPTED_REQUEST_STATUSES
 from core.datetimes import to_utc
 from models.portal.chat import ChatMessage
-from models.portal.event import EventStatus, MKEvent, MKEventInvitation
+from models.portal.event import (
+    EventStatus,
+    InvitationStatus,
+    MKEvent,
+    MKEventInvitation,
+    MKEventMessage,
+)
 from models.portal.request import MediaRequest
 from models.portal.social import UserList, UserListItem
 from models.portal.ticket import Ticket
@@ -120,6 +126,20 @@ async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
         for planned, opened, counted in evenings if counted
     )
     return known_until(moments, min((opened for _, opened, counted in evenings if opened and not counted), default=None))
+
+
+async def load_evenings_in_doubt(db: AsyncSession, user_id: int) -> int:
+    """How many rooms opened without a guest to be seen today, that one may have come to: they said no since,
+    or erased their account and only a message of theirs is left."""
+    by_somebody_gone = select(MKEventMessage.id).where(MKEventMessage.event_id == MKEvent.id, MKEventMessage.user_id.is_(None)).exists()
+    said_no_since = select(MKEventInvitation.id).where(
+        MKEventInvitation.event_id == MKEvent.id, MKEventInvitation.user_id != user_id,
+        MKEventInvitation.status == InvitationStatus.DECLINED.value, MKEventInvitation.responded_at > MKEvent.room_opened_at,
+    ).exists()
+    return await db.scalar(select(func.count()).select_from(MKEvent).where(
+        MKEvent.creator_user_id == user_id, MKEvent.status != EventStatus.CANCELLED.value, MKEvent.room_opened_at.is_not(None),
+        ~_took_place(user_id), or_(by_somebody_gone, said_no_since),
+    )) or 0
 
 
 async def _taken_back_since(db: AsyncSession, user_id: int) -> datetime | None:

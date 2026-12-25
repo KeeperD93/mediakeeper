@@ -23,6 +23,8 @@ class OtherPlay(NamedTuple, Generic[Start]):
     completed_at: datetime | None = None
     watched_seconds: int = 0
     measured: bool = True
+    # Whether ``completed_at`` is only that: nobody knows how long the title lasts.
+    may_have_ended: bool = False
 
 
 type DatedOtherPlay = OtherPlay[datetime]

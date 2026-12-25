@@ -1,4 +1,5 @@
 """What the full recalculation of trophies and XP is known by: its settings, that migration 107 sets once, and its refusals."""
+from enum import StrEnum
 from typing import Final
 
 # When an installation that has a past was updated: its trophies still wait to be recalculated.
@@ -9,3 +10,54 @@ XP_HISTORY_START_KEY: Final[str] = "portal.xp_history_start"
 # What is refused while everything is recalculated, and a recalculation while something of that is not over.
 RECALCULATION_RUNNING: Final[str] = "recalculation_running"
 RECALCULATION_WAITED: Final[str] = "recalculation_waited"
+
+
+class TakenBecause(StrEnum):
+    """Why a trophy goes: the sentence of the screen, with what was found and what is asked for."""
+
+    FILMS = "films"
+    SERIES = "series"
+    REWATCHED = "rewatched"
+    GENRES = "genres"
+    DECADES = "decades"
+    DAYS = "days"
+    WEEKEND = "weekend"
+    RUN_OF_DAYS = "run_of_days"
+    NIGHTS = "nights"
+    LONG_DAYS = "long_days"
+    HOURS = "hours"
+    WHOLE_ON_THE_DAY = "whole_on_the_day"
+    MONTHS = "months"
+    EVENINGS = "evenings"
+    LEVEL = "level"
+    TROPHIES_LEFT = "trophies_left"
+    BEFORE_THE_MEASURE = "before_the_measure"
+    NOT_ON_CHRISTMAS_DAY = "not_on_christmas_day"
+    # What was enough when it was won is there, and is not enough any more.
+    MORE_IS_ASKED = "more_is_asked"
+    CONDITION_NOT_MET = "condition_not_met"
+
+
+class KeptBecause(StrEnum):
+    """Why one that is no longer proved stays."""
+
+    # Whatever the player did.
+    MORE_IS_ASKED = "more_is_asked"
+    ANOTHER_LANGUAGE_COUNTED = "another_language_counted"
+    PROOF_NOT_KEPT = "proof_not_kept"
+    PROOF_GONE = "proof_gone"
+    WON_OTHERWISE = "won_otherwise"
+    NEVER_WRONG = "never_wrong"
+    # For this player.
+    GIFT = "gift"
+    NO_XP_ROW = "no_xp_row"
+    UNDATED = "undated"
+    WON_WITH_THESE_RULES = "won_with_these_rules"
+    ALREADY_RECALCULATED = "already_recalculated"
+    # The doubt is theirs.
+    MAY_HAVE_COUNTED = "may_have_counted"
+    PLAYS_LOST = "plays_lost"
+    PLAYS_ERASED = "plays_erased"
+    BEFORE_PAUSES_WERE_KEPT = "before_pauses_were_kept"
+    RANKING_CHANGED_SINCE = "ranking_changed_since"
+    FORMER_RANKING = "former_ranking"

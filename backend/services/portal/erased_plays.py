@@ -3,11 +3,15 @@
 A trophy won before that may have rested on them. Those that had paid XP leave a gain without its play
 (``trophy_rules._doubts``); an imported play, or one that was not watched to the end, leaves nothing.
 """
+from datetime import datetime
+
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import AUDIO_ITEM_TYPES
+from core.datetimes import to_utc
 from models.playback_stats import PlaybackSession
+from models.portal.audit import AdminAuditLog
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import ACTION_USER_PLAYS_ERASED
 from services.portal.playback_owner import load_bearers
@@ -31,3 +35,12 @@ async def note_erased_plays(db: AsyncSession, erased: ColumnElement[bool], *, ad
                 db, admin_user_id=admin_user_id, target_user_id=account, action=ACTION_USER_PLAYS_ERASED,
                 payload={"plays": plays}, commit=False,
             )
+
+
+async def load_erasures(db: AsyncSession) -> dict[int, datetime]:
+    """Account -> the last time some of its plays were erased."""
+    rows = await db.execute(
+        select(AdminAuditLog.target_user_id, func.max(AdminAuditLog.created_at))
+        .where(AdminAuditLog.action == ACTION_USER_PLAYS_ERASED).group_by(AdminAuditLog.target_user_id)
+    )
+    return {account: at for account, moment in rows if (at := to_utc(moment))}

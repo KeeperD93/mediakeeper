@@ -1,0 +1,188 @@
+"""What becomes of each trophy a player holds, or has earned, on the history of today.
+
+One that is no longer proved goes when everything says so: it can be taken back at all, nobody gave it, it
+was paid, it was won before these rules, nothing that counted then is lost, and no reading of what is
+left in doubt gives it. In any doubt, it stays.
+"""
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+
+from constants.full_recalc import KeptBecause, TakenBecause
+from services.portal.trophy_rules import RULES, Need, Player, Progress
+
+from ._careful import Careful
+from ._outcome import Given, Kept, Redated, Taken
+from ._policy import ENDURANCE, NEVER_TAKEN, TAKEN_BECAUSE
+
+type Outcome = Given | Redated | Taken | Kept
+_THEIR_PLAYS = frozenset({Need.PLAYS, Need.BREAKS})
+_ON_PLAYS = _THEIR_PLAYS | {Need.OTHERS}
+_PAUSES = "secret_pipi"
+
+
+@dataclass(frozen=True)
+class Trophy:
+    """A tier: what it asks for and brings, before any bonus."""
+
+    id: str
+    rule: str
+    threshold: int
+    xp: int
+
+
+@dataclass(frozen=True)
+class Past:
+    """What the installation went through, that tells how a trophy may have been won."""
+
+    # When it began to follow these rules, while its past waits to be recalculated. Nothing goes otherwise.
+    updated_at: datetime | None = None
+    # When it was first told its time zone: the hour was that of Greenwich before.
+    zone_saved_at: datetime | None = None
+    first_pause: datetime | None = None
+    first_reading: datetime | None = None
+
+    def before_the_rules(self, trophy: Trophy, won_at: datetime) -> bool:
+        """Whether it was won by other rules, or by these on another clock."""
+        if self.updated_at is None:
+            return False
+        return won_at < self.updated_at or bool(
+            RULES[trophy.rule].by_the_clock and self.zone_saved_at and won_at < self.zone_saved_at
+        )
+
+
+@dataclass(frozen=True)
+class Holder:
+    """One player, with the trophies they hold."""
+
+    user_id: int
+    player: Player
+    # Trophy -> when it was won, if anything says so.
+    held: Mapping[str, datetime | None]
+    # Trophy -> the XP it brought, for those the ledger has a row of.
+    paid: Mapping[str, int]
+    gifts: Collection[str] = frozenset()
+    # Trophy -> how far they were when it was won: less than it asks for today, if that went up since.
+    won_with: Mapping[str, int] = field(default_factory=dict)
+    # The last time plays of theirs were erased.
+    erased_at: datetime | None = None
+    # Private, switched off: the ranking shows them nowhere.
+    is_unranked: bool = False
+    # The months ranked on the XP of today, not on the one made again.
+    former_podiums: Sequence[tuple[tuple[int, int], int | None]] = ()
+    _answers: dict[str, Progress | None] = field(default_factory=dict, compare=False, repr=False)
+
+    def answer(self, rule: str) -> Progress | None:
+        """What a rule says of them, asked once for all its tiers."""
+        if rule not in self._answers:
+            self._answers[rule] = RULES[rule].read(self.player)
+        return self._answers[rule]
+
+
+@dataclass(frozen=True)
+class InQuestion:
+    """No longer proved, and nothing yet that keeps it."""
+
+    trophy: Trophy
+    found: int
+    won_at: datetime
+
+
+def left_alone(trophy: Trophy, holder: Holder, past: Past) -> KeptBecause | None:
+    """Why one no longer proved stays whatever became of the plays, ``None`` when it does not."""
+    won_at = holder.held[trophy.id]
+    if trophy.id in holder.gifts:
+        return KeptBecause.GIFT
+    if never := NEVER_TAKEN.get(trophy.rule):
+        return never
+    if past.updated_at is None:
+        return KeptBecause.ALREADY_RECALCULATED
+    if won_at is None:
+        return KeptBecause.UNDATED
+    if not past.before_the_rules(trophy, won_at):
+        return KeptBecause.WON_WITH_THESE_RULES
+    if trophy.id not in holder.paid and trophy.rule not in ENDURANCE:
+        return KeptBecause.NO_XP_ROW
+    return None
+
+
+def given(trophy: Trophy, holder: Holder, at: datetime | None) -> Given:
+    """The row a trophy taken by hand has left behind pays it already."""
+    return Given(trophy.id, at, 0 if trophy.id in holder.paid else trophy.xp)
+
+
+def redated(trophy: Trophy, holder: Holder, past: Past, at: datetime | None) -> Redated | None:
+    """The check that followed the update dated from that day what the past had earned, with the bonus of
+    the moment. A day nothing says is not replaced: it may be the true one."""
+    won_at = holder.held[trophy.id]
+    if won_at is None or trophy.id in holder.gifts or past.updated_at is None:
+        return None
+    if trophy.rule in ENDURANCE and won_at < past.updated_at:
+        measured = min((play.started_at for play in holder.player.dated if play.measured), default=None)
+        if measured and won_at >= measured:
+            return None
+    elif at is None or at >= past.updated_at or won_at < past.updated_at:
+        return None
+    return Redated(trophy.id, won_at, at, trophy.xp - holder.paid.get(trophy.id, trophy.xp))
+
+
+class NotTold(Exception):
+    """The libraries, or TMDB, have not told enough for the rule to answer."""
+
+
+def judge(trophy: Trophy, holder: Holder, past: Past) -> Outcome | InQuestion | None:
+    """``None`` for what does not move, proved or still to earn. Raises ``NotTold`` when the rule cannot answer."""
+    progress = holder.answer(trophy.rule)
+    if progress is None:
+        raise NotTold(trophy)
+    if progress.met(trophy.threshold):
+        at = progress.reached(trophy.threshold)
+        return given(trophy, holder, at) if trophy.id not in holder.held else redated(trophy, holder, past, at)
+    if trophy.id not in holder.held:
+        return None
+    won_at, reason = holder.held[trophy.id], left_alone(trophy, holder, past)
+    if won_at is None or reason:
+        return Kept(trophy.id, reason or KeptBecause.UNDATED)
+    if trophy.rule in ENDURANCE:
+        return taken(trophy, holder, progress)
+    if reason := _shaken(trophy, holder, past, won_at):
+        return Kept(trophy.id, reason)
+    return InQuestion(trophy, progress.toward(trophy.threshold), won_at)
+
+
+def _shaken(trophy: Trophy, holder: Holder, past: Past, won_at: datetime) -> KeptBecause | None:
+    """What was lost since this one was won, and may have proved it."""
+    rule = RULES[trophy.rule]
+    if Need.PODIUMS in rule.needs:
+        gone_since = holder.player.doubts.get(Need.PODIUMS)
+        if holder.is_unranked or gone_since and gone_since <= won_at:
+            return KeptBecause.RANKING_CHANGED_SINCE
+        former = rule.judge(replace(holder.player, podiums=holder.former_podiums))
+        return KeptBecause.FORMER_RANKING if former and former.met(trophy.threshold) else None
+    if trophy.rule == _PAUSES and (past.first_pause is None or won_at < past.first_pause):
+        return KeptBecause.BEFORE_PAUSES_WERE_KEPT
+    if any(moment <= won_at for need, moment in holder.player.doubts.items() if need in rule.needs & _ON_PLAYS):
+        return KeptBecause.PLAYS_LOST
+    if Need.PLAYS in rule.needs and len(holder.player.dated) < len(holder.player.plays):
+        return KeptBecause.PLAYS_LOST
+    if holder.erased_at and won_at < holder.erased_at and not rule.needs.isdisjoint(_THEIR_PLAYS):
+        return KeptBecause.PLAYS_ERASED
+    return None
+
+
+def taken(trophy: Trophy, holder: Holder, progress: Progress) -> Taken:
+    return _goes(trophy, holder, progress.toward(trophy.threshold))
+
+
+def _goes(trophy: Trophy, holder: Holder, found: int) -> Taken:
+    was_enough = 0 < holder.won_with.get(trophy.id, 0) <= found
+    reason = TakenBecause.MORE_IS_ASKED if was_enough else TAKEN_BECAUSE[trophy.rule]
+    return Taken(trophy.id, found, trophy.threshold, reason, holder.paid.get(trophy.id, 0))
+
+
+def settle(question: InQuestion, holder: Holder, careful: Careful) -> Outcome:
+    """The last word on one in question: a doubt keeps it."""
+    trophy = question.trophy
+    if careful.may_give(trophy.rule, trophy.threshold, question.won_at):
+        return Kept(trophy.id, KeptBecause.MAY_HAVE_COUNTED)
+    return _goes(trophy, holder, question.found)

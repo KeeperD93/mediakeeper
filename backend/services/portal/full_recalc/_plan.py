@@ -1,0 +1,233 @@
+"""The whole plan of a recalculation: what each player is given, loses and keeps, worked out without writing
+anything. Simulating shows it, applying writes it.
+
+In this order: what was lost since, read before any XP moves; the watch XP due; the finished months, ranked
+before and after it; each trophy on its own rule; then those earned by holding others, on what is left; and
+what the player wears, once, on the whole of it.
+"""
+import hashlib
+import logging
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.datetimes import to_utc
+from models.portal.achievement import UserAchievement
+from models.portal.profile import UserProfile
+from models.portal.xp_ledger import XpLedger
+from services.portal import watch_xp_recalc
+from services.portal.achievements_required import required_of
+from services.portal.monthly_ranking import podiums_of
+from services.portal.profile_decorations import stale_decoration_updates
+from services.portal.trophy_rules import EPISODE, RULES, Play, Player, load_player
+from services.portal.trophy_rules._counters import EVENINGS, load_evenings_in_doubt
+from services.portal.trophy_rules._play import plain_name
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    MIN_LEVEL,
+    achievement_xp_reference,
+)
+
+from ._careful import Careful, Doubts
+from ._context import Context, build_context, one_state
+from ._judge import Holder, InQuestion, NotTold, Outcome, judge, left_alone, settle
+from ._outcome import Given, Kept, PlayerPlan, Redated, Taken
+from ._standing import Before, standing
+
+logger = logging.getLogger("mediakeeper.portal.full_recalc")
+
+# Begun since, and not closed: longer ago, nothing will close it, and it counts for what it is.
+_STILL_PLAYING = timedelta(days=1)
+# Theirs falls on its own: a run is over, the chat erases its old messages.
+_FALLS_BACK = frozenset({"streak_days", "secret_gourmet", "chat_messages"})
+
+
+@dataclass(frozen=True)
+class Plan:
+    as_of: datetime
+    players: tuple[PlayerPlan, ...]
+    # Those whose plan broke: nothing is to be written for them.
+    failed: tuple[int, ...]
+    fingerprint: str
+
+
+async def plan_all(
+    db: AsyncSession, as_of: datetime | None = None, *, keep: Collection[tuple[int, str]] = (),
+    progress: Callable[[int, int], None] = lambda done, total: None,
+) -> Plan:
+    """The plan of every account linked to the media server, switched off included, on one state of the
+    database. ``keep``: the trophies an admin means to leave, ``(user_id, trophy)``. ``progress`` is told how
+    many players are done, out of how many."""
+    async with one_state(db):
+        ctx = await build_context(db, as_of or datetime.now(UTC), keep)
+        players, failed = [], []
+        for done, user_id in enumerate(sorted(ctx.watched_by.scope), 1):
+            try:
+                async with db.begin_nested():
+                    players.append(await plan_player(db, ctx, user_id))
+            except Exception:
+                logger.exception("[FULL_RECALC] planning failed for player %s", user_id)
+                failed.append(user_id)
+            progress(done, len(ctx.watched_by.scope))
+        return Plan(ctx.as_of, tuple(players), tuple(failed), fingerprint(ctx, players))
+
+
+async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPlan:
+    loaded = await load_player(db, user_id, RULES, now=ctx.as_of, dated=True, shared=ctx.shared)
+    if loaded is None:
+        raise LookupError(f"account {user_id} has no play of its own")
+    profile = (await db.execute(select(
+        UserProfile.xp, UserProfile.level, UserProfile.selected_title, UserProfile.avatar_effect, UserProfile.selected_badges,
+    ).where(UserProfile.user_id == user_id))).one()
+    trophies = (await db.execute(
+        select(UserAchievement.achievement_id, UserAchievement.unlocked, UserAchievement.unlocked_at, UserAchievement.progress)
+        .where(UserAchievement.user_id == user_id)
+    )).all()
+    ledger = (await db.execute(
+        select(XpLedger.id, XpLedger.action, XpLedger.reference, XpLedger.xp, XpLedger.created_at).where(XpLedger.user_id == user_id)
+    )).all()
+    held = {row.achievement_id: to_utc(row.unlocked_at) for row in trophies if row.unlocked}
+    names = {achievement_xp_reference(trophy.id): trophy.id for trophy in (*ctx.direct, *ctx.standing)}
+    holder = Holder(
+        user_id=user_id,
+        player=replace(_without_what_plays(_as_it_stood(loaded, ctx.as_of)), podiums=podiums_of(user_id, ctx.months)),
+        held=held,
+        paid={names[row.reference]: row.xp for row in ledger if row.action == ACHIEVEMENT_XP_ACTION and row.reference in names},
+        gifts=frozenset(trophy_id for trophy_id in held if (user_id, trophy_id) in ctx.gifts),
+        won_with={row.achievement_id: row.progress for row in trophies if row.unlocked},
+        erased_at=ctx.erased.get(user_id), is_unranked=user_id in ctx.unranked,
+        former_podiums=podiums_of(user_id, ctx.former_months),
+    )
+    shown = {row.achievement_id: row.progress for row in trophies if not row.unlocked}
+    judged = await _judge_the_direct(db, ctx, holder, loaded, shown)
+    plan = PlayerPlan(
+        user_id=user_id, xp=profile.xp or 0, level=profile.level or MIN_LEVEL,
+        not_reviewed=tuple(judged.not_reviewed), lower=judged.lower, series_to_find=_series_to_find(holder.player),
+        watch=next((player for player in ctx.watch_xp.players if player.user_id == user_id), None),
+    )
+    plan = replace(plan, **_sorted_out(judged.outcomes))
+    last = standing(ctx.standing, holder, ctx.past, _before(ctx, holder, plan, ledger), ctx.as_of)
+    plan = replace(plan, **_sorted_out([*judged.outcomes, *last]))
+    left = held.keys() - {one.achievement_id for one in plan.taken} | {one.achievement_id for one in plan.given}
+    return replace(plan, decorations=stale_decoration_updates(profile, set(left)))
+
+
+def _as_it_stood(player: Player, as_of: datetime) -> Player:
+    """What began since is not there yet, and what ended since is running: asked again about one moment,
+    the plan is the same."""
+    def then(play: Play) -> Play:
+        if play.ended_at is None or play.ended_at <= as_of:
+            return play
+        return play._replace(ended_at=None, completed_at=play.completed_at if play.completed_at and play.completed_at <= as_of else None)
+
+    return replace(player, plays=[then(play) for play in player.plays if play.started_at is None or play.started_at <= as_of])
+
+
+def _without_what_plays(player: Player) -> Player:
+    """It gives nothing yet, and the check that follows its end will see to it."""
+    since = player.now - _STILL_PLAYING
+    return replace(player, plays=[play for play in player.plays if play.ended_at or not play.started_at or play.started_at <= since])
+
+
+@dataclass
+class _Judged:
+    outcomes: list[Outcome]
+    not_reviewed: list[str]
+    lower: dict[str, tuple[int, int]]
+
+
+async def _judge_the_direct(
+    db: AsyncSession, ctx: Context, holder: Holder, loaded: Player, shown: dict[str, int],
+) -> _Judged:
+    found = _Judged([], [], {})
+    in_question: list[InQuestion] = []
+    for trophy in ctx.direct:
+        try:
+            outcome = judge(trophy, holder, ctx.past)
+        except NotTold:
+            if trophy.id in holder.held:
+                reason = left_alone(trophy, holder, ctx.past)
+                found.outcomes.append(Kept(trophy.id, reason)) if reason else found.not_reviewed.append(trophy.id)
+            continue
+        if isinstance(outcome, InQuestion):
+            in_question.append(outcome)
+        elif outcome:
+            found.outcomes.append(outcome)
+        elif trophy.id in shown and trophy.rule not in _FALLS_BACK:
+            progress = holder.answer(trophy.rule)
+            if progress and progress.toward(trophy.threshold) < shown[trophy.id]:
+                found.lower[trophy.id] = shown[trophy.id], progress.toward(trophy.threshold)
+    if in_question:
+        found.outcomes += await _settle(db, ctx, holder, loaded, in_question)
+    return found
+
+
+async def _settle(
+    db: AsyncSession, ctx: Context, holder: Holder, loaded: Player, in_question: list[InQuestion],
+) -> list[Outcome]:
+    rules = {question.trophy.rule for question in in_question}
+    every_title = await load_player(db, holder.user_id, rules, now=ctx.as_of, every_title=True, shared=ctx.shared) or loaded
+    doubts = Doubts(
+        left_out=frozenset(play.session_key for play in every_title.plays) - {play.session_key for play in loaded.plays},
+        evenings=await load_evenings_in_doubt(db, holder.user_id) if EVENINGS in rules else 0,
+        first_reading=ctx.past.first_reading,
+    )
+    careful = Careful(_as_it_stood(every_title, ctx.as_of), doubts)
+    return [settle(question, holder, careful) for question in in_question]
+
+
+def _sorted_out(outcomes: Collection[Outcome]) -> dict[str, tuple]:
+    return {
+        name: tuple(one for one in outcomes if isinstance(one, kind))
+        for name, kind in (("given", Given), ("redated", Redated), ("taken", Taken), ("kept", Kept))
+    }
+
+
+def _before(ctx: Context, holder: Holder, plan: PlayerPlan, ledger: Collection) -> Before:
+    """What the direct trophies leave: ``plan`` holds nothing of the standing ones yet."""
+    given, redated = ({one.achievement_id: one for one in some} for some in (plan.given, plan.redated))
+    taken = {one.achievement_id for one in plan.taken}
+    standing_ones = {trophy.id for trophy in ctx.standing} & holder.held.keys()
+    held = {
+        trophy_id: redated[trophy_id].at if trophy_id in redated else at
+        for trophy_id, at in holder.held.items() if trophy_id not in taken | standing_ones
+    } | {trophy_id: one.at for trophy_id, one in given.items()}
+    moved = {achievement_xp_reference(trophy_id) for trophy_id in taken | standing_ones | redated.keys()}
+    deleted = {row.id for row in plan.watch.deleted} if plan.watch else set()
+    gains = [
+        (at, row.xp) for row in ledger
+        if row.id not in deleted and not (row.action == ACHIEVEMENT_XP_ACTION and row.reference in moved) and (at := to_utc(row.created_at))
+    ]
+    gains += [(row.at, row.xp) for row in (plan.watch.inserted if plan.watch else ())]
+    gains += [(one.at or ctx.as_of, one.xp) for one in plan.given]
+    gains += [
+        (one.at or ctx.as_of, holder.paid[one.achievement_id] + one.xp_moves) for one in plan.redated if one.achievement_id in holder.paid
+    ]
+    return Before(
+        held=held, xp=plan.total_xp - sum(holder.paid.get(trophy_id, 0) for trophy_id in standing_ones), gains=gains,
+        asks=lambda owned: required_of(holder.user_id, ctx.ranked, ctx.lacking, frozenset(owned)),
+    )
+
+
+def _series_to_find(player: Player) -> frozenset[str]:
+    """Those no library holds and nobody knows the number of: they may count once they are found."""
+    held = {clue for title in player.inventory.titles for clue in (title.series_key, title.series_id) if clue}
+    return frozenset(
+        name for play in player.finished
+        if play.item_type == EPISODE and (name := plain_name(play.series_name)) and player.series_number(play) is None
+        and held.isdisjoint((name, play.series_id))
+    )
+
+
+def fingerprint(ctx: Context, players: Collection[PlayerPlan]) -> str:
+    """What applying refuses to go beyond. A date that moves alone changes nothing of it, nor does what is
+    watched after ``as_of``."""
+    digest = hashlib.sha256(",".join(str(user_id) for user_id in sorted(ctx.watched_by.scope)).encode())
+    for plan in sorted(players, key=lambda plan: plan.user_id):
+        for sign, some in (("+", plan.given), ("~", plan.redated), ("-", plan.taken)):
+            digest.update(f"|{plan.user_id}{sign}{','.join(sorted(one.achievement_id for one in some))}".encode())
+    digest.update(watch_xp_recalc.fingerprint(ctx.watched_by, ctx.watch_xp).encode())
+    return digest.hexdigest()[:16]

@@ -1,0 +1,121 @@
+"""The trophies earned by holding others, or by the level, on what a recalculation leaves of the rest."""
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from constants.full_recalc import KeptBecause, TakenBecause
+from services.portal.achievements_required import master_thresholds, required_of, trophies_of
+from services.portal.full_recalc._judge import Holder, Past
+from services.portal.full_recalc._outcome import Given, Kept, Redated, Taken
+from services.portal.full_recalc._policy import STANDING
+from services.portal.full_recalc._standing import Before, standing
+from services.portal.trophy_rules import Player
+from services.portal.xp import level_floor_xp
+from tests.test_full_recalc_table import TROPHIES
+
+NOW = datetime(2026, 6, 15, 12, tzinfo=UTC)
+DAY = timedelta(days=1)
+UPDATED, WON = NOW - DAY, NOW - 20 * DAY
+PAST = Past(updated_at=UPDATED)
+ALL = [one for one in TROPHIES.values() if one.rule in STANDING]
+OTHERS = [one for one in TROPHIES.values() if one.rule not in STANDING]
+SOMEBODY_ELSE = frozenset({1, 2})
+
+
+def _asks(owned) -> frozenset[str]:
+    return required_of(1, SOMEBODY_ELSE, frozenset(), frozenset(owned))
+
+
+def after(left: dict, *held: str, xp: int = 0, won_at: datetime | None = WON, gifts=(), paid: bool = True, gains=(), won_with=()) -> dict:
+    """What becomes of the standing trophies ``held`` with ``left`` of the others, by trophy."""
+    holder = Holder(
+        1, Player(NOW, UTC), dict.fromkeys(held, won_at) | dict.fromkeys(left, WON), {one: TROPHIES[one].xp for one in held if paid},
+        gifts=frozenset(gifts), won_with=dict(won_with),
+    )
+    outcomes = standing(ALL, holder, PAST, Before(held=left, xp=xp, gains=gains, asks=_asks), NOW)
+    assert len({one.achievement_id for one in outcomes}) == len(outcomes)
+    return {one.achievement_id: one for one in outcomes}
+
+
+def some(count: int) -> dict:
+    return {one.id: WON - n * DAY for n, one in enumerate(OTHERS[:count])}
+
+
+def test_collector_goes_with_the_trophies_it_counted():
+    assert after(some(5), "collector_1") == {}
+    assert after(some(4), "collector_1") == {"collector_1": Taken("collector_1", 4, 5, TakenBecause.TROPHIES_LEFT, 20)}
+
+
+def test_tiers_do_not_hold_each_other_up():
+    """Fourteen others and the first tier make fifteen: the second is theirs, the third is not."""
+    assert after(some(14), "collector_1", "collector_2") == {}
+    lost = after(some(13), "collector_1", "collector_2", "collector_3")
+    assert {one: (what.found, what.asked) for one, what in lost.items()} == {"collector_2": (14, 15), "collector_3": (14, 30)}
+
+
+def test_one_that_stays_counts_for_the_others():
+    """Given by hand, or left by an admin: whatever counts it counts it."""
+    held = ("collector_1", "veteran_5")
+    assert set(after(some(4), *held)) == {"collector_1", "veteran_5"}
+    # Four and itself would make five: it proves nothing of its own.
+    assert after(some(4), "collector_1", gifts={"collector_1"}) == {"collector_1": Kept("collector_1", KeptBecause.GIFT)}
+    kept = after(some(4), *held, gifts={"veteran_5"})
+    assert kept == {"veteran_5": Kept("veteran_5", KeptBecause.GIFT)}
+
+
+def test_veteran_follows_the_level_once_the_xp_is_made_again():
+    fifth = level_floor_xp(5)
+    assert after({}, "veteran_1", xp=fifth) == {}
+    assert after({}, "veteran_1", xp=fifth - 1) == {"veteran_1": Taken("veteran_1", 4, 5, TakenBecause.LEVEL, 20)}
+    given = after({}, xp=fifth, gains=[(WON, fifth - 10), (WON + DAY, 10)])
+    assert given == {"veteran_1": Given("veteran_1", WON + DAY, 20)}
+
+
+def test_what_a_standing_trophy_brings_can_give_another():
+    """Collector pays the points that were missing to the level."""
+    short = level_floor_xp(5) - TROPHIES["collector_1"].xp
+    assert after(some(4), xp=short) == {}
+    given = after(some(5), xp=short)
+    assert set(given) == {"collector_1", "veteran_1"}
+    # Nothing says when the XP of before the ledger came: no day either.
+    assert given["veteran_1"] == Given("veteran_1", None, 20) and given["collector_1"].at == WON
+
+
+@pytest.mark.parametrize("missing", [0, 1])
+def test_a_master_asks_for_all_of_its_category(missing):
+    master = "meta_master_community"
+    required = _asks(())
+    asked = [one for one in trophies_of("community") if one in required]
+    left = dict.fromkeys(asked[missing:], WON)
+    outcome = after(left, master, won_with={master: 99}).get(master)
+    threshold = master_thresholds(required)[master]
+    assert threshold == len(asked)
+    assert outcome == (Taken(master, threshold - 1, threshold, TakenBecause.TROPHIES_LEFT, 2000) if missing else None)
+
+
+def test_a_master_whose_category_grew_says_so():
+    master = "meta_master_community"
+    asked = [one for one in trophies_of("community") if one in _asks(())]
+    outcome = after(dict.fromkeys(asked[1:], WON), master, won_with={master: len(asked) - 1})[master]
+    assert (outcome.reason, outcome.found, outcome.asked) == (TakenBecause.MORE_IS_ASKED, len(asked) - 1, len(asked))
+
+
+def test_the_ultimate_collector_asks_for_everything_masters_included():
+    everything = {one.id: WON for one in OTHERS}
+    given = after(everything, xp=level_floor_xp(50), gains=[(WON, level_floor_xp(50))])
+    assert {one.id for one in ALL} == set(given) and all(isinstance(one, Given) for one in given.values())
+    without = {one: at for one, at in everything.items() if one != "movie_buff_5"}
+    left = after(without, "secret_ultimate_collector", "meta_master_watching", xp=level_floor_xp(50))
+    assert {one for one, what in left.items() if isinstance(what, Taken)} == {"secret_ultimate_collector", "meta_master_watching"}
+
+
+def test_one_given_since_the_update_goes_back_to_its_day():
+    given = after(some(5), "collector_1", won_at=UPDATED + timedelta(hours=1))
+    assert given == {"collector_1": Redated("collector_1", UPDATED + timedelta(hours=1), WON, 0)}
+
+
+@pytest.mark.parametrize(("fields", "reason"), [
+    ({"won_at": None}, KeptBecause.UNDATED), ({"paid": False}, KeptBecause.NO_XP_ROW), ({"won_at": UPDATED}, KeptBecause.WON_WITH_THESE_RULES),
+])
+def test_what_holds_the_others_back_holds_these_too(fields, reason):
+    assert after({}, "collector_1", **fields) == {"collector_1": Kept("collector_1", reason)}

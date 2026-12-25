@@ -80,7 +80,7 @@ class Context:
         return getattr(self.zone, "key", "UTC")
 
 
-async def _zone_saved_at(db: AsyncSession) -> datetime | None:
+async def load_zone_saved_at(db: AsyncSession) -> datetime | None:
     """When the first zone was saved: the end of the UTC period."""
     rows = (await db.execute(
         select(AdminAuditLog.created_at, AdminAuditLog.payload)
@@ -144,7 +144,7 @@ async def build_context(db: AsyncSession) -> Context:
     zone = await get_instance_zone(db)
     if not zone_is_chosen(zone):
         raise ZoneCorrectionRefused(ZONE_NOT_CHOSEN)
-    zone_saved_at = await _zone_saved_at(db)
+    zone_saved_at = await load_zone_saved_at(db)
     if zone_saved_at is None:
         raise ZoneCorrectionRefused(ZONE_SAVED_AT_UNKNOWN)
 

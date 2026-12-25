@@ -66,7 +66,7 @@ def finished_at(row) -> datetime | None:
 
 def _may_have_finished_at(row) -> datetime | None:
     """The same of somebody else's play, for whoever claims to come first: what nobody knows is no proof."""
-    return finished_at(row) or (to_utc(row.ended_at) if length_unknown(row) else None)
+    return to_utc(row.ended_at) if length_unknown(row) else None
 
 
 def play_of(row, zone: tzinfo) -> Play:
@@ -118,9 +118,10 @@ _THEIR_TITLES = (
 
 
 def _other_play(row) -> OtherPlay:
+    completed = finished_at(row)
     return OtherPlay(
         row.item_id, to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS,
-        to_utc(row.completed_at) or _may_have_finished_at(row), row.watched_seconds, row.measured,
+        completed or _may_have_finished_at(row), row.watched_seconds, row.measured, may_have_ended=not completed and length_unknown(row),
     )
 
 

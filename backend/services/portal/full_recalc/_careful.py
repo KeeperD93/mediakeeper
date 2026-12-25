@@ -1,0 +1,183 @@
+"""The same history, read again with each doubt answered the other way.
+
+What the server never said, or what was left out since, may have counted the day a trophy was won: one
+that any of these readings gives is not taken back. Two answers for the player's own plays and two for
+those of the others are enough, as each rule leans the same way whichever play the doubt is about.
+"""
+from collections import defaultdict
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+from math import inf
+from types import SimpleNamespace
+
+from constants.playback import WATCH_ITEM_TYPES
+from core.datetimes import to_utc
+from services.portal.play_streak import longest_streak
+from services.portal.trophy_rules import EPISODE, FINISHED, RULES, Others, Play, Player
+from services.portal.trophy_rules._play import (
+    FinishedPlay,
+    length_unknown,
+    plain_name,
+)
+from services.portal.trophy_rules._titles import genres_of
+from services.portal.zone_correction._judge import run_days
+
+_DAY = timedelta(days=1)
+_GENRES = frozenset({"genre_diversity", "genre_master", "secret_butterfly"})
+_SEASONS = "season_binge"
+# What makes a season, or a series, more than a few episodes started.
+_SOME_EPISODES = 3
+# Of a title on the shelves, what tells which work it is.
+_OF_A_TITLE = (
+    "id", "library_id", "item_id", "item_type", "name", "series_id", "series_key", "season_number", "episode_number",
+    "last_episode_number", "runtime_ticks", "tmdb_id", "missed_readings",
+)
+
+
+@dataclass(frozen=True)
+class Doubts:
+    """What else may have counted for one player, besides their plays."""
+
+    # The plays of the titles the admin left out of the statistics, by session key.
+    left_out: Collection[str] = frozenset()
+    # Evenings where a guest may have come, erased since.
+    evenings: int = 0
+    # When the libraries were first listed: nothing says since when a title was there by then.
+    first_reading: datetime | None = None
+
+
+class Careful:
+    """One player, with every title, even left out of the statistics."""
+
+    def __init__(self, player: Player, doubts: Doubts) -> None:
+        self._readings, self._doubts = list(readings(player, doubts.left_out)), doubts
+        self._most: dict[tuple[str, datetime | None], float] = {}
+
+    def may_give(self, key: str, threshold: int, won_at: datetime) -> bool:
+        """Whether the rule ``key`` may have given ``threshold``, on what was there that day."""
+        asked = key, won_at if key in FINISHED else None  # the others say the same whatever the day
+        if asked not in self._most:
+            self._most[asked] = max(self._value(key, reading, won_at) for reading in self._readings)
+        return self._most[asked] >= threshold
+
+    def _value(self, key: str, player: Player, won_at: datetime) -> float:
+        """No end to it when the rule cannot tell."""
+        value = most_steps(key, player, won_at, self._doubts)
+        return inf if value is None else value + _more_steps(key, player)
+
+
+def readings(player: Player, left_out: Collection[str] = frozenset()) -> Iterator[Player]:
+    """The plays that may have reached the end of their title did, then did not. A title left out counts
+    with those that did, unless it was given up: that can count as well."""
+    others = [player.others]
+    if any(play.may_have_ended for play in player.others.plays):
+        others.append(Others([play._replace(completed_at=None) if play.may_have_ended else play for play in player.others.plays]))
+    for ended in (True, False):
+        plays = [
+            _answered(play, player.now, ended) for play in player.plays
+            if ended or not play.completed_at or play.session_key not in left_out
+        ]
+        for theirs in others:
+            yield replace(player, plays=plays, others=theirs)
+
+
+def _answered(play: Play, now: datetime, ended: bool) -> Play:
+    """Closed, and heard in the language it was counted in then."""
+    nobody_knows = play.ended_at is None or not play.length_ticks or length_unknown(play)
+    if not (play.ended_at and play.file_name):
+        play = play._replace(ended_at=play.ended_at or now, file_name=play.file_name or play.item_id)
+    if play.completed_at or play.item_type not in WATCH_ITEM_TYPES or not nobody_knows:
+        return play
+    return play._replace(completed_at=play.ended_at) if ended else play._replace(runtime_ticks=play.runtime_ticks or 1)
+
+
+def most_steps(key: str, player: Player, won_at: datetime, doubts: Doubts) -> int | None:
+    """As far as the rule got, on these plays: the best run as well as the one in progress."""
+    if key == "streak_days":
+        # On the days watched or on those a play started, as the rule before this one had it.
+        today = player.on_clock(player.now).date()
+        return max(
+            longest_streak((day for day in run_days(player, started=started) if day <= today), player.paused_days)
+            for started in (True, False)
+        )
+    if key in FINISHED:
+        return _whole_on_the_day(key, player, won_at, doubts.first_reading)
+    progress = RULES[key].judge(player)
+    if progress is None:
+        return None
+    return len(max(progress.steps, progress.record, key=len)) + (doubts.evenings if key == "events_created" else 0)
+
+
+def _more_steps(key: str, player: Player) -> int:
+    """One more for each title that may count and that nobody can tell of."""
+    if key in _GENRES:
+        return sum(not genres_of(play) for play in player.finished)
+    if key == "secret_4k":
+        return len({player.apart(play) for play in player.finished if play.imported and not play.resolution})
+    rule = RULES[key]
+    if not rule.title_field or key in FINISHED:  # those say it themselves
+        return 0
+    return len({_title_of(play) for play in player.unknown_titles(rule.title_field, rule.films_only, rule.on_day)})
+
+
+def _title_of(play: Play) -> str | None:
+    """An episode is known by its series, a film by itself."""
+    return play.item_id if play.item_type != EPISODE else plain_name(play.series_name) or play.index_id
+
+
+def _whole_on_the_day(key: str, player: Player, day: datetime, first_reading: datetime | None) -> int | None:
+    """What was whole that day: what came out, or came in, afterwards was not asked for. A series that no
+    library holds any more took its proof with it, and one nobody knows the number of may be held under
+    another name: they count as soon as enough of them was watched."""
+    then = replace(player, inventory=replace(
+        player.inventory, titles=_held_by(player, day, first_reading), awaited=frozenset(), outlines={},
+    ))
+    progress = RULES[key].judge(then)
+    if progress is None:
+        return None
+    whole = FINISHED[key](then)
+    known = {(name, one.season_number) for one in whole for name in one.names}
+    return max(progress.value, len(whole) + len(_untold(player, a_season=key == _SEASONS) - known))
+
+
+def _held_by(player: Player, day: datetime, first_reading: datetime | None) -> list:
+    works, seen = player.proofs.works, player.proofs.seen
+    episodes = [title for title in player.inventory.titles if title.item_type == EPISODE]
+    begun = {(title.series_key, title.season_number) for title in episodes if works.of(title) in seen}
+
+    def was_there(title) -> bool:
+        released, arrived = to_utc(title.released_at), to_utc(title.arrived_at)
+        if released and released > day:
+            return False
+        if arrived is None or arrived <= day:
+            return True
+        # Listed since: it has just come, unless it was there before anything was listed.
+        return bool(first_reading and arrived <= first_reading + _DAY) and (title.series_key, title.season_number) in begun
+
+    # Without the days they bear, that are not of that time: nothing was on its way.
+    return [
+        SimpleNamespace(**{name: getattr(title, name) for name in _OF_A_TITLE}, released_at=None, arrived_at=None)
+        for title in episodes if was_there(title)
+    ]
+
+
+def _untold(player: Player, *, a_season: bool) -> set[tuple[str, int]]:
+    """The series, by name, or their seasons watched within a day, that nothing proves nor denies."""
+    held = {clue for title in player.inventory.titles for clue in (title.series_key, title.series_id, title.tmdb_id) if clue}
+    watched: dict[tuple[str, int], list[FinishedPlay]] = defaultdict(list)
+    for play in player.finished:
+        name = plain_name(play.series_name) if play.item_type == EPISODE else ""
+        number = player.series_number(play)
+        if name and (number is None or held.isdisjoint((name, play.series_id, number))):
+            watched[name, (play.season_number or 0) if a_season else 0].append(play)
+    return {
+        series for series, plays in watched.items()
+        if any(len({player.apart(play) for play in some}) >= _SOME_EPISODES for some in (_days_of(plays) if a_season else [plays]))
+    }
+
+
+def _days_of(plays: list[FinishedPlay]) -> Iterator[list[FinishedPlay]]:
+    """What was watched within a day, up to the end of each play."""
+    for last in plays:
+        yield [play for play in plays if play.started_at and last.completed_at - _DAY <= play.started_at and play.completed_at <= last.completed_at]
