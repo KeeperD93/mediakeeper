@@ -3,11 +3,16 @@
 ``window_due`` is its mark, apart from the bell's ``notified``: the bell speaks as a trophy is
 won, the window waits for its winner to look at the portal. The bell sets it as it speaks
 (:mod:`services.portal.progress_notifications`); the page that shows the trophy takes it off.
+
+One choice of the member rules both: turned off, nothing shows, not even what waited, and
+turned back on, it brings nothing back.
 """
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED
 from models.portal.achievement import Achievement, UserAchievement
+from services.portal.notification_prefs import readers_of
 
 
 def _due(user_id: int) -> tuple:
@@ -19,12 +24,20 @@ def _due(user_id: int) -> tuple:
     )
 
 
+async def _is_on(db: AsyncSession, user_id: int) -> bool:
+    return bool(await readers_of(db, [user_id], NOTIF_ACHIEVEMENT_UNLOCKED))
+
+
 async def count_due(db: AsyncSession, user_id: int) -> int:
-    return await db.scalar(select(func.count(UserAchievement.id)).where(*_due(user_id))) or 0
+    due = await db.scalar(select(func.count(UserAchievement.id)).where(*_due(user_id)))
+    # Asked every 30 seconds by every open page, and nearly always 0: the choice is read past it.
+    return due if due and await _is_on(db, user_id) else 0
 
 
 async def list_due(db: AsyncSession, user_id: int) -> list[dict]:
     """What the window has to show, the rarest first: past a few, it only counts the rest."""
+    if not await _is_on(db, user_id):
+        return []
     trophies = await db.scalars(
         select(Achievement)
         .join(UserAchievement, UserAchievement.achievement_id == Achievement.id)
@@ -39,6 +52,8 @@ async def list_due(db: AsyncSession, user_id: int) -> list[dict]:
 
 async def mark_shown(db: AsyncSession, user_id: int, trophies: list[str]) -> list[str]:
     """Take these off what is due, and say which were: of two pages, one alone gets each."""
+    if not await _is_on(db, user_id):
+        return []
     shown = await db.scalars(
         update(UserAchievement)
         .where(*_due(user_id), UserAchievement.achievement_id.in_(trophies))
@@ -49,3 +64,19 @@ async def mark_shown(db: AsyncSession, user_id: int, trophies: list[str]) -> lis
     taken = list(shown)
     await db.commit()
     return taken
+
+
+async def forget_if_turned_on(db: AsyncSession, user_id: int, choices: dict[str, bool]) -> None:
+    """The member is saving these ``choices``: news of trophies turned back on starts from
+    there, for the bell too. The caller commits, with the choices."""
+    if choices.get(NOTIF_ACHIEVEMENT_UNLOCKED) and not await _is_on(db, user_id):
+        await db.execute(
+            update(UserAchievement)
+            .where(
+                UserAchievement.user_id == user_id,
+                UserAchievement.unlocked.is_(True),
+                or_(UserAchievement.window_due.is_(True), UserAchievement.notified.is_(False)),
+            )
+            .values(notified=True, window_due=False)
+            .execution_options(synchronize_session=False)
+        )
