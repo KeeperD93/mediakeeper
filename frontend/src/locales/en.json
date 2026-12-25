@@ -4531,6 +4531,11 @@
       "metaMasterProfile": "Master of Profile",
       "metaMasterProfile_desc": "Unlock every trophy of the Profile category, except The Whole Thing and The Ultimate Collector"
     },
+    "trophyWindow": {
+      "title": "Trophy unlocked!",
+      "others": "and {n} other trophy | and {n} other trophies",
+      "seeAll": "See my trophies"
+    },
     "titles": {
       "projectionist": "The Projectionist",
       "bingeMaster": "Binge Master",
@@ -4661,7 +4666,6 @@
       "pinBadge": "Pin to profile",
       "unpinBadge": "Unpin from profile",
       "pinnedBadges": "Pinned trophies",
-      "trophyUnlocked": "Trophy unlocked!",
       "places": "places",
       "defaultUserName": "User",
       "viewedCount": "views",

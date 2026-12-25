@@ -17,6 +17,7 @@ from models.user import User
 from services.instance_time import get_instance_zone
 from services.portal import notification_prefs as prefs
 from services.portal import notification_timing as timings
+from services.portal import unlock_window
 
 router = APIRouter(prefix="/notification-settings", tags=["portal-notification-settings"])
 
@@ -98,7 +99,8 @@ async def set_choices(
     if prefs.unsettable(data.situations, profile.role, backoffice=_backoffice(user)):
         raise HTTPException(status_code=400, detail="invalid_situation")
 
-    await prefs.save_choices(db, user.id, data.situations)
+    await unlock_window.forget_if_turned_on(db, user.id, data.situations)
+    await prefs.save_choices(db, user.id, data.situations)  # commits both
     return await _state(db, user, profile)
 
 

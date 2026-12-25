@@ -4,6 +4,8 @@
       ref="btnRef"
       class="pt-nav-icon pt-cal-trigger"
       :title="$t('portal.mkCalendar.title')"
+      aria-haspopup="dialog"
+      :aria-expanded="open"
       @click="toggle"
     >
       <Calendar :size="20" stroke-width="1.8" />
@@ -11,9 +13,19 @@
 
     <Teleport to="body">
       <transition name="pt-cal-pop">
-        <div v-if="open" class="pt-cal-popup" :style="popupStyle" @click.stop>
+        <div
+          v-if="open"
+          ref="panelRef"
+          class="pt-cal-popup"
+          :style="popupStyle"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="titleId"
+          tabindex="-1"
+          @click.stop
+        >
           <header class="pt-cal-head">
-            <h3>{{ $t('portal.mkCalendar.upcoming') }}</h3>
+            <h3 :id="titleId">{{ $t('portal.mkCalendar.upcoming') }}</h3>
             <button class="pt-cal-x" :aria-label="$t('common.close')" @click="close">
               <X :size="16" :stroke-width="2.5" />
             </button>
@@ -62,11 +74,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Calendar, X } from 'lucide-vue-next'
 import { useRooms } from '@/composables/portal/useRooms'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import EventDetailModal from './EventDetailModal.vue'
 import { EVENT_STATUS, EVENT_KIND, INVITATION_STATUS, isUnderWay } from '@/constants/events'
 import { localizedDate, localizedTime } from '@/utils/datetime'
@@ -80,6 +93,8 @@ const { profile } = usePortalAuth()
 const open = ref(false)
 const detailEventId = ref(null)
 const btnRef = ref(null)
+const panelRef = ref(null)
+const titleId = useId()
 const popupStyle = ref({})
 
 // Anchor the popup to the trigger button's rect. The nav has a
@@ -114,10 +129,13 @@ async function toggle() {
 function close() {
   open.value = false
 }
+useFocusTrap({ active: open, containerRef: panelRef, onEscape: close })
 
 // Exposed so PortalNav's avatar menu can open the calendar on mobile —
 // the visible trigger is hidden there to free up space in the top bar.
-async function openFromMenu() {
+let menuTrigger = null
+async function openFromMenu(trigger) {
+  menuTrigger = trigger
   if (!open.value) await toggle()
 }
 defineExpose({ open: openFromMenu })
@@ -131,9 +149,11 @@ function openDetail(ev) {
 async function onDetailClose() {
   detailEventId.value = null
   fetchAll()
-  // The line that opened the event is gone: the keyboard goes back to the calendar.
+  // The line that opened the event is gone: the keyboard goes back to the calendar, or to
+  // the menu that opened it where the button, hidden, takes no focus.
   await nextTick()
   btnRef.value?.focus()
+  if (document.activeElement !== btnRef.value) menuTrigger?.focus()
 }
 
 // Every event whose room is still open or to come, the server telling which ones are over.

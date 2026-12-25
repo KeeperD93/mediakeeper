@@ -18,6 +18,7 @@ utilisateurs.
 
 ### Added
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
+- Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
@@ -177,6 +178,7 @@ utilisateurs.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
+- Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
 - Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.

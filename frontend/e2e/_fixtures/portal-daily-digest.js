@@ -39,7 +39,7 @@ const news = (id, extra) => ({
   ...extra,
 })
 
-const DIGEST = {
+export const DIGEST = {
   date: '2026-11-13',
   empty: false,
   me: { display_name: 'Alice', avatar_url: null, avatar_effect: 'community', tier: 'gold' },

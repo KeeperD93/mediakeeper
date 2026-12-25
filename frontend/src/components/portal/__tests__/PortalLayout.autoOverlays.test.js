@@ -5,6 +5,7 @@ import { nextTick, reactive, ref } from 'vue'
 import PortalDailyDigestOverlay from '@/components/portal/PortalDailyDigestOverlay.vue'
 import PortalLayout from '@/components/portal/PortalLayout.vue'
 import PortalNav from '@/components/portal/PortalNav.vue'
+import TrophyUnlockWindow from '@/components/portal/TrophyUnlockWindow.vue'
 import PortalOnboardingWizard from '@/components/portal/wizard/PortalOnboardingWizard.vue'
 import { USER_ROLE } from '@/constants/auth'
 import { WIZARD_MODE } from '@/constants/portalOnboarding'
@@ -215,6 +216,32 @@ describe('PortalLayout.vue, with the real daily digest', () => {
 
     // Fresh: the digest of the hour may still carry the name from before.
     expect(urls()).toEqual([DIGEST_MANUAL])
+  })
+})
+
+describe('PortalLayout.vue, the trophies won', () => {
+  const isReady = wrapper => wrapper.findComponent(TrophyUnlockWindow).props('ready')
+
+  it('come after the digest, and after the wizard that opens it', async () => {
+    const wrapper = await visit(player({ onboarding_pending: true }))
+    expect(isReady(wrapper)).toBe(false)
+
+    await finishWizard(wrapper)
+    expect(isReady(wrapper)).toBe(false)
+
+    digest(wrapper).vm.$emit('settled')
+    await nextTick()
+    expect(isReady(wrapper)).toBe(true)
+  })
+
+  it('wait for the portal to open again after a maintenance', async () => {
+    route.name = 'portal-maintenance'
+    const wrapper = await visit(player())
+    expect(wrapper.findComponent(TrophyUnlockWindow).exists()).toBe(false)
+
+    route.name = 'portal-home'
+    await nextTick()
+    expect(wrapper.findComponent(TrophyUnlockWindow).exists()).toBe(true)
   })
 })
 

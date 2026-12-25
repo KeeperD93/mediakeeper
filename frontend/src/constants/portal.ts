@@ -20,6 +20,7 @@ export const PORTAL_TAB = Object.freeze({
   CATEGORY: 'portal-category',
   SETTINGS: 'portal-settings',
   CHANGELOG: 'portal-changelog',
+  WRAPPED: 'portal-wrapped',
 } as const)
 
 /** Browse page a category route reads, as its `:type` parameter. */
@@ -36,6 +37,7 @@ export const PORTAL_OVERLAY = Object.freeze({
   CHAT: 'chat',
   BELL: 'notifications',
   EVENT: 'event',
+  TROPHY: 'trophy',
 } as const)
 
 export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]
