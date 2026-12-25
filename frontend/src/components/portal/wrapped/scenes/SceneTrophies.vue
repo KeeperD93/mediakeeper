@@ -14,7 +14,7 @@
       </span>
     </template>
     <p v-if="line" class="yst-text yst-rise">{{ line }}</p>
-    <ul class="st">
+    <ul class="st" :style="{ '--st-count': review.trophies.hardest.length }">
       <li
         v-for="(trophy, i) in review.trophies.hardest"
         :key="trophy.id"
@@ -71,16 +71,22 @@ onMounted(() => burst(90))
 .st-count {
   font-size: 1.6em;
 }
+/* From one to six of them: those of a row not full stand in its middle. */
 .st {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --st-across: 2;
+
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--portal-space-3);
+  justify-content: center;
   padding: 0;
   margin: var(--portal-space-5) 0 0;
   list-style: none;
 }
 .st li {
   display: grid;
+  flex: 0 0 calc((100% - (var(--st-across) - 1) * var(--portal-space-3)) / var(--st-across));
+  min-width: 0;
 }
 .st-trophy {
   display: grid;
@@ -128,10 +134,15 @@ onMounted(() => burst(90))
 }
 @media (min-width: 768px) {
   .st {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    --st-across: 4;
   }
   .st-trophy {
     padding: var(--portal-space-5) var(--portal-space-3);
+  }
+}
+@media (min-width: 1024px) {
+  .st {
+    --st-across: max(4, var(--st-count));
   }
 }
 @media (max-height: 620px) {

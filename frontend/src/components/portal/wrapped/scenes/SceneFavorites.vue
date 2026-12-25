@@ -197,7 +197,7 @@ function straighten({ currentTarget: card }) {
 }
 @media (max-height: 620px) {
   .sf-podium {
-    width: min(100%, 60dvh);
+    width: min(100%, 80dvh);
     margin-top: var(--portal-space-2);
   }
 }

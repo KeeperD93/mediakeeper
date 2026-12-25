@@ -145,5 +145,5 @@ export function useYearStage(count, stageRef) {
     pointerup: onPointerup,
     pointercancel: onPointercancel,
   }
-  return { at, way, playing, drag, isLast, goTo, move, togglePlay, pause, listeners, onWheel }
+  return { at, way, playing, drag, isLast, goTo, move, togglePlay, listeners, onWheel }
 }

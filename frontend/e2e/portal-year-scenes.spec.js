@@ -62,6 +62,12 @@ async function faults(page) {
       const [first, second] = column.children
       if (second.offsetTop < first.offsetTop + first.offsetHeight) tell(second, 'over another one')
     }
+    // Whatever their number, the last row of trophies stands in the middle.
+    const trophies = [...scene.querySelectorAll('.st li')]
+    const row = trophies.filter(one => one.offsetTop === trophies.at(-1).offsetTop)
+    const middle = row.length && (boxOf(row[0]).left + boxOf(row.at(-1)).right) / 2
+    if (row.length && Math.abs(middle - window.innerWidth / 2) > 2) tell(row[0], 'aside')
+
     const body = scene.querySelector('.yst-body')
     // The cards of the months go past the edges of a phone on purpose, and the halo of a frame can.
     for (const el of body.querySelectorAll('*')) {

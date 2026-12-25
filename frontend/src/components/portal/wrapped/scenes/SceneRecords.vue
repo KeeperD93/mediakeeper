@@ -57,6 +57,11 @@ const records = computed(() => recordsOf(props.review, t, words))
   margin: 0;
   font-size: clamp(22px, 4.6vw, 38px);
 }
+@media (max-width: 767px) {
+  .sr-record:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
 @media (min-width: 768px) {
   .sr {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

@@ -68,12 +68,12 @@
     transform var(--portal-year-scene-dur) var(--portal-ease-emphasis),
     opacity var(--portal-dur-long) linear;
 }
-/* The one that leaves is gone a little before the other is there. */
+/* The one that leaves is gone by the time the other can be read: never two titles at once. */
 .yst-scene-leave-active,
 .yst:not(.yst--held) .yst-scene-leave-active {
   transition:
     transform var(--portal-year-scene-dur) var(--portal-ease-emphasis),
-    opacity var(--portal-dur-slower) linear;
+    opacity var(--portal-dur-base) linear;
 }
 .yst .yst-scene-enter-from {
   opacity: 0;
