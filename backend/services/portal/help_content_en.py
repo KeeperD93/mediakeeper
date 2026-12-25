@@ -183,6 +183,7 @@ HELP_EN: dict[str, dict[str, str]] = {
 </ul>
 <p>The change takes effect as soon as you tap <strong>“Save”</strong>, and you can go back whenever you like. To see your page as the others do, tap <strong>“View my public profile”</strong>, at the top of the Settings.</p>
 <p>If the administrator set your visibility, the choice is greyed out. Your <strong>lists</strong> have a setting of their own, list by list.</p>
+<p>Your <strong>“Year in review”</strong>, your year in figures on “My profile”, is visible to you alone, even with a public profile.</p>
 """.strip(),
     },
     "parametrer-son-compte": {
