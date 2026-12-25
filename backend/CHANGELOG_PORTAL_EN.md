@@ -108,6 +108,7 @@ This section intentionally has no date so it is not shown to users.
 - Bell — from an open issue, it does lead to another one.
 - Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
 - Issues — ticket dates: colons placed right in English and French.
+- Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
 - Issues — the word "ticket" gives way to "issue" on every screen.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open issues shown even at 0, no gap.

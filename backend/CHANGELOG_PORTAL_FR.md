@@ -110,6 +110,7 @@ utilisateurs.
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
 - Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
+- Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
 - Problèmes — le mot « ticket » laisse la place à « problème » sur tous les écrans.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Problèmes ouverts affichés même à 0, sans trou.
