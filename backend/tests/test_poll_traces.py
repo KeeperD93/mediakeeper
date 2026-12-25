@@ -8,7 +8,7 @@ import re
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, event, select, text, update
 
 from models.base import Base
 from models.portal.event import MKNotification
@@ -125,6 +125,24 @@ async def test_the_log_would_be_seen(db_session, logged):
     alice, _ = await make_portal_user(db_session, username="alice")
     await grant_xp(db_session, alice.id, "request_created", "movie:1")
     assert any("granted" in line for line in logged())
+
+
+async def test_the_row_of_a_member_is_written_once_and_whole(client, db_session):
+    """Written bare then filled in, it would leave a first version behind it in the files of the base."""
+    await make_portal_user(db_session, username="alice")
+    poll_id, written = await add_poll(db_session), []
+
+    def kept(_conn, _cursor, statement, *_rest) -> None:
+        if "poll_answers" in statement and not statement.startswith("SELECT"):
+            written.append(statement.split()[0])
+
+    engine = db_session.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", kept)
+    try:
+        assert (await answered(client, "alice", poll_id, [0]))[0] == 200
+    finally:
+        event.remove(engine, "before_cursor_execute", kept)
+    assert written == ["INSERT"]
 
 
 async def test_a_change_of_mind_leaves_no_trace_next_to_the_name(client, db_session):

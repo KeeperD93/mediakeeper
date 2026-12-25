@@ -79,7 +79,6 @@ async def answer_poll(
     if first:
         row = PollAnswer(poll_id=poll_id, user_id=user_id, xp_due=pays_xp(poll) and not pays_at_once(poll))
         db.add(row)
-        await take_back(db, await lines_of(db, poll_id, MKNotification.user_id == user_id))
     if key is not None:
         proof = proof_of(key, poll_id, user_id)
         if first:
@@ -90,6 +89,8 @@ async def answer_poll(
     else:
         row.value = answer
 
+    if first:  # nothing is asked of them any more
+        await take_back(db, await lines_of(db, poll_id, MKNotification.user_id == user_id))
     xp = await grant_poll_xp(db, profile) if first and pays_at_once(poll) else 0
     await db.commit()
     return xp
