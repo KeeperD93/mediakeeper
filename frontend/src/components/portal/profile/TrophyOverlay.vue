@@ -298,6 +298,15 @@ function trophyDesc(ach) {
 
 const searchQuery = ref('')
 const rewardFilterOnly = ref(false)
+// Closed, the wall forgets them: they could hide the trophy it opens on next.
+watch(
+  () => props.modelValue,
+  open => {
+    if (open) return
+    searchQuery.value = ''
+    rewardFilterOnly.value = false
+  },
+)
 const searchedTrophies = computed(() => {
   let list = props.filteredTrophies || []
   if (rewardFilterOnly.value) list = list.filter(ach => !!ach.title_reward)
