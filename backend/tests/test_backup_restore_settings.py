@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from constants import notifications as notification_constants
+from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from models.user import User
 from services import tmdb
 from services.backup import restore as restore_module
@@ -102,6 +103,11 @@ def test_how_long_things_are_kept_stays_out_of_a_restore():
 def test_the_pause_days_stay_with_the_watch_history():
     """A ZIP brings no plays back: older pauses would break runs, an older beat pause played days."""
     assert {STREAK_PAUSES_KEY, LAST_ALIVE_KEY} <= SETTINGS_KEPT_ON_RESTORE
+
+
+def test_what_the_recalculation_starts_from_stays_with_the_xp():
+    """Made before the update, an archive would forget both; made by the recalculation, ask for it again."""
+    assert {RECALC_AWAITED_KEY, XP_HISTORY_START_KEY} <= SETTINGS_KEPT_ON_RESTORE
 
 
 def test_every_mark_of_what_was_announced_survives_a_restore():
