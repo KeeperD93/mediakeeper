@@ -21,7 +21,7 @@ Finish = TypeVar("Finish", bound=datetime | None, default=datetime | None, covar
 
 MOVIE = "Movie"
 EPISODE = "Episode"
-# Asked again for each play of a title that left the library.
+# Asked again for each play, by each rule.
 plain_name = lru_cache(maxsize=4096)(plain)
 
 
