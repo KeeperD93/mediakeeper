@@ -34,6 +34,7 @@ DAY, HOUR, MINUTE = timedelta(days=1), timedelta(hours=1), timedelta(minutes=1)
 NOW = datetime(2026, 6, 15, 12, tzinfo=UTC)
 UPDATED, WON, PAST_START = NOW - DAY, NOW - 20 * DAY, NOW - 300 * DAY
 PAST = Past(updated_at=UPDATED, first_pause=PAST_START, first_reading=UPDATED)
+NO_OTHER_DOUBT = Doubts(first_reading=UPDATED)
 SECOND = 10_000_000
 TROPHIES = {
     d["id"]: Trophy(d["id"], rule_key(d["id"], d["condition_type"]), d["threshold"], d["xp_reward"]) for d in ACHIEVEMENT_DEFS
@@ -53,13 +54,13 @@ def holder(plays=(), *trophies: str, won_at: datetime | None = WON, paid: bool =
     return Holder(1, player, dict.fromkeys(trophies, won_at), {one: TROPHIES[one].xp for one in trophies if paid}, **about)
 
 
-def outcome_of(trophy_id: str, held: Holder, past: Past = PAST, besides: Doubts = Doubts(first_reading=UPDATED)) -> Outcome | None:
+def outcome_of(trophy_id: str, held: Holder, past: Past = PAST, besides: Doubts = NO_OTHER_DOUBT) -> Outcome | None:
     trophy = TROPHIES[trophy_id]
     found = judge(trophy, held, past)
     return settle(found, held, Careful(held.player, besides)) if isinstance(found, InQuestion) else found
 
 
-def reason_of(trophy_id: str, plays=(), *, past: Past = PAST, besides: Doubts = Doubts(first_reading=UPDATED), **fields):
+def reason_of(trophy_id: str, plays=(), *, past: Past = PAST, besides: Doubts = NO_OTHER_DOUBT, **fields):
     """Why it goes, or stays; ``None`` when it is proved."""
     outcome = outcome_of(trophy_id, holder(plays, trophy_id, **fields), past, besides)
     return outcome and outcome.reason
