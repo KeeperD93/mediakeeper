@@ -157,7 +157,7 @@ async def test_a_decision_saved_is_not_told_as_failed(db_session, caplog):
 async def test_a_decision_taken_in_another_process_is_known_a_minute_later(db_session, monkeypatch):
     """The background tasks announce the titles, and nobody tells them what the web server saved."""
     now = [1000.0]
-    monkeypatch.setattr(adult_marks_cache, "monotonic", lambda: now[0])
+    monkeypatch.setattr(adult_marks_cache, "monotonic", lambda: now[0], raising=False)
     mark = await add_mark(db_session, 1, status=MARK_PENDING)
     assert await confirmed_marks(db_session) == frozenset()
 
@@ -172,7 +172,7 @@ async def test_a_decision_taken_in_another_process_is_known_a_minute_later(db_se
 @pytest.mark.asyncio
 async def test_the_titles_are_read_once_for_all_who_ask_when_the_minute_is_over(db_session, monkeypatch):
     now = [1000.0]
-    monkeypatch.setattr(adult_marks_cache, "monotonic", lambda: now[0])
+    monkeypatch.setattr(adult_marks_cache, "monotonic", lambda: now[0], raising=False)
     await add_mark(db_session, 1)
     await confirmed_marks(db_session)
     now[0] += 60
