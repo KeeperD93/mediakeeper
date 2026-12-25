@@ -102,6 +102,17 @@ async def test_a_title_left_out_of_the_statistics_is_not_asked_for(db_session, a
     assert await _count(db_session, alice, at) == 1
 
 
+async def test_a_library_that_is_not_listed_holds_nobody_back(db_session, alice):
+    """Music, or the collections, that show the titles of the others: neither is ever read."""
+    at = await read(db_session, MediaServer(series=_show("a")))
+    await as_known_for_long(db_session)
+    db_session.add_all(
+        LibraryCache(lib_id=kind, name=kind, collection_type=kind, complete_readings=0) for kind in ("music", "boxsets")
+    )
+    await _watches(db_session, _show("a"))
+    assert await _count(db_session, alice, at) == 1
+
+
 @pytest.mark.parametrize("key", [WHOLE_SERIES, WHOLE_SEASONS])
 async def test_a_season_with_an_episode_to_come_does_not_count(db_session, alice, key):
     await _index(db_session, a=(1, "Test Series a"))

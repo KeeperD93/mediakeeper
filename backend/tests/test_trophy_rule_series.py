@@ -85,6 +85,8 @@ def test_every_season_of_a_series_is_asked_for_and_no_special():
 def test_every_copy_of_a_series_is_one_series():
     copies = [*a_season(1, 2, 3), *a_season(1, 2, 3, library_id="4k", series_id="copy")]
     assert _count("series_completed", copies, _in_a_row(copies[:3])) == 1
+    # Two episodes, twice, are too short for a series.
+    assert _count("series_completed", [*copies[:2], *copies[3:5]], _in_a_row([*copies[:2], *copies[3:5]])) == 0
     # The other library holds one more.
     assert _count("series_completed", [*copies, held_episode(4, library_id="4k", series_id="copy")], _in_a_row(copies[:3])) == 0
 
@@ -94,7 +96,7 @@ def test_a_series_still_moving_does_not_count_yet(key):
     season = a_season(1, 2, 3)
     plays = _in_a_row(season)
     for day in ("released_at", "arrived_at"):
-        for since, counts in ((13.9 * DAY, 0), (14 * DAY, 1)):
+        for since, counts in ((-3 * DAY, 0), (13.9 * DAY, 0), (14 * DAY, 1)):  # The first is still to come.
             setattr(season[1], day, NOW - since)
             assert _count(key, season, plays) == counts, day
     # An episode of that season is announced, or of another it does not hold.
