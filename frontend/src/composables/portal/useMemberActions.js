@@ -20,11 +20,13 @@ export function useMemberActions(user, member, onDone) {
   const debugApi = usePortalAdminDebug()
 
   const isBusy = ref(false)
+  // The trophy last acted on, none once another kind of action was: its row gets the focus back.
+  const actedOn = ref(null)
 
   const text = (key, named) => t(`portal.admin.debug.${key}`, named)
 
   /** Answers whether it went through. */
-  async function run(name, { message, effects, danger, confirmLabel, send, done }) {
+  async function run(name, { trophy, message, effects, danger, confirmLabel, send, done }) {
     const ok = await mkConfirm({
       title: t('common.confirmTitle.action'),
       message,
@@ -33,6 +35,7 @@ export function useMemberActions(user, member, onDone) {
       confirmLabel,
     })
     if (!ok) return false
+    actedOn.value = trophy?.id ?? null
     isBusy.value = true
     try {
       showToast(done(await send()), TOAST_TYPE.OK)
@@ -98,6 +101,7 @@ export function useMemberActions(user, member, onDone) {
   function giveTrophy(trophy, hidden) {
     const { user_id: id, display_name: name } = user()
     return run('unlockAch', {
+      trophy,
       message: text('giveConfirm', { trophy: nameOf(trophy), name }),
       effects: [
         text('giveDated'),
@@ -115,6 +119,7 @@ export function useMemberActions(user, member, onDone) {
   function takeTrophy(trophy, isHeld) {
     const { user_id: id, display_name: name } = user()
     return run('lockAch', {
+      trophy,
       message: text(isHeld ? 'takeConfirm' : 'restartConfirm', { trophy: nameOf(trophy), name }),
       effects: [
         isHeld && text('takeRestarts'),
@@ -129,5 +134,5 @@ export function useMemberActions(user, member, onDone) {
     })
   }
 
-  return { isBusy, grantXp, setLevel, giveTrophy, takeTrophy }
+  return { isBusy, actedOn, grantXp, setLevel, giveTrophy, takeTrophy }
 }

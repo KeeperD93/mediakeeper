@@ -33,6 +33,9 @@
   border: var(--border-width-thin) solid var(--border);
   border-radius: var(--radius-card);
 }
+.pt-debug .pt-debug-card:focus {
+  outline: none;
+}
 .pt-debug .pt-debug-card--disabled {
   opacity: var(--opacity-disabled);
 }

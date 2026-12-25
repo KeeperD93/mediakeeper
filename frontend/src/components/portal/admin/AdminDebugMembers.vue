@@ -16,7 +16,12 @@
     </section>
 
     <div class="pt-debug-pair">
-      <section class="pt-debug-card" :class="{ 'pt-debug-card--disabled': !ready }">
+      <section
+        ref="xpCard"
+        class="pt-debug-card"
+        :class="{ 'pt-debug-card--disabled': !ready }"
+        tabindex="-1"
+      >
         <h3 class="pt-debug-title">{{ $t('portal.admin.debug.xpSection') }}</h3>
         <p class="pt-debug-sub">{{ $t('portal.admin.debug.xpHint') }}</p>
         <div class="pt-debug-row">
@@ -50,7 +55,12 @@
         </div>
       </section>
 
-      <section class="pt-debug-card" :class="{ 'pt-debug-card--disabled': !ready }">
+      <section
+        ref="levelCard"
+        class="pt-debug-card"
+        :class="{ 'pt-debug-card--disabled': !ready }"
+        tabindex="-1"
+      >
         <h3 class="pt-debug-title">{{ $t('portal.admin.debug.levelSection') }}</h3>
         <p class="pt-debug-sub">{{ $t('portal.admin.debug.levelHint') }}</p>
         <div class="pt-debug-row">
@@ -84,6 +94,7 @@
         :standings="standings"
         :revealed="revealed"
         :disabled="!ready || isBusy"
+        :acted-on="actedOn"
         @give="giveTrophy"
         @take="takeTrophy"
       />
@@ -92,7 +103,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import DebugLoadFailed from '@/components/portal/admin/debug/DebugLoadFailed.vue'
 import MemberSelect from '@/components/portal/admin/debug/MemberSelect.vue'
@@ -101,6 +112,7 @@ import MemberTrophies from '@/components/portal/admin/debug/MemberTrophies.vue'
 import { useMemberActions } from '@/composables/portal/useMemberActions'
 import { MAX_XP_CHANGE } from '@/constants/adminDebug'
 import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
+import { isFocusLost } from '@/utils/lostFocus'
 
 const props = defineProps({
   users: { type: Array, required: true },
@@ -119,7 +131,7 @@ const emit = defineEmits(['changed', 'retry'])
 const user = computed(() => props.users.find(one => one.user_id === userId.value))
 const ready = computed(() => Boolean(user.value && props.member))
 
-const { isBusy, grantXp, setLevel, giveTrophy, takeTrophy } = useMemberActions(
+const { isBusy, actedOn, grantXp, setLevel, giveTrophy, takeTrophy } = useMemberActions(
   () => user.value,
   () => props.member,
   () => emit('changed'),
@@ -136,14 +148,25 @@ const xpInRange = computed(
 )
 const levelInRange = computed(() => within(levelTarget.value, MIN_LEVEL, MAX_LEVEL))
 
+const xpCard = ref(null)
+const levelCard = ref(null)
+// The button pressed goes off, and the focus with it: its card keeps the place of the keyboard.
+async function stayIn(card) {
+  await nextTick()
+  if (isFocusLost()) card.value.focus({ preventScroll: true })
+}
+
 async function applyXp() {
-  if (!(await grantXp(xpAmount.value, xpNote.value.trim()))) return
-  xpAmount.value = null
-  xpNote.value = ''
+  if (await grantXp(xpAmount.value, xpNote.value.trim())) {
+    xpAmount.value = null
+    xpNote.value = ''
+  }
+  stayIn(xpCard)
 }
 
 async function applyLevel() {
   if (await setLevel(levelTarget.value)) levelTarget.value = null
+  stayIn(levelCard)
 }
 </script>
 

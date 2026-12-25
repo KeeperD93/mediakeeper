@@ -274,6 +274,19 @@ describe('AdminDebugMembers', () => {
     expect(document.activeElement).toBe(buttonIn(rowOf(wrapper, 'Palier 5'), 'Retirer').element)
   })
 
+  it('keeps the place of the keyboard in the card of the XP, not on a trophy given before', async () => {
+    api.unlockAchievement.mockResolvedValue({ unlocked: true })
+    api.grantXp.mockResolvedValue({ xp: 401, level: 2 })
+    const wrapper = await openMember()
+    await press(rowOf(wrapper, 'Palier 5'), 'Donner')
+    const card = cardOf(wrapper, 0)
+    await card.find('input').setValue(1)
+    card.find('button').element.focus()
+    await card.find('button').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(card.element)
+  })
+
   it('finds a secret trophy by its name', async () => {
     const wrapper = await openMember()
     await wrapper.find('input[type="search"]').setValue('Esprit de')

@@ -39,7 +39,7 @@
           class="pt-debug-btn pt-debug-btn--small"
           :disabled="disabled || isHeld(trophy)"
           :aria-label="labelOf('achievementUnlock', trophy)"
-          @click="act('give', trophy, isHidden(trophy, revealed))"
+          @click="$emit('give', trophy, isHidden(trophy, revealed))"
         >
           {{ $t('portal.admin.debug.achievementUnlock') }}
         </button>
@@ -48,7 +48,7 @@
           class="pt-debug-btn pt-debug-btn--small pt-debug-btn--danger"
           :disabled="disabled"
           :aria-label="labelOf(takeKey(trophy), trophy)"
-          @click="act('take', trophy, isHeld(trophy))"
+          @click="$emit('take', trophy, isHeld(trophy))"
         >
           {{ $t(`portal.admin.debug.${takeKey(trophy)}`) }}
         </button>
@@ -64,6 +64,7 @@ import TrophyFilters from '@/components/portal/admin/debug/TrophyFilters.vue'
 import TrophyRarity from '@/components/portal/admin/debug/TrophyRarity.vue'
 import TrophyStanding from '@/components/portal/admin/debug/TrophyStanding.vue'
 import { isHidden, useTrophyCatalogue } from '@/composables/portal/useTrophyCatalogue'
+import { isFocusLost } from '@/utils/lostFocus'
 
 const props = defineProps({
   trophies: { type: Array, required: true },
@@ -72,8 +73,10 @@ const props = defineProps({
   /** The secret trophies the administrator asked to reveal, by id. */
   revealed: { type: Set, required: true },
   disabled: { type: Boolean, default: false },
+  /** The trophy last given or taken back, by its id. */
+  actedOn: { type: String, default: null },
 })
-const emit = defineEmits(['give', 'take'])
+defineEmits(['give', 'take'])
 
 const { t } = useI18n()
 const { query, category, tier, held, categories, tiers, found } = useTrophyCatalogue(
@@ -92,21 +95,14 @@ const labelOf = (key, trophy) =>
   ].join(', ')
 
 const listRef = ref(null)
-let actedOn = null
-function act(action, trophy, how) {
-  actedOn = trophy.id
-  emit(action, trophy, how)
-}
-
 // An action turns its own button off, and the focus goes with it: whoever uses the keyboard
 // goes on from the same trophy, or from the first one if it left the list.
 watch([() => props.disabled, () => props.standings], async () => {
   await nextTick()
-  const focused = document.activeElement
-  if (props.disabled || !actedOn || (focused !== document.body && !focused.disabled)) return
+  if (props.disabled || !props.actedOn || !isFocusLost()) return
   const buttons = 'button:not([disabled])'
   const next =
-    listRef.value.querySelector(`[data-trophy-id="${actedOn}"] ${buttons}`) ??
+    listRef.value.querySelector(`[data-trophy-id="${props.actedOn}"] ${buttons}`) ??
     listRef.value.querySelector(buttons)
   next?.focus()
 })
