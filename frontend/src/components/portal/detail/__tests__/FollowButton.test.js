@@ -122,13 +122,13 @@ describe('FollowButton', () => {
   })
 
   it('keeps showing what the server kept when it refuses', async () => {
-    h.apiPost.mockRejectedValue(new Error('too_many_followed'))
+    h.apiPost.mockRejectedValue(new Error('too_many_series'))
     mountButton(SHOW)
     await click()
 
     expect(wrapper.text()).toBe('Suivre')
     expect(h.showToast).toHaveBeenCalledExactlyOnceWith(
-      'error:portal.follows.errors.too_many_followed|portal.follows.errors.failed',
+      'error:portal.follows.errors.too_many_series|portal.follows.errors.failed',
       TOAST_TYPE.ERR,
     )
   })
@@ -164,7 +164,8 @@ describe('FollowButton', () => {
       'already_available',
       'already_released',
       'title_unavailable',
-      'too_many_followed',
+      'too_many_reminders',
+      'too_many_series',
     ]
     for (const words of [fr, en]) {
       expect(Object.keys(words.portal.follows.errors).sort()).toEqual([...codes, 'failed'].sort())

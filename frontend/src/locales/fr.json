@@ -5505,7 +5505,8 @@
         "already_available": "Ce film est déjà dans la bibliothèque.",
         "already_released": "Ce film est déjà sorti.",
         "title_unavailable": "Ce titre n'a pas pu être vérifié. Réessayez dans un instant.",
-        "too_many_followed": "Vous suivez déjà beaucoup de titres : retirez-en un d'abord."
+        "too_many_reminders": "Vous avez déjà 1 000 rappels, c'est le maximum. Annulez-en un dans le Calendrier pour ajouter celui-ci.",
+        "too_many_series": "Vous suivez déjà 1 000 séries, c'est le maximum. Retirez-en une dans vos Listes pour suivre celle-ci."
       }
     },
     "calendar": {

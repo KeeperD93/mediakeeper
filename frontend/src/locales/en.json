@@ -5505,7 +5505,8 @@
         "already_available": "This movie is already in the library.",
         "already_released": "This movie is already out.",
         "title_unavailable": "This title could not be checked. Try again in a moment.",
-        "too_many_followed": "You already follow many titles: remove one first."
+        "too_many_reminders": "You already have 1,000 reminders, which is the most. Cancel one in the Calendar to add this one.",
+        "too_many_series": "You already follow 1,000 series, which is the most. Remove one from your Lists to follow this one."
       }
     },
     "calendar": {

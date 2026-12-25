@@ -1,7 +1,9 @@
 """A member follows series and waits for films: their own, and nobody else's."""
 import asyncio
+import json
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
@@ -32,6 +34,7 @@ from tests._follows_helpers import (
 
 SERIES_URL = "/api/portal/follows/series"
 FILMS_URL = "/api/portal/follows/releases"
+LOCALES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
 
 
 @pytest.fixture
@@ -256,16 +259,25 @@ async def test_a_member_who_hides_adult_titles_neither_keeps_nor_sees_one(client
 
 
 async def test_a_member_keeps_so_many_titles_of_a_kind(client, db_session, alice, tmdb, monkeypatch):
-    assert MAX_FOLLOWED_PER_MEMBER >= 100
     monkeypatch.setattr(_title, "MAX_FOLLOWED_PER_MEMBER", 1)
+    tmdb.titles |= {f"tv/{SHOW}": show_details(), f"movie/{FILM}": film_details()}
+
     await follows(db_session, alice.id, tmdb_id=1)
-    tmdb.titles[f"tv/{SHOW}"] = show_details()
-    tmdb.titles[f"movie/{FILM}"] = film_details()
-
     refused = await client.post(f"{SERIES_URL}/{SHOW}")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "too_many_series")
 
-    assert (refused.status_code, refused.json()["detail"]) == (409, "too_many_followed")
     assert (await client.post(f"{FILMS_URL}/{FILM}")).status_code == 200
+    refused = await client.post(f"{FILMS_URL}/602")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "too_many_reminders")
+
+
+@pytest.mark.parametrize(("language", "separator"), [("fr", " "), ("en", ",")])
+def test_a_refusal_says_how_many_can_be_kept(language, separator):
+    texts = json.loads((LOCALES / f"{language}.json").read_text(encoding="utf-8"))["portal"]["follows"]["errors"]
+    most = f"{MAX_FOLLOWED_PER_MEMBER:,}".replace(",", separator)
+
+    for code in ("too_many_series", "too_many_reminders"):
+        assert f" {most} " in texts[code]
 
 
 async def test_a_member_who_turned_the_notification_off_is_told_so(client, db_session, alice, tmdb):

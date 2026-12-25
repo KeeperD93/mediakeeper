@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.follows import (
     ERR_ADULT_HIDDEN,
     ERR_TITLE_UNAVAILABLE,
-    ERR_TOO_MANY_FOLLOWED,
+    ERR_TOO_MANY_REMINDERS,
+    ERR_TOO_MANY_SERIES,
     MAX_FOLLOWED_PER_MEMBER,
 )
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV
@@ -50,7 +51,7 @@ async def read_title(
     """
     kept = (await db.execute(select(func.count(_KEPT_IN[media_type].id)).where(*_theirs(user_id, media_type)))).scalar_one()
     if kept >= MAX_FOLLOWED_PER_MEMBER:
-        raise FollowRefused(ERR_TOO_MANY_FOLLOWED)
+        raise FollowRefused(ERR_TOO_MANY_SERIES if media_type == TMDB_MEDIA_TV else ERR_TOO_MANY_REMINDERS)
     details = await get_full_details(
         db, media_type, tmdb_id, language=locale,
         hide_genreless=await get_portal_flag(db, HIDE_GENRELESS_SETTING),
