@@ -72,7 +72,12 @@ async def get_history(
     result = await db.execute(query)
     items = [_download_to_dict(d) for d in result.scalars().all()]
 
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
+    # To choose from, whatever is chosen now.
+    languages = (await db.execute(
+        select(SubtitleDownload.language).distinct().order_by(SubtitleDownload.language)
+    )).scalars().all()
+
+    return {"items": items, "total": total, "limit": limit, "offset": offset, "languages": languages}
 
 
 async def get_item_history(db: AsyncSession, emby_item_id: str) -> list[dict]:

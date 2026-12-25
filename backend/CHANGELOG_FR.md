@@ -90,6 +90,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
+- Sous-titres — téléchargement automatique : un sous-titre néerlandais, tchèque, roumain ou grec déjà là n'est plus repris.
+- Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
 - Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.

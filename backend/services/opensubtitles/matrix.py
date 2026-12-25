@@ -7,7 +7,7 @@ from core.http_client import get_external_client, get_internal_client
 
 from . import auth
 from ._constants import _IMAGE_CODECS, OS_API_BASE, logger
-from ._lang import _normalize_lang
+from ._lang import _normalize_lang, short_lang
 
 # Cache memory for les counts (1h TTL)
 _os_count_cache: dict[str, tuple[int, float]] = {}
@@ -137,8 +137,7 @@ async def get_available_counts(db: AsyncSession, items: list[dict]) -> dict:
 
         from services.subtitle_profiles import get_default_profile_languages
         prof_langs = await get_default_profile_languages(db)
-        lang_map = {"fre": "fr", "eng": "en", "spa": "es", "ger": "de", "ita": "it", "por": "pt", "jpn": "ja", "chi": "zh", "kor": "ko", "rus": "ru", "ara": "ar", "nld": "nl", "pol": "pl", "tur": "tr", "swe": "sv", "dan": "da", "nor": "no", "fin": "fi", "ron": "ro", "hun": "hu", "ell": "el", "heb": "he", "tha": "th", "vie": "vi", "ind": "id", "ukr": "uk", "hin": "hi", "ces": "cs"}
-        params = {"languages": ",".join(lang_map.get(lang, lang[:2]) for lang in (prof_langs or ["fre", "eng"]))}
+        params = {"languages": ",".join(short_lang(lang)[:2] for lang in (prof_langs or ["fre", "eng"]))}
         if item.get("imdb_id"):
             params["imdb_id"] = item["imdb_id"].replace("tt", "")
         elif item.get("tmdb_id"):
