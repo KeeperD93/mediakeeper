@@ -66,12 +66,13 @@ async def list_duplicates(db: AsyncSession, force: bool = False) -> list:
     global _elsewhere
     deletions = _deletions
     named = await get_duplicates(db)
+    shown = _elsewhere.not_deleted(named) if _elsewhere else named
     try:
-        items = await _on_disk(_with_real_copies, named)
+        items = await _on_disk(_with_real_copies, shown)
         _elsewhere = await _files_elsewhere(db, named)
     except TimeoutError:
         logger.warning("[DUPLICATES] The disk does not answer, list given without looking at the files")
-        items = _with_real_copies(named, look_up=lambda _path: _Copy(None))
+        items = _with_real_copies(shown, look_up=lambda _path: _Copy(None))
         _elsewhere = None
     if deletions == _deletions:
         _cache.update(items=items, at=time.monotonic())

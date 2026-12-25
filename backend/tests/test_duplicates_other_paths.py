@@ -7,11 +7,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, link_folder
+from _duplicates_bench import copy, link_folder, listed
 from _media_helpers import files_left, needs_symlinks, single_media_root
 from _other_paths_bench import FILM, IN_4K, IN_HD, POSIX, Emby, ask, delete, shown, two_copies
 
-from services import duplicates
+from services import duplicates, local_files
 
 
 @pytest.fixture
@@ -272,8 +272,6 @@ async def test_many_deletions_share_one_search(authed_client, media, emby, monke
                     for library, content in (("films", IN_HD), ("films4k", IN_4K))]
         emby.has(*((source["path"], source["size_bytes"]) for source in versions))
         pairs.append(versions)
-    from services import local_files
-
     searches, search = [], local_files._files_named
     monkeypatch.setattr(local_files, "_files_named", lambda names: searches.append(1) or search(names))
 
@@ -288,6 +286,20 @@ async def test_many_deletions_share_one_search(authed_client, media, emby, monke
 
     assert {path.split("/")[0] for path in files_left(media)} == {"films4k"}
     assert len(files_left(media)) == 12
+
+
+async def test_a_file_deleted_is_not_shown_again(authed_client, media, emby):
+    """The media server has not noticed yet: it still names the three files."""
+    better, other = two_copies(media, emby)
+    third = shown(emby, "films", "third", "Test Movie (2020)", "Test Movie 3.mkv")
+    copy(media, "films/Test Movie (2020)", "third", name="Test Movie 3.mkv")
+    emby.titles[0]["MediaSources"].append({"Path": third["path"], "Size": 5, "RunTimeTicks": 60 * 10**7})
+
+    assert await delete(authed_client, other, better, third) == {"success": True}
+    for query in ("", "?force=true"):
+        assert await listed(authed_client, query) == [[better["path"], third["path"]]]
+    assert await ask(authed_client, third, better) == {"success": True}
+    assert await listed(authed_client) == []
 
 
 async def test_a_file_replaced_since_it_was_found_stays(authed_client, media, emby):
@@ -322,5 +334,5 @@ async def test_a_link_goes_alone(authed_client, media, emby):
 
     assert await delete(authed_client, other, better) == {"success": True}
 
-    assert not os.path.lexists(original)
+    assert not original.is_symlink()
     assert store.read_text() == IN_HD

@@ -87,6 +87,13 @@ class LocalFiles:
             raise FileUncertain(f"{file} changed just now")
         return file
 
+    def not_deleted(self, items: list[dict]) -> list[dict]:
+        """The titles without the files deleted from here, that the media server still names."""
+        return [
+            {**item, "sources": [source for source in item["sources"] if source["path"] not in self.deleted]}
+            for item in items
+        ]
+
     def as_here(self, target: dict, kept: list[dict]) -> tuple[dict, list[dict]]:
         """The copy to delete and those kept, by their local paths. The path of what is not found
         stays: outside the media folders, it is refused. ``FileUncertain`` is for the copy alone."""
