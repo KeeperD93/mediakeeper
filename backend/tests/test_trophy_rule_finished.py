@@ -1,7 +1,7 @@
 """A series finished counts for good, once, whatever the libraries do of it: removed, renamed, identified anew."""
 import pytest
 
-from services.portal.trophy_rules import FINISHED, RULES, Finished
+from services.portal.trophy_rules import FINISHED, RULES, Kept
 from tests._trophy_inventory_helpers import (
     DAY,
     HOUR,
@@ -19,9 +19,9 @@ SERIES, SEASONS = "series_completed", "season_binge"
 BOTH = pytest.mark.parametrize("key", [SERIES, SEASONS])
 
 
-def _kept(key, titles, plays) -> list[Finished]:
+def _kept(key, titles, plays) -> list[Kept]:
     """What was found the day the libraries held these."""
-    return list(FINISHED[key](before(titles, plays)))
+    return [Kept(one.series_key, one.season_number, one.plays) for one in FINISHED[key](before(titles, plays))]
 
 
 def _copy(titles, **fields) -> list:
@@ -37,7 +37,7 @@ def _copy(titles, **fields) -> list:
 
 @BOTH
 def test_a_series_removed_once_finished_still_counts(key):
-    titles, other = a_season(1, 2, 3), a_season(1, 2, 3, series="Another Test Series")
+    titles, other = a_season(1, 2, 3), [held_episode(n, series="Another Test Series", name=f"Tale {n}") for n in (1, 2, 3)]
     plays = in_a_row(titles) + in_a_row(other)
     kept = _kept(key, titles + other, plays)
     assert len(kept) == 2
@@ -115,6 +115,51 @@ def test_two_series_of_one_name_count_for_two(key):
     unnumbered = kept[0]._replace(series_key="testseries")
     assert count_of(key, [], first + second, kept=[unnumbered, kept[1]]) == 1
     assert count_of(key, [], first + second, kept=[unnumbered, *kept]) == 2
+
+
+@BOTH
+@pytest.mark.parametrize(("name", "length", "count"), [
+    ("Story 1", 0, 1),
+    # No list knows how every language says « Episode 1 », and it is that of every series: another length tells.
+    ("Серия", 1, 2),
+    ("Episode", 0, 2),
+], ids=["the same files", "one name in every series", "nobody's title"])
+def test_a_series_renamed_and_made_again_is_known_by_its_files(key, name, length, count):
+    """Without a number, and watched again whole: other plays, of files whose title and length are the same."""
+    def shelf(series: str, off: int) -> list:
+        return [
+            held_episode(n, series=series, item_id=f"{series}-{n}", name=f"{name} {n}", runtime_ticks=1000 + n + off) for n in (1, 2, 3)
+        ]
+    first, second = shelf("Test Series", 0), shelf("Renamed Since", length)
+    plays = in_a_row(first) + in_a_row(second)
+    kept = _kept(key, first, plays)
+    assert len(kept) == 1
+    assert count_of(key, second, plays, kept=kept) == count
+    assert count_of(key, [], plays, kept=[*kept, *_kept(key, second, plays)]) == count
+
+
+def test_a_series_renamed_before_it_had_a_number_is_known_by_its_last_name():
+    """Its plays bear the first one; made again since, its files are others."""
+    renamed = [held_episode(n, series_key="renamed") for n in (1, 2, 3)]
+    first = [play._replace(series_name="Test Series") for play in in_a_row(renamed)]
+    kept = _kept(SERIES, renamed, first)
+    assert [one.series_key for one in kept] == ["renamed"]
+    again = [held_episode(n, series="Renamed", item_id=f"again-{n}", series_id="again", tmdb_id=7, name="Tale", runtime_ticks=n) for n in (1, 2, 3)]
+    assert count_of(SERIES, again, first + in_a_row(again), kept=kept) == 1
+
+
+def test_one_episode_in_common_does_not_make_two_series_one():
+    """Half of them do."""
+    first = a_season(1, 2, 3)
+    second = [held_episode(n, series="Another Test Series", name=f"Tale {n}") for n in (1, 2)] + [
+        held_episode(3, series="Another Test Series"),
+    ]
+    plays = in_a_row(first) + in_a_row(second)
+    kept = _kept(SERIES, first, plays)
+    assert count_of(SERIES, second, plays, kept=kept) == 2
+    second[1:2] = [held_episode(2, series="Another Test Series")]
+    plays = in_a_row(first) + in_a_row(second)
+    assert count_of(SERIES, second, plays, kept=_kept(SERIES, first, plays)) == 1
 
 
 @BOTH

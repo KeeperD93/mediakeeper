@@ -13,6 +13,7 @@ from models.portal.achievement import UserAchievement
 from models.portal.finished_series import FinishedSeries
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal import finished_series
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.admin_debug import (
     admin_lock_achievement,
@@ -23,9 +24,10 @@ from services.portal.gdpr import _collect_full_user_data
 from services.portal.trophy_rules import load_player
 from services.settings import set_setting
 from services.title_evidence import plain
+from services.watchlist_scanner import _state as scan
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
-from tests._trophy_inventory_helpers import DAY, HOUR, held_episode, shelve
+from tests._trophy_inventory_helpers import DAY, HOUR, SECOND, held_episode, shelve
 
 TROPHY, SEASON_TROPHY = "completionist_2", "season_binge_2"
 RULES_OF_SERIES = ("series_completed", "season_binge")
@@ -47,7 +49,7 @@ async def alice(db_session) -> int:
 
 
 def _season(series: str, count: int = 3) -> list[LibraryTitle]:
-    return [held_episode(n, series=series) for n in range(1, count + 1)]
+    return [held_episode(n, series=series, name=f"{series} {n}") for n in range(1, count + 1)]
 
 
 async def _watches(db, titles: list[LibraryTitle], start: datetime, who: str = "alice") -> None:
@@ -115,7 +117,7 @@ async def test_what_the_rule_does_not_count_is_not_kept(db_session, alice):
     assert (await _kept(db_session)).keys() == {("finished", 0), ("finished", 1)}
 
 
-async def test_it_is_written_once_and_again_only_when_its_plays_changed(db_session, alice):
+async def test_it_is_written_once_and_again_only_when_its_plays_changed(db_session, alice, monkeypatch):
     titles = _season("Test Series")
     await shelve(db_session, *titles)
     await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY)
@@ -123,7 +125,9 @@ async def test_it_is_written_once_and_again_only_when_its_plays_changed(db_sessi
     rows = select(FinishedSeries.id, FinishedSeries.kept_at, FinishedSeries.series_name).order_by(FinishedSeries.id)
     first = (await db_session.execute(rows)).all()
     assert [row.series_name for row in first] == ["Testseries", "Testseries"]
-    await check_all_achievements(db_session, alice)
+    with monkeypatch.context() as patched:
+        patched.setattr(finished_series, "insert_into", None)
+        await check_all_achievements(db_session, alice)
     assert (await db_session.execute(rows)).all() == first
 
     # She watches the first one again, and an admin erases the play that proved it.
@@ -139,6 +143,57 @@ async def test_it_is_written_once_and_again_only_when_its_plays_changed(db_sessi
     assert "again" in (await _kept(db_session))["testseries", 0]
     await _is_removed(db_session, "Test Series")
     assert await _progress(db_session, alice) == 1
+
+
+async def test_one_found_under_another_name_is_kept_under_that_name_only(db_session, alice):
+    """Then made again and watched again, it is still one: only its last name says so."""
+    titles = _season("Test Series")
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 90 * DAY)
+    await check_all_achievements(db_session, alice)
+
+    await db_session.execute(update(LibraryTitle).where(LibraryTitle.series_key == "testseries").values(series_key="renamed"))
+    await db_session.commit()
+    await check_all_achievements(db_session, alice)
+    assert (await _kept(db_session)).keys() == {("renamed", 0), ("renamed", 1)}
+
+    await _is_removed(db_session, "Renamed")
+    again = [held_episode(n, series="Renamed", series_id="again", item_id=f"again-{n}", name=f"Episode {n}", runtime_ticks=n * SECOND) for n in (1, 2, 3)]
+    await shelve(db_session, *again)
+    await _watches(db_session, again, datetime.now(UTC) - 30 * DAY)
+    assert await _progress(db_session, alice) == await _progress(db_session, alice, SEASON_TROPHY) == 1
+
+
+async def test_a_season_watched_since_is_kept_with_the_others(db_session, alice, monkeypatch):
+    """Left alone on the shelf and identified as another series, it would else pass for a second one."""
+    monkeypatch.setattr(scan, "_cache", {"series": [], "told": [7, 8], "told_at": datetime.now(UTC).timestamp()})
+    monkeypatch.setattr(scan, "_written_at", None)
+    for season in (1, 2):
+        titles = [held_episode(n, season, tmdb_id=7, name=f"Story {season} {n}") for n in (1, 2, 3)]
+        await shelve(db_session, *titles)
+        await _watches(db_session, titles, datetime.now(UTC) - (200 - 50 * season) * DAY)
+        await check_all_achievements(db_session, alice)
+    assert len((await _kept(db_session))["tmdb:7", 0]) == 6
+
+    await db_session.execute(delete(LibraryTitle).where(LibraryTitle.season_number == 1, LibraryTitle.series_key == "testseries"))
+    await db_session.execute(update(LibraryTitle).where(LibraryTitle.tmdb_id == 7).values(tmdb_id=8))
+    await db_session.commit()
+    assert await _progress(db_session, alice) == 1
+    assert {key for key in await _kept(db_session) if not key[1]} == {("tmdb:8", 0)}
+
+
+async def test_two_the_libraries_hold_are_both_kept(db_session, alice):
+    """The same files under two names, which the rule counts for two: neither takes the place of the other."""
+    first = _season("Test Series")
+    copies = [
+        held_episode(n, series="Another Name", item_id=f"copy-{n}", name=title.name, runtime_ticks=title.runtime_ticks)
+        for n, title in enumerate(first, start=1)
+    ]
+    for days, titles in ((90, first), (30, copies)):
+        await shelve(db_session, *titles)
+        await _watches(db_session, titles, datetime.now(UTC) - days * DAY)
+        await check_all_achievements(db_session, alice)
+    assert {key for key in await _kept(db_session) if not key[1]} == {("testseries", 0), ("anothername", 0)}
 
 
 async def test_what_is_left_of_a_series_stands_for_it_once_the_rest_is_erased(db_session, alice):
@@ -171,7 +226,7 @@ async def test_what_an_admin_takes_away_counts_no_more(db_session, alice, withdr
     if withdrawn == "erased":
         await db_session.execute(delete(PlaybackSession).where(PlaybackSession.session_key == "alice-testseries-1-2"))
     elif withdrawn == "left out":
-        await set_setting(db_session, "stats.exclusions", '[{"mode": "exact", "value": "Story 1 2"}]')
+        await set_setting(db_session, "stats.exclusions", '[{"mode": "exact", "value": "Test Series 2"}]')
     else:
         await db_session.execute(update(UserProfile).where(UserProfile.user_id == alice).values(emby_user_id="emby-other"))
         await make_portal_user(db_session, username="bob", emby_user_id="emby-alice")

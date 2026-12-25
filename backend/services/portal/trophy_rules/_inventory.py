@@ -17,7 +17,7 @@ from services.portal.exclusions import title_filters
 from services.title_evidence import plain
 from services.watchlist_scanner import get_scan_results
 
-from ._finished import Finished
+from ._finished import Kept
 from ._play import EPISODE, plain_name
 from ._player import Player
 from ._works import SETTLING, Inventory, Library
@@ -63,14 +63,12 @@ async def with_inventory(
     return await _with_libraries(db, player, judged, kept) if judged else player
 
 
-async def _kept(db: AsyncSession, user_id: int) -> list[Finished]:
-    rows = await db.execute(select(
-        FinishedSeries.series_key, FinishedSeries.season_number, FinishedSeries.series_name, FinishedSeries.plays,
-    ).where(FinishedSeries.user_id == user_id).order_by(FinishedSeries.id))
-    return [
-        Finished(key, season, name, frozenset(plays), frozenset(filter(None, [plain_name(name)])))
-        for key, season, name, plays in rows
-    ]
+async def _kept(db: AsyncSession, user_id: int) -> list[Kept]:
+    rows = await db.execute(
+        select(FinishedSeries.series_key, FinishedSeries.season_number, FinishedSeries.plays)
+        .where(FinishedSeries.user_id == user_id).order_by(FinishedSeries.id)
+    )
+    return [Kept(key, season, frozenset(plays)) for key, season, plays in rows]
 
 
 async def _with_libraries(

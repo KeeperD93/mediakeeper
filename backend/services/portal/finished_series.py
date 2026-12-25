@@ -2,29 +2,34 @@
 once it is finished."""
 from collections.abc import Collection
 
-from sqlalchemy import delete
+from sqlalchemy import delete, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import insert_into
 from models.portal.finished_series import FinishedSeries
-from services.portal.trophy_rules import FINISHED, Player
+from services.portal.trophy_rules import FINISHED, Known, Player, still_finished
 
 _KEY = ("user_id", "series_key", "season_number")
 
 
 async def keep_finished(db: AsyncSession, user_id: int, player: Player, rules: Collection[str]) -> None:
     """What each of ``rules``, that has just answered, finds today and nothing kept proves yet. The caller commits."""
-    counted = {play.session_key for play in player.finished}
-    kept = {(one.series_key, one.season_number): one.plays for one in player.inventory.kept if one.plays <= counted}
-    rows = {}
+    today = {}
     for rule in FINISHED.keys() & rules:
         for one in FINISHED[rule](player):
-            key = one.series_key, one.season_number
-            # Two namesakes without a number bear one key: the first stands for both.
-            if one.series_key and key not in rows and not one.plays <= kept.get(key, frozenset()):
-                rows[key] = one
-    if not rows:
+            if one.series_key:  # Two namesakes without a number bear one key: the first stands for both.
+                today.setdefault((one.series_key, one.season_number), one)
+    kept = {(one.series_key, one.season_number): one for one in still_finished(player.inventory.kept, player.finished)}
+    new = {key: one for key, one in today.items() if key not in kept or not one.plays <= kept[key].plays}
+    if not new:
         return
+    # Of the same episodes, under a name or a number it bears no more.
+    known = Known(new.values())
+    former = sorted(key for key, one in kept.items() if key not in today and known.holds_the_episodes_of(one))
+    if former:
+        await db.execute(delete(FinishedSeries).where(
+            FinishedSeries.user_id == user_id, tuple_(FinishedSeries.series_key, FinishedSeries.season_number).in_(former),
+        ).execution_options(synchronize_session=False))
     upsert = insert_into(db, FinishedSeries)
     # In one order: two checks of one member can run at once.
     await db.execute(
@@ -36,7 +41,7 @@ async def keep_finished(db: AsyncSession, user_id: int, player: Player, rules: C
                 "user_id": user_id, "series_key": one.series_key, "season_number": one.season_number,
                 "series_name": one.series_name, "plays": sorted(one.plays),
             }
-            for _, one in sorted(rows.items())
+            for _, one in sorted(new.items())
         ],
     )
 
@@ -47,8 +52,7 @@ async def forget_finished(db: AsyncSession, rule: str, user_id: int | None = Non
     if rule not in FINISHED:
         return
     whole_series = FinishedSeries.season_number == 0
-    await db.execute(
-        delete(FinishedSeries)
-        .where(whole_series if rule == "series_completed" else ~whole_series, *([] if user_id is None else [FinishedSeries.user_id == user_id]))
-        .execution_options(synchronize_session=False)
-    )
+    theirs = [whole_series if rule == "series_completed" else ~whole_series]
+    if user_id is not None:
+        theirs.append(FinishedSeries.user_id == user_id)
+    await db.execute(delete(FinishedSeries).where(*theirs).execution_options(synchronize_session=False))

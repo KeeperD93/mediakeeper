@@ -23,7 +23,7 @@ from services.title_evidence import (
     same_title,
 )
 
-from ._finished import Finished, key_of_number
+from ._finished import Kept, key_of_number
 from ._play import EPISODE
 
 type Work = tuple[Hashable, ...]
@@ -85,7 +85,7 @@ class Inventory:
     # ``(TMDB number, season)`` of those an episode is announced for, or just came out of. ``None``: nobody knows.
     awaited: Collection[tuple[int, int]] | None = frozenset()
     # What this player was found to have finished, and kept since.
-    kept: Sequence[Finished] = ()
+    kept: Sequence[Kept] = ()
 
 
 def clues_of(title: Row) -> Clues:

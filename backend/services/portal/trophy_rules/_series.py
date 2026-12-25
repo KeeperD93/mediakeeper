@@ -12,7 +12,7 @@ from sqlalchemy import Row
 from core.datetimes import to_utc
 from services.title_evidence import plain
 
-from ._finished import Finished, with_others
+from ._finished import Finished, still_finished, with_others
 from ._play import EPISODE, MOVIE, FinishedPlay
 from ._player import Need, Player, Rule
 from ._progress import Progress
@@ -50,8 +50,7 @@ def _count(found: Callable[[Player], Iterable[Finished]], *, seasons: bool) -> C
     def judge(player: Player) -> Progress | None:
         if _cannot_tell(player):
             return None
-        plays = {play.session_key for play in player.finished}
-        kept = [one for one in player.inventory.kept if bool(one.season_number) is seasons and one.plays <= plays]
+        kept = still_finished((one for one in player.inventory.kept if bool(one.season_number) is seasons), player.finished)
         return Progress((None,) * len(with_others(found(player), kept)))
     return judge
 
