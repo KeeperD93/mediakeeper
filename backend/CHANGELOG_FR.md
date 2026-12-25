@@ -108,6 +108,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
+- Suivi — les dates de sortie ne sont plus affichées un jour trop tôt en Amérique.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.

@@ -80,6 +80,7 @@ utilisateurs.
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
 - Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
+- Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.

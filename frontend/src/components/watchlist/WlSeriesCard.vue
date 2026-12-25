@@ -114,16 +114,15 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { Ban, Check, ChevronDown, Copy } from 'lucide-vue-next'
 import { EPISODE_STATUS } from '@/constants/watchlist'
+import { localizedDate } from '@/utils/datetime'
 
 const props = defineProps({
   series: Object,
   ignoredSet: Object,
 })
 const emit = defineEmits(['ignore-ep', 'ignore-season'])
-const { locale } = useI18n()
 
 // ── LOCAL state to this card ──
 const open = ref(false)
@@ -174,7 +173,7 @@ function pad(n) {
 }
 function formatDate(d) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(locale.value, { day: '2-digit', month: 'short' })
+  return localizedDate(d, { day: '2-digit', month: 'short' })
 }
 
 function copyTitle() {
