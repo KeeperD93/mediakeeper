@@ -4967,7 +4967,8 @@
           "month_turning": "Le mois n'est pas encore le même en UTC et à l'heure de l'instance : réessayez dans quelques heures.",
           "plan_changed": "Les données ont changé depuis la simulation : simulez de nouveau.",
           "already_running": "Une correction est déjà en cours.",
-          "backup_incomplete": "La sauvegarde est incomplète : rien n'a été modifié."
+          "backup_incomplete": "La sauvegarde est incomplète : rien n'a été modifié.",
+          "apply_uncertain": "Résultat incertain : relancez la simulation pour voir ce qui reste à corriger."
         },
         "watchXpSection": "Recalculer l'XP de visionnage",
         "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Visites, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
@@ -4989,6 +4990,7 @@
         "watchXpApplied": "XP de visionnage recalculée pour {players} joueur. Sauvegarde : {name} | XP de visionnage recalculée pour {players} joueurs. Sauvegarde : {name}",
         "watchXpErrors": {
           "plan_changed": "Les données ont changé depuis la simulation : relance-la.",
+          "simulation_stale": "Cette simulation a plus d'une heure : relance-la.",
           "already_running": "Un recalcul est déjà en cours.",
           "backup_incomplete": "Sauvegarde incomplète : rien n'a été modifié.",
           "apply_failed": "Le recalcul a échoué : rien n'a été modifié.",
