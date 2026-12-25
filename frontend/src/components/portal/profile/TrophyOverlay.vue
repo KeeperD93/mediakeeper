@@ -1,11 +1,18 @@
 <template>
   <Teleport to="body">
     <div v-if="modelValue" class="ta-overlay">
-      <div class="ta-panel">
+      <div
+        ref="panelRef"
+        class="ta-panel"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        tabindex="-1"
+      >
         <!-- Header: global progress -->
         <div class="ta-header">
           <div class="ta-header-left">
-            <h2 class="ta-title">{{ $t('portal.profile.trophies') }}</h2>
+            <h2 :id="titleId" class="ta-title">{{ $t('portal.profile.trophies') }}</h2>
             <div class="ta-progress-wrap">
               <div class="ta-progress-bar">
                 <div class="ta-progress-fill" :style="{ width: globalProgressPct + '%' }" />
@@ -17,7 +24,7 @@
               </div>
             </div>
           </div>
-          <button class="ta-close" @click="$emit('update:modelValue', false)">&times;</button>
+          <button class="ta-close" :aria-label="$t('common.close')" @click="close">&times;</button>
         </div>
 
         <div class="ta-body">
@@ -225,10 +232,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, toRef, useId } from 'vue'
 import { HelpCircle, Gift, Pin, Crown, Search, Sparkles } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { TROPHY_STATUS, TROPHY_CATEGORY } from '@/constants/achievements'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { usePrefersReducedMotion } from '@/composables/usePrefersReducedMotion'
 import { localizedDate } from '@/utils/datetime'
 
@@ -245,7 +253,14 @@ const props = defineProps({
   pinnedIds: { type: Array, default: () => [] },
 })
 
-defineEmits(['update:modelValue', 'update:selectedCategory', 'toggle-pin'])
+const emit = defineEmits(['update:modelValue', 'update:selectedCategory', 'toggle-pin'])
+
+const titleId = useId()
+const panelRef = ref(null)
+function close() {
+  emit('update:modelValue', false)
+}
+useFocusTrap({ active: toRef(props, 'modelValue'), containerRef: panelRef, onEscape: close })
 
 const reducedMotion = usePrefersReducedMotion()
 const focusedId = ref(null)
