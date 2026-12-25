@@ -148,6 +148,12 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
     }
 
 
+async def _handler_poll_xp(db: AsyncSession) -> dict:
+    """Pay the XP the polls that are over still owe, and forget who answered the anonymous ones."""
+    from services.portal.polls import settle_polls
+    return {"paid": await settle_polls(db)}
+
+
 async def _handler_notification_summary(db: AsyncSession) -> dict:
     """Send the daily summaries whose hour has come, and the grouped messages a restart
     left waiting: those are otherwise sent by the process that holds them back."""

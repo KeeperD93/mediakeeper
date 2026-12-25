@@ -12,6 +12,7 @@ from tests._polls_helpers import (
     add_poll,
     answered,
     bundle,
+    ended,
     key_of,
     signed_in,
 )
@@ -110,6 +111,7 @@ async def test_whoever_wrote_it_is_told_and_writes_again_without_being_paid_agai
         assert mine.json() == {"here": True, "answer": None}
     assert not (await _managed(client))["open"][0]["can_be_corrected"]  # they did answer
     assert await answered(client, "bob", poll_id, [0], text="Polite", **key) == (200, {"ok": True, "xp": 0})
+    assert await ended(db_session, poll_id) == 1
     assert await db_session.scalar(select(UserProfile.xp).where(UserProfile.user_id == people["bob"])) == 100
 
 

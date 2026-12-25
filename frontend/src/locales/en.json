@@ -1945,6 +1945,7 @@
       "event_room_opening": "Movie night reminders",
       "notification_summary": "Daily notification summary",
       "portal_announcements": "Portal announcements",
+      "poll_xp": "XP of the polls",
       "clear_image_cache": "Clear image cache"
     },
     "watchlist_check": "Checks for missing episodes and updates the watchlist. Without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.",
@@ -1968,6 +1969,7 @@
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
     "notification_summary": "Sends their daily summary to the members who picked one, each at their own hour, and the grouped notifications a restart left waiting.",
     "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day, an awaited film coming out.",
+    "poll_xp": "Pays the XP of the polls that are over and keep the names hidden, and forgets who answered the anonymous ones.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
     "starting": "Starting…",

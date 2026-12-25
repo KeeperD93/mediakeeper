@@ -2,7 +2,8 @@
 
 ``polls`` holds the questions the administrators ask, and the answers to the anonymous ones, all in
 one value: a row each would give their authors away. ``poll_answers`` says who answered, so that a
-member counts once and is paid once, with their answer when the poll is not anonymous.
+member counts once and is paid once, with their answer when the poll is not anonymous, and whether
+their XP waits for the end of the poll.
 
 Additions only. A downgrade drops the polls with their answers; the XP they paid stays.
 
@@ -64,6 +65,7 @@ def upgrade() -> None:
             sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
             sa.Column("value", sa.JSON(), nullable=True),
             sa.Column("proof", sa.String(length=64), nullable=True),
+            sa.Column("xp_due", sa.Boolean(), nullable=False),
             sa.UniqueConstraint("poll_id", "user_id", name="uq_poll_answer_member"),
             sa.CheckConstraint("value IS NULL OR proof IS NULL", name="ck_poll_answer_never_both"),
         )

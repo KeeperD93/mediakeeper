@@ -24,6 +24,7 @@ from core.database import lock_until_commit
 from models.portal.poll import Poll, PollAnswer
 
 from ._rules import PollRefused, is_open, locked_poll
+from ._settle import settle_polls
 from ._text import clean_line, clean_text
 
 
@@ -111,7 +112,11 @@ async def close_poll(db: AsyncSession, poll_id: int) -> tuple[Poll, bool]:
 
 
 async def delete_poll(db: AsyncSession, poll_id: int) -> str:
-    """With its answers. The XP they paid stays. Returns the question, for the trace."""
+    """With its answers, once their XP is paid. Closed first, and that is committed: nobody answers any
+    more, and one cut short stays closed, to be deleted again. Returns the question, for the trace."""
+    await close_poll(db, poll_id)
+    await db.commit()
+    await settle_polls(db, poll_id)
     poll = await locked_poll(db, poll_id)
     await db.delete(poll)
     return poll.question

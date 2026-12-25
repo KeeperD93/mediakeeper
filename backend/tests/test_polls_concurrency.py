@@ -3,6 +3,7 @@
 In-memory SQLite has one connection for everyone and takes no lock: only PostgreSQL tells.
 """
 import asyncio
+from datetime import timedelta
 from functools import partial
 
 import pytest
@@ -22,8 +23,9 @@ from services.portal.polls import (
     create_poll,
     delete_poll,
     remove_text,
+    settle_polls,
 )
-from tests._polls_helpers import add_poll, bundle, key_of, poll_body
+from tests._polls_helpers import NAMED, add_poll, bundle, ended, key_of, poll_body
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres, somebody_waits
 
@@ -80,13 +82,16 @@ async def _paid(db_session, member: int) -> tuple[int, int]:
 
 @pytest.mark.parametrize("anonymous", [True, False])
 async def test_five_clicks_make_one_answer_paid_once(db_session, at_once, members, anonymous):
-    poll_id, alice = await add_poll(db_session, anonymous=anonymous), members[0]
+    poll_id, alice = await add_poll(db_session, **({} if anonymous else NAMED)), members[0]
     key = key_of("alice") if anonymous else None
     paid = await at_once(*(partial(_answer, member=alice, poll_id=poll_id, picks=[n % 2], key=key) for n in range(5)))
 
-    assert sorted(paid) == [0, 0, 0, 0, 100]
+    assert sorted(paid) == [0, 0, 0, 0, 0 if anonymous else 100]
+    if anonymous:
+        assert await db_session.scalar(select(func.count(PollAnswer.id))) == 1
+        await ended(db_session, poll_id)
     assert await _paid(db_session, alice) == (100, 1)
-    assert await db_session.scalar(select(func.count(PollAnswer.id))) == 1
+    assert await db_session.scalar(select(func.count(PollAnswer.id))) == int(not anonymous)
     assert len(await bundle(db_session, poll_id)) == int(anonymous)
 
 
@@ -95,7 +100,7 @@ async def test_of_two_devices_answering_together_one_wins(db_session, at_once, m
     said = await at_once(*(
         partial(_answer, member=alice, poll_id=poll_id, picks=[n], key=key_of(f"device {n}")) for n in range(2)
     ))
-    assert sorted(map(str, said)) == ["100", "poll_answered_elsewhere"]
+    assert sorted(map(str, said)) == ["0", "poll_answered_elsewhere"]
     assert len(await bundle(db_session, poll_id)) == 1
 
 
@@ -104,9 +109,66 @@ async def test_everybody_answering_at_once_is_heard(db_session, at_once, members
     paid = await at_once(*(
         partial(_answer, member=member, poll_id=poll_id, picks=[n % 2], key=key_of(str(member))) for n, member in enumerate(members)
     ))
-    assert paid == [100] * len(members)
+    assert paid == [0] * len(members)
     picks = [ballot["picks"] for ballot in await bundle(db_session, poll_id)]
     assert (picks.count([0]), picks.count([1])) == (10, 10)
+
+
+@pytest.mark.parametrize("anonymous", [True, False])
+async def test_everybody_is_paid_once_whoever_pays(db_session, at_once, members, anonymous):
+    """Two rounds of the task, and an administrator who deletes the poll, over each other."""
+    poll_id = await add_poll(db_session, anonymous=anonymous, ends_in=timedelta(seconds=-1))
+    db_session.add_all([
+        PollAnswer(poll_id=poll_id, user_id=member, xp_due=True, **({"proof": "x" * 64} if anonymous else {"value": {"picks": [0]}}))
+        for member in reversed(members)
+    ])
+    await db_session.commit()
+
+    async def delete(db):
+        await delete_poll(db, poll_id)
+        await db.commit()
+        return 0
+
+    paid = await at_once(settle_polls, settle_polls, delete)
+    assert sum(paid[:2]) <= len(members)  # the administrator paid the others
+    assert [await _paid(db_session, member) for member in members] == [(100, 1)] * len(members)
+
+
+async def test_a_poll_deleted_while_everybody_answers_pays_those_it_heard(db_session, at_once, members):
+    poll_id = await add_poll(db_session)
+
+    async def delete(db):
+        await delete_poll(db, poll_id)
+        await db.commit()
+
+    answers = [partial(_answer, member=member, poll_id=poll_id, picks=[0], key=key_of("x")) for member in members]
+    said = [*await at_once(answers[0]), *await at_once(*answers[1:10], delete, *answers[10:])]
+    heard = [told for told in said if told is not None]
+    assert heard[0] == 0 and set(heard) <= {0, "poll_over", "poll_not_found"}
+    assert [await _paid(db_session, member) for member in members] == [(100, 1) if told == 0 else (0, 0) for told in heard]
+
+
+async def test_an_answer_still_on_its_way_at_the_end_is_paid_by_the_next_round(db_session, members):
+    poll_id, engine = await add_poll(db_session, ends_in=timedelta(seconds=-1)), db_session.bind
+    db_session.add(PollAnswer(poll_id=poll_id, user_id=members[0], proof="x" * 64, xp_due=True))
+    await db_session.commit()
+    async with asyncio.timeout(30), AsyncSession(engine, expire_on_commit=False) as late:
+        late.add(PollAnswer(poll_id=poll_id, user_id=members[1], proof="x" * 64, xp_due=True))
+        await late.flush()
+        assert await settle_polls(db_session) == 1
+        await late.commit()
+        assert await settle_polls(db_session) == 1
+    assert [await _paid(db_session, member) for member in members[:2]] == [(100, 1)] * 2
+
+
+async def test_an_account_deleted_while_it_is_paid_blocks_nobody(db_session, at_once, members):
+    poll_id = await add_poll(db_session, ends_in=timedelta(seconds=-1))
+    db_session.add_all([PollAnswer(poll_id=poll_id, user_id=member, proof="x" * 64, xp_due=True) for member in members])
+    await db_session.commit()
+    await at_once(settle_polls, *(partial(_erase, member=member) for member in members[:8]), settle_polls)
+    await settle_polls(db_session)
+    assert await db_session.scalar(select(func.count(PollAnswer.id))) == 0
+    assert [await _paid(db_session, member) for member in members[8:]] == [(100, 1)] * 12
 
 
 @pytest.mark.parametrize(("change", "refused"), [
@@ -149,16 +211,17 @@ async def test_an_answer_given_while_a_text_is_removed_is_kept(db_session, membe
     assert await bundle(db_session, poll_id) == [{"picks": [0], "text": "A western"}]
 
 
-async def test_an_account_deleted_while_it_answers_leaves_a_voice_or_none(db_session, at_once, members):
-    async def erase(db, member: int):
-        user = await db.get(User, member)
-        await prepare_erasure(db, user)
-        await db.delete(user)
-        await db.commit()
+async def _erase(db, member: int):
+    user = await db.get(User, member)
+    await prepare_erasure(db, user)
+    await db.delete(user)
+    await db.commit()
 
+
+async def test_an_account_deleted_while_it_answers_leaves_a_voice_or_none(db_session, at_once, members):
     for member in members[:8]:
         poll_id = await add_poll(db_session)
-        await at_once(partial(_answer, member=member, poll_id=poll_id, picks=[0], key=key_of("x")), partial(erase, member=member))
+        await at_once(partial(_answer, member=member, poll_id=poll_id, picks=[0], key=key_of("x")), partial(_erase, member=member))
         rows = (await db_session.scalars(select(PollAnswer.user_id).where(PollAnswer.poll_id == poll_id))).all()
         assert rows == [None] * len(await bundle(db_session, poll_id))
     assert await db_session.scalar(select(func.count(User.id))) == len(members) - 8

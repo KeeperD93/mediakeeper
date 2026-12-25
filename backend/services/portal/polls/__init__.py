@@ -6,6 +6,7 @@ from ._manage import list_polls_to_manage as list_polls_to_manage
 from ._read import list_polls as list_polls
 from ._read import read_answers as read_answers
 from ._rules import PollRefused as PollRefused
+from ._settle import settle_polls as settle_polls
 from ._store import close_poll as close_poll
 from ._store import correct_poll as correct_poll
 from ._store import create_poll as create_poll

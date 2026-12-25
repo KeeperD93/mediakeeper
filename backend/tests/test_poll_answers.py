@@ -8,6 +8,7 @@ from sqlalchemy import select
 from models.portal.poll import PollAnswer
 from models.portal.profile import UserProfile
 from tests._polls_helpers import (
+    NAMED,
     POLLS,
     add_poll,
     answered,
@@ -26,13 +27,16 @@ async def members(client, db_session) -> dict[str, int]:
     return {name: (await make_portal_user(db_session, username=name))[0].id for name in ("alice", "bob", "carol")}
 
 
-async def test_an_answer_sent_again_or_changed_stays_one_answer_paid_once(client, db_session, members):
-    poll_id = await add_poll(db_session)
-    assert await answered(client, "alice", poll_id, [0]) == PAID
-    assert await answered(client, "alice", poll_id, [0]) == OK  # the reply was lost on the way
-    assert await answered(client, "alice", poll_id, [1]) == OK
-    assert await bundle(db_session, poll_id) == [{"picks": [1]}]
-    assert await db_session.scalar(select(UserProfile.xp).where(UserProfile.user_id == members["alice"])) == 100
+@pytest.mark.parametrize("settings", [{}, NAMED])
+async def test_an_answer_sent_again_or_changed_stays_one_answer_paid_once(client, db_session, members, settings):
+    poll_id, sent = await add_poll(db_session, **settings), {"key": None} if settings else {}
+    assert await answered(client, "alice", poll_id, [0], **sent) == (PAID if settings else OK)
+    assert await answered(client, "alice", poll_id, [0], **sent) == OK  # the reply was lost on the way
+    assert await answered(client, "alice", poll_id, [1], **sent) == OK
+    kept = await db_session.scalars(select(PollAnswer.value)) if settings else await bundle(db_session, poll_id)
+    assert list(kept) == [{"picks": [1]}]
+    xp = await db_session.scalar(select(UserProfile.xp).where(UserProfile.user_id == members["alice"]))
+    assert xp == (100 if settings else 0)
 
 
 async def test_only_the_device_that_answered_reads_and_changes_an_anonymous_answer(client, db_session, members):
@@ -51,7 +55,7 @@ async def test_only_the_device_that_answered_reads_and_changes_an_anonymous_answ
 async def test_the_key_of_somebody_else_never_moves_their_answer(client, db_session, members):
     poll_id = await add_poll(db_session)
     await answered(client, "alice", poll_id, [0])
-    assert await answered(client, "carol", poll_id, [1], key=key_of("alice")) == PAID
+    assert await answered(client, "carol", poll_id, [1], key=key_of("alice")) == OK
     await answered(client, "bob", poll_id, [1])
     assert (await answered(client, "bob", poll_id, [0], key=key_of("alice")))[0] == 409
     assert sorted(ballot["picks"] for ballot in await bundle(db_session, poll_id)) == [[0], [1], [1]]
@@ -101,7 +105,7 @@ async def test_a_named_answer_is_kept_with_its_author(client, db_session, member
 
 
 async def test_a_removed_answer_can_be_given_again_without_being_paid_again(client, db_session, members):
-    poll_id = await add_poll(db_session, anonymous=False)
+    poll_id = await add_poll(db_session, **NAMED)
     db_session.add(PollAnswer(poll_id=poll_id, user_id=members["alice"]))
     await db_session.commit()
     assert await answered(client, "alice", poll_id, [0], key=None) == OK
@@ -112,16 +116,21 @@ async def test_a_removed_answer_can_be_given_again_without_being_paid_again(clie
     ("moderators", {"moderator"}), ("admins", {"admin"}),
 ])
 async def test_only_those_a_poll_asks_can_answer_it(client, db_session, audience, answering):
-    poll_id = await add_poll(db_session, audience=audience)
+    poll_id = await add_poll(db_session, audience=audience, **NAMED)
     assert (await client.post(f"{POLLS}/{poll_id}/answer", json={"revision": 1, "picks": [0]})).status_code == 401
     given = {}
     for role in ("viewer", "moderator", "admin"):
         await make_portal_user(db_session, username=role, role=role)
-        given[role] = await answered(client, role, poll_id, [0])
+        given[role] = await answered(client, role, poll_id, [0], key=None)
     paid = PAID if audience == "everyone" else OK
     assert given == {role: paid if role in answering else (404, {"detail": "poll_not_found"}) for role in given}
-    mine = await signed_in(client, "viewer").post(f"{POLLS}/{poll_id}/mine", json={"key": "a" * 32})
-    assert mine.status_code == (200 if "viewer" in answering else 404)
+
+
+@pytest.mark.parametrize(("audience", "status"), [("everyone", 200), ("staff", 404)])
+async def test_only_those_a_poll_asks_read_their_answer_again(client, db_session, members, audience, status):
+    poll_id = await add_poll(db_session, audience=audience)
+    mine = await signed_in(client, "alice").post(f"{POLLS}/{poll_id}/mine", json={"key": "a" * 32})
+    assert mine.status_code == status
 
 
 @pytest.mark.parametrize(("sent", "kept"), [
@@ -136,7 +145,7 @@ async def test_only_those_a_poll_asks_can_answer_it(client, db_session, audience
 ])
 async def test_a_text_is_kept_as_plain_text(client, db_session, members, sent, kept):
     poll_id = await add_poll(db_session, options=[], free_text=True)
-    assert await answered(client, "alice", poll_id, [0], text=sent) == PAID
+    assert await answered(client, "alice", poll_id, [0], text=sent) == OK
     assert await bundle(db_session, poll_id) == [{"picks": [0], "text": kept}]
 
 

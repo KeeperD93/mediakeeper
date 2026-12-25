@@ -47,6 +47,16 @@ def is_open(poll: Poll, now: datetime | None = None) -> bool:
     return end_of(poll) > (now or datetime.now(UTC))
 
 
+def pays_xp(poll: Poll) -> bool:
+    return poll.audience == AUDIENCE_EVERYONE
+
+
+def pays_at_once(poll: Poll) -> bool:
+    """Only when everybody can read the names. The XP of a member is on show: moving with the numbers
+    of the poll, it would name whoever just answered. The others are paid together once it is over."""
+    return pays_xp(poll) and poll.names_visible
+
+
 def place_to_write(poll: Poll) -> int | None:
     """Where the answer to write stands among the others: right after the last one to choose."""
     return len(poll.options) if poll.free_text else None

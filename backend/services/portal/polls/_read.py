@@ -16,15 +16,25 @@ from constants.polls import (
     POLL_NOT_FOUND,
     RESULT_DAYS,
 )
+from constants.xp_actions import POLL_ANSWERED_XP_ACTION
 from core.any_alphabet import folded
 from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
 from services.instance_time import get_instance_zone
 from services.portal._display_name import public_display_name
 from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.xp import XP_TABLE, account_earns
 
 from ._ballots import nameless_answers
-from ._rules import PollRefused, audiences_of, end_of, is_open, place_to_write
+from ._rules import (
+    PollRefused,
+    audiences_of,
+    end_of,
+    is_open,
+    pays_at_once,
+    pays_xp,
+    place_to_write,
+)
 
 
 def _result_on_show(now: datetime):
@@ -83,6 +93,15 @@ def described(poll: Poll, answers: list[dict], *, now: datetime, zone: tzinfo, m
     }
 
 
+def _reward(poll: Poll, answered: bool) -> dict | None:
+    """What an open poll still brings a member who earns XP, before any running bonus, and whether it
+    comes at the end only."""
+    at_once = pays_at_once(poll)
+    if not pays_xp(poll) or (at_once and answered):
+        return None
+    return {"xp": XP_TABLE[POLL_ANSWERED_XP_ACTION], "at_end": not at_once}
+
+
 async def list_polls(db: AsyncSession, user_id: int, role: str) -> list[dict]:
     """The polls of a member: those left to answer, those answered, then the latest results."""
     now = datetime.now(UTC)
@@ -95,6 +114,7 @@ async def list_polls(db: AsyncSession, user_id: int, role: str) -> list[dict]:
     if not polls:
         return []
     answers, zone = await answers_of(db, polls), await get_instance_zone(db)
+    earns = await account_earns(db, user_id)
     own = dict((await db.execute(
         select(PollAnswer.poll_id, PollAnswer.value)
         .where(PollAnswer.user_id == user_id, PollAnswer.poll_id.in_([poll.id for poll in polls]))
@@ -106,6 +126,7 @@ async def list_polls(db: AsyncSession, user_id: int, role: str) -> list[dict]:
         # task that forgets came by. ``answer``: empty for these, and once an administrator removed it.
         item["answered"] = poll.id in own and (item["open"] or not poll.anonymous)
         item["answer"] = own.get(poll.id)
+        item["reward"] = _reward(poll, item["answered"]) if earns and item["open"] else None
         items.append(item)
     return sorted(items, key=lambda item: (not item["open"], item["open"] and item["answered"]))
 

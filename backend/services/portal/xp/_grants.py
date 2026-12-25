@@ -4,7 +4,7 @@ Direct XP grants: who may earn, the ledger and the daily caps.
 Direct grants:
   - daily_login:          10 XP  (first visit of a day)
   - request_created:       5 XP  (max 5/day)
-  - poll_answered:       100 XP  (first answer to a poll that asks everyone)
+  - poll_answered:       100 XP  (first answer to a poll that asks everyone; at its end when it hides the names)
   - achievement_unlocked: 20-100 (one-time per achievement, amount = ach.xp_reward)
 
 Watch XP (``watch_movie``, ``watch_episode``) follows the title's runtime and
@@ -247,11 +247,11 @@ async def grant_daily_login_xp(
 
 
 async def grant_poll_xp(db: AsyncSession, profile: UserProfile) -> int:
-    """The XP of a first answer, for a ``profile`` the caller holds. Returns 0, without a commit, when
-    the account may not earn.
+    """The XP of an answer, for a ``profile`` the caller holds. Returns 0, without a commit, when the
+    account may not earn.
 
-    The poll may be anonymous, and its numbers move under everybody's eyes: when somebody answered
-    would tell what. The row keeps the day only, a reference that names no poll, and nothing is logged.
+    The poll may be anonymous: nothing here says that they answered this one. The row keeps the day
+    only, a reference that names no poll, and nothing is logged.
     """
     if not await account_earns(db, profile.user_id):
         return 0

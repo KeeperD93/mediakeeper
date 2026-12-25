@@ -3,15 +3,18 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from models.portal.poll import Poll
+from services.portal.polls import settle_polls
 from services.portal.polls._ballots import nameless_answers
 from tests._portal_profile_helpers import PORTAL_COOKIE, portal_token
 
 POLLS = "/api/portal/polls"
+# Everybody reads the names: the only kind that pays at once.
+NAMED = {"anonymous": False, "names_visible": True}
 
 
 def poll_body(**changes) -> dict:
@@ -40,6 +43,14 @@ async def stored_poll(db: AsyncSession, poll_id: int) -> Poll | None:
     return await db.scalar(
         select(Poll).where(Poll.id == poll_id).options(undefer(Poll.ballots)).execution_options(populate_existing=True)
     )
+
+
+async def ended(db: AsyncSession, *poll_ids: int) -> int:
+    """These polls reach their end, and the task that comes by next pays what they owe. Returns how
+    many members it paid."""
+    await db.execute(update(Poll).where(Poll.id.in_(poll_ids)).values(ends_at=datetime.now(UTC) - timedelta(seconds=1)))
+    await db.commit()
+    return await settle_polls(db)
 
 
 def signed_in(client, name: str):

@@ -1,6 +1,7 @@
 """What an anonymous answer leaves behind: nothing that says who answered what, or when.
 
-Two worlds that only differ by who voted for what must leave the same database and the same log.
+Two worlds that only differ by who voted for what must leave the same database and the same log, while
+the poll is open and once it is over. The dates are looked at apart (``test_poll_moments``).
 """
 import logging
 import re
@@ -15,7 +16,14 @@ from models.portal.poll import Poll
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.xp import grant_xp, xp_for_level
-from tests._polls_helpers import POLLS, add_poll, answered, key_of, signed_in
+from tests._polls_helpers import (
+    POLLS,
+    add_poll,
+    answered,
+    ended,
+    key_of,
+    signed_in,
+)
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import POSTGRES
 
@@ -25,6 +33,8 @@ READERS = {"carol": "viewer", "momo": "moderator", "ada": "admin"}
 # What the drawn keys make, and the numbers the database gives in turn.
 _DRAWN = re.compile(r"\b[0-9a-f]{32}(?:[0-9a-f]{32})?\b")
 _NUMBERS = {"id", "poll_id"}
+# When the poll ends: the administrator chooses it, no answer moves it.
+_END = re.compile(r'"ends_(?:at|local)":"[^"]+",')
 
 
 async def _everything_stored(db_session) -> dict[str, list[str]]:
@@ -65,10 +75,11 @@ async def _everything_told(client, poll_id: int) -> str:
         told += [(await client.get(POLLS)).text, (await client.get(f"{POLLS}/admin")).text]
         for pick in range(4):
             told.append((await client.get(f"{POLLS}/{poll_id}/answers", params={"pick": pick})).text)
-    return "\n".join(told).replace(f'"id":{poll_id},', "")
+    return _END.sub("", "\n".join(told)).replace(f'"id":{poll_id},', "")
 
 
-async def _world(client, db_session, settings: dict, votes: dict[str, dict]) -> tuple[dict, str]:
+async def _world(client, db_session, settings: dict, votes: dict[str, dict]) -> list[tuple[dict, str]]:
+    """What is stored and what is told once everybody answered, then once the poll is over and paid."""
     for model in (Poll, XpLedger, MKNotification):
         await db_session.execute(delete(model))
     # A hundred more reach the next level, which the bell tells.
@@ -76,9 +87,11 @@ async def _world(client, db_session, settings: dict, votes: dict[str, dict]) -> 
     await db_session.commit()
     poll_id = await add_poll(db_session, ends_at=datetime(2100, 1, 1, tzinfo=UTC), **settings)
     for name, vote in votes.items():
-        assert (await answered(client, name, poll_id, **vote))[1] == {"ok": True, "xp": 100}
+        assert (await answered(client, name, poll_id, **vote))[1] == {"ok": True, "xp": 0}
         await signed_in(client, name).post(f"{POLLS}/{poll_id}/mine", json={"key": key_of(name)})
-    return await _everything_stored(db_session), await _everything_told(client, poll_id)
+    still_open = await _everything_stored(db_session), await _everything_told(client, poll_id)
+    assert await ended(db_session, poll_id) == len(votes)
+    return [still_open, (await _everything_stored(db_session), await _everything_told(client, poll_id))]
 
 
 @pytest.mark.parametrize(("settings", "one", "other", "witness"), [
@@ -94,13 +107,16 @@ async def test_two_opposite_votes_leave_the_same_database_the_same_replies_and_n
     for name, role in READERS.items():
         await make_portal_user(db_session, username=name, role=role)
     caplog.clear()
-    stored, told = await _world(client, db_session, settings, {"alice": one, "bob": other})
-    assert (stored, told) == await _world(client, db_session, settings, {"bob": one, "alice": other})
+    here = await _world(client, db_session, settings, {"alice": one, "bob": other})
+    assert here == await _world(client, db_session, settings, {"bob": one, "alice": other})
 
     # The witnesses: the answers are in what is compared, and so is everything they wrote.
-    assert {"polls", "poll_answers", "xp_ledger", "mk_notifications"} <= stored.keys()
-    assert witness.replace(" ", "") in told.replace(" ", "")
-    assert [word for word in ("alice", "bob", "user_id", "tag", "proof", key_of("alice")) if word in told.lower()] == []
+    [(stored, _), (stored_at_the_end, _)] = here
+    assert "poll_answers" in stored and stored.keys().isdisjoint({"xp_ledger", "mk_notifications"})
+    assert {"xp_ledger", "mk_notifications"} <= stored_at_the_end.keys() and "poll_answers" not in stored_at_the_end
+    for _, told in here:
+        assert witness.replace(" ", "") in told.replace(" ", "")
+        assert [word for word in ("alice", "bob", "user_id", "tag", "proof", key_of("alice")) if word in told.lower()] == []
     assert logged() == []
 
 

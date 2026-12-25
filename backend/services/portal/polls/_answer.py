@@ -9,7 +9,6 @@ from sqlalchemy.orm import undefer
 
 from constants.polls import (
     ANSWER_MAX_CHARS,
-    AUDIENCE_EVERYONE,
     POLL_ANSWERED_ELSEWHERE,
     POLL_CHANGED,
     POLL_INVALID_CHOICE,
@@ -23,7 +22,15 @@ from models.portal.poll import Poll, PollAnswer
 from services.portal.xp import grant_poll_xp, locked_profile
 
 from ._ballots import ballot_of, proof_of, put_ballot, rewrite_ballots
-from ._rules import PollRefused, in_audience, is_open, locked_poll, place_to_write
+from ._rules import (
+    PollRefused,
+    in_audience,
+    is_open,
+    locked_poll,
+    pays_at_once,
+    pays_xp,
+    place_to_write,
+)
 from ._text import clean_text
 
 
@@ -46,7 +53,8 @@ def _checked_answer(poll: Poll, picks: list[int], raw_text: str | None) -> dict:
 async def answer_poll(
     db: AsyncSession, user_id: int, poll_id: int, *, revision: int, picks: list[int], text: str | None, key: str | None,
 ) -> int:
-    """Keep the answer of a member, the only one they have, and commit. Returns the XP it paid.
+    """Keep the answer of a member, the only one they have, and commit. Returns the XP it paid, none
+    when it waits for the end of the poll.
 
     The device sends what is wanted now, never what it was before: an answer sent twice, or changed
     after a lost reply, settles by itself. Members lock their profile first, like every XP writer and
@@ -67,7 +75,7 @@ async def answer_poll(
     row = await db.scalar(select(PollAnswer).where(PollAnswer.poll_id == poll_id, PollAnswer.user_id == user_id))
     first = row is None
     if first:
-        row = PollAnswer(poll_id=poll_id, user_id=user_id)
+        row = PollAnswer(poll_id=poll_id, user_id=user_id, xp_due=pays_xp(poll) and not pays_at_once(poll))
         db.add(row)
     if key is not None:
         proof = proof_of(key, poll_id, user_id)
@@ -79,7 +87,7 @@ async def answer_poll(
     else:
         row.value = answer
 
-    xp = await grant_poll_xp(db, profile) if first and poll.audience == AUDIENCE_EVERYONE else 0
+    xp = await grant_poll_xp(db, profile) if first and pays_at_once(poll) else 0
     await db.commit()
     return xp
 

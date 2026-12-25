@@ -245,14 +245,14 @@ ROWS: dict[str, list[dict]] = {
         },
         {
             "id": 102, "author_id": None, "question": "Votre film préféré ?", "options": [], "free_text": True,
-            "multiple": False, "anonymous": True, "results_visible": True, "names_visible": False, "audience": "staff",
+            "multiple": False, "anonymous": True, "results_visible": True, "names_visible": False, "audience": "everyone",
             "revision": 1, "ballots": [{"tag": "0" * 32, "picks": [0], "text": "Un western 🎬"}], "result_days": None,
             "ends_at": NOW + timedelta(days=20), "created_at": ago(10),
         },
     ],
     "poll_answers": [
-        {"id": 101, "poll_id": 101, "user_id": 105, "value": {"picks": [0, 2], "text": "Un muet"}},
-        {"id": 102, "poll_id": 102, "user_id": 103, "proof": "0" * 64},
+        {"id": 101, "poll_id": 101, "user_id": 105, "value": {"picks": [0, 2], "text": "Un muet"}, "xp_due": False},
+        {"id": 102, "poll_id": 102, "user_id": 103, "proof": "0" * 64, "xp_due": True},
     ],
     "featured_heroes": [{"tmdb_id": 11, "media_type": "movie", "title": "Test Movie", "added_by": 101, "created_at": ago(12)}],
     "mk_events": [

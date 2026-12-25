@@ -75,3 +75,5 @@ class PollAnswer(Base):
     # it recognises the device that answered, and says nothing of the answer.
     value   = Column(JSON(none_as_null=True), nullable=True)
     proof   = Column(String(64), nullable=True)
+    # Their XP waits for the end of the poll (``services.portal.polls._settle``).
+    xp_due  = Column(Boolean, nullable=False, default=False)
