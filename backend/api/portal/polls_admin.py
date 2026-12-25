@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal._poll_refusals import nothing_of_it_logged, told_to_the_client
 from api.portal.deps import require_admin
-from constants.adult_marks import MAX_DB_INT
+from constants.db_limits import MAX_DB_INT
 from constants.polls import (
     ANSWER_MAX_CHARS,
     DESCRIPTION_MAX_CHARS,

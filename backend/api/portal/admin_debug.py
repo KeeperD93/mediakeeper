@@ -18,11 +18,6 @@ from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import admin_debug
-from services.portal.achievement_defs import ACHIEVEMENT_DEFS
-from services.portal.achievements_required import (
-    load_required_trophies,
-    master_thresholds,
-)
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_RECHECK_ALL,
@@ -86,37 +81,6 @@ async def debug_list_users(
                 "account_active": bool(r[6]),
             }
             for r in rows
-        ]
-    }
-
-
-@router.get("/achievements")
-async def debug_list_achievements(
-    _: tuple[User, UserProfile] = Depends(require_admin),
-    db: AsyncSession = Depends(get_db),
-):
-    """Flat catalogue of every achievement so the picker can list them
-    grouped by category. Reads the in-memory defs (not the DB) so this
-    works even before ``check_all_achievements`` has stamped progress.
-
-    Meta thresholds are computed from the current category contents (the
-    same rule ``seed_achievements`` applies to the DB row) so the picker
-    shows the real unlock count rather than the META_DEFS placeholder.
-    """
-    thresholds = master_thresholds(await load_required_trophies(db))
-    return {
-        "items": [
-            {
-                "id": d["id"],
-                "name_key": d["name_key"],
-                "description_key": d.get("description_key"),
-                "category": d.get("category", "misc"),
-                "tier": d.get("tier", 1),
-                "secret": bool(d.get("secret")),
-                "threshold": thresholds.get(d["id"], d.get("threshold", 1)),
-                "xp_reward": d.get("xp_reward", 0),
-            }
-            for d in ACHIEVEMENT_DEFS
         ]
     }
 

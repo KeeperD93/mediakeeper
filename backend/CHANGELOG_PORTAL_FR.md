@@ -69,7 +69,8 @@ utilisateurs.
 - Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
 - Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
 - Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
-- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
+- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours ; dernier palier à 100 jours, au lieu de 50.
+- Trophée « Bavard » — un message supprimé ne compte plus.
 - Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
 - Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
@@ -147,6 +148,8 @@ utilisateurs.
 - Demandes — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Événements — le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
+- Listes et événements publics — ceux d'un compte fermé ne se voient plus, sauf par qui y participe.
+- Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
 - Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
@@ -160,6 +163,8 @@ utilisateurs.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
 - Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
+- Mon profil et « Dernières lectures » — deux titres du même nom ont chacun leur carte, un titre à peine ouvert n'en a plus.
+- Mon profil — séries : la bonne affiche, la bonne page, et « Le plus revu » compte aussi les séries.
 - Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.

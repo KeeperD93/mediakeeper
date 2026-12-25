@@ -29,7 +29,10 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_badges import get_leaderboard, pin_badge, unpin_badge
-from services.portal.achievements_profile import get_achievements_for_profile
+from services.portal.achievements_profile import (
+    get_achievements_for_profile,
+    get_achievements_of_another,
+)
 from services.portal.achievements_required import (
     load_required_trophies,
     master_thresholds,
@@ -59,6 +62,7 @@ __all__ = [
     "MAX_PINNED_BADGES",
     "check_all_achievements",
     "get_achievements_for_profile",
+    "get_achievements_of_another",
     "get_leaderboard",
     "pin_badge",
     "safe_check_all_achievements",

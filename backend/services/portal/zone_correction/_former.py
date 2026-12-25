@@ -17,7 +17,7 @@ _NEW_YEAR_DAYS = ((12, 31), (1, 1))
 # How long a play nobody saw the end of was lent.
 _NEVER_CLOSED = timedelta(hours=4)
 # The tiers that asked for another number than today.
-THRESHOLDS = {"weekend_warrior_2": 25, "weekend_warrior_3": 50, "secret_dedication": 365}
+THRESHOLDS = {"weekend_warrior_2": 25, "weekend_warrior_3": 50, "secret_dedication": 365, "marathoner_5": 50}
 # Two genres counted on an episode too.
 _SUMMER = "secret_summer"
 _ANY_VIDEO = frozenset({"secret_friday13", _SUMMER})

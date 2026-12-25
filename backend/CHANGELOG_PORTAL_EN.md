@@ -67,7 +67,8 @@ This section intentionally has no date so it is not shown to users.
 - "Polyglot" trophy — only subtitles shown since this update; your tiers stay.
 - "Globe-Trotter" trophy — an earlier play counts when the title, still there, is a single file in a single language.
 - "Explorer" trophy — only movie and series libraries, renamed or not.
-- "Marathoner" trophy — an evening past midnight counts on both days.
+- "Marathoner" trophy — an evening past midnight counts on both days; last tier at 100 days instead of 50.
+- "Chatty" trophy — a deleted message no longer counts.
 - "Completionist" trophy — every season of a series, watched to the end, two weeks after its last episode.
 - "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
 - "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
@@ -145,6 +146,8 @@ This section intentionally has no date so it is not shown to users.
 - Requests — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Events — the display name replaces the sign-in name (guests, host, notifications).
 - Events — replying to an invitation from a deleted host no longer fails.
+- Public lists and events — those of a closed account no longer show, except to who takes part.
+- Texts — "<3" no longer makes the rest of a message disappear.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
 - Usernames — "taken" spots accents, capitals, look-alikes and rare letters; an existing duplicate or refused username is chosen again.
@@ -158,6 +161,8 @@ This section intentionally has no date so it is not shown to users.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
 - My profile — "Continue watching": titles that are in Emby no longer go missing.
+- My profile and "Recent watches" — two titles of one name each have their card, one barely opened has none.
+- My profile — series: the right poster, the right page, and "Most rewatched" counts series too.
 - Portal home — the page no longer drops all at once when the banner appears.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.

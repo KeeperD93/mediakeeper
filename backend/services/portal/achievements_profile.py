@@ -1,5 +1,5 @@
 """Build the achievement payload for the profile page trophy section."""
-from sqlalchemy import distinct, func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.achievements import (
@@ -8,9 +8,7 @@ from constants.achievements import (
     TROPHY_STATUS_SECRET,
     TROPHY_STATUS_UNLOCKED,
 )
-from models.portal.achievement import Achievement, UserAchievement
-from models.portal.profile import UserProfile
-from models.user import User
+from models.portal.achievement import Achievement
 from services.portal.achievement_defs import (
     META_TARGET_CATEGORY,
     SECONDARY_CATEGORIES,
@@ -19,6 +17,7 @@ from services.portal.achievement_defs import (
     TITLE_REWARDS,
 )
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
+from services.portal.achievements_rarity import load_rarity, rarity_name
 from services.portal.achievements_required import (
     load_required_trophies,
     master_thresholds,
@@ -26,7 +25,10 @@ from services.portal.achievements_required import (
 )
 from services.portal.achievements_seasonal import _compute_seasonal_years
 from services.portal.achievements_utils import _load_user_achievement_map
-from services.portal.xp import EARNING_ACCOUNT
+
+# Until whoever reads has unlocked it, a secret hides how it is earned (description, theme, seasonal
+# years) and how close they are.
+_UNTOLD = {"description_key": None, "progress": None, "threshold": None, "secret_theme": None, "seasonal_years": []}
 
 
 async def get_achievements_for_profile(
@@ -62,30 +64,7 @@ async def get_achievements_for_profile(
     required = await load_required_trophies(db, user_id)
     thresholds = master_thresholds(required)
 
-    # Rarity: share of the accounts that may earn which unlocked each
-    # achievement. Both sides follow the same rule, so the share never tops
-    # 100 %; deactivated, local and unlinked accounts keep their trophies but
-    # count on neither side.
-    total_users = (await db.execute(
-        select(func.count(User.id))
-        .select_from(User)
-        .join(UserProfile, UserProfile.user_id == User.id)
-        .where(EARNING_ACCOUNT)
-    )).scalar() or 1
-
-    rarity_result = await db.execute(
-        select(
-            UserAchievement.achievement_id,
-            func.count(distinct(UserAchievement.user_id)).label("cnt"),
-        )
-        .select_from(UserAchievement)
-        .join(User, User.id == UserAchievement.user_id)
-        .join(UserProfile, UserProfile.user_id == User.id)
-        .where(UserAchievement.unlocked == True, EARNING_ACCOUNT)  # noqa: E712
-        .group_by(UserAchievement.achievement_id)
-    )
-    rarity_map = {r.achievement_id: r.cnt for r in rarity_result.all()}
-
+    rarity = await load_rarity(db)
     seasonal_years = await _compute_seasonal_years(db, user_id)
 
     # Family → title map: "time_de_vol_6" → strip trailing "_N" → "time_de_vol".
@@ -110,8 +89,6 @@ async def get_achievements_for_profile(
         if is_unlocked and ach.id in required:
             unlocked_count += 1
 
-        pct = round(100 * (rarity_map.get(ach.id, 0) / total_users))
-        rarity = _rarity_label(ach.tier)
         status = _status(is_unlocked, ach.secret, progress)
 
         item = {
@@ -128,8 +105,8 @@ async def get_achievements_for_profile(
             "progress": progress,
             "status": status,
             "unlocked_at": ua.unlocked_at.isoformat() if ua and ua.unlocked_at else None,
-            "rarity_pct": pct,
-            "rarity": rarity,
+            "rarity_pct": rarity.percent(ach.id),
+            "rarity": rarity_name(ach.tier),
             "secret": ach.secret,
             "stars": ach.tier,
             "next_tier_id": ach.next_tier_id,
@@ -143,12 +120,7 @@ async def get_achievements_for_profile(
             "seasonal_years": seasonal_years.get(ach.id, []),
         }
         if ach.secret and not is_unlocked:
-            # Until unlocked, a secret hides how it is earned (description,
-            # theme, seasonal years) and how close the user is.
-            item.update(
-                description_key=None, progress=None, threshold=None,
-                secret_theme=None, seasonal_years=[],
-            )
+            item.update(_UNTOLD)
         items.append(item)
 
         if not ach.secret and 0 < progress < threshold:
@@ -167,6 +139,18 @@ async def get_achievements_for_profile(
     }
 
 
+async def get_achievements_of_another(db: AsyncSession, user_id: int, *, reader_id: int) -> dict:
+    """The trophies ``user_id`` has unlocked, as ``reader_id`` may read them: what earned them a secret stays
+    one for whoever has not."""
+    data = await get_achievements_for_profile(db, user_id)
+    known = {ach_id for ach_id, held in (await _load_user_achievement_map(db, reader_id)).items() if held.unlocked}
+    data["items"] = [
+        item | _UNTOLD if item["secret"] and item["id"] not in known else item
+        for item in data["items"] if item["status"] == TROPHY_STATUS_UNLOCKED
+    ]
+    return data
+
+
 def _status(is_unlocked: bool, secret: bool, progress: int) -> str:
     """Display status; an unearned secret stays secret whatever its progress."""
     if is_unlocked:
@@ -174,18 +158,3 @@ def _status(is_unlocked: bool, secret: bool, progress: int) -> str:
     if secret:
         return TROPHY_STATUS_SECRET
     return TROPHY_STATUS_PROGRESS if progress > 0 else TROPHY_STATUS_LOCKED
-
-
-def _rarity_label(tier: int) -> str:
-    """Tier-based rarity color (tier 1..6 → common..mythic).
-    Decoupled from the statistical % so colors stay meaningful even
-    on a small user base — relying on player count to derive rarity
-    means tiny instances only ever see common/gray badges."""
-    return {
-        1: "common",
-        2: "uncommon",
-        3: "rare",
-        4: "epic",
-        5: "legendary",
-        6: "mythic",
-    }.get(tier, "common")

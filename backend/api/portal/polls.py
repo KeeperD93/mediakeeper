@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal._poll_refusals import nothing_of_it_logged, told_to_the_client
 from api.portal.deps import get_current_profile, get_request_lang
-from constants.adult_marks import MAX_DB_INT
+from constants.db_limits import MAX_DB_INT
 from constants.polls import ANSWER_MAX_CHARS, MAX_OPTIONS
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
