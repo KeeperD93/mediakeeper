@@ -2858,6 +2858,7 @@
           "emby_access_closed": "Déconnecté : accès Emby fermé",
           "password_reset": "Mot de passe réinitialisé",
           "notes_updated": "Notes admin mises à jour",
+          "plays_erased": "Lectures supprimées",
           "tags_updated": "Tags mis à jour",
           "notification_sent": "Notification envoyée",
           "rgpd_export": "Export RGPD",

@@ -77,4 +77,4 @@ async def purge_jellystats(
     _: User = Depends(get_current_user),
 ):
     """Remove only the data imported from Jellystats."""
-    return await purge_jellystats_import(db)
+    return await purge_jellystats_import(db, admin_user_id=_.id)

@@ -31,6 +31,7 @@ from services.portal.admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
     ACTION_USER_IMPORTED,
     ACTION_USER_NOTIFICATION_SENT,
+    ACTION_USER_PLAYS_ERASED,
     ACTION_USER_TAGS_UPDATED,
     SOURCE_LOCAL,
 )
@@ -46,6 +47,7 @@ _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
     ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
     ACTION_USER_IMPORTED: frozenset({"emby_user_id", "username"}),
     ACTION_USER_NOTIFICATION_SENT: frozenset({"title"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"plays"}),
     ACTION_USER_TAGS_UPDATED: frozenset({"tags"}),
 }
 
