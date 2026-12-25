@@ -21,7 +21,7 @@ from tests._unlock_window_helpers import due, owe
 
 NAMES = {trophy["id"]: trophy["name_key"] for trophy in ACHIEVEMENT_DEFS}
 # Won in this order, which is neither that of their names nor its reverse.
-WON = ["movie_buff_2", "requester_1", "movie_buff_3", "movie_buff_1"]
+WON = ["movie_buff_2", "movie_buff_1", "requester_1", "movie_buff_3"]
 
 
 @pytest.fixture
@@ -45,6 +45,9 @@ async def _somebody_waits(engine) -> None:
 
 async def _during_the_announcement(db, user_id: int, monkeypatch, reach):
     """The check has told of its first trophy when ``reach`` comes for them all."""
+    # Numbered against the order they lie in: only an explicit order takes them the same way.
+    await db.execute(UserAchievement.__table__.update().values(id=-UserAchievement.id))
+    await db.commit()
     begun = asyncio.Event()
     create = notifs.create
 

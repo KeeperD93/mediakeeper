@@ -7,14 +7,20 @@ won, the window waits for its winner to look at the portal. The bell sets it as 
 One choice of the member rules both: turned off, nothing shows, not even what waited, and
 turned back on, it brings nothing back.
 """
+from datetime import timedelta
+
 from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED
+from core.datetimes import to_utc
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.xp_ledger import XpLedger
 from services.portal.notification_prefs import readers_of
 from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference
+
+# A win and its XP are written together, the XP dated from the start of the check.
+_SAME_WIN = timedelta(hours=1)
 
 
 def _due(user_id: int) -> tuple:
@@ -46,22 +52,23 @@ async def count_due(db: AsyncSession, user_id: int) -> int:
 async def list_due(db: AsyncSession, user_id: int) -> list[dict]:
     """What the window has to show, the rarest first: past a few, it only counts the rest.
 
-    ``xp`` is what each trophy paid, not what the catalogue says: more during a bonus, nothing
-    for one an administrator gave."""
+    ``xp`` is what each trophy just paid, not what the catalogue says: more during a bonus,
+    nothing for one an administrator gave, nor for one taken back then won again."""
     if not await _is_on(db, user_id):
         return []
-    trophies = (await db.scalars(
-        select(Achievement)
+    won = (await db.execute(
+        select(Achievement, UserAchievement.unlocked_at)
         .join(UserAchievement, UserAchievement.achievement_id == Achievement.id)
         .where(*_due(user_id))
         .order_by(Achievement.tier.desc(), UserAchievement.unlocked_at, Achievement.id)
     )).all()
-    paid = await db.execute(select(XpLedger.reference, XpLedger.xp).where(
+    since = {achievement_xp_reference(trophy.id): to_utc(at) - _SAME_WIN for trophy, at in won if at}
+    paid = await db.execute(select(XpLedger.reference, XpLedger.xp, XpLedger.created_at).where(
         XpLedger.user_id == user_id,
         XpLedger.action == ACHIEVEMENT_XP_ACTION,
-        XpLedger.reference.in_([achievement_xp_reference(trophy.id) for trophy in trophies]),
+        XpLedger.reference.in_(list(since)),
     ))
-    xp_of = {reference: xp for reference, xp in paid}
+    xp_of = {reference: xp for reference, xp, at in paid if to_utc(at) >= since[reference]}
     return [
         {
             "id": trophy.id,
@@ -69,7 +76,7 @@ async def list_due(db: AsyncSession, user_id: int) -> list[dict]:
             "icon": trophy.icon,
             "xp": xp_of.get(achievement_xp_reference(trophy.id), 0),
         }
-        for trophy in trophies
+        for trophy, _ in won
     ]
 
 

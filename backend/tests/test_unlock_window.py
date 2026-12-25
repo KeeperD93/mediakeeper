@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.portal.achievement import UserAchievement
 from models.portal.request import MediaRequest
 from models.portal.xp_boost import XpBoostEvent
+from models.portal.xp_ledger import XpLedger
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import check_all_achievements, seed_achievements
+from services.portal.admin_debug import admin_lock_achievement
 from services.portal.unlock_window import mark_shown
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 from tests._postgres_database import needs_postgres
@@ -57,11 +59,27 @@ async def test_the_window_tells_the_xp_the_trophy_really_paid(client, db_session
     ])
     await db_session.commit()
 
-    for who in (bob.id, alice):
+    for who in (alice, bob.id):
         await check_all_achievements(db_session, who)
+    # Same trophy, another amount: the window reads the member's own.
+    await db_session.execute(update(XpLedger).where(XpLedger.user_id == bob.id).values(xp=1))
+    await db_session.commit()
 
     paid = bonus * DEFS["requester_1"]["xp_reward"]
     assert [(trophy["id"], trophy["xp"]) for trophy in await waiting(client)] == [("requester_1", paid)]
+
+
+async def test_a_trophy_taken_back_then_won_again_tells_no_xp(client, db_session, alice):
+    db_session.add(MediaRequest(user_id=alice, tmdb_id=12345, media_type="movie", title="Test Movie"))
+    await check_all_achievements(db_session, alice)
+    await db_session.execute(update(XpLedger).values(created_at=datetime.now(UTC) - timedelta(days=2)))
+    await admin_lock_achievement(db_session, alice, "requester_1")
+    db_session.expire_all()
+
+    await check_all_achievements(db_session, alice)
+
+    # The ledger pays a trophy once: this second win gave nothing.
+    assert [(trophy["id"], trophy["xp"]) for trophy in await waiting(client)] == [("requester_1", 0)]
 
 
 async def test_a_secret_won_gives_its_name_to_its_winner(client, db_session, alice):
