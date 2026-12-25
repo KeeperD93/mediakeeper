@@ -7,7 +7,7 @@
       <button type="button" class="flw-retry" @click="load">{{ $t('common.retry') }}</button>
     </div>
 
-    <p v-else-if="!items.length" class="flw-note">{{ $t(`${scope}.empty`) }}</p>
+    <p v-else-if="!items.length && !nextCursor" class="flw-note">{{ $t(`${scope}.empty`) }}</p>
 
     <ul v-else class="flw-list">
       <li v-for="item in items" :key="item.tmdb_id" class="flw-item">
@@ -32,6 +32,8 @@
         </button>
       </li>
     </ul>
+
+    <PortalLoadMore :show="!!nextCursor" :loading="loadingMore" @load="loadMore" />
   </div>
 </template>
 
@@ -40,6 +42,7 @@ import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Film, Tv, X } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
+import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { useFollowedTitles } from '@/composables/portal/useFollows'
 import { isTv } from '@/constants/media'
 import { PORTAL_TAB } from '@/constants/portal'
@@ -53,7 +56,8 @@ const props = defineProps({
 defineEmits(['open'])
 
 const { t } = useI18n()
-const { items, loading, failed, load, remove } = useFollowedTitles(props.mediaType)
+const { items, loading, failed, nextCursor, loadingMore, load, loadMore, remove } =
+  useFollowedTitles(props.mediaType)
 const scope = `portal.follows.${props.mediaType}`
 
 const pageOf = item => ({

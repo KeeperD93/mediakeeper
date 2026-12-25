@@ -12,7 +12,8 @@ from models.portal.social import ReleaseReminder
 from services.portal.emby_index import is_available_on_emby
 from services.portal.release_day import instance_today
 
-from ._title import FollowRefused, is_followed, read_title, shown_to, snapshot
+from ._pages import page_of
+from ._title import FollowRefused, is_followed, read_title, snapshot
 
 FILMS = ReleaseReminder.media_type == TMDB_MEDIA_MOVIE
 
@@ -60,24 +61,23 @@ async def stop_reminding(db: AsyncSession, user_id: int, tmdb_id: int) -> None:
 
 
 async def list_reminders(
-    db: AsyncSession, user_id: int, *, locale: str, hide_adult: bool,
-) -> list[dict]:
-    """In the order they come out, those nobody knows the date of last."""
+    db: AsyncSession, user_id: int, cursor: str | None, *, locale: str, hide_adult: bool,
+) -> dict:
+    """A page, in the order they come out, those nobody knows the date of last."""
     today = await instance_today(db)
-    reminders = await db.scalars(
-        select(ReleaseReminder).where(ReleaseReminder.user_id == user_id, FILMS)
-        .order_by(ReleaseReminder.release_date.is_(None), ReleaseReminder.release_date, ReleaseReminder.id)
-    )
-    items = [_shown(reminder, today) for reminder in reminders]
-    return await shown_to(db, items, locale=locale, hide_adult=hide_adult)
+    reminders = await db.scalars(select(ReleaseReminder).where(ReleaseReminder.user_id == user_id, FILMS))
+    kept = [_shown(reminder, today) for reminder in reminders]
+    return await page_of(db, kept, cursor, locale=locale, hide_adult=hide_adult)
 
 
 def _shown(reminder: ReleaseReminder, today: date) -> dict:
     out = to_utc(reminder.release_date)
     day = out.date() if out else None
+    date_shown = day.isoformat() if day else None
     return {
         "tmdb_id": reminder.tmdb_id, "media_type": TMDB_MEDIA_MOVIE,
         "title": reminder.title or "", "poster_url": reminder.poster_url,
-        "release_date": day.isoformat() if day else None,
+        "release_date": date_shown,
         "is_out": bool(day and day <= today),
+        "place": [date_shown is None, date_shown or "", reminder.id],
     }

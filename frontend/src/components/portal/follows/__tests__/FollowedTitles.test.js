@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
+import { TOAST_TYPE } from '@/constants/toast'
 import en from '@/locales/en.json'
 import fr from '@/locales/fr.json'
 
@@ -31,8 +32,8 @@ const film = (tmdb_id, release_date, is_out = false) => ({
 
 let wrapper
 
-async function mountList(mediaType, items) {
-  if (items) h.apiGet.mockResolvedValue({ items })
+async function mountList(mediaType, items, next_cursor = null) {
+  if (items) h.apiGet.mockResolvedValue({ items, next_cursor })
   const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr, en } })
   wrapper = mount(FollowedTitles, {
     props: { mediaType },
@@ -102,6 +103,47 @@ describe('FollowedTitles', () => {
     await flushPromises()
 
     expect(titles()).toEqual(['Test Show', 'Other Show'])
+  })
+
+  it('adds the next page, a film put off since at its new place only', async () => {
+    await mountList('movie', [film(1, '2027-03-10'), film(2, '2027-03-11')], 'a+b')
+    h.apiGet.mockResolvedValue({
+      items: [film(3, '2027-04-01'), film(1, '2027-06-01')],
+      next_cursor: null,
+    })
+
+    await wrapper.find('.pmlm').trigger('click')
+    await flushPromises()
+
+    expect(h.apiGet).toHaveBeenLastCalledWith('/api/portal/follows/releases?cursor=a%2Bb')
+    expect(titles()).toEqual(['Test Movie 2', 'Test Movie 3', 'Test Movie 1'])
+    expect(wrapper.find('.pmlm').exists()).toBe(false)
+  })
+
+  it('keeps the page it has when the next one does not come, and offers it again', async () => {
+    await mountList('tv', SHOWS, 'next')
+    h.apiGet.mockRejectedValue(new Error('http_502'))
+
+    await wrapper.find('.pmlm').trigger('click')
+    await flushPromises()
+
+    expect(titles()).toEqual(['Test Show', 'Other Show'])
+    expect(h.showToast).toHaveBeenCalledExactlyOnceWith(
+      "Ces titres n'ont pas pu être chargés.",
+      TOAST_TYPE.ERR,
+    )
+    expect(wrapper.find('.pmlm').attributes('disabled')).toBeUndefined()
+  })
+
+  it('does not call a list empty while other pages are left', async () => {
+    await mountList('tv', SHOWS.slice(0, 1), 'next')
+
+    await wrapper.find('.flw-remove').trigger('click')
+    await flushPromises()
+
+    expect(titles()).toEqual([])
+    expect(wrapper.text()).not.toContain('Vous ne suivez aucune série')
+    expect(wrapper.find('.pmlm').exists()).toBe(true)
   })
 
   it('tells how to start when there is nothing', async () => {

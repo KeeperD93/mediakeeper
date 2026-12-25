@@ -7,7 +7,8 @@ from constants.tmdb_media import TMDB_MEDIA_TV
 from models.portal.follow import SeriesFollow
 
 from ._episodes import account_for
-from ._title import is_followed, read_title, shown_to, snapshot
+from ._pages import page_of
+from ._title import is_followed, read_title, snapshot
 
 
 async def follow_series(
@@ -36,17 +37,15 @@ async def unfollow_series(db: AsyncSession, user_id: int, tmdb_id: int) -> None:
 
 
 async def list_followed_series(
-    db: AsyncSession, user_id: int, *, locale: str, hide_adult: bool,
-) -> list[dict]:
-    """The last one followed first."""
-    follows = await db.scalars(
-        select(SeriesFollow).where(SeriesFollow.user_id == user_id).order_by(SeriesFollow.id.desc())
-    )
-    items = [
+    db: AsyncSession, user_id: int, cursor: str | None, *, locale: str, hide_adult: bool,
+) -> dict:
+    """A page, the last one followed first."""
+    follows = await db.scalars(select(SeriesFollow).where(SeriesFollow.user_id == user_id))
+    kept = [
         {
             "tmdb_id": follow.tmdb_id, "media_type": TMDB_MEDIA_TV,
-            "title": follow.title, "poster_url": follow.poster_url,
+            "title": follow.title, "poster_url": follow.poster_url, "place": [-follow.id],
         }
         for follow in follows
     ]
-    return await shown_to(db, items, locale=locale, hide_adult=hide_adult)
+    return await page_of(db, kept, cursor, locale=locale, hide_adult=hide_adult)

@@ -14,11 +14,8 @@ from models.base import storable
 from models.portal.follow import SeriesFollow
 from models.portal.social import ReleaseReminder
 from services.portal.admin_settings import HIDE_GENRELESS_SETTING, get_portal_flag
-from services.portal.adult_filter import drop_adult
-from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_details import get_full_details
 from services.portal.image_urls import safe_image_url
-from services.portal.media_title_localize import localize_titles
 
 
 class FollowRefused(CodedError):
@@ -71,12 +68,3 @@ def snapshot(details: dict) -> dict:
         "title": storable(details["title"], 500),
         "poster_url": safe_image_url(details.get("poster")),
     }
-
-
-async def shown_to(
-    db: AsyncSession, items: list[dict], *, locale: str, hide_adult: bool,
-) -> list[dict]:
-    """These titles in the language of the reader, without those an administrator marked as adult
-    since, when the reader hides them."""
-    visible = drop_adult(items, hide_adult, marked=await confirmed_marks(db), hide_genreless=False)
-    return await localize_titles(db, visible, locale)

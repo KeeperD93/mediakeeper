@@ -50,11 +50,11 @@ async def _keep(db: AsyncSession, user_id: int, kept: Awaitable[None], kind: str
 
 
 @router.get("/series")
-async def followed_series(up: Member, db: Db, locale: Locale):
+async def followed_series(up: Member, db: Db, locale: Locale, cursor: str | None = None):
     user, profile = up
-    return {"items": await follows.list_followed_series(
-        db, user.id, locale=locale, hide_adult=bool(profile.hide_adult),
-    )}
+    return await follows.list_followed_series(
+        db, user.id, cursor, locale=locale, hide_adult=bool(profile.hide_adult),
+    )
 
 
 @router.post("/series/{tmdb_id}")
@@ -74,11 +74,11 @@ async def unfollow_series(tmdb_id: TmdbId, up: Member, db: Db):
 
 
 @router.get("/releases")
-async def awaited_films(up: Member, db: Db, locale: Locale):
+async def awaited_films(up: Member, db: Db, locale: Locale, cursor: str | None = None):
     user, profile = up
-    return {"items": await follows.list_reminders(
-        db, user.id, locale=locale, hide_adult=bool(profile.hide_adult),
-    )}
+    return await follows.list_reminders(
+        db, user.id, cursor, locale=locale, hide_adult=bool(profile.hide_adult),
+    )
 
 
 @router.post("/releases/{tmdb_id}")

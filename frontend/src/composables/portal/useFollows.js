@@ -50,17 +50,24 @@ export function useFollows() {
 
 /** The titles of one kind the member keeps an eye on, for a screen that lists them. */
 export function useFollowedTitles(mediaType) {
+  const { t } = useI18n()
   const { apiGet } = useApi()
+  const { showToast } = useToast()
   const { setFollowed } = useFollows()
   const items = ref([])
   const loading = ref(true)
   const failed = ref(false)
+  // What asks for the next page, null once they are all there.
+  const nextCursor = ref(null)
+  const loadingMore = ref(false)
 
   async function load() {
     loading.value = true
     failed.value = false
     try {
-      items.value = (await apiGet(COLLECTION_URL[mediaType])).items
+      const page = await apiGet(COLLECTION_URL[mediaType])
+      items.value = page.items
+      nextCursor.value = page.next_cursor
     } catch (e) {
       console.error('[useFollowedTitles.load]', e)
       failed.value = true
@@ -69,10 +76,27 @@ export function useFollowedTitles(mediaType) {
     }
   }
 
+  async function loadMore() {
+    loadingMore.value = true
+    try {
+      const cursor = encodeURIComponent(nextCursor.value)
+      const page = await apiGet(`${COLLECTION_URL[mediaType]}?cursor=${cursor}`)
+      // A film put off since the page before comes again: it is shown at its new place only.
+      const again = new Set(page.items.map(item => item.tmdb_id))
+      items.value = [...items.value.filter(item => !again.has(item.tmdb_id)), ...page.items]
+      nextCursor.value = page.next_cursor
+    } catch (e) {
+      console.error('[useFollowedTitles.loadMore]', e)
+      showToast(t(`${SCOPE}.loadFailed`), TOAST_TYPE.ERR)
+    } finally {
+      loadingMore.value = false
+    }
+  }
+
   async function remove(item) {
     if (await setFollowed(item, false)) return
     items.value = items.value.filter(kept => kept.tmdb_id !== item.tmdb_id)
   }
 
-  return { items, loading, failed, load, remove }
+  return { items, loading, failed, nextCursor, loadingMore, load, loadMore, remove }
 }

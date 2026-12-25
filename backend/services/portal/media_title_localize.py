@@ -47,12 +47,13 @@ async def _localized_title(
 
 
 async def localize_titles(
-    db: AsyncSession, items: list[dict], locale: str, *, title_key: str = "title"
+    db: AsyncSession, items: list[dict], locale: str, *, title_key: str = "title", within: float | None = None,
 ) -> list[dict]:
     """Re-resolve each item dict's title to ``locale``. The default language is
     served as-is (the stored title already holds it) — same list, no TMDB call.
     Items without a usable tmdb_id / media_type are kept untouched. ``title_key``
-    is the dict field to localize (e.g. ``media_title`` for tickets)."""
+    is the dict field to localize (e.g. ``media_title`` for tickets). ``within``: the
+    seconds all of them can take, the titles not given by then being kept too."""
     lang = tmdb_language(locale)
     if lang == LANGUAGE or not items:
         return items
@@ -60,14 +61,18 @@ async def localize_titles(
     if not await _get_tmdb_key(db):
         return items
     sem = asyncio.Semaphore(_LOCALIZE_CONCURRENCY)
+    deadline = None if within is None else asyncio.get_running_loop().time() + within
 
     async def _one(it: dict) -> dict:
         tid = it.get("tmdb_id")
         mt = _TMDB_TYPE.get(it.get("media_type"))
         if not tid or not mt:
             return it
-        async with sem:
-            title = await _localized_title(db, mt, tid, lang, locale)
+        try:
+            async with asyncio.timeout_at(deadline), sem:
+                title = await _localized_title(db, mt, tid, lang, locale)
+        except TimeoutError:
+            return it
         return {**it, title_key: title} if title else it
 
     return await asyncio.gather(*(_one(it) for it in items))

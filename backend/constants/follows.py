@@ -3,6 +3,7 @@ from typing import Final
 
 # Titles one member can keep of each kind. Checked without a lock: one over does no harm.
 MAX_FOLLOWED_PER_MEMBER: Final[int] = 200
+TITLES_PER_PAGE: Final[int] = 50
 
 ERR_TITLE_UNAVAILABLE: Final[str] = "title_unavailable"
 ERR_ADULT_HIDDEN: Final[str] = "adult_content_hidden"
