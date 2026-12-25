@@ -313,6 +313,80 @@ async def test_it_goes_with_plays_merged_into_a_player_without_an_account(db_ses
     assert (await db_session.scalars(select(FinishedSeries))).all() == []
 
 
+async def _finished_long_ago(db, *members: int, emby_id: str = "emby-alice") -> None:
+    """Alice saw a series whole under this id, a check counted it, and it left the library."""
+    titles = _season("Test Series")
+    await shelve(db, *titles)
+    await _watches(db, titles, datetime.now(UTC) - 30 * DAY)
+    await db.execute(update(PlaybackSession).values(user_id=emby_id))
+    await db.commit()
+    for member in members:
+        await check_all_achievements(db, member)
+    await _is_removed(db, "Test Series")
+
+
+async def test_a_season_found_under_another_number_leaves_the_whole_series_alone(db_session, alice):
+    """Its only season: nothing asked today whether all of it was finished."""
+    titles = [held_episode(n, series="Test Series", tmdb_id=7) for n in (1, 2, 3)]
+    await shelve(db_session, *titles)
+    await _watches(db_session, titles, datetime.now(UTC) - 30 * DAY)
+    for tmdb_id, rules in ((7, RULES_OF_SERIES), (8, ("season_binge",))):
+        await db_session.execute(update(LibraryTitle).where(LibraryTitle.series_key == "testseries").values(tmdb_id=tmdb_id))
+        await db_session.commit()
+        await keep_finished(db_session, alice, await load_player(db_session, alice, rules), rules)
+        await db_session.commit()
+    kept = await db_session.execute(select(FinishedSeries.series_key, FinishedSeries.season_number))
+    assert {tuple(row) for row in kept} == {("tmdb:7", 0), ("tmdb:8", 1)}
+
+
+async def test_it_stays_with_a_member_whose_two_players_are_merged(db_session, alice):
+    """The media server installed again gave her another id. Her account still bears the first one: her plays are hers by
+    their name, before and after."""
+    await _finished_long_ago(db_session, alice)
+    await _watches(db_session, _season("Another Test Series", 1), datetime.now(UTC) - DAY)
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.item_name == "Another Test Series 1").values(user_id="emby-anew"))
+    await db_session.commit()
+    assert await _progress(db_session, alice) == 1
+    assert await merge_user_stats(db_session, "emby-alice", "emby-anew") == 3
+    assert await _progress(db_session, alice) == 1
+
+
+async def test_it_follows_the_plays_to_the_account_in_use(db_session, alice):
+    """Older versions left two accounts on one player: the plays are those of the one that is not switched off."""
+    ids = [(await make_portal_user(db_session, username=name, emby_user_id="emby-bob"))[0].id for name in ("formerbob", "bob")]
+    await db_session.execute(update(User).where(User.id == ids[0]).values(is_active=False))
+    await _finished_long_ago(db_session, alice)
+    await merge_user_stats(db_session, "emby-alice", "emby-bob")
+    assert set(await db_session.scalars(select(FinishedSeries.user_id))) == {ids[1]}
+
+
+@pytest.mark.parametrize(("erased", "left"), [("emby-alice", 0), ("emby-anew", 1)])
+async def test_only_what_the_plays_erased_proved_goes_with_them(db_session, alice, erased, left):
+    """Linked to her new id since, she still has the plays of the former one, by her name."""
+    await _finished_long_ago(db_session, alice)
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == alice).values(emby_user_id="emby-anew"))
+    await _watches(db_session, _season("Another Test Series", 1), datetime.now(UTC) - DAY)
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.item_name == "Another Test Series 1").values(user_id="emby-anew"))
+    await db_session.commit()
+    await delete_user_stats(db_session, erased)
+    assert bool((await db_session.scalars(select(FinishedSeries))).all()) is bool(left)
+    assert await _progress(db_session, alice) == left
+
+
+@needs_postgres
+async def test_merged_twice_at_once_it_is_not_lost(db_session, alice):
+    """Two clicks: the second one moves nothing, and must not take back what the first one gave."""
+    bob = (await make_portal_user(db_session, username="bob"))[0].id
+    await _finished_long_ago(db_session, alice)
+    kept = len((await db_session.scalars(select(FinishedSeries))).all())
+
+    async def merge() -> int:
+        async with AsyncSession(db_session.bind) as db:
+            return await merge_user_stats(db, "emby-alice", "emby-bob")
+    assert sorted(await asyncio.wait_for(asyncio.gather(merge(), merge()), timeout=20)) == [0, 3]
+    assert list(await db_session.scalars(select(FinishedSeries.user_id))) == [bob] * kept
+
+
 @needs_postgres
 async def test_two_checks_at_once_keep_a_series_once(db_session, alice):
     """Each has read that nothing is kept before the other writes."""

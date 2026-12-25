@@ -1,13 +1,15 @@
 """Management admin des users : hide/unhide, delete, merge."""
 import json as _json
+from collections.abc import Collection
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.settings import get_setting, set_setting
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent, PlaybackSession
 from models.portal.finished_series import FinishedSeries
-from models.portal.profile import UserProfile
+from models.user import User
+from services.portal.user_import import find_account_for_emby_user
 
 
 async def _get_hidden_users(db: AsyncSession) -> list[str]:
@@ -45,32 +47,30 @@ async def delete_user_stats(db: AsyncSession, user_id: str) -> int:
     finished, that nothing proves any more, with them).
 
     Returns the number of sessions removed."""
+    reader = await _reader_of(db, user_id)
     await db.execute(
         PlaybackPauseEvent.__table__.delete().where(PlaybackPauseEvent.user_id == user_id)
     )
-    result = await db.execute(
-        PlaybackSession.__table__.delete().where(PlaybackSession.user_id == user_id)
-    )
-    theirs = select(UserProfile.user_id).where(UserProfile.emby_user_id == user_id)
-    await db.execute(delete(FinishedSeries).where(FinishedSeries.user_id.in_(theirs)).execution_options(synchronize_session=False))
+    erased = (await db.scalars(
+        PlaybackSession.__table__.delete().where(PlaybackSession.user_id == user_id).returning(PlaybackSession.session_key)
+    )).all()
+    for one in await _proved_by(db, reader, erased):
+        await db.delete(one)
     await db.commit()
-    return result.rowcount
+    return len(erased)
 
 
 async def merge_user_stats(db: AsyncSession, source_user_id: str, target_user_id: str) -> int:
     """Merge stats from source to target. Returns the number of sessions transferred."""
-    target_name_q = select(PlaybackSession.user_name).where(
-        PlaybackSession.user_id == target_user_id
-    ).limit(1)
-    target_name_res = await db.execute(target_name_q)
-    target_row = target_name_res.first()
-    target_name = target_row[0] if target_row else target_user_id
+    target_name = await _name_of(db, target_user_id) or target_user_id
+    reader = await _reader_of(db, source_user_id)
 
-    result = await db.execute(
+    moved = (await db.scalars(
         PlaybackSession.__table__.update()
         .where(PlaybackSession.user_id == source_user_id)
         .values(user_id=target_user_id, user_name=target_name)
-    )
+        .returning(PlaybackSession.session_key)
+    )).all()
     # Watched titles and pauses follow their sessions, or the merged user
     # would lose them in the profile and the trophies.
     for model in (PlaybackCompletion, PlaybackPauseEvent):
@@ -79,24 +79,41 @@ async def merge_user_stats(db: AsyncSession, source_user_id: str, target_user_id
             .where(model.user_id == source_user_id)
             .values(user_id=target_user_id, user_name=target_name)
         )
-    await _merge_finished_series(db, source_user_id, target_user_id)
+    target = await find_account_for_emby_user(db, emby_username=target_name, emby_user_id=target_user_id)
+    if target is not reader:
+        await _hand_over(db, await _proved_by(db, reader, moved), target)
     await db.commit()
-    return result.rowcount
+    return len(moved)
 
 
-async def _merge_finished_series(db: AsyncSession, source_user_id: str, target_user_id: str) -> None:
+async def _name_of(db: AsyncSession, emby_user_id: str) -> str | None:
+    return await db.scalar(select(PlaybackSession.user_name).where(PlaybackSession.user_id == emby_user_id).limit(1))
+
+
+async def _reader_of(db: AsyncSession, emby_user_id: str) -> User | None:
+    """The account these plays belong to: by their name when the media server was installed again."""
+    return await find_account_for_emby_user(
+        db, emby_username=await _name_of(db, emby_user_id) or "", emby_user_id=emby_user_id,
+    )
+
+
+async def _proved_by(db: AsyncSession, reader: User | None, plays: Collection[str]) -> list[FinishedSeries]:
+    """The series this account finished that one of these plays proves."""
+    if reader is None or not plays:
+        return []
+    kept = await db.scalars(select(FinishedSeries).where(FinishedSeries.user_id == reader.id))
+    proofs = set(plays)
+    return [one for one in kept if not proofs.isdisjoint(one.plays)]
+
+
+async def _hand_over(db: AsyncSession, proved: list[FinishedSeries], target: User | None) -> None:
     """The series finished follow the plays that prove them, but for those the target has kept as well."""
-    async def kept_by(emby_user_id: str) -> list[FinishedSeries]:
-        return list((await db.scalars(
-            select(FinishedSeries).join(UserProfile, UserProfile.user_id == FinishedSeries.user_id)
-            .where(UserProfile.emby_user_id == emby_user_id)
-        )).all())
-
-    target = await db.scalar(select(UserProfile.user_id).where(UserProfile.emby_user_id == target_user_id))
-    there = {(one.series_key, one.season_number) for one in await kept_by(target_user_id)}
-    for one in await kept_by(source_user_id):
+    there = set() if target is None else {
+        (one.series_key, one.season_number)
+        for one in await db.scalars(select(FinishedSeries).where(FinishedSeries.user_id == target.id))
+    }
+    for one in proved:
         if target is None or (one.series_key, one.season_number) in there:
             await db.delete(one)
         else:
-            there.add((one.series_key, one.season_number))
-            one.user_id = target
+            one.user_id = target.id

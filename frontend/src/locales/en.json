@@ -4942,7 +4942,7 @@
         "levelApply": "Set",
         "levelApplied": "Level set to {level}",
         "achievementSection": "Trophies",
-        "achievementHint": "Filter, then unlock or reset a trophy.",
+        "achievementHint": "Filter, then unlock or reset a trophy. Resetting Completionist or Season Binge also forgets the finished series that are no longer in the library.",
         "achievementSearch": "Search a trophy…",
         "achievementUnlock": "Unlock",
         "achievementLock": "Reset",

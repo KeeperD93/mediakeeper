@@ -4942,7 +4942,7 @@
         "levelApply": "Définir",
         "levelApplied": "Niveau défini à {level}",
         "achievementSection": "Trophées",
-        "achievementHint": "Filtrer puis valider ou retirer un trophée.",
+        "achievementHint": "Filtrer puis valider ou retirer un trophée. Retirer Complétiste ou Une Saison d'un Trait oublie aussi les séries finies qui ne sont plus dans la bibliothèque.",
         "achievementSearch": "Rechercher un trophée…",
         "achievementUnlock": "Valider",
         "achievementLock": "Retirer",
