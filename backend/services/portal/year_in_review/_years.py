@@ -4,18 +4,22 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, tzinfo
 from typing import Final
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackSession
+from models.portal.profile import UserProfile
+from models.user import User
 from services.instance_time import to_local
+from services.portal.exclusions import get_exclusion_filters
+from services.portal.playback_owner import played_by
 
 # Older than any media server: an import can bring the year 1, or 1970, for a date nobody kept.
 EARLIEST_YEAR: Final[int] = 2000
 # Under a minute, the page would have nothing but zeros to show.
 MIN_WATCHED_SECONDS: Final[int] = 60
-# The month a year is looked back on: it opens on the one just ended.
-_LOOKING_BACK: Final[int] = 1
+# The month a year is looked back on: it is announced then, and the page opens on it.
+LOOKING_BACK_MONTH: Final[int] = 1
 
 
 def year_bounds(year: int, zone: tzinfo) -> tuple[datetime, datetime]:
@@ -50,7 +54,31 @@ async def years_watched(
     )
 
 
+async def members_who_watched(db: AsyncSession, year: int, zone: tzinfo) -> set[int]:
+    """Whoever has something to look back on in ``year``, as ``years_watched`` tells it of one
+    member: in one query, the plays of each account of the media server added up first."""
+    watched = (
+        select(
+            PlaybackSession.user_id, PlaybackSession.user_name,
+            func.sum(PlaybackSession.exclusive_seconds).label("seconds"),
+        )
+        .where(*started_in(year, zone), *await get_exclusion_filters(db))
+        .group_by(PlaybackSession.user_id, PlaybackSession.user_name)
+        .subquery("watched")
+    )
+    members = await db.scalars(
+        select(UserProfile.user_id)
+        .join(User, User.id == UserProfile.user_id)
+        .join(watched, played_by(watched.c, UserProfile.emby_user_id, User.username))
+        # An empty id links nobody, which ``played_by`` cannot tell of a column.
+        .where(or_(watched.c.user_id != "", UserProfile.emby_user_id.is_(None), UserProfile.emby_user_id != ""))
+        .group_by(UserProfile.user_id)
+        .having(func.sum(watched.c.seconds) >= MIN_WATCHED_SECONDS)
+    )
+    return set(members)
+
+
 def year_to_open(years: Sequence[int], now: datetime) -> int:
     """The latest of ``years``, or in January the one that has just ended."""
     just_ended = now.year - 1
-    return just_ended if now.month == _LOOKING_BACK and just_ended in years else years[0]
+    return just_ended if now.month == LOOKING_BACK_MONTH and just_ended in years else years[0]

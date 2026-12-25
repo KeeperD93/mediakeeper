@@ -17,7 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Added
-- Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
+- Notifications — trophées, niveaux, bonus d'XP, classement du mois, série de jours en danger et rétrospective du 1er janvier.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres, séries suivies, films attendus.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.

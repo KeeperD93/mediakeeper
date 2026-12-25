@@ -15,7 +15,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Added
-- Notifications — trophies, levels, XP boosts, the month's ranking and a run of days at stake announced in the bell.
+- Notifications — trophies, levels, XP boosts, the month's ranking, a run of days at stake, your year in review on January 1.
 - Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.
 - Notifications — library arrivals: a requested season, your lists, your genres, followed series, awaited movies.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
