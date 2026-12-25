@@ -26,13 +26,6 @@ LEFT_OUT = ("/api/backup/", "/api/stats/system")
 # Its keys are made as it opens the first time: twice at once is a race of its own, known to ``ensure_keys``.
 OPENED_ALONE = {"/api/portal/push/key"}
 
-# Only administrators open them. One that is given back is to be taken out: this test says when.
-STILL_HOLDING = {
-    "/api/stats/users": "the account list of Emby is read between two queries",
-    "/api/stats/totals": "the same",
-    "/api/stats/sessions/detailed": "the sessions of Emby are read between two queries",
-}
-
 
 def _value(parameter: dict) -> str:
     schema = parameter["schema"]
@@ -63,8 +56,7 @@ async def test_no_page_waits_with_a_connection_in_hand(services, alice, forget, 
 
     for page in _pages():
         forget()
-        services.patience_s = 0.1 if page in STILL_HOLDING else 1.0
         await services.open_at_once(alice, page, visitors=1 if page in OPENED_ALONE else 2)
 
-    assert services.held == STILL_HOLDING.keys()
+    assert services.held == set()
     assert len(services.asked) >= 85  # or the pages no longer reach what they ask, and nothing is proved

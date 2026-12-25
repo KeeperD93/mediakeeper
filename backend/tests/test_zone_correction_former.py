@@ -37,6 +37,17 @@ def _episode(number: int, started: datetime, item_id: str) -> Plays:
     })]
 
 
+def _days_of_eight_hours(in_paris_too: int, in_utc_only: int) -> Plays:
+    """In winter, one day out of two. The last hour of some is already the day after in Paris."""
+    winters = [day for n in range(0, 760, 2) if (day := at(2023, 11, 1) + timedelta(days=n)).month in (11, 12, 1, 2)]
+    whole, cut = winters[:in_paris_too], winters[in_paris_too:in_paris_too + in_utc_only]
+    return [
+        *_films(*(day + timedelta(hours=10) for day in whole), seconds=8 * HOUR),
+        *_films(*(day + timedelta(hours=10) for day in cut), seconds=7 * HOUR),
+        *_films(*(day + timedelta(hours=23) for day in cut), seconds=HOUR),
+    ]
+
+
 # Paris is UTC+1 in winter, UTC+2 in summer. In each case today's rule only holds in UTC; in Paris the
 # former one does, on a title given up, at another hour, or counted another way.
 STAYS = {
@@ -59,6 +70,8 @@ STAYS = {
     # The hours after midnight in Paris counted for the evening they began in.
     "secret_sunday": _films(at(2026, 1, 11, 18), seconds=6 * HOUR),
     "marathoner_1": _films(at(2026, 1, 10, 16), seconds=8 * HOUR),
+    # Fifty days were enough.
+    "marathoner_5": _days_of_eight_hours(60, 40),
     # The second night is one of Paris, with a pause of ten minutes nobody minded, and half of it is a
     # title the admin left out since.
     "secret_allnight": _films(at(2026, 1, 10, 22), seconds=8 * HOUR) + [
@@ -114,6 +127,8 @@ async def test_what_the_former_rule_gives_on_the_saved_clock_stays(db_session, t
     ("secret_ghost", _films(at(2026, 1, 10, 4, 30)) + _given_up(at(2026, 1, 12, 3, 30))),
     # Twenty-six started that weekend in UTC, twenty-two in Paris: twenty are enough today, once finished.
     ("weekend_warrior_2", _given_up(*(at(2026, 1, 10, 6) + timedelta(hours=n) for n in range(22)), *(at(2026, 1, 11, 23) + timedelta(minutes=n) for n in range(4)))),
+    # Fifty days in UTC, forty in Paris.
+    ("marathoner_5", _days_of_eight_hours(40, 10)),
     # A pause of ten minutes was no matter, and this night is one in UTC only.
     ("secret_allnight", [(at(2026, 1, 20, 22), {"item_id": "paused", "seconds": 8 * HOUR})]),
 ])
