@@ -4,5 +4,3 @@ coverage
 public
 package-lock.json
 src/locales/*.json
-# Written by ESLint, without a line break at the end.
-eslint-suppressions.json

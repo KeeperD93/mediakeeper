@@ -25,7 +25,7 @@
     "format:check": "prettier --check \"src/**/*.{js,vue,css,json}\"",
     "stylelint": "stylelint \"src/**/*.{css,vue}\"",
     "stylelint:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
-    "lint:baseline": "node scripts/style-baseline.mjs && eslint \"src/**/*.{js,ts,vue}\" --prune-suppressions",
+    "lint:baseline": "node scripts/style-baseline.mjs && eslint \"src/**/*.{js,ts,vue}\" --prune-suppressions && prettier --write eslint-suppressions.json",
     "typecheck": "vue-tsc --noEmit",
     "test:e2e": "playwright test --project=chromium-*",
     "test:e2e:headed": "playwright test --project=chromium-* --headed",
