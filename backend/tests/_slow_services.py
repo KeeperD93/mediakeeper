@@ -2,10 +2,14 @@
 connection to the database is given back, or a while when one is not. Fictional data only."""
 import asyncio
 import json
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -100,13 +104,29 @@ class SlowServices:
     which held a connection meanwhile."""
 
     def __init__(self, engine: AsyncEngine) -> None:
-        self._pool = engine.pool
+        self._engine, self._pool = engine.sync_engine, engine.pool
+        self._last_work = 0.0
         self._page = ""
         self.asked: set[str] = set()
         self.held: set[str] = set()
         self.status: int | None = 200  # ``None``: they never answer.
-        # A page gives its connection back at once, or never: how long before saying which.
+        # A page gives its connection back at once, or never: how long before saying which, once the database
+        # has nothing left to do. The writes of the other visitors take their time on a busy machine.
         self.patience_s = 1.0
+
+    @contextmanager
+    def watching_the_database(self) -> Iterator[None]:
+        def note(*_args) -> None:
+            self._last_work = time.monotonic()
+
+        moments = ("before_cursor_execute", "after_cursor_execute", "commit", "rollback")
+        for moment in moments:
+            event.listen(self._engine, moment, note)
+        try:
+            yield
+        finally:
+            for moment in moments:
+                event.remove(self._engine, moment, note)
 
     async def open_at_once(
         self, visitor: httpx.AsyncClient, page: str, *, visitors: int = _AT_ONCE, **options,
@@ -121,11 +141,11 @@ class SlowServices:
         return answers[0]
 
     async def get(self, url: str, **_options) -> httpx.Response:
-        page, clock = self._page, asyncio.get_running_loop()
+        page, asked_at = self._page, time.monotonic()
         self.asked.add(page)
-        given_up_at = clock.time() + (0 if page in self.held else self.patience_s)
+        patience_s = 0 if page in self.held else self.patience_s
         await asyncio.sleep(0.003)  # Whoever opens the page at the same time takes theirs meanwhile.
-        while self._pool.checkedout() and clock.time() < given_up_at:  # noqa: ASYNC110 -- a pool tells nobody
+        while self._pool.checkedout() and time.monotonic() < max(asked_at, self._last_work) + patience_s:  # noqa: ASYNC110 -- a pool tells nobody
             await asyncio.sleep(0.002)
         if self._pool.checkedout():
             self.held.add(page)
@@ -172,7 +192,7 @@ async def services(monkeypatch, workspace_tmp_path, site):
     for module in (log_config, log_files):
         monkeypatch.setattr(module, "LOG_DIR", workspace_tmp_path / "logs")
     monkeypatch.setenv("MK_ADMIN_USERS", "alice")
-    with nothing_written_outside(workspace_tmp_path) as elsewhere:
+    with nothing_written_outside(workspace_tmp_path) as elsewhere, services.watching_the_database():
         yield services
     assert elsewhere == []
 

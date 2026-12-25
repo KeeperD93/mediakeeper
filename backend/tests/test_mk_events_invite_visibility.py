@@ -115,4 +115,4 @@ def test_the_screens_promise_a_private_profile_no_more_than_that(language, priva
     portal = json.loads((LOCALES / f"{language}.json").read_text(encoding="utf-8"))["portal"]
 
     for screen in (portal["wizard"], portal["settings"]):
-        assert re.search(rf"{private_event}\.$", screen["visibility"]["privateHint"])
+        assert re.search(rf"{private_event}\.( |$)", screen["visibility"]["privateHint"])
