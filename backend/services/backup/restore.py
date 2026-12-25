@@ -9,7 +9,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.achievements import LACKING_KEY
-from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
+from constants.full_recalc import (
+    NAMED_SERIES_ASKED_KEY,
+    RECALC_AWAITED_KEY,
+    XP_HISTORY_START_KEY,
+)
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from constants.notifications import ANNOUNCEMENT_MARKS
 from constants.portal_content import HELP_STARTERS_GIVEN_SETTING
@@ -27,10 +31,10 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # Not the configuration a backup carries: an old announcement date, or an older mark of
 # what the members were told, would announce it all again; an old retention would delete
 # what today's one keeps.
-# The pause days and the last sign of life go with the watch history, which stays, and
-# the starter articles given go with the help articles, which stay too. What the trophies
-# lack is read of the libraries there are now. What the full recalculation starts from goes
-# with the XP and the trophies, which stay as well.
+# The pause days, the last sign of life and the series looked for by name go with the watch
+# history, which stays, and the starter articles given go with the help articles, which stay
+# too. What the trophies lack is read of the libraries there are now. What the full
+# recalculation starts from goes with the XP and the trophies, which stay as well.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -43,6 +47,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "system.last_alive_at",
     HELP_STARTERS_GIVEN_SETTING,
     LACKING_KEY,
+    NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
     XP_HISTORY_START_KEY,
     *ANNOUNCEMENT_MARKS,
