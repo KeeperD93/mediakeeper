@@ -22,6 +22,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Actualités — donner une image à une actualité en collant son adresse, avec aperçu.
 - Statistiques — l'historique d'un titre recréé après un renommage est rattaché, seul ou à la demande.
 - Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
+- Outils de debug — catalogue des trophées : comment obtenir chacun, qui l'a, progression d'un membre.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
@@ -58,6 +59,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — trophées : sans aucune série, ou sans TMDB, le 100 % ne demande plus ceux qui en ont besoin.
 - Outils de debug — verrouiller ou réinitialiser un trophée de saison ou de série oublie aussi ce qui était retenu pour lui.
+- Outils de debug — trois onglets ; donner ou retirer un trophée ou de l'XP dit son effet avant de confirmer.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
 - Déconnexion — le serveur ferme la connexion de cet appareil ; les autres restent connectés.
@@ -71,6 +73,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
 - Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
 - Statistiques — l'import n'invente plus de bibliothèque « Films », « Séries » ou « Musique ».
+- Statistiques — les films importés ont leurs genres, repris du serveur ou de TMDB.
+- Statistiques — un genre nommé en deux langues ne compte plus pour deux.
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
@@ -176,6 +180,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
 - Outils de debug — « Réinitialiser pour tous » ne reprend que l'XP donnée par le trophée.
 - Outils de debug — un trophée regagné après avoir été verrouillé est bien enregistré.
+- Outils de debug — un trophée secret se trouve par son nom ; menus corrigés sur téléphone.
 - Outils de debug — trophées comptés en UTC : sauvegarde impossible et résultat incertain signalés, trophée regagné annoncé.
 - Portail — trophées secrets : ils se gagnent quelle que soit la langue des fiches Emby (clé TMDB nécessaire).
 - Portail — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).

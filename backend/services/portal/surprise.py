@@ -18,11 +18,10 @@ from constants.tmdb_media import (
 )
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.portal.available import fetch_items, present
-from services.portal.personal_utils import TMDB_GENRE_NAME_TO_ID
+from services.portal.personal_utils import GENRE_OF_LOWER_NAME, TMDB_GENRE_NAME_TO_ID
 
 _FIELDS = "ProviderIds,Overview,PremiereDate,RunTimeTicks,CommunityRating,Genres"
 _EMBY_TYPE = {TMDB_MEDIA_MOVIE: "Movie", TMDB_MEDIA_TV: "Series"}
-_GENRE_OF_NAME = {name.lower(): number for name, number in TMDB_GENRE_NAME_TO_ID.items()}
 
 
 class _Kind(NamedTuple):
@@ -93,4 +92,4 @@ async def _found_by_name(db: AsyncSession, wanted: _Kind, limit: int) -> list[di
 def _genres_of(item: dict, numbers: list[int] | None) -> set[int]:
     if numbers:
         return set(numbers)
-    return {_GENRE_OF_NAME[name.lower()] for name in item.get("Genres") or [] if name.lower() in _GENRE_OF_NAME}
+    return {GENRE_OF_LOWER_NAME[name.lower()] for name in item.get("Genres") or [] if name.lower() in GENRE_OF_LOWER_NAME}

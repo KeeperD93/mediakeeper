@@ -33,7 +33,11 @@
     <h3 class="pt-debug-title">{{ $t('portal.admin.debug.resetForAllSection') }}</h3>
     <p class="pt-debug-sub">{{ $t('portal.admin.debug.resetForAllHint') }}</p>
     <div class="pt-debug-row">
-      <select v-model="resetAchievementId" class="pt-debug-select mk-select-chevron">
+      <select
+        v-model="resetAchievementId"
+        class="pt-debug-select mk-select-chevron"
+        :aria-label="$t('portal.admin.debug.resetForAllSection')"
+      >
         <option value="" disabled>—</option>
         <option v-for="ach in achievements" :key="ach.id" :value="ach.id">
           {{ t(ach.name_key) }} · {{ ach.id }}

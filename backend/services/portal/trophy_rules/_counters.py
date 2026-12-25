@@ -63,7 +63,9 @@ _STEPS: dict[str, Callable[[int], Select]] = {
         case((and_(MediaRequest.auto_approved.is_(True), MediaRequest.retry_count == 0), MediaRequest.created_at)),
     ).where(MediaRequest.user_id == user_id, MediaRequest.status.in_(ACCEPTED_REQUEST_STATUSES)),
     # Erased as they get old: the first one there is not the first one sent.
-    "chat_messages": lambda user_id: select(null().label("unknown")).where(ChatMessage.user_id == user_id),
+    "chat_messages": lambda user_id: select(null().label("unknown")).where(
+        ChatMessage.user_id == user_id, ChatMessage.deleted.is_(False),
+    ),
     "tickets_created": lambda user_id: select(Ticket.created_at).where(Ticket.user_id == user_id),
     EVENINGS: lambda user_id: select(MKEvent.id).where(MKEvent.creator_user_id == user_id, _took_place(user_id)),
     # The openings of the Surprise overlay, which its endpoint records in the ledger.

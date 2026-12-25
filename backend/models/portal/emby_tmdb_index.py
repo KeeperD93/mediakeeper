@@ -23,6 +23,8 @@ class EmbyTmdbIndex(Base):
     genre_ids          = Column(JSON(none_as_null=True), nullable=True)
     # Whether TMDB gives a film its Christmas keyword; none for a series.
     christmas          = Column(Boolean, nullable=True)
+    # How long a film lasts, as TMDB says it: 0 when it does not, none for a series.
+    runtime_minutes    = Column(Integer, nullable=True)
     # When TMDB answered about this title, whatever it had to say: a film of no
     # collection is not one still to ask about.
     enriched_at        = Column(DateTime(timezone=True), nullable=True)

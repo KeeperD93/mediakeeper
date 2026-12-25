@@ -1,8 +1,12 @@
-"""Shared helpers: library name normalization, languages, SQL filters."""
+"""Shared helpers: library name normalization, languages, genres, SQL filters."""
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import LibraryCache, PlaybackSession
+from services.portal.personal_utils import genres_by_number
 from services.stats_collector._cache import _normalize_library_name as library_key
 from services.stats_collector._cache import libraries_by_name
 
@@ -42,6 +46,23 @@ def _merge_by_name(items: list[dict], name_key: str = "name", val_key: str = "pl
         else:
             merged[key] = dict(item)
     return sorted(merged.values(), key=lambda x: x[val_key], reverse=True)
+
+
+def plays_by_genre(said: Iterable[tuple[str | None, int]]) -> dict[int | str, tuple[str, int]]:
+    """The plays of each genre, under the word most of them have for it: the media server can name it in two languages.
+
+    ``said``: the genres of some plays, and how many bear them."""
+    borne: dict[int | str, Counter[str]] = defaultdict(Counter)
+    for genres, plays in said:
+        for genre, word in genres_by_number(genres).items():
+            borne[genre][word] += plays
+    return {genre: (min(words, key=lambda word: (-words[word], word)), words.total()) for genre, words in borne.items()}
+
+
+def top_genres(said: Iterable[tuple[str | None, int]], most: int) -> list[dict]:
+    """The most played ones, ready for a chart."""
+    genres = sorted(plays_by_genre(said).values(), key=lambda genre: genre[1], reverse=True)
+    return [{"name": name, "plays": plays} for name, plays in genres[:most]]
 
 
 def _apply_filters(query, filters: list):

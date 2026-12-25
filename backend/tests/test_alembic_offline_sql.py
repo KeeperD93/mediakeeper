@@ -172,3 +172,12 @@ def test_offline_sql_renders_the_finished_series_and_their_outlines():
     assert "ALTER TABLE library_titles ADD COLUMN is_4k BOOLEAN" in sql
     assert "CONSTRAINT uq_finished_series_member UNIQUE (user_id, series_key, season_number)" in sql
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+
+
+def test_offline_sql_renders_107_without_reading_the_plays():
+    sql = _render("106_a_finished_series_stays_finished:107_the_past_waits_to_be_recalculated")
+    assert "SET version_num='107_the_past_waits_to_be_recalculated'" in sql
+    assert "-- Offline SQL mode: what the installation already holds is only read online." in sql
+    assert "playback_sessions" not in sql
+    for table in ("emby_tmdb_index", "removed_titles"):
+        assert f"ALTER TABLE {table} ADD COLUMN runtime_minutes INTEGER;" in sql

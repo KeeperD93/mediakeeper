@@ -11,7 +11,7 @@ from services.portal._leaderboard_helpers import (
     activity_xp_by_user,
     excluded_from_leaderboard,
 )
-from services.portal.achievements_profile import _rarity_label
+from services.portal.achievements_rarity import rarity_name
 from services.portal.monthly_ranking import MonthlyEntry, podiums_of, rank_months
 from services.portal.trophy_rules import RULES, load_player
 
@@ -40,7 +40,7 @@ async def trophies_won(db: AsyncSession, user_id: int, start: datetime, end: dat
         "count": len(won),
         "hardest": [
             {
-                "id": trophy.id, "name_key": trophy.name_key, "icon": trophy.icon, "rarity": _rarity_label(trophy.tier),
+                "id": trophy.id, "name_key": trophy.name_key, "icon": trophy.icon, "rarity": rarity_name(trophy.tier),
             } for trophy in named
         ],
     }

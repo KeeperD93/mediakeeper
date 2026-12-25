@@ -22,6 +22,7 @@ This section intentionally has no date so it is not shown to users.
 - News — give a news item an image by pasting its address, with a preview.
 - Statistics — the history of a title recreated after a rename is relinked, on its own or on demand.
 - Debug tools — watch XP recalculation, with a preview and a backup.
+- Debug tools — trophy catalogue: how to earn each, who has it, a member's progress.
 - XP events — a bonus can be limited to the titles of chosen libraries.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
@@ -58,6 +59,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — trophies: without any series, or without TMDB, 100 % no longer asks for those that need them.
 - Debug tools — locking or resetting a season or series trophy also forgets what was kept for it.
+- Debug tools — three tabs; giving or taking a trophy or XP says its effect before you confirm.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
 - Sign-out — the server closes the session of this device; the others stay signed in.
@@ -71,6 +73,8 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — importing a history only adds the days MediaKeeper did not record.
 - Statistics — the import also takes backups in the .jsonl format.
 - Statistics — the import no longer makes up a library ("Films", "Séries", "Musique").
+- Statistics — imported films have their genres, taken from the server or from TMDB.
+- Statistics — a genre named in two languages no longer counts as two.
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
@@ -176,6 +180,7 @@ This section intentionally has no date so it is not shown to users.
 - Bonus events — XP rounded to the nearest, halves up.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
 - Debug tools — a trophy earned again after being locked is properly recorded.
+- Debug tools — a secret trophy can be found by its name; menus fixed on phones.
 - Debug tools — trophies counted in UTC: failed backup and uncertain result reported, trophy earned again announced.
 - Portal — secret trophies: earned whatever the language of the Emby metadata (needs a TMDB key).
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).

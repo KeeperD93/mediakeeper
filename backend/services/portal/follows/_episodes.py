@@ -86,7 +86,7 @@ async def _index_to_come(db: AsyncSession) -> bool:
     if await db.scalar(select(func.max(LibraryCache.updated_at))) is None:
         return True
     unnamed = exists().where(LibraryTitle.series_id.is_not(None), LibraryTitle.tmdb_id.is_(None))
-    # Only a full scan has TMDB enrich it.
+    # On a new installation, only a full scan has TMDB enrich it: the loop of the recalculation is for those that were updated.
     scanned = exists().where(EmbyTmdbIndex.enriched_at.is_not(None))
     return bool(await db.scalar(select(unnamed & ~scanned)))
 
