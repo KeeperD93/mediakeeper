@@ -201,6 +201,13 @@ else beside: the Masters, the Ultimate Collector and the percentage read that
 one list, and would otherwise ask for what cannot be earned there. Out of reach
 anywhere, or nearly, a trophy goes in `NEVER_REQUIRED`.
 
+A trophy that takes something an installation can have nothing of, like a
+series or TMDB, goes in `NEEDS_SOME_OF`. `trophies_lacking.py` notes once an
+hour what there is none of, and in doubt leaves its last word: a title counts
+as there after two weeks, and as gone once the readings of a week missed it.
+Until it ever says so, everything is asked for. Whoever holds such a trophy
+keeps it in their list. Then come the tiers of Collector above what is left.
+
 ### 2.4 Wire the trigger
 
 Identify the service that mutates the data (create a list, send a message,
@@ -366,8 +373,8 @@ The meta-test covers:
 - every secret has its `SECRET_THEMES` entry;
 - every meta targets a non-empty category;
 - every `name_key` / `description_key` has FR + EN translations;
-- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE` and `PLACEHOLDER_IDS` only
-  reference existing `id`s.
+- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE`, `NEEDS_SOME_OF` and
+  `PLACEHOLDER_IDS` only reference existing `id`s.
 
 If the suite passes and boot does not complain, the catalogue is
 consistent.

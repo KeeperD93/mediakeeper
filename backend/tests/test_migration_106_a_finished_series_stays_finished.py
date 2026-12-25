@@ -55,6 +55,23 @@ def test_the_tables_go_and_come_back_as_the_models_describe_them(alembic_db):
     assert run(_described) == described
 
 
+def test_a_title_listed_before_says_nothing_of_its_picture(alembic_db):
+    cfg, run = alembic_db
+
+    def pictures(conn) -> list:
+        return list(conn.scalars(sa.text("SELECT is_4k FROM library_titles")))
+    command.upgrade(cfg, REVISION)
+    command.downgrade(cfg, PREVIOUS)
+    run(lambda conn: conn.execute(sa.text(
+        "INSERT INTO library_titles (library_id, item_id, item_type, name, arrived_at, missed_readings)"
+        " VALUES ('films', 'f1', 'Movie', 'Test Movie', '2026-06-01 12:00:00', 0)"
+    )))
+    with pytest.raises(sa.exc.DBAPIError):
+        run(pictures)
+    command.upgrade(cfg, REVISION)
+    assert run(pictures) == [None]
+
+
 def test_a_series_is_kept_once_for_a_member_and_leaves_with_them(alembic_db):
     cfg, run = alembic_db
     command.upgrade(cfg, REVISION)

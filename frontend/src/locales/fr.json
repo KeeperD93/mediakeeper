@@ -4521,15 +4521,15 @@
       "metaMasterDedication": "Maître de l'Assiduité",
       "metaMasterDedication_desc": "Débloquer tous les trophées de la catégorie Assiduité possibles sur cette instance, sauf les 10 ans d'Ancien",
       "metaMasterDiversity": "Maître de la Diversité",
-      "metaMasterDiversity_desc": "Débloquer tous les trophées de la catégorie Diversité",
+      "metaMasterDiversity_desc": "Débloquer tous les trophées de la catégorie Diversité possibles sur cette instance",
       "metaMasterSpecial": "Maître des Spéciaux",
-      "metaMasterSpecial_desc": "Débloquer tous les trophées de la catégorie Spéciaux",
+      "metaMasterSpecial_desc": "Débloquer tous les trophées de la catégorie Spéciaux possibles sur cette instance",
       "metaMasterCommunity": "Maître de la Communauté",
       "metaMasterCommunity_desc": "Débloquer tous les trophées de la catégorie Communauté possibles sur cette instance",
       "metaMasterRanking": "Maître du Classement",
       "metaMasterRanking_desc": "Débloquer tous les trophées de la catégorie Classement",
       "metaMasterProfile": "Maître du Profil",
-      "metaMasterProfile_desc": "Débloquer tous les trophées de la catégorie Profil, sauf La Totale et Le Collectionneur Ultime"
+      "metaMasterProfile_desc": "Débloquer tous les trophées de la catégorie Profil possibles sur cette instance, sauf La Totale et Le Collectionneur Ultime"
     },
     "titles": {
       "projectionist": "Le Projectionniste",

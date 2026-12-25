@@ -23,7 +23,7 @@ from models.portal.achievement import Achievement
 from models.portal.audit import AdminAuditLog
 from services.instance_time import get_instance_zone, to_local, zone_is_chosen
 from services.portal._leaderboard_periods import period_bounds
-from services.portal.achievements_required import load_ranked_players
+from services.portal.achievements_required import load_lacking, load_ranked_players
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_LOCKED,
     ACTION_DEBUG_ACHIEVEMENT_RESET_ALL,
@@ -67,6 +67,8 @@ class Context:
     achievements: dict[str, AchievementInfo]
     # Whom the ranking can show: what the Masters ask a player for depends on the others.
     ranked: frozenset[int]
+    # And on what the installation has nothing of.
+    lacking: frozenset[str]
     utc: Side
     local: Side
     admin_gifts: frozenset[tuple[int, str]]
@@ -164,6 +166,7 @@ async def build_context(db: AsyncSession) -> Context:
         zone_saved_at=zone_saved_at,
         achievements=achievements,
         ranked=await load_ranked_players(db),
+        lacking=await load_lacking(db),
         utc=Side(UTC, in_utc),
         local=Side(zone, in_zone),
         admin_gifts=await load_admin_gifts(db),

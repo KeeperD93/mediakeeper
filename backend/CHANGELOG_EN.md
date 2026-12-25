@@ -54,6 +54,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Scheduler — "Watchlist scan": without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
+- Portal — trophies: without any series, or without TMDB, 100 % no longer asks for those that need them.
 - Debug tools — locking or resetting a season or series trophy also forgets what was kept for it.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.

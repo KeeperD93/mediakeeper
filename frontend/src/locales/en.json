@@ -4521,15 +4521,15 @@
       "metaMasterDedication": "Master of Dedication",
       "metaMasterDedication_desc": "Unlock every trophy of the Dedication category possible on this instance, except the 10 years of Senior",
       "metaMasterDiversity": "Master of Diversity",
-      "metaMasterDiversity_desc": "Unlock every trophy in the Diversity category",
+      "metaMasterDiversity_desc": "Unlock every trophy of the Diversity category possible on this instance",
       "metaMasterSpecial": "Master of Specials",
-      "metaMasterSpecial_desc": "Unlock every trophy in the Specials category",
+      "metaMasterSpecial_desc": "Unlock every trophy of the Specials category possible on this instance",
       "metaMasterCommunity": "Master of Community",
       "metaMasterCommunity_desc": "Unlock every trophy of the Community category possible on this instance",
       "metaMasterRanking": "Master of Ranking",
       "metaMasterRanking_desc": "Unlock every trophy in the Ranking category",
       "metaMasterProfile": "Master of Profile",
-      "metaMasterProfile_desc": "Unlock every trophy of the Profile category, except The Whole Thing and The Ultimate Collector"
+      "metaMasterProfile_desc": "Unlock every trophy of the Profile category possible on this instance, except The Whole Thing and The Ultimate Collector"
     },
     "titles": {
       "projectionist": "The Projectionist",

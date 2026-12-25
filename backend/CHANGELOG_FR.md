@@ -54,6 +54,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Planificateur — « Scan de la watchlist » : sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
+- Portail — trophées : sans aucune série, ou sans TMDB, le 100 % ne demande plus ceux qui en ont besoin.
 - Outils de debug — verrouiller ou réinitialiser un trophée de saison ou de série oublie aussi ce qui était retenu pour lui.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.

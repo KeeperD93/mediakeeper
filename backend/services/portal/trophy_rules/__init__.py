@@ -28,7 +28,7 @@ from ._progress import Progress
 from ._registry import RULES, rule_key
 from ._rows import finished_at, load_others, on_clock
 from ._series import FINISHED
-from ._works import Inventory, Library, are_known
+from ._works import SETTLING, Inventory, Library, are_known
 
 __all__ = [
     "COMPETITOR_POSITIONS",
@@ -36,6 +36,7 @@ __all__ = [
     "FINISHED",
     "MOVIE",
     "RULES",
+    "SETTLING",
     "Finished",
     "Inventory",
     "Kept",
