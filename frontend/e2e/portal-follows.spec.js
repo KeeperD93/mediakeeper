@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { jsonResponse } from './_fixtures/api-mocks.js'
 import {
+  ADMIN_VIEWER_PROFILE,
   DEFAULT_VIEWER_PROFILE,
   mockAuthenticatedPortal,
   portalListsHandlers,
@@ -31,10 +32,22 @@ const title = (tmdb_id, media_type, name, more = {}) => ({
 const SHOW = title(501, 'tv', 'Test Show with a name long enough to need two lines on a phone')
 const FILM = title(601, 'movie', 'Test Movie', { to_come: true, release_day: '2027-03-10' })
 const COLLECTION_OF = { tv: 'series', movie: 'releases' }
+const PAGE = 50
+const many = (media_type, more = {}) =>
+  Array.from({ length: PAGE + 2 }, (_, i) => ({
+    tmdb_id: 1000 + i,
+    media_type,
+    title: `Test title ${i + 1}`,
+    poster_url: null,
+    ...more,
+  }))
 
-async function openPortal(page) {
+async function openPortal(
+  page,
+  { language = 'en', profile = DEFAULT_VIEWER_PROFILE, ...before } = {},
+) {
   // What the server remembers from one page to the next.
-  const kept = { series: [], releases: [] }
+  const kept = { series: [], releases: [], ...before }
   const at = (name, match, handler) => ({ name, match, handler })
   const is = pathname => url => url.pathname === pathname
   const pages = [SHOW, FILM].map(media => {
@@ -45,9 +58,14 @@ async function openPortal(page) {
     )
   })
   const collections = Object.values(COLLECTION_OF).map(name =>
-    at(`follows-${name}`, is(`/api/portal/follows/${name}`), route =>
-      jsonResponse({ items: kept[name] })(route),
-    ),
+    at(`follows-${name}`, is(`/api/portal/follows/${name}`), route => {
+      const start = Number(new URL(route.request().url()).searchParams.get('cursor'))
+      const end = start + PAGE
+      return jsonResponse({
+        items: kept[name].slice(start, end),
+        next_cursor: end < kept[name].length ? String(end) : null,
+      })(route)
+    }),
   )
   const changes = [SHOW, FILM].map(media => {
     const { tmdb_id, media_type, release_day: release_date = null } = media
@@ -60,7 +78,7 @@ async function openPortal(page) {
     })
   })
   const tracker = await mockAuthenticatedPortal(page, {
-    profile: { ...DEFAULT_VIEWER_PROFILE, language: 'en' },
+    profile: { ...profile, language },
     pageHandlers: portalListsHandlers(),
     extraOverrides: [
       ...pages,
@@ -107,7 +125,7 @@ for (const [width, height] of [
       await expectReachable(following)
 
       await page.goto('/portal/lists')
-      await page.getByRole('tab', { name: 'Followed series' }).click()
+      await page.getByRole('tab', { name: 'Followed' }).click()
       await expect(page.getByRole('link', { name: SHOW.title })).toBeVisible()
       const stop = page.getByRole('button', { name: `Stop following ${SHOW.title}` })
       await expectReachable(stop)
@@ -150,4 +168,68 @@ for (const [width, height] of [
       expect(tracker.unexpected).toEqual([])
     })
   })
+}
+
+// An administrator has one tab more than a member.
+for (const [language, tab, more] of [
+  ['fr', 'Suivies', 'Charger plus'],
+  ['en', 'Followed', 'Load more'],
+]) {
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [1366, 768],
+  ]) {
+    test(`nothing is cut nor covered, ${language}, ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await openPortal(page, {
+        language,
+        profile: ADMIN_VIEWER_PROFILE,
+        series: many('tv'),
+        releases: many('movie', { release_date: null, is_out: false }),
+      })
+
+      /** The page scrolled to its end, nothing fixed sits on the control: neither the bar nor the "+". */
+      async function expectFreeAtTheEnd(locator) {
+        await expect(locator).toBeVisible()
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await expect
+          .poll(() =>
+            locator.evaluate(el => {
+              const { left, top, width: w, height: h } = el.getBoundingClientRect()
+              return [0.15, 0.5, 0.85].flatMap(x =>
+                [0.15, 0.5, 0.85].filter(
+                  y => !el.contains(document.elementFromPoint(left + w * x, top + h * y)),
+                ),
+              ).length
+            }),
+          )
+          .toBe(0)
+      }
+
+      async function expectWholeListReachable() {
+        await expect(page.locator('.flw-item')).toHaveCount(PAGE)
+        const loadMore = page.getByRole('button', { name: more })
+        await expectFreeAtTheEnd(loadMore)
+        await loadMore.click()
+        await expect(page.locator('.flw-item')).toHaveCount(PAGE + 2)
+        await expect(loadMore).toHaveCount(0)
+        await expectFreeAtTheEnd(page.locator('.flw-remove').last())
+      }
+
+      await page.goto('/portal/lists')
+      await page.getByRole('tab', { name: tab }).click()
+      await page.evaluate(() => document.fonts.ready)
+      const cut = await page
+        .locator('.mk-tab-label')
+        .evaluateAll(labels =>
+          labels.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent),
+        )
+      expect(cut).toEqual([])
+      await expectWholeListReachable()
+
+      await page.goto('/portal/calendar')
+      await expectWholeListReachable()
+    })
+  }
 }

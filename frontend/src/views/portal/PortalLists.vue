@@ -22,7 +22,11 @@
     />
 
     <AdminListsTab v-if="activeTab === 'admin' && isAdmin" />
-    <FollowedTitles v-else-if="activeTab === 'followed'" :media-type="MEDIA_TYPE.TV" />
+    <FollowedTitles
+      v-else-if="activeTab === 'followed'"
+      class="arr-followed"
+      :media-type="MEDIA_TYPE.TV"
+    />
 
     <template v-else>
       <div v-if="loading" class="arr-loading"><MkSpinner size="md" /></div>
@@ -291,6 +295,11 @@ onMounted(() => loadTab('mine'))
 .arr-create-btn:active,
 .arr-empty-cta:active {
   transform: scale(0.97);
+}
+
+/* Scrolled to the end, its last button clears the "+" of the page. */
+.arr-followed {
+  margin-bottom: var(--portal-fab-space);
 }
 
 .arr-empty-text {

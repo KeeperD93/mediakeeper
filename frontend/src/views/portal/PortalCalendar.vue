@@ -39,7 +39,7 @@
     </div>
 
     <h3 class="pt-section-title">{{ $t('portal.calendar.reminders') }}</h3>
-    <FollowedTitles :media-type="MEDIA_TYPE.MOVIE" />
+    <FollowedTitles class="pt-cal-followed" :media-type="MEDIA_TYPE.MOVIE" />
   </div>
 </template>
 
@@ -200,5 +200,9 @@ onMounted(async () => {
   font-weight: var(--portal-font-bold);
   color: var(--text-primary);
   margin-bottom: 0.75rem;
+}
+/* Scrolled to the end, its last button clears the bar of a phone and the "+" of the page. */
+.pt-cal-followed {
+  margin-bottom: calc(var(--portal-bottom-nav-space) + var(--portal-fab-space));
 }
 </style>
