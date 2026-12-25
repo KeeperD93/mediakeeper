@@ -192,6 +192,7 @@ utilisateurs.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.
 - Tous les trophées — les catégories sont dans ta langue, « Curateur » et « Bibliothécaire » ont leur icône.
+- Tous les trophées — catégories, trophées et épingles accessibles au clavier et aux lecteurs d'écran.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
 - Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
 - Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.
