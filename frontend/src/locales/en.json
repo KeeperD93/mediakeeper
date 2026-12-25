@@ -4967,7 +4967,8 @@
           "month_turning": "UTC and the instance's time are not in the same month yet: try again in a few hours.",
           "plan_changed": "The data changed since the simulation: simulate again.",
           "already_running": "A fix is already running.",
-          "backup_incomplete": "The backup is incomplete: nothing was changed."
+          "backup_incomplete": "The backup is incomplete: nothing was changed.",
+          "apply_uncertain": "Uncertain result: simulate again to see what is left to fix."
         },
         "watchXpSection": "Recalculate watch XP",
         "watchXpHint": "Redoes the XP earned by watching, watched title by watched title, with the current rule: 20 XP per hour of the title, on the date it was watched. Sign-ins, requests, trophies and admin grants do not move. A backup is made just before.",
@@ -4989,6 +4990,7 @@
         "watchXpApplied": "Watch XP recalculated for {players} player. Backup: {name} | Watch XP recalculated for {players} players. Backup: {name}",
         "watchXpErrors": {
           "plan_changed": "The data changed since the simulation: run it again.",
+          "simulation_stale": "This simulation is over an hour old: run it again.",
           "already_running": "A recalculation is already running.",
           "backup_incomplete": "Incomplete backup: nothing was changed.",
           "apply_failed": "The recalculation failed: nothing was changed.",

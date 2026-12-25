@@ -12,7 +12,7 @@ the journal unless writing it fails too.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,7 @@ from constants.watch_xp_recalc import (
     APPLY_UNCERTAIN,
     BACKUP_INCOMPLETE,
     PLAN_CHANGED,
+    SIMULATION_STALE,
 )
 from core.datetimes import to_utc
 from core.errors import CodedError
@@ -49,6 +50,8 @@ logger = logging.getLogger("mediakeeper.portal.watch_xp_recalc")
 BACKUP_LABEL = "watch_xp_recalc"
 # Names this tool in the reference of the rows it leaves behind.
 RECALC_ORIGIN = "watch_xp_recalc"
+# Only what was due by the moment of the simulation tells one plan from another.
+_SIMULATION_LASTS = timedelta(hours=1)
 
 
 class WatchXpRecalcRefused(CodedError):
@@ -173,6 +176,8 @@ async def apply_watch_xp_recalc(
     admin_user_id: int, ip: str | None, user_agent: str | None,
 ) -> dict:
     """Apply the plan the admin saw: ``as_of`` and the print of the simulation."""
+    if abs(datetime.now(UTC) - as_of) > _SIMULATION_LASTS:
+        raise WatchXpRecalcRefused(SIMULATION_STALE)
     if RECALC_LOCK.locked():
         raise WatchXpRecalcRefused(ALREADY_RUNNING)
     async with RECALC_LOCK:

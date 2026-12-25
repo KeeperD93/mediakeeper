@@ -1,9 +1,12 @@
 """Several passes over the libraries at once: a page opened on an empty cache starts one of its own."""
 import asyncio
 import random
+from unittest.mock import AsyncMock
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.playback_stats import LibraryCache
 from services.stats_aggregator.libraries import (
     _inventory,
     _listing,
@@ -24,6 +27,7 @@ from tests._library_inventory_helpers import (
     titles,
 )
 from tests._postgres_database import needs_postgres
+from tests._stats_library_helpers import _session
 
 pytestmark = needs_postgres
 
@@ -105,6 +109,38 @@ async def test_libraries_named_in_another_order_block_nobody(db_session):
     async with asyncio.timeout(60):
         for _ in range(3):
             await asyncio.gather(alone(libraries), alone(dict(reversed(libraries.items()))))
+
+
+async def test_passes_that_find_other_libraries_in_another_order_block_nobody(db_session, monkeypatch):
+    """The media server was installed again, and tells its libraries in no order: each pass writes the plays,
+    then the libraries, and stops a while after every write."""
+    db = db_session
+    for library_id in "ab":
+        db.add(LibraryCache(lib_id=library_id, name=f"Old {library_id}", collection_type="movies"))
+        play = _session(library_id, f"film-{library_id}", f"Old {library_id}")
+        play.library_id = library_id
+        db.add(play)
+    await db.commit()
+    monkeypatch.setattr(_refresh, "is_still_the_same", AsyncMock(return_value=False))
+
+    async def alone(libraries: dict):
+        async with AsyncSession(db.bind) as session:
+            execute = session.execute
+
+            async def slowly(*args, **kwargs):
+                result = await execute(*args, **kwargs)
+                await asyncio.sleep(0.05)
+                return result
+            session.execute = slowly
+            await _refresh._let_go_of_former_libraries(session, None, libraries)
+            await _refresh._keep_libraries(session, libraries)
+    async with asyncio.timeout(60):
+        for turn in range(3):
+            libraries = {one: {"Name": f"New {one} {turn}"} for one in "ab"}
+            await asyncio.gather(alone(libraries), alone(dict(reversed(libraries.items()))))
+
+    names = await db.execute(select(LibraryCache.lib_id, LibraryCache.name))
+    assert {row.lib_id: row.name for row in names} == {"a": "New a 2", "b": "New b 2"}
 
 
 async def test_passes_that_cross_while_everything_moves_leave_no_trace(db_session, monkeypatch, caplog):

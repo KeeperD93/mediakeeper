@@ -4,6 +4,7 @@ refuses, a commit that fails to answer, a request cancelled during its commit. N
 the plan is written, but maybe by that commit."""
 import asyncio
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,23 @@ async def test_a_plan_the_admin_has_not_seen_is_refused(client, db_session, back
     assert (resp.status_code, resp.json()["detail"]) == (409, "plan_changed")
     assert await snapshot(db_session) == before
     assert backups[0] == []
+
+
+@pytest.mark.parametrize(("minutes_ago", "status"), [(59, 200), (61, 409), (-61, 409)])
+async def test_a_simulation_is_applied_within_the_hour(client, db_session, backups, minutes_ago, status):
+    """The moment sent back decides what the plan is compared on: hardly anything, for one long past."""
+    await two_players(client, db_session)
+    confirmed = await confirmation(client)
+    before = await snapshot(db_session)
+
+    as_of = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+    resp = await client.post(APPLY, json={**confirmed, "as_of": as_of.isoformat()})
+
+    assert resp.status_code == status, resp.text
+    if status == 409:
+        assert resp.json()["detail"] == "simulation_stale"
+        assert await snapshot(db_session) == before
+        assert backups[0] == []
 
 
 async def test_nothing_is_written_without_a_full_backup(client, db_session, backups):

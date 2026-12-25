@@ -96,6 +96,7 @@ import { useToast } from '@/composables/useToast'
 import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
 import { TOAST_TYPE } from '@/constants/toast'
 import { localizedDateTime } from '@/utils/datetime'
+import { answerLost } from '@/utils/lostAnswer'
 
 // Trophies and XP of players changed: the parent reloads its user list.
 const emit = defineEmits(['changed'])
@@ -126,14 +127,10 @@ const kept = computed(() => {
   }
 })
 
-function showError(err) {
+function showError(err, code = err?.message) {
   console.error('[AdminDebugZoneCorrection]', err)
   showToast(
-    resolveScopedError(
-      'portal.admin.debug.zoneErrors',
-      err?.message,
-      'portal.admin.debug.errorGeneric',
-    ),
+    resolveScopedError('portal.admin.debug.zoneErrors', code, 'portal.admin.debug.errorGeneric'),
     TOAST_TYPE.ERR,
   )
 }
@@ -179,7 +176,14 @@ async function apply() {
     )
     emit('changed')
   } catch (err) {
-    showError(err)
+    if (answerLost(err)) {
+      // The players may be corrected: the old simulation goes, as the message asks for a new one.
+      summary.value = null
+      emit('changed')
+      showError(err, 'apply_uncertain')
+    } else {
+      showError(err)
+    }
   } finally {
     applying.value = false
   }
