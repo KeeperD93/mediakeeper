@@ -33,6 +33,7 @@ from api.portal.notification_settings import (
 )
 from api.portal.notifications import router as notifications_router
 from api.portal.onboarding import router as onboarding_router
+from api.portal.polls_admin import router as polls_admin_router
 from api.portal.profile_settings import (
     avatar_router as portal_avatar_router,
 )
@@ -60,6 +61,7 @@ router.include_router(requests_router)
 router.include_router(tickets_router)
 router.include_router(feedback_router)
 router.include_router(news_router)
+router.include_router(polls_admin_router)
 router.include_router(achievements_router)
 router.include_router(chat_router)
 router.include_router(social_router)

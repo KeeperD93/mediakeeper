@@ -1,0 +1,55 @@
+"""Who a poll asks, whether it is still open, and how anything it refuses is told."""
+from datetime import UTC, datetime
+from typing import cast
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
+
+from constants.polls import (
+    AUDIENCE_ADMINS,
+    AUDIENCE_EVERYONE,
+    AUDIENCE_MODERATORS,
+    AUDIENCE_STAFF,
+    POLL_NOT_FOUND,
+)
+from core.datetimes import assume_utc
+from core.errors import CodedError
+from models.portal.poll import Poll
+from services.portal.admin_users_constants import ROLE_ADMIN, ROLE_MODERATOR, ROLES
+
+_ASKED: dict[str, tuple[str, ...]] = {
+    AUDIENCE_EVERYONE: ROLES,
+    AUDIENCE_STAFF: (ROLE_MODERATOR, ROLE_ADMIN),
+    AUDIENCE_ADMINS: (ROLE_ADMIN,),
+    AUDIENCE_MODERATORS: (ROLE_MODERATOR,),
+}
+
+
+class PollRefused(CodedError):
+    """``code`` is safe to send to the client."""
+
+
+def in_audience(role: str | None, audience: str) -> bool:
+    return role in _ASKED[audience]
+
+
+def end_of(poll: Poll) -> datetime:
+    return cast(datetime, assume_utc(poll.ends_at))  # the column is never empty
+
+
+def is_open(poll: Poll, now: datetime | None = None) -> bool:
+    """Read from the time alone: a poll is over even if no task ran since."""
+    return end_of(poll) > (now or datetime.now(UTC))
+
+
+async def locked_poll(db: AsyncSession, poll_id: int) -> Poll:
+    """The poll with its ballots, held until the transaction ends: its end, its content and its
+    answers change one at a time."""
+    poll = await db.scalar(
+        select(Poll).where(Poll.id == poll_id).options(undefer(Poll.ballots))
+        .with_for_update().execution_options(populate_existing=True)
+    )
+    if poll is None:
+        raise PollRefused(POLL_NOT_FOUND)
+    return poll
