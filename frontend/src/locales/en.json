@@ -3170,7 +3170,7 @@
       "catalogSoon": "The catalog is not ready yet: movies and series will show here once the administrator has finished the setup.",
       "tmdbKey": "The TMDB key is missing, and it is free: without it, the search, the home and the title pages of the portal stay empty.",
       "addTmdbKey": "Add the key",
-      "country": "The country of the portal is still to be picked: it gives the age ratings, the platforms and the release dates.",
+      "country": "The country of the portal is still to choose: it gives the age ratings, the platforms and the release dates.",
       "pickCountry": "Choose the country"
     },
     "discover": {
