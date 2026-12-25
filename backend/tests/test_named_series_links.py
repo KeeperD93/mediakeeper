@@ -86,7 +86,8 @@ async def test_the_list_made_without_these_plays_is_asked_for_again(db_session, 
     """What the libraries held of it stays. So does the list of any other series."""
     if taken_back:
         await link_plays(db_session, _found(), await _watched(db_session, *watch("alice", SEA)))
-    db_session.add_all(SeriesOutline(tmdb_id=number, seasons={"1": [1, 2, 3]}, held={"1": [1]}, asked_at=NOW) for number in (7, 8))
+    for number in (7, 8):
+        await db_session.merge(SeriesOutline(tmdb_id=number, seasons={"1": [1, 2, 3]}, held={"1": [1]}, asked_at=NOW))
     await db_session.commit()
     if taken_back:
         await unlink_all(db_session)

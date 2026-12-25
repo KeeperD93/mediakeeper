@@ -72,7 +72,7 @@ async def unlink_all(db: AsyncSession) -> None:
     """Take back all that was ever linked, and nothing it gave: trophies and series finished have a way back of their own.
     The caller commits."""
     named = is_named(RemovedTitle.emby_item_id)
-    await _list_again(db, set(await db.scalars(select(RemovedTitle.tmdb_id).where(named).distinct())))
+    numbers = set(await db.scalars(select(RemovedTitle.tmdb_id).where(named)))
     for model, given in (
         # The media server says at once the series of an import and how long it lasts: without one, none had the other.
         (PlaybackSession, {"series_id": None, "runtime_ticks": None}),
@@ -84,11 +84,14 @@ async def unlink_all(db: AsyncSession) -> None:
     await db.execute(delete(RemovedTitle).where(named).execution_options(synchronize_session=False))
     # Or the search would not start again with the next recalculation.
     await db.execute(delete(Setting).where(Setting.key == NAMED_SERIES_ASKED_KEY))
+    await _list_again(db, numbers)
 
 
 async def _list_again(db: AsyncSession, numbers: Collection[int]) -> None:
-    """What TMDB lists of a series was read next to the plays there were: they are no longer the same."""
-    await db.execute(
-        update(SeriesOutline).where(SeriesOutline.tmdb_id.in_(numbers)).values(seasons=None, asked_at=None)
-        .execution_options(synchronize_session=False)
-    )
+    """What TMDB lists of a series was read next to the plays there were: they are no longer the same. Last of all, and even
+    without a list yet: a scan that is asking for it now holds this row to look at them once more."""
+    if numbers:
+        await db.execute(
+            insert_into(db, SeriesOutline).on_conflict_do_update(index_elements=["tmdb_id"], set_={"seasons": None, "asked_at": None}),
+            [{"tmdb_id": number} for number in sorted(numbers)],
+        )
