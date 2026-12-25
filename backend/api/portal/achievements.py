@@ -59,7 +59,8 @@ class ShownUnlocks(BaseModel):
     """The trophies a page is about to show. No more than there are."""
 
     model_config = ConfigDict(extra="forbid")
-    achievement_ids: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(
+    # Spelled as the catalogue does: the database refuses some characters, a null one first.
+    achievement_ids: list[Annotated[str, Field(pattern=r"^\w{1,50}$")]] = Field(
         ..., min_length=1, max_length=len(ACHIEVEMENT_DEFS),
     )
 

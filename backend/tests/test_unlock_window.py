@@ -96,10 +96,14 @@ async def test_a_member_marks_their_own_trophies_only(client, db_session, alice)
     {"achievement_ids": []},
     {"achievement_ids": [""]},
     {"achievement_ids": ["x" * 51]},
+    {"achievement_ids": ["movie_buff_1\u0000"]},
     {"achievement_ids": ["movie_buff_1"] * (len(ACHIEVEMENT_DEFS) + 1)},
     {"achievement_ids": "movie_buff_1"},
     {"achievement_ids": ["movie_buff_1"], "user_id": 1},
-], ids=["nothing", "no trophy", "empty name", "name too long", "more than there are", "not a list", "somebody else"])
+], ids=[
+    "nothing", "no trophy", "empty name", "name too long", "null character", "more than there are", "not a list",
+    "somebody else",
+])
 async def test_a_body_that_names_no_trophy_is_refused(client, alice, body):
     assert (await client.post(SHOWN, json=body)).status_code == 422
 
