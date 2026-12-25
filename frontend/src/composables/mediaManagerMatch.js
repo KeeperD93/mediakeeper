@@ -14,7 +14,7 @@ import {
   searchType,
   newNames,
   naming,
-  anomalyRules,
+  titleLang,
   expandedMode,
   moveHistory,
   _saveMoveHistory,
@@ -234,7 +234,7 @@ async function _generate(wanted, chosen, addMode = false) {
 }
 
 async function _doMatchFromTMDB(item, fr, wanted) {
-  const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+  const lang = titleLang.value
   const langParam = `?language=${encodeURIComponent(lang)}`
   const seasonsToLoad = []
   if (!currentSeason.value) {
@@ -283,7 +283,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
           )
           .trim()
         try {
-          const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+          const lang = titleLang.value
           const results = await apiGet(
             `/api/media/tmdb/search/movie?q=${encodeURIComponent(guessTitle)}&language=${encodeURIComponent(lang)}`,
           )
@@ -321,7 +321,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
     else if (mXx) neededSeasons.add(parseInt(mXx[1]))
   })
   if (neededSeasons.size === 0) neededSeasons.add(currentSeason.value || 1)
-  const _lang = anomalyRules.value._tmdbLang || 'fr-FR'
+  const _lang = titleLang.value
   const allEps = {}
   for (const sNum of neededSeasons) {
     try {

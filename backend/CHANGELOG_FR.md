@@ -65,10 +65,14 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
 - Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
+- Statistiques — l'import n'invente plus de bibliothèque « Films », « Séries » ou « Musique ».
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
+- Assistant d'installation — la langue choisie devient aussi celle du portail et des annonces.
+- Langue — un navigateur ni en français ni en anglais ouvre MediaKeeper en anglais.
+- Discord — une annonce en anglais dit « Season 3 », plus « Saison 3 ».
 - Gestionnaire — déplacer, extraire ou fusionner n'écrase plus aucun fichier sans votre accord.
 - Gestionnaire — un remplacement ou un déplacement interrompu ne fait plus perdre de fichier.
 - Gestionnaire — un élément en cours de déplacement ne peut plus être renommé, remplacé ni supprimé.
@@ -79,6 +83,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — les noms proposés à des fichiers partent avec leur dossier, et ceux montrés sont ceux envoyés.
 - Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
+- Gestionnaire — un onglet peut porter un nom dans tous les alphabets.
+- Gestionnaire — titres et dossiers de saison dans la langue de l'interface, tant qu'aucune n'est choisie.
+- Administration en anglais — tailles, espace libre et nombre de lectures ne restent plus en français.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
@@ -91,8 +98,12 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.
 - Sous-titres — un téléchargement décalé affiche de nouveau l'alerte et sa correction.
+- Sous-titres — téléchargement automatique : un sous-titre néerlandais, tchèque, roumain ou grec déjà là n'est plus repris.
+- Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
+- Sous-titres — la grille d'une série de plus de 500 épisodes les montre tous.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
+- Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.
 - Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Bonus d'XP — seules les actions qui rapportent sont proposées.
 - Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.
@@ -101,6 +112,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
 - Suivi — une analyse lancée pendant une coupure d'Emby ou de TMDB ne vide plus la liste.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
+- Suivi — les dates de sortie ne sont plus affichées un jour trop tôt en Amérique.
+- Suivi — la recherche d'un titre répond dans votre langue.
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
@@ -135,6 +148,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
 - Statistiques — médiathèques : taille et nombre de titres gardés quand Emby ne répond pas.
 - Statistiques — une médiathèque renommée garde ses lectures, même celles de titres disparus.
+- Statistiques — une médiathèque nommée en japonais, en russe ou en grec garde ses propres lectures.
 - Cloche des notifications — message de chat signalé traduit, pastille comprise.
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.
@@ -145,6 +159,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Outils de debug — « Réinitialiser pour tous » ne reprend que l'XP donnée par le trophée.
 - Outils de debug — un trophée regagné après avoir été verrouillé est bien enregistré.
 - Outils de debug — trophées comptés en UTC : sauvegarde impossible et résultat incertain signalés, trophée regagné annoncé.
+- Portail — trophées secrets : ils se gagnent quelle que soit la langue des fiches Emby (clé TMDB nécessaire).
 - Portail — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
 - Portail — Événements : le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Portail — Événements : plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
@@ -152,6 +167,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
 - Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
+- Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Administrateurs — un pseudo réinitialisé avant cette mise à jour est à rechoisir.

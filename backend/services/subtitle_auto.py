@@ -16,6 +16,7 @@ from services.opensubtitles import (
     download_subtitle,
     compute_file_hash,
     _normalize_lang,
+    short_lang,
 )
 from services.subtitle_history import record_download
 
@@ -34,7 +35,7 @@ async def check_and_download_new(db: AsyncSession) -> None:
     if not profile or not profile.get("auto_download"):
         return
 
-    languages = profile.get("languages") or ["fre", "eng"]
+    languages = [_normalize_lang(lang) for lang in profile.get("languages") or ["fre", "eng"]]
     min_score = profile.get("min_score", 3.0)
 
     # 2. Recuperer le last check
@@ -80,14 +81,6 @@ async def check_and_download_new(db: AsyncSession) -> None:
 
         logger.info("[subtitle_auto] Found %s new items since %s", len(items), last_check)
 
-        lang_map = {
-            "fre": "fr", "eng": "en", "spa": "es", "ger": "de", "ita": "it", "por": "pt",
-            "jpn": "ja", "chi": "zh", "kor": "ko", "rus": "ru", "ara": "ar", "nld": "nl",
-            "dut": "nl", "pol": "pl", "tur": "tr", "swe": "sv", "dan": "da", "nor": "no",
-            "fin": "fi", "ces": "cs", "cze": "cs", "ron": "ro", "rum": "ro", "hun": "hu",
-            "ell": "el", "gre": "el", "heb": "he", "tha": "th", "vie": "vi", "ind": "id",
-            "ukr": "uk", "hin": "hi",
-        }
         downloaded = 0
 
         for item in items:
@@ -120,7 +113,7 @@ async def check_and_download_new(db: AsyncSession) -> None:
             for lang in missing[:1]:  # Une langue a la fois pour limiter le quota
                 search_body = {
                     "query": item.get("SeriesName") or item_name,
-                    "languages": lang_map.get(lang, lang),
+                    "languages": short_lang(lang),
                 }
                 if item_type == "Movie":
                     if providers.get("Tmdb"):
@@ -157,7 +150,7 @@ async def check_and_download_new(db: AsyncSession) -> None:
                 # Destination
                 if not file_path:
                     continue
-                lang_short = lang_map.get(lang, lang)
+                lang_short = short_lang(lang)
                 dot_idx = file_path.rfind(".")
                 dest = (file_path[:dot_idx] + f".{lang_short}.srt") if dot_idx > 0 else (file_path + f".{lang_short}.srt")
 
@@ -176,7 +169,7 @@ async def check_and_download_new(db: AsyncSession) -> None:
                             os_file_id=best["file_id"],
                             os_subtitle_id=best.get("subtitle_id", ""),
                             file_name=best.get("file_name", ""),
-                            language=lang_map.get(lang, lang),
+                            language=lang_short,
                             destination=dest,
                             file_size=dl.get("size"),
                             quality_score=best.get("quality_score"),

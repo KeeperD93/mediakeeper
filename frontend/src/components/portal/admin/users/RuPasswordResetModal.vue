@@ -28,7 +28,12 @@
             <p class="ru-help">{{ $t('requestsAdmin.users.drawer.security.passwordResetHelp') }}</p>
             <div class="ru-pwd-row">
               <input :value="password" type="text" readonly class="ru-mono" />
-              <button type="button" class="ru-pwd-toggle" :title="$t('common.copy')" @click="copy">
+              <button
+                type="button"
+                class="ru-pwd-toggle"
+                :title="$t('common.copy')"
+                @click="copy(password)"
+              >
                 <component :is="copied ? Check : Copy" :size="16" />
               </button>
             </div>
@@ -49,6 +54,7 @@
 import { ref, toRef, useId } from 'vue'
 import { Check, Copy, X } from 'lucide-vue-next'
 
+import { useCopy } from '@/composables/useCopy'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import '@/assets/styles/portal/admin-users-modals.css'
 
@@ -59,21 +65,9 @@ const props = defineProps({
 const emit = defineEmits(['close'])
 const titleId = useId()
 
-const copied = ref(false)
+const { copied, copy } = useCopy()
 const panelRef = ref(null)
 const closeBtnRef = ref(null)
-
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(props.password)
-    copied.value = true
-    setTimeout(() => {
-      copied.value = false
-    }, 2000)
-  } catch {
-    /* Clipboard API unavailable — admin can still select manually. */
-  }
-}
 
 function close() {
   emit('close')

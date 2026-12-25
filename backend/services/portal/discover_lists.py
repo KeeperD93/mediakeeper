@@ -16,6 +16,7 @@ from core.ttl_cache import SourceUnavailable
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, tmdb_language, TMDB_BASE
 from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
 from services.portal.discover_cache import as_seen_now, kept_tmdb_list
+from services.portal.discover_filters import CATEGORY_FILTERS, VALID_SORTS
 from services.portal.runtime_cache import resolve_runtimes
 
 logger = logging.getLogger("mediakeeper.portal.discover")
@@ -107,17 +108,18 @@ async def get_oscar_winners(
     include_adult: bool = False, hide_genreless: bool = True,
 ) -> list[dict]:
     """
-    Films winning / nominated for major awards (Oscars, Cannes, Cesars, BAFTA,
-    Golden Globes...). This category changes very rarely, so we pull each
-    day a stable random sample over 24h from a pool of 5 pages.
+    The most acclaimed films, chosen as on the page this row opens: TMDB says
+    nothing of awards. They change very rarely, so we pull each day a stable
+    random sample over 24h from a pool of 5 pages.
     """
     import random
+    acclaimed = CATEGORY_FILTERS["oscars"]
     pool: list[dict] = []
     for p in range(1, 6):
         chunk = await _fetch_page("/discover/movie", p, {
-            "sort_by": "vote_average.desc",
-            "vote_count.gte": "500",
-            "with_keywords": "207317",
+            "sort_by": VALID_SORTS[acclaimed["default_sort"]],
+            "vote_count.gte": acclaimed["vote_count_gte"],
+            "vote_average.gte": acclaimed["vote_average_gte"],
         }, include_adult=include_adult, hide_genreless=hide_genreless, language=language)
         if not chunk:
             break

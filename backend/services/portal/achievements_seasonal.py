@@ -7,10 +7,11 @@ for: a badge could claim a year the trophy was never earned on, and miss the
 year it was. One rule, one answer.
 """
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, datetime, tzinfo
 from typing import NamedTuple
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -19,10 +20,13 @@ from services.instance_time import get_instance_zone, to_local
 from services.portal.achievements_utils import _build_playback_user_filter
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.trophy_rules import (
+    MOVIE,
     RULES,
     Player,
     Rule,
+    Title,
     finished_at,
+    load_titles,
 )
 
 _NEW_YEAR = "secret_newyear"
@@ -46,6 +50,7 @@ SEASONAL_COLUMNS = (
     PlaybackSession.started_at,
     PlaybackSession.ended_at,
     PlaybackSession.completed_at,
+    PlaybackSession.item_id,
     PlaybackSession.item_type,
     PlaybackSession.genres,
     PlaybackSession.item_name,
@@ -61,13 +66,16 @@ class SeasonalPlay(NamedTuple):
     started_at: datetime
     ended_at: datetime | None
     completed_at: datetime
+    item_id: str
     item_type: str
     genres: str | None
     item_name: str
     local_start: datetime
 
 
-def _years_matching(achievement_id: str, plays: list[SeasonalPlay], zone: tzinfo) -> list[int]:
+def _years_matching(
+    achievement_id: str, plays: list[SeasonalPlay], titles: Mapping[str, Title], zone: tzinfo,
+) -> list[int]:
     """The local years whose own plays satisfy the rule of this trophy.
 
     Asked one year at a time, so the answer is the trophy's own rule and not a
@@ -82,7 +90,7 @@ def _years_matching(achievement_id: str, plays: list[SeasonalPlay], zone: tzinfo
     now = datetime.now(UTC)
     return sorted(
         year for year, year_plays in by_year.items()
-        if (progress := rule.read(Player(now=now, zone=zone, plays=year_plays))) and progress.value
+        if (progress := rule.read(Player(now=now, zone=zone, plays=year_plays, titles=titles))) and progress.value
     )
 
 
@@ -102,13 +110,16 @@ async def _compute_seasonal_years(
     )).all()
     zone = await get_instance_zone(db)
     plays = [
-        SeasonalPlay(started, to_utc(row.ended_at), finished, row.item_type, row.genres, row.item_name, local_start)
+        SeasonalPlay(
+            started, to_utc(row.ended_at), finished, row.item_id, row.item_type, row.genres, row.item_name, local_start,
+        )
         for row in rows
         if (finished := finished_at(row)) and (started := to_utc(row.started_at))
         and (local_start := to_local(started, zone))
     ]
+    titles = await load_titles(db, and_(base_filter, PlaybackSession.item_type == MOVIE))
 
     return {
-        achievement_id: _years_matching(achievement_id, plays, zone)
+        achievement_id: _years_matching(achievement_id, plays, titles, zone)
         for achievement_id in SEASONAL_IDS
     }

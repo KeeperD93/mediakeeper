@@ -40,6 +40,9 @@ logger = logging.getLogger("mediakeeper.portal.library_notifications")
 # filled up while the instance was down works through the backlog a batch at
 # a time, so what it asks TMDB about genres stays bounded.
 MAX_TITLES_PER_PASS = 50
+# More titles waiting than this are no arrivals: a library read whole for the first time, or a new
+# one. Told batch after batch, they would ring every five minutes for days.
+MAX_TITLES_WAITING = 500
 
 
 async def announce_library_arrivals(db: AsyncSession) -> int:
@@ -58,6 +61,12 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
     if mark is None:
         await _mark_caught_up(db)
         return 0
+
+    waiting = await db.scalar(select(func.count(EmbyTmdbIndex.id)).where(EmbyTmdbIndex.id > mark)) or 0
+    if waiting > MAX_TITLES_WAITING:
+        # But for the films somebody waits for: these are told below, whatever comes with them.
+        logger.info("[LIBRARY] %d titles at once, taken as already told", waiting)
+        mark = await _mark_caught_up(db) or mark
 
     rows = list((await db.execute(
         select(
@@ -87,17 +96,17 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
     return told
 
 
-async def _mark_caught_up(db: AsyncSession) -> None:
-    """Take the library as already told, without a word to anybody.
+async def _mark_caught_up(db: AsyncSession) -> int | None:
+    """Take the library as already told, without a word to anybody, and return the last row of its index.
 
     An index with nothing in it yet is left alone: the first scan of a fresh
     install is what fills it, and a mark set before that would make a whole
     library read as news.
     """
     newest = await db.scalar(select(func.max(EmbyTmdbIndex.id)))
-    if newest is None:
-        return
-    await set_setting(db, LIBRARY_SEEN_INDEX_SETTING, str(newest))
+    if newest is not None:
+        await set_setting(db, LIBRARY_SEEN_INDEX_SETTING, str(newest))
+    return newest
 
 
 def _title_payload(row: Row) -> dict:

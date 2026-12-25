@@ -10,7 +10,7 @@ import { defineAsyncComponent, h, KeepAlive, nextTick, ref } from 'vue'
 const apiGet = vi.hoisted(() => vi.fn())
 const apiFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('@/i18n', () => ({ default: { global: { t: key => key } } }))
+vi.mock('@/i18n', () => ({ default: { global: { t: key => key } }, getLocale: () => 'en' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key, te: () => false }) }))
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiFetch }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: vi.fn() }) }))

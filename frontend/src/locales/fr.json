@@ -496,6 +496,7 @@
     "ruleSpecial": "Au moins un caractère spécial (!{'@'}#$...)"
   },
   "dashboard": {
+    "diskFree": "{size} libres",
     "title": "Tableau de bord",
     "subtitle": "Vue d'ensemble de votre infrastructure",
     "totalPlays": "Total lectures",
@@ -628,6 +629,7 @@
     }
   },
   "stats": {
+    "playsCount": "{n} lecture | {n} lectures",
     "title": "Statistiques",
     "general": "Général",
     "users": "Utilisateurs",
@@ -1317,6 +1319,7 @@
     "newPath": "Nouveau chemin",
     "existingFoldersCount": "{count} dossier | {count} dossiers",
     "seriesNamePlaceholder": "Ex : Hero Inside (2023)",
+    "folderRenameOnly": "seul le nom du dossier change",
     "seriesNameMissingShort": "Renseignez un nom de série",
     "createFolderHere": "Créer un dossier ici",
     "createFolderPlaceholder": "Nom du nouveau dossier...",
@@ -1600,7 +1603,6 @@
       "create_folder_failed": "Le dossier n'a pas pu être créé : vérifiez les droits d'accès et l'espace disque.",
       "create_folders_failed": "Les dossiers n'ont pas pu être créés : vérifiez les droits d'accès et l'espace disque.",
       "name_and_path_required": "Indiquez un nom et choisissez un dossier.",
-      "invalid_name": "Ce nom est refusé : il faut au moins une lettre sans accent ou un chiffre.",
       "category_already_exists": "Un onglet porte déjà ce nom, ou un nom presque identique.",
       "category_not_found": "Cet onglet n'existe plus, rechargez la page.",
       "category_set_mismatch": "La liste des onglets a changé entre-temps, rechargez la page.",
@@ -1977,7 +1979,7 @@
     "stepWelcome": "Bienvenue",
     "stepLocale": "Langue et fuseau",
     "localeTitle": "Langue et fuseau horaire",
-    "localeDesc": "Choisissez la langue de l'interface et le fuseau de votre instance. Vous pourrez les changer à tout moment dans Paramètres, onglet Général.",
+    "localeDesc": "Choisissez la langue de votre instance, portail des membres compris, et son fuseau. Vous pourrez ensuite changer la vôtre et le fuseau dans Paramètres, onglet Général, et celle du portail dans ses paramètres.",
     "stepFolders": "Dossiers",
     "stepTour": "Tour",
     "stepDone": "Terminé",
@@ -4415,7 +4417,7 @@
       "secretNightOwl": "Oiseau de Nuit",
       "secretNightOwl_desc": "Voir en entier 50 films ou épisodes lancés entre minuit et 5h du matin",
       "secretChristmas": "Esprit de Noël",
-      "secretChristmas_desc": "Voir en entier, en décembre, un film dont le titre parle de Noël",
+      "secretChristmas_desc": "Voir un film de Noël en entier au mois de décembre",
       "secretHalloween": "Trick or Treat",
       "secretHalloween_desc": "Voir un film d'horreur en entier le 31 octobre",
       "secretValentine": "Valentine",
@@ -4669,6 +4671,18 @@
       "noTrophiesInCategory": "Aucun trophée dans cette catégorie",
       "ofPlayers": "des joueurs",
       "unlockedOn": "Débloqué le",
+      "trophyCategories": {
+        "all": "Tous",
+        "watching": "Visionnage",
+        "dedication": "Assiduité",
+        "diversity": "Diversité",
+        "special": "Spéciaux",
+        "community": "Communauté",
+        "ranking": "Classement",
+        "meta": "Profil",
+        "mastery": "Maîtres",
+        "secret": "Secrets"
+      },
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
       "pinnedBadges": "Trophées épinglés",

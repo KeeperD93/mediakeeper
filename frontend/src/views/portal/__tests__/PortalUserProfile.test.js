@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
+import i18n from '@/i18n'
 import PortalUserProfile from '@/views/portal/PortalUserProfile.vue'
 
 const apiGet = vi.fn()
@@ -29,6 +30,7 @@ async function mountWith(payload) {
   apiGet.mockResolvedValue(payload)
   const wrapper = mount(PortalUserProfile, {
     global: {
+      plugins: [i18n],
       stubs: { RankSidebarCard: true, MkSpinner: true },
       mocks: { $t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key) },
     },

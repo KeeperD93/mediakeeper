@@ -24,6 +24,8 @@ services:
       # ── Timezone: adjust to your location ──
       #   Europe/Paris, America/New_York, Asia/Tokyo, etc.
       - TZ=Europe/Paris
+      # Language of the portal until an administrator picks one: fr (default) or en.
+      # - MK_DEFAULT_LOCALE=en
       - PUID=1024
       - PGID=100
       - MK_SEPARATE_BACKGROUND_WORKER=true

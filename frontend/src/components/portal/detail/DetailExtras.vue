@@ -71,7 +71,7 @@ function translateType(type) {
 function formatDate(iso) {
   if (!iso) return ''
   try {
-    return localizedDate(new Date(iso))
+    return localizedDate(iso)
   } catch {
     return iso
   }

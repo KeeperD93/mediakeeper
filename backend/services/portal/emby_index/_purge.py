@@ -17,7 +17,7 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 _CHUNK = 500
 _KEPT = (
     "tmdb_id", "media_type", "title", "production_year", "original_language",
-    "collection_id", "enriched_at", "date_created",
+    "collection_id", "genre_ids", "christmas", "enriched_at", "date_created",
 )
 
 
@@ -85,7 +85,8 @@ async def recall_returned(db: AsyncSession) -> None:
         if title.original_language is None:
             title.original_language = kept.original_language
         if title.enriched_at is None:
-            title.collection_id, title.enriched_at = kept.collection_id, kept.enriched_at
+            for field in ("collection_id", "genre_ids", "christmas", "enriched_at"):
+                setattr(title, field, getattr(kept, field))
     back = [kept.id for _, kept in returned]
     for start in range(0, len(back), _CHUNK):
         await db.execute(delete(RemovedTitle).where(RemovedTitle.id.in_(back[start:start + _CHUNK])))

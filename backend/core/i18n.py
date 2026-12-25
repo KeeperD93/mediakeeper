@@ -26,7 +26,8 @@ def normalize_locale(raw: str | None) -> str | None:
 
 # No-header fallback only (server jobs, curl) — the frontend always sends one.
 # Quotes and all: docker run --env-file hands them over with the value.
-DEFAULT_LOCALE = normalize_locale(os.getenv("MK_DEFAULT_LOCALE", "").strip(" \"'")) or "fr"
+GIVEN_LOCALE = normalize_locale(os.getenv("MK_DEFAULT_LOCALE", "").strip(" \"'"))
+DEFAULT_LOCALE = GIVEN_LOCALE or "fr"
 
 
 def resolve_locale(x_mk_locale: str | None, accept_language: str | None) -> str:

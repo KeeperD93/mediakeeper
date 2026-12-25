@@ -60,7 +60,7 @@
             >
               <component :is="cat.icon" :size="18" class="ta-cat-icon" />
               <div class="ta-cat-info">
-                <div class="ta-cat-name">{{ cat.label }}</div>
+                <div class="ta-cat-name">{{ $t(`portal.profile.trophyCategories.${cat.id}`) }}</div>
                 <div class="ta-cat-count">{{ cat.unlocked }} / {{ cat.total }}</div>
               </div>
               <div class="ta-cat-bar">

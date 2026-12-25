@@ -1,4 +1,4 @@
-"""Migration 104: the series a member follows, and what a reminder keeps of its film.
+"""Migration 105: the series a member follows, and what a reminder keeps of its film.
 
 The database is built from the current models, which already hold everything: the round trip
 downgrade → upgrade is what proves the migration adds it back. On SQLite, then on PostgreSQL.
@@ -12,8 +12,8 @@ from alembic import command
 from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
-REVISION = "104_a_member_follows_a_series"
-PREVIOUS = "103_a_trophy_waits_for_its_window"
+REVISION = "105_a_member_follows_a_series"
+PREVIOUS = "104_a_title_knows_its_genres"
 TABLES = ("series_follows", "followed_series")
 ADDED = {"title", "poster_url", "is_adult", "checked_on"}
 

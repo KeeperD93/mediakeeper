@@ -76,6 +76,7 @@ This section intentionally has no date so it is not shown to users.
 - "Genre Master" trophy — a hundred different titles of one genre: watching the same one again no longer counts.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 - Sign-out — closes the session of this device; your other devices stay signed in.
+- Sign-in — the page is in English for a browser neither in French nor in English.
 - Settings — Account: the page says that a password changed in Emby signs out no device.
 - Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
@@ -83,9 +84,12 @@ This section intentionally has no date so it is not shown to users.
 - Language trophies — they count the language you listen to and the subtitles you turn on.
 - Home — the banner stays on its title for the whole trailer.
 - My lists — the "Public" tab shows the lists made public.
+- "Copy" buttons — they work over http too, or say that the copy failed.
+- Title page and calendar — the release date is no longer shown a day early in America.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Requesting a title — an automatic quota counts the days you visit, even without signing in again.
+- Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
 - Help — an article the administrator edits no longer comes back as a double.
@@ -112,6 +116,7 @@ This section intentionally has no date so it is not shown to users.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
 - Genres — series count towards the profile's genres and the genre trophies.
+- My profile — your genres are right whatever the language your library's titles are described in.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
@@ -151,6 +156,7 @@ This section intentionally has no date so it is not shown to users.
 - Trailers — several playing at the same time no longer block the portal.
 - "Photogenic" trophy — only unlocks when you upload a profile picture of your own.
 - Secret trophies — a problem that affected earning them has been fixed: "Trick or Treat", "Christmas Spirit", "Valentine", "Easter", "Friday the 13th", "Happy New Year", "Summer Vibes", "Early Bird", "Night Owl", "Insomniac", "The Gourmet", "Sunday Funday", "Faithful", "The Nostalgic", "The Latecomer", "The Classic", "The Purist", "The Bilingual", "4K Addict", "Pilot", "The Butterfly", "The Zapper", "The Indecisive", "Double Feature", "Triple Feature", "The Ghost", "The Loner", "In Sync", "The King", "No Life", "Background Noise", "Ultimate All-Nighter", "Ultimate Marathoner", "The Ultimate Collector" and "The Whole Thing".
+- Secret trophies — earned whatever the language your library's titles are described in.
 - "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
 - Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
@@ -181,6 +187,7 @@ This section intentionally has no date so it is not shown to users.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Trophies and calendar — their window works from the keyboard, and Escape closes it.
+- All trophies — the categories are in your language, "Curator" and "Librarian" have their icon.
 - Expired session — something that was not sent is no longer announced as done.
 - Sign-out — the page reloads: its bell and counters are those of the next account.
 - Server restart — an open page reloads, and you stay signed in.
@@ -195,6 +202,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Home — during a TMDB outage, most rows keep their last list.
+- Home — "Oscars & awards": the best rated movies, no longer Christmas ones.
 - Title page — runtime written properly: "2h08" instead of "2h8".
 - Title page — always the right title, even when going back while another one loads.
 

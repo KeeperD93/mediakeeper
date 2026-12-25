@@ -37,9 +37,9 @@ describe('fmtSize', () => {
     expect(fmtSize(0)).toBe('—')
   })
   it('scales to TB / GB / MB', () => {
-    expect(fmtSize(1099511627776)).toBe('1.00 TB')
-    expect(fmtSize(2147483648)).toBe('2.00 GB')
-    expect(fmtSize(5242880)).toBe('5.0 MB')
+    expect(fmtSize(1099511627776)).toBe('1 TB')
+    expect(fmtSize(2147483648)).toBe('2 GB')
+    expect(fmtSize(5242880)).toBe('5 MB')
   })
 })
 

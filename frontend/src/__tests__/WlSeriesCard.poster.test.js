@@ -2,7 +2,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: { value: 'en' } }) }))
+vi.mock('vue-i18n', async importOriginal => ({
+  ...(await importOriginal()),
+  useI18n: () => ({ t: key => key, locale: { value: 'en' } }),
+}))
 
 import WlSeriesCard from '@/components/watchlist/WlSeriesCard.vue'
 
