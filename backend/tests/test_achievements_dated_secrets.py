@@ -21,7 +21,7 @@ from tests._portal_profile_helpers import make_portal_user
 HALLOWEEN = datetime(2026, 10, 31, 12, tzinfo=UTC)
 VALENTINE = datetime(2026, 2, 14, 12, tzinfo=UTC)
 EASTER = datetime(2026, 4, 5, 12, tzinfo=UTC)  # Easter Sunday 2026
-DECEMBER = datetime(2026, 12, 15, 12, tzinfo=UTC)
+CHRISTMAS = datetime(2026, 12, 25, 12, tzinfo=UTC)
 
 
 def _play(
@@ -62,7 +62,7 @@ async def _unlocked(db, user_id: int, achievement_id: str) -> bool:
         ("secret_halloween", HALLOWEEN, "Horror", "Test Movie"),
         ("secret_valentine", VALENTINE, "Romance", "Test Movie"),
         ("secret_easter", EASTER, "Family", "Test Movie"),
-        ("secret_christmas", DECEMBER, "Comedy", "A Test Christmas"),
+        ("secret_christmas", CHRISTMAS, "Comedy", "A Test Christmas"),
     ],
 )
 @pytest.mark.asyncio
@@ -89,7 +89,7 @@ async def test_a_dated_secret_unlocks_on_the_play_it_promises(
         ("secret_valentine", VALENTINE, "Horror", "Test Movie"),
         ("secret_easter", EASTER, "Horror", "Test Movie"),
         # Right month, a title that names nothing.
-        ("secret_christmas", DECEMBER, "Comedy", "Test Movie"),
+        ("secret_christmas", CHRISTMAS, "Comedy", "Test Movie"),
     ],
 )
 @pytest.mark.asyncio
@@ -111,7 +111,7 @@ async def test_a_dated_secret_stays_locked_without_what_it_asks(
 async def test_a_festive_movie_given_up_unlocks_nothing(db_session):
     alice, _ = await make_portal_user(db_session, username="Alice")
     await seed_achievements(db_session)
-    for started, genres in ((HALLOWEEN, "Horror"), (VALENTINE, "Romance"), (EASTER, "Family"), (DECEMBER, None)):
+    for started, genres in ((HALLOWEEN, "Horror"), (VALENTINE, "Romance"), (EASTER, "Family"), (CHRISTMAS, None)):
         _play(db_session, emby_id="emby-Alice", started=started, genres=genres,
               item_name="A Test Christmas", finished=False)
     await db_session.commit()
