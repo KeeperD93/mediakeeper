@@ -49,7 +49,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
 - Portal — Globe-Trotter: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
-- XP of the day — given at the first visit to the portal ("First visit of the day" in the XP history).
+- XP of the day — 10 XP instead of 2, at the first visit to the portal ("First visit of the day" in the XP history).
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".

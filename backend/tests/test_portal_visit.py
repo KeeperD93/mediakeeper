@@ -7,8 +7,14 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.leaderboard import LeaderboardPeriod
+from models.portal.event import MKNotification
 from models.portal.profile import UserProfile
+from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
+from services.portal.admin_users_feed import list_user_xp_ledger
+from services.portal.daily_digest_account import xp_yesterday
+from services.portal.profile_stats_ranking import compute_leaderboard_only
 from services.portal.xp import XP_TABLE, _grants
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 from tests._postgres_database import needs_postgres
@@ -80,6 +86,31 @@ async def test_the_first_visit_of_the_day_gives_its_xp_and_shows_it(client, db_s
     assert await _earned(db_session, alice.id) == (first, [f"{today}@UTC"])
     # The other visits only read.
     assert locked == []
+
+
+async def test_the_ten_xp_of_a_visit_show_everywhere_and_ring_no_bell(client, db_session, alice):
+    assert (await client.get(ME)).json()["profile"]["xp"] == 10
+
+    # Read from the row itself, should midnight pass in between.
+    visited = await db_session.scalar(select(XpLedger.created_at))
+    tomorrow = visited.replace(tzinfo=UTC) + timedelta(days=1)
+    assert await xp_yesterday(db_session, alice.id, now=tomorrow, zone=UTC) == 10
+    board = await compute_leaderboard_only(db_session, period=LeaderboardPeriod.ALL)
+    assert [(row["user_id"], row["period_xp"]) for row in board["items"]] == [(alice.id, 10)]
+    history = (await list_user_xp_ledger(db_session, alice.id))["items"]
+    assert [(row["action"], row["xp"]) for row in history] == [("daily_login", 10)]
+    assert (await db_session.scalars(select(MKNotification.id))).all() == []
+
+
+async def test_a_bonus_multiplies_the_xp_of_the_visit(client, db_session, alice):
+    now = datetime.now(UTC)
+    db_session.add(XpBoostEvent(
+        name="Test bonus", multiplier=2.5, action_filter="daily_login", enabled=True,
+        starts_at=now - timedelta(days=1), ends_at=now + timedelta(days=1),
+    ))
+    await db_session.commit()
+
+    assert (await client.get(ME)).json()["profile"]["xp"] == 25
 
 
 async def test_the_next_day_gives_it_again(client, db_session, alice, monkeypatch):

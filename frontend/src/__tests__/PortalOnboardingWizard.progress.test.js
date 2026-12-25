@@ -78,9 +78,9 @@ describe('PortalOnboardingWizard, the progress', () => {
     expect(gains[0]).toContain(`rapporte ${PORTAL_XP_RATES.WATCH_PER_HOUR * 2} XP`)
     expect(gains[1]).toContain(`+${PORTAL_XP_RATES.REQUEST} XP par demande`)
     expect(gains[1]).toContain(`jusqu’à ${PORTAL_XP_RATES.REQUEST_DAILY_CAP} XP par jour`)
-    // The sign-in of the day carries no figure until its new amount ships.
-    expect(gains[3]).toBe('De l’XP à votre première visite de la journée.')
-    expect(gains[3]).not.toMatch(/\d/)
+    expect(gains[3]).toBe(
+      `+${PORTAL_XP_RATES.DAILY_VISIT} XP à votre première visite de la journée.`,
+    )
   })
 
   it('tells the trophies and the month’s leaderboard apart, secrets included', async () => {

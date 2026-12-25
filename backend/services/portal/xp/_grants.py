@@ -2,7 +2,7 @@
 Direct XP grants: who may earn, the ledger and the daily caps.
 
 Direct grants:
-  - daily_login:           2 XP  (first visit of a day)
+  - daily_login:          10 XP  (first visit of a day)
   - request_created:       5 XP  (max 5/day)
   - achievement_unlocked: 20-100 (one-time per achievement, amount = ach.xp_reward)
 
@@ -48,7 +48,7 @@ DAILY_REQUEST_XP_CAP = 25
 # `achievement_unlocked` is omitted on purpose — its amount is supplied by
 # the caller via ``xp_override`` (each achievement carries its own reward).
 XP_TABLE = {
-    DAILY_VISIT_XP_ACTION: 2,
+    DAILY_VISIT_XP_ACTION: 10,
     "request_created": 5,
 }
 

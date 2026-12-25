@@ -44,7 +44,7 @@ This section intentionally has no date so it is not shown to users.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Watch XP — 20 XP per hour of a title watched to the end.
-- XP of the day — given at your first visit of the day, without signing in again.
+- XP of the day — 10 XP instead of 2, at your first visit of the day, without signing in again.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.

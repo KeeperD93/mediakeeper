@@ -3654,7 +3654,7 @@
             "watch": "+{perHour} XP par heure de film ou d’épisode vu en entier : un film de 2 h rapporte {example} XP.",
             "request": "+{perRequest} XP par demande, jusqu’à {dailyCap} XP par jour.",
             "trophy": "De l’XP à chaque trophée débloqué, selon sa rareté.",
-            "login": "De l’XP à votre première visite de la journée."
+            "visit": "+{perVisit} XP à votre première visite de la journée."
           }
         },
         "trophies": {

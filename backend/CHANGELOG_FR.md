@@ -49,7 +49,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
 - Portail — Globe-Trotter : une lecture d'avant compte si son titre est un seul fichier en une seule langue.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
-- XP du jour — donnée à la première visite du portail (« Première visite du jour » dans l'historique XP).
+- XP du jour — 10 XP au lieu de 2, à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
