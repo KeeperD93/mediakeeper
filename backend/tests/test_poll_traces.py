@@ -1,0 +1,138 @@
+"""What an anonymous answer leaves behind: nothing that says who answered what, or when.
+
+Two worlds that only differ by who voted for what must leave the same database and the same log.
+"""
+import logging
+import re
+from datetime import datetime
+
+import pytest
+from sqlalchemy import delete, select, text, update
+
+from models.base import Base
+from models.portal.event import MKNotification
+from models.portal.poll import Poll
+from models.portal.profile import UserProfile
+from models.portal.xp_ledger import XpLedger
+from services.portal.xp import grant_xp, xp_for_level
+from tests._polls_helpers import POLLS, add_poll, answered, key_of, signed_in
+from tests._portal_profile_helpers import make_portal_user
+from tests._postgres_database import POSTGRES
+
+pytestmark = pytest.mark.asyncio
+
+COMEDY, DRAMA_AND_OTHER = {"picks": [0]}, {"picks": [1, 2], "text": "A western"}
+# What the drawn keys make, and the numbers the database gives in turn.
+_DRAWN = re.compile(r"\b[0-9a-f]{32}(?:[0-9a-f]{32})?\b")
+_NUMBERS = {"id", "poll_id"}
+
+
+async def _everything_stored(db_session) -> dict[str, list[str]]:
+    """Every row of every table, without what the keys draw, the numbers and the times of writing."""
+    stored = {}
+    for table in Base.metadata.sorted_tables:
+        rows = (await db_session.execute(select(table))).mappings().all()
+        stored[table.name] = sorted(
+            _DRAWN.sub("*", repr(sorted(
+                (name, _sorted_bundle(value)) for name, value in row.items()
+                if name not in _NUMBERS and not isinstance(value, datetime)
+            ))) for row in rows
+        )
+    return {name: rows for name, rows in stored.items() if rows}
+
+
+def _sorted_bundle(value):
+    """A bundle comes in the order of its tags, which the keys draw."""
+    if isinstance(value, list) and value and isinstance(value[0], dict) and "tag" in value[0]:
+        return sorted(repr({key: part for key, part in ballot.items() if key != "tag"}) for ballot in value)
+    return value
+
+
+@pytest.fixture
+def logged(caplog):
+    """Everything the server writes, at its most talkative."""
+    names = ("mediakeeper", "slowapi")
+    for name in names:
+        caplog.set_level(logging.DEBUG, logger=name)
+    return lambda: [record.getMessage() for record in caplog.records if record.name.split(".")[0] in names]
+
+
+async def _world(client, db_session, votes: dict[str, dict]) -> dict:
+    for model in (Poll, XpLedger, MKNotification):
+        await db_session.execute(delete(model))
+    # A hundred more reach the next level, which the bell tells.
+    await db_session.execute(update(UserProfile).values(xp=xp_for_level(2) - 100, level=1))
+    await db_session.commit()
+    poll_id = await add_poll(db_session, free_text=True, multiple=True)
+    for name, vote in votes.items():
+        assert (await answered(client, name, poll_id, **vote))[1] == {"ok": True, "xp": 100}
+        await signed_in(client, name).post(f"{POLLS}/{poll_id}/mine", json={"key": key_of(name)})
+    return await _everything_stored(db_session)
+
+
+async def test_two_opposite_votes_leave_the_same_database_and_no_line_in_the_log(client, db_session, logged, caplog):
+    for name in ("alice", "bob"):
+        await make_portal_user(db_session, username=name)
+    caplog.clear()
+    one = await _world(client, db_session, {"alice": COMEDY, "bob": DRAMA_AND_OTHER})
+    other = await _world(client, db_session, {"bob": COMEDY, "alice": DRAMA_AND_OTHER})
+
+    assert one == other
+    assert {"polls", "poll_answers", "xp_ledger", "mk_notifications"} <= one.keys()
+    assert "A western" in one["polls"][0]  # the witness: the answers are in what is compared
+    assert logged() == []
+
+
+async def test_the_log_would_be_seen(db_session, logged):
+    """The witness of the test above: another gain writes who and what."""
+    alice, _ = await make_portal_user(db_session, username="alice")
+    await grant_xp(db_session, alice.id, "request_created", "movie:1")
+    assert any("granted" in line for line in logged())
+
+
+async def test_a_change_of_mind_leaves_no_trace_next_to_the_name(client, db_session):
+    alice, _ = await make_portal_user(db_session, username="alice")
+    poll_id = await add_poll(db_session)
+
+    async def the_row():
+        return (await db_session.execute(text("SELECT id, poll_id, user_id, value, proof FROM poll_answers"))).all()
+
+    await answered(client, "alice", poll_id, [0])
+    before = await the_row()
+    await answered(client, "alice", poll_id, [1])
+    assert await the_row() == before
+
+
+async def test_a_failure_of_the_database_says_nothing_of_the_answer(client, db_session, logged):
+    await make_portal_user(db_session, username="alice")
+    poll_id = await add_poll(db_session, options=[], free_text=True)
+    if POSTGRES:
+        await db_session.execute(text(
+            "CREATE FUNCTION fail() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'simulated'; END $$ LANGUAGE plpgsql"
+        ))
+        await db_session.execute(text("CREATE TRIGGER broken BEFORE UPDATE ON polls FOR EACH ROW EXECUTE FUNCTION fail()"))
+    else:
+        await db_session.execute(text(
+            "CREATE TRIGGER broken BEFORE UPDATE ON polls BEGIN SELECT RAISE(ABORT, 'simulated'); END"
+        ))
+    await db_session.commit()
+
+    assert await answered(client, "alice", poll_id, [0], text="My secret") == (500, {"detail": "poll_answer_failed"})
+    [line] = logged()
+    assert line.startswith("[POLLS] the database failed around an answer: ")
+    assert "secret" not in line and "alice" not in line
+    # Nothing was kept, nothing was paid: the same answer can be sent again.
+    assert (await db_session.execute(text("SELECT count(*) FROM poll_answers"))).scalar() == 0
+    assert (await db_session.execute(select(XpLedger.id))).all() == []
+
+
+@pytest.mark.parametrize(("line", "kept"), [
+    ("POST /api/portal/polls/7/answer", False), ("POST /api/portal/polls/7/mine", False),
+    ("POST /api/portal/polls/7/close", True), ("GET /api/portal/polls", True), ("POST /api/portal/news/read/7", True),
+])
+async def test_the_web_server_does_not_list_the_votes(line, kept):
+    """uvicorn writes the address of the caller next to the path, and Docker the time."""
+    method, path = line.split(" ")
+    log = logging.getLogger("uvicorn.access")
+    record = log.makeRecord(log.name, logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', ("client:5000", method, path, "1.1", 200), None)
+    assert bool(log.filter(record)) is kept

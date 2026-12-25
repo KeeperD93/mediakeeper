@@ -19,8 +19,9 @@ DESCRIPTION_MAX_CHARS: Final[int] = 1000
 OPTION_MAX_CHARS: Final[int] = 100
 MIN_OPTIONS: Final[int] = 2
 MAX_OPTIONS: Final[int] = 10
+ANSWER_MAX_CHARS: Final[int] = 500
 
-# Why a poll was not saved, worded by the screens.
+# Why a poll or an answer was not saved, worded by the screens.
 POLL_NOT_FOUND: Final[str] = "poll_not_found"
 POLL_QUESTION_MISSING: Final[str] = "poll_question_missing"
 POLL_INVALID_OPTIONS: Final[str] = "poll_invalid_options"
@@ -30,3 +31,8 @@ POLL_TOO_MANY_OPEN: Final[str] = "poll_too_many_open"
 POLL_HAS_ANSWERS: Final[str] = "poll_has_answers"
 POLL_CHANGED: Final[str] = "poll_changed"
 POLL_OVER: Final[str] = "poll_over"
+POLL_INVALID_CHOICE: Final[str] = "poll_invalid_choice"
+POLL_INVALID_KEY: Final[str] = "poll_invalid_key"
+POLL_TEXT_MISSING: Final[str] = "poll_text_missing"
+POLL_ANSWERED_ELSEWHERE: Final[str] = "poll_answered_elsewhere"
+POLL_ANSWER_FAILED: Final[str] = "poll_answer_failed"

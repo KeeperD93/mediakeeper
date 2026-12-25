@@ -156,6 +156,18 @@ def install_log_redactor() -> None:
         if any(isinstance(f, LogRedactor) for f in handler.filters):
             continue
         handler.addFilter(redactor)
+    # uvicorn writes the calls it answered with a logger of its own, which reaches no root handler.
+    logging.getLogger("uvicorn.access").addFilter(leaves_poll_answers_out)
+
+
+# An answer to a poll, or the reading of one's own.
+_POLL_ANSWER = re.compile(r"/api/portal/polls/[^/]+/(?:answer|mine)\b")
+
+
+def leaves_poll_answers_out(record: logging.LogRecord) -> bool:
+    """For the lines uvicorn writes at each call, next to the address of the caller, and which Docker
+    dates: with the numbers of a poll on show as they move, they would tell who voted for what."""
+    return not _POLL_ANSWER.search(record.getMessage())
 
 
 def safe_request_url(request) -> str:

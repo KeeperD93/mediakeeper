@@ -43,6 +43,11 @@ def is_open(poll: Poll, now: datetime | None = None) -> bool:
     return end_of(poll) > (now or datetime.now(UTC))
 
 
+def place_to_write(poll: Poll) -> int | None:
+    """Where the answer to write stands among the others: right after the last one to choose."""
+    return len(poll.options) if poll.free_text else None
+
+
 async def locked_poll(db: AsyncSession, poll_id: int) -> Poll:
     """The poll with its ballots, held until the transaction ends: its end, its content and its
     answers change one at a time."""
