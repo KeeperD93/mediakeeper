@@ -45,6 +45,7 @@ utilisateurs.
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
+- Aide et classement — ils parlent de tes visites, plus de tes connexions.
 - XP de visionnage — 20 XP par heure de titre vu en entier.
 - XP du jour — 10 XP au lieu de 2, à ta première visite de la journée, sans avoir à te reconnecter.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.

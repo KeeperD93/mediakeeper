@@ -88,7 +88,7 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p><strong>What earns XP:</strong></p>
 <ul>
   <li><strong>+20 XP per hour</strong> of a movie or episode watched to the end: the end reached and at least three quarters of its length really watched. A 2-hour movie gives 40 XP, a 45-minute episode 15 XP.</li>
-  <li><strong>+2 XP</strong> when you sign in to the portal, once a day.</li>
+  <li><strong>+10 XP</strong> for your first visit to the portal, once a day.</li>
   <li><strong>+5 XP</strong> per new request, up to 25 XP a day.</li>
   <li><strong>Trophies</strong>: each one gives its XP only once, when you unlock it. The amount shows in <strong>“See all trophies”</strong>, on <strong>“My profile”</strong>.</li>
 </ul>
@@ -125,7 +125,7 @@ HELP_EN: dict[str, dict[str, str]] = {
         "body_html": """
 <p>The <strong>leaderboard</strong> compares the members' activity. On <strong>“My profile”</strong>, the <strong>“This month's ranking”</strong> block shows your place, and the <strong>“Ranking”</strong> card shows the current leaders. Tap the card's title to see the full leaderboard.</p>
 <p><strong>Four periods:</strong> <em>Today</em>, <em>Week</em>, <em>Month</em> and <em>All time</em>. The week starts on Monday and the month on the 1st: with each new period, everyone starts again from zero.</p>
-<p><strong>What counts:</strong> only the XP your activity earns during the period, that is movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your place on the leaderboard.</p>
+<p><strong>What counts:</strong> only the XP your activity earns during the period, that is movies and episodes watched, visits and requests. Trophy XP raises your level, not your place on the leaderboard.</p>
 <ul>
   <li>Your <strong>place</strong> (#1, #2…) and your <strong>“Top x%”</strong> show where you stand among the members ranked this month.</li>
   <li>In that block, the gap (for example “+2 places”) compares your place with the one you had at the end of last month. In the card and the full leaderboard, the small arrow compares with the day before, last week or last month, depending on the period chosen.</li>
@@ -253,7 +253,7 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>Your requests and their status are in <strong>“My requests”</strong>, on <strong>“My profile”</strong>.</li>
 </ul>
 <p>When the limit is reached, the portal shows <em>“You've reached your monthly request quota.”</em> Wait for the next month, or talk to the administrator.</p>
-<p>The administrator can also give you <strong>unlimited</strong> requests, or choose an <strong>automatic</strong> quota: it rises little by little while you are active (viewing, sign-ins, requests, lists, tickets) and only drops after a long absence.</p>
+<p>The administrator can also give you <strong>unlimited</strong> requests, or choose an <strong>automatic</strong> quota: it rises little by little while you are active (viewing, visits, requests, lists, tickets) and only drops after a long absence.</p>
 """.strip(),
     },
 }

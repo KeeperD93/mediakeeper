@@ -2906,10 +2906,10 @@
       "periodsLabel": "Période du classement",
       "subtitle": "Top {n} joueur · mis à jour en continu | Top {n} joueurs · mis à jour en continu",
       "scoringNote": {
-        "today": "Seule l'activité du jour compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "week": "Seule l'activité de la semaine compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "month": "Seule l'activité du mois compte : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
-        "all": "Seule l'activité compte, depuis le début : films et épisodes vus, connexions et demandes. Les XP des trophées font monter ton niveau, pas ce classement."
+        "today": "Seule l'activité du jour compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "week": "Seule l'activité de la semaine compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "month": "Seule l'activité du mois compte : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ton classement.",
+        "all": "Seule l'activité compte, depuis le début : films et épisodes vus, visites et demandes. Les XP des trophées font monter ton niveau, pas ce classement."
       },
       "emptyState": {
         "today": "Aucun joueur classé aujourd'hui.",
@@ -4970,7 +4970,7 @@
           "backup_incomplete": "La sauvegarde est incomplète : rien n'a été modifié."
         },
         "watchXpSection": "Recalculer l'XP de visionnage",
-        "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Connexions, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
+        "watchXpHint": "Refait l'XP gagnée en regardant, titre vu par titre vu, avec la règle actuelle : 20 XP par heure de titre, à la date où il a été vu. Visites, demandes, trophées et gains admin ne bougent pas. Une sauvegarde est faite juste avant.",
         "watchXpSimulate": "Simuler",
         "watchXpSimulating": "Simulation…",
         "watchXpPlayers": "{players} joueur concerné sur {total} : XP de visionnage {before} → {after} | {players} joueurs concernés sur {total} : XP de visionnage {before} → {after}",

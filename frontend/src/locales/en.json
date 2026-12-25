@@ -2906,10 +2906,10 @@
       "periodsLabel": "Ranking period",
       "subtitle": "Top {n} player · live updates | Top {n} players · live updates",
       "scoringNote": {
-        "today": "Only today's activity counts: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your rank.",
-        "week": "Only this week's activity counts: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your rank.",
-        "month": "Only this month's activity counts: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not your rank.",
-        "all": "Only activity counts, since the beginning: movies and episodes watched, sign-ins and requests. Trophy XP raises your level, not this ranking."
+        "today": "Only today's activity counts: movies and episodes watched, visits and requests. Trophy XP raises your level, not your rank.",
+        "week": "Only this week's activity counts: movies and episodes watched, visits and requests. Trophy XP raises your level, not your rank.",
+        "month": "Only this month's activity counts: movies and episodes watched, visits and requests. Trophy XP raises your level, not your rank.",
+        "all": "Only activity counts, since the beginning: movies and episodes watched, visits and requests. Trophy XP raises your level, not this ranking."
       },
       "emptyState": {
         "today": "No ranked players today.",
@@ -4970,7 +4970,7 @@
           "backup_incomplete": "The backup is incomplete: nothing was changed."
         },
         "watchXpSection": "Recalculate watch XP",
-        "watchXpHint": "Redoes the XP earned by watching, watched title by watched title, with the current rule: 20 XP per hour of the title, on the date it was watched. Sign-ins, requests, trophies and admin grants do not move. A backup is made just before.",
+        "watchXpHint": "Redoes the XP earned by watching, watched title by watched title, with the current rule: 20 XP per hour of the title, on the date it was watched. Visits, requests, trophies and admin grants do not move. A backup is made just before.",
         "watchXpSimulate": "Simulate",
         "watchXpSimulating": "Simulating…",
         "watchXpPlayers": "{players} player affected out of {total}: watch XP {before} → {after} | {players} players affected out of {total}: watch XP {before} → {after}",
