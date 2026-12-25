@@ -2,6 +2,7 @@
 from collections.abc import Collection, Hashable, Iterable, Mapping
 from datetime import datetime
 from functools import lru_cache
+from types import MappingProxyType
 from typing import Generic, NamedTuple, TypeVar
 
 from sqlalchemy import Row
@@ -9,6 +10,7 @@ from sqlalchemy import Row
 from constants.playback import (
     IMPORTED_BY_SERIES_PREFIX,
     IMPORTED_SESSION_KEY_PREFIXES,
+    TICKS_PER_SECOND,
 )
 from services.title_evidence import plain
 
@@ -146,20 +148,36 @@ class Title(NamedTuple):
     genre_ids: Collection[int] | None = None
     # Whether TMDB files a film under Christmas, ``None`` until then as well.
     christmas: bool | None = None
+    # How long the film now lasts, or each episode of the series, by item id.
+    lengths: Mapping[str, int | None] = MappingProxyType({})
 
 
-def title_among(titles: Mapping[str, Title], play: Play | Row, *, by_name: bool = False) -> Title | None:
+def same_name(known: str | None, played: str | None) -> bool:
+    """Case, accents and punctuation aside. A title that has no name bears nobody's, and one made of signs
+    alone only its own."""
+    return bool(known) and (known == played or plain_name(known) == plain_name(played) != "")
+
+
+def _same_length(one: int | None, other: int | None) -> bool:
+    return bool(one and other and abs(one - other) <= TICKS_PER_SECOND)
+
+
+def same_film(one: Play, other: Play) -> bool:
+    """Whether two plays under one id are of one film, as ``title_among`` tells a title."""
+    return same_name(one.item_name, other.item_name) or _same_length(one.length_ticks, other.length_ticks)
+
+
+def title_among(titles: Mapping[str, Title], play: Play | Row) -> Title | None:
     """What is known of the film played, or of the series of the episode, gone since or not.
 
-    A media server installed again gives its ids to other titles: one that is gone only
-    answers for the plays that bear its name, and ``by_name`` asks the same of one that is there."""
+    A media server installed again gives its ids to other titles: one only answers for the plays that
+    bear its name or, renamed since or read in another language, that last what it lasts, to the second."""
     index_id = _index_id(play)
     title = titles.get(index_id) if index_id else None
     if title is None or title.is_series != (play.item_type == EPISODE):
         return None
-    if (by_name or title.removed) and plain_name(title.name) != plain_name(play.series_name if title.is_series else play.item_name):
-        return None
-    return title
+    named = same_name(title.name, play.series_name if title.is_series else play.item_name)
+    return title if named or _same_length(title.lengths.get(play.item_id), play.length_ticks) else None
 
 
 def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]:

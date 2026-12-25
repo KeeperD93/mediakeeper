@@ -139,7 +139,7 @@ async def test_the_neighbour_can_have_opened_the_fresh_title_first(db_session):
     await seed_achievements(db_session)
     added = datetime(2026, 2, 1, 12, tzinfo=UTC)
     db_session.add(EmbyTmdbIndex(
-        emby_item_id="item-fresh", tmdb_id=12345, media_type=TMDB_MEDIA_MOVIE,
+        emby_item_id="item-fresh", tmdb_id=12345, media_type=TMDB_MEDIA_MOVIE, title="Test Movie",
         date_created=added,
     ))
     _play(db_session, "Carl", "carl-first", added + timedelta(hours=1), item_id="item-fresh")

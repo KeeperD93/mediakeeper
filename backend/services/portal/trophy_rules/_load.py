@@ -1,9 +1,10 @@
 """Reads one player for the rules asked: each table once, whatever the number of rules."""
-from collections.abc import Awaitable, Callable, Collection
+from collections import defaultdict
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, Row, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
@@ -29,7 +30,7 @@ from services.portal.streak_pauses import load_paused_days
 from ._counters import COUNTERS, count_counters, date_counters
 from ._doubts import find_doubts
 from ._inventory import with_inventory
-from ._play import Break, Title
+from ._play import Break, Title, plain_name, same_name
 from ._player import Need, Player
 from ._registry import RULES
 from ._rows import PLAY_COLUMNS, load_others, play_of
@@ -101,6 +102,13 @@ async def _titles(asked: _Asked) -> dict:
 async def load_titles(db: AsyncSession, played: ColumnElement[bool]) -> dict[str, Title]:
     """What is known of the films and the series that ``played`` keeps the plays of, by item id."""
     titles: dict[str, Title] = {}
+    held: dict[str, list[Row]] = defaultdict(list)
+    for row in await db.execute(
+        select(
+            LibraryTitle.item_id, LibraryTitle.name, LibraryTitle.series_id, LibraryTitle.series_key, LibraryTitle.runtime_ticks,
+        ).where(LibraryTitle.item_id.in_(select(PlaybackSession.item_id).where(played)))
+    ):
+        held[row.series_id or row.item_id].append(row)
     # The index last: a title back in the library is no longer a removed one.
     for model in (RemovedTitle, EmbyTmdbIndex):
         rows = (await db.execute(select(
@@ -112,11 +120,20 @@ async def load_titles(db: AsyncSession, played: ColumnElement[bool]) -> dict[str
             item_id: Title(
                 year, language if enriched_at else None, to_utc(created), collection, removed=model is RemovedTitle, name=name,
                 is_series=media_type == _SERIES, asked=enriched_at is not None, tmdb_id=tmdb_id, genre_ids=genre_ids,
-                christmas=christmas,
+                christmas=christmas, lengths=_lengths(held.get(item_id, ()), name),
             )
             for item_id, year, language, created, collection, name, media_type, enriched_at, tmdb_id, genre_ids, christmas in rows
         }
     return titles
+
+
+def _lengths(held: Iterable[Row], name: str | None) -> dict[str, int | None]:
+    """How long what the libraries hold under an id lasts, when it bears ``name``. They and the index are not
+    read at the same time: an id dealt anew is the former title of one and the new title of the other."""
+    return {
+        row.item_id: row.runtime_ticks for row in held
+        if (row.series_key == plain_name(name) if row.series_id else same_name(name, row.name))
+    }
 
 
 async def _others(asked: _Asked) -> dict:

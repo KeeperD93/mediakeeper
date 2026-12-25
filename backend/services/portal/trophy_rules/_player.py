@@ -38,8 +38,6 @@ from ._proofs import Proofs
 from ._works import Inventory
 
 type Month = tuple[int, int]
-# What a rule once read in the play itself: another title that took its id since must not answer for it.
-_ONLY_BY_NAME = frozenset({"genre_ids", "christmas"})
 # A doubt that spares no date.
 ALWAYS = datetime.min.replace(tzinfo=UTC)
 
@@ -89,13 +87,12 @@ class Player:
         """``moment`` on the clock of the instance."""
         return to_local(moment, self.zone) or moment
 
-    def title_of(self, play: Play, *, by_name: bool = False) -> Title | None:
-        return title_among(self.titles, play, by_name=by_name)
+    def title_of(self, play: Play) -> Title | None:
+        return title_among(self.titles, play)
 
     def series_number(self, play: Play) -> int | None:
-        """The TMDB number of the series of an episode, under the name it was played under: its id can have
-        gone to another series since."""
-        title = self.title_of(play, by_name=True) if play.item_type == EPISODE else None
+        """The TMDB number of the series of an episode."""
+        title = self.title_of(play) if play.item_type == EPISODE else None
         return title.tmdb_id if title else None
 
     def apart(self, play: Play) -> Hashable:
@@ -140,7 +137,7 @@ class Player:
 
     def _knows(self, play: Play, field: str) -> bool:
         """Whether what the index says of ``field``, nothing included, is said of that title."""
-        title = self.title_of(play, by_name=field in _ONLY_BY_NAME)
+        title = self.title_of(play)
         if title is None:
             return False
         if field == "collection_id":

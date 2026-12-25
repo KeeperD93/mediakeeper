@@ -186,7 +186,7 @@ def test_gourmet_needs_seven_noons_in_a_row():
 
 
 def test_the_days_the_clocks_change_are_one_day_on_the_calendar():
-    saga = {f"item-{n}": Title(2001, "fr", None, 7, removed=False) for n in range(3)}
+    saga = {f"item-{n}": Title(2001, "fr", None, 7, removed=False, name="Test Movie") for n in range(3)}
 
     def trilogy(moments: list[datetime]) -> tuple[int, int]:
         return tuple(value_of("secret_triple", _rows(moments), zone, titles=saga) for zone in (UTC, PARIS))

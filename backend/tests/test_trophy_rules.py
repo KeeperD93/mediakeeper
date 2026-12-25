@@ -108,7 +108,7 @@ def test_one_ordinary_film_gives_next_to_nothing():
     film = a_play(NOON, ended_at=end, completed_at=end, counted_seconds=7200, audio_language="fre")
     player = player_of(
         [film], libraries=LIBRARIES, inventory=Inventory(has_aged=True), counters=dict.fromkeys(COUNTERS, ()),
-        titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False)},
+        titles={"item-1": Title(2000, "en", NOON - timedelta(days=90), None, removed=False, name="Test Movie")},
         others=Others([OtherPlay("item-9", NOON - timedelta(days=9), NOON - timedelta(days=9))]),
     )
     assert {key: progress.value for key, rule in RULES.items() if (progress := rule.read(player)) and progress.value} == {
@@ -270,7 +270,7 @@ def _statements(db):
 async def test_a_check_reads_the_plays_once_and_the_level_at_the_turn_of_veteran(db_session, history):
     with _statements(db_session) as sent:
         await check_all_achievements(db_session, history["alice"])
-    assert sum("FROM playback_sessions" in statement for statement in sent) == 4
+    assert sum("FROM playback_sessions" in statement for statement in sent) == 5
     assert sum(statement.split()[:4] == ["SELECT", "user_profiles.level", "FROM", "user_profiles"] for statement in sent) == 1
 
 
@@ -282,9 +282,9 @@ async def test_a_player_is_read_once_and_nothing_is_written(db_session, history)
             rule.read(player)
 
     assert {statement.split()[0] for statement in statements} == {"SELECT"}
-    # The player's plays and those of the others; the titles, in the library and removed, look
-    # up which ones the player played; and what is left to compare with the XP already paid.
-    assert sum("FROM playback_sessions" in statement for statement in statements) == 5
+    # The player's plays and those of the others; the titles, in the index, removed and on the shelves,
+    # look up which ones the player played; and what is left to compare with the XP already paid.
+    assert sum("FROM playback_sessions" in statement for statement in statements) == 6
 
 
 @pytest.mark.asyncio
