@@ -186,20 +186,20 @@
       @update:selected-category="selectedCategory = $event"
       @toggle-pin="togglePin"
     />
-
-    <TrophyUnlockToast :unlock="unlockToast" :icon-map="ICON_MAP" @dismiss="unlockToast = null" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, watch } from 'vue'
+import { ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useGenreData } from '@/composables/portal/useGenreData'
 import { useProfileXp } from '@/composables/portal/useProfileXp'
 import { useTrophyDisplay } from '@/composables/portal/useTrophyDisplay'
 import { useProfileData } from '@/composables/portal/useProfileData'
+import { useOpenFromUrl } from '@/composables/portal/useOpenFromUrl'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
+import { PORTAL_OVERLAY } from '@/constants/portal'
 import { ICON_MAP } from '@/utils/portal/iconMap'
 import MediaCarousel from '@/components/portal/MediaCarousel.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
@@ -209,7 +209,6 @@ import StatsGenreCard from '@/components/portal/profile/StatsGenreCard.vue'
 import ProfileLeaderboardCard from '@/components/portal/profile/ProfileLeaderboardCard.vue'
 import TrophyGrid from '@/components/portal/profile/TrophyGrid.vue'
 import TrophyOverlay from '@/components/portal/profile/TrophyOverlay.vue'
-import TrophyUnlockToast from '@/components/portal/profile/TrophyUnlockToast.vue'
 import ContinueWatchingRow from '@/components/portal/profile/ContinueWatchingRow.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 
@@ -231,13 +230,12 @@ const {
   titleKey,
   rankTier,
   trophies,
-  recentUnlock,
-  markTrophyShown,
   recommended,
   becauseYouWatchedTv,
   becauseYouWatchedMovie,
   preferencesBased,
   load,
+  loadTrophies,
 } = useProfileData()
 
 const requestItem = ref(null)
@@ -275,7 +273,7 @@ const {
 const {
   showAllTrophies,
   selectedCategory,
-  unlockToast,
+  openedTrophy,
   displayTrophies,
   countedTrophiesTotal,
   countedTrophiesUnlocked,
@@ -285,23 +283,10 @@ const {
   togglePin,
 } = useTrophyDisplay(trophies, profileData)
 
-// Forward the most recently unlocked trophy (if any) into the toast
-// state owned by useTrophyDisplay. Auto-hide 5s later, matching the
-// previous inline behaviour.
-watch(recentUnlock, unlocked => {
-  if (!unlocked) return
-  unlockToast.value = unlocked
-  // Mark the trophy as already-celebrated so refreshing the profile
-  // within the 5-min unlock window doesn't pop the toast a second time.
-  markTrophyShown(unlocked.id)
-  setTimeout(() => {
-    unlockToast.value = null
-  }, 5000)
-})
-
 const focusTrophyId = ref(null)
 async function openTrophyInOverlay(trophy) {
   if (!trophy) return
+  openedTrophy.value = trophy
   if (trophy.category) selectedCategory.value = trophy.category
   focusTrophyId.value = null
   await nextTick()
@@ -315,5 +300,15 @@ function showDetail(item) {
   router.push({ name: 'portal-media-detail', params: { type, id } })
 }
 
-onMounted(load)
+const loaded = load()
+
+// From the « Trophy unlocked! » window: the wall opens on that trophy, or on all of them.
+useOpenFromUrl(PORTAL_OVERLAY.TROPHY, async id => {
+  // Already here, the page was read before the trophy was won.
+  await (loading.value ? loaded : loadTrophies())
+  const trophy = trophies.value.items.find(item => item.id === id)
+  if (trophy) return openTrophyInOverlay(trophy)
+  selectedCategory.value = 'all'
+  showAllTrophies.value = true
+})
 </script>

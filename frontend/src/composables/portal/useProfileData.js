@@ -2,25 +2,6 @@ import { ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
-import { TROPHY_STATUS } from '@/constants/achievements'
-
-const SHOWN_TROPHY_TOAST_KEY = 'portal_shown_trophy_unlocks_v1'
-
-function getShownTrophyIds() {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(SHOWN_TROPHY_TOAST_KEY) || '[]'))
-  } catch {
-    return new Set()
-  }
-}
-
-export function markTrophyShown(id) {
-  if (id == null) return
-  const ids = getShownTrophyIds()
-  ids.add(id)
-  // Cap at 50 IDs so the storage entry never grows unbounded across years.
-  localStorage.setItem(SHOWN_TROPHY_TOAST_KEY, JSON.stringify([...ids].slice(-50)))
-}
 
 /**
  * Profile-page data loader — owns every ref the Portal profile page
@@ -67,20 +48,27 @@ export function useProfileData() {
   // higher-tier user. Consumers gate the ``gc--`` class on a truthy value.
   const rankTier = ref('')
   const trophies = ref({ items: [], unlocked_count: 0, total_count: 0, next_achievement: null })
-  // Trophy unlocked in the last 5 min — the SFC wires this into the
-  // useTrophyDisplay toast ref (owning that state there would create
-  // two sources of truth).
-  const recentUnlock = ref(null)
 
   const recommended = ref([])
   const becauseYouWatchedTv = ref({ pivot: null, items: [] })
   const becauseYouWatchedMovie = ref({ pivot: null, items: [] })
   const preferencesBased = ref([])
 
+  async function loadTrophies() {
+    const res = await apiGet('/api/portal/achievements/me').catch(() => null)
+    if (!res) return
+    trophies.value = {
+      items: res.items || [],
+      unlocked_count: res.unlocked_count || 0,
+      total_count: res.total_count || 0,
+      next_achievement: res.next_achievement || null,
+    }
+  }
+
   async function _loadCore() {
-    const [profileRes, trophyRes] = await Promise.all([
+    const [profileRes] = await Promise.all([
       apiGet('/api/portal/catalog/profile-full').catch(() => null),
-      apiGet('/api/portal/achievements/me').catch(() => null),
+      loadTrophies(),
     ])
 
     if (profileRes) {
@@ -106,24 +94,6 @@ export function useProfileData() {
         id: n.emby_item_id,
         poster: n.poster_url,
       }))
-    }
-    if (trophyRes) {
-      trophies.value = {
-        items: trophyRes.items || [],
-        unlocked_count: trophyRes.unlocked_count || 0,
-        total_count: trophyRes.total_count || 0,
-        next_achievement: trophyRes.next_achievement || null,
-      }
-      const now = Date.now()
-      const shownIds = getShownTrophyIds()
-      recentUnlock.value =
-        (trophyRes.items || []).find(
-          a =>
-            a.status === TROPHY_STATUS.UNLOCKED &&
-            a.unlocked_at &&
-            !shownIds.has(a.id) &&
-            now - new Date(a.unlocked_at).getTime() < 300000,
-        ) || null
     }
   }
 
@@ -205,12 +175,11 @@ export function useProfileData() {
     titleKey,
     rankTier,
     trophies,
-    recentUnlock,
-    markTrophyShown,
     recommended,
     becauseYouWatchedTv,
     becauseYouWatchedMovie,
     preferencesBased,
     load,
+    loadTrophies,
   }
 }
