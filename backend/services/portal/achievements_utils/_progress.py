@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from models.portal.achievement import Achievement, UserAchievement
-from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference, grant_xp
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    achievement_xp_reference,
+    grant_xp,
+    locked_profile,
+)
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
 
@@ -36,8 +41,12 @@ async def update_progress(
         return None
 
     ua = ua_map.get(achievement_id) if ua_map is not None else await _get_user_achievement_row(db, user_id, achievement_id)
-    is_new = ua is None
+    goal = achievement.threshold if threshold is None else threshold
     if ua is None:
+        if (increment if new_value is None else new_value) >= goal:
+            # A new row holds the account, and its XP takes the profile: in that order a deletion, that
+            # takes the profile first, could wait for this check while it waits for the deletion.
+            await locked_profile(db, user_id)
         ua = await _insert_user_achievement(db, user_id, achievement_id)
         if ua_map is not None:
             ua_map[achievement_id] = ua
@@ -49,12 +58,8 @@ async def update_progress(
     values: dict = {}
     if progress != ua.progress:
         values["progress"] = progress
-    if progress >= (achievement.threshold if threshold is None else threshold):
+    if progress >= goal:
         values |= {"unlocked": True, "unlocked_at": datetime.now(timezone.utc)}
-        if is_new:
-            # A new row holds the account until it is committed, and the XP takes the profile: a
-            # deletion takes them the other way round.
-            await db.commit()
 
     if values and await _write_if_still_locked(db, ua, values) and ua.unlocked:
         logger.info("[ACHIEVEMENT] user_id=%s unlocked '%s'", user_id, achievement_id)

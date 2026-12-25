@@ -1,10 +1,12 @@
 """A whole trophy check, and whoever reaches the same rows meanwhile: each waits for the other, the database
 kills neither, and a check cut on its way loses nothing."""
 import asyncio
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_ACHIEVEMENT_UNLOCKED
@@ -13,7 +15,7 @@ from models.portal.achievement import UserAchievement
 from models.portal.event import MKNotification
 from models.portal.xp_ledger import XpLedger
 from models.user import User
-from services.portal import achievements
+from services.portal import achievements, gdpr_erased
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import (
     check_all_achievements,
@@ -118,6 +120,37 @@ async def test_an_account_erased_while_its_first_trophy_is_won(db_session, alice
     # The account is gone: the check has nobody left to write for.
     _, purged = await _at_once(db_session, lambda session: safe_check_all_achievements(session, alice, "test"), purge)
     assert purged == 1
+
+
+@needs_postgres
+async def test_a_first_trophy_won_while_the_photos_of_the_account_go(db_session, alice, monkeypatch):
+    """The deletion holds the profile, and took the trophies there were: the new one is not among them."""
+    await _watch(db_session, 0)
+    await _leaves(db_session, alice)
+    loop, begun, go, erase = asyncio.get_running_loop(), asyncio.Event(), threading.Event(), gdpr_erased.delete_all_avatars
+
+    def photos(user_id):
+        loop.call_soon_threadsafe(begun.set)
+        go.wait(10)
+        return erase(user_id)
+
+    monkeypatch.setattr(gdpr_erased, "delete_all_avatars", photos)
+
+    async def check(session) -> str:
+        await begun.wait()
+        try:
+            await check_all_achievements(session, alice)
+        except DBAPIError as error:  # The account is gone: there is nobody left to write for.
+            return str(error.orig)
+        return ""
+
+    async def lets_the_photos_go(_session) -> None:
+        await begun.wait()
+        await somebody_waits(db_session.bind)
+        go.set()
+
+    purged, said, _ = await _at_once(db_session, purge_pending_deletions, check, lets_the_photos_go)
+    assert (purged, "deadlock" in said) == (1, False)
 
 
 @needs_postgres

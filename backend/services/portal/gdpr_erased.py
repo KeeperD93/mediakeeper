@@ -180,4 +180,6 @@ async def prepare_erasure(db: AsyncSession, user: User) -> None:
     await _remember_identity(db, user)
     await _remove_name_from_kept_rows(db, user.id)
     await _remove_person_from_audit(db, user)
+    # Those won since the first time too: a check gives a new one with the profile held, which is now ours.
+    await _lock_trophies(db, user.id)
     await asyncio.to_thread(delete_all_avatars, user.id)

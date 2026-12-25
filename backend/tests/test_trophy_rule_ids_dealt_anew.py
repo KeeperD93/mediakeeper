@@ -3,6 +3,7 @@ played the title before. Its name tells them apart or, once renamed, its length 
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackSession
@@ -104,8 +105,9 @@ def test_a_series_renamed_keeps_the_plays_of_the_episodes_it_still_holds():
     player = player_of([], titles={"show-1": renamed})
     assert player.title_of(_episode()) == player.title_of(_episode(item_id="episode-2")) == renamed
     assert player.series_number(_episode()) == 88
-    # Its file was replaced, it is there no more, or it is known by its series alone.
-    for other in (_episode(length_ticks=LASTS // 2), _episode(item_id="episode-3")):
+    # Its file was replaced, it is there no more, or it is known by its series alone. The episodes of two
+    # series often last the same to the second: only the same file lasts the same to the hundredth.
+    for other in (_episode(length_ticks=LASTS // 2), _episode(length_ticks=LASTS + SECOND // 2), _episode(item_id="episode-3")):
         assert player.title_of(other) is None and player.series_number(other) is None
     assert player.title_of(_episode(session_key="js_1", item_id="show-1", series_id=None)) is None
 
@@ -161,6 +163,18 @@ async def test_the_libraries_only_say_how_long_the_title_of_the_index_lasts(db_s
     db_session.add(_known(record, "film-1", known))
     if held:
         await shelve(db_session, held_film(1, name=held, runtime_ticks=lasts))
+    assert await _decades(db_session, alice) == counts
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("number", "counts"), [(12345, 1), (99, 0), (None, 0)])
+async def test_a_film_renamed_counts_before_the_libraries_are_read_again(db_session, number, counts):
+    """The whole library changed language: the index names each film anew hours before the libraries do. Its
+    number did not change, and every trophy about titles fell back to nothing meanwhile."""
+    alice = await _watched(db_session)
+    db_session.add(_known(EmbyTmdbIndex, "film-1", "Le film de test"))
+    await shelve(db_session, held_film(1, name="Test Movie", runtime_ticks=LASTS, tmdb_id=number))
+    await db_session.execute(update(PlaybackSession).values(item_name="Der Testfilm"))
     assert await _decades(db_session, alice) == counts
 
 

@@ -106,6 +106,7 @@ async def load_titles(db: AsyncSession, played: ColumnElement[bool]) -> dict[str
     for row in await db.execute(
         select(
             LibraryTitle.item_id, LibraryTitle.name, LibraryTitle.series_id, LibraryTitle.series_key, LibraryTitle.runtime_ticks,
+            LibraryTitle.tmdb_id,
         ).where(LibraryTitle.item_id.in_(select(PlaybackSession.item_id).where(played)))
     ):
         held[row.series_id or row.item_id].append(row)
@@ -120,19 +121,20 @@ async def load_titles(db: AsyncSession, played: ColumnElement[bool]) -> dict[str
             item_id: Title(
                 year, language if enriched_at else None, to_utc(created), collection, removed=model is RemovedTitle, name=name,
                 is_series=media_type == _SERIES, asked=enriched_at is not None, tmdb_id=tmdb_id, genre_ids=genre_ids,
-                christmas=christmas, lengths=_lengths(held.get(item_id, ()), name),
+                christmas=christmas, lengths=_lengths(held.get(item_id, ()), name, tmdb_id),
             )
             for item_id, year, language, created, collection, name, media_type, enriched_at, tmdb_id, genre_ids, christmas in rows
         }
     return titles
 
 
-def _lengths(held: Iterable[Row], name: str | None) -> dict[str, int | None]:
-    """How long what the libraries hold under an id lasts, when it bears ``name``. They and the index are not
-    read at the same time: an id dealt anew is the former title of one and the new title of the other."""
+def _lengths(held: Iterable[Row], name: str | None, tmdb_id: int) -> dict[str, int | None]:
+    """How long what the libraries hold under an id lasts, when it is the title of this name or of this number.
+    They and the index are not read at the same time: an id dealt anew is the former title of one and the new
+    title of the other. A title renamed keeps its number."""
     return {
         row.item_id: row.runtime_ticks for row in held
-        if (row.series_key == plain_name(name) if row.series_id else same_name(name, row.name))
+        if row.tmdb_id == tmdb_id or (row.series_key == plain_name(name) if row.series_id else same_name(name, row.name))
     }
 
 

@@ -23,6 +23,8 @@ MOVIE = "Movie"
 EPISODE = "Episode"
 # Asked again for each play, by each rule.
 plain_name = lru_cache(maxsize=4096)(plain)
+# Two films seldom last the same to the second, the episodes of two series often do: a file is told by its own length.
+_SAME_EPISODE = TICKS_PER_SECOND // 100
 
 
 def length_unknown(play: "Play | Row") -> bool:
@@ -158,8 +160,8 @@ def same_name(known: str | None, played: str | None) -> bool:
     return bool(known) and (known == played or plain_name(known) == plain_name(played) != "")
 
 
-def _same_length(one: int | None, other: int | None) -> bool:
-    return bool(one and other and abs(one - other) <= TICKS_PER_SECOND)
+def _same_length(one: int | None, other: int | None, within: int = TICKS_PER_SECOND) -> bool:
+    return bool(one and other and abs(one - other) <= within)
 
 
 def same_film(one: Play, other: Play) -> bool:
@@ -177,7 +179,8 @@ def title_among(titles: Mapping[str, Title], play: Play | Row) -> Title | None:
     if title is None or title.is_series != (play.item_type == EPISODE):
         return None
     named = same_name(title.name, play.series_name if title.is_series else play.item_name)
-    return title if named or _same_length(title.lengths.get(play.item_id), play.length_ticks) else None
+    within = _SAME_EPISODE if title.is_series else TICKS_PER_SECOND
+    return title if named or _same_length(title.lengths.get(play.item_id), play.length_ticks, within) else None
 
 
 def with_start[F: (datetime, datetime | None)](plays: Iterable[Play[datetime | None, F]]) -> list[Play[datetime, F]]:
