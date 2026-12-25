@@ -257,6 +257,7 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
          patch.object(bg, "note_what_is_lacking", record("lacking")), \
          patch.object(bg, "repair_recreated_items", record("relink")), \
          patch.object(bg, "repair_play_titles", record("titles")), \
+         patch.object(bg, "give_lengths_of_gone_films", record("gone films")), \
          patch.object(bg, "repair_episode_genres", record("genres")), \
          patch.object(bg, "repair_film_genres", record("film genres")), \
          patch.object(bg, "settle_certain_languages", record("languages")):
@@ -264,5 +265,7 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
         session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
         await bg.BackgroundTaskManager(object())._library_cache_pass()
 
-    assert [name for name, _ in calls] == ["refresh", "lacking", "relink", "titles", "genres", "film genres", "languages"]
+    assert [name for name, _ in calls] == [
+        "refresh", "lacking", "relink", "titles", "gone films", "genres", "film genres", "languages",
+    ]
     assert dict(calls)["relink"] == {"apply": True}

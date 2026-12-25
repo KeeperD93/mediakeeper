@@ -31,7 +31,7 @@ async def _upsert_index(
             # that was known is about this one.
             entry.production_year = entry.date_created = None
             entry.original_language = entry.enriched_at = None
-            entry.collection_id = entry.genre_ids = entry.christmas = None
+            entry.collection_id = entry.genre_ids = entry.christmas = entry.runtime_minutes = None
         entry.tmdb_id = tmdb_id
         entry.media_type = media_type
         entry.title = title

@@ -1,4 +1,8 @@
-"""Migration 107: what the full recalculation starts from is noted once. On SQLite, then on PostgreSQL."""
+"""Migration 107: a title keeps how long it lasts, and what the full recalculation starts from is noted once.
+
+The database is built from the current models, which already hold the column: the round trip downgrade → upgrade
+is what proves the migration adds it back. On SQLite, then on PostgreSQL.
+"""
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -8,6 +12,8 @@ from alembic import command
 
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from models.playback_stats import PlaybackSession
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
 from models.settings import Setting
 from models.user import User
@@ -56,6 +62,29 @@ def _xp(action: str, reference: str, at: datetime) -> tuple[type, dict]:
 def _marks(run) -> dict[str, str]:
     keys = (RECALC_AWAITED_KEY, XP_HISTORY_START_KEY)
     return dict(run(lambda conn: conn.execute(sa.select(Setting.key, Setting.value).where(Setting.key.in_(keys))).all()))
+
+
+def _columns(conn) -> list[dict]:
+    return [
+        {column["name"]: (str(column["type"]), column["nullable"]) for column in sa.inspect(conn).get_columns(model.__tablename__)}
+        for model in (EmbyTmdbIndex, RemovedTitle)
+    ]
+
+
+def test_the_length_goes_and_comes_back_as_the_models_describe_it(alembic_db):
+    cfg, run = alembic_db
+    described = run(_columns)
+    command.upgrade(cfg, REVISION)  # built from the models: nothing to add
+    command.downgrade(cfg, PREVIOUS)
+    assert run(_columns) == [{name: kind for name, kind in columns.items() if name != "runtime_minutes"} for columns in described]
+    film = {"emby_item_id": "MOVIE-1", "tmdb_id": 12345, "media_type": "movie", "original_language": "ja", "enriched_at": T}
+    _add(run, (EmbyTmdbIndex, film), (RemovedTitle, film | {"removed_at": T}))
+
+    command.upgrade(cfg, REVISION)
+
+    assert run(_columns) == described
+    for model in (EmbyTmdbIndex, RemovedTitle):
+        assert tuple(run(lambda conn, model=model: conn.execute(sa.select(model.original_language, model.runtime_minutes)).one())) == ("ja", None)
 
 
 def test_a_new_installation_waits_for_nothing(alembic_db):

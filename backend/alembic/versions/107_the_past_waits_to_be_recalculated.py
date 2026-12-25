@@ -1,5 +1,10 @@
 """The past waits to be recalculated
 
+``runtime_minutes``, in ``emby_tmdb_index`` and ``removed_titles``: how long a film lasts, as TMDB says it.
+An imported play only says how long it went on, and once the film left the library TMDB alone tells whether
+that was to the end. Kept with the title, for a history imported later as well. Empty until the library scan
+has asked: only TMDB knows, and a migration cannot depend on it.
+
 Two settings the full recalculation of trophies and XP starts from:
 
 - ``portal.recalc_awaited_since``: when an installation that has plays was updated. A new one has no past.
@@ -7,7 +12,7 @@ Two settings the full recalculation of trophies and XP starts from:
   paid already. Looked up in the ledger each time, it would move back with the first trophy given the day
   it was really earned, and all that came in between would be paid twice.
 
-One already there is never replaced. ``downgrade`` leaves both: the version before ignores them, and the
+A setting already there is never replaced. ``downgrade`` leaves both: the version before ignores them, and the
 day of the update is not the one somebody comes back to it.
 
 Revision ID: 107_the_past_waits_to_be_recalculated
@@ -24,6 +29,7 @@ down_revision = "106_a_finished_series_stays_finished"
 branch_labels = None
 depends_on = None
 
+_TABLES, _LENGTH = ("emby_tmdb_index", "removed_titles"), "runtime_minutes"
 _AWAITED, _HISTORY_START = "portal.recalc_awaited_since", "portal.xp_history_start"
 _WHEN = sa.DateTime(timezone=True)
 _SETTINGS = sa.table(
@@ -36,6 +42,10 @@ _LEDGER = sa.table(
 # A watched title of the rule of today, dated by its title. The former one paid when the playback closed, after it.
 _BY_ITS_TITLE = sa.and_(_LEDGER.c.action.in_(("watch_movie", "watch_episode")), _LEDGER.c.reference.like("%:c%"))
 _AFTER_ITS_TITLE = timedelta(hours=1)
+
+
+def _has_length(table: str) -> bool:
+    return _LENGTH in {column["name"] for column in sa.inspect(op.get_bind()).get_columns(table)}
 
 
 def _first(which: sa.ColumnElement[bool]) -> datetime | None:
@@ -54,6 +64,10 @@ def _set_once(key: str, moment: datetime) -> None:
 
 
 def upgrade() -> None:
+    for table in _TABLES:
+        # The test database is built from the models, which already hold the column.
+        if not _has_length(table):
+            op.add_column(table, sa.Column(_LENGTH, sa.Integer(), nullable=True))
     if context.is_offline_mode():
         op.execute("-- Offline SQL mode: what the installation already holds is only read online.")
         return
@@ -65,4 +79,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    pass
+    for table in _TABLES:
+        if _has_length(table):
+            op.drop_column(table, _LENGTH)

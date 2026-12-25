@@ -17,7 +17,7 @@ from .episode_genres import repair_episode_genres
 from .exclusions import add_exclusion, get_exclusions, remove_exclusion
 from .film_genres import repair_film_genres
 from .libraries import get_libraries_stats, refresh_library_cache
-from .play_titles import repair_play_titles
+from .play_titles import give_lengths_of_gone_films, repair_play_titles
 from .playback import get_playback_stats
 from .profile import get_user_profile
 from .records import get_records
@@ -48,6 +48,7 @@ __all__ = [
     "get_user_profile",
     "get_users_stats",
     "get_weekly_heatmap",
+    "give_lengths_of_gone_films",
     "hide_user",
     "merge_user_stats",
     "refresh_library_cache",

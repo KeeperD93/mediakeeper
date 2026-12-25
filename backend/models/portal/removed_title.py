@@ -23,6 +23,7 @@ class RemovedTitle(Base):
     collection_id     = Column(Integer, nullable=True)
     genre_ids         = Column(JSON(none_as_null=True), nullable=True)
     christmas         = Column(Boolean, nullable=True)
+    runtime_minutes   = Column(Integer, nullable=True)
     enriched_at       = Column(DateTime(timezone=True), nullable=True)
     date_created      = Column(DateTime(timezone=True), nullable=True)
     removed_at        = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))

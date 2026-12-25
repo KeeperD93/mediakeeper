@@ -14,6 +14,7 @@ from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
 from services.stats import collect_active_sessions, refresh_library_cache
 from services.stats_aggregator import (
+    give_lengths_of_gone_films,
     repair_episode_genres,
     repair_film_genres,
     repair_play_titles,
@@ -135,6 +136,7 @@ class BackgroundTaskManager:
             await note_what_is_lacking(session)
             await repair_recreated_items(session, apply=True)
             await repair_play_titles(session)
+            await give_lengths_of_gone_films(session)
             await repair_episode_genres(session)
             await repair_film_genres(session)
             await settle_certain_languages(session)

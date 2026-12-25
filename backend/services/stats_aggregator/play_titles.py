@@ -14,7 +14,8 @@ and no other under the same name. A title the server recreated is not for here e
 ``recreated`` runs just before, and moves the plays it proves to be of a series onto its id.
 
 One question answers both for a whole batch of titles, with the periodic library-cache pass. A film
-gone from the library is known to TMDB alone, that gives its length to the minute.
+gone from the library is known to TMDB alone: the title index keeps the length it gives, to the minute,
+for the plays there are and those an import brings later.
 No XP and no trophy comes out of it: the length stays apart from ``duration_ticks``, and no play
 is declared watched to the end.
 """
@@ -186,20 +187,22 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
         await db.commit()
 
 
-async def give_lengths_of_gone_films(db: AsyncSession, minutes: Mapping[str, int]) -> None:
-    """``minutes``: how long TMDB says these films last, by item id. To the minute is enough to tell one
-    watched to the end from one left half way. Left to the caller to commit."""
-    missing = and_(PlaybackSession.item_type == _MOVIE, _WITHOUT_LENGTH)
+async def give_lengths_of_gone_films(db: AsyncSession) -> int:
+    """To the imported plays of the films that left the library, as TMDB says it. To the minute is enough to tell
+    one watched to the end from one left half way. Returns how many films."""
     plays = (await db.execute(
-        select(PlaybackSession.item_id, PlaybackSession.item_name).where(missing, PlaybackSession.item_id.in_(minutes)).distinct()
+        select(*_SAID, RemovedTitle.runtime_minutes)
+        .join(RemovedTitle, RemovedTitle.emby_item_id == PlaybackSession.item_id)
+        .where(PlaybackSession.item_type == _MOVIE, _WITHOUT_LENGTH, RemovedTitle.runtime_minutes > 0).distinct()
     )).all()
     films = await films_by_name_alone(db, gone=True) if plays else {}
-    for item_id, name in plays:
-        if same_name(name, films.get(item_id)):
-            await db.execute(
-                update(PlaybackSession).where(missing, PlaybackSession.item_id == item_id, PlaybackSession.item_name == name)
-                .values(runtime_ticks=minutes[item_id] * _TICKS_PER_MINUTE).execution_options(synchronize_session=False)
-            )
+    found = [
+        (play, play.runtime_minutes * _TICKS_PER_MINUTE) for play in plays if same_name(play.item_name, films.get(play.item_id))
+    ]
+    await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, found)
+    if given := len({play.item_id for play, _ in found}):
+        logger.info("[PLAY_TITLES] %s imported films that left the library got their length", given)
+    return given
 
 
 async def _align_completions(db: AsyncSession) -> None:

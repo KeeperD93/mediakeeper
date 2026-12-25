@@ -1,16 +1,17 @@
-"""What TMDB adds to the index: the original language, the genres and, for a film, its collection
-and whether it is a Christmas one.
+"""What TMDB adds to the index: the original language, the genres and, for a film, its collection,
+how long it lasts and whether it is a Christmas one.
 
 Asked title by title, a few at each full scan, so a fresh install does not blast hundreds of
 requests at TMDB on the first crawl. The titles somebody watched come first: they are the ones
 the trophies read. ``enriched_at`` says that TMDB answered, whatever it had to say, so a film
-of no collection is not asked about again, and ``genre_ids`` that it did since these are kept.
+of no collection is not asked about again, and ``genre_ids`` and ``runtime_minutes`` that it did
+since these are kept.
 """
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, desc, or_, select, update
+from sqlalchemy import Row, and_, desc, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
@@ -19,7 +20,6 @@ from core.http_client import get_external_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from services.portal.played_ids import played_ids
-from services.stats_aggregator.play_titles import give_lengths_of_gone_films
 from services.tmdb import TMDB_BASE, _tmdb_headers_sync
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
@@ -64,9 +64,12 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
 async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
     played = played_ids()
     return (await db.execute(
-        select(model.id, model.emby_item_id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
+        select(model.id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
         .outerjoin(played, played.c.item_id == model.emby_item_id)
-        .where(or_(model.enriched_at.is_(None), model.genre_ids.is_(None)))
+        .where(or_(
+            model.enriched_at.is_(None), model.genre_ids.is_(None),
+            and_(model.media_type == TMDB_MEDIA_MOVIE, model.runtime_minutes.is_(None)),
+        ))
         # Then those whose language is missing: a trophy already reads it.
         .order_by(desc("watched"), model.original_language.is_not(None), model.id)
     )).all()
@@ -90,7 +93,7 @@ def _in_turn(waiting: list[_Asked]) -> list[_Asked]:
 
 async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> list[Row]:
     """Write what TMDB said and commit. Returns the titles written."""
-    written, gone_films = [], {}
+    written = []
     for model, title, details in answers:
         values = {
             "genre_ids": [genre["id"] for genre in details.get("genres") or [] if genre.get("id")],
@@ -102,6 +105,7 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
         if title.media_type == TMDB_MEDIA_MOVIE:
             keywords = (details.get("keywords") or {}).get("keywords") or []
             values["christmas"] = any(keyword.get("id") == TMDB_KEYWORD_CHRISTMAS for keyword in keywords)
+            values["runtime_minutes"] = details.get("runtime") or 0
         if language := details.get("original_language"):
             # Over the one already there, which can be that of the title the id had before.
             values["original_language"] = language[:2].lower()
@@ -113,10 +117,6 @@ async def _store(db: AsyncSession, answers: list[tuple[_Index, Row, dict]]) -> l
         )
         if result.rowcount:
             written.append(title)
-            if model is RemovedTitle and title.media_type == TMDB_MEDIA_MOVIE and (minutes := details.get("runtime")):
-                gone_films[title.emby_item_id] = minutes
-    if gone_films:
-        await give_lengths_of_gone_films(db, gone_films)
     await db.commit()
     return written
 

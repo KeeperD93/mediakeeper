@@ -23,7 +23,7 @@ from services.settings import set_setting
 SAGA = {
     "original_language": "en", "belongs_to_collection": {"id": 77, "name": "Test Saga"},
     "genres": [{"id": 27, "name": "Horror"}, {"id": 53, "name": "Thriller"}],
-    "keywords": {"keywords": [{"id": 9714, "name": "remake"}, {"id": 207317, "name": "christmas"}]},
+    "keywords": {"keywords": [{"id": 9714, "name": "remake"}, {"id": 207317, "name": "christmas"}]}, "runtime": 95,
 }
 ALONE = {"original_language": "fr", "belongs_to_collection": None, "keywords": {"keywords": [{"id": 9714, "name": "remake"}]}}
 
@@ -106,19 +106,21 @@ async def test_a_film_learns_its_collection_and_is_asked_about_once(db_session, 
     assert (index["unknown"].collection_id, index["unknown"].original_language) == (None, None)
     assert [index[title].genre_ids for title in ("saga", "alone", "unknown")] == [[27, 53], [], []]
     assert [index[title].christmas for title in ("saga", "alone", "unknown")] == [True, False, False]
+    assert [index[title].runtime_minutes for title in ("saga", "alone", "unknown")] == [95, 0, 0]
     assert await _enrich.enrich_index(db_session, "key") == {"enriched": 0, "left_to_enrich": 0, "left_watched": 0}
     assert len(tmdb.asked) == 3
 
 
 @pytest.mark.asyncio
-async def test_a_title_asked_about_before_the_genres_were_kept_is_asked_once_more(db_session, tmdb):
-    """And keeps what is known of it until TMDB answers: trophies read it."""
+async def test_a_title_asked_about_before_all_was_kept_is_asked_once_more(db_session, tmdb):
+    """Its genres, then the length of a film. It keeps what is known of it until TMDB answers: trophies read it."""
     then = datetime(2026, 3, 1, tzinfo=UTC)
     tmdb.answers[1] = 503
     db_session.add_all([
         _title("film-1", 1, original_language="en", collection_id=77, enriched_at=then),
         RemovedTitle(emby_item_id="gone-2", tmdb_id=2, media_type="tv", original_language="fr", enriched_at=then),
-        _title("film-3", 3, enriched_at=then, genre_ids=[]),
+        _title("film-3", 3, enriched_at=then, genre_ids=[], runtime_minutes=0), _title("series-4", 4, "tv", enriched_at=then, genre_ids=[]),
+        _title("film-5", 5, original_language="en", enriched_at=then, genre_ids=[]),
     ])
     await db_session.commit()
 
@@ -128,7 +130,7 @@ async def test_a_title_asked_about_before_the_genres_were_kept_is_asked_once_mor
     tmdb.answers[1] = SAGA
     assert (await _enrich.enrich_index(db_session, "key"))["left_to_enrich"] == 0
     assert (await _index(db_session))["film-1"].genre_ids == [27, 53]
-    assert tmdb.asked == ["movie/1", "tv/2", "movie/1"]
+    assert tmdb.asked == ["movie/1", "movie/5", "tv/2", "movie/1"]
 
 
 @pytest.mark.asyncio
@@ -295,7 +297,7 @@ async def test_a_title_identified_again_is_asked_about_again(db_session, tmdb):
     await _upsert_index(db_session, "film-1", 2, "movie", "Test Movie")
     await db_session.commit()
     title = (await _index(db_session))["film-1"]
-    assert (title.collection_id, title.genre_ids, title.christmas) == (None, None, None)
+    assert (title.collection_id, title.genre_ids, title.christmas, title.runtime_minutes) == (None, None, None, None)
     await _enrich.enrich_index(db_session, "key")
     assert tmdb.asked == ["movie/1", "movie/2"]
 
