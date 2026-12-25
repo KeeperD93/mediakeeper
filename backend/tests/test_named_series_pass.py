@@ -21,10 +21,11 @@ from services.portal.named_series import (
     unlink_all,
 )
 from services.settings import get_setting, set_setting
-from tests._named_series_helpers import (  # noqa: F401 -- a fixture among them
+from tests._named_series_helpers import (  # noqa: F401 -- fixtures among them
     NOW,
     SEA,
     WOOD,
+    a_recalculation_awaited,
     as_sessions,
     tmdb_of_series,
     watch,
@@ -33,15 +34,7 @@ from tests._postgres_database import needs_postgres
 from tests._trophy_inventory_helpers import held_episode, shelve
 
 
-@pytest.fixture(autouse=True)
-async def _awaited(db_session, tmdb_of_series):
-    """A library known for long, with another series in it, and a recalculation that waits."""
-    db_session.add(LibraryCache(
-        lib_id="shows", name="Shows", collection_type="tvshows", listed_at=NOW, updated_at=NOW,
-        complete_readings=SETTLED_READINGS, quiet_readings=SETTLED_READINGS,
-    ))
-    await shelve(db_session, held_episode(1, series="On The Shelf", tmdb_id=99))
-    await set_setting(db_session, RECALC_AWAITED_KEY, NOW.isoformat())
+pytestmark = pytest.mark.usefixtures("a_recalculation_awaited")
 
 
 async def _history(db, *names: str, titles=SEA, **fields) -> None:

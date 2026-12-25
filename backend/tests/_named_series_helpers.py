@@ -6,11 +6,16 @@ from typing import NamedTuple
 
 import pytest
 
+from constants.full_recalc import RECALC_AWAITED_KEY
+from constants.libraries import SETTLED_READINGS
 from constants.playback import TICKS_PER_SECOND
-from models.playback_stats import PlaybackSession
+from models.playback_stats import LibraryCache, PlaybackSession
+from services.portal.emby_index import _outlines
 from services.portal.named_series import Group, PlayedEpisode, _pass
+from services.settings import set_setting
 from services.title_evidence import plain
 from services.watchlist_scanner import TmdbSilent
+from tests._trophy_inventory_helpers import held_episode, shelve
 
 NOW = datetime.now(UTC)
 # What TMDB writes for a title nobody gave it, by language.
@@ -77,12 +82,24 @@ class FakeTmdb:
 
 @pytest.fixture
 def tmdb_of_series(monkeypatch) -> FakeTmdb:
-    """What answers the search, for the time of a test."""
+    """What answers about the series, for the time of a test."""
     tmdb = FakeTmdb()
     monkeypatch.setattr("services.tmdb._cached_key", "key")
     monkeypatch.setattr(_pass, "ask_tmdb", tmdb.ask_for)
     monkeypatch.setattr(_pass, "_unanswered", set())
+    monkeypatch.setattr(_outlines, "ask_tmdb", tmdb.ask_for)
     return tmdb
+
+
+@pytest.fixture
+async def a_recalculation_awaited(db_session, tmdb_of_series) -> None:
+    """In front of a library known for long, that holds another series."""
+    db_session.add(LibraryCache(
+        lib_id="shows", name="Shows", collection_type="tvshows", listed_at=NOW, updated_at=NOW,
+        complete_readings=SETTLED_READINGS, quiet_readings=SETTLED_READINGS,
+    ))
+    await shelve(db_session, held_episode(1, series="On The Shelf", tmdb_id=99))
+    await set_setting(db_session, RECALC_AWAITED_KEY, NOW.isoformat())
 
 
 def _in(text: Title, language: str, number: int = 0) -> str:

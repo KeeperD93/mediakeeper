@@ -19,6 +19,7 @@ from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from models.portal.series_outline import SeriesOutline
+from services.portal.named_ids import is_named
 from services.portal.played_ids import played_ids
 from services.portal.trophy_rules import (
     SETTLING,
@@ -74,7 +75,8 @@ async def outline_gone_series(db: AsyncSession, calls: float) -> int:
         for tmdb_id, item_ids in waiting.items():
             played = await _episodes_played(db, item_ids)
             await release_connection(db)
-            await _store(db, tmdb_id, await _seasons_of(tmdb, tmdb_id, played, now), now)
+            seasons = await _seasons_of(tmdb, tmdb_id, played, now, proved=any(map(is_named, item_ids)))
+            await _store(db, tmdb_id, seasons, now)
             left -= 1
     except TmdbSilent:
         logger.warning("[EMBY_INDEX] TMDB did not answer about a series no library holds any more")
@@ -89,9 +91,12 @@ async def _waiting(db: AsyncSession, now: datetime) -> dict[int, set[str]]:
     """Those to ask about, with every id the media server gave them. In no order: one TMDB never answers about
     would otherwise stop each scan at the same place.
 
-    Without a year, the media server had not recognised it: it was found by its name alone, and can be another one."""
+    Without a year, the media server had not recognised it: it was found by its name alone, and can be another one,
+    unless the titles of its episodes prove it (``named_series``)."""
     numbered = union_all(*(
-        select(model.tmdb_id, model.emby_item_id).where(model.media_type == "tv", model.production_year.is_not(None))
+        select(model.tmdb_id, model.emby_item_id).where(
+            model.media_type == "tv", or_(model.production_year.is_not(None), is_named(model.emby_item_id)),
+        )
         for model in (EmbyTmdbIndex, RemovedTitle)
     )).subquery()
     played = played_ids()
@@ -162,9 +167,14 @@ def _is_over(episodes: Sequence[dict], now: datetime) -> bool:
     return bool(days[-1]) and max(days) <= (now - SETTLING).date().isoformat()
 
 
-async def _seasons_of(tmdb: _Tmdb, tmdb_id: int, played: Collection[tuple[int, int]], now: datetime) -> _Seasons | None:
+async def _seasons_of(
+    tmdb: _Tmdb, tmdb_id: int, played: Collection[tuple[int, int]], now: datetime, *, proved: bool = False,
+) -> _Seasons | None:
     """``None`` when nobody can be told to have finished any of it. One episode played beyond the list says that the
-    library numbered them otherwise, or took it for another series."""
+    library numbered them otherwise, or took it for another series.
+
+    ``proved`` to be this one by its titles, an episode more in a season TMDB lists is one more that everybody has to
+    have seen."""
     series = await tmdb.ask(f"/tv/{tmdb_id}")
     ended = (series.get("status") or "").lower() in TMDB_TERMINAL_STATUSES
     counts = {
@@ -179,6 +189,10 @@ async def _seasons_of(tmdb: _Tmdb, tmdb_id: int, played: Collection[tuple[int, i
             numbers = [episode.get("episode_number") for episode in episodes]
             if len(numbers) == count and None not in numbers and (ended or _is_over(episodes, now)):
                 seasons[number] = numbers
+    if proved:
+        seasons = {
+            number: listed and sorted({*listed, *(episode for season, episode in played if season == number)}) for number, listed in seasons.items()
+        }
     if any(season not in counts or episode not in (seasons[season] or [episode]) for season, episode in played):
         return None
     if not any(seasons.values()):

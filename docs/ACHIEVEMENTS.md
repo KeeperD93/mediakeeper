@@ -176,6 +176,8 @@ def classic(player: Player) -> Progress:
   have to be those TMDB lists at the same places, three of them at least and
   two thirds of those that compare, for each member as well. Its plays then
   take an id of ours (`named_ids.py`), and the rules read them like any other.
+  An episode played beyond the list is then one more of a series that is
+  proved: only who saw it as well has finished it.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.
