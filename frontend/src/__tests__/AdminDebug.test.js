@@ -29,6 +29,7 @@ vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
   }),
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key, named) => (named ? `${key}=${named.n}` : key) }),
 }))
@@ -58,6 +59,7 @@ async function mountWithBob() {
   listUsers.mockResolvedValue(USERS)
   const wrapper = await mountPage()
   await wrapper.findAll('select')[0].setValue(2)
+  await flushPromises() // the actions wait for what Bob holds
   return wrapper
 }
 
@@ -128,15 +130,26 @@ describe('AdminDebug', () => {
     }
     getCatalogue.mockResolvedValue({
       finished_means: {},
-      items: [{ id: 'test_trophy', name_key: 'test.trophy', category: 'watch', tier: 1 }],
+      items: ['test_trophy', 'test_held'].map(id => ({
+        id,
+        name_key: `test.${id}`,
+        category: 'watch',
+        tier: 1,
+      })),
+    })
+    getMember.mockResolvedValue({
+      xp: 0,
+      level: 1,
+      earns: true,
+      items: [{ id: 'test_held', unlocked: true, unlocked_at: null, progress: 1, threshold: 1 }],
     })
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const wrapper = await mountWithBob()
     await wrapper.find('input[placeholder="portal.admin.debug.xpAmount"]').setValue('10')
     for (const key of ['xpApply', 'achievementUnlock', 'achievementLock']) {
       await buttonOf(wrapper, key).trigger('click')
+      await flushPromises() // one action at a time
     }
-    await flushPromises()
     for (const action of ['applyXp', 'unlockAch', 'lockAch']) {
       expect(consoleError).toHaveBeenCalledWith(`[AdminDebug.${action}]`, failure)
     }

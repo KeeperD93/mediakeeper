@@ -7,6 +7,12 @@ export const DEBUG_TAB = Object.freeze({
 
 export type DebugTab = (typeof DEBUG_TAB)[keyof typeof DEBUG_TAB]
 
+/**
+ * Most XP one change can give or take, as the server takes it (`GrantXpRequest`):
+ * `backend/tests/test_portal_xp_rates_parity.py` fails if they drift apart.
+ */
+export const MAX_XP_CHANGE = 100000
+
 /** Which trophies to show of the member chosen there. */
 export const TROPHY_FILTER = Object.freeze({
   ALL: 'all',

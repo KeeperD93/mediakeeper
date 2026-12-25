@@ -91,9 +91,10 @@ async def test_the_catalogue_tells_everything_of_every_trophy(client, db_session
         "description_key": "portal.achievements.movieBuff_desc", "icon": "Film", "category": "watching",
         "secondary_category": None, "tier": 2, "rarity": "uncommon", "secret": False, "threshold": 30, "xp_reward": 50,
         "title_reward": None, "holders": 1, "rarity_pct": 25,
-        "how_to": {"rule": "watch_movies", "values": {}},
+        "how_to": {"rule": "watch_movies", "values": {}}, "forgets_series": False,
     }
     assert items["movie_buff_5"]["title_reward"] == "portal.titles.projectionist"
+    assert items["completionist_1"]["forgets_series"] is items["season_binge_1"]["forgets_series"] is True
     assert items[SECRET]["secret"] is True
     assert items[SECRET]["secondary_category"] == "special"
     assert items[SECRET]["how_to"] == {"rule": SECRET, "values": {"day": "10-31"}}

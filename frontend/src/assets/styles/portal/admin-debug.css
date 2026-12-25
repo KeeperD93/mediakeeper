@@ -37,6 +37,11 @@
   opacity: var(--opacity-disabled);
 }
 
+.pt-debug .pt-debug-pair {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .pt-debug .pt-debug-title {
   margin: 0;
   font-size: var(--text-md);
@@ -215,6 +220,11 @@
   flex-shrink: 0;
 }
 
+@media (min-width: 1024px) {
+  .pt-debug .pt-debug-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (min-width: 768px) {
   .pt-debug .pt-debug-input,
   .pt-debug .pt-debug-select,

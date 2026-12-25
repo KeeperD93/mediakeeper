@@ -11,10 +11,12 @@ from pathlib import Path
 
 import pytest
 
+from api.portal.admin_debug import GrantXpRequest
 from services.portal.xp._grants import DAILY_REQUEST_XP_CAP, XP_TABLE
 from services.portal.xp._watch import WATCH_XP_PER_HOUR
 
-_FRONT_CONSTANTS = Path(__file__).resolve().parents[2] / "frontend/src/constants/portal.ts"
+_FRONT = Path(__file__).resolve().parents[2] / "frontend/src/constants"
+_FRONT_CONSTANTS = _FRONT / "portal.ts"
 
 
 def _rate(name: str) -> int:
@@ -38,3 +40,10 @@ def _rate(name: str) -> int:
 )
 def test_the_wizard_reads_the_amounts_the_server_pays(name: str, served: int) -> None:
     assert _rate(name) == served
+
+
+def test_the_debug_page_sends_no_more_xp_than_the_server_takes() -> None:
+    told = re.search(r"MAX_XP_CHANGE = (\d+)", (_FRONT / "adminDebug.ts").read_text(encoding="utf-8"))
+    assert told
+    bounds = GrantXpRequest.model_json_schema()["properties"]["amount"]
+    assert (bounds["minimum"], bounds["maximum"]) == (-int(told[1]), int(told[1]))

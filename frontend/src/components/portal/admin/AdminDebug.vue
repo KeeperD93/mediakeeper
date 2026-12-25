@@ -10,8 +10,13 @@
         v-if="tab === DEBUG_TAB.MEMBERS"
         v-model:user-id="userId"
         :users="users"
-        :achievements="trophies"
+        :trophies="trophies"
+        :member="member"
+        :member-failed="memberFailed"
+        :standings="standings"
+        :revealed="revealed"
         @changed="refresh"
+        @retry="loadMember"
       />
       <AdminDebugCatalogue
         v-else-if="tab === DEBUG_TAB.CATALOGUE && catalogue"
@@ -72,11 +77,14 @@ const {
   catalogue,
   catalogueFailed,
   userId,
+  member,
+  memberFailed,
   standings,
   revealed,
   reveal,
   refresh,
   loadCatalogue,
+  loadMember,
 } = useDebugPage()
 const trophies = computed(() => catalogue.value?.items ?? [])
 </script>
