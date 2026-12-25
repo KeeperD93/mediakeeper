@@ -4943,6 +4943,10 @@
       },
       "debug": {
         "title": "Outils de debug",
+        "tabs": {
+          "members": "Membres",
+          "maintenance": "Maintenance"
+        },
         "hint": "Action immédiate sur le compte sélectionné. Tout est journalisé.",
         "userPicker": "Utilisateur",
         "userPickerHint": "Sélectionnez le compte à modifier",

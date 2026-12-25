@@ -1,211 +1,221 @@
 /**
- * Admin debug tab styles. Selectors prefixed by .pt-debug to simulate
- * Vue scoped CSS — the file is imported by JS, not protected by
- * Vue's scoped attribute.
+ * Debug page of the portal administration. Shared by its tabs, so imported by
+ * JS and not scoped: every selector starts from the .pt-debug root of the page.
  */
 
 .pt-debug {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  min-width: 0;
+}
+
+.pt-debug .pt-debug-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .pt-debug .pt-debug-hint {
-  margin: 0;
-  font-size: var(--portal-text-sm);
-  color: var(--portal-text-secondary);
+  max-width: 70ch;
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 .pt-debug .pt-debug-card {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 1rem;
-  background: var(--portal-surface-2);
-  border: 1px solid var(--portal-border-default);
-  border-radius: var(--portal-radius-lg);
+  gap: var(--space-2-5);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--bg-secondary);
+  border: var(--border-width-thin) solid var(--border);
+  border-radius: var(--radius-card);
 }
 .pt-debug .pt-debug-card--disabled {
-  opacity: 0.55;
+  opacity: var(--opacity-disabled);
 }
 
 .pt-debug .pt-debug-title {
   margin: 0;
-  font-size: var(--portal-text-md);
-  font-weight: var(--portal-font-bold);
-  color: var(--portal-text-primary);
+  font-size: var(--text-md);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
 }
 
 .pt-debug .pt-debug-sub {
   margin: 0;
-  font-size: var(--portal-text-xs);
-  color: var(--portal-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-muted);
 }
 
 .pt-debug .pt-debug-warn {
   margin: 0;
-  font-size: var(--portal-text-xs);
-  color: var(--portal-color-warning);
+  font-size: var(--text-xs);
+  color: var(--color-warning);
 }
 
 .pt-debug .pt-debug-recheck-summary {
-  margin: 0.4rem 0 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--portal-surface-1);
-  border-left: 3px solid var(--portal-color-info);
-  border-radius: var(--portal-radius-sm);
-  font-size: var(--portal-text-xs);
-  color: var(--portal-text-primary);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-tertiary);
+  border-left: 3px solid var(--color-info);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--text-primary);
 }
 
 /* A summary of several facts, one per line. */
 .pt-debug .pt-debug-facts {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
   list-style: none;
 }
 
 .pt-debug .pt-debug-input,
 .pt-debug .pt-debug-select {
-  min-height: 40px;
-  padding: 0.45rem 0.75rem;
-  background: var(--portal-surface-1);
-  border: 1px solid var(--portal-border-default);
-  border-radius: var(--portal-radius-md);
-  color: var(--portal-text-primary);
-  font-size: var(--portal-text-sm);
+  min-width: 0;
+  min-height: var(--touch-target);
+  /* Longhands: the arrow of a menu and its margin belong to the shared chevron class. */
+  padding-block: var(--space-2);
+  padding-left: var(--space-3);
+  background-color: var(--bg-tertiary);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-input);
+  color: var(--text-primary);
   font-family: inherit;
+  font-size: var(--text-sm);
   box-sizing: border-box;
 }
-.pt-debug .pt-debug-input:focus,
-.pt-debug .pt-debug-select:focus {
-  outline: none;
-  border-color: var(--portal-color-info);
+.pt-debug .pt-debug-input {
+  padding-right: var(--space-3);
 }
 .pt-debug .pt-debug-select {
-  background-color: var(--portal-surface-1);
   cursor: pointer;
 }
-.pt-debug .pt-debug-select--inline {
-  max-width: 220px;
+.pt-debug .pt-debug-input:focus-visible,
+.pt-debug .pt-debug-select:focus-visible,
+.pt-debug .pt-debug-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* The dropdown menu is rendered by the browser, not by us — without
    an explicit option style, options inherit the system's white
    background, which collides with our white text. */
 .pt-debug .pt-debug-select option {
-  background: var(--portal-chrome-bg);
-  color: var(--portal-text-primary);
+  background: var(--mk-chrome-bg);
+  color: var(--text-primary);
 }
 
 .pt-debug .pt-debug-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
 }
-.pt-debug .pt-debug-row .pt-debug-input {
+.pt-debug .pt-debug-row .pt-debug-input,
+.pt-debug .pt-debug-row .pt-debug-select {
   flex: 1 1 160px;
 }
 
 .pt-debug .pt-debug-btn {
-  min-height: 40px;
-  padding: 0.45rem 1rem;
-  background: var(--portal-surface-3);
-  border: 1px solid var(--portal-border-default);
-  border-radius: var(--portal-radius-md);
-  color: var(--portal-text-primary);
-  font-size: var(--portal-text-sm);
-  font-weight: var(--portal-font-medium);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-tertiary);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-btn);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
   cursor: pointer;
-  transition: background var(--portal-dur-fast) var(--portal-ease-default);
+  transition: var(--transition-border);
   box-sizing: border-box;
 }
 .pt-debug .pt-debug-btn--primary {
-  background: linear-gradient(135deg, var(--portal-color-premium), var(--portal-color-info));
-  border-color: transparent;
-  color: var(--portal-text-primary);
-  font-weight: var(--portal-font-bold);
-}
-.pt-debug .pt-debug-btn--small {
-  padding: 0.3rem 0.7rem;
-  font-size: var(--portal-text-xs);
-  min-height: 32px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-on-accent);
 }
 .pt-debug .pt-debug-btn--danger {
-  color: var(--portal-color-error);
+  color: var(--color-error);
 }
 .pt-debug .pt-debug-btn[disabled] {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 @media (hover: hover) {
   .pt-debug .pt-debug-btn:not([disabled]):hover {
-    background: var(--portal-surface-4);
+    border-color: var(--border-hover);
   }
 }
 
 .pt-debug .pt-debug-ach-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
-.pt-debug .pt-debug-ach-filter .pt-debug-input {
-  flex: 1 1 220px;
+.pt-debug .pt-debug-ach-filter > * {
+  flex: 1 1 160px;
 }
 
 .pt-debug .pt-debug-ach-list {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-2);
   max-height: 380px;
   overflow-y: auto;
-  padding-right: 0.25rem;
+  padding-right: var(--space-1);
 }
 
 .pt-debug .pt-debug-ach-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.55rem 0.75rem;
-  background: var(--portal-surface-1);
-  border: 1px solid var(--portal-border-faint);
-  border-radius: var(--portal-radius-md);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
 }
 
 .pt-debug .pt-debug-ach-meta {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: var(--space-half);
   flex: 1;
   min-width: 0;
 }
 .pt-debug .pt-debug-ach-name {
-  font-size: var(--portal-text-sm);
-  font-weight: var(--portal-font-medium);
-  color: var(--portal-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .pt-debug .pt-debug-ach-tag {
-  font-size: var(--portal-text-xs);
-  color: var(--portal-text-muted);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 
 .pt-debug .pt-debug-ach-actions {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--space-2);
   flex-shrink: 0;
 }
 
-/* Touch targets ≥ 44px on mobile for the debug controls. */
-@media (max-width: 767px) {
+@media (min-width: 768px) {
   .pt-debug .pt-debug-input,
   .pt-debug .pt-debug-select,
-  .pt-debug .pt-debug-btn,
+  .pt-debug .pt-debug-btn {
+    min-height: 40px;
+  }
   .pt-debug .pt-debug-btn--small {
-    min-height: 44px;
+    min-height: 32px;
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
   }
 }
