@@ -25,6 +25,7 @@
     "format:check": "prettier --check \"src/**/*.{js,vue,css,json}\"",
     "stylelint": "stylelint \"src/**/*.{css,vue}\"",
     "stylelint:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
+    "lint:baseline": "node scripts/style-baseline.mjs",
     "typecheck": "vue-tsc --noEmit",
     "test:e2e": "playwright test --project=chromium-*",
     "test:e2e:headed": "playwright test --project=chromium-* --headed",
@@ -40,6 +41,7 @@
     ],
     "*.{css,vue}": [
       "stylelint --fix",
+      "node scripts/style-baseline.mjs",
       "node scripts/check-file-sizes.mjs"
     ],
     "*.{cjs,mjs}": [

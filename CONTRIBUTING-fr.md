@@ -163,6 +163,13 @@ bandit -r backend -ll -ii --exclude backend/tests   # sécurité, rien n'est tol
 
 Les remarques antérieures à ces contrôles sont comptées dans `ruff-baseline.json` et `type-baseline.json`, et tolérées ; la CI, et le hook de commit pour ruff, échouent dès que le compte d'une règle augmente dans un fichier. Après avoir corrigé d'anciennes remarques, ou déplacé ou découpé un fichier, relancez le script avec `--update` et committez la base mise à jour. Les erreurs de types dépendent des versions des bibliothèques : installez d'abord celles qui sont figées. Pour trier les imports d'un fichier : `python -m ruff check --fix --select I <fichier>`.
 
+L'interface suit le même principe. `npm run stylelint` applique aussi les règles maison de `frontend/scripts/stylelint-rules.mjs` ; ce qu'un fichier enfreignait avant l'arrivée d'une règle est compté, par fichier et par règle, dans `frontend/stylelint-suppressions.json`. Un fichier peut avoir moins d'écarts que son compte, jamais plus : au-delà, stylelint les liste tous, anciens et nouveaux, et `git diff` montre les vôtres.
+
+- **Après en avoir corrigé**, lancez `npm run lint:baseline` depuis `frontend/` et committez le fichier : la commande ne fait que baisser les comptes, pour que les écarts ne reviennent pas. Le hook de commit le demande.
+- **Après avoir déplacé ou découpé un fichier**, enregistrez les nouveaux chemins avec `npx stylelint <nouveaux fichiers> --suppress`, puis lancez `npm run lint:baseline`. Le total ne doit pas augmenter.
+- **En cas de conflit de fusion** dans ce fichier, gardez le plus grand des deux comptes, puis lancez `npm run lint:baseline`.
+- **Une exception justifiée** s'écrit sur place : `/* stylelint-disable-next-line mediakeeper/<règle> -- raison */`.
+
 Une fois les hooks Husky actifs (voir _Configuration initiale_), `git commit` déclenche automatiquement `lint-staged` sur les fichiers stagés. Committer des fichiers Python demande les dépendances de développement ci-dessus, dans l'environnement vers lequel pointe `python`.
 
 ### 4. Tests

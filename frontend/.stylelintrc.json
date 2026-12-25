@@ -1,9 +1,9 @@
 {
-  "extends": [
-    "stylelint-config-standard",
-    "stylelint-config-recommended-vue"
-  ],
+  "extends": ["stylelint-config-standard", "stylelint-config-recommended-vue"],
+  "plugins": ["./scripts/stylelint-rules.mjs"],
   "rules": {
+    "mediakeeper/hover-gated": true,
+    "mediakeeper/no-transition-all": true,
     "selector-class-pattern": null,
     "custom-property-pattern": null,
     "no-descending-specificity": null,
@@ -38,12 +38,16 @@
     {
       "files": ["**/*.vue"],
       "customSyntax": "postcss-html"
+    },
+    {
+      "files": [
+        "src/assets/mediamanager.css",
+        "src/assets/styles/{folder,move,rename-folder}-modal.css",
+        "src/components/media-manager/**",
+        "src/views/MediaManagerView.vue"
+      ],
+      "rules": { "mediakeeper/hover-gated": null }
     }
   ],
-  "ignoreFiles": [
-    "node_modules/**",
-    "dist/**",
-    "coverage/**",
-    "public/**"
-  ]
+  "ignoreFiles": ["node_modules/**", "dist/**", "coverage/**", "public/**"]
 }
