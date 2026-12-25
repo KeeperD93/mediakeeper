@@ -182,7 +182,7 @@ async def _journal_run(db: AsyncSession, payload: dict, audit: dict) -> None:
             db, target_user_id=None, action=ACTION_DEBUG_ZONE_CORRECTION, payload=payload, commit=True, **audit,
         )
     except Exception:
-        logger.exception("[ZONE_CORRECTION] the overall journal is missing, backup %s", payload["backup"])
+        logger.exception("[ZONE_CORRECTION] the overall journal may be missing, backup %s", payload["backup"])
 
 
 async def apply_zone_correction(

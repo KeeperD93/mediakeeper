@@ -138,7 +138,7 @@ This section intentionally has no date so it is not shown to users.
 - Bonus events — XP rounded to the nearest, halves up.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
 - Debug tools — a trophy earned again after being locked is properly recorded.
-- Debug tools — trophies counted in UTC: result always shown, failed backup reported, trophy earned again announced.
+- Debug tools — trophies counted in UTC: failed backup and uncertain result reported, trophy earned again announced.
 - Portal — "Requested by" shows the display name, no longer the sign-in name ("you" for your own requests).
 - Portal — Events: the display name replaces the sign-in name (guests, host, notifications).
 - Portal — Events: replying to an invitation from a deleted host no longer fails.
