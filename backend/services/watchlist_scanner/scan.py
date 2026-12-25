@@ -2,12 +2,15 @@
 import json
 import logging
 import time
+from collections.abc import Collection
 from datetime import date
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.background_jobs import SCAN_FAILED
 from constants.watchlist import SCAN_RESULTS_KEY
+from models.library_title import LibraryTitle
 from services.settings import set_watchlist_data
 
 from . import _state
@@ -41,6 +44,37 @@ def dedupe_by_tmdb(series: list[dict]) -> list[dict]:
     return out
 
 
+async def _untold(
+    db: AsyncSession, before: dict, told: Collection[int], listed: Collection[int],
+) -> tuple[list[dict], list[dict]]:
+    """What the last scan said of the series this one could not tell about, for as long as the
+    libraries hold them: those to show, then those the media server lists no more, that only the
+    trophies still read. Listing none at all, it has not read its libraries yet."""
+    held = set(await db.scalars(
+        select(LibraryTitle.tmdb_id).where(LibraryTitle.item_type == "Episode", LibraryTitle.tmdb_id.isnot(None)).distinct()
+    )).difference(told)
+    kept = [one for one in (*before.get("series", ()), *before.get("away", ())) if one.get("tmdb_id") in held]
+    return (
+        [one for one in kept if not listed or one["tmdb_id"] in listed],
+        [one for one in kept if listed and one["tmdb_id"] not in listed],
+    )
+
+
+async def _store(db: AsyncSession, series: list[dict], away: list[dict], told_at: float) -> dict:
+    """``told_at``: when TMDB last told of what is missing or to come. ``scan_time`` is when the media
+    server was last asked, for the page."""
+    series = sorted(dedupe_by_tmdb(series), key=lambda x: x["missing_count"], reverse=True)
+    data = {
+        "series": series, "away": away,
+        "total_missing": sum(one["missing_count"] for one in series),
+        "total_upcoming": sum(one["upcoming_count"] for one in series),
+        "scan_time": time.time(), "told_at": told_at,
+    }
+    await set_watchlist_data(db, SCAN_RESULTS_KEY, json.dumps(data))
+    _state.set_cache(data)
+    return data
+
+
 async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) -> dict:
     """Full scan — stores the results in the DB."""
     if not await _state.try_start_scan("full"):
@@ -49,18 +83,17 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
     logger.info("[WATCHLIST] Full scan started...")
     try:
         series_list = await _get_all_emby_series(db, library_id, strict=True)
-        results = await _analyze_series_batch(db, series_list, progress_cb=progress_cb)
-        results = dedupe_by_tmdb(results)
-        total_m = sum(a["missing_count"] for a in results)
-        total_u = sum(a["upcoming_count"] for a in results)
-
-        results.sort(key=lambda x: x["missing_count"], reverse=True)
-        data = {"series": results, "total_missing": total_m, "total_upcoming": total_u,
-                "scan_time": time.time()}
-
-        await set_watchlist_data(db, SCAN_RESULTS_KEY, json.dumps(data))
-        _state.set_cache(data)
-        logger.info("[WATCHLIST] Scan complete : %s series, %s missing, %s upcoming", len(results), total_m, total_u)
+        results, told = await _analyze_series_batch(db, series_list, progress_cb=progress_cb)
+        listed = _by_tmdb_id(series_list)
+        before = await _state._load_from_db(db) or {}
+        kept, away = await _untold(db, before, told, listed)
+        data = await _store(db, results + kept, away, time.time() if told else before.get("told_at", 0))
+        if silent := len(listed.keys() - told):
+            logger.warning("[WATCHLIST] TMDB did not tell about %s series, left as they were", silent)
+        logger.info(
+            "[WATCHLIST] Scan complete : %s series, %s missing, %s upcoming",
+            len(data["series"]), data["total_missing"], data["total_upcoming"],
+        )
         _state.finish_scan()
         return data
     except EmbyUnavailable as exc:
@@ -77,8 +110,8 @@ def _by_tmdb_id(emby_series: list[dict]) -> dict[int, dict]:
     """Index Emby items by their TMDB id, skipping the ones without one."""
     indexed: dict[int, dict] = {}
     for item in emby_series:
-        tid = item.get("ProviderIds", {}).get("Tmdb")
-        if tid:
+        tid = str(item.get("ProviderIds", {}).get("Tmdb") or "")
+        if tid.isdecimal():
             indexed[int(tid)] = item
     return indexed
 
@@ -147,7 +180,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
     """
     Incremental scan: compare the current Emby list with the cache.
     - New series -> full analysis
-    - Removed series -> removed from cache
+    - Removed series -> no longer shown
     - Existing series -> only update episode statuses
     """
     if not await _state.try_start_scan("incremental"):
@@ -162,21 +195,16 @@ async def incremental_scan(db: AsyncSession) -> dict:
         logger.info("[WATCHLIST] Incremental scan...")
 
         emby_by_tmdb = _by_tmdb_id(await _get_all_emby_series(db, strict=True))
-        old_by_tmdb = {s["tmdb_id"]: s for s in old["series"]}
+        old_by_tmdb = {s["tmdb_id"]: s for s in (*old.get("away", ()), *old["series"])}
 
         new_ids = set(emby_by_tmdb.keys()) - set(old_by_tmdb.keys())
-        removed_ids = set(old_by_tmdb.keys()) - set(emby_by_tmdb.keys())
 
         updated_series = []
         today = date.today().isoformat()
 
         for tid, cached in old_by_tmdb.items():
-            if tid in removed_ids:
-                continue
-
             emby_item = emby_by_tmdb.get(tid)
             if not emby_item:
-                updated_series.append(cached)
                 continue
 
             series_id = emby_item.get("Id", "")
@@ -194,18 +222,12 @@ async def incremental_scan(db: AsyncSession) -> dict:
 
         updated_series += await _analyze_newcomers(db, emby_by_tmdb, new_ids)
 
-        updated_series = dedupe_by_tmdb(updated_series)
-        updated_series.sort(key=lambda x: x["missing_count"], reverse=True)
-        total_m = sum(s["missing_count"] for s in updated_series)
-        total_u = sum(s["upcoming_count"] for s in updated_series)
-
-        data = {"series": updated_series, "total_missing": total_m, "total_upcoming": total_u,
-                "scan_time": time.time()}
-
-        await set_watchlist_data(db, SCAN_RESULTS_KEY, json.dumps(data))
-        _state.set_cache(data)
-
-        logger.info("[WATCHLIST] Incremental: +%s new, -%s removed, %s missing", len(new_ids), len(removed_ids), total_m)
+        kept, away = await _untold(db, old, emby_by_tmdb, emby_by_tmdb)
+        data = await _store(db, updated_series + kept, away, old.get("told_at", 0))
+        logger.info(
+            "[WATCHLIST] Incremental: +%s new, %s no longer listed, %s missing",
+            len(new_ids), len(old_by_tmdb.keys() - emby_by_tmdb.keys()), data["total_missing"],
+        )
         _state.finish_scan()
         return data
     except EmbyUnavailable as exc:

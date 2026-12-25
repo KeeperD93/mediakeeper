@@ -75,6 +75,11 @@ async def _invalidate_calendar_cache(db: AsyncSession):
     db.expire_all()
 
 
+def _shown(scan: dict) -> dict:
+    """Without the series the media server lists no more, that only the trophies still read."""
+    return {key: value for key, value in scan.items() if key != "away"}
+
+
 @router.get("/libraries")
 async def list_libraries(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
     with _emby_answers():
@@ -90,7 +95,7 @@ async def scan(
     """Latest scan results (from DB/cache), display fields localized to the
     viewer. Does not relaunch a scan."""
     results = await get_scan_results(db)
-    return {**results, "series": await localize_series_list(db, results.get("series", []), locale)}
+    return {**_shown(results), "series": await localize_series_list(db, results.get("series", []), locale)}
 
 
 @router.post("/scan/refresh")
@@ -104,7 +109,7 @@ async def scan_refresh(
         result = await incremental_scan(db)
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
-    return result
+    return _shown(result)
 
 
 @router.post("/scan/full")
@@ -118,7 +123,7 @@ async def scan_full(
         result = await full_scan(db)
     if result.get("error") == "scan_already_running":
         raise HTTPException(status_code=409, detail="scan_already_running")
-    return result
+    return _shown(result)
 
 
 @router.get("/scan/status")

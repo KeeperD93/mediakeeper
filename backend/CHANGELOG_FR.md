@@ -97,7 +97,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
 - Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
-- Suivi — une analyse lancée pendant une coupure d'Emby ne vide plus la liste et dit pourquoi.
+- Suivi — une analyse lancée pendant une coupure d'Emby ou de TMDB ne vide plus la liste.
 - Suivi — le calendrier des sorties ne perd plus des séries en silence quand Emby ne répond pas.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.

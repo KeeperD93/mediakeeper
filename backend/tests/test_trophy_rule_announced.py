@@ -1,8 +1,9 @@
 """A season in two halves: the first five episodes are here, five more are announced. Only the daily scan of the
 series knows it, and a trophy given stays given."""
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from models.playback_stats import PlaybackSession
@@ -13,6 +14,9 @@ from tests._library_inventory_helpers import HOUR, MediaServer, episode, film, r
 from tests._portal_profile_helpers import make_portal_user
 from tests._stats_recreated_helpers import _client, _run
 from tests._trophy_inventory_helpers import DAY, as_known_for_long
+
+
+CUT_OFF = -1
 
 
 def _answer(payload, status: int = 200) -> SimpleNamespace:
@@ -26,18 +30,21 @@ class Outside:
         self.today, self.shows = today, shows
         self.series = [{"Id": "s1", "Name": "Test Series s1", "ProviderIds": {"Tmdb": "1"}}]
         self.tmdb_says: dict[str, int] = {}
+        self.announced = 10
 
     async def get(self, url: str, params=None, headers=None, timeout=None):
         if "themoviedb" not in url:
             return _answer({"Items": self.shows if url.endswith("/Episodes") else self.series})
         kind = "season" if "/season/" in url else "series"
         if status := self.tmdb_says.get(kind):
+            if status == CUT_OFF:
+                raise httpx.ConnectError("TMDB is out of reach")
             return _answer({}, status)
         if kind == "series":
             return _answer({"name": "Test Series s1", "seasons": [{"season_number": 1, "name": "Season 1"}]})
         return _answer({"episodes": [
             {"episode_number": n, "name": f"Story 1 {n}", "air_date": f"{self.today + (20 if n > 5 else -60) * DAY:%Y-%m-%d}"}
-            for n in range(1, 11)
+            for n in range(1, self.announced + 1)
         ]})
 
 
@@ -102,3 +109,26 @@ async def test_a_film_replaced_does_not_make_the_announced_episodes_forgotten(db
 
     assert (relinked["paired"], relinked["applied"]) == (1, True)
     assert await _given(db_session) == set()
+
+
+@pytest.mark.parametrize("says", [{"series": 504}, {"season": 429}, {"series": CUT_OFF}], ids=str)
+async def test_a_night_tmdb_does_not_answer_changes_nothing(db_session, outside, says):
+    outside.tmdb_says = says
+    await _a_night(db_session)
+    assert await _given(db_session) == set()
+
+
+@pytest.mark.parametrize("lists", [[], [{"Id": "s2", "Name": "Test Series s2", "ProviderIds": {"Tmdb": "2"}}]], ids=["nothing", "another"])
+async def test_a_night_the_media_server_does_not_list_the_series_changes_nothing(db_session, outside, lists):
+    """It is starting, or the disk is off: the libraries still hold its episodes for a week."""
+    outside.series = lists
+    for _ in range(2):
+        await _a_night(db_session)
+        assert await _given(db_session) == set()
+
+
+async def test_the_second_half_called_off_gives_the_season(db_session, outside):
+    """What TMDB says replaces what it said."""
+    outside.announced = 5
+    await _a_night(db_session)
+    assert await _given(db_session) == {"completionist_1", "season_binge_1"}

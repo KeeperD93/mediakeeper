@@ -6,7 +6,7 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ._emby import EmbyUnavailable, _get_emby_episodes
-from ._tmdb import _tmdb_season, _tmdb_series
+from ._tmdb import TmdbSilent, _tmdb_season, _tmdb_series
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -14,14 +14,15 @@ _SCAN_CONCURRENCY = 4
 
 
 async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
-    """Analyze an Emby series -> return the full detail with every episode per season."""
+    """Analyze an Emby series -> return the full detail with every episode per season, ``None`` when
+    it lacks none. Raises ``TmdbSilent`` when nothing can be said of it."""
     tmdb_id_str = emby_item.get("ProviderIds", {}).get("Tmdb")
     if not tmdb_id_str:
         return None
     tmdb_id = int(tmdb_id_str)
     series_id = emby_item.get("Id", "")
 
-    td = await _tmdb_series(db, tmdb_id)
+    td = await _tmdb_series(db, tmdb_id, strict=True)
     if not td:
         return None
 
@@ -37,7 +38,7 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
         sn = si.get("season_number", 0)
         if sn == 0:
             continue
-        sd = await _tmdb_season(db, tmdb_id, sn)
+        sd = await _tmdb_season(db, tmdb_id, sn, strict=True)
         if not sd:
             continue
 
@@ -100,44 +101,56 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
     }
 
 
+async def _attempt(db: AsyncSession, item: dict) -> tuple[dict | None, int | None]:
+    """What one series lacks, then its TMDB id when it could be told, be it that it lacks nothing."""
+    try:
+        analyzed = await _analyze_one(db, item)
+        return analyzed, int(item.get("ProviderIds", {}).get("Tmdb") or 0) or None
+    except TmdbSilent:
+        return None, None
+    except EmbyUnavailable:
+        # Emby is down: aborting beats finishing with a shrunken list
+        # that would then be stored in place of the real one.
+        raise
+    except Exception as e:
+        logger.error("Error analyse %s: %s", item.get("Name", "?"), e)
+        return None, None
+
+
 async def _analyze_series_batch(
     db: AsyncSession,
     series_list: list[dict],
     progress_cb=None,
-) -> list[dict]:
-    """Analyze several series with bounded concurrency."""
+) -> tuple[list[dict], set[int]]:
+    """Analyze several series with bounded concurrency. Returns those that lack an episode, then
+    the TMDB ids of all it could tell about."""
     if not series_list:
-        return []
+        return [], set()
 
     semaphore = asyncio.Semaphore(_SCAN_CONCURRENCY)
     total = len(series_list)
     completed = 0
     results: list[dict] = []
+    told: set[int] = set()
 
     async def _run_one(item: dict):
         async with semaphore:
-            try:
-                return item, await _analyze_one(db, item)
-            except EmbyUnavailable:
-                # Emby is down: aborting beats finishing with a shrunken list
-                # that would then be stored in place of the real one.
-                raise
-            except Exception as e:
-                logger.error("Error analyse %s: %s", item.get("Name", "?"), e)
-                return item, None
+            return item, *await _attempt(db, item)
 
     tasks = [asyncio.create_task(_run_one(item)) for item in series_list]
     try:
         for task in asyncio.as_completed(tasks):
-            item, analyzed = await task
+            item, analyzed, tmdb_id = await task
             completed += 1
             if progress_cb:
                 progress_cb(completed, total, item.get("Name", ""))
             if analyzed:
                 results.append(analyzed)
+            if tmdb_id:
+                told.add(tmdb_id)
     finally:
         for task in tasks:
             if not task.done():
                 task.cancel()
 
-    return results
+    return results, told

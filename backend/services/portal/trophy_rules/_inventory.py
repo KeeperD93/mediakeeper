@@ -103,11 +103,11 @@ async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, 
 
 async def _awaited(db: AsyncSession, numbers: Collection[int], since: datetime) -> set[tuple[int, int]]:
     """From the daily scan of the series: the seasons with an episode the library lacks, to come or out
-    after ``since``."""
+    after ``since``. The media server may have stopped listing one, its disk off, that is still asked for."""
     day, scan = since.date().isoformat(), await get_scan_results(db)
     return {
         (series["tmdb_id"], season.get("season"))
-        for series in scan.get("series", ()) if series.get("tmdb_id") in numbers
+        for series in (*scan.get("series", ()), *scan.get("away", ())) if series.get("tmdb_id") in numbers
         for season in series.get("seasons", ())
         for episode in season.get("episodes", ())
         if episode.get("status") != "present" and (episode.get("air_date") or "") > day
