@@ -254,6 +254,15 @@ under `portal.achievements`:
 `test_every_definition_has_fr_and_en_translations` verifies that every
 `name_key` / `description_key` resolves in both languages.
 
+The catalogue of the administrator also says how each trophy is earned: one text
+per rule, under `portal.admin.debug.howTo.<rule>`, in both languages. It tells
+what the rule does today, limits included, in a sentence or two. Its numbers are
+placeholders: `{threshold}` is the tier, any other one is read from the rule in
+`trophy_how_to.py`. When a tier takes a single one, the text has two forms
+(`one | several`). `test_trophy_how_to.py` turns red on a rule without a text, a
+text without a rule and a number written by hand; a rule that changes its mind
+without changing a number, only you can see.
+
 ### 2.6 pytest test
 
 Ask the rule itself first, without a database: `_trophy_rule_helpers.py`
@@ -370,6 +379,7 @@ Delete the corresponding entry from `*_DEFS`. At the next boot:
 | `_validate_definitions()` in `achievements_seed.py`             | Dev / test boot       | Refuses to seed.        |
 | `_validate_definitions()` in prod (`ENV=production`)            | Prod boot             | Log + continue.         |
 | `backend/tests/test_trophy_reference.py`                        | CI / `pytest`         | Fails when a trophy changes on the pinned histories. |
+| `backend/tests/test_trophy_how_to.py`                           | CI / `pytest`         | One "How to earn it" text per rule, FR + EN, with the numbers of the rule. |
 | `_answer` in `achievements.py`                                  | Runtime               | A rule that raises is logged and does not stop the others. |
 | `safe_check_all_achievements` (silent by default)               | Business triggers     | A runner regression does not break the origin endpoint. |
 
