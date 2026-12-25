@@ -51,8 +51,9 @@ export function portal({
   mark = MARK,
   held = false,
   released = null,
+  known = key,
 } = {}) {
-  const answers = { key: { key, ready, mark }, release: { mark: released } }
+  const answers = { key: { key, ready, mark }, release: { mark: released, key: known } }
   api.apiFetch.mockImplementation(async url => ({
     json: async () => answers[url.split('/').at(-1)],
   }))

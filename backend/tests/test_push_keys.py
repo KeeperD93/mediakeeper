@@ -1,6 +1,9 @@
 """The instance's signing pair: generated once, kept encrypted, read back whole."""
+import asyncio
+
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.push import (
     VAPID_PRIVATE_SETTING,
@@ -10,7 +13,8 @@ from constants.push import (
 from core.encryption import ENCRYPTED_PREFIX
 from models.settings import Setting
 from services.portal.push import b64url_decode, ensure_keys, read_keys
-from services.settings._kv import set_setting
+from services.settings._kv import set_setting, set_settings_map
+from tests._postgres_database import needs_postgres
 
 
 @pytest.mark.asyncio
@@ -57,6 +61,31 @@ async def test_a_second_call_hands_back_the_same_pair(db_session):
     second = await ensure_keys(db_session)
 
     assert (second.private_pem, second.public_raw) == (first.private_pem, first.public_raw)
+
+
+@needs_postgres
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before", [
+    {},
+    {VAPID_PUBLIC_SETTING: "old", VAPID_PRIVATE_SETTING: "unreadable"},
+])
+async def test_phones_asking_together_are_all_given_the_pair_that_stays(db_session, before):
+    await set_settings_map(db_session, before)
+    if before:
+        private = await db_session.scalar(select(Setting).where(Setting.key == VAPID_PRIVATE_SETTING))
+        private.value = f"{ENCRYPTED_PREFIX}written-with-another-key"
+        await db_session.commit()
+
+    async def phone() -> str:
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as session:
+            # A row the session holds on to must not hide the pair another call just wrote.
+            session.info["held"] = (await session.scalars(select(Setting))).all()
+            return (await ensure_keys(session)).public_raw
+
+    async with asyncio.timeout(30):
+        given = await asyncio.gather(*(phone() for _ in range(20)))
+
+    assert set(given) == {(await read_keys(db_session)).public_raw}
 
 
 @pytest.mark.asyncio

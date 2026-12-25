@@ -149,11 +149,12 @@ async def release_from_the_account_before(
 ):
     """Somebody is signed in on this browser: the notifications it still gets for another
     account, whose session ran out here, stop. The mark of that account comes back, for
-    them to start again with it; ``null`` when there was nothing to stop."""
+    them to start again with it; ``null`` when there was nothing to stop. So does the key
+    the portal signs with, for this browser to see whether it subscribed with another."""
     user, _ = up
     mark = await push.release_device(db, endpoint=data.endpoint, unless_held_by=user.id)
     await db.commit()
-    return {"mark": mark}
+    return {"mark": mark, "key": await push.known_key(db)}
 
 
 @router.post("/test")

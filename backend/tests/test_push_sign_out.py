@@ -6,7 +6,9 @@ import pytest
 from sqlalchemy import select, update
 
 from constants.auth import COOKIE_NAME, NOT_AUTHENTICATED
+from constants.push import VAPID_PRIVATE_SETTING
 from models.portal.push_subscription import PushSubscription
+from models.settings import Setting
 from services.portal.push import account_mark, ensure_keys, forget_device
 from services.portal.push._keys import VapidKeys
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
@@ -126,14 +128,30 @@ async def test_the_next_account_signed_in_stops_those_of_the_one_before(client, 
     """Alice's session ran out here: coming back changes nothing, Bob coming does."""
     _sign_in(client, "alice")
     alice = await _mark(client)
-    assert (await client.post(RELEASE, json=BROWSER)).json() == {"mark": None}
+    assert (await client.post(RELEASE, json=BROWSER)).json()["mark"] is None
     assert len(await _addresses(db_session)) == 2
 
     _sign_in(client, "bob")
     r = await client.post(RELEASE, json=BROWSER)
 
-    assert (r.status_code, r.json()) == (200, {"mark": alice})
+    assert (r.status_code, r.json()["mark"]) == (200, alice)
     assert await _addresses(db_session) == [OTHER_BROWSER["endpoint"]]
+
+
+@pytest.mark.asyncio
+async def test_opening_the_portal_makes_no_pair(client, db_session, household):
+    """The encryption key may only be missing for a while: another pair would leave every phone deaf."""
+    _sign_in(client, "alice")
+    known = (await client.get("/api/portal/push/key")).json()["key"]
+    private = await db_session.scalar(select(Setting).where(Setting.key == VAPID_PRIVATE_SETTING))
+    private.value = unreadable = "fernet:v1:written-with-another-key"
+    await db_session.commit()
+
+    r = await client.post(RELEASE, json=BROWSER)
+
+    assert r.json() == {"mark": None, "key": known}
+    await db_session.refresh(private)
+    assert private.value == unreadable
 
 
 @pytest.mark.asyncio

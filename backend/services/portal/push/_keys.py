@@ -14,12 +14,14 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import env_vars
+from constants.db_locks import LOCK_PUSH_KEYS
 from constants.push import (
     PUSH_ENABLED_SETTING,
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
     VAPID_SUBJECT_SETTING,
 )
+from core.database import lock_until_commit
 from services.portal.admin_settings import get_portal_flag
 from services.portal.push._crypto import b64url_encode, generate_key_pair
 from services.settings._kv import get_setting, get_settings_map, set_settings_map
@@ -72,6 +74,12 @@ async def read_keys(db: AsyncSession) -> VapidKeys | None:
     )
 
 
+async def known_key(db: AsyncSession) -> str | None:
+    """The public half the browsers were given, whether or not the other one can be read now.
+    Makes no pair: one whose encryption key is only missing for a while would be lost."""
+    return await get_setting(db, VAPID_PUBLIC_SETTING) or None
+
+
 async def ready_keys(db: AsyncSession) -> VapidKeys | None:
     """This instance's keys, or ``None`` when it cannot or must not send.
 
@@ -93,14 +101,13 @@ async def ready_keys(db: AsyncSession) -> VapidKeys | None:
 async def ensure_keys(db: AsyncSession) -> VapidKeys:
     """The stored pair, generating one on the first call.
 
-    Two first calls at once would each write a pair and the last one would win.
-    The browser served by the losing call holds a public half whose private half
-    was overwritten: its push service refuses every message, until it opens the
-    portal again and subscribes anew (``resume`` of ``usePushDevice.js``). The window
-    is one request wide, on a brand-new instance, so it is left as is rather than locked.
+    Several first calls at once: one makes the pair, the others wait and read it. With a
+    pair each, the last one would win, and the browsers given the others would hear nothing.
     """
-    existing = await read_keys(db)
-    if existing is not None:
+    if existing := await read_keys(db):
+        return existing
+    await lock_until_commit(db, LOCK_PUSH_KEYS)
+    if existing := await read_keys(db):
         return existing
 
     private_pem, public_raw = generate_key_pair()

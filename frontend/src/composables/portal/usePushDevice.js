@@ -182,18 +182,21 @@ export function usePushDevice() {
   }
 
   async function resumeAlone() {
-    await sendAwayTheOneBefore()
+    const key = await sendAwayTheOneBefore()
     if (state.value !== NOTIFY_STATE.GRANTED) return
-    const marks = pausedMarks()
     const subscription = await currentSubscription()
-    if (!marks.length && !subscription) return
-    const { key, mark } = await readKey()
-    const isDeaf = subscription && !isOpenedWith(subscription, key)
+    const isDeaf = subscription && !(key && isOpenedWith(subscription, key))
     // Held for nobody, somebody took this browser off their list: it stays off.
-    if (!marks.includes(mark) && !(isDeaf && (await refresh()))) return
+    if (!(isDeaf && (await refresh())) && !(await isPausedHere())) return
     await registerCurrentDevice()
     // A list on screen still shows the box given up, and could no longer take it off.
     if (isDeaf) await loadDevices()
+  }
+
+  // Asking for the key makes the portal a pair when it has none: only those who need it ask.
+  async function isPausedHere() {
+    const marks = pausedMarks()
+    return marks.length > 0 && marks.includes((await readKey()).mark)
   }
 
   // Their session ran out here, nobody signed out: the portal alone knows whose box it is.
@@ -205,8 +208,9 @@ export function usePushDevice() {
       body: JSON.stringify({ endpoint }),
       redirectOn401: false,
     })
-    const { mark } = await res.json()
+    const { mark, key } = await res.json()
     if (mark) await letGo(mark)
+    return key
   }
 
   async function loadDevices() {

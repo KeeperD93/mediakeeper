@@ -119,6 +119,17 @@ describe('a browser subscribed with a key the portal no longer has', () => {
     expect(pushManager.subscribe).toHaveBeenCalledTimes(2)
   })
 
+  it('subscribes again when the portal has no key at all any more', async () => {
+    const { pushManager } = browser({ subscription: openedWith(OTHER_KEY) })
+    portal({ held: true, known: null })
+    const push = await load()
+
+    await push.resume()
+
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(1)
+    expect(push.registered.value).toBe(true)
+  })
+
   it('stays off when somebody took it off their list', async () => {
     const { pushManager } = browser({ subscription: openedWith(OTHER_KEY) })
     portal({ held: false })
@@ -140,6 +151,9 @@ describe('a browser that has nothing to change', () => {
     const push = await load()
 
     await push.resume()
+    // An ordinary opening asks for nothing more than whose box it is.
+    expect(api.apiFetch.mock.calls.map(([url]) => url)).toEqual(['/api/portal/push/release'])
+    expect(told()).toEqual([])
     await push.enable()
 
     expect(subscription.unsubscribe).not.toHaveBeenCalled()
