@@ -1,7 +1,11 @@
 """The pages of the portal wait for Emby and TMDB without a database connection: a few members on the
 home, and the bell of another one would not answer before they do."""
 import pytest
+from sqlalchemy import update
 
+from core.database import AsyncSessionLocal
+from models.playback_stats import PlaybackSession
+from models.portal.profile import UserProfile
 from tests._slow_services import alice, forget, services, site  # noqa: F401 -- fixtures
 
 PAGES = [
@@ -65,6 +69,19 @@ async def test_what_was_read_before_waiting_is_still_shown(services, alice, forg
     assert profile["stats"]["total_plays"] == 5
     assert len(profile["recent_watches"]) == 4
     assert [series["remaining_count"] for series in profile["next_to_finish"]] == [1, 1]
+
+
+async def test_a_member_known_by_name_alone_waits_without_a_connection_either(services, alice, forget):
+    """Emby cannot say what they finished: their plays do, read again between two of its answers."""
+    async with AsyncSessionLocal() as db:
+        await db.execute(update(UserProfile).values(emby_user_id=None))
+        await db.execute(update(PlaybackSession).values(user_id=""))
+        await db.commit()
+
+    profile = (await services.open_at_once(alice, "/api/portal/catalog/profile-full")).json()
+
+    assert len(profile["recent_watches"]) == 4
+    assert services.held == set()
 
 
 async def test_the_cinema_room_gives_all_its_trailers_in_every_language(services, alice, forget):

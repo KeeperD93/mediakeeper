@@ -142,6 +142,7 @@ async def fetch_next_to_finish(
     # Resolve TMDB ids in one bulk Emby call so card clicks open the
     # right detail page instead of falling back to the Emby id.
     series_ids = [s["series_emby_id"] for s in trimmed if s.get("series_emby_id")]
+    await release_connection(db)  # the last series may have been counted from the plays
     info = await _bulk_fetch_emby_info(series_ids, emby_url, emby_key)
     for s in trimmed:
         tmdb_id = (info.get(s.get("series_emby_id")) or {}).get("tmdb_id")
