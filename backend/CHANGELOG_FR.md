@@ -189,6 +189,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Administrateurs — un pseudo réinitialisé avant cette mise à jour est à rechoisir.
+- Administrateurs — un nom à majuscule accentuée, comme « Élodie », est accepté.
 - Administrateurs — la première entrée sur le portail ne donne plus d'erreur.
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.

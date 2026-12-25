@@ -189,6 +189,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Administrators — a username reset before this update has to be picked again.
+- Administrators — a name with an accented capital, such as "Élodie", is accepted.
 - Administrators — the first entry on the portal no longer shows an error.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.
