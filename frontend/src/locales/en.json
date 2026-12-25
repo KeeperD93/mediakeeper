@@ -2175,6 +2175,10 @@
     "noScanYet": "No health scan has been run yet. Click the button to analyze your libraries.",
     "scanNow": "Scan now",
     "scanning": "Scanning…",
+    "scanErrors": {
+      "scan_failed": "The last scan did not finish: the results have not changed. Check that Emby answers, then scan again.",
+      "no_source": "No scan possible: Emby is not enabled in the settings."
+    },
     "lastScan": "Last scan",
     "justNow": "Just now",
     "byLibrary": "By library",

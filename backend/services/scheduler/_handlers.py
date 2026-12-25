@@ -4,6 +4,8 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.background_jobs import SCAN_FAILED
+
 from ._progress import update_progress
 
 logger = logging.getLogger("mediakeeper.scheduler")
@@ -86,7 +88,12 @@ async def _handler_backup(db: AsyncSession) -> None:
 
 async def _handler_healthcheck(db: AsyncSession) -> None:
     from services.healthcheck import run_healthcheck
-    await run_healthcheck(db, progress_cb=lambda c, t, label: update_progress("healthcheck_scan", c, t, label))
+    result = await run_healthcheck(
+        db, progress_cb=lambda c, t, label: update_progress("healthcheck_scan", c, t, label),
+    )
+    if result.get("error") == SCAN_FAILED:
+        # The task ends in error, and alerts.
+        raise RuntimeError("the health scan did not finish, the former results stay")
 
 
 async def _handler_subtitle_auto(db: AsyncSession) -> None:

@@ -2,17 +2,20 @@
 import json
 
 import pytest
+from sqlalchemy import update
 
 from core.pagination import encode_cursor
 from models.healthcheck import HealthCheckResult
-from services.healthcheck import run_healthcheck
+from models.settings import Setting
+from services.healthcheck import run_healthcheck, scan
+from services.scheduler._handlers import _handler_healthcheck
 from tests._answering_services import (  # noqa: F401 -- fixture
     each_failure,
     services,
     shelf,
 )
 
-ISSUES, GROUPED = "/api/healthcheck/issues", "/api/healthcheck/grouped"
+ISSUES, GROUPED, STATUS = "/api/healthcheck/issues", "/api/healthcheck/grouped", "/api/healthcheck/status"
 SOUND = {"Type": "Audio", "Codec": "aac"}
 PICTURE = {"Type": "Video", "Codec": "h264", "Height": 1080}
 
@@ -85,10 +88,63 @@ async def test_what_a_scan_finds_is_shown(services, authed_client, db_session):
 
 @each_failure
 async def test_a_media_server_that_fails_leaves_what_was_found(services, authed_client, db_session, failure):
+    """And the page says so, until a scan reads everything."""
     await _keep(db_session, _row("known"))
     services.gives |= {"/Library/VirtualFolders": failure, "/Items": failure}
-    await run_healthcheck(db_session)
+    assert await run_healthcheck(db_session) == {"error": "scan_failed"}
     assert await _listed(authed_client) == ["known"]
+    assert (await _open(authed_client, STATUS))["error"] == "scan_failed"
+
+    services.gives["/Items"] = shelf([_file("mute", PICTURE)])
+    await run_healthcheck(db_session)
+    assert (await _listed(authed_client), (await _open(authed_client, STATUS))["error"]) == (["mute"], None)
+
+
+@each_failure
+async def test_a_scan_cut_halfway_takes_no_title_for_repaired(services, authed_client, db_session, failure):
+    """Nor keeps half of what it found: what is shown is one scan, whole."""
+    films = [_file(f"f{number:03}", PICTURE, *([] if number in (20, 120) else [SOUND])) for number in range(150)]
+    services.gives["/Items"] = shelf(films)
+    await run_healthcheck(db_session)
+    films[30] = _file("f030", PICTURE)
+    services.gives["/Items"] = shelf(films, after=100, then=failure)
+
+    assert await run_healthcheck(db_session) == {"error": "scan_failed"}
+    assert await _listed(authed_client) == ["f120", "f020"]
+    state = await _open(authed_client, STATUS)
+    assert (state["running"], state["error"], state["current_item"]) == (False, "scan_failed", "")
+
+
+async def test_a_scan_without_a_media_server_says_so(services, authed_client, db_session):
+    await db_session.execute(update(Setting).where(Setting.key == "emby.enabled").values(value="false"))
+    await _keep(db_session, _row("known"))
+    assert await run_healthcheck(db_session) == {"error": "no_source"}
+    assert (await _open(authed_client, STATUS))["error"] == "no_source"
+    assert await _listed(authed_client) == ["known"]
+
+
+async def test_a_scan_that_cannot_even_begin_leaves_the_button_free(services, authed_client, db_session, monkeypatch):
+    async def fails(_db):
+        raise RuntimeError("synthetic failure")
+
+    with monkeypatch.context() as meanwhile:
+        meanwhile.setattr(scan, "_load_config", fails)
+        assert await run_healthcheck(db_session) == {"error": "scan_failed"}
+    services.gives["/Items"] = shelf([_file("mute", PICTURE)])
+    assert await run_healthcheck(db_session) == {"scanned": 1, "issues": 1}
+
+
+async def test_the_page_hears_of_a_scan_that_failed_in_another_process(services, authed_client, db_session, monkeypatch):
+    """The scheduled one: its task ends in error too, and the memory of the pages holds nothing of it."""
+    services.gives["/Items"] = 503
+    with pytest.raises(RuntimeError):
+        await _handler_healthcheck(db_session)
+    monkeypatch.setitem(scan._scan_state, "error", None)
+    assert (await _open(authed_client, STATUS))["error"] == "scan_failed"
+
+    services.gives["/Items"] = shelf([])
+    await _handler_healthcheck(db_session)
+    assert (await _open(authed_client, STATUS))["error"] is None
 
 
 async def test_nothing_was_ever_found(authed_client):
