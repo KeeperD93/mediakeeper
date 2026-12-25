@@ -52,22 +52,26 @@ export function useTrophyWindow(ready) {
   const card = computed(() => (free.value ? taken.value : null))
   const due = computed(() => free.value && !taken.value && unlocks.value > 0)
 
+  /** How many of these trophies are this page's to show. */
+  async function take(trophies) {
+    const ids = trophies.map(trophy => trophy.id)
+    const answer = await apiPost(`${UNLOCKS_URL}/shown`, { achievement_ids: ids })
+    return answer?.shown?.length || 0
+  }
+
   async function next() {
     if (asking) return
     asking = true
     try {
       const waiting = (await apiGet(UNLOCKS_URL))?.items || []
-      while (waiting.length && !taken.value) {
-        const alone = leftAlone > 0
-        const batch = waiting.splice(0, alone ? 1 : waiting.length)
-        const ids = batch.map(trophy => trophy.id)
-        const answer = await apiPost(`${UNLOCKS_URL}/shown`, { achievement_ids: ids })
-        const others = answer?.shown?.length
-        // None: another page or another device has shown them.
-        if (others) taken.value = alone ? { trophy: batch[0] } : { others }
-      }
-      leftAlone = waiting.length ? leftAlone - 1 : ONE_BY_ONE
-      unlocks.value = waiting.length
+      const alone = leftAlone > 0
+      const batch = alone ? waiting.slice(0, 1) : waiting
+      const mine = batch.length ? await take(batch) : 0
+      if (mine) taken.value = alone ? { trophy: batch[0] } : { others: mine }
+      // None: another page or device has begun to show them. It goes on, and the next count
+      // says what it leaves.
+      unlocks.value = mine ? waiting.length - batch.length : 0
+      leftAlone = unlocks.value ? leftAlone - 1 : ONE_BY_ONE
     } catch (err) {
       // The bell tells of them anyway, and the next count brings back what is still to show.
       console.error('[useTrophyWindow.next]', err)
@@ -104,7 +108,8 @@ export function useTrophyWindow(ready) {
 
   function onVisibility() {
     pageSeen.value = isPageSeen()
-    if (pageSeen.value) fetchCount()
+    // Not behind a window: the bell's own list has cleared its badge until it closes.
+    if (free.value) fetchCount()
   }
   onMounted(() => {
     document.addEventListener('visibilitychange', onVisibility)

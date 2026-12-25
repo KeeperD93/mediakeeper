@@ -147,11 +147,19 @@ describe('useTrophyWindow, what it shows', () => {
     expect(due.map(trophy => trophy.id)).toEqual(['test_2', 'test_3'])
   })
 
-  it('passes over what another device has shown meanwhile', async () => {
-    await count(3)
+  it('leaves them to the device that has begun, and takes what is left at the next count', async () => {
+    await count(40)
+    // Read here just before the other one takes the first.
     server.apiPost.mockImplementationOnce(async () => ({ shown: [] }))
     await wait(PAUSE)
-    expect(card()).toEqual({ trophy: { id: 'test_2' } })
+    expect(card()).toBeNull()
+    await wait(20_000)
+    // Not one call for each of the forty.
+    expect(asked()).toEqual([['test_1']])
+
+    unlocks.value = 40
+    await wait(PAUSE)
+    expect(card()).toEqual({ trophy: { id: 'test_1' } })
   })
 
   it('shows nothing when another device has shown it all, and hears of the next one', async () => {
@@ -286,6 +294,13 @@ describe('useTrophyWindow, around it', () => {
     visibility = 'visible'
     document.dispatchEvent(new Event('visibilitychange'))
     expect(fetchCount).toHaveBeenCalledOnce()
+  })
+
+  it('does not count again behind a window: the badge of the open bell would come back', () => {
+    const close = openWindow()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(fetchCount).not.toHaveBeenCalled()
+    close()
   })
 
   it('takes away what the browser used to remember', () => {
