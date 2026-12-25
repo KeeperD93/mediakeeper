@@ -1,0 +1,67 @@
+"""Finds the series of TMDB the episodes played under a name are of: those that bear this name, then the titles decide."""
+import re
+from collections.abc import Awaitable, Callable, Collection, Sequence
+from typing import NamedTuple
+
+from services.title_evidence import plain
+
+from ._proof import LEAST_EPISODES, Candidate, Group, Place, plays_of
+
+# ``ask(path, language, **parameters)``: what TMDB answers, empty for what it does not know.
+type Ask = Callable[..., Awaitable[dict]]
+type Listing = dict[Place, dict]
+
+# Past that, the name says too little to read the titles of each.
+_MOST_CANDIDATES = 5
+# What another source adds to a name: « Test Series (2005) », « Test Series (US) ».
+_YEAR_OR_COUNTRY = re.compile(r"\s*\((?:(?:19|20)\d\d|[A-Za-z]{2,3})\)\s*$")
+
+
+class Found(NamedTuple):
+    tmdb_id: int
+    # What the search said of it, empty for a number that was known.
+    details: dict
+    plays: set[int]
+
+
+async def recognise(ask: Ask, group: Group, languages: Sequence[str], known: Collection[int] = ()) -> list[Found]:
+    """``known``: the numbers this name had, tried first. ``languages``: those the titles may be in, the likeliest first."""
+    if len({play.place for play in group.plays if play.place and group.tells(play)}) < LEAST_EPISODES:
+        return []
+    return (
+        await _proved_among(ask, group, languages, dict.fromkeys(known, {}))
+        or await _proved_among(ask, group, languages, await _bearers(ask, group.name, languages))
+    )
+
+
+async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, dict]:
+    for wanted in filter(plain, dict.fromkeys((name, _YEAR_OR_COUNTRY.sub("", name)))):
+        found: dict[int, dict] = {}
+        for language in languages:
+            for series in (await ask("/search/tv", language, query=wanted)).get("results") or ():
+                if plain(wanted) in (plain(series.get("name")), plain(series.get("original_name"))):
+                    found.setdefault(series["id"], series)
+        if found:
+            return found if len(found) <= _MOST_CANDIDATES else {}
+    return {}
+
+
+async def _proved_among(ask: Ask, group: Group, languages: Sequence[str], series: dict[int, dict]) -> list[Found]:
+    candidates = {number: await _read(ask, number, group, languages) for number in series}
+    return [Found(number, series[number], plays) for number, plays in plays_of(candidates).items()]
+
+
+async def _read(ask: Ask, tmdb_id: int, group: Group, languages: Sequence[str]) -> Candidate:
+    """Every season played, and in another language those where a title remains to be known."""
+    listings: list[Listing] = []
+    seasons = group.seasons
+    candidate = Candidate(group, [])
+    for language in languages:
+        listing: Listing = {}
+        for season in seasons:
+            for episode in (await ask(f"/tv/{tmdb_id}/season/{season}", language)).get("episodes") or ():
+                listing[season, episode.get("episode_number")] = episode
+        listings.append(listing)
+        candidate = Candidate(group, [{place: episode.get("name") for place, episode in known.items()} for known in listings])
+        seasons = [season for season in seasons if candidate.is_unsure_of(season)]
+    return candidate
