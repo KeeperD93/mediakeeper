@@ -97,6 +97,21 @@ async def test_the_day_it_comes_out_is_told_once(db_session, alice, tmdb, clock)
     assert tmdb.asked == [f"movie/{FILM}"] * 2
 
 
+@pytest.mark.parametrize(("country", "count"), [("FR", 0), ("DE", 1), ("JP", 1)])
+async def test_the_day_is_the_one_of_the_country_of_the_instance(db_session, alice, tmdb, clock, country, count):
+    """In Japan nobody knows of a day: the first one anywhere does."""
+    await set_setting(db_session, "portal.country", country)
+    releases = [
+        {"iso_3166_1": place, "release_dates": [{"type": 3, "release_date": f"{day}T00:00:00.000Z"}]}
+        for place, day in (("FR", "2027-04-20"), ("DE", "2027-03-10"))
+    ]
+    tmdb.titles[f"movie/{FILM}"] = film_details(release_dates={"results": releases}, release_date="2027-03-10")
+    await waits_for(db_session, alice, day=DAY)
+    clock(NOON)
+
+    assert await announce_releases(db_session) == count
+
+
 @pytest.mark.parametrize(("zone", "at", "count"), [
     ("UTC", DAY + timedelta(hours=NOTICE_HOUR, minutes=-1), 0),
     ("UTC", DAY + timedelta(hours=NOTICE_HOUR), 1),

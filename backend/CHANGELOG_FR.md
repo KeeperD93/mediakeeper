@@ -26,6 +26,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
 - Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
+- Pays de l'installation — choisi dans l'assistant, qui devine le vôtre, ou dans les paramètres du portail.
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
 - Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.

@@ -26,6 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
 - Statistics — Tools: repair the genres of the episodes already recorded.
 - Portal settings — switch: hide titles with no genre at all.
+- Country of the installation — picked in the setup wizard, which guesses yours, or in the portal settings.
 - Security — a notice warns when the instance answers without encryption.
 - Security — "Purge" button: clear the past sign-in attempts.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.

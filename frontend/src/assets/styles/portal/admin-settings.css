@@ -34,6 +34,10 @@
 .set-select {
   min-width: 130px;
 }
+/* The longest names of countries would push the row out of a phone. */
+.set-select--country {
+  width: 11rem;
+}
 .set-input:focus,
 .set-select:focus {
   border-color: var(--accent);

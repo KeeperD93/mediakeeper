@@ -20,16 +20,35 @@
         </option>
       </select>
     </SettingRow>
+    <SettingRow
+      :label="$t('settings.countryTitle')"
+      :description="$t('settings.countryDesc')"
+      :control-id="countryId"
+    >
+      <select
+        :id="countryId"
+        v-model="draft['country']"
+        class="set-select set-select--country mk-select-chevron mk-touch-mobile"
+      >
+        <option v-if="!draft['country']" value="">{{ $t('settings.countryToChoose') }}</option>
+        <option v-for="row in countries" :key="row.code" :value="row.code">{{ row.label }}</option>
+      </select>
+    </SettingRow>
   </SettingsSection>
 </template>
 
 <script setup>
-import { inject, useId } from 'vue'
+import { computed, inject, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Languages } from 'lucide-vue-next'
 import { AVAILABLE_LOCALES } from '@/i18n'
+import { countryRows } from '@/utils/instanceCountry'
 import SettingsSection from '../SettingsSection.vue'
 import SettingRow from '../SettingRow.vue'
 
+const { locale } = useI18n()
 const { draft } = inject('settingsDraft')
 const langId = useId()
+const countryId = useId()
+const countries = computed(() => countryRows(locale.value))
 </script>
