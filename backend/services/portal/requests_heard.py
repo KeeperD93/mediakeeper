@@ -3,7 +3,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import Final, cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from constants.notifications import (
 )
 from constants.requests import OPEN_REQUEST_STATUSES
 from constants.tmdb_media import TMDB_MEDIA_TV
+from core.datetimes import assume_utc
 from models.portal.event import MKNotification
 from models.portal.request import MediaRequest
 from services.portal.notification_prefs import readers_of
@@ -52,9 +53,10 @@ async def told_by_their_request(db: AsyncSession, titles: Collection[tuple[int, 
 
 @dataclass(frozen=True)
 class Heard:
-    """The part of a series a request said is there: the episodes by season, none given for a whole
-    season, and no season for the whole series."""
+    """The part of a series a request said is there, and when: the episodes by season, none given for
+    a whole season, and no season for the whole series."""
 
+    at: datetime
     seasons: dict[int, set[int] | None] | None
 
     def covers(self, season: int, episode: int) -> bool:
@@ -70,7 +72,9 @@ async def heard_from_requests(
     """By member. Read from the bell: one who turned these situations off heard nothing."""
     lines = [
         line for line in await db.execute(
-            select(MKNotification.user_id, MKNotification.type, MKNotification.payload).where(
+            select(
+                MKNotification.user_id, MKNotification.type, MKNotification.payload, MKNotification.created_at,
+            ).where(
                 MKNotification.user_id.in_(user_ids), MKNotification.created_at >= since,
                 MKNotification.type.in_(_REQUEST_LINES),
             )
@@ -85,9 +89,10 @@ async def heard_from_requests(
         .where(MediaRequest.id.in_({line.payload.get("request_id") for line in lines}))
     )
     asked = {request.id: request.requested_seasons for request in requests}
-    for user_id, kind, payload in lines:
+    for user_id, kind, payload, created_at in lines:
         whole = kind == NOTIF_REQUEST_AVAILABLE
         heard[user_id].append(Heard(
-            requested_episodes(asked.get(payload.get("request_id"))) if whole else {payload.get("season"): None}
+            cast(datetime, assume_utc(created_at)),
+            requested_episodes(asked.get(payload.get("request_id"))) if whole else {payload.get("season"): None},
         ))
     return heard

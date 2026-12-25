@@ -124,7 +124,7 @@ async def test_the_same_episode_in_two_libraries_is_one(db_session):
     for library in ("series", "series-4k"):
         await episodes_land(db_session, SHOW, 1, 1, 2, library=library)
 
-    assert await episodes_held(db_session, [SHOW]) == {SHOW: {(1, 1), (1, 2)}}
+    assert (await episodes_held(db_session, [SHOW]))[SHOW].keys() == {(1, 1), (1, 2)}
 
 
 @pytest.mark.parametrize(("last", "held"), [
@@ -135,7 +135,7 @@ async def test_the_same_episode_in_two_libraries_is_one(db_session):
 async def test_a_file_holds_each_episode_it_says(db_session, last, held):
     await episodes_land(db_session, SHOW, 1, 1, last=last)
 
-    assert (await episodes_held(db_session, [SHOW]))[SHOW] == held
+    assert (await episodes_held(db_session, [SHOW]))[SHOW].keys() == held
 
 
 def test_what_is_known_reads_back_as_it_was_written():
