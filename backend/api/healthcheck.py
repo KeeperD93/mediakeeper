@@ -123,7 +123,7 @@ async def grouped(
     )}
 
 
-@router.get("/poster/{kind}/{key}")
+@router.get("/poster/{kind}/{key:path}")  # the name of a series may hold a slash
 async def poster_details(
     kind: str,
     key: str,

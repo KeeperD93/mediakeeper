@@ -117,6 +117,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la grille et la recherche.
 - Sous-titres — bibliothèque filtrée et recherche de pistes : le nombre de résultats et de pages est le vrai.
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
+- Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.

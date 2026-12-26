@@ -117,6 +117,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — the library no longer takes subtitles made of pictures for text, as the grid and the search.
 - Subtitles — filtered library and track search: the number of results and pages is the true one.
 - Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
+- Health — the results of an older version all open, and the list goes to its end.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - Scheduler — the progress bar of a long task shows.
 - Scheduler — a task can no longer stop halfway without saying so.

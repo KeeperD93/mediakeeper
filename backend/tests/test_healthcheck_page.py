@@ -1,5 +1,6 @@
 """The Health page: the problems of the libraries, one by one, then title by title."""
 import json
+from urllib.parse import quote
 
 import pytest
 from sqlalchemy import update
@@ -229,6 +230,41 @@ async def test_a_line_nobody_can_read_hides_no_other(authed_client, db_session):
     groups = (await _open(authed_client, GROUPED))["items"]
     assert [(group["item_id"], group["issue_count"]) for group in groups] == [("1", 1), ("4", 1)]
     assert await _open(authed_client, "/api/healthcheck/poster/movie/2") == {"items": []}
+
+
+async def _behind(client, group: dict) -> list[str]:
+    """What a click on a title opens."""
+    kind = "series" if group["is_series"] else "movie"
+    address = f"/api/healthcheck/poster/{kind}/{quote(group['key'][2:], safe='')}"
+    return sorted(item["item_id"] for item in (await _open(client, address))["items"])
+
+
+async def test_a_series_without_an_id_opens_like_the_others(authed_client, db_session):
+    """An older version kept none, nor does the media server give it each time. It is not mixed with the
+    series of its name that has one."""
+    await _keep(db_session, *(
+        _row(item_id, series_id=series_id, series_name=name, item_type="Episode") for item_id, series_id, name in (
+            ("e1", None, "Test Show"), ("e2", "", "Test Show"), ("e3", "s3", "Test Show"), ("e4", None, "Test/Show ?"),
+        )
+    ), _row("film"))
+    groups = (await _open(authed_client, GROUPED))["items"]
+    assert {group["key"]: await _behind(authed_client, group) for group in groups} == {
+        "s:Test Show": ["e1", "e2"], "s:s3": ["e3"], "s:Test/Show ?": ["e4"], "m:film": ["film"],
+    }
+
+
+async def test_a_page_of_lines_nobody_shows_leads_to_the_next(authed_client, db_session):
+    await _keep(
+        db_session, _row("1"), _row("2", issues="{broken"), _row("3", "warning", "no_subtitles"), _row("4", "warning", "no_subtitles"),
+        _row("5", "critical", "no_subtitles"), _row("6", "critical"),
+    )
+    found, cursor = [], ""
+    while cursor is not None:
+        page = await _open(authed_client, ISSUES, limit=2, cursor=cursor)
+        assert page["has_more"] is (page["next_cursor"] is not None)
+        found += [item["item_id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+    assert found == ["6", "1"]
 
 
 async def test_two_series_of_one_name_are_two_titles(authed_client, db_session):
