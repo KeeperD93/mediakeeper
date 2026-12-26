@@ -47,8 +47,13 @@ _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
     ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
     ACTION_USER_IMPORTED: frozenset({"emby_user_id", "username"}),
     ACTION_USER_NOTIFICATION_SENT: frozenset({"title"}),
-    ACTION_USER_PLAYS_ERASED: frozenset({"plays", "measured_since"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"plays", "measured_since", "left_with"}),
     ACTION_USER_TAGS_UPDATED: frozenset({"tags"}),
+}
+# What the trail of somebody else may hold of them: the Emby users that account was linked to, then left.
+_SAID_OF_ANOTHER: dict[str, frozenset[str]] = {
+    ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"left_with"}),
 }
 
 
@@ -163,16 +168,17 @@ async def _remove_person_from_audit(db: AsyncSession, user: User) -> None:
             AdminAuditLog.action.in_(_PERSONAL_AUDIT_KEYS),
             or_(
                 AdminAuditLog.target_user_id == user.id,
-                AdminAuditLog.action == ACTION_USER_EMBY_LINK_CHANGED,
+                AdminAuditLog.action.in_(_SAID_OF_ANOTHER),
             ),
         )
     )
     for row in rows.scalars():
-        if row.target_user_id != user.id:
-            named = row.payload or {}
-            if them.isdisjoint(_identity_keys(named.get("emby_user_id"), named.get("emby_username"))):
-                continue
         personal = _PERSONAL_AUDIT_KEYS[row.action]
+        if row.target_user_id != user.id:
+            named, personal = row.payload or {}, _SAID_OF_ANOTHER[row.action]
+            emby_ids = named.get("emby_user_id"), *named.get("left_with", ())
+            if all(them.isdisjoint(_identity_keys(one, named.get("emby_username"))) for one in emby_ids):
+                continue
         if personal & (row.payload or {}).keys():
             # A new dict: a JSON value changed in place would not be written.
             row.payload = {key: value for key, value in row.payload.items() if key not in personal}

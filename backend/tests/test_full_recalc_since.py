@@ -54,11 +54,18 @@ async def test_a_member_linked_to_another_account_keeps_what_the_former_one_gave
     await hold(db_session, alice, "movie_buff_1", WON)
     assert _of(await plan_of(db_session, alice), "movie_buff_1") is None
 
-    monkeypatch.setattr("services.portal.admin_users_links.list_emby_users", AsyncMock(return_value=[{"Id": "emby-new", "Name": "Alice again"}]))
+    known = [{"Id": "emby-new", "Name": "Alice again"}, {"Id": "emby-alice", "Name": "Alice D."}]
+    monkeypatch.setattr("services.portal.admin_users_links.list_emby_users", AsyncMock(return_value=known))
     profile_id = await db_session.scalar(select(UserProfile.id).where(UserProfile.user_id == alice))
     assert (await link_emby_accounts(db_session, [(profile_id, "emby-new")], admin_user_id=None))["linked"] == 1
 
     assert _of(await plan_of(db_session, alice), "movie_buff_1").reason is KeptBecause.PLAYS_ERASED
+
+    # Put right: she has them back, and nothing is in doubt any more.
+    assert (await link_emby_accounts(db_session, [(profile_id, "emby-alice")], admin_user_id=None))["linked"] == 1
+    await hold(db_session, alice, "movie_buff_2", WON)
+    plan = await plan_of(db_session, alice)
+    assert (_of(plan, "movie_buff_1"), _of(plan, "movie_buff_2").reason) == (None, TakenBecause.FILMS)
 
 
 async def _erased(db, user_id: int, at: datetime) -> None:

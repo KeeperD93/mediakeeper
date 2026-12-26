@@ -11,7 +11,11 @@ from models.portal.profile import UserProfile
 from services.portal.admin_users_constants import ACTION_USER_PLAYS_ERASED
 from services.portal.admin_users_emby import import_selected_emby_users
 from services.portal.admin_users_links import link_emby_accounts, sync_emby_links
-from services.portal.erased_plays import load_measured_since, note_erased_plays
+from services.portal.erased_plays import (
+    load_erasures,
+    load_measured_since,
+    note_erased_plays,
+)
 from services.stats import (
     delete_user_stats,
     merge_user_stats,
@@ -98,7 +102,7 @@ async def _link(db, account: int, emby_id: str) -> dict:
     return await link_emby_accounts(db, [(profile_id, emby_id)], admin_user_id=99)
 
 
-@pytest.mark.parametrize(("name", "noted"), [("Alice D.", {"plays": 2}), ("ALICE", None)], ids=["another name", "her own, that still claims them"])
+@pytest.mark.parametrize(("name", "noted"), [("Alice D.", {"plays": 2, "left_with": ["emby-alice"]}), ("ALICE", None)], ids=["another name", "her own, that still claims them"])
 async def test_a_member_linked_to_another_account_leaves_their_plays_there(db_session, members, monkeypatch, name, noted):
     for n, kind in enumerate(("Movie", "Episode", "Audio")):
         await _play(db_session, name, n, item_type=kind, emby_id="emby-alice")
@@ -119,7 +123,28 @@ async def test_a_member_who_gets_an_account_of_their_own_leaves_nothing_to_whoev
 
     await _link(db_session, members["carol"], "emby-carol")
 
-    assert await _noted(db_session) == {members["carol"]: (99, {"plays": 2})}
+    assert await _noted(db_session) == {members["carol"]: (99, {"plays": 2, "left_with": ["emby-bob"]})}
+
+
+@pytest.mark.parametrize("meanwhile", ["nothing", "erased, nobody had them", "erased, Bob had them", "linked to a third one"])
+async def test_a_link_given_back_brings_the_plays_with_it(db_session, members, monkeypatch, meanwhile):
+    """A wrong click on the page of a member: nothing was lost, unless some of them went before she had them back."""
+    alice, bob = members["alice"], members["bob"]
+    for n in range(2):
+        await _play(db_session, "Alice D.", n, emby_id="emby-alice")
+    await _known_on_emby(db_session, monkeypatch, alice="Alice D.", bob="bob", new="Alice again", other="Somebody")
+    await _link(db_session, alice, "emby-new")
+    assert alice in await load_erasures(db_session)
+    if meanwhile.startswith("erased"):
+        if "Bob" in meanwhile:
+            await _link(db_session, bob, "emby-alice")
+        await delete_user_stats(db_session, "emby-alice")
+        await _link(db_session, bob, "emby-bob")
+    elif meanwhile.startswith("linked"):
+        await _link(db_session, alice, "emby-other")
+        assert alice in await load_erasures(db_session)
+    await _link(db_session, alice, "emby-alice")
+    assert (alice in await load_erasures(db_session)) is meanwhile.startswith("erased")
 
 
 async def test_a_link_refused_or_already_there_notes_nothing(db_session, members, monkeypatch):
@@ -142,7 +167,7 @@ async def test_an_account_that_takes_over_a_former_one_takes_its_plays(db_sessio
     else:
         assert (await import_selected_emby_users(db_session, emby_user_ids=["emby-renamed"], admin_user_id=99))["created"] == 1
 
-    assert await _noted(db_session) == {members["bob"]: (99, {"plays": 1})}
+    assert await _noted(db_session) == {members["bob"]: (99, {"plays": 1, "left_with": ["emby-renamed"]})}
 
 
 async def test_the_first_play_that_was_measured_is_remembered_once_erased(db_session, members):
