@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from models.portal.achievement import UserAchievement
+from models.portal.removed_title import RemovedTitle
 from models.portal.series_outline import SeriesOutline
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 from services.portal.achievements import check_all_achievements, seed_achievements
@@ -12,6 +13,7 @@ from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophy_rules import RULES, load_player
 from services.settings import set_setting
 from tests._named_series_helpers import (  # noqa: F401 -- fixtures among them
+    NOW,
     SEA,
     WOOD,
     Watched,
@@ -88,6 +90,45 @@ async def test_an_episode_more_than_tmdb_lists_is_asked_of_everybody(db_session,
     assert (counted["alice"][WHOLE], counted["bob"][WHOLE]) == (1, 0)
     assert (counted["alice"][IN_A_DAY], counted["bob"][IN_A_DAY]) == (2, 1)
     assert await db_session.scalar(select(SeriesOutline.seasons)) == {"1": list(range(1, 6)), "2": list(range(1, 12))}
+
+
+@pytest.mark.parametrize("hers", [
+    [*watch("alice", [*SEA, "The Epilogue"]), *watch("alice", ["Épisode 3"], first=3, days_ago=500)],
+    watch("alice", [*SEA[:8], "Another Way", "Another Road", "The Epilogue"]),
+], ids=["one seen first in a file replaced since", "the last titles written otherwise"])
+async def test_the_episode_more_is_known_of_whoever_may_have_seen_another_series(db_session, tmdb_of_series, hers):
+    """Alice may have gone on with another one of that name: what TMDB does not list makes the list longer all the same."""
+    tmdb_of_series.add(7, "Test Series", SEA)
+    counted = await _counted(db_session, [*hers, *watch("bob", SEA, days_ago=200)])
+    assert (counted["bob"][WHOLE], counted["bob"][IN_A_DAY]) == (0, 0)
+    assert await db_session.scalar(select(SeriesOutline.seasons)) == {"1": list(range(1, 12))}
+
+
+async def test_a_second_file_told_by_who_saw_it_since_is_still_a_second_file(db_session, tmdb_of_series):
+    """The first library numbered them otherwise. Alice saw three there without their titles, then eight in the next one,
+    never the last. Bob saw one of the three, with its title."""
+    tmdb_of_series.add(7, "Test Series", SEA)
+    first_library = watch("alice", [f"Épisode {number}" for number in (8, 9, 10)], first=8, days_ago=400)
+    counted = await _counted(db_session, [
+        *first_library, *watch("alice", SEA[:8], days_ago=250), first_library[0]._replace(who="bob", title=SEA[6]),
+    ])
+    assert (counted["alice"][WHOLE], counted["alice"][IN_A_DAY]) == (0, 0)
+
+
+async def test_too_many_of_a_name_leave_the_number_known_unjudged(db_session, tmdb_of_series):
+    """Alice saw six episodes of eight. The number the library gave is that of another version, of six, with most of the titles."""
+    theirs, other = SEA[:8], (SEA[0], "Freeway", SEA[2], SEA[3], "Skyline", SEA[5])
+    tmdb_of_series.add(7, "Test Series", theirs)
+    tmdb_of_series.add(8, "Test Series", other)
+    for number in range(100, 104):
+        tmdb_of_series.add(number, "Test Series", WOOD)
+    db_session.add(RemovedTitle(
+        emby_item_id="800", tmdb_id=8, media_type="tv", title="Test Series", production_year=2015, original_language="en", genre_ids=[18],
+        enriched_at=NOW,
+    ))
+    db_session.add_all(as_sessions(watch("bob", other, days_ago=20), series_id="800"))
+    counted = await _counted(db_session, watch("alice", theirs[:6]))
+    assert (counted["alice"][WHOLE], counted["alice"][IN_A_DAY]) == (0, 0)
 
 
 async def test_a_season_tmdb_does_not_list_leaves_nobody_told(db_session, tmdb_of_series):

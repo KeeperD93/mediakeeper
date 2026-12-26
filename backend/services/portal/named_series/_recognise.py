@@ -34,10 +34,12 @@ async def recognise(ask: Ask, group: Group, languages: Sequence[str], known: Col
     ``languages``: those the titles may be in, the likeliest first."""
     if not group.without_series or len({play.place for play in group.plays if play.place and group.tells(play)}) < LEAST_EPISODES:
         return []
-    return await _proved_among(ask, group, languages, dict.fromkeys(known, {}) | await _bearers(ask, group.name, languages))
+    bearers = await _bearers(ask, group.name, languages)
+    return [] if bearers is None else await _proved_among(ask, group, languages, dict.fromkeys(known, {}) | bearers)
 
 
-async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, dict]:
+async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, dict] | None:
+    """``None`` when too many bear it."""
     for wanted in filter(plain, dict.fromkeys((name, _YEAR_OR_COUNTRY.sub("", name)))):
         found: dict[int, dict] = {}
         for language in languages:
@@ -45,7 +47,7 @@ async def _bearers(ask: Ask, name: str, languages: Sequence[str]) -> dict[int, d
                 if plain(wanted) in (plain(series.get("name")), plain(series.get("original_name"))):
                     found.setdefault(series["id"], series)
         if found:
-            return found if len(found) <= _MOST_CANDIDATES else {}
+            return found if len(found) <= _MOST_CANDIDATES else None
     return {}
 
 

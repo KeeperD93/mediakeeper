@@ -92,10 +92,10 @@ class Candidate:
         self.says = {play.play_id: self._judge(play) for play in group.plays}
         # A file seen before its title came is told by who saw it since.
         elsewhere = {(play.item_id, play.place) for play in group.plays if self.says[play.play_id] is Says.ELSEWHERE}
-        self.says |= {
-            play.play_id: Says.ELSEWHERE for play in group.plays
-            if self.says[play.play_id] is Says.NOTHING and (play.item_id, play.place) in elsewhere
+        self._told_by_others = {
+            play.play_id for play in group.plays if self.says[play.play_id] is Says.NOTHING and (play.item_id, play.place) in elsewhere
         }
+        self.says |= dict.fromkeys(self._told_by_others, Says.ELSEWHERE)
 
     def _judge(self, play: PlayedEpisode) -> Says:
         if play.place is None:
@@ -146,8 +146,12 @@ class Candidate:
         found = set()
         for plays in self._group.by_witness:
             if self._is_proved_by(plays, 1):
-                both = self._has_two_at_a_place(plays) or self._goes_on_with_another(plays) or any(play.play_id in elsewhere for play in plays)
-                kept = {Says.CONFIRMS} if both else set(Says) - {Says.ELSEWHERE}
+                kept = set(Says) - {Says.ELSEWHERE}
+                if any(play.play_id in elsewhere for play in plays):
+                    kept = {Says.CONFIRMS}
+                elif self._has_two_at_a_place(plays) or self._goes_on_with_another(plays):
+                    # One more than TMDB lists may be of either: the list is then longer, and nobody finishes too early.
+                    kept = {Says.CONFIRMS, Says.BEYOND}
                 found |= {play.play_id for play in plays if self.says[play.play_id] in kept}
         return found
 
@@ -165,7 +169,7 @@ class Candidate:
         """A title that confirms the series, and next to it another file or a title that does not."""
         at: dict[Place | None, dict[Says, set[str]]] = defaultdict(lambda: defaultdict(set))
         for play in plays:
-            at[play.place][self.says[play.play_id]].add(play.item_id)
+            at[play.place][Says.NOTHING if play.play_id in self._told_by_others else self.says[play.play_id]].add(play.item_id)
         return any(
             says[Says.CONFIRMS] and (says[Says.DENIES] or says[Says.NOTHING] - says[Says.CONFIRMS]) for says in at.values()
         )

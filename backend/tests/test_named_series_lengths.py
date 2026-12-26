@@ -57,6 +57,14 @@ async def test_an_import_counts_once_its_episodes_have_a_length(db_session, tmdb
     assert set(await db_session.scalars(select(PlaybackSession.duration_ticks))) == {0}
 
 
+async def test_an_end_of_two_hours_is_no_player_left_open(db_session, tmdb_of_series):
+    """TMDB gives it the length of any other episode. Alice stopped after that much of it."""
+    tmdb_of_series.add(7, "Test Series", SEA, minutes=25)
+    counted = await _counted(db_session, *_imported("alice", 25), *_imported("bob", *[25] * 9, 120, days_ago=250))
+    assert counted == {"alice": 0, "bob": 1}
+    assert (await _lengths(db_session))[-1] == 120
+
+
 async def test_a_file_lasts_at_least_what_anybody_played_of_it(db_session, tmdb_of_series):
     """A double end: TMDB gives the length of any other. Alice stopped half way, Bob saw it all."""
     tmdb_of_series.add(7, "Test Series", SEA, minutes=42)

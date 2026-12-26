@@ -14,8 +14,10 @@ from ._proof import Group, Place, PlayedEpisode
 from ._recognise import Found
 
 _TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
-# As many as one file holds. Played for longer, it was left open.
+# As many as one file holds, or an evening: TMDB can have the length of any other for an end of two hours. Played for
+# longer, it was left open.
 _MOST_EPISODES = 3
+_AN_EVENING = 180 * _TICKS_PER_MINUTE
 
 
 def lengths_of(group: Group, found: Found) -> dict[int, int]:
@@ -42,7 +44,7 @@ def _length(listed: int, plays: Collection[PlayedEpisode]) -> int:
         return max(listed, said)
     played: dict[Hashable, int] = {}
     for play in plays:
-        if listed * WATCHED_THRESHOLD <= play.played <= listed * _MOST_EPISODES:
+        if listed * WATCHED_THRESHOLD <= play.played <= max(listed * _MOST_EPISODES, _AN_EVENING):
             played[play.witness] = max(play.played, played.get(play.witness, 0))
     longest = sorted(played.values())
     return max(listed, longest[len(longest) // 2]) if longest else listed
