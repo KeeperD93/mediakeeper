@@ -81,6 +81,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
+- Sauvegardes — « Par nombre » ne compte que les complètes ; la dernière avec la base reste toujours.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Assistant d'installation — la langue choisie devient aussi celle du portail et des annonces.
 - Langue — un navigateur ni en français ni en anglais ouvre MediaKeeper en anglais.
@@ -123,6 +124,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
 - Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
+- Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
+- Statistiques — genres, durées et langues se complètent même si l'une de ces réparations échoue, et une alerte la nomme.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
 - Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.

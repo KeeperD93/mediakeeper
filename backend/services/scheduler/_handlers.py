@@ -59,6 +59,7 @@ async def _handler_backup(db: AsyncSession) -> None:
         COMPONENTS_ADAPTER,
         apply_configured_retention,
         create_backup,
+        replace_incomplete_attempts,
     )
     from services.settings import get_setting
 
@@ -74,6 +75,7 @@ async def _handler_backup(db: AsyncSession) -> None:
         label="auto",
         progress_cb=lambda c, t, _: update_progress("backup_auto", c, t),
     )
+    await replace_incomplete_attempts(db, result)
     if not result.complete:
         # The task ends in error (and alerts) and the complete backups stay:
         # retention waits for a complete one.
@@ -83,7 +85,12 @@ async def _handler_backup(db: AsyncSession) -> None:
         )
     if result.failed:  # only the optional log files are missing
         logger.warning("[backup] %s written without its log files", result.path.name)
-    await apply_configured_retention(db)
+    try:
+        await apply_configured_retention(db, result.path)
+    except Exception:
+        # The backup is made: a task in error would make it again every half hour, and each
+        # one would push a good backup out.
+        logger.exception("[backup] retention pass failed after the scheduled backup")
 
 
 async def _handler_healthcheck(db: AsyncSession) -> None:

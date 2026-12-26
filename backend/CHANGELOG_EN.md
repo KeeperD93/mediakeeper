@@ -81,6 +81,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
+- Backups — "By count" only counts complete ones; the last one with the database always stays.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Setup wizard — the language picked is also the one of the portal and of the announcements.
 - Language — a browser neither in French nor in English opens MediaKeeper in English.
@@ -123,6 +124,8 @@ This section intentionally has no date so it is not shown to users.
 - Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
 - Health — the results of an older version all open, and the list goes to its end.
 - Scheduler — a failed task retries after a few minutes, its row says so.
+- Alerts — a lasting outage sends only one per task, and no longer hides another.
+- Statistics — genres, lengths and languages are completed even when one of these repairs fails, and an alert names it.
 - Scheduler — the progress bar of a long task shows.
 - Scheduler — a task can no longer stop halfway without saying so.
 - Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.

@@ -14,6 +14,7 @@ from core.instance_role import (
     unattended_work,
 )
 from models.scheduler_task import SchedulerTask, TaskStatus
+from services.monitoring import AlertType, alert_outage, outage_over
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
 from ._progress import progress_shown
@@ -111,15 +112,10 @@ class Scheduler:
             # message (a path, a query) stays in the log.
             error = type(e).__name__
             logger.exception("[scheduler] Task error %s: %s", key, e)
-            try:
-                from services.monitoring import AlertType, send_alert
-
-                await send_alert(
-                    AlertType.SCHEDULER_TASK_CRASHED,
-                    {"task": key, "error": error},
-                )
-            except Exception:
-                logger.exception("[scheduler] Failed to push monitoring alert")
+            # Once per outage: the retries that fail add none.
+            await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})
+        else:
+            outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_done(db, key, error)
         self._apply_run_outcome(key, error)
@@ -157,6 +153,9 @@ class Scheduler:
             async with AsyncSession(self._engine, expire_on_commit=False) as db:
                 tasks = await _load_tasks(db)
             self._config = {key: cfg for key, cfg in tasks.items() if not held_back(key)}
+            for key, cfg in tasks.items():
+                if not cfg["enabled"]:  # its outage ends there: switched on again, it is told again
+                    outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         except Exception as e:
             logger.error("[scheduler] Error reloading config: %s", e)
 

@@ -253,7 +253,7 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
         return ran
 
     with patch.object(bg, "AsyncSession") as session_cls, \
-         patch.object(bg, "refresh_library_cache", record("refresh")), \
+         patch.object(bg, "read_libraries", record("refresh")), \
          patch.object(bg, "note_what_is_lacking", record("lacking")), \
          patch.object(bg, "repair_recreated_items", record("relink")), \
          patch.object(bg, "repair_play_titles", record("titles")), \

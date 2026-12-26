@@ -27,6 +27,7 @@ from models.user import User
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
+from .attempts import INCOMPLETE_ATTEMPTS_KEY
 from .restore_secrets import check_restored_secrets, is_unreadable_secret
 
 logger = logging.getLogger("mediakeeper.backup")
@@ -41,6 +42,7 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # lack and the languages of the libraries are read of those there are now. What the full
 # recalculation starts from goes with the XP and the trophies, which stay as well. Every
 # phone subscribed with the pair of keys there is: with another one, none hears anything.
+# The incomplete tries noted are those of the folder there is.
 # How the last health scan ended goes with its results.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
@@ -54,6 +56,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "system.last_alive_at",
     HEALTH_SCAN_ERROR_SETTING,
     HELP_STARTERS_GIVEN_SETTING,
+    INCOMPLETE_ATTEMPTS_KEY,
     LACKING_KEY,
     LIBRARY_LANGUAGES_SETTING,
     RECALC_AWAITED_KEY,
