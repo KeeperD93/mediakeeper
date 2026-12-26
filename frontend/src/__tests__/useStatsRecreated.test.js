@@ -69,6 +69,21 @@ describe('useStatsRecreated', () => {
     expect(tool.status.value).toEqual({ type: TOAST_TYPE.OK, text: 'nothing to relink' })
   })
 
+  it('does not call the history up to date while titles are left aside', async () => {
+    m.apiPost.mockResolvedValueOnce({
+      candidates: 4,
+      paired: 0,
+      applied: false,
+      skipped_titles: [{ item_id: 'old-9', title: 'Other', reason: 'episode_not_found' }],
+    })
+    const tool = useStatsRecreated()
+
+    await tool.look()
+
+    expect(tool.status.value).toBeNull()
+    expect(tool.skipped.value).toHaveLength(1)
+  })
+
   it('asks before relinking and does nothing when the answer is no', async () => {
     m.confirm.mockResolvedValueOnce(false)
     const tool = useStatsRecreated()

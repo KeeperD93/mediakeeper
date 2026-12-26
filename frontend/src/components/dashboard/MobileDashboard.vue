@@ -48,12 +48,12 @@ const props = defineProps({
   sessions: { type: Array, default: () => [] },
   seenAlertIds: { type: Set, default: () => new Set() },
   embyBaseUrl: { type: String, default: '' },
-  duplicatesCount: { type: [String, Number], default: '—' },
+  duplicatesCount: { type: [String, Number], default: null },
   watchlistLabel: { type: String, default: '' },
   watchlistScanAgo: { type: String, default: '' },
   mediaStats: {
     type: Object,
-    default: () => ({ plays: '—', duration: '—', storage: '—' }),
+    default: () => ({ plays: null, duration: null, storage: null }),
   },
   leaderboardEntries: { type: Array, default: () => [] },
 })
