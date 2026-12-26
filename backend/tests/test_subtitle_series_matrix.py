@@ -110,3 +110,19 @@ async def test_a_series_whose_name_does_not_come_still_shows_its_episodes(servic
     services.gives |= {"/Items/s1": 503, "/Items": shelf([_episode(1, 1, ("subrip", "fre"))])}
     grid = await _grid(authed_client, "fre")
     assert (grid["series_name"], grid["coverage"]) == ("", {"fre": 100.0})
+
+
+async def test_an_episode_there_twice_is_one_episode(services, authed_client):
+    """In two files: it has the languages of either, whichever comes first, and counts once."""
+    text, other = ("subrip", "fre"), ("subrip", "eng")
+    services.gives |= {"/Items/s1": {"Name": "Test Show"}, "/Items": shelf([
+        _episode(1, 1, text) | {"Id": "first"}, _episode(1, 1) | {"Id": "second"},
+        _episode(1, 2), _episode(1, 2, text) | {"Id": "other"}, _episode(1, 2, other) | {"Id": "third"},
+        _episode(1, 3),
+    ])}
+    grid = await _grid(authed_client, "fre,eng")
+
+    assert {number: episode["status"] for number, episode in grid["seasons"]["1"]["episodes"].items()} == {
+        "1": {"fre": True, "eng": False}, "2": {"fre": True, "eng": True}, "3": {"fre": False, "eng": False},
+    }
+    assert (grid["total_episodes"], grid["coverage"]) == (3, {"fre": 66.7, "eng": 33.3})

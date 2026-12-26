@@ -25,6 +25,7 @@ from services.opensubtitles import (
     compute_file_hash,
     download_subtitle,
     is_configured,
+    readable_languages,
     search_subtitles,
     short_lang,
     subtitle_beside,
@@ -35,7 +36,6 @@ from services.subtitle_profiles import get_default_profile
 
 logger = logging.getLogger("mediakeeper.subtitle_auto")
 
-_IMAGE_CODECS = {"pgssub", "pgs", "vobsub", "dvdsub", "dvbsub", "hdmv_pgs_subtitle", "xsub"}
 # After a failure or the last download of the day: not a request every five minutes for nothing.
 WAITS_AFTER_A_STOP = timedelta(hours=1)
 _BETWEEN_SEARCHES_S = 2
@@ -171,11 +171,7 @@ async def _look_at(db: AsyncSession, emby: _Emby, item: dict, look: Look, profil
 
 
 def _missing_languages(streams: list[dict], profile: dict) -> list[str]:
-    held = {
-        _normalize_lang(stream["Language"]) for stream in streams
-        if stream.get("Type") == "Subtitle" and stream.get("Language")
-        and (stream.get("Codec") or "").lower() not in _IMAGE_CODECS
-    }
+    held = readable_languages(streams)
     wanted = [_normalize_lang(language) for language in profile.get("languages") or ["fre", "eng"]]
     return [language for language in wanted if language not in held]
 

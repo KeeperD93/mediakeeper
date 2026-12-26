@@ -2177,6 +2177,10 @@
     "noScanYet": "No health scan has been run yet. Click the button to analyze your libraries.",
     "scanNow": "Scan now",
     "scanning": "Scanning…",
+    "scanErrors": {
+      "scan_failed": "The last scan did not finish: the results have not changed. Check that Emby answers, then scan again.",
+      "no_source": "The last scan did not run: Emby was not enabled in the settings."
+    },
     "lastScan": "Last scan",
     "justNow": "Just now",
     "byLibrary": "By library",
@@ -2224,6 +2228,7 @@
     "library": "Library",
     "search": "Search",
     "results": "results",
+    "resultsAtLeast": "at least {n} result | at least {n} results",
     "downloadsLeft": "downloads remaining",
     "scanMissing": "Refresh",
     "scanning": "Scanning…",

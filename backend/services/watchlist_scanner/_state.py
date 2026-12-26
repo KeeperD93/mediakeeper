@@ -2,12 +2,14 @@
 import asyncio
 import json
 import logging
+from collections.abc import Coroutine
 from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watchlist import SCAN_RESULTS_KEY
+from core.async_utils import safe_create_task
 from models.watchlist_scans import WatchlistScan
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
@@ -20,6 +22,7 @@ _cache: dict | None = None   # {"series": [...], "total_missing": N, "total_upco
 _written_at: datetime | None = None  # when the row it was read from was written
 _calendar_cache: dict = {}   # {"YYYY-MM": [...items...]}
 _scan_guard = asyncio.Lock()
+_launched: asyncio.Task | None = None  # the last scan a page asked for
 _scan_meta = {
     "running": False,
     "mode": "",
@@ -71,7 +74,7 @@ async def get_scan_results(db: AsyncSession) -> dict:
 def get_scan_status() -> dict:
     """Return the cache summary without hitting the DB."""
     base = {
-        "running": _scan_meta["running"],
+        "running": is_scanning(),
         "mode": _scan_meta["mode"],
         "started_at": _scan_meta["started_at"],
         "finished_at": _scan_meta["finished_at"],
@@ -91,6 +94,17 @@ def get_scan_status() -> dict:
 def invalidate_calendar_cache() -> None:
     """Empty the in-memory calendar cache (after adding/removing a tracked item)."""
     _calendar_cache.clear()
+
+
+def is_scanning() -> bool:
+    """From the moment a page asks for a scan, which only starts a moment later."""
+    return _scan_meta["running"] or (_launched is not None and not _launched.done())
+
+
+def launch(scan: Coroutine) -> None:
+    """Run it apart from the request that asks for it: it outlasts the patience of a proxy."""
+    global _launched
+    _launched = safe_create_task(scan, name="watchlist.scan")
 
 
 async def try_start_scan(mode: str) -> bool:

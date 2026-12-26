@@ -1,6 +1,7 @@
 """TMDB matching helpers : IMDB lookup + fuzzy title/year search."""
 import logging
 import re
+import unicodedata
 
 from core.http_client import get_external_client
 from services.tmdb import TMDB_BASE, _tmdb_headers_sync
@@ -16,11 +17,11 @@ def _coerce_int(value) -> int | None:
 
 
 def _normalise_title(title: str) -> str:
-    """Lowercase + strip punctuation + collapse whitespace for fuzzy compare."""
-    title = title.lower()
-    title = re.sub(r"[^\w\s]", " ", title, flags=re.UNICODE)
-    title = re.sub(r"\s+", " ", title).strip()
-    return title
+    """Lowercase + strip punctuation + collapse whitespace for fuzzy compare. An accent is one text whether it
+    is written with its letter or after it, and a title made of signs alone keeps them."""
+    title = unicodedata.normalize("NFC", title).lower()
+    words = " ".join(re.sub(r"[^\w\s]", " ", title).split())
+    return words or title.strip()
 
 
 async def _resolve_by_imdb(tmdb_key: str, imdb_id: str, media_type: str) -> int | None:
@@ -61,7 +62,7 @@ async def _resolve_by_search(
     """
     try:
         client = get_external_client()
-        params = {"query": title}
+        params = {"query": unicodedata.normalize("NFC", title)}
         if year:
             if media_type == "movie":
                 params["year"] = str(year)

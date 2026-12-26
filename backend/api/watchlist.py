@@ -20,7 +20,7 @@ from models.watchlist_scans import WatchlistScan
 from services.tmdb import get_media_detail, release_before_tmdb, tmdb_language
 from services.watchlist import (
     get_series_libraries, get_scan_results, get_scan_status,
-    full_scan, incremental_scan,
+    run_background_scan,
     get_calendar, refresh_calendar_month, invalidate_calendar_cache,
     get_ignored, add_ignored, remove_ignored,
     get_tracked, add_tracked, remove_tracked,
@@ -30,7 +30,7 @@ from services.watchlist_scanner import EmbyUnavailable, ensure_cache_loaded
 from services.watchlist_scanner._localize import (
     localize_series_list, localize_calendar_items, localize_tracked_items,
 )
-from services.watchlist_scanner._state import get_cache
+from services.watchlist_scanner._state import get_cache, is_scanning, launch
 from services.watchlist_scanner._tmdb import _tmdb_series, _tmdb_season
 
 logger = logging.getLogger("mediakeeper.api.watchlist")
@@ -98,37 +98,29 @@ async def scan(
     return {**_shown(results), "series": await localize_series_list(db, results.get("series", []), locale)}
 
 
-@router.post("/scan/refresh")
-async def scan_refresh(
-    db: AsyncSession = Depends(get_db),
-    csrf_protected: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
-):
-    """Start an incremental scan (or a full one if no result exists)."""
-    with _emby_answers():
-        result = await incremental_scan(db)
-    if result.get("error") == "scan_already_running":
+def _launch_scan(*, full: bool) -> dict:
+    if is_scanning():
         raise HTTPException(status_code=409, detail="scan_already_running")
-    return _shown(result)
+    launch(run_background_scan(full=full))
+    return {"success": True}
+
+
+@router.post("/scan/refresh")
+async def scan_refresh(csrf_protected: None = Depends(require_csrf), _: User = Depends(get_current_user)):
+    """Start an incremental scan (or a full one if no result exists), and answer at once:
+    ``/scan/status`` says when it ends, and what stopped it."""
+    return _launch_scan(full=False)
 
 
 @router.post("/scan/full")
-async def scan_full(
-    db: AsyncSession = Depends(get_db),
-    csrf_protected: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
-):
-    """Force a full scan."""
-    with _emby_answers():
-        result = await full_scan(db)
-    if result.get("error") == "scan_already_running":
-        raise HTTPException(status_code=409, detail="scan_already_running")
-    return _shown(result)
+async def scan_full(csrf_protected: None = Depends(require_csrf), _: User = Depends(get_current_user)):
+    """Force a full scan, in the same way."""
+    return _launch_scan(full=True)
 
 
 @router.get("/scan/status")
 async def scan_status(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    """Cache summary (for the dashboard tile and the badge of the menu)."""
+    """Cache summary (for the dashboard tile and the badge of the menu), and the scan under way."""
     await ensure_cache_loaded(db)
     return get_scan_status()
 

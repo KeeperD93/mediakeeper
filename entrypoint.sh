@@ -55,6 +55,11 @@ if [ ! -L /data/cache ]; then
     mkdir -p /data/cache/images || true
     chown -h mkuser:users /data/cache /data/cache/images 2>/dev/null || true
 fi
+# The notes of the copies under way, without which one cut short would stay beside the media.
+if [ ! -L /data/media-copies ]; then
+    mkdir -p /data/media-copies || true
+    chown -h mkuser:users /data/media-copies 2>/dev/null || true
+fi
 
 # 0c. PostgreSQL refuses a data dir it does not own: check the storage before any secret
 # is written (NFS, SMB and Docker Desktop host folders ignore or refuse ownership changes).
@@ -197,8 +202,9 @@ else
         su -s /bin/bash mkuser -c "cd /app/backend && exec env MK_PROCESS_ROLE=web uvicorn main:app --host 0.0.0.0 --port 8888 --ws-max-size $WS_MAX_SIZE --forwarded-allow-ips $UVICORN_FORWARDED_IPS --workers 1" &
         WEB_PID=$!
 
-        wait -n "$WEB_PID" "$WORKER_PID"
-        STATUS=$?
+        # `||`: when one of them fails, `set -e` would leave here with PostgreSQL still running.
+        STATUS=0
+        wait -n "$WEB_PID" "$WORKER_PID" || STATUS=$?
         shutdown_all
         exit "$STATUS"
     fi

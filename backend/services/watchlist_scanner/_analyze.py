@@ -6,6 +6,7 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ._emby import EmbyUnavailable, _get_emby_episodes
+from ._stamp import stamp_episodes
 from ._tmdb import TmdbSilent, _tmdb_season, _tmdb_series
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
@@ -27,13 +28,9 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
         return None
 
     emby_episodes = await _get_emby_episodes(db, series_id, present_only=True, strict=True)
-    today = date.today().isoformat()
     pp = td.get("poster_path", "")
 
     seasons_detail = []
-    total_missing = 0
-    total_upcoming = 0
-
     for si in td.get("seasons", []):
         sn = si.get("season_number", 0)
         if sn == 0:
@@ -42,47 +39,18 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
         if not sd:
             continue
 
-        eps = []
-        season_all_present = True
-        for ep in sd.get("episodes", []):
-            en = ep.get("episode_number")
-            air = ep.get("air_date", "")
-            present = (sn, en) in emby_episodes
-            if not present:
-                season_all_present = False
-
-            status = "present"
-            if not present:
-                if air and air > today:
-                    status = "upcoming"
-                    total_upcoming += 1
-                else:
-                    status = "missing"
-                    total_missing += 1
-
-            entry: dict = {
-                "episode": en, "name": ep.get("name", ""),
-                "air_date": air, "status": status,
-            }
-            if present:
-                langs = emby_episodes.get((sn, en)) or []
-                if langs:
-                    entry["audio_languages"] = langs
-            eps.append(entry)
-
+        eps = [
+            {"episode": ep.get("episode_number"), "name": ep.get("name", ""), "air_date": ep.get("air_date", "")}
+            for ep in sd.get("episodes", [])
+        ]
         seasons_detail.append({
             "season": sn,
             "name": si.get("name", f"Saison {sn}"),
             "episode_count_tmdb": len(eps),
-            "episode_count_emby": sum(1 for e in eps if e["status"] == "present"),
-            "all_present": season_all_present,
             "episodes": eps,
         })
 
-    if total_missing == 0 and total_upcoming == 0:
-        return None
-
-    return {
+    series = {
         "series_id": series_id, "tmdb_id": tmdb_id,
         "library_id": emby_item.get("ParentId", ""),
         # Series name from TMDB (localizable per viewer at read-time); Emby name fallback.
@@ -96,9 +64,9 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
         "total_episodes": td.get("number_of_episodes", 0),
         "first_air_date": td.get("first_air_date", ""),
         "seasons": seasons_detail,
-        "missing_count": total_missing,
-        "upcoming_count": total_upcoming,
     }
+    missing, upcoming = stamp_episodes(series, emby_episodes, date.today().isoformat())
+    return series | {"missing_count": missing, "upcoming_count": upcoming} if missing or upcoming else None
 
 
 async def _attempt(db: AsyncSession, item: dict) -> tuple[dict | None, int | None]:

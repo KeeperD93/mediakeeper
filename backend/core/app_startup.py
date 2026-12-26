@@ -30,7 +30,13 @@ from core.startup_warnings import (
 from models.base import Base
 from models.user import User
 from services.background_tasks import BackgroundTaskManager
-from services.logs import LOG_DIR, MEDIAKEEPER_LOG, ensure_log_dir, rotate_logs_if_needed
+from services.logs import (
+    LOG_DIR,
+    MEDIAKEEPER_LOG,
+    LogFileHandler,
+    ensure_log_dir,
+    rotate_logs_if_needed,
+)
 from services.settings import encrypt_legacy_sensitive_values, get_setting
 
 logger = logging.getLogger("mediakeeper")
@@ -80,7 +86,7 @@ def setup_logging() -> None:
     try:
         # Escaped as on stderr: strict encoding loses a line holding a lone surrogate
         # and prints a long logging error for it, from routes open to anyone.
-        _file_handler = logging.FileHandler(
+        _file_handler = LogFileHandler(
             str(LOG_DIR / MEDIAKEEPER_LOG), encoding="utf-8", errors="backslashreplace",
         )
     except OSError as exc:

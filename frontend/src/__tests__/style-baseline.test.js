@@ -9,6 +9,9 @@ import { main } from '../../scripts/style-baseline.mjs'
 const STYLELINT = path.resolve('node_modules/stylelint/bin/stylelint.mjs')
 const RULE = 'color-no-invalid-hex'
 const FILE = 'src/assets/example.css'
+// Four runs of the tool, each a process of its own: on a busy machine they outlast the five
+// seconds a test is given.
+const FOUR_RUNS = { timeout: 30_000 }
 
 let root
 
@@ -50,7 +53,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-it('tolerates the frozen problems of a file, not one more, and none elsewhere', () => {
+it('tolerates the frozen problems of a file, not one more, and none elsewhere', FOUR_RUNS, () => {
   freeze({ [FILE]: 2 })
   write(FILE, 2)
   expect(lint()).toBe(0)
