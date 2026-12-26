@@ -10,8 +10,8 @@
           :key="pick"
           type="button"
           class="ppl-chip"
-          :class="{ 'ppl-chip--on': choice.picks.includes(pick) }"
-          :aria-pressed="choice.picks.includes(pick)"
+          :class="{ 'ppl-chip--on': lit.includes(pick) }"
+          :aria-pressed="lit.includes(pick)"
           dir="auto"
           @click="touch(pick)"
         >
@@ -92,6 +92,8 @@ const props = defineProps({
   /** { picks, text }: what is picked now, sent or not. */
   choice: { type: Object, required: true },
   busy: { type: Boolean, default: false },
+  /** The answer just sent did not go through, which the card says. */
+  failed: { type: Boolean, default: false },
 })
 const emit = defineEmits(['edit', 'send'])
 
@@ -113,6 +115,11 @@ const labels = computed(() =>
 )
 // Buttons, never radios: each arrow of the keyboard would send a vote.
 const oneTouch = computed(() => props.compact && !isWritten.value && !props.poll.multiple)
+// There, what is lit was voted: what was only picked, in the other view, must not look like it.
+const lit = computed(() => {
+  const { choice, own, busy, failed } = props
+  return busy || failed || isWriting.value ? choice.picks : (own?.answer?.picks ?? [])
+})
 
 const canSend = computed(() => {
   const { picks, text } = props.choice

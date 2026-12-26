@@ -36,6 +36,7 @@
       :own="own"
       :choice="choice"
       :busy="busy"
+      :failed="!!message?.failed"
       @edit="onEdit"
       @send="submit"
     />

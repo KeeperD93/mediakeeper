@@ -23,19 +23,23 @@ const ownAnswers = reactive({})
 const pointed = ref(null)
 let account = null
 let latest = 0
+/** The latest reading of what this browser answered. A vote does not wait for it. */
+let ownReads
 
 const inOrder = picks => [...picks].sort((a, b) => a - b)
 const words = text => (text ?? '').trim().replace(/\s+/g, ' ')
 
+const samePicks = (one, other) =>
+  inOrder(one?.picks ?? []).join() === inOrder(other?.picks ?? []).join()
+
 /** Whether two answers say the same: the server tidies the spaces of a text. */
 export const sameAnswer = (one, other) =>
-  inOrder(one?.picks ?? []).join() === inOrder(other?.picks ?? []).join() &&
-  words(one?.text) === words(other?.text)
+  samePicks(one, other) && words(one?.text) === words(other?.text)
 
 /**
  * The polls of the member: those the daily digest brought, read again on their own.
  *
- * After an answer, nothing else is asked for: with the numbers on show as they move, any
+ * After an answer, nothing but them is asked for: with the numbers on show as they move, any
  * other call would leave its hour in a log, next to the one who just answered.
  */
 export function usePolls() {
@@ -62,23 +66,31 @@ export function usePolls() {
   }
 
   async function readOwn(poll) {
+    const request = latest
     const key = pollKey(account)
     if (!key) {
       ownAnswers[poll.id] = ELSEWHERE
       return
     }
     try {
-      ownAnswers[poll.id] = await apiPost(`${POLLS_URL}/${poll.id}/mine`, { key })
+      const own = await apiPost(`${POLLS_URL}/${poll.id}/mine`, { key })
+      if (request === latest) ownAnswers[poll.id] = own
     } catch {
       /* unknown until the next reading */
     }
   }
 
-  async function take(list, isUnread) {
+  /** Once a poll is corrected, a place picked may mean something else, but the one to write in. */
+  function picksLeft(draft, poll) {
+    const before = polls.value.find(item => item.id === poll.id)
+    const wasWriting = before?.free_text && samePicks(draft, { picks: [placeToWrite(before)] })
+    return wasWriting && poll.free_text ? [placeToWrite(poll)] : []
+  }
+
+  function take(list) {
     for (const poll of list) {
       const draft = drafts[poll.id]
-      // Its answers were corrected: the places picked no longer mean the same.
-      if (draft && draft.revision !== poll.revision) edit(poll, { picks: [] })
+      if (draft && draft.revision !== poll.revision) edit(poll, { picks: picksLeft(draft, poll) })
     }
     polls.value = list
     // Deleted, or its result shown long enough: the window opens on the others.
@@ -86,11 +98,11 @@ export function usePolls() {
       pointed.value = null
       showToast(i18n.global.t('portal.polls.gone'), TOAST_TYPE.WARN)
     }
-    await Promise.all(
-      list
-        .filter(poll => poll.open && poll.anonymous && poll.answered && isUnread(poll))
-        .map(readOwn),
+    // Each time: changed in another tab, or taken out by an administrator, the list cannot say it.
+    ownReads = Promise.all(
+      list.filter(poll => poll.open && poll.anonymous && poll.answered).map(readOwn),
     )
+    return ownReads
   }
 
   /** The polls the digest came with. What another account left here is not theirs to see. */
@@ -101,7 +113,7 @@ export function usePolls() {
       for (const kept of [drafts, ownAnswers]) for (const id of Object.keys(kept)) delete kept[id]
       account = reader
     }
-    return take(list, () => true)
+    return take(list)
   }
 
   /** Read again. What is on screen stays when the server does not answer. */
@@ -109,7 +121,7 @@ export function usePolls() {
     const request = ++latest
     try {
       const { items } = await apiGet(POLLS_URL)
-      if (request === latest) await take(items, poll => !ownAnswers[poll.id])
+      if (request === latest) take(items)
       return true
     } catch {
       return false
@@ -124,17 +136,22 @@ export function usePolls() {
     forgetPoll(poll.id)
   }
 
-  /** Whether an answer nobody confirmed is in, now that the polls were read again. */
-  async function isIn(poll, answer) {
+  /**
+   * The answer in place, when it is the one nobody confirmed, now that the polls were read again.
+   * The server tidies a text: in the same place, one that is not the `former` is that one.
+   */
+  function foundIn(poll, answer, former) {
     const now = polls.value.find(item => item.id === poll.id)
-    if (!now?.answered) return false
-    if (now.anonymous) await readOwn(now)
-    return sameAnswer(ownAnswer(now)?.answer, answer)
+    const inPlace = now && ownAnswer(now)?.answer
+    if (!inPlace || !samePicks(inPlace, answer)) return null
+    const isNewer = former !== undefined && !sameAnswer(inPlace, former?.answer)
+    return isNewer || sameAnswer(inPlace, answer) ? inPlace : null
   }
 
   /** Send what is picked. Returns how it went (`POLL_OUTCOME`), with the XP it paid or what refused it. */
   async function send(poll) {
     const { picks, text } = choiceOf(poll)
+    const former = ownAnswer(poll)
     const answer = { picks: inOrder(picks) }
     if (picks.includes(placeToWrite(poll))) answer.text = text.trim()
     const body = { ...answer, revision: poll.revision }
@@ -150,8 +167,10 @@ export function usePolls() {
       const isRead = await refresh()
       if (REFUSALS.includes(code)) return { outcome: POLL_OUTCOME.REFUSED, code }
       if (!isRead) return { outcome: POLL_OUTCOME.UNKNOWN }
-      if (!(await isIn(poll, answer))) return { outcome: POLL_OUTCOME.FAILED, code }
-      noteSent(poll, answer)
+      await ownReads
+      const inPlace = foundIn(poll, answer, former)
+      if (!inPlace) return { outcome: POLL_OUTCOME.FAILED, code }
+      noteSent(poll, inPlace)
       return { outcome: POLL_OUTCOME.SAVED, xp: 0 }
     }
   }

@@ -336,6 +336,30 @@ describe('the compact view', () => {
     expect(wrapper.find('.ppl-votes').exists()).toBe(true) // back to the votes, as after the first
   })
 
+  it('lights what was voted, never what was only picked in the other view', async () => {
+    await shown(open({ answered: true, answer: { picks: [0] } }), { compact: false })
+    await press('Revenir aux choix')
+    await inputs()[1].setValue(true)
+    await wrapper.setProps({ compact: true })
+    expect(button('Comedy').attributes('aria-pressed')).toBe('true')
+    expect(button('Drama').attributes('aria-pressed')).toBe('false')
+  })
+
+  it('keeps an answer that failed lit under what it says, and no longer once reopened', async () => {
+    await shown(open(), { compact: true })
+    apiPost.mockRejectedValue(new Error('http_502'))
+    nowSays([open()])
+    await press('Drama')
+    expect(wrapper.get('[role="status"]').text()).toContain('Réessayez')
+    expect(button('Drama').attributes('aria-pressed')).toBe('true')
+
+    wrapper.unmount()
+    wrapper = mountInFrench(Held, { props: { compact: true } })
+    expect(button('Drama').attributes('aria-pressed')).toBe('false')
+    await press('Drama')
+    expect(apiPost).toHaveBeenCalledTimes(2)
+  })
+
   it('takes no other touch while an answer is on its way', async () => {
     await shown(open(), { compact: true })
     apiPost.mockReturnValue(new Promise(() => {}))

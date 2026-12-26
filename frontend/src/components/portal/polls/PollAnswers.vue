@@ -16,7 +16,7 @@
     </ul>
     <p v-if="failed" class="ppl-none" role="alert">
       {{ $t('portal.polls.answersFailed') }}
-      <button type="button" class="ppl-link" @click="items ? loadMore() : load()">
+      <button type="button" class="ppl-link" @click="retry()">
         {{ $t('common.retry') }}
       </button>
     </p>
@@ -44,7 +44,7 @@ const props = defineProps({
   label: { type: String, required: true },
 })
 
-const { items, loading, failed, hasMore, load, loadMore, refresh } = usePollAnswers(
+const { items, loading, failed, hasMore, load, loadMore, retry, refresh } = usePollAnswers(
   props.pollId,
   props.pick,
 )

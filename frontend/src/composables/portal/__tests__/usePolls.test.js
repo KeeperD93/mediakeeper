@@ -3,6 +3,7 @@
  * nobody knows whether it went through.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { aPoll } from '@/__tests__/pollFixtures'
 
@@ -87,7 +88,8 @@ describe('an anonymous answer', () => {
     await adopt([poll])
     edit(poll, { picks: [0] })
     let keptThen
-    apiPost.mockImplementation(async () => {
+    apiPost.mockImplementation(async url => {
+      if (url.endsWith('/mine')) return { here: true, answer: { picks: [0] } }
       keptThen = localStorage.getItem(`mk_poll_key_${member}`)
       return { ok: true, xp: 0 }
     })
@@ -111,6 +113,44 @@ describe('an anonymous answer', () => {
     await adopt([anonymous({ answered: true })])
     expect(apiPost).toHaveBeenCalledExactlyOnceWith('/api/portal/polls/7/mine', { key })
     expect(choiceOf(polls.value[0]).picks).toEqual([1])
+  })
+
+  const reads = () => posted('/mine').length
+  const key = 'a'.repeat(32)
+
+  it('is asked back at each reading: another tab may change it, an administrator take it out', async () => {
+    localStorage.setItem(`mk_poll_key_${member}`, key)
+    apiPost.mockResolvedValueOnce({ here: true, answer: { picks: [0] } })
+    await adopt([anonymous({ answered: true })])
+    nowSays([anonymous({ answered: true })])
+    for (const answer of [{ picks: [1] }, null]) {
+      apiPost.mockResolvedValueOnce({ here: true, answer })
+      await refresh()
+      await flushPromises()
+      expect(ownAnswer(polls.value[0])).toEqual({ here: true, answer })
+    }
+    expect(reads()).toBe(3)
+  })
+
+  it('is saved without waiting for that reading, which an older one never overrules', async () => {
+    localStorage.setItem(`mk_poll_key_${member}`, key)
+    const poll = anonymous()
+    await adopt([poll])
+    const late = []
+    apiPost.mockImplementation(async url =>
+      url.endsWith('/mine') ? new Promise(resolve => late.push(resolve)) : { ok: true, xp: 0 },
+    )
+    nowSays([anonymous({ answered: true })])
+    edit(poll, { picks: [0] })
+    expect((await send(poll)).outcome).toBe('saved')
+    edit(polls.value[0], { picks: [1] })
+    await send(polls.value[0])
+
+    late[1]({ here: true, answer: { picks: [1] } })
+    await flushPromises()
+    late[0]({ here: true, answer: { picks: [0] } })
+    await flushPromises()
+    expect(ownAnswer(polls.value[0]).answer).toEqual({ picks: [1] })
   })
 
   it('refused as given elsewhere, cannot be changed from here any more', async () => {
@@ -160,6 +200,39 @@ describe('an answer that does not go through', () => {
     expect((await send(poll)).outcome).toBe('saved')
   })
 
+  it('is found to be in when the server tidied the text', async () => {
+    const written = { options: [], free_text: true, votes: [1], leading: [] }
+    for (const former of [null, { picks: [0], text: 'A drama' }]) {
+      const poll = open({ ...written, answered: !!former, answer: former })
+      await adopt([poll])
+      edit(poll, { picks: [0], text: 'A <b>western</b>' })
+      apiPost.mockRejectedValue(new Error('Failed to fetch'))
+      const kept = { picks: [0], text: 'A western' }
+      nowSays([open({ ...written, answered: true, answer: kept })])
+      expect((await send(poll)).outcome).toBe('saved')
+      expect(ownAnswer(polls.value[0]).answer).toEqual(kept)
+    }
+  })
+
+  it('is not taken for one that came from another tab, nor for one nobody had read', async () => {
+    const poll = open()
+    await picked(poll)
+    apiPost.mockRejectedValue(new Error('Failed to fetch'))
+    nowSays([open({ answered: true, answer: { picks: [0] } })])
+    expect((await send(poll)).outcome).toBe('failed')
+
+    const written = anonymous({ options: [], free_text: true, votes: [1], answered: true })
+    localStorage.setItem(`mk_poll_key_${member}`, 'a'.repeat(32))
+    await adopt([written]) // what was answered could not be read
+    edit(written, { picks: [0], text: 'A western' })
+    apiPost.mockImplementation(async url => {
+      if (url.endsWith('/mine')) return { here: true, answer: { picks: [0], text: 'A drama' } }
+      throw new Error('Failed to fetch')
+    })
+    nowSays([written])
+    expect((await send(written)).outcome).toBe('failed')
+  })
+
   it('is not taken for the change that was asked when the former answer is still there', async () => {
     const poll = open({ answered: true, answer: { picks: [0] } })
     await picked(poll)
@@ -190,13 +263,19 @@ describe('what was not sent yet', () => {
     expect(choiceOf(polls.value[0]).text).toBe('A western')
   })
 
-  it('forgets the places picked once the answers are corrected, not the text', async () => {
-    const poll = open({ free_text: true })
+  it.each([
+    ['one of the answers', { free_text: true }, [0], {}, []],
+    ['several of them', { free_text: true, multiple: true }, [0, 2], {}, []],
+    ['« Other », further down', { free_text: true }, [2], { options: ['A', 'B', 'C'] }, [3]],
+    ['« Other », taken out', { free_text: true }, [2], { free_text: false }, []],
+    ['what is written', { options: [], free_text: true }, [0], { question: 'Which one?' }, [0]],
+  ])('once the poll is corrected, keeps the text: %s', async (_what, asked, picks, now, left) => {
+    const poll = open(asked)
     await adopt([poll])
-    edit(poll, { picks: [2], text: 'A western' })
-    nowSays([open({ free_text: true, revision: 2 })])
+    edit(poll, { picks, text: 'A western' })
+    nowSays([open({ ...asked, ...now, revision: 2 })])
     await refresh()
-    expect(choiceOf(polls.value[0])).toMatchObject({ picks: [], text: 'A western' })
+    expect(choiceOf(polls.value[0])).toMatchObject({ picks: left, text: 'A western' })
   })
 
   it('is not shown to the next account that signs in here', async () => {

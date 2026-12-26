@@ -35,7 +35,7 @@
         size="sm"
         icon="refresh-cw"
         class="mk-touch-mobile"
-        @click="items ? loadMore() : load()"
+        @click="retry()"
       >
         {{ $t('common.retry') }}
       </MkButton>
@@ -76,7 +76,7 @@ const emit = defineEmits(['changed'])
 const { t } = useI18n()
 const confirm = useConfirm()
 const { showToast } = useToast()
-const { items, loading, failed, hasMore, load, loadMore, refresh } = usePollAnswers(
+const { items, loading, failed, hasMore, load, loadMore, retry, refresh } = usePollAnswers(
   props.pollId,
   props.pick,
 )
