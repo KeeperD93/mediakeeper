@@ -22,6 +22,7 @@ else:
 MEDIAKEEPER_LOG = "mediakeeper.txt"
 EMBY_LOG = "emby.txt"
 MAX_LOG_LINES = 30000
+MAX_LOG_BYTES = 50 * 1024 * 1024
 MAX_LOG_FILES = 10
 
 

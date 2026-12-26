@@ -120,6 +120,8 @@ describe('signing in', () => {
 
     await push.resume()
 
+    // A mark is asked for without making a pair.
+    expect(apiFetch.mock.calls.map(([url]) => url)).toEqual(['/api/portal/push/key?make=false'])
     expect(pushManager.subscribe).not.toHaveBeenCalled()
     expect(subscribed()).toBe(false)
     expect(stored()).toEqual(['mark-of-bob'])

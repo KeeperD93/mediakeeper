@@ -1,6 +1,6 @@
 import path from 'node:path'
 import stylelint from 'stylelint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 /** The house rules a style sheet breaks, with the settings of the project. */
 async function broken(code, codeFilename = 'src/assets/styles/example.css') {
@@ -9,6 +9,10 @@ async function broken(code, codeFilename = 'src/assets/styles/example.css') {
 }
 
 const css = value => `.example {\n  ${value};\n}\n`
+
+// The first run loads the settings of the project and each of its plugins: on a busy machine
+// that outlasts the five seconds a test is given.
+beforeAll(() => broken(css('margin: 0')), 30_000)
 
 describe('hover-gated', () => {
   const HOVER = '.example:hover {\n  opacity: 0.8;\n}\n'

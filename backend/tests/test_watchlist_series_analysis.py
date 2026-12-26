@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from services.watchlist_scanner import _state, _tmdb, full_scan
+from services.watchlist_scanner import _state, _tmdb, full_scan, incremental_scan
 from services.watchlist_scanner._emby import EmbyUnavailable
 from tests._answering_services import (  # noqa: F401 -- fixture
     SILENT,
@@ -89,6 +89,37 @@ async def test_each_episode_is_there_missing_or_to_come(services, authed_client,
     assert [(one["name"], one["status"], one["air_date"]) for one in second["episodes"]] == [
         ("Story 1", "missing", PAST), ("Story 2", "upcoming", TO_COME), ("Story 3", "upcoming", TO_COME),
     ]
+
+
+@pytest.mark.parametrize(("status", "seasons", "held", "expected"), [
+    ("Returning Series", {1: [PAST], 2: [None, "", None]}, [(1, 1)], {2: "uuu"}),
+    ("", {1: [PAST, None, TO_COME, None]}, [], {1: "muuu"}),
+    ("Ended", {1: [PAST], 2: [None, TO_COME]}, [(1, 1)], {2: "mu"}),
+    ("Canceled", {1: [None]}, [], {1: "m"}),
+    # A series that goes on: TMDB does not know the day, but it came out.
+    ("Returning Series", {1: [None, None], 2: [None, PAST, None]}, [], {1: "mm", 2: "mmu"}),
+    ("Returning Series", {1: [None, None, None]}, [(1, 2)], {1: "mpu"}),
+], ids=["a season announced", "the end of a season", "a series that ended", "one that was cancelled", "one of long ago", "a later one is there"])
+async def test_an_episode_nobody_dated_is_to_come_or_missing(services, authed_client, db_session, status, seasons, held, expected):
+    """Both scans say the same: the one that asks TMDB, and the one that only looks at the libraries again."""
+    _holds(services, s1=[_held(*place) for place in held])
+    _knows(services, 1, seasons, status=status)
+    for scan in (full_scan, incremental_scan):
+        await scan(db_session)
+        [show] = await _shown(authed_client)
+        said = {season["season"]: "".join(one["status"][0] for one in season["episodes"]) for season in show["seasons"]}
+        assert {number: letters for number, letters in said.items() if number in expected} == expected
+        letters = "".join(said.values())
+        assert (show["missing_count"], show["upcoming_count"]) == (letters.count("m"), letters.count("u"))
+
+
+async def test_an_episode_without_a_number_stops_nothing(services, authed_client, db_session):
+    _holds(services, s1=[])
+    _knows(services, 1, {1: [PAST, None]})
+    services.gives["/3/tv/1/season/1"]["episodes"][1]["episode_number"] = None
+    await full_scan(db_session)
+    [show] = await _shown(authed_client)
+    assert (show["missing_count"], show["upcoming_count"]) == (2, 0)
 
 
 async def test_the_series_that_lack_the_most_come_first(services, authed_client, db_session):

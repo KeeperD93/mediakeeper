@@ -78,7 +78,7 @@ async def search_streams(
     query: str = Query(..., min_length=1),
     stream_type: str = Query("all"),  # all, audio, subtitle
     start: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=0, le=200),  # 0: only how many there are
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
