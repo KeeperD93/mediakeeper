@@ -88,7 +88,7 @@ const sparks = ref(null)
 const scenes = computed(() => scenesOf(props.review))
 const titles = computed(() => scenes.value.map(one => one.title(t, props.review)))
 // The same on one line, where they are read out.
-const names = computed(() => titles.value.map(title => title.replace('\n', ' ')))
+const names = computed(() => titles.value.map(title => title.replaceAll('\n', ' ')))
 const { at, way, playing, drag, isLast, goTo, move, togglePlay, listeners, onWheel } = useYearStage(
   computed(() => scenes.value.length),
   root,
