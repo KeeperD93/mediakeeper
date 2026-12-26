@@ -252,10 +252,10 @@ def _series_to_find(player: Player) -> frozenset[str]:
 
 def fingerprint(ctx: Context, players: Collection[PlayerPlan]) -> str:
     """What applying refuses to go beyond. A date that moves alone changes nothing of it, nor does what is
-    watched after ``as_of``."""
+    watched after ``as_of``, nor a check that gives meanwhile what the plan was to give: dated anew, it comes to the same."""
     digest = hashlib.sha256(",".join(str(user_id) for user_id in sorted(ctx.watched_by.scope)).encode())
     for plan in sorted(players, key=lambda plan: plan.user_id):
-        for sign, some in (("+", plan.given), ("~", plan.redated), ("-", plan.taken)):
+        for sign, some in (("+", (*plan.given, *plan.redated)), ("-", plan.taken)):
             digest.update(f"|{plan.user_id}{sign}{','.join(sorted(one.achievement_id for one in some))}".encode())
     digest.update(watch_xp_recalc.fingerprint(ctx.watched_by, ctx.watch_xp).encode())
     return digest.hexdigest()[:16]

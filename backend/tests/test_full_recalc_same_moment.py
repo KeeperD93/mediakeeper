@@ -14,6 +14,7 @@ from models.playback_stats import (
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.user import User
+from services.portal.achievements import check_all_achievements
 from services.portal.achievements_required import asked_by, required_trophies
 from services.portal.full_recalc import Given, plan_all
 from services.portal.xp import level_floor_xp
@@ -27,6 +28,7 @@ from tests._full_recalc_helpers import (
     plan_of,
     said_of,
     two_players,
+    updated,
     user_of,
 )
 from tests._portal_profile_helpers import make_portal_user
@@ -144,6 +146,24 @@ async def test_somebody_who_first_watches_after_changes_nothing_of_it(db_session
     later = await plan_all(db_session, NOW + 2 * DAY)
     assert len(later.players) == len(known.players) + (who == "a newcomer")
     assert "meta_master_community" not in {one.achievement_id for one in later.players[0].given}
+
+
+async def test_a_check_that_gives_what_the_plan_was_to_give_changes_nothing_of_it(db_session, players):
+    """The first one of a member since the update, that a play sets off: it gives their past, dated of today."""
+    alice = await user_of(db_session, "alice")
+    alice_id, now = alice.id, datetime.now(UTC)
+    await updated(db_session, at=now - 16 * DAY)
+    await watch(db_session, alice, *range(12))
+    known = await plan_all(db_session, now)
+    before = known.players[0]
+    assert len(before.given) > 3 and before.redated == ()
+
+    assert await check_all_achievements(db_session, alice_id)
+
+    again = await plan_all(db_session, now)
+    after = again.players[0]
+    assert len(after.redated) > 3 and again.fingerprint == known.fingerprint
+    assert (after.xp_after, after.level_after) == (before.xp_after, before.level_after)
 
 
 async def test_a_play_nothing_will_close_counts_for_what_it_is(db_session, players):
