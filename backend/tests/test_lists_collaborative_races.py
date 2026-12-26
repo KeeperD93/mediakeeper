@@ -1,0 +1,127 @@
+"""Several people write to the same list at the same moment: on PostgreSQL, one after the other."""
+import asyncio
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from models.portal.social import (
+    PRIVACY_COLLABORATIVE,
+    PRIVACY_PRIVATE,
+    UserList,
+    UserListContributor,
+    UserListItem,
+)
+from services.portal import lists as svc
+from services.portal import lists_entry, lists_items
+from tests._portal_profile_helpers import make_portal_user
+from tests._postgres_database import needs_postgres
+from tests._tmdb_titles import titles_known_to_tmdb  # noqa: F401
+
+pytestmark = [needs_postgres, pytest.mark.asyncio]
+
+
+def films(first: int, count: int) -> list[dict]:
+    return [{"tmdb_id": n, "media_type": "movie", "title": f"Test Movie {n}"} for n in range(first, first + count)]
+
+
+@pytest.fixture
+async def scene(db_session, monkeypatch, titles_known_to_tmdb):
+    async def nothing(*_, **__):
+        return []
+
+    monkeypatch.setattr(lists_entry, "MAX_ITEMS_PER_GESTURE", 200)
+    monkeypatch.setattr(svc, "_rl_bucket", {})
+    monkeypatch.setattr("services.portal.achievements.safe_check_all_achievements", nothing)
+    ids = [(await make_portal_user(db_session, username=name))[0].id for name in ("alice", "bob", "carol")]
+    shared = UserList(user_id=ids[0], name="Test list", privacy=PRIVACY_COLLABORATIVE)
+    db_session.add(shared)
+    await db_session.commit()
+    return (shared.id, *ids)
+
+
+async def _at_once(db_session, *acts):
+    async def alone(act):
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+            return await act(db)
+
+    async with asyncio.timeout(60):
+        return await asyncio.gather(*map(alone, acts))
+
+
+async def _count(db_session, column) -> int:
+    return await db_session.scalar(select(func.count(column)))
+
+
+async def test_a_ceiling_holds_against_several_adds_at_once(db_session, scene, monkeypatch):
+    shared, alice, bob, _ = scene
+    monkeypatch.setattr(lists_entry, "MAX_ITEMS_PER_CONTRIBUTOR", 50)
+    monkeypatch.setattr(lists_entry, "MAX_ITEMS_PER_LIST", 130)
+    await _at_once(db_session, *(
+        lambda db, who=who, n=n: lists_items.add_items(db, shared, who, films(1 + 40 * n, 40))
+        for n, who in enumerate((bob, bob, bob, alice, alice, alice, alice))
+    ))
+    theirs = await db_session.scalar(select(func.count()).where(UserListItem.added_by_user_id == bob))
+    assert (await _count(db_session, UserListItem.id), 0 < theirs <= 50) == (130, True)
+
+
+async def test_two_first_adds_make_one_contributor(db_session, scene):
+    shared, _, bob, _ = scene
+    answers = await _at_once(db_session, *(
+        lambda db, n=n: lists_items.add_items(db, shared, bob, films(n, 1)) for n in range(1, 5)
+    ))
+    assert [one["added"] for one in answers] == [1] * 4
+    assert await _count(db_session, UserListContributor.id) == 1
+
+
+async def test_the_same_titles_in_another_order_wait_for_each_other(db_session, scene):
+    shared, _, bob, carol = scene
+    answers = await _at_once(
+        db_session,
+        lambda db: lists_items.add_items(db, shared, bob, films(1, 100)),
+        lambda db: lists_items.add_items(db, shared, carol, films(1, 100)[::-1]),
+    )
+    assert sorted(one["added"] for one in answers) == [0, 100]
+
+
+async def test_moves_that_cross_do_not_block_each_other(db_session, scene):
+    shared, alice, _, _ = scene
+    other = UserList(user_id=alice, name="Other", privacy=PRIVACY_PRIVATE)
+    db_session.add(other)
+    await db_session.flush()
+    here = [UserListItem(list_id=shared, added_by_user_id=alice, tmdb_id=n, media_type="movie") for n in range(1, 40)]
+    there = [UserListItem(list_id=other.id, added_by_user_id=alice, tmdb_id=n, media_type="movie") for n in range(50, 90)]
+    db_session.add_all(here + there)
+    await db_session.commit()
+    answers = await _at_once(
+        db_session,
+        lambda db: lists_items.move_items(db, shared, other.id, alice, [one.id for one in here]),
+        lambda db: lists_items.move_items(db, other.id, shared, alice, [one.id for one in there]),
+    )
+    assert [one["added"] for one in answers] == [39, 40]
+
+
+async def test_nothing_enters_a_list_once_it_is_private(db_session, scene, monkeypatch):
+    """The owner closes it while an add is under way: the add is before, or refused."""
+    shared, alice, bob, _ = scene
+    checked = asyncio.Event()
+    real = lists_entry._room
+
+    async def slowly(*args):
+        checked.set()
+        await asyncio.sleep(0.3)
+        return await real(*args)
+
+    monkeypatch.setattr(lists_entry, "_room", slowly)
+    closed_with = []
+
+    async def close(db):
+        await checked.wait()
+        await svc.update_list(db, shared, alice, {"privacy": PRIVACY_PRIVATE})
+        closed_with.append(await db.scalar(select(func.count(UserListItem.id))))
+
+    await _at_once(db_session, lambda db: lists_items.add_items(db, shared, bob, films(1, 5)), close)
+    late = await _at_once(db_session, lambda db: lists_items.add_items(db, shared, bob, films(10, 1)))
+
+    assert (closed_with, late) == ([5], [{"error": "forbidden"}])
+    assert await _count(db_session, UserListItem.id) == 5

@@ -64,8 +64,9 @@ class UserListItem(Base):
 
 
 class UserListContributor(Base):
-    """Explicit contributor on a collaborative list. The owner is always
-    implicitly authorised and never appears in this table."""
+    """Who added to a collaborative list, from their first title on. The owner
+    never appears in this table. ``muted``: shut out, by the owner or by an
+    administrator; the row stays, or adding a title would bring them back."""
     __tablename__ = "user_list_contributors"
     __table_args__ = (
         UniqueConstraint("list_id", "user_id", name="uq_list_contributor"),

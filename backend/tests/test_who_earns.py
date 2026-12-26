@@ -22,6 +22,7 @@ from services.portal.achievements import check_all_achievements, seed_achievemen
 from services.portal.requests_fulfill import fulfill_open_requests
 from services.portal.xp import account_earns, grant_xp
 from tests._session_tokens import session_token
+from tests._tmdb_titles import titles_known_to_tmdb  # noqa: F401
 
 ACTIVE = pytest.mark.parametrize("active", [True, False], ids=["active", "deactivated"])
 
@@ -186,7 +187,7 @@ async def test_a_request_filed_on_behalf_pays_only_an_active_account(
 
 @ACTIVE
 @pytest.mark.asyncio
-async def test_items_added_to_a_shared_list_pay_only_an_active_owner(db_session, monkeypatch, active):
+async def test_items_added_to_a_shared_list_pay_only_an_active_owner(db_session, monkeypatch, titles_known_to_tmdb, active):
     monkeypatch.setattr(lists_svc, "_rl_bucket", {})
     await seed_achievements(db_session)
     alice = await _account(db_session, "alice", active=active)

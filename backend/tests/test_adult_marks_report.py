@@ -26,7 +26,7 @@ FILM = {"tmdb_id": 1, "media_type": "movie"}
 def tmdb():
     """TMDB knows every title asked for."""
     detail = {"id": 1, "title": "Test Movie", "year": "2024", "poster": "https://image.tmdb.org/t/p/w300/a.jpg"}
-    with patch.object(adult_marks, "get_media_detail", AsyncMock(return_value=detail)) as lookup:
+    with patch("services.portal.title_from_tmdb.get_media_detail", AsyncMock(return_value=detail)) as lookup:
         yield lookup
 
 

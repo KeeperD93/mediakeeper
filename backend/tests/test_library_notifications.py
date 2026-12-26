@@ -19,7 +19,7 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.event import MKNotification
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
-from models.portal.social import UserList, UserListItem
+from models.portal.social import UserList, UserListContributor, UserListItem
 from models.user import User
 from services.portal import library_notifications as lib
 from services.scheduler._handlers import _handler_library_notifications
@@ -47,9 +47,9 @@ async def _indexed(db, tmdb_id: int, *, title: str = "", media_type: str = "movi
 
 async def _list_with(
     db, owner_id: int, tmdb_id: int, *, added_by: int | None = None,
-    media_type: str = "movie", deleted: bool = False,
+    media_type: str = "movie", deleted: bool = False, privacy: str = "private",
 ) -> UserList:
-    lst = UserList(user_id=owner_id, name="Test list", is_deleted=deleted)
+    lst = UserList(user_id=owner_id, name="Test list", is_deleted=deleted, privacy=privacy)
     db.add(lst)
     await db.commit()
     await db.refresh(lst)
@@ -137,7 +137,7 @@ async def test_the_member_who_put_the_title_there_is_told_too(db_session, make_u
     waiting for it, and the owner keeps the list."""
     owner = await make_user("owner_fan", role="viewer")
     contributor = await make_user("contributor_fan", role="viewer")
-    await _list_with(db_session, owner.id, 300, added_by=contributor.id)
+    await _list_with(db_session, owner.id, 300, added_by=contributor.id, privacy="collaborative")
     await _indexed(db_session, 299)
     await _caught_up(db_session)
     await _indexed(db_session, 300)
@@ -146,6 +146,23 @@ async def test_the_member_who_put_the_title_there_is_told_too(db_session, make_u
 
     assert len(await _bell(db_session, owner.id, NOTIF_LIST_ITEM_AVAILABLE)) == 1
     assert len(await _bell(db_session, contributor.id, NOTIF_LIST_ITEM_AVAILABLE)) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("privacy", "shut_out"), [("private", False), ("collaborative", True)])
+async def test_whoever_no_longer_reads_the_list_is_told_nothing_of_it(db_session, make_user, privacy, shut_out):
+    owner = await make_user("owner_fan", role="viewer")
+    former = await make_user("former_fan", role="viewer")
+    shelf = await _list_with(db_session, owner.id, 300, added_by=former.id, privacy=privacy)
+    db_session.add(UserListContributor(list_id=shelf.id, user_id=former.id, muted=shut_out))
+    await _indexed(db_session, 299)
+    await _caught_up(db_session)
+    await _indexed(db_session, 300)
+
+    assert await lib.announce_library_arrivals(db_session) == 1
+
+    assert len(await _bell(db_session, owner.id, NOTIF_LIST_ITEM_AVAILABLE)) == 1
+    assert await _bell(db_session, former.id, NOTIF_LIST_ITEM_AVAILABLE) == []
 
 
 @pytest.mark.asyncio
