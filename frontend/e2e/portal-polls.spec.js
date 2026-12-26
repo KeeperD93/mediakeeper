@@ -3,6 +3,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { DEFAULT_VIEWER_PROFILE } from './_fixtures/portal-auth-mocks.js'
 import { NAMELESS, asked, openDigestWithPoll, settled } from './_fixtures/portal-polls.js'
 
 const LONG = {
@@ -62,7 +63,7 @@ for (const compact of [false, true]) {
     await expect(card.getByRole('status')).toHaveText('Votre vote est enregistré. +100 XP')
     await expect(votes).toBeFocused()
     await expect(votes).toContainText('votre vote')
-    expect(answers).toEqual([{ revision: 1, picks: [1] }])
+    expect(answers).toEqual([{ member: DEFAULT_VIEWER_PROFILE.user_id, revision: 1, picks: [1] }])
     // Any other address would leave the hour of the vote in a log.
     const after = calls.slice(calls.indexOf('POST /api/portal/polls/7/answer') + 1)
     expect(after).toEqual(['GET /api/portal/polls'])
@@ -133,7 +134,7 @@ test('the arrows of the keyboard walk along the compact answers without voting',
 test('an anonymous vote unfolds nobody, and is known again by this browser', async ({ page }) => {
   const poll = asked({ ...NAMELESS, free_text: true, votes: [2, 1, 1], voters: 4 })
   const { answers, card } = await openDigestWithPoll(page, poll)
-  await expect(card).toContainText('jamais qui a voté quoi')
+  await expect(card).toContainText('Vote anonyme.')
   await expect(card).toContainText('100 XP à la fin du sondage.')
 
   await card.getByRole('radio', { name: 'Autre, à préciser' }).check()

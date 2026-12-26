@@ -118,6 +118,7 @@ export async function openDigestWithPoll(
         match: url => url.pathname === '/api/portal/daily-digest',
         handler: route =>
           jsonResponse({
+            member: DEFAULT_VIEWER_PROFILE.user_id,
             dismissed: false,
             compact,
             digest: { ...DIGEST, polls: [shown()] },
