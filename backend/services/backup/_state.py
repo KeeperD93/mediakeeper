@@ -1,4 +1,5 @@
-"""Constants + backup destination directory resolution."""
+"""Constants, what makes a backup complete, backup destination directory resolution."""
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
 
@@ -21,8 +22,19 @@ DEFAULT_COMPONENTS = {
 ComponentName = Literal["settings", "preferences", "scheduler", "watchlist", "logs", "pg_dump"]
 COMPONENTS_ADAPTER = TypeAdapter(dict[ComponentName, StrictBool])
 
+DATABASE_ENTRY = "pg_dump.sql"  # the database, in the archive
+
+# Optional and never restored: a backup missing only its log files still counts
+# as complete, so it cannot hold retention up.
+OPTIONAL_PARTS = frozenset({"logs"})
+
 RETENTION_DAYS_KEY = "backup.retention_days"
 DEFAULT_RETENTION = 30
+
+
+def is_complete_without(failed: Iterable[str]) -> bool:
+    """Whether a backup that lacks these parts counts as complete: the only place that says so."""
+    return not set(failed) - OPTIONAL_PARTS
 
 
 async def get_retention_days(db: AsyncSession) -> int:

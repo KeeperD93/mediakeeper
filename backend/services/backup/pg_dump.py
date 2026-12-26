@@ -7,6 +7,7 @@ import os
 from urllib.parse import unquote, urlparse
 
 from core.database import DATABASE_URL
+from services.monitoring import AlertType, alert_outage, outage_over
 
 logger = logging.getLogger("mediakeeper.backup")
 
@@ -60,14 +61,10 @@ async def dump_database() -> bytes | None:
 
     if proc.returncode != 0:
         logger.error("[backup] pg_dump failed: %s", stderr.decode(errors="replace")[:300])
-        try:
-            from services.monitoring import AlertType, send_alert
-
-            await send_alert(
-                AlertType.BACKUP_FAILED,
-                {"component": "pg_dump", "returncode": proc.returncode},
-            )
-        except Exception:
-            logger.exception("[backup] Failed to push monitoring alert")
+        # Once per outage: the scheduled backup tries again every half hour.
+        await alert_outage(
+            AlertType.BACKUP_FAILED, "pg_dump", {"component": "pg_dump", "returncode": proc.returncode},
+        )
         return None
+    outage_over(AlertType.BACKUP_FAILED, "pg_dump")
     return stdout

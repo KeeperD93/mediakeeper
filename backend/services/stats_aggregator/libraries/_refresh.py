@@ -27,11 +27,19 @@ from ._repair import follow_new_names, repair_library_names
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 
-async def refresh_library_cache(db: AsyncSession):
-    """
-    Called every hour from main.py.
-    Emby scan to refresh the library_cache table, and the titles of each library.
-    """
+async def refresh_library_cache(db: AsyncSession) -> None:
+    """``read_libraries`` for a page: an error is logged, and what was known stays."""
+    try:
+        await read_libraries(db)
+    except Exception as e:
+        # The page goes on with the same session.
+        await db.rollback()
+        logger.error("Error refresh_library_cache: %s", e)
+
+
+async def read_libraries(db: AsyncSession) -> None:
+    """Read from Emby the ``library_cache`` table and the titles of each library: every hour, and
+    by a page that knows of no library yet. Raises when the media server says nothing of any."""
     source = await get_active_media_source(db)
     if not source or source.get("source") not in ("emby", "jellyfin"):
         return
@@ -42,33 +50,28 @@ async def refresh_library_cache(db: AsyncSession):
         return
 
     server = MediaServer(get_internal_client(), url, {"X-Emby-Token": api_key})
-    try:
-        # The answers can take minutes: they are awaited without a connection of the pool.
-        await release_connection(db)
-        res = await server.client.get(f"{url}/Library/VirtualFolders", headers=server.headers, timeout=15.0)
-        if res.status_code != 200:
-            logger.warning("refresh_library_cache: unable to list libraries")
-            return
+    # The answers can take minutes: they are awaited without a connection of the pool.
+    await release_connection(db)
+    res = await server.client.get(f"{url}/Library/VirtualFolders", headers=server.headers, timeout=15.0)
+    if res.status_code != 200:
+        raise ConnectionError(f"the media server answered {res.status_code} to the list of its libraries")
 
-        libraries = {library["ItemId"]: library for library in res.json() if library.get("ItemId")}
-        languages = await ask_library_languages(server.client, url, server.headers, libraries)
-        reading = await start_reading(db, datetime.now(UTC))
-        if libraries:
-            if languages is not None:
-                await keep_library_languages(db, languages)
-            await _let_go_of_former_libraries(db, server, libraries)
-            await _keep_libraries(db, libraries)
-        for lib_id in libraries:
-            await _refresh_library(db, server, lib_id, reading)
-        await forget_titles(db, reading)
-        await db.commit()
-        logger.info("Library cache refreshed: %s libraries", len(libraries))
-        # Last: the media server can be asked about thousands of titles, one by one.
-        await repair_library_names(db)
-    except Exception as e:
-        # The passes that follow use the same session.
-        await db.rollback()
-        logger.error("Error refresh_library_cache: %s", e)
+    libraries = {library["ItemId"]: library for library in res.json() if library.get("ItemId")}
+    languages = await ask_library_languages(server.client, url, server.headers, libraries)
+    reading = await start_reading(db, datetime.now(UTC))
+    if libraries:
+        if languages is not None:
+            await keep_library_languages(db, languages)
+        await _let_go_of_former_libraries(db, server, libraries)
+        await _keep_libraries(db, libraries)
+    answered = [await _refresh_library(db, server, lib_id, reading) for lib_id in libraries]
+    await forget_titles(db, reading)
+    await db.commit()
+    logger.info("Library cache refreshed: %s libraries", len(libraries))
+    if libraries and not any(answered):
+        raise ConnectionError(f"the media server said nothing of what its {len(libraries)} libraries hold")
+    # Last: the media server can be asked about thousands of titles, one by one.
+    await repair_library_names(db)
 
 
 async def _let_go_of_former_libraries(db: AsyncSession, server: MediaServer, libraries: dict[str, dict]) -> None:
@@ -116,9 +119,9 @@ async def _keep_libraries(db: AsyncSession, libraries: dict[str, dict]) -> None:
     await db.commit()
 
 
-async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, reading: Reading) -> None:
+async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, reading: Reading) -> bool:
     """One library, whatever happens to the others. It keeps what was known of it when the media
-    server does not answer."""
+    server does not answer. Returns whether it did."""
     try:
         counts = await fetch_counts(server, lib_id)
         listing = await fetch_listing(server, lib_id)
@@ -138,9 +141,11 @@ async def _refresh_library(db: AsyncSession, server: MediaServer, lib_id: str, r
                     row.name, len(listing.titles), len(listing.ids), listing.totals or "none",
                 )
         await db.commit()
+        return listing.answered or bool(counts)
     except Exception:
         await db.rollback()
         logger.warning("[LIBRARIES] library %s not refreshed, it keeps what was known", lib_id, exc_info=True)
+        return False
 
 
 def _store_figures(row: LibraryCache, counts: dict[str, int], listing: Listing, reading: Reading) -> None:
