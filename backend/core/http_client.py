@@ -10,6 +10,8 @@ Shared HTTP client (httpx).
 - Must be initialized on startup and closed on shutdown (lifespan).
 """
 import os
+from http.cookiejar import DefaultCookiePolicy
+
 import httpx
 
 from core.safe_http import make_safe_external_transport
@@ -45,6 +47,9 @@ async def init_clients():
         timeout=httpx.Timeout(10.0, connect=5.0),
         follow_redirects=True,
     )
+    # One client for everything outside, addresses that members give included: nothing it talks
+    # to needs a cookie back.
+    _external_client.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=[]))
 
 
 async def close_clients():
