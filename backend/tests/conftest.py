@@ -148,12 +148,11 @@ def _reset_rate_limiter():
 
 @pytest.fixture(autouse=True)
 def _reset_log_level():
-    """A migration played by a test leaves the level of ``alembic.ini``: the next ones would
-    no longer read what the log only tells."""
-    root = logging.getLogger()
-    level = root.level
-    yield
-    root.setLevel(level)
+    """That of the application, whoever ran before. ``basicConfig`` leaves the one there is to a run
+    that names no folder: pytest has put its handlers by then. A migration brings that of
+    ``alembic.ini``, and restoring a backup sets the one of the settings."""
+    logging.getLogger().setLevel(logging.INFO)
+    logging.getLogger("mediakeeper").setLevel(logging.NOTSET)
 
 
 @pytest.fixture(autouse=True)
