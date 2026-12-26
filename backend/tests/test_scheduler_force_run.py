@@ -84,6 +84,22 @@ async def test_run_endpoint_stamps_force_run_column(
 
 
 @pytest.mark.asyncio
+async def test_list_says_which_task_still_waits_for_the_scheduler(client, admin_user, db_session, monkeypatch):
+    """It takes the click at its next turn: until then, the page has something to follow."""
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin")
+    await _seed_task_row(db_session)
+    await _login_admin(client)
+
+    async def waits():
+        [task] = (await client.get("/api/scheduler/tasks")).json()
+        return task["run_requested"]
+
+    assert await waits() is False
+    await client.post("/api/scheduler/tasks/notifications/run")
+    assert await waits() is True
+
+
+@pytest.mark.asyncio
 async def test_run_endpoint_returns_404_for_unknown_key(
     client, admin_user, monkeypatch,
 ):

@@ -65,6 +65,7 @@ async def list_tasks(
             "run_count":    row.run_count or 0,
             "progress":     progress.get(row.key) if row.last_status == TaskStatus.RUNNING.value else None,
             "held_back":    held_back(row.key),
+            "run_requested": row.force_run_requested_at is not None,
         })
     return tasks
 

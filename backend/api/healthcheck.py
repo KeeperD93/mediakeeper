@@ -149,6 +149,11 @@ async def _run_scan_background():
             logger.exception("[healthcheck] Background scan error: %s", e)
 
 
+def _scan_under_way() -> bool:
+    """True from the click on: the scan itself says so a moment later only."""
+    return get_scan_status()["running"] or bool(_scan_task and not _scan_task.done())
+
+
 @router.post("/scan")
 async def scan(
     csrf_protected: None = Depends(require_csrf),
@@ -157,8 +162,7 @@ async def scan(
     """Start a health scan in the background."""
     global _scan_task
     async with _scan_launch_lock:
-        status = get_scan_status()
-        if status["running"] or (_scan_task and not _scan_task.done()):
+        if _scan_under_way():
             raise HTTPException(status_code=409, detail="scan_already_running")
 
         _scan_task = safe_create_task(_run_scan_background(), name="healthcheck.scan")
@@ -171,7 +175,7 @@ async def status(
     _: User = Depends(get_current_user),
 ):
     """Status of the running scan, or why the last one gave up, wherever it ran."""
-    state = get_scan_status()
+    state = {**get_scan_status(), "running": _scan_under_way()}
     if not state["running"]:
         state["error"] = await get_setting(db, HEALTH_SCAN_ERROR_SETTING) or None
     return state
