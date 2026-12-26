@@ -5,6 +5,7 @@ Who takes part reads what went in and out since then, and never the name of a pr
 import pytest
 from sqlalchemy import select
 
+from models.portal.profile import UserProfile
 from models.portal.social import (
     PRIVACY_COLLABORATIVE,
     PRIVACY_PRIVATE,
@@ -208,8 +209,6 @@ async def test_leaving_is_no_way_back_in(people, shared):
 
 
 async def test_the_owner_still_looks_after_what_a_closed_account_put_in(people, shared, db_session):
-    from models.portal.profile import UserProfile
-
     await people.add("bob", shared, 1, 2)
     bob = await db_session.scalar(select(UserProfile).where(UserProfile.display_name == "Bob"))
     bob.account_active = False
@@ -265,7 +264,6 @@ async def test_the_closed_account_of_its_owner_leaves_the_list_to_those_who_take
     await people.ask("alice", "DELETE", f"/{shared}/contributors/{carol}")
     await people.join("dave")
     owner = await db_session.get(UserList, shared)
-    from models.portal.profile import UserProfile
     profile = await db_session.scalar(select(UserProfile).where(UserProfile.user_id == owner.user_id))
     profile.account_active = False
     await db_session.commit()
@@ -431,8 +429,6 @@ async def test_what_happened_while_tmdb_was_asked_is_not_read(people, shared, mo
 
 
 async def test_a_closed_account_loses_its_name_in_the_history(people, shared, db_session):
-    from models.portal.profile import UserProfile
-
     await people.add("bob", shared, 1)
     bob = await db_session.scalar(select(UserProfile).where(UserProfile.display_name == "Bob"))
     bob.account_active = False
@@ -481,3 +477,23 @@ async def test_taking_off_or_leaving_touches_this_list_only(people, shared):
 
     await people.ask("bob", "DELETE", f"/{there}/contributors/me")
     assert [set(await people.titles("bob", made)) for made in (there, home)] == [set(), {1, 2}]
+
+
+async def test_the_owner_is_named_in_the_history_as_on_their_list(people, db_session):
+    erin = await people.join("erin", is_public=False)
+    made = (await people.ask("erin", "POST", name="Test list", privacy=PRIVACY_COLLABORATIVE)).json()["id"]
+    await people.add("erin", made, 1)
+    await people.add("bob", made, 2, 3)
+    await people.add("erin", made, 4)
+
+    async def said_of_erin():
+        [event] = [one for one in await people.history("bob", made) if one["tmdb_id"] == 4]
+        return event["username"], event["user_id"], event["unnamed"]
+
+    assert (await people.ask("bob", "GET", f"/{made}")).json()["owner_username"] == "Erin"
+    assert await said_of_erin() == ("Erin", erin, False)
+
+    profile = await db_session.scalar(select(UserProfile).where(UserProfile.user_id == erin))
+    profile.account_active = False
+    await db_session.commit()
+    assert await said_of_erin() == (None, None, True)

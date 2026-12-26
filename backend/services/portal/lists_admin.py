@@ -7,7 +7,7 @@ import json
 import logging
 import re
 
-from sqlalchemy import ColumnElement, and_, delete, func, not_, or_, select
+from sqlalchemy import ColumnElement, and_, case, delete, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.csv_safe import safe_csv_row
@@ -21,7 +21,7 @@ from models.portal.social import (
 )
 from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
-from services.portal._leaderboard_helpers import UNNAMED
+from services.portal._leaderboard_helpers import IS_CLOSED, UNNAMED
 from services.portal._rank_tiers import tier_for_level
 from services.portal.avatars import resolve_avatar_url
 from services.portal.lists import (
@@ -202,7 +202,7 @@ async def get_history(
 
     Privacy boundary (mirrors ``get_contributors``): surface each actor's
     chosen portal pseudo or the localized anonymous alias — never the raw
-    Emby ``User.username`` — and no name at all for a private or closed one."""
+    Emby ``User.username`` — and no name at all for a closed one, or a private one but its owner."""
     lst = await db.get(UserList, list_id)
     if not lst or not await can_view(db, lst, user_id):
         return []
@@ -222,7 +222,8 @@ async def get_history(
             UserProfile.display_name,
             UserProfile.display_name_must_set,
             UserProfile.role,
-            UNNAMED,
+            # A list bears the name of its owner, private or not.
+            case((UserListHistory.user_id == lst.user_id, IS_CLOSED), else_=UNNAMED),
         )
         .outerjoin(UserProfile, UserProfile.user_id == UserListHistory.user_id)
         .where(*readable)

@@ -251,7 +251,7 @@ async function onRemoveItem(lst, itemId) {
   const res = await attempt('onRemoveItem', 'common.apiError.deleteFailed', () =>
     svc.removeItems(lst.id, { item_ids: [itemId] }),
   )
-  if (res?.success) await showChanged()
+  await showOutcome(res)
 }
 
 // The open list stays open, unless it is no longer among those of the tab.
@@ -263,8 +263,9 @@ async function reread() {
   })
 }
 
-async function showChanged() {
-  showToast(t('common.success'), TOAST_TYPE.OK)
+// Refused, the list has changed since it was read: closed, or somebody left.
+async function showOutcome(res) {
+  if (res?.success) showToast(t('common.success'), TOAST_TYPE.OK)
   await reread()
 }
 
@@ -282,7 +283,7 @@ async function onRemoveContributor(lst, contributor) {
   const res = await attempt('onRemoveContributor', 'common.apiError.deleteFailed', () =>
     svc.removeContributor(lst.id, contributor.id, { withTitles: titles.checked }),
   )
-  await (res?.success ? showChanged() : reread()) // refused: they may have left meanwhile
+  await showOutcome(res)
 }
 
 async function onLeave(lst) {
@@ -294,14 +295,14 @@ async function onLeave(lst) {
   })
   if (!sure) return
   const res = await attempt('onLeave', 'common.apiError.saveFailed', () => svc.leaveList(lst.id))
-  if (res?.success) await showChanged()
+  await showOutcome(res)
 }
 
 async function onRestoreContributor(lst, contributor) {
   const res = await attempt('onRestoreContributor', 'common.apiError.saveFailed', () =>
     svc.restoreContributor(lst.id, contributor.id),
   )
-  await (res?.success ? showChanged() : reread())
+  await showOutcome(res)
 }
 
 onMounted(loadTab)

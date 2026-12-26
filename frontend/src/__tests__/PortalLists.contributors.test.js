@@ -199,6 +199,27 @@ it('leaving a list that closes behind them says one thing only', async () => {
   expect(told()).toEqual(['ok'])
 })
 
+it.each([
+  [
+    'takes a title out',
+    page => page.findComponent({ name: 'ListExpansion' }).vm.$emit('remove-item', 1),
+  ],
+  ['leaves', page => page.find('.ale-leave').trigger('click')],
+])('a list closed meanwhile goes from the screen of whoever %s', async (_, act) => {
+  h.confirm.mockResolvedValue(true)
+  h.apiDelete.mockRejectedValue(new Error('forbidden'))
+  h.apiFetch.mockRejectedValue(new Error('forbidden'))
+  detail = { ...detail, takes_part: true }
+  const page = await open({ ...LIST, is_owner: false })
+  h.apiGet.mockResolvedValue({ items: [] })
+
+  await act(page)
+  await flushPromises()
+
+  expect(page.findComponent({ name: 'ListExpansion' }).exists()).toBe(false)
+  expect(told()).toEqual(['err'])
+})
+
 it('somebody who left meanwhile goes from the screen, and it is said', async () => {
   h.confirm.mockResolvedValue(true)
   h.apiDelete.mockRejectedValue(new Error('contributor_gone'))
