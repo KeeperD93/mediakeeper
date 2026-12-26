@@ -10,13 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
-from models.playback_stats import PlaybackPauseEvent
+from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent
 from models.portal.achievement import Achievement
 from models.portal.profile import UserProfile
 from services.portal import watch_xp_recalc
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_required import load_lacking, load_ranked_players
 from services.portal.erased_plays import load_erasures, load_measured_since
+from services.portal.exclusions import is_excluded
 from services.portal.trophy_rules import RULES, Shared, rule_key
 from services.portal.watch_xp_recalc import Rankings
 from services.portal.xp import ACTIVITY_XP_ACTIONS, WATCH_XP_ACTIONS
@@ -47,6 +48,8 @@ class Context:
     # Whom the ranking shows once the XP is made again, and what the installation has nothing of.
     ranked: frozenset[int]
     lacking: frozenset[str]
+    # The films and episodes somebody finished that the admin left out of the statistics, by id.
+    left_out: frozenset[str]
     # What an admin gave by hand, or means to leave: ``(user_id, trophy)``.
     gifts: frozenset[tuple[int, str]]
     erased: Mapping[int, datetime]
@@ -75,7 +78,7 @@ async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tupl
     return Context(
         as_of=as_of, shared=Shared(db), past=await _load_past(db, max(erased.values(), default=None)), direct=direct, standing=standing,
         watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp),
-        lacking=await load_lacking(db), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
+        lacking=await load_lacking(db), left_out=await _left_out(db, watched_by.exclusions), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
     )
 
 
@@ -90,6 +93,13 @@ async def _trophies(db: AsyncSession) -> tuple[tuple[Trophy, ...], tuple[Trophy,
         tuple(trophy for trophy in in_order if trophy.rule not in STANDING),
         tuple(trophy for trophy in in_order if trophy.rule in STANDING),
     )
+
+
+async def _left_out(db: AsyncSession, exclusions: Collection[dict]) -> frozenset[str]:
+    if not exclusions:
+        return frozenset()
+    titles = await db.execute(select(PlaybackCompletion.item_id, PlaybackCompletion.item_name).distinct())
+    return frozenset(title.item_id for title in titles if is_excluded(title.item_name, [*exclusions]))
 
 
 async def _load_past(db: AsyncSession, erased_at: datetime | None) -> Past:

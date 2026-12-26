@@ -21,6 +21,7 @@ from services.portal.admin_users_constants import (
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.full_recalc import plan_all
 from services.portal.trophy_rules import COMPETITOR_POSITIONS
+from services.portal.xp import level_floor_xp
 from services.portal.zone_correction import load_zone_moved_at, load_zone_saved_at
 from services.settings import set_setting
 from services.stats import delete_user_stats
@@ -215,3 +216,17 @@ async def test_an_account_switched_off_is_recalculated_and_a_deleted_one_is_not(
     plan = await plan_all(db_session, NOW)
     assert plan.failed == () and [one.user_id for one in plan.players] == ([alice] if fate == "deleted" else [alice, bob])
     assert all(one.given and one.watch.changed for one in plan.players if one.user_id == bob)
+
+
+@pytest.mark.parametrize("reference", ["{item}:c{id}", "{item}:{day}", "{item}"])
+async def test_a_level_that_titles_left_out_since_had_made_stays(db_session, players, reference):
+    """Their XP goes, whatever rule had paid it."""
+    alice = players["alice"]
+    await watch(db_session, await user_of(db_session, "alice"), *range(3), reference=reference)
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == alice).values(xp=120))
+    await earn(db_session, alice, "daily_login", "2026-01-01", level_floor_xp(5) - 140, WON - 90 * DAY)
+    await hold(db_session, alice, "veteran_1", WON)
+    await _leave_out(db_session, "Another Movie")
+    assert _of(await plan_of(db_session, alice), "veteran_1").reason is TakenBecause.LEVEL  # watched beside others, those three pay nothing today
+    await _leave_out(db_session, "Test Movie")
+    assert _of(await plan_of(db_session, alice), "veteran_1").reason is KeptBecause.MAY_HAVE_COUNTED

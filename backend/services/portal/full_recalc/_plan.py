@@ -228,6 +228,7 @@ def _before(ctx: Context, holder: Holder, plan: PlayerPlan, ledger: Collection) 
     return Before(
         held=held, xp=plan.total_xp - since - sum(holder.paid.get(trophy_id, 0) for trophy_id in standing_ones), gains=gains,
         asks=lambda owned: required_of(holder.user_id, ctx.ranked, ctx.lacking, frozenset(owned)),
+        left_out=sum(row.xp for row in plan.watch.deleted if row.reference.partition(":")[0] in ctx.left_out) if plan.watch else 0,
     )
 
 

@@ -177,14 +177,17 @@ def _shaken(trophy: Trophy, holder: Holder, past: Past, won_at: datetime) -> Kep
         return KeptBecause.WON_ON_ANOTHER_CLOCK
     if trophy.rule == _PAUSES and (past.first_pause is None or won_at < past.first_pause):
         return KeptBecause.BEFORE_PAUSES_WERE_KEPT
-    if any(moment <= won_at for need, moment in holder.player.doubts.items() if need in rule.needs):
-        return KeptBecause.PLAYS_LOST
     if Need.PLAYS in rule.needs and len(holder.player.dated) < len(holder.player.plays):
         return KeptBecause.PLAYS_LOST
-    erased_at = past.erased_at if Need.OTHERS in rule.needs else holder.erased_at
-    if erased_at and won_at < erased_at and not rule.needs.isdisjoint(_ON_PLAYS):
-        return KeptBecause.PLAYS_ERASED
-    return None
+    return plays_gone(rule.needs, holder, past, won_at)
+
+
+def plays_gone(needs: Collection[Need], holder: Holder, past: Past, won_at: datetime) -> KeptBecause | None:
+    """Whether plays there were then, that ``needs`` looks at, were lost or erased since."""
+    if any(moment <= won_at for need, moment in holder.player.doubts.items() if need in needs):
+        return KeptBecause.PLAYS_LOST
+    erased_at = past.erased_at if Need.OTHERS in needs else holder.erased_at
+    return KeptBecause.PLAYS_ERASED if erased_at and won_at < erased_at and not _ON_PLAYS.isdisjoint(needs) else None
 
 
 def taken(trophy: Trophy, holder: Holder, progress: Progress) -> Taken:

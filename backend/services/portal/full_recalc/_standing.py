@@ -12,7 +12,8 @@ from typing import NamedTuple
 
 from constants.full_recalc import KeptBecause
 from services.portal.achievements_required import master_thresholds, threshold_of
-from services.portal.trophy_rules import RULES, Progress
+from services.portal.trophy_rules import RULES, Need, Progress
+from services.portal.trophy_rules._held import VETERAN
 from services.portal.xp import level_from_xp
 
 from ._judge import (
@@ -23,6 +24,7 @@ from ._judge import (
     below_what_stays,
     given,
     left_alone,
+    plays_gone,
     redated,
     taken,
 )
@@ -42,6 +44,8 @@ class Before:
     gains: Gains
     # Trophies held -> what this player is asked for (``achievements_required.required_of``).
     asks: Callable[[Collection[str]], frozenset[str]]
+    # The XP that goes for being of titles the admin left out of the statistics.
+    left_out: int = 0
 
 
 class _Owned(NamedTuple):
@@ -57,11 +61,22 @@ class _Standing:
         self._trophies, self._holder, self._past, self._before, self._as_of = trophies, holder, past, before, as_of
         self._kept: dict[str, KeptBecause] = {
             trophy.id: reason for trophy in trophies
-            if trophy.id in holder.held and (reason := left_alone(trophy, holder, past))
+            if trophy.id in holder.held and (reason := left_alone(trophy, holder, past) or self._level_in_doubt(trophy))
         }
         # Before anything is counted: they count for the others, and so does what they brought.
         for trophy_id in below_what_stays(trophies, self._kept.keys()) & holder.held.keys():
             self._kept.setdefault(trophy_id, KeptBecause.A_HIGHER_TIER_STAYS)
+
+    def _level_in_doubt(self, trophy: Trophy) -> KeptBecause | None:
+        """The plays made the level: the XP of those that are gone, or left out of the statistics, goes as well."""
+        won_at = self._holder.held[trophy.id]
+        if trophy.rule != VETERAN or won_at is None:
+            return None
+        if reason := plays_gone({Need.PLAYS}, self._holder, self._past, won_at):
+            return reason
+        theirs = sum(self._holder.paid.get(one.id, 0) for one in self._trophies if one.id in self._holder.held)
+        enough = level_from_xp(self._before.xp + theirs + self._before.left_out) >= trophy.threshold
+        return KeptBecause.MAY_HAVE_COUNTED if self._before.left_out and enough else None
 
     def outcomes(self) -> list[Outcome]:
         # What the hundred percent asks for: one of these they are given besides is held, and asks for no more.

@@ -153,10 +153,8 @@ EVENTS = {event.__name__: event for event in (
 )}
 # Trophies that go all the same, and why.
 ACCEPTED = {
-    # The XP of the plays that go to whoever keeps the account goes with them: the level is not theirs any more.
-    "an_account_no_more_shared": {"veteran"},
-    # TMDB says now that the film is of another year: nothing keeps what it said then.
-    "titles_identified_again": {"time_traveler", "secret_classic"},
+    # TMDB says now that the film is of another year: nothing keeps what it said then. The XP of these two goes with them.
+    "titles_identified_again": {"time_traveler", "secret_classic", "veteran"},
 }
 
 
@@ -222,9 +220,10 @@ async def taken_by_mistake(db, event: str, seed: int, plays: int = 300) -> list[
     return [(names[one.user_id], gone.achievement_id, gone.reason.value) for one in plan.players for gone in one.taken]
 
 
-@pytest.mark.parametrize("seed", [1, 2])
+@pytest.mark.parametrize(("seed", "plays"), [(1, 300), (2, 300), (10, 150)])
 @pytest.mark.parametrize("event", EVENTS)
-async def test_what_was_earned_stays_whatever_happened_since(db_session, event, seed):
-    taken = await taken_by_mistake(db_session, event, seed)
+async def test_what_was_earned_stays_whatever_happened_since(db_session, event, seed, plays):
+    """Few plays leave a level hanging by a few titles, many leave more trophies to lose."""
+    taken = await taken_by_mistake(db_session, event, seed, plays)
     accepted = tuple(ACCEPTED.get(event, ()))
     assert [one for one in taken if not (accepted and one[1].startswith(accepted))] == []

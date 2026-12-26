@@ -13,7 +13,7 @@ from services.portal.full_recalc._judge import Holder, Past, below_what_stays
 from services.portal.full_recalc._outcome import Given, Kept, Redated, Taken
 from services.portal.full_recalc._policy import STANDING
 from services.portal.full_recalc._standing import Before, standing
-from services.portal.trophy_rules import Player
+from services.portal.trophy_rules import Need, Player
 from services.portal.xp import level_floor_xp
 from tests.test_full_recalc_table import TROPHIES
 
@@ -92,6 +92,22 @@ def test_veteran_follows_the_level_once_the_xp_is_made_again():
     assert after({}, "veteran_1", xp=fifth - 1) == {"veteran_1": Taken("veteran_1", 4, 5, TakenBecause.LEVEL, 20)}
     given = after({}, xp=fifth, gains=[(WON, fifth - 10), (WON + DAY, 10)])
     assert given == {"veteran_1": Given("veteran_1", WON + DAY, 20)}
+
+
+@pytest.mark.parametrize(("fields", "reason"), [
+    ({"doubts": {Need.PLAYS: WON - DAY}}, KeptBecause.PLAYS_LOST), ({"doubts": {Need.PLAYS: WON + DAY}}, TakenBecause.LEVEL),
+    ({"doubts": {Need.OTHERS: WON - DAY}}, TakenBecause.LEVEL),
+    ({"erased_at": WON + DAY}, KeptBecause.PLAYS_ERASED), ({"erased_at": WON - DAY}, TakenBecause.LEVEL),
+    # Ten points short of the level, that titles left out since had brought, or part of them.
+    ({"left_out": 10}, KeptBecause.MAY_HAVE_COUNTED), ({"left_out": 9}, TakenBecause.LEVEL),
+])
+def test_a_level_made_of_plays_that_are_gone_stays(fields, reason):
+    """It was reached: what is missing is the XP of what was erased, or left out, since."""
+    left_out, player = fields.pop("left_out", 0), Player(NOW, UTC, doubts=fields.pop("doubts", {}))
+    holder = Holder(1, player, {"veteran_1": WON, "collector_1": WON}, {"veteran_1": 20, "collector_1": 20}, **fields)
+    before = Before(held={}, xp=level_floor_xp(5) - 50, gains=(), asks=_asks, left_out=left_out)
+    found = {one.achievement_id: one.reason for one in standing(ALL, holder, PAST, before, NOW)}
+    assert found == {"veteran_1": reason, "collector_1": TakenBecause.TROPHIES_LEFT}
 
 
 def test_what_a_standing_trophy_brings_can_give_another():
