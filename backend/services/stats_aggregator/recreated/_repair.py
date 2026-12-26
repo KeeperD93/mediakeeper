@@ -23,6 +23,7 @@ from collections import defaultdict
 from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.stats_repair import LOOKUP_FAILED
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
@@ -207,6 +208,7 @@ async def repair_recreated_items(
         "paired": len(pairs),
         "skipped": len(skipped),
         "skipped_titles": skipped[:50],
+        "unanswered": [title["item_id"] for title in skipped if title["reason"] == LOOKUP_FAILED],
         "renamed_series": names,
         "applied": False,
     }

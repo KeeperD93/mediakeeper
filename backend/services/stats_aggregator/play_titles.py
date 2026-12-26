@@ -21,7 +21,7 @@ is declared watched to the end.
 """
 import logging
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from sqlalchemy import (
     ColumnElement,
@@ -202,9 +202,10 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
         await db.commit()
 
 
-async def give_lengths_of_gone_films(db: AsyncSession) -> int:
+async def give_lengths_of_gone_films(db: AsyncSession, unsure: Collection[str] = ()) -> int:
     """To the imported plays of the films that left the library, as TMDB says it. To the minute is enough to tell
-    one watched to the end from one left half way. Returns how many films."""
+    one watched to the end from one left half way. ``unsure``: those the relink could not ask about, which may be
+    back under another id. Returns how many films."""
     plays = (await db.execute(
         select(*_SAID, RemovedTitle.runtime_minutes)
         .join(RemovedTitle, RemovedTitle.emby_item_id == PlaybackSession.item_id)
@@ -212,7 +213,8 @@ async def give_lengths_of_gone_films(db: AsyncSession) -> int:
     )).all()
     films = await films_by_name_alone(db, gone=True) if plays else {}
     found = [
-        (play, play.runtime_minutes * _TICKS_PER_MINUTE) for play in plays if same_name(play.item_name, films.get(play.item_id))
+        (play, play.runtime_minutes * _TICKS_PER_MINUTE) for play in plays
+        if play.item_id not in unsure and same_name(play.item_name, films.get(play.item_id))
     ]
     await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, found)
     if given := len({play.item_id for play, _ in found}):
