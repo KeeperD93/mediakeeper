@@ -13,7 +13,8 @@ const grantXp = vi.fn()
 const unlockAchievement = vi.fn()
 const lockAchievement = vi.fn()
 const recheckAllAchievements = vi.fn()
-const simulateWatchXp = vi.fn()
+const getFullRecalc = vi.fn()
+const getFullRecalcReadiness = vi.fn()
 const showToast = vi.fn()
 vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
   usePortalAdminDebug: () => ({
@@ -25,7 +26,8 @@ vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
     unlockAchievement,
     lockAchievement,
     recheckAllAchievements,
-    simulateWatchXp,
+    getFullRecalc,
+    getFullRecalcReadiness,
   }),
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
@@ -78,6 +80,12 @@ describe('AdminDebug', () => {
     vi.clearAllMocks()
     getCatalogue.mockResolvedValue({ finished_means: {}, items: [] })
     getMember.mockResolvedValue({ xp: 0, level: 1, earns: true, items: [] })
+    getFullRecalc.mockResolvedValue({ awaited_since: null, undoable: null, job: null })
+    getFullRecalcReadiness.mockResolvedValue({
+      watched_left: 0,
+      languages_left: 0,
+      gone_series_left: 0,
+    })
   })
 
   it('labels each player with translated level and XP, and marks the admins', async () => {
@@ -173,10 +181,10 @@ describe('AdminDebug', () => {
     await openTab(wrapper, 'maintenance')
     const titles = wrapper.findAll('h3').map(h => h.text())
     expect(titles).toEqual([
+      'portal.admin.debug.recalc.title',
       'portal.admin.debug.recheckSection',
       'portal.admin.debug.resetForAllSection',
       'portal.admin.debug.zoneSection',
-      'portal.admin.debug.watchXpSection',
     ])
   })
 

@@ -34,6 +34,8 @@
       <AdminDebugMaintenance
         v-else-if="tab === DEBUG_TAB.MAINTENANCE"
         :achievements="trophies"
+        :revealed="revealed"
+        @reveal="reveal"
         @changed="refresh"
       />
     </KeepAlive>

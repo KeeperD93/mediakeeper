@@ -18,8 +18,16 @@ function shownValue(value) {
 export const shownValues = values =>
   Object.fromEntries(Object.entries(values).map(([name, value]) => [name, shownValue(value)]))
 
+/** How a trophy is earned, in words. `threshold`: what a Master asks for depends on who asks. */
+export const howToText = (t, { how_to: { rule, values }, threshold: usual }, threshold = usual) =>
+  t(
+    `portal.admin.debug.howTo.${rule}`,
+    { ...shownValues(values), threshold: localizedNumber(threshold) },
+    threshold,
+  )
+
 /** Letters alone: « noel » finds « Esprit de Noël ». */
-const searched = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+export const searched = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
 /** Whether to keep how it is earned for later: the administrator plays too. */
 export const isHidden = (trophy, revealed) => trophy.secret && !revealed.has(trophy.id)

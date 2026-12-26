@@ -22,7 +22,7 @@ TAKEN_BECAUSE: dict[str, TakenBecause] = {
     "watch_series": TakenBecause.SERIES,
     "rewatch_count": TakenBecause.REWATCHED,
     "genre_diversity": TakenBecause.GENRES,
-    "genre_master": TakenBecause.GENRES,
+    "genre_master": TakenBecause.MASTERED_GENRES,
     "decades_watched": TakenBecause.DECADES,
     "speed_runner": TakenBecause.DAYS,
     "binge_session": TakenBecause.DAYS,

@@ -82,6 +82,8 @@ class TakenBecause(StrEnum):
     SERIES = "series"
     REWATCHED = "rewatched"
     GENRES = "genres"
+    # Those with enough titles each, not those found.
+    MASTERED_GENRES = "mastered_genres"
     DECADES = "decades"
     DAYS = "days"
     WEEKEND = "weekend"
