@@ -282,6 +282,7 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>In a <strong>“Collaborative”</strong> list, members can remove their own titles, and you can remove any. Open it to see its contributors: you can take one off, who will add nothing more.</li>
   <li>In the list of somebody else, your username shows among the contributors, unless your profile is <strong>“Private”</strong>. To leave it, open it and tap <strong>“Leave the list”</strong>: your titles go with you.</li>
   <li>When a title of one of your lists lands in the library, the bell tells you.</li>
+  <li>It also tells you when another member adds a title to one of your lists, only once if they add several.</li>
   <li>Sharing public lists moves the <strong>“Curator”</strong> trophy forward.</li>
 </ul>
 """.strip(),

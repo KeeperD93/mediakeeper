@@ -19,6 +19,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.
 - Notifications — library arrivals: a requested season, your lists, followed series, awaited movies; your genres, to turn on.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
+- Notifications — another member adds a title to one of your "Collaborative" lists.
 - Notifications — your account: new device, refused sign-ins, password, username, end of access.
 - Notifications — the server: maintenance, a news item coming out, a new portal version, polls.
 - Polls — answer in "Today's digest", see the votes as they come, earn 100 XP when open to everyone.

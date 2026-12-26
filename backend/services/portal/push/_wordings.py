@@ -30,6 +30,7 @@ from constants.notifications import (
     NOTIF_LEVEL_UP,
     NOTIF_LIST_CONTRIBUTOR_ADDED,
     NOTIF_LIST_ITEM_AVAILABLE,
+    NOTIF_LIST_TITLE_ADDED,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_NEW_DEVICE,
     NOTIF_NEW_REQUEST,
@@ -66,6 +67,7 @@ def _several(payload: dict) -> bool:
 
 # The types worded two ways, and what the bell payload holds when the second applies.
 SECOND_WAY: Final[dict[str, Callable[[dict], bool]]] = {
+    NOTIF_LIST_TITLE_ADDED: _several,
     NOTIF_LIST_ITEM_AVAILABLE: _several,
     NOTIF_FAVORITE_GENRE_ADDED: _several,
     NOTIF_FOLLOWED_SERIES: _several,
@@ -148,6 +150,15 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_LIST_CONTRIBUTOR_ADDED: {
         "fr": ("Une liste à plusieurs", "On vous a ajouté à une liste."),
         "en": ("A shared list", "You were added to a list."),
+    },
+    # Under the name its owner gave the list, never that of a title or of a member.
+    NOTIF_LIST_TITLE_ADDED: {
+        "fr": ("Un titre dans votre liste", "{title} : un membre y a ajouté un titre."),
+        "en": ("A title in your list", "{title}: a member added a title to it."),
+    },
+    NOTIF_LIST_TITLE_ADDED + OTHERWISE: {
+        "fr": ("Des titres dans votre liste", "{title} : {count} titres ajoutés par d'autres membres."),
+        "en": ("Titles in your list", "{title}: {count} titles added by other members."),
     },
     NOTIF_LIST_ITEM_AVAILABLE: {
         "fr": ("Un titre de vos listes est arrivé", "{title} est dans la bibliothèque."),
@@ -307,6 +318,14 @@ WITHOUT_TITLE: Final[dict[str, dict[str, str]]] = {
     NOTIF_REQUEST_SEASON_AVAILABLE: {
         "fr": "La saison {season} est maintenant disponible.",
         "en": "Season {season} is now available.",
+    },
+    NOTIF_LIST_TITLE_ADDED: {
+        "fr": "Un membre y a ajouté un titre.",
+        "en": "A member added a title to it.",
+    },
+    NOTIF_LIST_TITLE_ADDED + OTHERWISE: {
+        "fr": "{count} titres ajoutés par d'autres membres.",
+        "en": "{count} titles added by other members.",
     },
     NOTIF_LIST_ITEM_AVAILABLE: {
         "fr": "Il est dans la bibliothèque.",

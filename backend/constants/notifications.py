@@ -57,6 +57,7 @@ __all__ = [
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
     "NOTIF_LIST_ITEM_AVAILABLE",
+    "NOTIF_LIST_TITLE_ADDED",
     "NOTIF_MAINTENANCE_STARTED",
     "NOTIF_NEWS_PUBLISHED",
     "NOTIF_NEW_DEVICE",
@@ -104,6 +105,7 @@ NOTIF_CHAT_MESSAGE_REPORTED: Final[str] = "chat_message_reported"
 NOTIF_ADMIN_MESSAGE: Final[str] = "admin_message"
 NOTIF_LIST_COPIED: Final[str] = "list_copied"
 NOTIF_LIST_CONTRIBUTOR_ADDED: Final[str] = "list_contributor_added"
+NOTIF_LIST_TITLE_ADDED: Final[str] = "list_title_added"
 NOTIF_ACHIEVEMENT_UNLOCKED: Final[str] = "achievement_unlocked"
 NOTIF_LEVEL_UP: Final[str] = "level_up"
 NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
@@ -241,7 +243,8 @@ class Situation:
 
 
 # Every situation a member can be told about today, in the order they read.
-# NOTIF_EVENT_MODIFIED has no line until a screen lets somebody edit an event.
+# NOTIF_EVENT_MODIFIED has no line until a screen lets somebody edit an event, nor has
+# NOTIF_LIST_CONTRIBUTOR_ADDED until one lets them add a person to a list.
 SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_APPROVED: Situation(FAMILY_REQUESTS),
     NOTIF_REQUEST_AVAILABLE: Situation(FAMILY_REQUESTS),
@@ -258,7 +261,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     # The start is a quarter of an hour away, and they said yes to it.
     NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES, crosses=True),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
-    NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
+    NOTIF_LIST_TITLE_ADDED: Situation(FAMILY_LISTS),
     NOTIF_CHAT_MENTION: Situation(FAMILY_CHAT),
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
     NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),

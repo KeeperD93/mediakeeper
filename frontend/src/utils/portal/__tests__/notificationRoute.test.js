@@ -19,6 +19,7 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.TICKET_RESOLVED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.LIST_COPIED, {}, { name: 'portal-lists' }],
     [NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED, {}, { name: 'portal-lists' }],
+    [NOTIF_TYPE.LIST_TITLE_ADDED, { list_id: 5 }, { name: 'portal-lists' }],
     [NOTIF_TYPE.FOLLOWED_SERIES, { tmdb_id: 5, media_type: 'tv', count: 2 }, page('tv', 5)],
     [NOTIF_TYPE.AWAITED_FILM, { tmdb_id: 6, media_type: 'movie' }, page('movie', 6)],
     [NOTIF_TYPE.YEAR_IN_REVIEW, { year: 2026 }, { name: 'portal-wrapped', query: { year: 2026 } }],

@@ -165,6 +165,12 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.listCopied')
     case NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED:
       return t('portal.notifications.tpl.listContributorAdded')
+    case NOTIF_TYPE.LIST_TITLE_ADDED:
+      return t(
+        'portal.notifications.tpl.listTitleAdded',
+        { title: p.title || '', n: localizedNumber(p.count ?? 0) },
+        p.count ?? 0,
+      )
     // The trophy's own name is an i18n key, read in the reader's language
     // rather than frozen in the payload when it was unlocked.
     case NOTIF_TYPE.ACHIEVEMENT_UNLOCKED:

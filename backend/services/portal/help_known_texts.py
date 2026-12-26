@@ -193,12 +193,14 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "f92ee07e276c6e75",
             "c17cd25f060db2b4",
             "4ca2a5005d25c612",
+            "b408d2e647bc2d76",
         ),
         "en": (
             "3402ee1394bd636e",
             "e0174f50faab71c6",
             "57b72fb817afe03e",
             "63efa6a93e13c0b5",
+            "f9afee43195f95a5",
         ),
     },
     "suivre-une-serie-et-attendre-un-film": {

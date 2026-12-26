@@ -80,6 +80,8 @@ PAYLOADS = {
     kinds_of.NOTIF_EVENT_REMOVED: {"event_id": 3, "title": "Test Movie night"},
     NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD,
     kinds_of.NOTIF_LIST_CONTRIBUTOR_ADDED: {"list_id": 5, "by_user_id": 3},
+    kinds_of.NOTIF_LIST_TITLE_ADDED: {"list_id": 5, "title": "Test Movie list", "first": 8, "count": 1},
+    kinds_of.NOTIF_LIST_TITLE_ADDED + OTHERWISE: {"list_id": 5, "title": "Test Movie list", "first": 8, "count": 4},
     kinds_of.NOTIF_REQUEST_SEASON_AVAILABLE: BELL_PAYLOAD | {"media_type": "tv", "season": 2},
     NOTIF_LIST_ITEM_AVAILABLE: BELL_PAYLOAD,
     NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: {"count": 4},
@@ -132,8 +134,8 @@ def test_what_is_said_of_a_poll_opens_the_window_on_it(kind):
 
 def test_every_wording_is_covered_here_and_belongs_to_a_situation():
     assert kinds() - {TEST} == set(PAYLOADS)
-    # No choice about an event being edited: no screen does it yet.
-    no_line = {kinds_of.NOTIF_EVENT_MODIFIED}
+    # No choice about an event being edited, nor a person put on a list: no screen does either yet.
+    no_line = {kinds_of.NOTIF_EVENT_MODIFIED, kinds_of.NOTIF_LIST_CONTRIBUTOR_ADDED}
     assert {way.removesuffix(OTHERWISE) for way in PAYLOADS} - set(SITUATIONS) == no_line
     assert set(DESTINATIONS) <= set(PAYLOADS)
     assert set(EXPIRES_AT) <= set(PAYLOADS)

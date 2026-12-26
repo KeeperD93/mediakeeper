@@ -21,6 +21,7 @@ utilisateurs.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, séries suivies, films attendus ; tes genres, à activer.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
+- Notifications — un autre membre ajoute un titre à une de tes listes « Collaborative ».
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail, sondages.
 - Sondages — réponds dans « Quoi de neuf aujourd'hui ? », vois les votes en direct, gagne 100 XP s'il est ouvert à tous.

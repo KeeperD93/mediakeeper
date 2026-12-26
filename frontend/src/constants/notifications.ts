@@ -20,6 +20,7 @@ export const NOTIF_TYPE = Object.freeze({
   ADMIN_MESSAGE: 'admin_message',
   LIST_COPIED: 'list_copied',
   LIST_CONTRIBUTOR_ADDED: 'list_contributor_added',
+  LIST_TITLE_ADDED: 'list_title_added',
   LIST_ITEM_AVAILABLE: 'list_item_available',
   FAVORITE_GENRE_ADDED: 'favorite_genre_added',
   FOLLOWED_SERIES: 'followed_series_episodes',
