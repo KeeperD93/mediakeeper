@@ -66,6 +66,7 @@
             @remove-item="onRemoveItem(lst, $event)"
             @remove-contributor="onRemoveContributor(lst, $event)"
             @restore-contributor="onRestoreContributor(lst, $event)"
+            @leave="onLeave(lst)"
           />
         </template>
       </div>
@@ -101,6 +102,7 @@ import TabStrip from '@/components/common/TabStrip.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { useConfirm } from '@/composables/useConfirm'
+import { useListMemberName } from '@/composables/portal/useListMemberName'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { USER_ROLE } from '@/constants/auth'
 import { Plus } from 'lucide-vue-next'
@@ -114,6 +116,7 @@ const { t } = useI18n()
 const { showToast } = useToast()
 const svc = usePortalLists()
 const mkConfirm = useConfirm()
+const memberName = useListMemberName()
 const { profile } = usePortalAuth()
 
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
@@ -254,27 +257,37 @@ async function onRemoveItem(lst, itemId) {
 // The open list stays open: only what it shows is read again.
 async function showChanged() {
   showToast(t('common.success'), TOAST_TYPE.OK)
-  await Promise.all([attempt('refresh', LOAD_FAILED, fetchTab), expansion.value?.[0]?.reload()])
+  await attempt('refresh', LOAD_FAILED, () =>
+    Promise.all([fetchTab(), expansion.value?.[0]?.refresh()]),
+  )
 }
 
 async function onRemoveContributor(lst, contributor) {
-  const name = contributor.username || t('portal.lists.someMember')
+  const name = memberName(contributor)
+  const titles = { label: t('portal.lists.contributor.removeTitles'), checked: false }
   const sure = await mkConfirm({
     title: t('portal.lists.contributor.removeTitle'),
     message: t('portal.lists.contributor.removeMessage', { name }),
+    option: titles,
     variant: 'danger',
     confirmLabel: t('portal.lists.contributor.removeConfirm'),
   })
   if (!sure) return
-  const withTitles = await mkConfirm({
-    title: t('portal.lists.contributor.titlesTitle'),
-    message: t('portal.lists.contributor.titlesMessage', { name }),
-    confirmLabel: t('portal.lists.contributor.titlesRemove'),
-    cancelLabel: t('portal.lists.contributor.titlesKeep'),
-  })
   const res = await attempt('onRemoveContributor', 'common.apiError.deleteFailed', () =>
-    svc.removeContributor(lst.id, contributor.id, { withTitles }),
+    svc.removeContributor(lst.id, contributor.id, { withTitles: titles.checked }),
   )
+  if (res?.success) await showChanged()
+}
+
+async function onLeave(lst) {
+  const sure = await mkConfirm({
+    title: t('portal.lists.contributor.leaveTitle'),
+    message: t('portal.lists.contributor.leaveMessage', { name: lst.name }),
+    variant: 'danger',
+    confirmLabel: t('portal.lists.contributor.leaveConfirm'),
+  })
+  if (!sure) return
+  const res = await attempt('onLeave', 'common.apiError.saveFailed', () => svc.leaveList(lst.id))
   if (res?.success) await showChanged()
 }
 

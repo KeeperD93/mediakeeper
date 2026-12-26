@@ -26,7 +26,9 @@
           </div>
 
           <div v-if="media" class="atl-media">
-            <span class="atl-media-type">{{ media.media_type }}</span>
+            <span v-if="media.media_type" class="atl-media-type">
+              {{ $t(`portal.type.${media.media_type}`) }}
+            </span>
             <span class="atl-media-title">{{ media.title }}</span>
           </div>
 

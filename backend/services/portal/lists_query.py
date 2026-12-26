@@ -21,6 +21,7 @@ from services.portal.account_state import is_open
 from services.portal.lists import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
+    _contributor_row,
     can_view,
     may_remove,
     refusal,
@@ -58,7 +59,7 @@ async def get_list(
             db, lst, user_id, editable=serialized["can_add"], sort=sort, page=page, page_size=page_size,
         )
         if lst.user_id == user_id:
-            await _say_who_added(db, items, user_id, lang)
+            await _say_who_added(db, list_id, items, user_id, lang)
         for item in items:
             del item["by"]
         serialized["items"] = await localize_titles(db, items, locale)
@@ -326,23 +327,33 @@ async def _serialize_list(
             db, lst.id, viewer_id=user_id, for_owner=is_owner, lang=lang,
         )
         base["contributors_total"] = await count_contributors(db, lst.id, for_owner=is_owner)
+        own = await _contributor_row(db, lst.id, user_id)
+        base["takes_part"] = own is not None and not own.muted
     return base
 
 
-async def _say_who_added(db: AsyncSession, items: list[dict], owner_id: int, lang: str) -> None:
-    """On the titles the others put in, for the owner who looks after the list: their name, or
-    ``None`` for a private profile or a closed one."""
+async def _say_who_added(
+    db: AsyncSession, list_id: int, items: list[dict], owner_id: int, lang: str,
+) -> None:
+    """On the titles the others put in, for the owner who looks after the list: their name, none
+    for a private profile or a closed one, and their row, which tells two nameless ones apart."""
     others = {item["by"] for item in items} - {owner_id, None}
-    names = {
-        user_id: None if unnamed else public_display_name(name, must_set, user_id, lang)
-        for user_id, name, must_set, unnamed in await db.execute(
-            select(UserProfile.user_id, UserProfile.display_name, UserProfile.display_name_must_set, UNNAMED)
+    known = {
+        user_id: {"id": row_id, "username": None if unnamed else public_display_name(name, must_set, user_id, lang)}
+        for user_id, name, must_set, unnamed, row_id in await db.execute(
+            select(
+                UserProfile.user_id, UserProfile.display_name, UserProfile.display_name_must_set, UNNAMED,
+                UserListContributor.id,
+            )
+            .outerjoin(UserListContributor, and_(
+                UserListContributor.user_id == UserProfile.user_id, UserListContributor.list_id == list_id,
+            ))
             .where(UserProfile.user_id.in_(others))
         )
     } if others else {}
     for item in items:
         if item["by"] in others:
-            item["added_by"] = {"username": names.get(item["by"])}
+            item["added_by"] = known.get(item["by"], {"id": None, "username": None})
 
 
 async def _paginated_items(

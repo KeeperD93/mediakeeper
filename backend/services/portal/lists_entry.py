@@ -72,11 +72,11 @@ async def _room(db: AsyncSession, lst: UserList, user_id: int) -> tuple[int, str
 
 
 async def put_in(
-    db: AsyncSession, lst: UserList, user_id: int, entries: list[dict], *, since: datetime,
-    source: int | None = None,
+    db: AsyncSession, lst: UserList, user_id: int, entries: list[dict], *, source: int | None = None,
 ) -> dict:
     """Add ``entries`` to a list that is held. A first title makes a contributor, who reads the
-    history from ``since`` on. Answers with the entries that got in, and how many were there."""
+    history from there on. Answers with the entries that got in, and how many were there."""
+    since = datetime.now(timezone.utc)
     room, reason = await _room(db, lst, user_id)
     if reason:
         return {"error": reason}

@@ -34,6 +34,10 @@
           @remove="$emit('remove-contributor', $event)"
           @restore="$emit('restore-contributor', $event)"
         />
+        <button v-if="detail?.takes_part" type="button" class="ale-leave" @click="$emit('leave')">
+          <LogOut :size="16" />
+          {{ $t('portal.lists.contributor.leave') }}
+        </button>
         <ListHistory
           v-model:history-open="historyOpen"
           :history="history"
@@ -49,6 +53,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { LogOut } from 'lucide-vue-next'
 import { usePortalLists } from '@/composables/portal/usePortalLists'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import ListItemRow from './ListExpansion/ListItemRow.vue'
@@ -61,12 +66,13 @@ import { localizedDate } from '@/utils/datetime'
 const props = defineProps({
   lst: { type: Object, required: true },
 })
-defineEmits(['remove-item', 'remove-contributor', 'restore-contributor'])
+defineEmits(['remove-item', 'remove-contributor', 'restore-contributor', 'leave'])
 
 const { t } = useI18n()
 const svc = usePortalLists()
 
 const ITEMS_PER_PAGE = 50
+const MAX_PAGES_AT_ONCE = 10 // the server gives 500 titles at most
 const detail = ref(null)
 const contributors = ref([])
 const moreContributors = ref(0)
@@ -95,28 +101,32 @@ const allContributors = computed(() => {
   return [owner, ...contributors.value.filter(c => c.user_id !== owner.user_id)]
 })
 
+async function read(pages) {
+  const d = await svc.fetchList(props.lst.id, { page: 1, pageSize: pages * ITEMS_PER_PAGE })
+  if (!d || d.error) return
+  page.value = pages
+  detail.value = d
+  contributors.value = d.contributors || []
+  moreContributors.value = (d.contributors_total || 0) - contributors.value.length
+}
+
+async function readHistory() {
+  if (props.lst.privacy === 'private') return
+  history.value = (await svc.fetchHistory(props.lst.id, 20)) || []
+}
+
 async function load() {
-  page.value = 1
   loadingItems.value = true
   try {
-    const d = await svc.fetchList(props.lst.id, { page: 1, pageSize: ITEMS_PER_PAGE })
-    if (d && !d.error) {
-      detail.value = d
-      contributors.value = d.contributors || []
-      moreContributors.value = (d.contributors_total || 0) - contributors.value.length
-    }
+    await read(1)
   } finally {
     loadingItems.value = false
   }
-
-  if (props.lst.privacy !== 'private') {
-    loadingHistory.value = true
-    try {
-      const hist = await svc.fetchHistory(props.lst.id, 20)
-      history.value = hist || []
-    } finally {
-      loadingHistory.value = false
-    }
+  loadingHistory.value = true
+  try {
+    await readHistory()
+  } finally {
+    loadingHistory.value = false
   }
 }
 
@@ -141,7 +151,12 @@ async function loadMoreItems() {
 
 watch(() => props.lst.id, load, { immediate: true })
 
-defineExpose({ reload: load })
+// After a change: as many titles as were shown, without the wait nor going back to the top.
+async function refresh() {
+  await Promise.all([read(Math.min(page.value, MAX_PAGES_AT_ONCE)), readHistory()])
+}
+
+defineExpose({ refresh })
 
 function formatDate(iso) {
   if (!iso) return ''
@@ -170,6 +185,30 @@ function actionLabel(h) {
 </script>
 
 <style scoped>
+.ale-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 16px;
+  padding: 8px 14px;
+  background: transparent;
+  border: 1px solid var(--portal-border-default);
+  border-radius: var(--portal-radius-md);
+  color: var(--portal-text-body-muted);
+  font: inherit;
+  font-size: var(--portal-text-xs);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .ale-leave:hover {
+    border-color: var(--portal-border-strong);
+    color: var(--portal-text-primary);
+  }
+}
+.ale-leave:focus-visible {
+  outline: var(--portal-focus-ring);
+}
 .ale {
   position: relative;
   z-index: 1;

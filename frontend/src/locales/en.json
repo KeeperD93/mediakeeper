@@ -3821,7 +3821,7 @@
       "privacyHint": {
         "private": "Only you see it.",
         "public_readonly": "Everyone sees it, only you change it.",
-        "collaborative": "Everyone sees it and can add titles to it. Each takes out their own only, you any."
+        "collaborative": "Everyone sees it and can add titles to it. Members can remove their own; you can remove any."
       },
       "contentType": {
         "movies": "Movies",
@@ -3841,7 +3841,7 @@
         "name": "Name",
         "namePlaceholder": "My selection...",
         "description": "Comment",
-        "descriptionPlaceholder": "Personal note (optional)",
+        "descriptionPlaceholder": "Optional, read by whoever sees the list",
         "privacyLabel": "Privacy",
         "contentTypeLabel": "Content type",
         "genresLabel": "Genres",
@@ -3874,6 +3874,7 @@
       },
       "contributors": "Contributors",
       "someMember": "A member",
+      "numberedMember": "A member (no. {n})",
       "addedBy": "Added by {name}",
       "contributor": {
         "remove": "Take {name} off the list",
@@ -3881,11 +3882,12 @@
         "removeTitle": "Take this contributor off?",
         "removeMessage": "{name} will no longer be able to add titles to this list. You can change your mind later.",
         "removeConfirm": "Take off",
-        "titlesTitle": "Remove their titles too?",
-        "titlesMessage": "The titles added by {name} can stay in the list, or go.",
-        "titlesRemove": "Remove their titles",
-        "titlesKeep": "Keep their titles",
-        "more": "and {n} other | and {n} others"
+        "removeTitles": "Remove their titles from the list too",
+        "more": "and {n} other | and {n} others",
+        "leave": "Leave the list",
+        "leaveTitle": "Leave this list?",
+        "leaveMessage": "Your titles will leave “{name}”, and it will no longer be among your lists.",
+        "leaveConfirm": "Leave"
       },
       "ownerBadge": "Owner",
       "history": {

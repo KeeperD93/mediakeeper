@@ -126,7 +126,8 @@ async def collect_full_user_data(
             "media_type": item.media_type,
             "title": item.title,
             "year": item.year,
-            "added_by_user_id": item.added_by_user_id,
+            # Their own titles bear their number; the ones others put in, that of nobody.
+            "added_by_user_id": uid if item.added_by_user_id == uid else None,
             "added_at": iso(item.added_at),
         }
         for item in items

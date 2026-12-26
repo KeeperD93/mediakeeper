@@ -279,8 +279,8 @@ HELP_EN: dict[str, dict[str, str]] = {
 </ol>
 <ul>
   <li>The <strong>“Public”</strong> tab shows those of the other members. <strong>“Copy list”</strong> gives you a version of your own.</li>
-  <li>In a <strong>“Collaborative”</strong> list, each takes out their own titles only, and you any. Open it to see its contributors: you can take one off, who will add nothing more.</li>
-  <li>In the list of somebody else, your username shows among the contributors, unless your profile is <strong>“Private”</strong>. To leave it, take your titles out.</li>
+  <li>In a <strong>“Collaborative”</strong> list, members can remove their own titles, and you can remove any. Open it to see its contributors: you can take one off, who will add nothing more.</li>
+  <li>In the list of somebody else, your username shows among the contributors, unless your profile is <strong>“Private”</strong>. To leave it, open it and tap <strong>“Leave the list”</strong>: your titles go with you.</li>
   <li>When a title of one of your lists lands in the library, the bell tells you.</li>
   <li>Sharing public lists moves the <strong>“Curator”</strong> trophy forward.</li>
 </ul>

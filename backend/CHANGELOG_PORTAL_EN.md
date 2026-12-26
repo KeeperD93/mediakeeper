@@ -100,8 +100,9 @@ This section intentionally has no date so it is not shown to users.
 - Surprise button — every card fits the screen, and the draw always comes from the open tab.
 - My lists — the "Public" tab shows the lists made public.
 - "Collaborative" lists — anyone can add titles, to those already created too; you only take out your own.
-- My lists — the owner sees who added each title, and can take a contributor off.
+- My lists — the owner sees who added each title and can take a contributor off; anyone can leave a list.
 - My lists — a title taken out leaves the screen at once, and a public list bears the username of its author.
+- My lists — the comment of a list says that whoever sees it reads it, no longer "Personal note".
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Title page and calendar — the release date is no longer shown a day early in America.
 - Hide adult content — also hides films TMDB does not flag.

@@ -56,12 +56,12 @@
 </template>
 
 <script setup>
-import { useI18n } from 'vue-i18n'
 import { UserPlus, UserX } from 'lucide-vue-next'
+import { useListMemberName } from '@/composables/portal/useListMemberName'
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import StaffBadge from '@/components/common/StaffBadge.vue'
 
-defineProps({
+const props = defineProps({
   contributors: { type: Array, required: true },
   // How many there are beyond those shown.
   more: { type: Number, default: 0 },
@@ -69,9 +69,9 @@ defineProps({
 })
 defineEmits(['remove', 'restore'])
 
-const { t } = useI18n()
-// A private profile takes part without its name.
-const nameOf = contributor => contributor.username || t('portal.lists.someMember')
+const memberName = useListMemberName()
+// Only the owner, who may take one off, has to tell two nameless ones apart.
+const nameOf = ({ username, id }) => memberName({ username, id: props.isOwner && id })
 </script>
 
 <style scoped>

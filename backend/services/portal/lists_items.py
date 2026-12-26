@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 
 from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,14 +45,13 @@ async def _reward(db: AsyncSession, lst: UserList) -> None:
 async def add_items(
     db: AsyncSession, list_id: int, user_id: int, items: list[dict],
 ) -> dict:
-    began = datetime.now(timezone.utc)
     entries, reason = await brought(db, list_id, user_id, [one for one in map(_entry, items) if one])
     if reason:
         return {"error": reason}
     lst = await held(db, list_id, user_id)
     if isinstance(lst, str):
         return {"error": lst}
-    done = await put_in(db, lst, user_id, entries, since=began)
+    done = await put_in(db, lst, user_id, entries)
     if "error" in done:
         return done
     await db.commit()
@@ -107,7 +105,6 @@ async def _copy_or_move(
     db: AsyncSession, src_list_id: int, dst_list_id: int,
     user_id: int, item_ids: list[int], *, move: bool,
 ) -> dict:
-    began = datetime.now(timezone.utc)
     src = await db.get(UserList, src_list_id)
     if not src or not await db.get(UserList, dst_list_id):
         return {"error": "not_found"}
@@ -141,7 +138,7 @@ async def _copy_or_move(
         leaving = (await db.scalars(chosen)).all()
         if not all(may_remove(src, row, user_id) for row in leaving):
             return {"error": "forbidden"}
-    done = await put_in(db, lists[dst_list_id], user_id, entries, since=began, source=src_list_id)
+    done = await put_in(db, lists[dst_list_id], user_id, entries, source=src_list_id)
     if "error" in done:
         return done
     if move:

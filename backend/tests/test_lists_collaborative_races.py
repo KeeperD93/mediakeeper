@@ -13,10 +13,9 @@ from models.portal.social import (
     UserListItem,
 )
 from services.portal import lists as svc
-from services.portal import lists_entry, lists_items
+from services.portal import lists_admin, lists_entry, lists_items
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
-from tests._tmdb_titles import titles_known_to_tmdb  # noqa: F401
 
 pytestmark = [needs_postgres, pytest.mark.asyncio]
 
@@ -99,6 +98,27 @@ async def test_moves_that_cross_do_not_block_each_other(db_session, scene):
         lambda db: lists_items.move_items(db, other.id, shared, alice, [one.id for one in there]),
     )
     assert [one["added"] for one in answers] == [39, 40]
+
+
+async def test_an_administrator_shuts_somebody_out_while_they_write(db_session, scene):
+    """The last title of Bob goes as he is silenced: no error, and no way back in by adding."""
+    shared, alice, bob, _ = scene
+    for n in range(1, 9):
+        await _at_once(db_session, lambda db, n=n: lists_items.add_items(db, shared, bob, films(n, 1)))
+        await _at_once(
+            db_session,
+            lambda db, n=n: lists_items.remove_items(db, shared, bob, items=films(n, 1)),
+            lambda db: lists_admin.admin_mute_contributor(db, shared, bob, alice, True),
+        )
+        row = await db_session.scalar(
+            select(UserListContributor).where(UserListContributor.user_id == bob).execution_options(populate_existing=True)
+        )
+        left = await db_session.scalar(select(func.count(UserListItem.id)))
+        await db_session.commit()
+        # Silenced first, he is refused and stays out; gone first, there was nobody to silence.
+        assert (row.muted, left) == (True, 1) if row else left == 0
+        if row:
+            return
 
 
 async def test_nothing_enters_a_list_once_it_is_private(db_session, scene, monkeypatch):

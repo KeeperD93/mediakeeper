@@ -3821,7 +3821,7 @@
       "privacyHint": {
         "private": "Vous seul la voyez.",
         "public_readonly": "Tout le monde la voit, vous seul la modifiez.",
-        "collaborative": "Tout le monde la voit et peut y ajouter des titres. Chacun ne retire que les siens, vous tous."
+        "collaborative": "Tout le monde la voit et peut y ajouter des titres. Chacun peut retirer les siens ; vous pouvez les retirer tous."
       },
       "contentType": {
         "movies": "Films",
@@ -3841,7 +3841,7 @@
         "name": "Nom",
         "namePlaceholder": "Ma sélection...",
         "description": "Commentaire",
-        "descriptionPlaceholder": "Note personnelle (optionnel)",
+        "descriptionPlaceholder": "Facultatif, lu par ceux qui voient la liste",
         "privacyLabel": "Confidentialité",
         "contentTypeLabel": "Type de contenu",
         "genresLabel": "Genres",
@@ -3874,6 +3874,7 @@
       },
       "contributors": "Contributeurs",
       "someMember": "Un membre",
+      "numberedMember": "Un membre (n° {n})",
       "addedBy": "Ajouté par {name}",
       "contributor": {
         "remove": "Retirer {name} de la liste",
@@ -3881,11 +3882,12 @@
         "removeTitle": "Retirer ce contributeur ?",
         "removeMessage": "{name} ne pourra plus ajouter de titres à cette liste. Vous pourrez revenir sur ce choix.",
         "removeConfirm": "Retirer",
-        "titlesTitle": "Retirer aussi ses titres ?",
-        "titlesMessage": "Les titres ajoutés par {name} peuvent rester dans la liste, ou partir.",
-        "titlesRemove": "Retirer ses titres",
-        "titlesKeep": "Garder ses titres",
-        "more": "et {n} autre | et {n} autres"
+        "removeTitles": "Retirer aussi ses titres de la liste",
+        "more": "et {n} autre | et {n} autres",
+        "leave": "Quitter la liste",
+        "leaveTitle": "Quitter cette liste ?",
+        "leaveMessage": "Vos titres partiront de « {name} », et elle ne sera plus dans vos listes.",
+        "leaveConfirm": "Quitter"
       },
       "ownerBadge": "Propriétaire",
       "history": {

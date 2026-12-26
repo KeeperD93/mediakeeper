@@ -311,6 +311,18 @@ async def add_contributor(
     return result
 
 
+@router.delete("/{list_id}/contributors/me")
+async def leave(
+    list_id: int,
+    up: tuple[User, UserProfile] = Depends(require_permission("can_lists")),
+    db: AsyncSession = Depends(get_db),
+):
+    user, _ = up
+    result = await svc_admin.leave_list(db, list_id, user.id)
+    _http_error(result)
+    return result
+
+
 @router.delete("/{list_id}/contributors/{contributor_id}")
 async def remove_contributor(
     list_id: int,

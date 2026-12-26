@@ -7,7 +7,7 @@ import json
 import logging
 import re
 
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, and_, delete, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.csv_safe import safe_csv_row
@@ -52,12 +52,12 @@ async def add_contributor(
     if target_user_id == owner_id:
         return {"error": "owner_implicit"}
 
-    existing = await _contributor_row(db, list_id, target_user_id)
-    if existing:
-        return {"success": True, "already": True}
-    # The panel shows who they are: nobody the member may not ask to an event either.
+    # The panel shows who they are: nobody the member may not ask to an event either. Asked
+    # first: "already there" would tell which private profile stands behind a nameless row.
     if not await is_invitable(db, target_user_id):
         return {"error": "user_not_found"}
+    if await _contributor_row(db, list_id, target_user_id):
+        return {"success": True, "already": True}
 
     db.add(UserListContributor(list_id=list_id, user_id=target_user_id))
     await _log(db, list_id, owner_id, "contributor_added",
@@ -82,25 +82,41 @@ async def shut_contributor_out(
         row.muted = out
         await _log(db, list_id, owner_id, "contributor_removed" if out else "contributor_added",
                    extra={"target_user_id": row.user_id})
-    titles = []
-    if out and with_titles:
-        titles = (await db.scalars(select(UserListItem).where(
-            UserListItem.list_id == list_id, UserListItem.added_by_user_id == row.user_id,
-        ))).all()
-        await take_out(db, lst, owner_id, list(titles))
+    titles = await _titles_of(db, list_id, row.user_id) if out and with_titles else []
+    await take_out(db, lst, owner_id, titles)
     await db.commit()
     return {"success": True, "removed": len(titles)}
 
 
+async def leave_list(db: AsyncSession, list_id: int, user_id: int) -> dict:
+    """A contributor goes, and their titles with them, even from a list that takes no more.
+    Whoever was taken off it is out already, and leaving would let them come back."""
+    lst = await lock_list(db, list_id)
+    row = await _contributor_row(db, list_id, user_id)
+    if not lst or not row or row.muted:
+        return {"error": "not_found"}
+    titles = await _titles_of(db, list_id, user_id)
+    await take_out(db, lst, user_id, titles)
+    await db.execute(delete(UserListContributor).where(UserListContributor.id == row.id))
+    await db.commit()
+    return {"success": True, "removed": len(titles)}
+
+
+async def _titles_of(db: AsyncSession, list_id: int, user_id: int) -> list[UserListItem]:
+    return list((await db.scalars(select(UserListItem).where(
+        UserListItem.list_id == list_id, UserListItem.added_by_user_id == user_id,
+    ))).all())
+
+
+# Neither deactivated nor deleted.
+_OPEN_ACCOUNT = and_(User.is_active.is_(True), UserProfile.account_active.is_(True), UserProfile.deleted_at.is_(None))
+
+
 def _shown(list_id: int, for_owner: bool) -> list[ColumnElement[bool]]:
-    """Of the contributors of a list, joined to their account and profile, those this viewer sees."""
-    clauses = [
-        UserListContributor.list_id == list_id,
-        User.is_active.is_(True),
-        UserProfile.account_active.is_(True),
-        UserProfile.deleted_at.is_(None),
-    ]
-    return clauses if for_owner else [*clauses, UserListContributor.muted.is_(False)]
+    """Of the contributors of a list, joined to their account and profile, those this viewer sees.
+    The owner sees them all: their titles are still there, to look after."""
+    on_it = [UserListContributor.list_id == list_id]
+    return on_it if for_owner else [*on_it, UserListContributor.muted.is_(False), _OPEN_ACCOUNT]
 
 
 async def count_contributors(db: AsyncSession, list_id: int, *, for_owner: bool = False) -> int:
@@ -140,7 +156,7 @@ async def get_contributors(
             UserProfile.avatar_custom_path,
             UserProfile.level,
             UserProfile.role,
-            UNNAMED,
+            or_(UNNAMED, not_(_OPEN_ACCOUNT)),
         )
         .join(User, User.id == UserListContributor.user_id)
         .join(UserProfile, UserProfile.user_id == UserListContributor.user_id)
@@ -221,8 +237,6 @@ async def get_history(
             "id": h.id, "action": h.action,
             "tmdb_id": h.tmdb_id, "media_type": h.media_type,
             "title": h.title,
-            # The number of whoever was let in or out says who they are.
-            "extra": {k: v for k, v in (h.extra or {}).items() if is_owner and k != "target_user_id"},
             "user_id": h.user_id if named else None,
             "username": public_display_name(display_name, must_set, h.user_id, lang) if named else None,
             "badge": staff_badge(role) if named else None,
@@ -340,7 +354,7 @@ async def admin_hard_delete(
 async def admin_mute_owner(
     db: AsyncSession, list_id: int, admin_id: int, muted: bool,
 ) -> dict:
-    lst = await db.get(UserList, list_id)
+    lst = await lock_list(db, list_id)
     if not lst:
         return {"error": "not_found"}
     lst.owner_muted = muted
@@ -353,6 +367,7 @@ async def admin_mute_contributor(
     db: AsyncSession, list_id: int, target_user_id: int,
     admin_id: int, muted: bool,
 ) -> dict:
+    await lock_list(db, list_id)
     row = await _contributor_row(db, list_id, target_user_id)
     if not row:
         return {"error": "not_found"}

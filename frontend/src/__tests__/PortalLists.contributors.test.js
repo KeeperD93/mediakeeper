@@ -62,24 +62,30 @@ beforeEach(() => {
 
 describe('the owner of a shared list', () => {
   it.each([
-    [[false], null],
-    [[true, false], '/api/portal/lists/5/contributors/71'],
-    [[true, true], '/api/portal/lists/5/contributors/71?with_titles=true'],
-  ])('answers %j before somebody is taken off', async (answers, asked) => {
-    for (const answer of answers) h.confirm.mockResolvedValueOnce(answer)
+    [false, false, null],
+    [false, true, null],
+    [true, false, '/api/portal/lists/5/contributors/71'],
+    [true, true, '/api/portal/lists/5/contributors/71?with_titles=true'],
+  ])('answers %s, with the titles: %s, to one question', async (answer, ticked, asked) => {
+    h.confirm.mockImplementation(async ({ option }) => {
+      expect(option.checked).toBe(false) // their titles stay unless asked for
+      option.checked = ticked
+      return answer
+    })
     const page = await open()
 
     await named(page, 'remove', 'Bob').trigger('click')
     await flushPromises()
 
     expect(h.apiDelete.mock.calls).toEqual(asked ? [[asked]] : [])
+    expect(h.confirm).toHaveBeenCalledOnce()
     expect(h.confirm.mock.calls[0][0].message).toContain('Bob')
   })
 
   it('takes off a private profile without ever reading its name', async () => {
     h.confirm.mockResolvedValue(true)
     const page = await open()
-    await named(page, 'remove', t('portal.lists.someMember')).trigger('click')
+    await named(page, 'remove', t('portal.lists.numberedMember', { n: 72 })).trigger('click')
     await flushPromises()
     expect(h.apiDelete.mock.calls[0][0]).toContain('/contributors/72')
   })
@@ -116,6 +122,59 @@ describe('the owner of a shared list', () => {
 
     expect(page.find('.ale-item').exists()).toBe(false)
   })
+})
+
+it('two private profiles do not bear the same name before their owner', async () => {
+  detail = { ...detail, contributors: [SOMEBODY, { ...SOMEBODY, id: 73 }] }
+  const page = await open()
+  const called = n => t('portal.lists.numberedMember', { n })
+  expect([72, 73].map(n => named(page, 'remove', called(n)).exists())).toEqual([true, true])
+})
+
+it.each([
+  [false, []],
+  [true, [['/api/portal/lists/5/contributors/me']]],
+])('leaving a list, answered %s', async (answer, asked) => {
+  h.confirm.mockResolvedValue(answer)
+  detail = { ...detail, takes_part: true }
+  const page = await open({ ...LIST, is_owner: false })
+
+  await page.find('.ale-leave').trigger('click')
+  await flushPromises()
+
+  expect(h.apiDelete.mock.calls).toEqual(asked)
+  expect(h.confirm.mock.calls[0][0].message).toContain('Test list')
+})
+
+it('there is nothing to leave for whoever takes no part', async () => {
+  const page = await open({ ...LIST, is_owner: false })
+  expect(page.find('.ale-leave').exists()).toBe(false)
+})
+
+it('taking a title out of a long list leaves it as long as it was', async () => {
+  const asked = url => Number(new URL(url, 'http://app.test').searchParams.get('page_size'))
+  const films = n =>
+    Array.from({ length: n }, (_, i) => ({
+      id: i + 1,
+      tmdb_id: i + 1,
+      media_type: 'movie',
+      title: `Test Movie ${i + 1}`,
+      can_remove: true,
+    }))
+  detail = { ...detail, items: films(50), items_total: 120 }
+  const page = await open()
+  await page.find('.ale .pmlm').trigger('click') // the second page
+  await flushPromises()
+  h.apiGet.mockImplementation(async url => {
+    if (url.includes('/history')) return { items: [] }
+    if (!url.includes('/lists/5')) return { items: [LIST] }
+    return { ...detail, items: films(asked(url)), items_total: 119 }
+  })
+
+  await page.find('.ale-item-remove').trigger('click')
+  await flushPromises()
+
+  expect(page.findAll('.ale-item')).toHaveLength(100)
 })
 
 it('the others take nobody off, and only take out what the server says is theirs', async () => {

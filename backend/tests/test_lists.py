@@ -10,7 +10,6 @@ from models.portal.social import (
 from models.user import User
 from services.portal._pseudo_words import generate_pseudo
 from tests._session_tokens import session_token
-from tests._tmdb_titles import titles_known_to_tmdb  # noqa: F401
 
 
 async def _bootstrap(db, username, role="viewer"):

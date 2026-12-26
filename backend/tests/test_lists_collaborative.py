@@ -17,7 +17,6 @@ from models.portal.social import (
 from services.portal import lists as svc
 from services.portal import lists_entry
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
-from tests._tmdb_titles import titles_known_to_tmdb  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
 LISTS = "/api/portal/lists"
@@ -178,19 +177,73 @@ async def test_whoever_takes_out_their_last_title_no_longer_takes_part(people, s
     assert await people.mine("bob") == [shared]
 
 
+@pytest.mark.parametrize("since", ["still open", "read-only", "blocked by an administrator"])
+async def test_a_contributor_leaves_with_their_titles_whatever_the_list_became(people, shared, db_session, since):
+    await people.add("alice", shared, 1)
+    await people.add("bob", shared, 2, 3)
+    if since == "read-only":
+        await people.ask("alice", "PATCH", f"/{shared}", privacy=PRIVACY_PUBLIC_READONLY)
+    elif since != "still open":
+        (await db_session.get(UserList, shared)).owner_muted = True
+        await db_session.commit()
+    assert (await people.ask("bob", "GET", f"/{shared}")).json()["takes_part"] is True
+
+    left = await people.ask("bob", "DELETE", f"/{shared}/contributors/me")
+
+    assert left.json() == {"success": True, "removed": 2}
+    assert (await people.mine("bob"), set(await people.titles("alice", shared))) == ([], {1})
+    page = (await people.ask("bob", "GET", f"/{shared}")).json()
+    assert (page["contributors"], page["takes_part"]) == ([], False)
+    assert (await people.ask("bob", "DELETE", f"/{shared}/contributors/me")).status_code == 404
+
+
+async def test_leaving_is_no_way_back_in(people, shared):
+    await people.add("bob", shared, 1)
+    [bob] = (await people.ask("alice", "GET", f"/{shared}")).json()["contributors"]
+    await people.ask("alice", "DELETE", f"/{shared}/contributors/{bob['id']}")
+
+    assert (await people.ask("bob", "DELETE", f"/{shared}/contributors/me")).status_code == 404
+    assert (await people.add("bob", shared, 2)).status_code == 403
+    assert (await people.ask("alice", "DELETE", f"/{shared}/contributors/me")).status_code == 404
+
+
+async def test_the_owner_still_looks_after_what_a_closed_account_put_in(people, shared, db_session):
+    from models.portal.profile import UserProfile
+
+    await people.add("bob", shared, 1, 2)
+    bob = await db_session.scalar(select(UserProfile).where(UserProfile.display_name == "Bob"))
+    bob.account_active = False
+    await db_session.commit()
+
+    assert (await people.ask("carol", "GET", f"/{shared}")).json()["contributors"] == []
+    [gone] = (await people.ask("alice", "GET", f"/{shared}")).json()["contributors"]
+    assert (gone["username"], gone["user_id"]) == (None, None)
+    done = await people.ask("alice", "DELETE", f"/{shared}/contributors/{gone['id']}?with_titles=true")
+    assert done.json()["removed"] == 2
+
+
 async def test_the_owner_alone_reads_who_put_each_title_in(people, shared):
     await people.join("erin", is_public=False)
     await people.add("alice", shared, 1)
     await people.add("bob", shared, 2)
     await people.add("erin", shared, 3)
 
+    await people.join("frank", is_public=False)
+    await people.add("frank", shared, 4)
+
     async def signed(name: str) -> dict:
         page = (await people.ask(name, "GET", f"/{shared}")).json()["items"]
         assert not any("by" in one or "added_by_user_id" in one for one in page)
         return {one["tmdb_id"]: one["added_by"] for one in page if "added_by" in one}
 
-    assert await signed("alice") == {2: {"username": "Bob"}, 3: {"username": None}}
+    by = await signed("alice")
+    assert {number: one["username"] for number, one in by.items()} == {2: "Bob", 3: None, 4: None}
     assert await signed("bob") == {}
+    # Two without a name are told apart, or the wrong one would go with their titles.
+    rows = {one["id"] for one in (await people.ask("alice", "GET", f"/{shared}")).json()["contributors"]}
+    assert {one["id"] for one in by.values()} == rows and len(rows) == 3
+    await people.ask("alice", "DELETE", f"/{shared}/contributors/{by[4]['id']}?with_titles=true")
+    assert set(await people.titles("alice", shared)) == {1, 2, 3}
 
 
 async def test_whoever_is_not_on_the_list_is_not_taken_off_it(people, shared):
@@ -358,7 +411,22 @@ async def test_a_private_profile_takes_part_without_a_name(people, shared):
     # Taken off by the number of the row, which says nothing of them.
     assert (await people.ask("alice", "DELETE", f"/{shared}/contributors/{row['id']}")).status_code == 200
     assert (await people.add("erin", shared, 3)).status_code == 403
-    assert "target_user_id" not in (await people.ask("alice", "GET", f"/{shared}/history")).text
+    assert not any("extra" in one for one in await people.history("alice", shared))
+
+
+async def test_what_happened_while_tmdb_was_asked_is_not_read(people, shared, monkeypatch):
+    """The list closes and opens again while the first title of Bob waits for its name."""
+    async def slow(db, tmdb_id, _media_type):
+        if tmdb_id == 50:
+            await people.ask("alice", "PATCH", f"/{shared}", privacy=PRIVACY_PRIVATE)
+            await people.add("alice", shared, 7)
+            await people.ask("alice", "DELETE", f"/{shared}/items", items=[film(7)])
+            await people.ask("alice", "PATCH", f"/{shared}", privacy=PRIVACY_COLLABORATIVE)
+        return {"title": f"Test Movie {tmdb_id}", "year": 2020, "poster_url": None}
+
+    monkeypatch.setattr(lists_entry, "title_from_tmdb", slow)
+    assert (await people.add("bob", shared, 50)).status_code == 200
+    assert [one["tmdb_id"] for one in await people.history("bob", shared)] == [50]
 
 
 async def test_a_closed_account_loses_its_name_in_the_history(people, shared, db_session):

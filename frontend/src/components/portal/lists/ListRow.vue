@@ -11,7 +11,7 @@
     <button
       class="arr-row-poster arr-row-poster--list"
       type="button"
-      :aria-label="$t('portal.lists.actions.edit')"
+      :aria-label="lst.name"
       :aria-expanded="expanded"
       @click="$emit('toggle', lst.id)"
     >

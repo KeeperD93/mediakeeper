@@ -61,7 +61,7 @@
               </button>
             </div>
 
-            <label class="lfm-label">{{ $t('portal.lists.form.descriptionPlaceholder') }}</label>
+            <label class="lfm-label">{{ $t('portal.lists.form.description') }}</label>
             <textarea
               v-model="local.description"
               class="lfm-input"

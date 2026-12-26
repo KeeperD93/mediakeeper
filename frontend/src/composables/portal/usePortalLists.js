@@ -118,6 +118,11 @@ export function usePortalLists() {
     return await apiDelete(`/api/portal/lists/${listId}/contributors/${contributorId}${query}`)
   }
 
+  // One's own titles go too.
+  async function leaveList(listId) {
+    return await apiDelete(`/api/portal/lists/${listId}/contributors/me`)
+  }
+
   async function restoreContributor(listId, contributorId) {
     return await apiPost(`/api/portal/lists/${listId}/contributors/${contributorId}/restore`)
   }
@@ -170,6 +175,7 @@ export function usePortalLists() {
     fetchHistory,
     addContributor,
     removeContributor,
+    leaveList,
     restoreContributor,
     exportUrl,
     adminUndelete,

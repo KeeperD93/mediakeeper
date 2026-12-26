@@ -22,7 +22,6 @@ from services.portal.achievements import check_all_achievements, seed_achievemen
 from services.portal.requests_fulfill import fulfill_open_requests
 from services.portal.xp import account_earns, grant_xp
 from tests._session_tokens import session_token
-from tests._tmdb_titles import titles_known_to_tmdb  # noqa: F401
 
 ACTIVE = pytest.mark.parametrize("active", [True, False], ids=["active", "deactivated"])
 
