@@ -91,6 +91,21 @@ async def test_put_me_first_set_clears_must_set(client, db_session):
 
 
 @pytest.mark.asyncio
+async def test_the_name_to_sign_in_with_is_shown_to_its_owner_only(client, db_session):
+    alice, _ = await make_portal_user(db_session, username="alice.emby", display_name="Captain", must_set=False)
+    bob, _ = await make_portal_user(db_session, username="bob", display_name="Bob", must_set=False)
+
+    client.cookies.set(PORTAL_COOKIE, portal_token(alice.username))
+    mine = (await client.get("/api/portal/auth/me")).json()["profile"]
+    client.cookies.set(PORTAL_COOKIE, portal_token(bob.username))
+    seen = await client.get(f"/api/portal/profiles/{alice.id}")
+
+    assert mine["username"] == "alice.emby"
+    assert seen.status_code == 200
+    assert "alice.emby" not in seen.text
+
+
+@pytest.mark.asyncio
 async def test_put_me_rejects_change_within_lock(client, db_session):
     user, _ = await make_portal_user(
         db_session, username="alice", display_name="Alice", changed_days_ago=10,

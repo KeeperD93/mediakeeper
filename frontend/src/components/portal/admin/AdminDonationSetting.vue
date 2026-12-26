@@ -242,6 +242,6 @@ onMounted(async () => {
 }
 .pt-don-saved {
   font-size: var(--text-xs);
-  color: var(--accent);
+  color: var(--accent-300);
 }
 </style>

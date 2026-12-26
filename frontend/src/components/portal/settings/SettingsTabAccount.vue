@@ -25,8 +25,8 @@
 
     <dl class="pt-settings-info">
       <div class="pt-settings-info-row">
-        <dt>{{ $t('portal.settings.account.embyUsername') }}</dt>
-        <dd>{{ profileData?.display_name || '—' }}</dd>
+        <dt>{{ $t('portal.settings.account.signInName') }}</dt>
+        <dd>{{ profileData?.username || '—' }}</dd>
       </div>
       <div class="pt-settings-info-row">
         <dt>{{ $t('portal.settings.account.memberSince') }}</dt>

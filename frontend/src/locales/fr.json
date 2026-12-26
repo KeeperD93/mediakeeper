@@ -4966,7 +4966,7 @@
         "passwordDevicesHint": "Le changer dans Emby ne déconnecte pas les appareils déjà connectés au portail. Pour les déconnecter, demandez à votre administrateur.",
         "passwordEmbyCta": "Ouvrir Emby",
         "infoSection": "Informations",
-        "embyUsername": "Identifiant Emby",
+        "signInName": "Identifiant de connexion",
         "memberSince": "Membre depuis",
         "accessExpires": "Expiration du compte",
         "accessExpiresNever": "Aucune limite",

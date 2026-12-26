@@ -81,6 +81,7 @@ import { ArrowLeft, Check, Loader2, Trash2 } from 'lucide-vue-next'
 import HelpEditor from './HelpEditor.vue'
 import { usePortalHelpAdmin } from '@/composables/portal/usePortalHelpAdmin'
 import { HELP_ICON_NAMES } from '@/utils/portal/helpIconMap'
+import { useConfirm } from '@/composables/useConfirm'
 
 const CATEGORIES = ['general', 'requests', 'profile', 'lists', 'issues', 'misc']
 const SAVE_DEBOUNCE_MS = 1500
@@ -92,6 +93,7 @@ const props = defineProps({
 const emit = defineEmits(['back', 'updated', 'deleted'])
 
 const { t } = useI18n()
+const confirm = useConfirm()
 const { patchMetadata, putTranslation, softDelete } = usePortalHelpAdmin()
 
 const local = reactive({
@@ -167,8 +169,13 @@ function setPublished(published) {
 }
 
 async function onDelete() {
-  // eslint-disable-next-line no-alert
-  if (!window.confirm(t('portal.help.admin.confirmDelete'))) return
+  const ok = await confirm({
+    title: t('common.confirmTitle.delete'),
+    message: t('portal.help.admin.confirmDelete'),
+    variant: 'danger',
+    confirmLabel: t('common.delete'),
+  })
+  if (!ok) return
   try {
     await softDelete(props.article.id)
     emit('deleted', props.article.id)

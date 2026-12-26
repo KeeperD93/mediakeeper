@@ -46,7 +46,7 @@ defineProps({
   height: 34px;
   border-radius: var(--radius-input);
   background: rgb(var(--accent-rgb), 0.14);
-  color: var(--accent);
+  color: var(--accent-300);
 }
 .set-section-heading {
   display: flex;

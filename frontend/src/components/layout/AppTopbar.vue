@@ -46,6 +46,7 @@
           class="tb-action-btn"
           :class="{ 'has-notif': alertCount > 0 }"
           :title="$t('topbar.notifications')"
+          :aria-label="$t('topbar.notifications') + (alertCount > 0 ? ` (${alertCount})` : '')"
           @click="toggleNotifPanel"
         >
           <Bell :size="18" :stroke-width="1.8" />

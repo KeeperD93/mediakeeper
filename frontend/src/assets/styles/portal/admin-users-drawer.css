@@ -171,7 +171,7 @@
 }
 .ru-drawer-tab.is-active {
   background: rgb(var(--accent-rgb), 0.15);
-  color: var(--accent);
+  color: var(--accent-300);
   border-color: rgb(var(--accent-rgb), 0.4);
 }
 

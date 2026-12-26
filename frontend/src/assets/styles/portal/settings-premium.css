@@ -193,7 +193,7 @@
      the gradient tint for the premium look, drop the blur. */
   background:
     linear-gradient(180deg, rgb(255, 255, 255, 0.06), rgb(255, 255, 255, 0.02)),
-    var(--portal-surface-2);
+    var(--portal-bg-primary);
   border: 1px solid var(--portal-border-default);
   border-radius: var(--portal-radius-lg);
   box-shadow:
@@ -858,13 +858,8 @@
      keyframe doesn't animate opacity and the static .dp-reveal-item
      declaration would otherwise leave the bar at opacity:0. */
   opacity: 1;
-  background: linear-gradient(
-    180deg,
-    rgb(var(--portal-chrome-bg-rgb), 0.55),
-    rgb(var(--portal-chrome-bg-rgb), 0.85)
-  );
-  backdrop-filter: var(--portal-blur-lg);
-  -webkit-backdrop-filter: var(--portal-blur-lg);
+  /* Opaque, as the tabs: the fields scroll under it, and read through its buttons. */
+  background: rgb(var(--portal-chrome-bg-rgb));
   border: 1px solid var(--portal-border-strong);
   border-radius: var(--portal-radius-lg);
   box-shadow:

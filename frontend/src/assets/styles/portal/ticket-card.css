@@ -173,7 +173,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--accent);
+  color: var(--portal-accent-400);
 }
 
 .tcd-chevron {
@@ -203,7 +203,7 @@
 }
 @media (hover: hover) {
   .tcd:hover .tcd-chevron {
-    color: var(--accent);
+    color: var(--portal-accent-400);
     transform: translateX(2px);
   }
 }
