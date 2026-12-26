@@ -150,7 +150,7 @@ onMounted(() => burst(90))
     margin-top: var(--portal-space-3);
   }
   .st-trophy {
-    padding: var(--portal-space-2-5);
+    padding-block: var(--portal-space-2-5);
   }
 }
 </style>

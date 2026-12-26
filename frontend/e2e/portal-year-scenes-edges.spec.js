@@ -1,8 +1,8 @@
-// The scenes of the year in review with the longest names and the widest frames, and the other
-// side of a card.
+// The scenes of the year in review with the longest names, the widest frames and the longest
+// time, and the other side of a card.
 
 import { test, expect } from '@playwright/test'
-import { RIVAL } from './_fixtures/portal-year-in-review.js'
+import { RIVAL, YEAR } from './_fixtures/portal-year-in-review.js'
 import { expectScene, faults, openYear } from './_fixtures/portal-year-stage.js'
 
 const scene = (page, number) =>
@@ -90,3 +90,23 @@ for (const [width, height] of [
     for (const [side, left] of Object.entries(room)) expect(left, side).toBeGreaterThanOrEqual(0)
   })
 }
+
+test('the time of a year stays within the ring of its days', async ({ page }) => {
+  await openYear(page, { review: { ...YEAR, minutes: 5780 * 60 } })
+  await scene(page, 2)
+  await expectScene(page, 2)
+  for (const [width, height] of [
+    [320, 568],
+    [375, 548],
+    [1234, 560],
+    [1366, 768],
+    [2560, 1325],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const [time, dial] = await page
+      .locator('.sd-total, .sd')
+      .evaluateAll(all => all.map(el => el.offsetWidth).sort((a, b) => a - b))
+    // The ring is 310 wide for 550 of the dial, and the time stands above its middle.
+    expect(time / dial, `${width}×${height}`).toBeLessThan(0.5)
+  }
+})

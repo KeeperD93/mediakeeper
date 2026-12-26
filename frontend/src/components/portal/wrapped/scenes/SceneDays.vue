@@ -18,7 +18,11 @@
     >
       <canvas ref="canvas" :width="SIZE" :height="SIZE" aria-hidden="true" />
       <div class="sd-middle">
-        <SceneNumber :value="total.value" class="sd-total" />
+        <SceneNumber
+          :value="total.value"
+          class="sd-total"
+          :class="{ 'sd-total--long': total.value >= 1000 }"
+        />
         <strong>{{ total.unit }}</strong>
         <span class="sd-day">
           {{ picked === null ? $t('portal.wrapped.scenes.days.hint') : told }}
@@ -154,6 +158,7 @@ watch([calm, picked], drawWhole)
 
 <style scoped>
 .sd {
+  container-type: inline-size;
   position: relative;
   width: min(66dvh, 100%, 560px);
   margin: var(--portal-space-2) auto 0;
@@ -175,18 +180,17 @@ watch([calm, picked], drawWhole)
   justify-items: center;
   pointer-events: none;
 }
+/* Whatever the screen, within the ring the days start from. */
 .sd-total {
-  font-size: clamp(54px, 13vw, 108px);
+  font-size: min(clamp(54px, 13vw, 108px), 21cqw);
+}
+.sd-total--long {
+  font-size: 16cqw;
 }
 .sd-day {
   /* As wide as the hole of the dial, whatever the day says. */
   max-width: 11rem;
   min-height: 2lh;
   color: var(--portal-year-ink-soft);
-}
-@media (max-height: 620px) {
-  .sd-total {
-    font-size: 20dvh;
-  }
 }
 </style>

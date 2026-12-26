@@ -21,7 +21,10 @@ const TITLES = [
 ]
 
 for (const [width, height] of [
+  [320, 568],
   [360, 640],
+  // Its browser shows its bars.
+  [375, 548],
   [375, 667],
   [768, 1024],
   [1234, 560],

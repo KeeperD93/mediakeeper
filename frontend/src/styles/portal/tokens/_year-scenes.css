@@ -78,6 +78,6 @@
 }
 @media (max-height: 620px) {
   :root {
-    --portal-year-title-size: clamp(24px, 7dvh, 44px);
+    --portal-year-title-size: clamp(24px, min(7dvh, 8vw), 44px);
   }
 }
