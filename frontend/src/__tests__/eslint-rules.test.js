@@ -1,5 +1,5 @@
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const eslint = new ESLint()
 
@@ -9,6 +9,10 @@ async function broken(template, script = '') {
   const [{ messages }] = await eslint.lintText(code, { filePath: 'src/components/Example.vue' })
   return messages.map(({ ruleId }) => ruleId).filter(rule => rule?.startsWith('mediakeeper/'))
 }
+
+// The first run loads the settings of the project and each of its plugins: on a busy machine
+// that outlasts the five seconds a test is given.
+beforeAll(() => broken('<p />'), 30_000)
 
 describe('dialog-focus-trap', () => {
   const REFUSED = ['mediakeeper/dialog-focus-trap']
